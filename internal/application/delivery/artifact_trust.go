@@ -18,6 +18,10 @@ type signingKeyReader interface {
 	GetSigningKeyByKeyID(ctx context.Context, keyID string) (domaindelivery.SigningKey, error)
 }
 
+type bundleSignatureWriter interface {
+	UpdateReleaseBundleSignature(context.Context, domaindelivery.ReleaseBundle) (domaindelivery.ReleaseBundle, error)
+}
+
 type signingKeyRepository interface {
 	signingKeyReader
 	ListSigningKeys(ctx context.Context, applicationID string) ([]domaindelivery.SigningKey, error)
@@ -50,7 +54,11 @@ func (s *Service) AttachReleaseBundleSignature(ctx context.Context, principal do
 	bundle.SignatureKeyID = strings.TrimSpace(input.KeyID)
 	bundle.SignaturePayload = strings.TrimSpace(input.SignatureBase64)
 	bundle.UpdatedAt = time.Now().UTC()
-	bundle, err = s.repository.UpdateReleaseBundle(ctx, bundle)
+	if writer, ok := s.repository.(bundleSignatureWriter); ok {
+		bundle, err = writer.UpdateReleaseBundleSignature(ctx, bundle)
+	} else {
+		bundle, err = s.repository.UpdateReleaseBundle(ctx, bundle)
+	}
 	if err == nil {
 		s.recordArtifactAction(ctx, principal, "delivery.bundle.signature.attach", "ReleaseBundle", bundle.ID)
 	}
@@ -82,7 +90,7 @@ func validEd25519Algorithm(value string) bool {
 
 func (s *Service) ListSigningKeys(ctx context.Context, principal domainidentity.Principal, applicationID string) ([]domaindelivery.SigningKey, error) {
 	if err := appaccess.AuthorizeAnyRuntimePermission(ctx, s.permissions, principal,
-		appaccess.PermDeliveryApplicationEnvView, appaccess.PermDeliveryRegistriesView, appaccess.PermDeliveryReleaseBundlesView); err != nil {
+		appaccess.PermSettingsSystemIntegrationsView, appaccess.PermDeliveryApplicationEnvView, appaccess.PermDeliveryRegistriesView, appaccess.PermDeliveryReleaseBundlesView); err != nil {
 		return nil, err
 	}
 	applicationID = strings.TrimSpace(applicationID)
@@ -117,17 +125,12 @@ func (s *Service) ListSigningKeys(ctx context.Context, principal domainidentity.
 }
 
 func (s *Service) CreateSigningKey(ctx context.Context, principal domainidentity.Principal, input domaindelivery.SigningKeyInput) (domaindelivery.SigningKey, error) {
-	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, "create")); err != nil {
+	if err := s.authorizeSigningKeyWrite(ctx, principal, strings.TrimSpace(input.ApplicationID), "create"); err != nil {
 		return domaindelivery.SigningKey{}, err
 	}
 	key, err := newSigningKey(input, principal.UserID)
 	if err != nil {
 		return domaindelivery.SigningKey{}, err
-	}
-	if key.ApplicationID != "" {
-		if err := s.authorizeRuntimeScope(ctx, principal, key.ApplicationID, ""); err != nil {
-			return domaindelivery.SigningKey{}, err
-		}
 	}
 	repo, ok := s.repository.(signingKeyRepository)
 	if !ok {
@@ -159,7 +162,10 @@ func newSigningKey(input domaindelivery.SigningKeyInput, actorID string) (domain
 }
 
 func (s *Service) DeleteSigningKey(ctx context.Context, principal domainidentity.Principal, keyID string) error {
-	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, "delete")); err != nil {
+	if err := appaccess.AuthorizeAnyRuntimePermission(ctx, s.permissions, principal,
+		appaccess.ManagedActionPermission(appaccess.PermSettingsSystemIntegrationsManage, "delete"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, "delete"),
+	); err != nil {
 		return err
 	}
 	keyID = strings.TrimSpace(keyID)
@@ -174,10 +180,8 @@ func (s *Service) DeleteSigningKey(ctx context.Context, principal domainidentity
 	if err != nil {
 		return err
 	}
-	if key.ApplicationID != "" {
-		if err := s.authorizeRuntimeScope(ctx, principal, key.ApplicationID, ""); err != nil {
-			return err
-		}
+	if err := s.authorizeSigningKeyWrite(ctx, principal, key.ApplicationID, "delete"); err != nil {
+		return err
 	}
 	if err := repo.DeleteSigningKey(ctx, keyID); err != nil {
 		return err
@@ -186,8 +190,24 @@ func (s *Service) DeleteSigningKey(ctx context.Context, principal domainidentity
 	return nil
 }
 
+func (s *Service) authorizeSigningKeyWrite(ctx context.Context, principal domainidentity.Principal, applicationID, action string) error {
+	if applicationID == "" {
+		return appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.ManagedActionPermission(appaccess.PermSettingsSystemIntegrationsManage, action))
+	}
+	permission := appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, action)
+	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, permission); err != nil {
+		return err
+	}
+	authorizer, ok := s.applications.(ApplicationPermissionAuthorizer)
+	if !ok {
+		return apperrors.ErrAccessDenied
+	}
+	return authorizer.AuthorizeApplicationPermission(ctx, principal, applicationID, permission)
+}
+
 func (s *Service) ListRunnerIdentities(ctx context.Context, principal domainidentity.Principal) ([]domaindelivery.RunnerIdentity, error) {
-	if err := appaccess.AuthorizeAnyRuntimePermission(ctx, s.permissions, principal, appaccess.PermDeliveryApplicationEnvView, appaccess.PermDeliveryRegistriesView); err != nil {
+	if err := appaccess.AuthorizeAnyRuntimePermission(ctx, s.permissions, principal,
+		appaccess.PermSettingsSystemIntegrationsView, appaccess.PermDeliveryApplicationEnvView, appaccess.PermDeliveryRegistriesView); err != nil {
 		return nil, err
 	}
 	repo, ok := s.repository.(runnerIdentityRepository)
@@ -198,7 +218,7 @@ func (s *Service) ListRunnerIdentities(ctx context.Context, principal domainiden
 }
 
 func (s *Service) UpsertRunnerIdentity(ctx context.Context, principal domainidentity.Principal, agentID string, input domaindelivery.RunnerIdentityInput) (domaindelivery.RunnerIdentity, error) {
-	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, "update")); err != nil {
+	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.ManagedActionPermission(appaccess.PermSettingsSystemIntegrationsManage, "update")); err != nil {
 		return domaindelivery.RunnerIdentity{}, err
 	}
 	agentID = strings.TrimSpace(agentID)
@@ -235,7 +255,7 @@ func (s *Service) UpsertRunnerIdentity(ctx context.Context, principal domainiden
 }
 
 func (s *Service) DeleteRunnerIdentity(ctx context.Context, principal domainidentity.Principal, agentID string) error {
-	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, "delete")); err != nil {
+	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.ManagedActionPermission(appaccess.PermSettingsSystemIntegrationsManage, "delete")); err != nil {
 		return err
 	}
 	agentID = strings.TrimSpace(agentID)

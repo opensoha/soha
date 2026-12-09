@@ -61,6 +61,7 @@ func TestValidateArtifactPublishConfiguration(t *testing.T) {
 			ChannelKind:         ChannelKindControlledWebhook,
 			ChannelKey:          "app-store",
 			WebhookURL:          "https://hooks.example.com/publish",
+			WebhookSecretRef:    "secret-ref-channel-webhook",
 			ProbeURL:            "https://downloads.example.com/latest.json",
 			ProbeExpectedStatus: 200,
 			AllowedWebhookHosts: []string{"hooks.example.com"},
@@ -77,9 +78,11 @@ func TestValidateArtifactPublishConfiguration(t *testing.T) {
 		{ChannelKind: "unknown"},
 		{ChannelKind: ChannelKindSoftwareLibrary},
 		{ChannelKind: ChannelKindObjectStorageOrAppHosting, StoragePrefix: "../escape"},
-		{ChannelKind: ChannelKindControlledWebhook, WebhookURL: "http://insecure.example.com/hook"},
-		{ChannelKind: ChannelKindControlledWebhook, WebhookURL: "https://user:pass@hooks.example.com/hook"},
-		{ChannelKind: ChannelKindControlledWebhook, WebhookURL: "https://hooks.example.com/hook", ProbeExpectedStatus: 500},
+		{ChannelKind: ChannelKindControlledWebhook, WebhookURL: "https://hooks.example.com/hook"},
+		{ChannelKind: ChannelKindControlledWebhook, WebhookURL: "http://insecure.example.com/hook", WebhookSecretRef: "sec"},
+		{ChannelKind: ChannelKindControlledWebhook, WebhookURL: "https://user:pass@hooks.example.com/hook", WebhookSecretRef: "sec"},
+		{ChannelKind: ChannelKindControlledWebhook, WebhookURL: "https://hooks.example.com/hook", WebhookSecretRef: "sec", ProbeExpectedStatus: 302},
+		{ChannelKind: ChannelKindControlledWebhook, WebhookURL: "https://hooks.example.com/hook", WebhookSecretRef: "sec", ProbeExpectedStatus: 500},
 	}
 	for _, cfg := range invalidCases {
 		if err := ValidateArtifactPublishConfiguration(&cfg); err == nil {

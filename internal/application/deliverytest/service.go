@@ -1292,9 +1292,6 @@ func (s *Service) matrixEntry(ctx context.Context, binding domaincatalog.Applica
 }
 
 func (s *Service) evaluateMatrixEntry(ctx context.Context, entry *domaintest.GovernanceMatrixEntry, floor sohaapi.DeliveryFloorPolicy, missingKeys []string) error {
-	if floor.RequireSignedBundle {
-		entry.SignatureStatus = "unavailable"
-	}
 	governed := floor.RequirePreflight || floor.RequireApproval || len(floor.RequiredTestPlanIDs) > 0
 	if s.governance != nil {
 		decision, err := s.governance.EvaluateReadOnly(ctx, deliverygovernance.Request{
@@ -1308,8 +1305,12 @@ func (s *Service) evaluateMatrixEntry(ctx context.Context, entry *domaintest.Gov
 			return err
 		}
 		entry.Decision, entry.Reasons = decision.Status, slices.Clone(decision.Reasons)
-	} else if governed || floor.RequireSignedBundle {
-		entry.Decision, entry.Reasons = "blocked", []string{"delivery governance evaluator unavailable"}
+		entry.SignatureStatus = decision.SignatureStatus
+	} else {
+		entry.SignatureStatus = deliverygovernance.SignatureStatusUnavailable
+		if governed || floor.RequireSignedBundle {
+			entry.Decision, entry.Reasons = "blocked", []string{"delivery governance evaluator unavailable"}
+		}
 	}
 	if floor.RequirePreflight {
 		entry.Decision = "blocked"

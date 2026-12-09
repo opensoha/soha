@@ -2,6 +2,7 @@ package delivery
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainrelease "github.com/opensoha/soha/internal/domain/release"
 	"github.com/opensoha/soha/internal/platform/apperrors"
+	"github.com/stretchr/testify/require"
 )
 
 type floorPlanRepo struct {
@@ -55,6 +57,70 @@ func (r floorPlanTests) ListTestRuns(context.Context, domaintest.TestRunFilter) 
 type frozenDeploymentRelease struct {
 	stubReleaseReader
 	auth domainrelease.InternalReleaseAuthorization
+}
+
+func TestBatchPlanPackagePreflightRequiresFrozenTargetTaskAndConfiguration(t *testing.T) {
+	ctx, principal := t.Context(), deliveryActionPrincipal()
+	floor := sohaapi.DeliveryFloorPolicy{RequirePreflight: true}
+	s, repo, _ := vmDeployFixture(sohaapi.VMDeliveryConfiguration{VMIDs: []string{"vm1"}, TransportMode: "vm_agent"}, &floor)
+	catalog := s.catalog.(stubCatalogReader)
+	vmTarget := catalog.bindings[0].Targets[0]
+	channelTarget := domaincatalog.ReleaseTarget{
+		ID: "channel", Enabled: true, ExecutorKind: artifactPublishExecutor, TargetKind: "artifact_channel",
+		ArtifactPublish: &sohaapi.ArtifactPublishConfiguration{ChannelKind: "soha_software_library", SoftwareName: "Example"},
+	}
+	catalog.bindings[0].Targets = append(catalog.bindings[0].Targets, channelTarget)
+	s.catalog = catalog
+	input := domaindelivery.DeliveryPlanInput{
+		ID: "plan", ApplicationID: "app", ApplicationEnvironmentID: "binding", ReleaseBundleID: "bundle",
+		Action: domaindelivery.ApplicationDeliveryActionDeploy, Impact: map[string]any{"floorPolicy": floor},
+	}
+	require.NoError(t, s.freezeDeploymentBundle(ctx, &input, catalog.bindings[0].Targets))
+	raw, err := json.Marshal(input.Impact)
+	require.NoError(t, err)
+	plan := domaindelivery.DeliveryPlan{
+		ID: input.ID, ApplicationID: input.ApplicationID, ApplicationEnvironmentID: input.ApplicationEnvironmentID,
+		ReleaseBundleID: input.ReleaseBundleID, TargetIDs: []string{vmTarget.ID, channelTarget.ID},
+	}
+	require.NoError(t, json.Unmarshal(raw, &plan.Impact))
+	require.True(t, preflightCoversPlanTargets(plan))
+	request, err := s.deliveryGovernanceRequestForFloor(ctx, principal, plan, floor)
+	require.NoError(t, err)
+	require.Equal(t, repo.order, request.ValidatedPreflightTaskIDs)
+	require.Len(t, request.ValidatedPreflightTaskIDs, 2)
+
+	snapshots, err := frozenPackagePreflights(plan)
+	require.NoError(t, err)
+	vm, channel := snapshots[vmTarget.ID], snapshots[channelTarget.ID]
+	plan.Impact["preflightSnapshots"] = []packagePreflightSnapshot{vm}
+	require.False(t, preflightCoversPlanTargets(plan))
+	plan.Impact["preflightSnapshots"] = []packagePreflightSnapshot{vm, channel}
+	t.Run("different preflight task", func(t *testing.T) {
+		mismatched := vm
+		mismatched.PreflightTaskID = channel.PreflightTaskID
+		plan.Impact["preflightSnapshots"] = []packagePreflightSnapshot{mismatched, channel}
+		_, err := s.deliveryPreflightEvidence(ctx, principal, plan)
+		require.ErrorIs(t, err, apperrors.ErrConflict)
+		plan.Impact["preflightSnapshots"] = []packagePreflightSnapshot{vm, channel}
+	})
+	t.Run("different target id", func(t *testing.T) {
+		mismatched := vm
+		mismatched.TargetID = "another"
+		plan.Impact["preflightSnapshots"] = []packagePreflightSnapshot{mismatched, channel}
+		require.False(t, preflightCoversPlanTargets(plan))
+		plan.Impact["preflightSnapshots"] = []packagePreflightSnapshot{vm, channel}
+	})
+	t.Run("changed channel configuration", func(t *testing.T) {
+		channelTarget.ArtifactPublish.SoftwareName = "Changed"
+		_, err := s.deliveryPreflightEvidence(ctx, principal, plan)
+		require.ErrorIs(t, err, apperrors.ErrConflict)
+		channelTarget.ArtifactPublish.SoftwareName = "Example"
+	})
+	t.Run("changed VM configuration", func(t *testing.T) {
+		vmTarget.VM.VMIDs = []string{"vm1", "vm2"}
+		_, err := s.deliveryPreflightEvidence(ctx, principal, plan)
+		require.ErrorIs(t, err, apperrors.ErrConflict)
+	})
 }
 
 func (r *frozenDeploymentRelease) Trigger(ctx context.Context, p domainidentity.Principal, input domainrelease.TriggerInput) (domainrelease.Record, error) {

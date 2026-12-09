@@ -343,6 +343,9 @@ const NATIVE_ACTION_WORKLOAD_KINDS = new Set([
   'Job',
 ])
 
+const workloadActionKey = (workload: ApplicationRuntimeWorkload) =>
+  [workload.clusterId, workload.namespace, workload.workloadKind, workload.workloadName].join('/')
+
 export function ServiceRuntimeActions({
   applicationId,
   workloads: inputWorkloads,
@@ -359,9 +362,13 @@ export function ServiceRuntimeActions({
   )
   const text = useText()
   const { localeCode } = useI18n()
-  const [scaleIndex, setScaleIndex] = useState<number | null>(null)
+  const [scaleTargetKey, setScaleTargetKey] = useState<string | null>(null)
   const [replicas, setReplicas] = useState<number | null>(null)
-  const scaleTarget = scaleIndex === null ? undefined : workloads[scaleIndex]
+  const scaleIndex =
+    scaleTargetKey === null
+      ? -1
+      : workloads.findIndex((workload) => workloadActionKey(workload) === scaleTargetKey)
+  const scaleTarget = scaleIndex >= 0 ? workloads[scaleIndex] : undefined
   const capability = useClusterCapabilityForCluster(
     'workload.mutations',
     localeCode,
@@ -413,6 +420,23 @@ export function ServiceRuntimeActions({
     triggerCronJob.error ??
     rerunJob.error
   const activeScale = scaleTarget?.workloadKind === 'StatefulSet' ? scaleStatefulSet : scale
+  const scaleQuery = scaleIndex >= 0 ? queries[scaleIndex] : undefined
+  const scaleTargetCanScale =
+    scaleTarget !== undefined &&
+    !scaleQuery?.isError &&
+    ((scaleTarget.workloadKind === 'Deployment' && !scaleTarget.sourceStatus && canRestartDeployment) ||
+      (scaleTarget.workloadKind === 'Deployment' &&
+        Boolean(scaleTarget.sourceStatus) &&
+        canRestartDeployment &&
+        Boolean(scaleQuery?.data?.deployment?.allowedActions?.includes('scale'))) ||
+      (scaleTarget.workloadKind === 'StatefulSet' &&
+        canScaleStatefulSet &&
+        Boolean(scaleQuery?.data?.deployment?.allowedActions?.includes('scale'))))
+  useEffect(() => {
+    if (scaleTargetKey !== null && (!scaleTarget || (!scaleQuery?.isPending && !scaleTargetCanScale))) {
+      setScaleTargetKey(null)
+    }
+  }, [scaleQuery?.isPending, scaleTarget, scaleTargetCanScale, scaleTargetKey])
   if (!canReadRuntime || !workloads.length) return null
   const actionEntries = workloads
     .map((workload, index) => {
@@ -565,7 +589,7 @@ export function ServiceRuntimeActions({
                   !allowedActions.includes('scale')
                 }
                 onClick={() => {
-                  setScaleIndex(index)
+                  setScaleTargetKey(workloadActionKey(workload))
                   setReplicas(detail?.deployment?.desiredReplicas ?? workload.desiredReplicas)
                   scale.reset()
                   scaleStatefulSet.reset()
@@ -681,12 +705,12 @@ export function ServiceRuntimeActions({
       ) : null}
       <Modal
         title={
-          scaleIndex !== null && queries[scaleIndex]?.data?.environment?.isProduction
+          scaleQuery?.data?.environment?.isProduction
             ? text('生产环境扩缩容', 'Scale production workload')
             : text('扩缩容', 'Scale')
         }
-        open={scaleIndex !== null}
-        onCancel={() => setScaleIndex(null)}
+        open={scaleTarget !== undefined}
+        onCancel={() => setScaleTargetKey(null)}
         confirmLoading={activeScale.isPending}
         okText={text('确认扩缩容', 'Confirm scale')}
         okButtonProps={{
@@ -696,9 +720,9 @@ export function ServiceRuntimeActions({
             replicas === null ||
             !Number.isInteger(replicas) ||
             replicas < 0 ||
-            scaleIndex === null ||
-            queries[scaleIndex].isError ||
-            !queries[scaleIndex].data?.deployment?.allowedActions?.includes('scale'),
+            !scaleQuery ||
+            scaleQuery.isError ||
+            !scaleQuery.data?.deployment?.allowedActions?.includes('scale'),
         }}
         onOk={() => {
           if (
@@ -707,9 +731,9 @@ export function ServiceRuntimeActions({
             replicas === null ||
             !Number.isInteger(replicas) ||
             replicas < 0 ||
-            scaleIndex === null ||
-            queries[scaleIndex].isError ||
-            !queries[scaleIndex].data?.deployment?.allowedActions?.includes('scale')
+            !scaleQuery ||
+            scaleQuery.isError ||
+            !scaleQuery.data?.deployment?.allowedActions?.includes('scale')
           )
             return
           activeScale.mutate(
@@ -720,7 +744,7 @@ export function ServiceRuntimeActions({
             },
             {
               onSuccess: () => {
-                setScaleIndex(null)
+                setScaleTargetKey(null)
                 invalidateDelivery()
               },
             },
@@ -730,7 +754,7 @@ export function ServiceRuntimeActions({
         <p>
           {scaleTarget?.workloadName} · {scaleTarget?.clusterId} / {scaleTarget?.namespace}
         </p>
-        <p>{scaleIndex === null ? '' : queries[scaleIndex]?.data?.environment?.name}</p>
+        <p>{scaleQuery?.data?.environment?.name ?? ''}</p>
         <label htmlFor="service-scale-replicas">{text('副本数', 'Replicas')} </label>
         <InputNumber
           id="service-scale-replicas"

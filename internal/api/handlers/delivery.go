@@ -18,6 +18,7 @@ import (
 	"github.com/opensoha/soha/internal/api/dto"
 	apiMiddleware "github.com/opensoha/soha/internal/api/middleware"
 	apiresponse "github.com/opensoha/soha/internal/api/response"
+	appexecution "github.com/opensoha/soha/internal/application/execution"
 	domainapp "github.com/opensoha/soha/internal/domain/application"
 	domainbuild "github.com/opensoha/soha/internal/domain/build"
 	domaincatalog "github.com/opensoha/soha/internal/domain/catalog"
@@ -817,12 +818,14 @@ func (h *DeliveryHandler) ClaimExecutionTask(c *gin.Context) {
 		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid execution claim payload")
 		return
 	}
+	var serviceAccountID string
 	if accessCtx := apiMiddleware.AccessContextFromContext(c); accessCtx.TokenKind == "service_account_token" {
 		principal := apiMiddleware.PrincipalFromContext(c)
-		if strings.TrimSpace(req.AgentID) == "" || (req.AgentID != principal.UserID && req.AgentID != principal.UserName) {
+		if accessCtx.SubjectType != "service_account" || strings.TrimSpace(req.AgentID) == "" || req.AgentID != principal.UserID {
 			apiresponse.Error(c, http.StatusForbidden, "access_denied", "authenticated service account does not match claimed agentId")
 			return
 		}
+		serviceAccountID = principal.UserID
 	}
 	providers := h.authorizedExecutionProviders(c, req.ProviderKinds)
 	if len(providers) == 0 {
@@ -830,14 +833,15 @@ func (h *DeliveryHandler) ClaimExecutionTask(c *gin.Context) {
 		return
 	}
 	c.Header("Cache-Control", "no-store")
+	ctx := appexecution.WithRunnerClaimAuthentication(c.Request.Context(), serviceAccountID)
 	var item domaindelivery.ExecutionTask
 	var err error
 	if runner, ok := h.runner.(interface {
 		ClaimExecutionTaskWithLabels(context.Context, []string, string, string, map[string]string) (domaindelivery.ExecutionTask, error)
 	}); ok {
-		item, err = runner.ClaimExecutionTaskWithLabels(c.Request.Context(), providers, req.AgentID, req.RuntimeEndpoint, req.RunnerLabels)
+		item, err = runner.ClaimExecutionTaskWithLabels(ctx, providers, req.AgentID, req.RuntimeEndpoint, req.RunnerLabels)
 	} else {
-		item, err = h.runner.ClaimExecutionTask(c.Request.Context(), providers, req.AgentID, req.RuntimeEndpoint)
+		item, err = h.runner.ClaimExecutionTask(ctx, providers, req.AgentID, req.RuntimeEndpoint)
 	}
 	if err != nil {
 		if errors.Is(err, apperrors.ErrNotFound) {

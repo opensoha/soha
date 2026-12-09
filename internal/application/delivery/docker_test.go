@@ -8,11 +8,13 @@ import (
 	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	appdocker "github.com/opensoha/soha/internal/application/docker"
 	domainaigateway "github.com/opensoha/soha/internal/domain/aigateway"
+	domaincatalog "github.com/opensoha/soha/internal/domain/catalog"
 	domaindelivery "github.com/opensoha/soha/internal/domain/delivery"
 	domaindocker "github.com/opensoha/soha/internal/domain/docker"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainworkflow "github.com/opensoha/soha/internal/domain/workflow"
 	"github.com/opensoha/soha/internal/platform/apperrors"
+	"github.com/stretchr/testify/require"
 )
 
 type batchDockerFixture struct {
@@ -86,6 +88,35 @@ func TestDockerPreflightObservesReceiptWhileHostUnavailable(t *testing.T) {
 		})
 	}
 }
+
+func TestDockerDispatchRejectsUnmaterializedConfigFiles(t *testing.T) {
+	ctx, principal := t.Context(), deliveryActionPrincipal()
+	f := &batchDockerFixture{operations: map[string]domaindocker.Operation{}}
+	s := &Service{docker: f}
+	snapshot := sohaapi.DockerDeliverySnapshot{
+		TargetID: "target", ConfigFileDigests: map[string]string{"config/site.ini": "digest"},
+	}
+	plan := domaindelivery.DeliveryPlan{DockerSnapshots: []sohaapi.DockerDeliverySnapshot{snapshot}}
+	require.ErrorIs(t, s.ensureDockerPreflights(ctx, principal, plan), apperrors.ErrUnsupportedOperation)
+	input := domaindelivery.ApplicationDeliveryActionInput{DockerSnapshots: plan.DockerSnapshots}
+	result := domaindelivery.ApplicationDeliveryActionResult{}
+	require.ErrorIs(t, s.applyDockerDelivery(ctx, principal, snapshot.TargetID, input, &result), apperrors.ErrUnsupportedOperation)
+	require.Empty(t, result.DockerOperationIDs)
+
+	target := domaincatalog.ReleaseTarget{
+		ID: "target", ExecutorKind: "docker_compose",
+		Docker: &sohaapi.DockerDeliveryConfiguration{
+			ConfigFileMounts: []sohaapi.DockerConfigFileMount{{ReleaseBundleFilePath: "site.ini", TargetRelativePath: "config/site.ini"}},
+		},
+	}
+	require.ErrorIs(t, s.validateDockerDelivery(ctx, principal, []domaincatalog.ReleaseTarget{target}, domaindelivery.ApplicationDeliveryActionInput{}), apperrors.ErrUnsupportedOperation)
+	frozen := domainworkflow.DeliveryTargetSnapshot{FrozenReleaseTarget: &target}
+	plan.DockerSnapshots[0].ConfigFileDigests = nil
+	_, err := s.batchDockerPreflight(ctx, principal, frozen, plan, domainworkflow.NodeRun{})
+	require.ErrorIs(t, err, apperrors.ErrUnsupportedOperation)
+	require.Empty(t, f.operations)
+}
+
 func (f *batchDockerFixture) GetOperation(_ context.Context, _ domainidentity.Principal, id string) (domaindocker.Operation, error) {
 	item, ok := f.operations[id]
 	if !ok {

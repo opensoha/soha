@@ -5,11 +5,13 @@ import (
 	jsonv2 "encoding/json/v2"
 	"fmt"
 	"io"
+	"log/slog"
 	"mime"
 	"net/http"
 	"path"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/gin-gonic/gin"
@@ -120,9 +122,33 @@ func (h *DeliveryHandler) DownloadArtifact(c *gin.Context) {
 		c.Header("ETag", strconv.Quote(artifact.Digest))
 	}
 	metadataContentType, _ := artifact.Metadata["contentType"].(string)
-	c.Status(http.StatusOK)
 	c.Header("Content-Type", artifactDownloadContentType(metadataContentType))
-	_, _ = io.Copy(c.Writer, body)
+	if artifact.SizeBytes > 0 {
+		c.Header("Content-Length", strconv.FormatInt(artifact.SizeBytes, 10))
+	}
+	c.Status(http.StatusOK)
+	written, err := io.Copy(c.Writer, body)
+	if err == nil && artifact.SizeBytes > 0 && written != artifact.SizeBytes {
+		err = io.ErrUnexpectedEOF
+	}
+	if err != nil {
+		handleArtifactStreamError(c, artifact, written, err)
+	}
+}
+
+func handleArtifactStreamError(c *gin.Context, artifact domaindelivery.ExecutionArtifact, written int64, err error) {
+	slog.WarnContext(c.Request.Context(), "artifact download stream failed", "artifactId", artifact.ID,
+		"bytesWritten", written, "expectedBytes", artifact.SizeBytes, "errorType", fmt.Sprintf("%T", err))
+	if !c.Writer.Written() {
+		for _, header := range []string{"Content-Disposition", "Content-Length", "Content-Type", "ETag"} {
+			c.Writer.Header().Del(header)
+		}
+		writeError(c, apperrors.ErrServiceUnavailable)
+		return
+	}
+	c.Abort()
+	// Suppress the final flush so an incomplete stream cannot end with a successful chunk terminator.
+	_ = http.NewResponseController(c.Writer).SetWriteDeadline(time.Now())
 }
 
 func artifactDownloadFilename(name string) string {

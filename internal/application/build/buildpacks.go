@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	sohaapi "github.com/opensoha/soha/contracts/gen/go/sohaapi"
+	"github.com/opensoha/soha/internal/application/execution"
 	domainaccess "github.com/opensoha/soha/internal/domain/access"
 	domainapp "github.com/opensoha/soha/internal/domain/application"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
@@ -210,6 +211,9 @@ func (s *Service) buildSecretContext(ctx context.Context, principal domainidenti
 	pinned, err := s.secrets.PinReferences(ctx, principal, refs, target)
 	if err != nil {
 		return ctx, err
+	}
+	if metadata["requireTrustedRunner"] == true {
+		target.Purpose = execution.ArtifactSigningSecretPurpose
 	}
 	refs = make(map[string]string, len(pinned))
 	for _, ref := range pinned {

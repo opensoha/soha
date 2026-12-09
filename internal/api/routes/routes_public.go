@@ -113,6 +113,7 @@ func registerPublicRoutes(v1 *gin.RouterGroup, cfg cfgpkg.Config, deps Dependenc
 		v1.POST("/delivery/execution-callbacks", deps.Delivery.RecordExecutionCallback)
 		v1.Group("", apiMiddleware.RequireModule(deps.ModuleState, "delivery")).POST("/delivery/execution-tasks/claim", deps.Delivery.ClaimExecutionTask)
 		v1.Group("", apiMiddleware.RequireModule(deps.ModuleState, "delivery")).POST("/delivery"+deliveryChannelAckPath,
+			limits.Middleware("delivery-channel-ack-ip", 300, time.Minute, nil),
 			limits.Middleware("delivery-channel-ack", 120, time.Minute, func(c *gin.Context) string { return c.Param("publicationID") }), deps.Delivery.AcknowledgeChannelPublication)
 	}
 	registerDeliveryUploadRoutes(v1, deps)

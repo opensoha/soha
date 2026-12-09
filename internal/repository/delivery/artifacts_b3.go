@@ -56,6 +56,19 @@ func scanReleaseBundle(row deliveryRowScanner) (domaindelivery.ReleaseBundle, er
 	return item, nil
 }
 
+func (r *Repository) UpdateReleaseBundleSignature(ctx context.Context, bundle domaindelivery.ReleaseBundle) (domaindelivery.ReleaseBundle, error) {
+	row := dbtx.DB(ctx, r.db).Raw(`UPDATE release_bundles
+		SET signature_status = ?, signature_key_id = ?, signature_payload = ?, updated_at = clock_timestamp()
+		WHERE id = ? AND status = 'ready' AND COALESCE(NULLIF(btrim(manifest_digest), ''), btrim(artifact_digest)) = ?
+		RETURNING `+releaseBundleColumns,
+		bundle.SignatureStatus, bundle.SignatureKeyID, bundle.SignaturePayload, bundle.ID, bundle.EffectiveManifestDigest()).Row()
+	updated, err := scanReleaseBundle(row)
+	if errors.Is(err, apperrors.ErrNotFound) {
+		return updated, fmt.Errorf("%w: release bundle is no longer ready with the signed digest", apperrors.ErrConflict)
+	}
+	return updated, err
+}
+
 func (r *Repository) queryReleaseBundles(ctx context.Context, query string, args ...any) ([]domaindelivery.ReleaseBundle, error) {
 	rows, err := dbtx.DB(ctx, r.db).Raw(query, args...).Rows()
 	if err != nil {

@@ -324,6 +324,7 @@ type ArtifactFilter struct {
 	Status                   string
 	Digest                   string
 	Limit                    int
+	Offset                   int
 }
 
 const defaultOperationTimeoutSeconds = 300

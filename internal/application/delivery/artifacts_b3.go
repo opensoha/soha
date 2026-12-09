@@ -29,12 +29,63 @@ type TestRunTraceReader interface {
 	ListTestRuns(context.Context, domaintest.TestRunFilter) ([]domaintest.TestRun, error)
 }
 
-type executionArtifactReader interface {
+type deliveryViewOptions struct {
+	testRuns TestRunTraceReader
+	basePath string
+}
+
+func (v deliveryViewOptions) ListTestRuns(ctx context.Context, filter domaintest.TestRunFilter) ([]domaintest.TestRun, error) {
+	if v.testRuns == nil {
+		return nil, nil
+	}
+	return v.testRuns.ListTestRuns(ctx, filter)
+}
+
+type downloadableArtifactReader interface {
 	GetExecutionArtifact(ctx context.Context, artifactID string) (domaindelivery.ExecutionArtifact, error)
+	GetUploadTicket(ctx context.Context, id string) (domaindelivery.ArtifactUploadTicket, error)
 }
 
 func (s *Service) SetArtifactObjectStorage(store ArtifactObjectReader) { s.artifactStorage = store }
-func (s *Service) SetTestRunTraceReader(reader TestRunTraceReader)     { s.testRunTraceReader = reader }
+
+func (s *Service) SetTestRunTraceReader(reader TestRunTraceReader) {
+	if options, ok := s.testRunTraceReader.(deliveryViewOptions); ok {
+		options.testRuns = reader
+		s.testRunTraceReader = options
+	} else {
+		s.testRunTraceReader = reader
+	}
+}
+
+func (s *Service) SetAPIBasePath(basePath string) {
+	options, ok := s.testRunTraceReader.(deliveryViewOptions)
+	if !ok {
+		options.testRuns = s.testRunTraceReader
+	}
+	basePath = strings.Trim(strings.TrimSpace(basePath), "/")
+	if basePath == "" {
+		s.testRunTraceReader = options.testRuns
+		return
+	}
+	options.basePath = "/" + basePath
+	s.testRunTraceReader = options
+}
+
+type channelAPIBasePathKey struct{}
+
+func (s *Service) WithChannelAPIBasePath(ctx context.Context, basePath string) context.Context {
+	return context.WithValue(ctx, channelAPIBasePathKey{}, strings.TrimRight(basePath, "/"))
+}
+
+func (s *Service) channelAPIBasePath(ctx context.Context) string {
+	if basePath, ok := ctx.Value(channelAPIBasePathKey{}).(string); ok {
+		return basePath
+	}
+	if options, ok := s.testRunTraceReader.(deliveryViewOptions); ok {
+		return options.basePath
+	}
+	return "/api/v1"
+}
 
 func (s *Service) PromoteReleaseBundle(ctx context.Context, principal domainidentity.Principal, bundleID string, input domaindelivery.ReleaseBundlePromoteInput) (domaindelivery.ReleaseBundle, error) {
 	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermDeliveryReleasesTrigger); err != nil {
@@ -108,7 +159,7 @@ func (s *Service) DownloadArtifact(ctx context.Context, principal domainidentity
 	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermDeliveryReleaseBundlesView); err != nil {
 		return domaindelivery.ExecutionArtifact{}, nil, err
 	}
-	repo, ok := s.repository.(executionArtifactReader)
+	repo, ok := s.repository.(downloadableArtifactReader)
 	if !ok || s.artifactStorage == nil {
 		return domaindelivery.ExecutionArtifact{}, nil, fmt.Errorf("%w: artifact download is unavailable", apperrors.ErrServiceUnavailable)
 	}
@@ -119,15 +170,20 @@ func (s *Service) DownloadArtifact(ctx context.Context, principal domainidentity
 	if err := s.authorizeRuntimeScope(ctx, principal, artifact.ApplicationID, artifact.ApplicationEnvironmentID); err != nil {
 		return domaindelivery.ExecutionArtifact{}, nil, err
 	}
-	key := firstNonEmpty(metadataString(artifact.Metadata, "storageKey"), artifact.Ref)
-	if !validArtifactObjectKey(key) {
-		return domaindelivery.ExecutionArtifact{}, nil, fmt.Errorf("%w: invalid artifact storage key", apperrors.ErrInvalidArgument)
-	}
-	integrationID := metadataString(artifact.Metadata, "storageIntegrationId")
-	body, err := s.artifactStorage.Open(ctx, integrationID, key)
+	ticket, err := repo.GetUploadTicket(ctx, artifact.ID)
 	if err != nil {
 		return domaindelivery.ExecutionArtifact{}, nil, err
 	}
+	if ticket.Status != domaindelivery.UploadTicketStatusCompleted || ticket.ArtifactID != artifact.ID ||
+		ticket.ExecutionTaskID == "" || ticket.ExecutionTaskID != artifact.ExecutionTaskID || !validArtifactObjectKey(ticket.StorageKey) {
+		return domaindelivery.ExecutionArtifact{}, nil, fmt.Errorf("%w: artifact has no matching completed storage upload", apperrors.ErrInvalidArgument)
+	}
+	body, err := s.artifactStorage.Open(ctx, ticket.StorageIntegrationID, ticket.StorageKey)
+	if err != nil {
+		return domaindelivery.ExecutionArtifact{}, nil, err
+	}
+	artifact.SizeBytes = ticket.SizeBytes
+	artifact.Metadata = map[string]any{"contentType": ticket.ContentType}
 	s.recordArtifactAction(ctx, principal, "delivery.artifact.download", "ExecutionArtifact", artifact.ID)
 	return artifact, body, nil
 }

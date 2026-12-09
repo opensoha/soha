@@ -792,7 +792,13 @@ func (r *Repository) ClaimExecutionTaskWithTrust(ctx context.Context, providerKi
  AND (provider_kind NOT LIKE 'proxy_deployment.%' OR provider_kind = ?)
  AND (provider_kind NOT LIKE 'radius_deployment.%' OR provider_kind = ?)
 			  AND provider_kind NOT LIKE 'external_pipeline.%'
-			  AND (provider_kind NOT LIKE 'vm_ssh.%' OR payload->>'executionAgentId' = ?)
+			  AND (
+				(provider_kind NOT LIKE 'vm_ssh.%' AND (provider_kind <> 'vm_agent'
+				 OR COALESCE(NULLIF(payload->>'executionAgentId', ''), payload->>'agentId', '') = ''))
+				OR (CASE WHEN provider_kind = 'vm_agent'
+				 THEN COALESCE(NULLIF(payload->>'executionAgentId', ''), payload->>'agentId')
+				 ELSE payload->>'executionAgentId' END) = ?
+			  )
 			  AND (
 				(COALESCE(payload->>'requireTrustedRunner', 'false') <> 'true'
 				 AND (COALESCE(required_runner_labels, '{}'::jsonb) = '{}'::jsonb OR required_runner_labels <@ ?::jsonb))
@@ -1185,6 +1191,10 @@ func (r *Repository) ListArtifacts(ctx context.Context, filter domaindelivery.Ar
 	}
 	query += " ORDER BY created_at ASC LIMIT ?"
 	args = append(args, limit)
+	if filter.Offset > 0 {
+		query += " OFFSET ?"
+		args = append(args, filter.Offset)
+	}
 	rows, err := dbtx.DB(ctx, r.db).Raw(query, args...).Rows()
 	if err != nil {
 		return nil, fmt.Errorf("query execution artifacts: %w", err)

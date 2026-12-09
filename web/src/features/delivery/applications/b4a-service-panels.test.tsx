@@ -176,6 +176,9 @@ describe('B4a Compose and App Channel service panels', () => {
     expect(container.textContent).toContain('https://shop.example.com')
     expect(container.textContent).toContain('configs/nginx.conf → conf.d/nginx.conf')
     expect(container.textContent).toContain('查看日志')
+    expect(
+      container.querySelector('a[href="/compute/runtimes/projects/proj-1?service=web&tab=logs"]'),
+    ).not.toBeNull()
     expect(container.textContent).not.toContain('进入终端')
   })
 

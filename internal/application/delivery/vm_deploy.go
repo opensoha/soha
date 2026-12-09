@@ -24,7 +24,8 @@ import (
 const vmPackageExecutor = "vm_package"
 
 type vmDeploymentIntent struct {
-	Action, SourceID, Reason, ExpectedArtifactDigest string
+	Action, Reason, ExpectedArtifactDigest string
+	Source                                 *dd.VMDeployment
 }
 
 type vmDeploymentRepository interface {
@@ -309,12 +310,12 @@ func (s *Service) createVMDeployment(ctx context.Context, principal di.Principal
 	if err != nil {
 		return dd.VMDeployment{}, err
 	}
-	hosts, err := s.freezeVMHosts(ctx, principal, repo, dep, cfg, input.VMIDs)
+	hosts, err := s.freezeVMHosts(ctx, principal, repo, dep, cfg, input.VMIDs, intent.Source)
 	if err != nil {
 		return dd.VMDeployment{}, err
 	}
 	dep.Summary = dd.VMDeploymentSummary{TotalHosts: len(hosts), UnchangedCount: len(hosts)}
-	if err := persistVMReservations(ctx, repo, dep, hosts); err != nil {
+	if err := persistVMReservations(ctx, repo, dep, hosts, intent.Source); err != nil {
 		return dd.VMDeployment{}, err
 	}
 	auditCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
@@ -327,14 +328,23 @@ type vmExecutionCreationTransaction interface {
 	WithExecutionCreation(context.Context, func(context.Context) error) error
 }
 
-func persistVMReservations(ctx context.Context, repo vmDeploymentRepository, dep dd.VMDeployment, hosts []dd.VMHostExecution) error {
+func persistVMReservations(ctx context.Context, repo vmDeploymentRepository, dep dd.VMDeployment, hosts []dd.VMHostExecution, source *dd.VMDeployment) error {
 	if transaction, ok := repo.(vmExecutionCreationTransaction); ok {
 		return transaction.WithExecutionCreation(ctx, func(txCtx context.Context) error {
 			if _, err := repo.CreateVMDeployment(txCtx, dep); err != nil {
 				return err
 			}
-			_, err := repo.CreateVMHostExecutions(txCtx, hosts)
-			return err
+			if _, err := repo.CreateVMHostExecutions(txCtx, hosts); err != nil {
+				return err
+			}
+			if source == nil {
+				return nil
+			}
+			latest, err := latestVMHosts(txCtx, repo, dep.ApplicationEnvironmentID, dep.TargetID)
+			if err != nil {
+				return err
+			}
+			return validateVMRecoveryHosts(dep, source, hosts, latest)
 		})
 	}
 	dep, err := repo.CreateVMDeployment(ctx, dep)
@@ -364,12 +374,16 @@ func (s *Service) prepareVMDeployment(ctx context.Context, principal di.Principa
 		return dep, nil, err
 	}
 	cfg := target.VM
-	revision := effectiveCommandRevision(cfg)
-	if input.ExpectedCommandRevision > 0 && input.ExpectedCommandRevision != revision {
-		return dep, nil, fmt.Errorf("%w: VM remote command revision changed; review diff before deploying", apperrors.ErrConflict)
-	}
 	env, err := s.catalog.GetEnvironment(ctx, principal, binding.EnvironmentID)
 	if err != nil {
+		return dep, nil, err
+	}
+	floor := domaincatalog.EffectiveFloorPolicy(env, binding)
+	floor, err = s.vmRecoveryFloor(ctx, floor, intent.Source)
+	if err != nil {
+		return dep, nil, err
+	}
+	if err := validateVMCommandRevision(cfg, floor, input.ExpectedCommandRevision, intent); err != nil {
 		return dep, nil, err
 	}
 	bundle, err := s.scopedReleaseBundle(ctx, principal, input.ReleaseBundleID)
@@ -380,8 +394,47 @@ func (s *Service) prepareVMDeployment(ctx context.Context, principal di.Principa
 	if err != nil {
 		return dep, nil, err
 	}
-	dep.DeliveryPlanID, err = s.evaluateVMGovernance(ctx, principal, dep, bundle, domaincatalog.EffectiveFloorPolicy(env, binding))
+	dep.DeliveryPlanID, err = s.evaluateVMGovernance(ctx, principal, dep, bundle, cfg, floor)
 	return dep, cfg, err
+}
+
+func (s *Service) vmRecoveryFloor(ctx context.Context, floor sohaapi.DeliveryFloorPolicy, source *dd.VMDeployment) (sohaapi.DeliveryFloorPolicy, error) {
+	if source == nil || source.DeliveryPlanID == "" {
+		return floor, nil
+	}
+	plan, err := s.repository.GetDeliveryPlan(ctx, source.DeliveryPlanID)
+	if err != nil {
+		return floor, err
+	}
+	if plan.ApplicationID != source.ApplicationID || plan.ApplicationEnvironmentID != source.ApplicationEnvironmentID || plan.ReleaseBundleID != source.ReleaseBundleID {
+		return floor, apperrors.ErrConflict
+	}
+	frozen, err := recordedDeliveryPlanFloor(plan)
+	floor.RequireApproval = floor.RequireApproval || plan.RequiresApproval || approvalStatus(plan) == "approved" || frozen.RequireApproval
+	floor.RequirePreflight = floor.RequirePreflight || frozen.RequirePreflight
+	return floor, err
+}
+
+func validateVMCommandRevision(cfg *sohaapi.VMDeliveryConfiguration, floor sohaapi.DeliveryFloorPolicy, expected int, intent vmDeploymentIntent) error {
+	revision := effectiveCommandRevision(cfg)
+	if intent.Source != nil {
+		if cfg.DeployDir != intent.Source.DeployDir {
+			return fmt.Errorf("%w: VM deployDir changed since the source deployment", apperrors.ErrConflict)
+		}
+		if expected == 0 {
+			expected = intent.Source.CommandRevision
+			if expected != revision || intent.Source.CommandRevisionDigest != dd.VMCommandRevisionDigest(cfg) {
+				return fmt.Errorf("%w: VM recovery command revision no longer matches the source deployment", apperrors.ErrConflict)
+			}
+		}
+	}
+	if expected == 0 && (floor.RequireApproval || dd.VMHasControlledCommands(cfg)) {
+		return fmt.Errorf("%w: expectedCommandRevision is required for this VM deployment", apperrors.ErrConflict)
+	}
+	if expected != 0 && expected != revision {
+		return fmt.Errorf("%w: VM remote command revision changed; review diff before deploying", apperrors.ErrConflict)
+	}
+	return nil
 }
 
 func buildVMDeployment(principal di.Principal, binding domaincatalog.ApplicationEnvironment, target domaincatalog.ReleaseTarget, bundle dd.ReleaseBundle, input dd.VMDeployInput, intent vmDeploymentIntent) (dd.VMDeployment, error) {
@@ -396,10 +449,7 @@ func buildVMDeployment(principal di.Principal, binding domaincatalog.Application
 	if input.WaveSize < 0 || input.WaveSize > 100 {
 		return dd.VMDeployment{}, fmt.Errorf("%w: invalid VM waveSize", apperrors.ErrInvalidArgument)
 	}
-	waveSize, stop := cfg.WaveSize, cfg.StopOnWaveFailure
-	if input.WaveSize > 0 {
-		waveSize = input.WaveSize
-	}
+	stop := cfg.StopOnWaveFailure
 	if input.StopOnWaveFailure != nil {
 		stop = *input.StopOnWaveFailure
 	}
@@ -409,12 +459,16 @@ func buildVMDeployment(principal di.Principal, binding domaincatalog.Application
 		UnpackCommand: cfg.UnpackCommand, PreSwitchCommands: slices.Clone(cfg.PreSwitchCommands), ReloadCommand: cfg.ReloadCommand,
 		HealthCheck: cfg.HealthCheck, AccessTokenID: principal.AccessTokenID,
 	}
+	sourceID := ""
+	if intent.Source != nil {
+		sourceID = intent.Source.ID
+	}
 	return dd.VMDeployment{
 		ID: uuid.NewString(), ApplicationID: binding.ApplicationID, ApplicationEnvironmentID: binding.ID, ServiceID: target.ResolvedServiceID(), TargetID: target.ID,
-		ReleaseBundleID: bundle.ID, Action: intent.Action, SourceDeploymentID: intent.SourceID, ManifestDigest: manifestDigest,
+		ReleaseBundleID: bundle.ID, Action: intent.Action, SourceDeploymentID: sourceID, ManifestDigest: manifestDigest,
 		ArtifactPath: file.Path, ArtifactSHA256: file.SHA256, DeployDir: cfg.DeployDir, CommandRevision: effectiveCommandRevision(cfg),
 		CommandRevisionDigest: dd.VMCommandRevisionDigest(cfg), SanitizedCommandDiff: dd.BuildVMCommandDiff(nil, cfg),
-		Status: dd.VMDeployStatusQueued, WaveSize: waveSize, StopOnWaveFailure: stop,
+		Status: dd.VMDeployStatusQueued, WaveSize: input.WaveSize, StopOnWaveFailure: stop,
 		Metadata:  map[string]any{"vmSnapshot": snapshot, "reason": dd.SanitizeVMCommand(intent.Reason)},
 		CreatedBy: principal.UserID, CreatedAt: now, UpdatedAt: now,
 	}, nil
@@ -468,7 +522,7 @@ func vmReleaseDirName(bundleID, digest string) string {
 	return name + "-" + strings.TrimPrefix(digest, "sha256:")[:12]
 }
 
-func (s *Service) evaluateVMGovernance(ctx context.Context, principal di.Principal, dep dd.VMDeployment, bundle dd.ReleaseBundle, floor sohaapi.DeliveryFloorPolicy) (string, error) {
+func (s *Service) evaluateVMGovernance(ctx context.Context, principal di.Principal, dep dd.VMDeployment, bundle dd.ReleaseBundle, cfg *sohaapi.VMDeliveryConfiguration, floor sohaapi.DeliveryFloorPolicy) (string, error) {
 	if floor.RequireSignedBundle && bundle.SignatureStatus != dd.SignatureStatusVerified {
 		return "", fmt.Errorf("%w: a verified bundle signature is required", apperrors.ErrConflict)
 	}
@@ -476,7 +530,7 @@ func (s *Service) evaluateVMGovernance(ctx context.Context, principal di.Princip
 	if err != nil {
 		return "", fmt.Errorf("%w: required VM test plans could not be resolved: %w", apperrors.ErrConflict, err)
 	}
-	plan, err := s.vmGovernancePlan(ctx, dep, floor)
+	plan, err := s.vmGovernancePlan(ctx, dep, cfg, floor)
 	if err != nil {
 		return "", err
 	}
@@ -491,7 +545,7 @@ func (s *Service) evaluateVMGovernance(ctx context.Context, principal di.Princip
 		ApplicationEnvironmentID: dep.ApplicationEnvironmentID, ReleaseBundleID: dep.ReleaseBundleID,
 		RequiresApproval: floor.RequireApproval, ApprovalStatus: approvalStatus(plan), ApproverID: deliveryPlanApproverID(plan),
 		RequireSignedBundle: floor.RequireSignedBundle, RequiredTestPlanIDs: floor.RequiredTestPlanIDs,
-		AllowedTestSourceEnvIDs: floor.AllowedTestSourceEnvIDs, ExpectedArtifactDigest: bundle.ArtifactDigest,
+		AllowedTestSourceEnvIDs: floor.AllowedTestSourceEnvIDs, ExpectedArtifactDigest: firstNonEmpty(bundle.EffectiveManifestDigest(), bundle.ArtifactDigest),
 		RequiresValidation: floor.RequirePreflight || len(floor.RequiredTestPlanIDs) > 0, AIStatus: "available",
 	}
 	if floor.RequirePreflight {
@@ -513,7 +567,7 @@ func (s *Service) evaluateVMGovernance(ctx context.Context, principal di.Princip
 	return plan.ID, nil
 }
 
-func (s *Service) vmGovernancePlan(ctx context.Context, dep dd.VMDeployment, floor sohaapi.DeliveryFloorPolicy) (dd.DeliveryPlan, error) {
+func (s *Service) vmGovernancePlan(ctx context.Context, dep dd.VMDeployment, cfg *sohaapi.VMDeliveryConfiguration, floor sohaapi.DeliveryFloorPolicy) (dd.DeliveryPlan, error) {
 	var empty dd.DeliveryPlan
 	if !floor.RequireApproval && !floor.RequirePreflight {
 		return empty, nil
@@ -527,19 +581,48 @@ func (s *Service) vmGovernancePlan(ctx context.Context, dep dd.VMDeployment, flo
 	if err != nil {
 		return empty, err
 	}
+	target, err := packageTargetSnapshot(domaincatalog.ReleaseTarget{ID: dep.TargetID, Enabled: true, ExecutorKind: vmPackageExecutor, VM: cfg})
+	if err != nil {
+		return empty, err
+	}
 	for _, plan := range plans {
-		if plan.ApplicationID != dep.ApplicationID || plan.ApplicationEnvironmentID != dep.ApplicationEnvironmentID || plan.ReleaseBundleID != dep.ReleaseBundleID {
+		if !vmPlanScopeMatches(plan, dep) {
 			continue
 		}
-		if plan.TargetID != dep.TargetID && !slices.Contains(plan.TargetIDs, dep.TargetID) {
+		if floor.RequireApproval && approvalStatus(plan) != "approved" {
 			continue
 		}
-		if floor.RequireApproval && approvalStatus(plan) != "approved" || floor.RequirePreflight && !preflightCoversPlanTargets(plan) {
+		snapshots, err := frozenPackagePreflights(plan)
+		snapshot := snapshots[dep.TargetID]
+		if err != nil || !vmPlanTargetMatches(snapshot, target, dep) {
+			continue
+		}
+		if floor.RequirePreflight && !vmPlanPreflightMatches(plan, snapshot, dep) {
 			continue
 		}
 		return plan, nil
 	}
 	return empty, gateErr
+}
+
+func vmPlanScopeMatches(plan dd.DeliveryPlan, dep dd.VMDeployment) bool {
+	action := dd.ApplicationDeliveryActionDeploy
+	if dep.Action == dd.VMActionRollback {
+		action = dd.ApplicationDeliveryActionRollback
+	}
+	return plan.Action == action && plan.ApplicationID == dep.ApplicationID && plan.ApplicationEnvironmentID == dep.ApplicationEnvironmentID &&
+		plan.ReleaseBundleID == dep.ReleaseBundleID && slices.Contains(planPreflightTargetIDs(plan), dep.TargetID)
+}
+
+func vmPlanTargetMatches(snapshot, target packagePreflightSnapshot, dep dd.VMDeployment) bool {
+	return snapshot.ExecutorKind == vmPackageExecutor && snapshot.ConfigDigest == target.ConfigDigest &&
+		snapshot.DeployDir == dep.DeployDir && snapshot.CommandRevisionDigest == dep.CommandRevisionDigest &&
+		slices.Equal(snapshot.VMIDs, target.VMIDs)
+}
+
+func vmPlanPreflightMatches(plan dd.DeliveryPlan, snapshot packagePreflightSnapshot, dep dd.VMDeployment) bool {
+	return snapshot.PreflightTaskID != "" && snapshot.ManifestDigest == dep.ManifestDigest &&
+		snapshot.ArtifactPath == dep.ArtifactPath && snapshot.ArtifactDigest == dep.ArtifactSHA256 && preflightCoversPlanTargets(plan)
 }
 
 func latestVMHosts(ctx context.Context, repo vmDeploymentRepository, bindingID, targetID string) (map[string]dd.VMHostExecution, error) {
@@ -558,7 +641,7 @@ func (s *Service) vmRunnerIdentities(ctx context.Context) ([]dd.RunnerIdentity, 
 	return s.vmRunners.ListRunnerIdentities(ctx)
 }
 
-func (s *Service) freezeVMHosts(ctx context.Context, principal di.Principal, repo vmDeploymentRepository, dep dd.VMDeployment, cfg *sohaapi.VMDeliveryConfiguration, requestedIDs []string) ([]dd.VMHostExecution, error) {
+func (s *Service) freezeVMHosts(ctx context.Context, principal di.Principal, repo vmDeploymentRepository, dep dd.VMDeployment, cfg *sohaapi.VMDeliveryConfiguration, requestedIDs []string, source *dd.VMDeployment) ([]dd.VMHostExecution, error) {
 	ids, err := selectVMIDs(cfg.VMIDs, requestedIDs)
 	if err != nil {
 		return nil, err
@@ -592,7 +675,24 @@ func (s *Service) freezeVMHosts(ctx context.Context, principal di.Principal, rep
 		host.PreviousReleaseDigest, host.TargetReleaseDigest = vmKnownDigest(latest[id]), dep.ArtifactSHA256
 		hosts = append(hosts, host)
 	}
-	return hosts, nil
+	return hosts, validateVMRecoveryHosts(dep, source, hosts, latest)
+}
+
+func validateVMRecoveryHosts(dep dd.VMDeployment, source *dd.VMDeployment, hosts []dd.VMHostExecution, latest map[string]dd.VMHostExecution) error {
+	if source == nil {
+		return nil
+	}
+	byVM := make(map[string]dd.VMHostExecution, len(source.Hosts))
+	for _, host := range source.Hosts {
+		byVM[host.VMID] = host
+	}
+	for _, host := range hosts {
+		current, previous := latest[host.VMID], byVM[host.VMID]
+		if current.ID != "" && current.DeploymentID != dep.ID && current.ID != previous.ID && current.ObservedReleaseDigest != previous.ObservedReleaseDigest {
+			return fmt.Errorf("%w: VM %s has a newer observed release than the source deployment", apperrors.ErrConflict, host.VMID)
+		}
+	}
+	return nil
 }
 
 func selectVMIDs(available, requested []string) ([]string, error) {
@@ -614,10 +714,14 @@ func (s *Service) resolveVMHost(ctx context.Context, principal di.Principal, cfg
 	override := vmTransportOverride(cfg.HostOverrides, id)
 	host := dd.VMHostExecution{
 		VMID: id, LockKey: dd.VMHostLockKey(id, cfg.DeployDir), GroupKey: override.GroupKey,
-		WaveIndex: override.WaveIndex, FrozenTransportMode: dd.VMTransportUnavailable,
+		FrozenTransportMode: dd.VMTransportUnavailable,
 	}
-	if host.WaveIndex == 0 && waveSize > 0 {
-		host.WaveIndex = index / waveSize
+	if waveSize > 0 {
+		if override.VMID != "" {
+			host.WaveIndex = override.WaveIndex
+		} else {
+			host.WaveIndex = index / waveSize
+		}
 	}
 	var descriptor VMHostDescriptor
 	var inspectErr error
@@ -626,7 +730,8 @@ func (s *Service) resolveVMHost(ctx context.Context, principal di.Principal, cfg
 	}
 	host.VMName, host.HostAddress = descriptor.VMName, descriptor.HostAddress
 	host.Metadata = map[string]any{"status": firstNonEmpty(descriptor.Status, dd.VMTransportUnavailable)}
-	if errors.Is(inspectErr, apperrors.ErrAccessDenied) || errors.Is(inspectErr, apperrors.ErrUnauthorized) {
+	if inspectErr != nil {
+		host.Metadata["status"] = dd.VMTransportUnavailable
 		return host, inspectErr
 	}
 	mode := firstNonEmpty(string(override.TransportMode), string(cfg.TransportMode))
@@ -634,15 +739,15 @@ func (s *Service) resolveVMHost(ctx context.Context, principal di.Principal, cfg
 		host.AgentID, host.FrozenTransportMode = agentID, dd.VMTransportAgent
 		return host, nil
 	}
-	if mode != dd.VMTransportAgent && vmSSHReady(descriptor, inspectErr, override.SSHBindingRevision) {
+	if mode != dd.VMTransportAgent && vmSSHReady(descriptor, override.SSHBindingRevision) {
 		host.SSHBindingRevision, host.FrozenTransportMode = descriptor.SSHBindingRevision, dd.VMTransportSSHRelay
 		return host, nil
 	}
 	return host, fmt.Errorf("%w: VM %s has no ready %s transport", apperrors.ErrClusterUnready, id, mode)
 }
 
-func vmSSHReady(host VMHostDescriptor, err error, expected int) bool {
-	return err == nil && host.SSHReady && host.SSHBindingRevision > 0 && (expected == 0 || host.SSHBindingRevision == expected)
+func vmSSHReady(host VMHostDescriptor, expected int) bool {
+	return host.SSHReady && host.SSHBindingRevision > 0 && (expected == 0 || host.SSHBindingRevision == expected)
 }
 
 func vmTransportOverride(overrides []sohaapi.VMHostTransportOverride, vmID string) sohaapi.VMHostTransportOverride {
@@ -656,13 +761,14 @@ func vmTransportOverride(overrides []sohaapi.VMHostTransportOverride, vmID strin
 
 func vmAgentForHost(runners []dd.RunnerIdentity, vmID, overrideID string) string {
 	overrideID = strings.TrimSpace(overrideID)
+	required := vmAgentRequiredLabels(vmID, false)
 	selected := ""
 	for _, runner := range runners {
 		id := strings.TrimSpace(runner.AgentID)
-		if !runner.Enabled || id == "" || (overrideID != "" && id != overrideID) {
+		if !runner.Enabled || !runner.AllowSecretLease || id == "" || (overrideID != "" && id != overrideID) {
 			continue
 		}
-		if overrideID == "" && runner.TrustedLabels["vm_id"] != vmID {
+		if !dd.RunnerLabelsMatch(required, runner.TrustedLabels) {
 			continue
 		}
 		if selected == "" || id < selected {
@@ -670,6 +776,14 @@ func vmAgentForHost(runners []dd.RunnerIdentity, vmID, overrideID string) string
 		}
 	}
 	return selected
+}
+
+func vmAgentRequiredLabels(vmID string, probe bool) map[string]string {
+	labels := map[string]string{"vm_id": vmID}
+	if !probe {
+		labels["transport"] = dd.VMTransportAgent
+	}
+	return labels
 }
 
 func vmKnownDigest(host dd.VMHostExecution) string {
@@ -808,20 +922,27 @@ func (s *Service) dispatchVMWave(ctx context.Context, repo vmDeploymentRepositor
 }
 
 func (s *Service) dispatchVMHost(ctx context.Context, repo vmDeploymentRepository, dep dd.VMDeployment, host dd.VMHostExecution, snapshot vmDeploymentSnapshot, principal *di.Principal) (dd.VMHostExecution, error) {
+	actor, err := s.vmDispatchPrincipal(ctx, dep, snapshot, principal)
+	if err != nil {
+		markVMFailed(&host, "VM execution authorization is unavailable")
+		return repo.UpdateVMHostExecution(ctx, host)
+	}
 	switch host.FrozenTransportMode {
 	case dd.VMTransportAgent:
-		location, err := s.vmAgentArtifactURL(ctx, snapshot.File)
+		if s.vmGateway != nil {
+			if _, err := s.vmGateway.InspectVMHost(ctx, actor, host.VMID, 0); err != nil {
+				markVMFailed(&host, "VM inventory authorization or readiness is unavailable")
+				return repo.UpdateVMHostExecution(ctx, host)
+			}
+		}
+		location, err := vmAgentArtifactURL(snapshot.File)
 		if err != nil {
 			markVMFailed(&host, "authorized VM package download is unavailable")
 			return repo.UpdateVMHostExecution(ctx, host)
 		}
 		return s.queueVMPackageTask(ctx, repo, dep, host, snapshot, location, false)
 	case dd.VMTransportSSHRelay:
-		actor, err := s.vmDispatchPrincipal(ctx, dep, snapshot, principal)
-		if err == nil {
-			return s.dispatchVMSSHHost(ctx, actor, repo, dep, host, snapshot, false)
-		}
-		markVMFailed(&host, "VM SSH execution authorization is unavailable")
+		return s.dispatchVMSSHHost(ctx, actor, repo, dep, host, snapshot, false)
 	default:
 		markVMFailed(&host, "VM transport was not frozen")
 	}
@@ -886,29 +1007,28 @@ func (s *Service) queueVMTaskTransaction(ctx context.Context, repo vmDeploymentR
 
 func vmPackageTask(dep dd.VMDeployment, host dd.VMHostExecution, snapshot vmDeploymentSnapshot, location string, probe bool) dd.ExecutionTask {
 	now := time.Now().UTC()
-	labels := map[string]string{"vm_id": host.VMID}
 	taskID, kind := "vm-package:"+host.ID, dd.VMTaskKindDeploy
 	if probe {
 		taskID, kind = "vm-probe:"+uuid.NewString(), dd.VMTaskKindProbe
-	} else {
-		labels["transport"] = dd.VMTransportAgent
 	}
 	payload := map[string]any{
 		"deploymentId": dep.ID, "hostExecutionId": host.ID, "vmId": host.VMID, "agentId": host.AgentID,
-		"releaseBundleId": dep.ReleaseBundleID, "deliveryPlanId": dep.DeliveryPlanID,
+		"executionAgentId": host.AgentID,
+		"releaseBundleId":  dep.ReleaseBundleID, "deliveryPlanId": dep.DeliveryPlanID,
 		"deployDir": dep.DeployDir, "artifactSha256": host.TargetReleaseDigest,
 		"healthCheck": snapshot.HealthCheck, "previousReleaseDigest": host.PreviousReleaseDigest, "requireTrustedRunner": true,
 	}
 	if !probe {
 		payload["artifactId"], payload["artifactPath"] = snapshot.File.ArtifactID, snapshot.File.Path
 		payload["artifactUrl"] = location
+		freezeVMArtifactStorage(payload, snapshot.File)
 		payload["releaseDirName"], payload["keepReleases"] = snapshot.ReleaseDirName, snapshot.KeepReleases
 		payload["unpackCommand"], payload["preSwitchCommands"], payload["reloadCommand"] = snapshot.UnpackCommand, snapshot.PreSwitchCommands, snapshot.ReloadCommand
 	}
 	return dd.ExecutionTask{
 		ID: taskID, ApplicationID: dep.ApplicationID, ApplicationEnvironmentID: dep.ApplicationEnvironmentID,
 		TaskKind: kind, ProviderKind: dd.VMProviderAgent, TargetKind: "vm", Status: "queued", QueueKey: host.LockKey, LockKey: host.LockKey,
-		RequiredRunnerLabels: labels, CallbackToken: uuid.NewString(), TimeoutSeconds: 300, Payload: payload,
+		RequiredRunnerLabels: vmAgentRequiredLabels(host.VMID, probe), CallbackToken: uuid.NewString(), TimeoutSeconds: 300, Payload: payload,
 		Result: map[string]any{}, CreatedAt: now, UpdatedAt: now,
 	}
 }
@@ -956,14 +1076,15 @@ func (s *Service) settleVMTask(ctx context.Context, task dd.ExecutionTask) error
 			return err
 		}
 		probe := task.TaskKind == dd.VMTaskKindProbe || metadataString(host.Metadata, "sshOperation") == "probe"
-		if vmHostActive(host) {
-			host, err = applyVMTaskReceipt(ctx, repo, host, task, probe)
-			if errors.Is(err, apperrors.ErrConflict) {
-				continue
-			}
-			if err != nil {
-				return err
-			}
+		if !vmHostActive(host) {
+			return nil
+		}
+		host, err = applyVMTaskReceipt(ctx, repo, host, task, probe)
+		if errors.Is(err, apperrors.ErrConflict) {
+			continue
+		}
+		if err != nil {
+			return err
 		}
 		_, err = s.progressVMDeployment(ctx, repo, host.DeploymentID, nil, !probe)
 		return err
@@ -1003,7 +1124,11 @@ func applyVMAgentReceipt(host *dd.VMHostExecution, task dd.ExecutionTask, probe 
 		markVMUnknown(host, "VM agent outcome timed out")
 		return
 	}
-	if task.Status == "canceled" && task.AttemptCount == 0 && !probe {
+	if task.Status == "canceled" && task.AttemptCount == 0 {
+		if probe {
+			finishVMHost(host, dd.VMExecCanceled, host.TargetEffectiveStatus, host.VerificationStatus, "")
+			return
+		}
 		markVMCanceled(host, "")
 		return
 	}
@@ -1055,7 +1180,11 @@ func applyVMProbe(host *dd.VMHostExecution, observed, verified, message string) 
 	}
 	host.ObservedReleaseDigest = observed
 	if observed == host.TargetReleaseDigest {
-		finishVMHost(host, dd.VMExecCompleted, dd.VMEffectiveSwitched, verified, message)
+		status := dd.VMExecCompleted
+		if verified == dd.VMVerifyFailed {
+			status = dd.VMExecFailed
+		}
+		finishVMHost(host, status, dd.VMEffectiveSwitched, verified, message)
 		return
 	}
 	finishVMHost(host, dd.VMExecFailed, dd.VMEffectiveUnchanged, verified, firstNonEmpty(message, "VM is running a different release"))
@@ -1141,6 +1270,9 @@ func (s *Service) RetryFailedVMDeployment(ctx context.Context, principal di.Prin
 	if err != nil {
 		return source, err
 	}
+	if slices.ContainsFunc(source.Hosts, vmHostActive) {
+		return source, fmt.Errorf("%w: VM deployment is still executing", apperrors.ErrConflict)
+	}
 	hosts, err := selectedVMHosts(source.Hosts, input.VMIDs)
 	if err != nil {
 		return source, err
@@ -1151,9 +1283,6 @@ func (s *Service) RetryFailedVMDeployment(ctx context.Context, principal di.Prin
 			return source, fmt.Errorf("%w: reprobe VM %s before retrying", apperrors.ErrConflict, host.VMID)
 		}
 		if vmNeedsRetry(host) {
-			if vmHostActive(host) {
-				return source, fmt.Errorf("%w: VM %s is still executing", apperrors.ErrConflict, host.VMID)
-			}
 			ids = append(ids, host.VMID)
 		}
 	}
@@ -1163,7 +1292,7 @@ func (s *Service) RetryFailedVMDeployment(ctx context.Context, principal di.Prin
 	deploy := vmRecoveryInput(source, source.ReleaseBundleID, ids)
 	deploy.ArtifactFilePath, deploy.ExpectedCommandRevision = source.ArtifactPath, input.ExpectedCommandRevision
 	return s.createVMDeployment(ctx, principal, deploy, vmDeploymentIntent{
-		Action: dd.VMActionRetryFailed, SourceID: source.ID, ExpectedArtifactDigest: source.ArtifactSHA256,
+		Action: dd.VMActionRetryFailed, Source: &source, ExpectedArtifactDigest: source.ArtifactSHA256,
 	})
 }
 
@@ -1185,7 +1314,7 @@ func (s *Service) CreateVMRollbackDeployment(ctx context.Context, principal di.P
 		ids = append(ids, host.VMID)
 	}
 	bundleID, artifactPath := strings.TrimSpace(input.ReleaseBundleID), ""
-	intent := vmDeploymentIntent{Action: dd.VMActionRollback, SourceID: source.ID, Reason: input.Reason}
+	intent := vmDeploymentIntent{Action: dd.VMActionRollback, Source: &source, Reason: input.Reason}
 	if bundleID == "" {
 		bundleID, artifactPath, err = previousVMBundle(ctx, repo, source, hosts)
 		if err != nil {
@@ -1256,15 +1385,7 @@ func (s *Service) CancelVMDeployment(ctx context.Context, principal di.Principal
 func requestVMHostCancellation(ctx context.Context, repo vmDeploymentRepository, hosts []dd.VMHostExecution) ([]dd.VMHostExecution, error) {
 	var pending []dd.VMHostExecution
 	for _, host := range hosts {
-		if !vmHostActive(host) {
-			continue
-		}
-		if vmHostUnstarted(host) {
-			markVMCanceled(&host, "")
-		} else {
-			host.ExecutionStatus = dd.VMExecCancelRequested
-		}
-		updated, err := repo.UpdateVMHostExecution(ctx, host)
+		updated, err := requestVMHostStop(ctx, repo, host)
 		if err != nil {
 			return pending, err
 		}
@@ -1275,17 +1396,51 @@ func requestVMHostCancellation(ctx context.Context, repo vmDeploymentRepository,
 	return pending, nil
 }
 
+func requestVMHostStop(ctx context.Context, repo vmDeploymentRepository, host dd.VMHostExecution) (dd.VMHostExecution, error) {
+	for range 5 {
+		if !vmHostActive(host) || host.ExecutionStatus == dd.VMExecCancelRequested {
+			return host, nil
+		}
+		next := host
+		if vmHostUnstarted(host) {
+			markVMCanceled(&next, "")
+		} else {
+			next.ExecutionStatus = dd.VMExecCancelRequested
+		}
+		updated, err := repo.UpdateVMHostExecution(ctx, next)
+		if !errors.Is(err, apperrors.ErrConflict) {
+			return updated, err
+		}
+		hosts, err := repo.ListVMHostExecutions(ctx, host.DeploymentID)
+		if err != nil {
+			return host, err
+		}
+		index := slices.IndexFunc(hosts, func(current dd.VMHostExecution) bool { return current.ID == host.ID })
+		if index < 0 {
+			return host, apperrors.ErrNotFound
+		}
+		host = hosts[index]
+	}
+	return host, fmt.Errorf("%w: VM cancellation changed concurrently", apperrors.ErrConflict)
+}
+
 func (s *Service) cancelVMHost(ctx context.Context, principal di.Principal, repo vmDeploymentRepository, host dd.VMHostExecution, reason string) error {
 	stopCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	if s.vmHostStopConfirmed(stopCtx, principal, host, reason) {
-		markVMCanceled(&host, "")
-	} else {
-		markVMUnknown(&host, "VM execution cancellation could not confirm the deployment outcome")
+	if host.FrozenTransportMode == dd.VMTransportSSHRelay {
+		return s.cancelVMSSHHost(stopCtx, principal, repo, host)
 	}
+	if s.execution == nil || host.ExecutionTaskID == "" {
+		return apperrors.ErrServiceUnavailable
+	}
+	task, err := s.execution.CancelExecutionTask(stopCtx, host.ExecutionTaskID, dd.ExecutionTaskActionInput{Reason: reason})
+	if err != nil || task.Status == dd.VMExecCancelRequested {
+		return err
+	}
+	applyVMAgentReceipt(&host, task, task.TaskKind == dd.VMTaskKindProbe)
 	saveCtx, done := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer done()
-	_, err := repo.UpdateVMHostExecution(saveCtx, host)
+	_, err = repo.UpdateVMHostExecution(saveCtx, host)
 	if errors.Is(err, apperrors.ErrConflict) && host.ExecutionTaskID != "" {
 		latest, lookupErr := repo.GetVMHostExecutionByTaskID(saveCtx, host.ExecutionTaskID)
 		if lookupErr == nil && !vmHostActive(latest) {
@@ -1293,22 +1448,6 @@ func (s *Service) cancelVMHost(ctx context.Context, principal di.Principal, repo
 		}
 	}
 	return err
-}
-
-func (s *Service) vmHostStopConfirmed(ctx context.Context, principal di.Principal, host dd.VMHostExecution, reason string) bool {
-	switch host.FrozenTransportMode {
-	case dd.VMTransportSSHRelay:
-		if s.vmGateway != nil && host.SSHCommandID != "" {
-			receipt, err := s.vmGateway.CancelVMSSHCommand(ctx, principal, host.SSHCommandID)
-			return err == nil && receipt.Outcome == "canceled"
-		}
-	case dd.VMTransportAgent:
-		if s.execution != nil && host.ExecutionTaskID != "" {
-			task, err := s.execution.CancelExecutionTask(ctx, host.ExecutionTaskID, dd.ExecutionTaskActionInput{Reason: strings.TrimSpace(reason)})
-			return err == nil && task.Status == "canceled" && task.AttemptCount == 0
-		}
-	}
-	return false
 }
 
 func vmArtifactDownloadPath(artifactID string) string {

@@ -1043,18 +1043,118 @@ func TestInitializationRetryCannotReplayUnknownCreation(t *testing.T) {
 }
 
 type labeledExecutionClaimRepo struct {
-	Repository
+	*executionRepoFake
 	agentID, endpoint string
 	labels            map[string]string
+	committed         bool
+}
+
+func (r *labeledExecutionClaimRepo) WithExecutionCreation(ctx context.Context, apply func(context.Context) error) error {
+	r.committed = false
+	err := apply(ctx)
+	r.committed = err == nil
+	return err
 }
 
 func (r *labeledExecutionClaimRepo) ClaimExecutionTaskWithLabels(_ context.Context, _ []string, agentID, endpoint string, labels map[string]string) (domaindelivery.ExecutionTask, error) {
 	r.agentID, r.endpoint, r.labels = agentID, endpoint, labels
+	if task, ok := r.tasks["test-task"]; ok {
+		return task, nil
+	}
 	return domaindelivery.ExecutionTask{ID: "test-task", Status: "dispatching"}, nil
 }
 
+func TestVMClaimEnrichesOnlyClaimResponse(t *testing.T) {
+	for _, fail := range []bool{false, true} {
+		name := "fresh download URL"
+		if fail {
+			name = "signing failure settles the claim"
+		}
+		t.Run(name, func(t *testing.T) {
+			repo := &labeledExecutionClaimRepo{executionRepoFake: newExecutionRepoFake()}
+			repo.tasks["test-task"] = domaindelivery.ExecutionTask{
+				ID: "test-task", TaskKind: domaindelivery.VMTaskKindDeploy, Status: "dispatching", AttemptCount: 1,
+				CallbackToken: "token", Payload: map[string]any{"artifactUrl": "/controlled/download"},
+			}
+			service := &Service{repo: repo}
+			service.SetClaimPayloadEnricher(func(_ context.Context, task *domaindelivery.ExecutionTask) error {
+				if !repo.committed {
+					t.Fatal("enricher ran before claim commit")
+				}
+				task.Payload["artifactUrl"] = "https://store.example/object?signed=1"
+				if fail {
+					return apperrors.ErrServiceUnavailable
+				}
+				return nil
+			})
+			got, err := service.ClaimExecutionTask(t.Context(), []string{domaindelivery.VMProviderAgent}, "runner", "")
+			stored := repo.tasks["test-task"]
+			if stored.Payload["artifactUrl"] != "/controlled/download" {
+				t.Fatal("ephemeral download URL escaped the claim response")
+			}
+			if fail {
+				if !errors.Is(err, apperrors.ErrServiceUnavailable) || got.ID != "" || stored.Status != "failed" {
+					t.Fatalf("claim = %+v, stored status = %s, error = %v", got, stored.Status, err)
+				}
+			} else if err != nil || got.Payload["artifactUrl"] != "https://store.example/object?signed=1" {
+				t.Fatalf("claim = %+v, error = %v", got, err)
+			}
+		})
+	}
+}
+
+func TestCancelVMPackageTaskRetainsClaimState(t *testing.T) {
+	for _, kind := range []string{domaindelivery.VMTaskKindDeploy, domaindelivery.VMTaskKindProbe} {
+		for _, state := range []string{"queued", "dispatching", "running"} {
+			t.Run(kind+"/"+state, func(t *testing.T) {
+				repo := newExecutionRepoFake()
+				service := &Service{repo: repo}
+				sink := &executionTaskSinkSpy{}
+				service.AddExecutionTaskSink(sink)
+				now := time.Now().UTC()
+				task := domaindelivery.ExecutionTask{ID: "vm", TaskKind: kind, Status: state, CallbackToken: "token", TimeoutSeconds: 30, CreatedAt: now}
+				if state != "queued" {
+					task.AttemptCount = 1
+					task.LastHeartbeatAt = &now
+				}
+				repo.tasks[task.ID] = task
+				got, err := service.CancelExecutionTask(t.Context(), task.ID, domaindelivery.ExecutionTaskActionInput{})
+				if err != nil || got.AttemptCount != task.AttemptCount {
+					t.Fatalf("cancel = %+v, error = %v", got, err)
+				}
+				if state == "queued" {
+					if got.Status != "canceled" || got.FinishedAt == nil || len(sink.tasks) != 1 {
+						t.Fatalf("queued cancel = %+v, terminal notifications = %d", got, len(sink.tasks))
+					}
+					return
+				}
+				if got.Status != domaindelivery.VMExecCancelRequested || got.FinishedAt != nil || len(sink.tasks) != 0 {
+					t.Fatalf("claimed cancel = %+v, terminal notifications = %d", got, len(sink.tasks))
+				}
+				heartbeat, err := service.RecordCallback(t.Context(), domaindelivery.ExecutionCallbackInput{CallbackToken: task.CallbackToken, Status: "running"})
+				if err != nil || heartbeat.Status != domaindelivery.VMExecCancelRequested {
+					t.Fatalf("heartbeat = %+v, error = %v", heartbeat, err)
+				}
+				if state == "dispatching" {
+					if err := service.recoverStaleTasks(t.Context(), now.Add(time.Minute)); err != nil {
+						t.Fatal(err)
+					}
+					if stored := repo.tasks[task.ID]; stored.Status != "callback_timeout" || stored.AttemptCount != 1 {
+						t.Fatalf("unacknowledged cancellation = %+v", stored)
+					}
+				} else {
+					ack, err := service.RecordCallback(t.Context(), domaindelivery.ExecutionCallbackInput{CallbackToken: task.CallbackToken, Status: "canceled"})
+					if err != nil || ack.Status != "canceled" || ack.FinishedAt == nil {
+						t.Fatalf("acknowledgment = %+v, error = %v", ack, err)
+					}
+				}
+			})
+		}
+	}
+}
+
 func TestClaimExecutionTaskWithLabelsPropagatesRunnerCapabilities(t *testing.T) {
-	repo := &labeledExecutionClaimRepo{}
+	repo := &labeledExecutionClaimRepo{executionRepoFake: newExecutionRepoFake()}
 	service := &Service{repo: repo}
 	task, err := service.ClaimExecutionTaskWithLabels(t.Context(), []string{"test_runner"}, " runner ", " local ", map[string]string{"browser": "chromium"})
 	if err != nil || task.ID != "test-task" || task.OperationState == nil ||

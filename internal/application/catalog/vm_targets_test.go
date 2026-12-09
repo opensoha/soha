@@ -35,6 +35,18 @@ func TestValidateVMTargets(t *testing.T) {
 	require.Equal(t, target, targets[0])
 }
 
+func TestVMPreservedTargetValidationDoesNotMutateStoredHealthCommand(t *testing.T) {
+	target := vmCatalogTarget()
+	target.VM.HealthCheck = &sohaapi.VMHealthCheckSpec{Kind: "command", Command: " true "}
+	stored := domaincatalog.ApplicationEnvironment{Targets: []domaincatalog.ReleaseTarget{{VM: target.VM}}}
+	validation := domaincatalog.ApplicationEnvironmentInput{Targets: []domaincatalog.ReleaseTargetInput{target}}
+
+	preserveVMTargetsForValidation(&validation, stored)
+	require.NoError(t, validateVMTargets(validation.Targets))
+	require.Equal(t, "true", validation.Targets[0].VM.HealthCheck.Command)
+	require.Equal(t, " true ", stored.Targets[0].VM.HealthCheck.Command)
+}
+
 func TestValidateVMTargetsRejectsInvalidConfiguration(t *testing.T) {
 	for _, tt := range []struct {
 		name   string

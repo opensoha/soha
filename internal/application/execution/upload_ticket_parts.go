@@ -10,8 +10,10 @@ import (
 	"io"
 	"log/slog"
 	"slices"
+	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	domaindelivery "github.com/opensoha/soha/internal/domain/delivery"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
@@ -25,6 +27,10 @@ type chunkedArtifactStorage interface {
 	Open(context.Context, string, string) (io.ReadCloser, error)
 }
 
+type completedUploadArtifactReader interface {
+	GetExecutionArtifact(context.Context, string) (domaindelivery.ExecutionArtifact, error)
+}
+
 func (s *Service) UploadTicketPart(ctx context.Context, ticketID, uploadToken string, partNumber int, body io.Reader) (domaindelivery.ArtifactUploadTicket, error) {
 	issued, err := s.authorizeUpload(ctx, ticketID, uploadToken)
 	if err != nil {
@@ -35,38 +41,65 @@ func (s *Service) UploadTicketPart(ctx context.Context, ticketID, uploadToken st
 		return domaindelivery.ArtifactUploadTicket{}, fmt.Errorf("%w: invalid chunked upload part", apperrors.ErrInvalidArgument)
 	}
 	recorder, ok := s.uploadTickets.(uploadTicketPartRecorder)
-	if !ok || s.uploadStore == nil {
+	if !ok || s.artifactUploadStorage() == nil {
 		return domaindelivery.ArtifactUploadTicket{}, apperrors.ErrServiceUnavailable
 	}
-
+	ctx, cancel := context.WithDeadline(ctx, issued.ExpiresAt)
+	defer cancel()
+	upload, err := s.stageUploadPart(ctx, issued, partNumber, body)
+	if err != nil {
+		s.cleanupExpiredUploadParts(ctx, issued)
+		return domaindelivery.ArtifactUploadTicket{}, errors.Join(err, s.cleanupTaskUpload(ctx, issued, upload.attemptedKey))
+	}
 	var updated domaindelivery.ArtifactUploadTicket
-	var writtenKey string
+	repeated := false
 	err = s.withActiveUpload(ctx, issued, uploadToken, func(ctx context.Context, _ domaindelivery.ExecutionTask, ticket domaindelivery.ArtifactUploadTicket) error {
-		limit := ticket.MaxBytes
 		for _, part := range ticket.UploadedParts {
 			if part.PartNumber == partNumber {
 				updated = ticket
-				return matchRepeatedUploadPart(body, part)
+				repeated = true
+				if upload.size != part.SizeBytes || upload.digest != part.SHA256 {
+					return conflictingUploadPart()
+				}
+				return nil
 			}
-			limit -= part.SizeBytes
 		}
-		if limit < 1 {
-			return fmt.Errorf("%w: artifact parts exceed ticket maxBytes", apperrors.ErrInvalidArgument)
+		if upload.key == "" {
+			return fmt.Errorf("%w: recorded artifact upload part changed", apperrors.ErrConflict)
 		}
-		writtenKey = fmt.Sprintf("delivery-artifact-parts/%s/%s/part-%06d", ticket.ExecutionTaskID, ticket.ID, partNumber)
-		stored, err := s.storeArtifactStream(ctx, ticket, writtenKey, body, min(limit, maxChunkPartBytes), false)
-		if err != nil {
-			return err
-		}
+		var err error
 		updated, err = recorder.RecordUploadTicketPart(ctx, ticket.ID, domaindelivery.ArtifactUploadPart{
-			PartNumber: partNumber, StorageKey: stored.key, SHA256: stored.digest, SizeBytes: stored.size, UploadedAt: time.Now().UTC(),
+			PartNumber: partNumber, StorageKey: upload.key, SHA256: upload.digest, SizeBytes: upload.size, UploadedAt: time.Now().UTC(),
 		})
 		return err
 	})
 	if err != nil {
-		return domaindelivery.ArtifactUploadTicket{}, errors.Join(err, s.cleanupTaskUpload(ctx, issued, writtenKey))
+		s.cleanupExpiredUploadParts(ctx, issued)
+		return domaindelivery.ArtifactUploadTicket{}, errors.Join(err, s.cleanupTaskUpload(ctx, issued, upload.attemptedKey))
+	}
+	if repeated {
+		return updated, s.cleanupTaskUpload(ctx, issued, upload.attemptedKey)
 	}
 	return updated, nil
+}
+
+func (s *Service) stageUploadPart(ctx context.Context, ticket domaindelivery.ArtifactUploadTicket, partNumber int, body io.Reader) (storedArtifactUpload, error) {
+	limit := ticket.MaxBytes
+	for _, part := range ticket.UploadedParts {
+		if part.PartNumber == partNumber {
+			return storedArtifactUpload{size: part.SizeBytes, digest: part.SHA256}, matchRepeatedUploadPart(body, part)
+		}
+		limit -= part.SizeBytes
+	}
+	if limit < 1 {
+		return storedArtifactUpload{}, fmt.Errorf("%w: artifact parts exceed ticket maxBytes", apperrors.ErrInvalidArgument)
+	}
+	key := fmt.Sprintf("delivery-artifact-parts/%s/%s/part-%06d/%s", ticket.ExecutionTaskID, ticket.ID, partNumber, uuid.NewString())
+	return s.storeArtifactStream(ctx, ticket, key, body, min(limit, maxChunkPartBytes), false)
+}
+
+func conflictingUploadPart() error {
+	return fmt.Errorf("%w: artifact upload part has already been written with different content", apperrors.ErrConflict)
 }
 
 func matchRepeatedUploadPart(body io.Reader, part domaindelivery.ArtifactUploadPart) error {
@@ -76,28 +109,93 @@ func matchRepeatedUploadPart(body io.Reader, part domaindelivery.ArtifactUploadP
 		return fmt.Errorf("read repeated artifact upload part: %w", err)
 	}
 	if size != part.SizeBytes || hex.EncodeToString(hash.Sum(nil)) != part.SHA256 {
-		return fmt.Errorf("%w: artifact upload part has already been written with different content", apperrors.ErrConflict)
+		return conflictingUploadPart()
 	}
 	return nil
 }
 
 func (s *Service) CompleteChunkedUploadTicket(ctx context.Context, ticketID, uploadToken string) (domaindelivery.ArtifactUploadTicket, domaindelivery.ExecutionArtifact, error) {
-	issued, err := s.authorizeUpload(ctx, ticketID, uploadToken)
+	if uploadToken == "" {
+		return domaindelivery.ArtifactUploadTicket{}, domaindelivery.ExecutionArtifact{}, apperrors.ErrUnauthorized
+	}
+	if s.uploadTickets == nil {
+		return domaindelivery.ArtifactUploadTicket{}, domaindelivery.ExecutionArtifact{}, apperrors.ErrServiceUnavailable
+	}
+	tokenHash := uploadTokenHash(uploadToken)
+	issued, err := s.loadUploadTicket(ctx, strings.TrimSpace(ticketID), tokenHash)
 	if err != nil {
 		return domaindelivery.ArtifactUploadTicket{}, domaindelivery.ExecutionArtifact{}, err
 	}
 	if issued.UploadMode != domaindelivery.UploadModeChunked {
 		return domaindelivery.ArtifactUploadTicket{}, domaindelivery.ExecutionArtifact{}, fmt.Errorf("%w: chunked upload ticket is required", apperrors.ErrInvalidArgument)
 	}
-	store, ok := s.uploadStore.(chunkedArtifactStorage)
+	if issued.Status == domaindelivery.UploadTicketStatusCompleted {
+		return s.completedChunkedUpload(ctx, issued)
+	}
+	if !time.Now().Before(issued.ExpiresAt) {
+		s.cleanupExpiredUploadParts(ctx, issued)
+		return domaindelivery.ArtifactUploadTicket{}, domaindelivery.ExecutionArtifact{}, apperrors.ErrUnauthorized
+	}
+	if issued.Status != domaindelivery.UploadTicketStatusIssued {
+		return domaindelivery.ArtifactUploadTicket{}, domaindelivery.ExecutionArtifact{}, apperrors.ErrConflict
+	}
+	store, ok := s.artifactUploadStorage().(chunkedArtifactStorage)
 	if !ok {
 		return domaindelivery.ArtifactUploadTicket{}, domaindelivery.ExecutionArtifact{}, apperrors.ErrServiceUnavailable
 	}
-	completed, artifact, err := s.commitArtifactUpload(ctx, issued, uploadToken, storedArtifactUpload{}, func(ctx context.Context, ticket domaindelivery.ArtifactUploadTicket) (storedArtifactUpload, error) {
-		return s.assembleUploadParts(ctx, store, ticket)
-	})
-	s.cleanupCompletedUploadParts(ctx, store, issued, completed)
-	return completed, artifact, err
+	return s.completeIssuedChunkedUpload(ctx, issued, uploadToken, store)
+}
+
+func (s *Service) completeIssuedChunkedUpload(ctx context.Context, issued domaindelivery.ArtifactUploadTicket, uploadToken string, store chunkedArtifactStorage) (domaindelivery.ArtifactUploadTicket, domaindelivery.ExecutionArtifact, error) {
+	task, err := s.repo.GetExecutionTask(ctx, issued.ExecutionTaskID)
+	if err != nil {
+		return domaindelivery.ArtifactUploadTicket{}, domaindelivery.ExecutionArtifact{}, uploadAuthorizationError(err)
+	}
+	if err := validateUploadTask(task, issued, uploadToken); err != nil {
+		return domaindelivery.ArtifactUploadTicket{}, domaindelivery.ExecutionArtifact{}, err
+	}
+	streamCtx, cancel := context.WithDeadline(ctx, issued.ExpiresAt)
+	defer cancel()
+	upload, err := s.assembleUploadParts(streamCtx, store, issued)
+	if err == nil {
+		completed, artifact, err := s.commitArtifactUpload(ctx, issued, uploadToken, upload)
+		if err == nil {
+			go cleanupStagedUploadParts(context.WithoutCancel(ctx), store, completed)
+			return completed, artifact, nil
+		}
+		return s.recoverChunkedUpload(ctx, issued, err)
+	}
+	err = errors.Join(err, s.cleanupTaskUpload(ctx, issued, upload.attemptedKey))
+	return s.recoverChunkedUpload(ctx, issued, err)
+}
+
+func (s *Service) recoverChunkedUpload(ctx context.Context, issued domaindelivery.ArtifactUploadTicket, err error) (domaindelivery.ArtifactUploadTicket, domaindelivery.ExecutionArtifact, error) {
+	readCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	current, readErr := s.uploadTickets.GetUploadTicket(readCtx, issued.ID)
+	if readErr == nil && current.Status == domaindelivery.UploadTicketStatusCompleted {
+		if store, ok := s.artifactUploadStorage().(artifactObjectDeleter); ok {
+			go cleanupStagedUploadParts(context.WithoutCancel(ctx), store, current)
+		}
+		return s.completedChunkedUpload(readCtx, current)
+	}
+	s.cleanupExpiredUploadParts(ctx, current)
+	return domaindelivery.ArtifactUploadTicket{}, domaindelivery.ExecutionArtifact{}, err
+}
+
+func (s *Service) completedChunkedUpload(ctx context.Context, ticket domaindelivery.ArtifactUploadTicket) (domaindelivery.ArtifactUploadTicket, domaindelivery.ExecutionArtifact, error) {
+	reader, ok := s.repo.(completedUploadArtifactReader)
+	if !ok {
+		return domaindelivery.ArtifactUploadTicket{}, domaindelivery.ExecutionArtifact{}, apperrors.ErrServiceUnavailable
+	}
+	artifact, err := reader.GetExecutionArtifact(ctx, ticket.ArtifactID)
+	if err != nil {
+		return domaindelivery.ArtifactUploadTicket{}, domaindelivery.ExecutionArtifact{}, err
+	}
+	if artifact.ID != ticket.ArtifactID || artifact.ExecutionTaskID != ticket.ExecutionTaskID {
+		return domaindelivery.ArtifactUploadTicket{}, domaindelivery.ExecutionArtifact{}, fmt.Errorf("%w: completed upload does not match its artifact", apperrors.ErrConflict)
+	}
+	return ticket, artifact, nil
 }
 
 func (s *Service) assembleUploadParts(ctx context.Context, store chunkedArtifactStorage, ticket domaindelivery.ArtifactUploadTicket) (storedArtifactUpload, error) {
@@ -132,20 +230,24 @@ func orderedUploadParts(ticket domaindelivery.ArtifactUploadTicket) ([]domaindel
 	return parts, size, nil
 }
 
-func (s *Service) cleanupCompletedUploadParts(ctx context.Context, store chunkedArtifactStorage, issued, completed domaindelivery.ArtifactUploadTicket) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+func (s *Service) cleanupExpiredUploadParts(ctx context.Context, ticket domaindelivery.ArtifactUploadTicket) {
+	if ticket.UploadMode != domaindelivery.UploadModeChunked || ticket.Status != domaindelivery.UploadTicketStatusIssued || time.Now().Before(ticket.ExpiresAt) {
+		return
+	}
+	if store, ok := s.artifactUploadStorage().(artifactObjectDeleter); ok {
+		cleanupStagedUploadParts(context.WithoutCancel(ctx), store, ticket)
+	}
+}
+
+func cleanupStagedUploadParts(ctx context.Context, store artifactObjectDeleter, ticket domaindelivery.ArtifactUploadTicket) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	if completed.ID == "" {
-		// An error from commit can still mean the transaction reached PostgreSQL.
-		current, err := s.uploadTickets.GetUploadTicket(ctx, issued.ID)
-		if err != nil || current.Status != domaindelivery.UploadTicketStatusCompleted {
+	for _, part := range ticket.UploadedParts {
+		if ctx.Err() != nil {
 			return
 		}
-		completed = current
-	}
-	for _, part := range completed.UploadedParts {
-		if err := store.Delete(ctx, completed.StorageIntegrationID, part.StorageKey); err != nil {
-			slog.WarnContext(ctx, "artifact upload staging part cleanup failed", "ticketId", completed.ID, "partNumber", part.PartNumber)
+		if err := store.Delete(ctx, ticket.StorageIntegrationID, part.StorageKey); err != nil && !errors.Is(err, apperrors.ErrNotFound) {
+			slog.WarnContext(ctx, "artifact upload staging part cleanup failed", "ticketId", ticket.ID, "partNumber", part.PartNumber)
 		}
 	}
 }

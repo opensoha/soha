@@ -289,6 +289,11 @@ describe('B4b VMServicePanel partial success and recovery', () => {
       reprobeBtn?.click()
     })
     expect(apiMock.reprobe).toHaveBeenCalledWith('dep-vm-1', undefined)
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(apiMock.vmRuntime.mock.calls.length).toBeGreaterThanOrEqual(2)
   })
 
   it('blocks VM panel gracefully without virtualization.vms.view permission', async () => {

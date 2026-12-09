@@ -9,11 +9,15 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
+	"maps"
 	"net/http"
 	"net/netip"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -26,7 +30,15 @@ import (
 	"github.com/opensoha/soha/internal/platform/netguard"
 )
 
-const channelHTTPTimeout = 20 * time.Second
+const (
+	channelHTTPTimeout   = 20 * time.Second
+	channelAckTTL        = 7 * 24 * time.Hour
+	channelAckTimeWindow = 15 * time.Minute
+	channelPublishEvent  = "delivery.channel.publish"
+	channelAckEvent      = "delivery.channel.ack"
+	channelAckExpiryKey  = "ackExpiresAt"
+	maxChannelProbeBody  = 64 << 10
+)
 
 type channelWebhookPayload struct {
 	PublicationID            string                               `json:"publicationId"`
@@ -41,7 +53,7 @@ type channelWebhookPayload struct {
 	AckToken                 string                               `json:"ackToken"`
 }
 
-func (s *Service) dispatchChannelWebhook(ctx context.Context, principal domainidentity.Principal, pub *domaindelivery.ChannelPublication, cfg *sohaapi.ArtifactPublishConfiguration, releaseNotes string) error {
+func (s *Service) dispatchChannelWebhook(ctx context.Context, principal domainidentity.Principal, repo channelPublicationRepository, pub *domaindelivery.ChannelPublication, cfg *sohaapi.ArtifactPublishConfiguration, releaseNotes string) error {
 	ctx, cancel := context.WithTimeout(ctx, channelHTTPTimeout)
 	defer cancel()
 	endpoint, err := parseChannelEndpoint(cfg.WebhookURL)
@@ -71,7 +83,7 @@ func (s *Service) dispatchChannelWebhook(ctx context.Context, principal domainid
 	body, err := json.Marshal(channelWebhookPayload{
 		PublicationID: pub.ID, ApplicationID: pub.ApplicationID, ApplicationEnvironmentID: pub.ApplicationEnvironmentID,
 		ChannelKey: pub.ChannelKey, Version: pub.Version, ManifestDigest: pub.ManifestDigest, SelectedFileDigests: pub.SelectedFileDigests,
-		ReleaseNotes: releaseNotes, AckCallbackPath: "/api/v1/delivery/channel-publications/" + pub.ID + "/ack", AckToken: token,
+		ReleaseNotes: releaseNotes, AckCallbackPath: s.channelAPIBasePath(ctx) + "/delivery/channel-publications/" + pub.ID + "/ack", AckToken: token,
 	})
 	if err != nil {
 		return fmt.Errorf("%w: could not encode channel webhook", apperrors.ErrInvalidArgument)
@@ -80,12 +92,24 @@ func (s *Service) dispatchChannelWebhook(ctx context.Context, principal domainid
 	if err != nil {
 		return fmt.Errorf("%w: invalid webhook request", apperrors.ErrInvalidArgument)
 	}
+	now := time.Now().UTC()
+	timestamp := strconv.FormatInt(now.Unix(), 10)
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("X-Soha-Event", "delivery.channel.publish")
+	request.Header.Set("X-Soha-Event", channelPublishEvent)
 	request.Header.Set("X-Soha-Publication-Id", pub.ID)
-	if secret != "" {
-		request.Header.Set("X-Soha-Signature-256", channelSignature(secret, body))
+	request.Header.Set("X-Soha-Timestamp", timestamp)
+	request.Header.Set("X-Soha-Signature-256", channelSignature(secret, timestamp, channelPublishEvent, pub.ID, body))
+	pending := *pub
+	pending.TargetEffectiveStatus = domaindelivery.ChannelEffectivePendingAck
+	pending.AckTokenHash, pending.AckSecretRef, pending.ProbeURL = channelTokenHash(token), secretRef, strings.TrimSpace(cfg.ProbeURL)
+	pending.Metadata = make(map[string]any, len(pub.Metadata)+1)
+	maps.Copy(pending.Metadata, pub.Metadata)
+	pending.Metadata[channelAckExpiryKey] = now.Add(channelAckTTL).Format(time.RFC3339Nano)
+	pending, err = repo.UpdateChannelPublication(ctx, pending)
+	if err != nil {
+		return err
 	}
+	*pub = pending
 	status, err := channelHTTPStatus(client, request)
 	if err != nil {
 		return err
@@ -93,16 +117,33 @@ func (s *Service) dispatchChannelWebhook(ctx context.Context, principal domainid
 	if status < 200 || status >= 300 {
 		return fmt.Errorf("%w: channel webhook returned HTTP %d", apperrors.ErrServiceUnavailable, status)
 	}
-	pub.ExecutionStatus, pub.TargetEffectiveStatus = domaindelivery.ChannelExecutionCompleted, domaindelivery.ChannelEffectivePendingAck
-	pub.AckTokenHash, pub.AckSecretRef, pub.ProbeURL = channelTokenHash(token), secretRef, strings.TrimSpace(cfg.ProbeURL)
 	return nil
 }
 
-func (s *Service) resolveChannelSigningSecret(ctx context.Context, principal domainidentity.Principal, ref string) (string, error) {
-	if ref == "" {
-		return "", nil
+func finishChannelWebhook(ctx context.Context, repo channelPublicationRepository, pub domaindelivery.ChannelPublication, dispatchErr error) (domaindelivery.ChannelPublication, error) {
+	for range 3 {
+		pub.ExecutionStatus = domaindelivery.ChannelExecutionCompleted
+		if dispatchErr != nil {
+			pub.ExecutionStatus = domaindelivery.ChannelExecutionFailed
+			if pub.TargetEffectiveStatus == domaindelivery.ChannelEffectivePendingAck {
+				failChannelPublication(&pub, dispatchErr)
+			}
+		}
+		updated, err := repo.UpdateChannelPublication(ctx, pub)
+		if !errors.Is(err, apperrors.ErrConflict) {
+			return updated, err
+		}
+		// A signed acknowledgement or probe may finish before the webhook request returns.
+		pub, err = repo.GetChannelPublication(ctx, pub.ID)
+		if err != nil {
+			return pub, err
+		}
 	}
-	if s.channelSecrets != nil {
+	return pub, fmt.Errorf("%w: channel publication changed while finishing webhook dispatch", apperrors.ErrConflict)
+}
+
+func (s *Service) resolveChannelSigningSecret(ctx context.Context, principal domainidentity.Principal, ref string) (string, error) {
+	if ref != "" && s.channelSecrets != nil {
 		secret, err := s.channelSecrets.ResolveChannelSecret(ctx, principal, ref)
 		if err == nil && secret != "" {
 			return secret, nil
@@ -111,8 +152,9 @@ func (s *Service) resolveChannelSigningSecret(ctx context.Context, principal dom
 	return "", fmt.Errorf("%w: channel signing secret is unavailable", apperrors.ErrServiceUnavailable)
 }
 
-func channelSignature(secret string, body []byte) string {
+func channelSignature(secret, timestamp, event, publicationID string, body []byte) string {
 	mac := hmac.New(sha256.New, []byte(secret))
+	_, _ = io.WriteString(mac, timestamp+"\n"+event+"\n"+publicationID+"\n")
 	_, _ = mac.Write(body)
 	return "sha256=" + hex.EncodeToString(mac.Sum(nil))
 }
@@ -171,14 +213,30 @@ func (s *Service) AcknowledgeChannelPublication(ctx context.Context, publication
 	if err != nil {
 		return domaindelivery.ChannelPublication{}, err
 	}
-	pub, err := repo.GetChannelPublication(ctx, strings.TrimSpace(publicationID))
+	actor := domainidentity.Principal{}
+	for range 3 {
+		pub, err := s.acknowledgeChannelPublicationOnce(ctx, actor, repo, strings.TrimSpace(publicationID), ackToken, signatureHeader, rawBody, input)
+		if err == nil {
+			s.recordArtifactAction(ctx, actor, "delivery.channel.ack", "ChannelPublication", pub.ID)
+			return pub, nil
+		}
+		if !errors.Is(err, errChannelAckConcurrentUpdate) {
+			return pub, err
+		}
+	}
+	return domaindelivery.ChannelPublication{}, fmt.Errorf("%w: channel publication changed while acknowledging webhook", apperrors.ErrConflict)
+}
+
+var errChannelAckConcurrentUpdate = errors.New("channel acknowledgement concurrent update")
+
+func (s *Service) acknowledgeChannelPublicationOnce(ctx context.Context, actor domainidentity.Principal, repo channelPublicationRepository, publicationID, ackToken, signatureHeader string, rawBody []byte, input domaindelivery.ChannelAckInput) (domaindelivery.ChannelPublication, error) {
+	pub, err := repo.GetChannelPublication(ctx, publicationID)
 	if err != nil {
 		return domaindelivery.ChannelPublication{}, err
 	}
 	if err := requirePendingChannelAck(pub); err != nil {
 		return domaindelivery.ChannelPublication{}, err
 	}
-	actor := domainidentity.Principal{}
 	if err := s.authenticateChannelAck(ctx, actor, pub, ackToken, signatureHeader, rawBody); err != nil {
 		return domaindelivery.ChannelPublication{}, err
 	}
@@ -186,8 +244,8 @@ func (s *Service) AcknowledgeChannelPublication(ctx context.Context, publication
 		return domaindelivery.ChannelPublication{}, err
 	}
 	pub, err = repo.UpdateChannelPublication(ctx, pub)
-	if err == nil {
-		s.recordArtifactAction(ctx, actor, "delivery.channel.ack", "ChannelPublication", pub.ID)
+	if errors.Is(err, apperrors.ErrConflict) {
+		return pub, errChannelAckConcurrentUpdate
 	}
 	return pub, err
 }
@@ -203,13 +261,32 @@ func (s *Service) authenticateChannelAck(ctx context.Context, actor domainidenti
 	if pub.AckTokenHash == "" || token == "" || subtle.ConstantTimeCompare([]byte(channelTokenHash(token)), []byte(pub.AckTokenHash)) != 1 {
 		return apperrors.ErrUnauthorized
 	}
-	if pub.AckSecretRef != "" {
-		secret, err := s.resolveChannelSigningSecret(ctx, actor, pub.AckSecretRef)
-		if err != nil || !hmac.Equal([]byte(signature), []byte(channelSignature(secret, rawBody))) {
-			return apperrors.ErrUnauthorized
-		}
+	now := time.Now().UTC()
+	expiresAt, err := time.Parse(time.RFC3339Nano, metadataString(pub.Metadata, channelAckExpiryKey))
+	if pub.AckSecretRef == "" || err != nil || !now.Before(expiresAt) {
+		return apperrors.ErrUnauthorized
+	}
+	timestamp, signature, valid := parseChannelAckSignature(signature, now)
+	if !valid {
+		return apperrors.ErrUnauthorized
+	}
+	secret, err := s.resolveChannelSigningSecret(ctx, actor, pub.AckSecretRef)
+	if err != nil || !hmac.Equal([]byte(signature), []byte(channelSignature(secret, timestamp, channelAckEvent, pub.ID, rawBody))) {
+		return apperrors.ErrUnauthorized
 	}
 	return nil
+}
+
+func parseChannelAckSignature(header string, now time.Time) (string, string, bool) {
+	// The callback transport forwards one signature header; carry the signed timestamp in that header.
+	timestampField, signature, _ := strings.Cut(header, ",")
+	timestamp, ok := strings.CutPrefix(timestampField, "t=")
+	seconds, err := strconv.ParseInt(timestamp, 10, 64)
+	if !ok || err != nil || strconv.FormatInt(seconds, 10) != timestamp {
+		return "", "", false
+	}
+	window := int64(channelAckTimeWindow / time.Second)
+	return timestamp, signature, seconds >= now.Unix()-window && seconds <= now.Unix()+window
 }
 
 func applyChannelAck(pub *domaindelivery.ChannelPublication, input domaindelivery.ChannelAckInput, token string) error {
@@ -250,16 +327,18 @@ func (s *Service) ReprobeChannelPublication(ctx context.Context, principal domai
 		return domaindelivery.ChannelPublication{}, err
 	}
 	expected, allowPrivate := channelProbePolicy(binding.Targets, pub.TargetID)
-	status, probeErr := s.probeChannelEndpoint(ctx, pub.ProbeURL, allowPrivate)
+	status, verified, probeErr := s.probeChannelEndpoint(ctx, pub, expected, allowPrivate)
 	now := time.Now().UTC()
 	pub.LastProbeAt = &now
 	switch {
 	case probeErr != nil:
 		pub.ErrorMessage = probeErr.Error()
-	case status == expected:
-		markChannelVisible(&pub, now)
-	default:
+	case status != expected || status < 200 || status > 299:
 		pub.ErrorMessage = fmt.Sprintf("channel probe returned HTTP %d, expected %d", status, expected)
+	case !verified:
+		pub.ErrorMessage = "channel probe did not provide matching publication evidence"
+	default:
+		markChannelVisible(&pub, now)
 	}
 	saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
@@ -284,21 +363,56 @@ func channelProbePolicy(targets []domaincatalog.ReleaseTarget, targetID string) 
 	return http.StatusOK, false
 }
 
-func (s *Service) probeChannelEndpoint(ctx context.Context, raw string, allowPrivate bool) (int, error) {
+func (s *Service) probeChannelEndpoint(ctx context.Context, pub domaindelivery.ChannelPublication, expected int, allowPrivate bool) (int, bool, error) {
 	ctx, cancel := context.WithTimeout(ctx, channelHTTPTimeout)
 	defer cancel()
-	endpoint, err := parseChannelEndpoint(raw)
+	endpoint, err := parseChannelEndpoint(pub.ProbeURL)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	client, err := s.buildChannelHTTPClient(ctx, endpoint, allowPrivate)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	defer client.CloseIdleConnections()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint.String(), nil)
 	if err != nil {
-		return 0, fmt.Errorf("%w: invalid channel probe request", apperrors.ErrInvalidArgument)
+		return 0, false, fmt.Errorf("%w: invalid channel probe request", apperrors.ErrInvalidArgument)
 	}
-	return channelHTTPStatus(client, request)
+	response, err := client.Do(request)
+	if err != nil {
+		return 0, false, fmt.Errorf("%w: channel HTTP request failed", apperrors.ErrServiceUnavailable)
+	}
+	defer response.Body.Close()
+	status := response.StatusCode
+	if status != expected || status < 200 || status > 299 {
+		return status, false, nil
+	}
+	return status, channelProbeMatches(response, pub), nil
+}
+
+type channelProbeEvidence struct {
+	PublicationID  string `json:"publicationId"`
+	Version        string `json:"version"`
+	ManifestDigest string `json:"manifestDigest"`
+	SHA256         string `json:"sha256"`
+}
+
+func channelProbeMatches(response *http.Response, pub domaindelivery.ChannelPublication) bool {
+	evidence := channelProbeEvidence{
+		PublicationID:  response.Header.Get("X-Soha-Publication-Id"),
+		Version:        response.Header.Get("X-Soha-Version"),
+		ManifestDigest: response.Header.Get("X-Soha-Manifest-Digest"),
+	}
+	if evidence == (channelProbeEvidence{}) {
+		body, err := io.ReadAll(io.LimitReader(response.Body, maxChannelProbeBody+1))
+		if err != nil || len(body) > maxChannelProbeBody || json.Unmarshal(body, &evidence) != nil {
+			return false
+		}
+	}
+	return evidence != (channelProbeEvidence{}) &&
+		(evidence.PublicationID == "" || evidence.PublicationID == pub.ID) &&
+		(evidence.Version == "" || evidence.Version == pub.Version) &&
+		(evidence.ManifestDigest == "" || traceDigestMatches(evidence.ManifestDigest, pub.ManifestDigest)) &&
+		(evidence.SHA256 == "" || traceDigestMatches(evidence.SHA256, pub.ManifestDigest))
 }

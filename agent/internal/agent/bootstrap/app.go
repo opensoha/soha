@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -90,13 +91,15 @@ func (a *App) Shutdown(ctx context.Context) error {
 	if a.cancel != nil {
 		a.cancel()
 	}
+	var serverErr, runnerErr error
 	if a.Server != nil {
-		if err := a.Server.Shutdown(ctx); err != nil {
-			return err
-		}
+		serverErr = a.Server.Shutdown(ctx)
+	}
+	if a.Runner != nil {
+		runnerErr = a.Runner.Wait(ctx)
 	}
 	if a.Logger != nil {
 		_ = a.Logger.Sync()
 	}
-	return nil
+	return errors.Join(serverErr, runnerErr)
 }

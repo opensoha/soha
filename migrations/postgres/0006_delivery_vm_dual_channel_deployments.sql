@@ -12,9 +12,9 @@ ALTER TABLE public.release_targets
 
 ALTER TABLE public.release_targets
     ADD CONSTRAINT release_targets_runtime_identity CHECK (
-        (executor_kind = 'docker_compose'::text AND cluster_id IS NULL AND jsonb_typeof(docker_configuration) = 'object'::text)
-        OR (executor_kind = 'artifact_publish'::text AND cluster_id IS NULL AND jsonb_typeof(artifact_publish_config) = 'object'::text)
-        OR (executor_kind = 'vm_package'::text AND cluster_id IS NULL AND jsonb_typeof(vm_config) = 'object'::text)
+        (executor_kind = 'docker_compose'::text AND cluster_id IS NULL AND docker_configuration IS NOT NULL AND jsonb_typeof(docker_configuration) = 'object'::text)
+        OR (executor_kind = 'artifact_publish'::text AND cluster_id IS NULL AND artifact_publish_config IS NOT NULL AND jsonb_typeof(artifact_publish_config) = 'object'::text)
+        OR (executor_kind = 'vm_package'::text AND cluster_id IS NULL AND vm_config IS NOT NULL AND jsonb_typeof(vm_config) = 'object'::text)
         OR (executor_kind NOT IN ('docker_compose'::text, 'artifact_publish'::text, 'vm_package'::text) AND cluster_id IS NOT NULL)
     );
 

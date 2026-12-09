@@ -22436,6 +22436,8 @@ type ArtifactOutputSpec struct {
 
 // ArtifactPublishConfiguration Controlled distribution channel target for executorKind artifact_publish.
 type ArtifactPublishConfiguration struct {
+	// AllowPrivateNetwork Reserved field; private, loopback, and link-local destinations remain blocked by server egress policy.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	AllowPrivateNetwork  bool                                    `json:"allowPrivateNetwork,omitempty"`
 	AllowedWebhookHosts  []string                                `json:"allowedWebhookHosts,omitempty"`
 	AppHostingAppID      string                                  `json:"appHostingAppId,omitempty"`
@@ -51468,6 +51470,24 @@ type TraceDeliveryArtifactByDigestParams struct {
 	ApplicationID string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
 }
 
+// UploadExecutionArtifactByTicketParams defines parameters for UploadExecutionArtifactByTicket.
+type UploadExecutionArtifactByTicketParams struct {
+	// XSohaUploadToken Short-lived upload ticket token (alternatively provided via Authorization Bearer token).
+	XSohaUploadToken string `json:"X-Soha-Upload-Token,omitempty"`
+}
+
+// CompleteChunkedExecutionArtifactUploadParams defines parameters for CompleteChunkedExecutionArtifactUpload.
+type CompleteChunkedExecutionArtifactUploadParams struct {
+	// XSohaUploadToken Short-lived upload ticket token (alternatively provided via Authorization Bearer token).
+	XSohaUploadToken string `json:"X-Soha-Upload-Token,omitempty"`
+}
+
+// UploadExecutionArtifactPartParams defines parameters for UploadExecutionArtifactPart.
+type UploadExecutionArtifactPartParams struct {
+	// XSohaUploadToken Short-lived upload ticket token (alternatively provided via Authorization Bearer token).
+	XSohaUploadToken string `json:"X-Soha-Upload-Token,omitempty"`
+}
+
 // ListDeliveryArtifactsParams defines parameters for ListDeliveryArtifacts.
 type ListDeliveryArtifactsParams struct {
 	ApplicationID            string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
@@ -51499,6 +51519,18 @@ type ListDeliveryChannelPublicationsParamsChannelKind string
 
 // ListDeliveryChannelPublicationsParamsTargetEffectiveStatus defines parameters for ListDeliveryChannelPublications.
 type ListDeliveryChannelPublicationsParamsTargetEffectiveStatus string
+
+// AcknowledgeDeliveryChannelPublicationParams defines parameters for AcknowledgeDeliveryChannelPublication.
+type AcknowledgeDeliveryChannelPublicationParams struct {
+	// XSohaChannelAckToken One-time publication acknowledgment token (alternatively provided via Authorization Bearer token).
+	XSohaChannelAckToken string `json:"X-Soha-Channel-Ack-Token,omitempty"`
+
+	// XSohaTimestamp Unix timestamp in seconds within +/-15 minutes bound into the HMAC-SHA256 signature (alternatively supplied as t=<unix>,sha256=<hex> in X-Soha-Signature-256).
+	XSohaTimestamp string `json:"X-Soha-Timestamp,omitempty"`
+
+	// XSohaSignature256 HMAC-SHA256 signature over "<timestamp>\ndelivery.channel.ack\n<publicationID>\n<rawBody>" using the publication webhook secret.
+	XSohaSignature256 string `json:"X-Soha-Signature-256"`
+}
 
 // ExportDeliveryDocumentParams defines parameters for ExportDeliveryDocument.
 type ExportDeliveryDocumentParams struct {
@@ -51540,6 +51572,12 @@ type ListDeliveryExecutionTasksParams struct {
 	ProviderKind             string `form:"providerKind,omitempty" json:"providerKind,omitempty"`
 	Offset                   int    `form:"offset,omitempty" json:"offset,omitempty"`
 	Limit                    int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// CreateExecutionArtifactUploadTicketParams defines parameters for CreateExecutionArtifactUploadTicket.
+type CreateExecutionArtifactUploadTicketParams struct {
+	// XSohaCallbackToken Per-attempt task callback token (alternatively provided via Authorization Bearer token).
+	XSohaCallbackToken string `json:"X-Soha-Callback-Token,omitempty"`
 }
 
 // ListExecutionTaskLogsParams defines parameters for ListExecutionTaskLogs.

@@ -112,9 +112,11 @@ export function ChannelDistributionView() {
   const readyBundles = bundlesQuery.data ?? []
   const selectedBundle = readyBundles.find((item) => item.id === selectedModalBundleId)
 
+  const publishBase = deliveryMutations.channelPublications.publish(queryClient)
   const publishMutation = useMutation({
-    ...deliveryMutations.channelPublications.publish(queryClient),
-    onSuccess: (created) => {
+    ...publishBase,
+    onSuccess: async (created, variables, onMutateResult, context) => {
+      await publishBase.onSuccess?.(created, variables, onMutateResult, context)
       setPublishError(undefined)
       setPublishOpen(false)
       form.resetFields()
@@ -129,9 +131,11 @@ export function ChannelDistributionView() {
     },
   })
 
+  const reprobeBase = deliveryMutations.channelPublications.reprobe(queryClient)
   const reprobeMutation = useMutation({
-    ...deliveryMutations.channelPublications.reprobe(queryClient),
-    onSuccess: (updated) => {
+    ...reprobeBase,
+    onSuccess: async (updated, variables, onMutateResult, context) => {
+      await reprobeBase.onSuccess?.(updated, variables, onMutateResult, context)
       message.success(
         updated.targetEffectiveStatus === 'published_visible'
           ? '补查确认渠道已对外可见'
@@ -143,9 +147,11 @@ export function ChannelDistributionView() {
     },
   })
 
+  const withdrawBase = deliveryMutations.channelPublications.withdraw(queryClient)
   const withdrawMutation = useMutation({
-    ...deliveryMutations.channelPublications.withdraw(queryClient),
-    onSuccess: () => {
+    ...withdrawBase,
+    onSuccess: async (updated, variables, onMutateResult, context) => {
+      await withdrawBase.onSuccess?.(updated, variables, onMutateResult, context)
       message.success('渠道版本已撤回')
     },
     onError: (error) => {

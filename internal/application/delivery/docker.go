@@ -36,6 +36,8 @@ type dockerConfigFilePreparer interface {
 	PrepareDeliveryProjectWithConfigFiles(context.Context, domainidentity.Principal, string, map[string]string, map[string]string, map[string]string) (domaindocker.PreparedDeliveryProject, error)
 }
 
+var errDockerConfigFilesUnsupported = fmt.Errorf("%w: docker compose configFileMounts agent materialization is not yet enabled", apperrors.ErrUnsupportedOperation)
+
 func (s *Service) SetDockerDelivery(runtime DockerDelivery) { s.docker = runtime }
 
 func frozenDockerCiphertext(snapshot domainworkflow.DeliveryTargetSnapshot) string {
@@ -134,7 +136,7 @@ func (s *Service) prepareDockerProject(ctx context.Context, principal domainiden
 }
 
 func (s *Service) dockerDeliveryArtifacts(ctx context.Context, principal domainidentity.Principal, applicationID, serviceID, bundleID string, mounts []sohaapi.DockerConfigFileMount) (domainmanifest.DeliveryArtifacts, map[string]string, error) {
-	artifacts, err := s.manifestArtifacts(ctx, principal, applicationID, serviceID, bundleID)
+	artifacts, err := s.serviceBundleManifestArtifacts(ctx, principal, applicationID, serviceID, bundleID, len(mounts) > 0)
 	if err != nil || len(mounts) == 0 {
 		return artifacts, nil, err
 	}
@@ -185,6 +187,9 @@ func dockerConfigFileDigests(mounts []sohaapi.DockerConfigFileMount, files []dom
 
 func (s *Service) ensureDockerPreflights(ctx context.Context, principal domainidentity.Principal, plan domaindelivery.DeliveryPlan) error {
 	for _, snapshot := range plan.DockerSnapshots {
+		if len(snapshot.ConfigFileDigests) > 0 {
+			return errDockerConfigFilesUnsupported
+		}
 		if _, err := s.docker.QueueDeliveryProject(ctx, principal, snapshot, plan.DockerPrepared[snapshot.TargetID], "validate"); err != nil {
 			return err
 		}
@@ -293,6 +298,9 @@ func (s *Service) validateDockerDelivery(ctx context.Context, principal domainid
 		if target.Docker == nil && target.ExecutorKind != "docker_compose" {
 			continue
 		}
+		if target.Docker != nil && len(target.Docker.ConfigFileMounts) > 0 {
+			return errDockerConfigFilesUnsupported
+		}
 		count++
 		found := false
 		for _, snapshot := range input.DockerSnapshots {
@@ -318,6 +326,9 @@ func (s *Service) applyDockerDelivery(ctx context.Context, principal domainident
 	for _, snapshot := range input.DockerSnapshots {
 		if snapshot.TargetID != targetID {
 			continue
+		}
+		if len(snapshot.ConfigFileDigests) > 0 {
+			return errDockerConfigFilesUnsupported
 		}
 		operation, err := s.docker.QueueDeliveryProject(ctx, principal, snapshot, input.DockerPrepared[targetID], "delivery_deploy")
 		if err != nil {
@@ -355,6 +366,9 @@ func (s *Service) batchDockerPreflight(ctx context.Context, principal domainiden
 		return node, apperrors.ErrConflict
 	}
 	snapshot := plan.DockerSnapshots[0]
+	if err := validateDockerDispatchConfigFiles(frozen, snapshot); err != nil {
+		return node, err
+	}
 	if frozen.FrozenDocker.ProjectDigest != snapshot.ProjectDigest || !reflect.DeepEqual(frozen.ResourceKeys(), []string{"docker:" + snapshot.HostID + ":" + snapshot.ProjectID}) {
 		return node, apperrors.ErrConflict
 	}
@@ -383,6 +397,9 @@ func (s *Service) executeBatchDockerDeploy(ctx context.Context, principal domain
 		return node, apperrors.ErrConflict
 	}
 	snapshot := plan.DockerSnapshots[0]
+	if err := validateDockerDispatchConfigFiles(frozen, snapshot); err != nil {
+		return node, err
+	}
 	operation, err := s.docker.GetOperation(ctx, principal, snapshot.DeployOperationID)
 	if errors.Is(err, apperrors.ErrNotFound) {
 		if err := s.validateBatchConfiguration(ctx, principal, frozen); err != nil {
@@ -407,12 +424,23 @@ func (s *Service) executeBatchDockerDeploy(ctx context.Context, principal domain
 	return projectDockerOperation(node, operation), nil
 }
 
+func validateDockerDispatchConfigFiles(frozen domainworkflow.DeliveryTargetSnapshot, snapshot sohaapi.DockerDeliverySnapshot) error {
+	target := frozen.FrozenReleaseTarget
+	if len(snapshot.ConfigFileDigests) > 0 || (target != nil && target.Docker != nil && len(target.Docker.ConfigFileMounts) > 0) {
+		return errDockerConfigFilesUnsupported
+	}
+	return nil
+}
+
 func (s *Service) recoverDockerPlanConfirmation(ctx context.Context, principal domainidentity.Principal, plan domaindelivery.DeliveryPlan) (domaindelivery.DeliveryPlanConfirmResult, bool, error) {
 	result := domaindelivery.DeliveryPlanConfirmResult{Plan: plan}
 	if plan.Status != domaindelivery.DeliveryPlanStatusConfirming || len(plan.DockerSnapshots) == 0 {
 		return result, false, nil
 	}
 	for _, snapshot := range plan.DockerSnapshots {
+		if len(snapshot.ConfigFileDigests) > 0 {
+			return result, false, errDockerConfigFilesUnsupported
+		}
 		operation, err := s.docker.GetOperation(ctx, principal, snapshot.DeployOperationID)
 		if errors.Is(err, apperrors.ErrNotFound) {
 			return result, false, nil
@@ -441,6 +469,9 @@ func (s *Service) observeBatchDockerRuntime(ctx context.Context, principal domai
 		return node, apperrors.ErrConflict
 	}
 	snapshot := plan.DockerSnapshots[0]
+	if err := validateDockerDispatchConfigFiles(frozen, snapshot); err != nil {
+		return node, err
+	}
 	assessment, err := s.docker.AssessProject(ctx, principal, appdocker.ProjectAssessmentInput{ProjectID: snapshot.ProjectID, AfterOperationID: snapshot.DeployOperationID, ExpectedServices: snapshot.ExpectedServices, ExpectedImages: snapshot.Images})
 	if err != nil {
 		return node, err

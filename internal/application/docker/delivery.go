@@ -30,6 +30,8 @@ type frozenDeliveryProject struct {
 	ConfigFileDigests map[string]string             `json:"configFileDigests,omitempty"`
 }
 
+var errDeliveryConfigFilesUnsupported = fmt.Errorf("%w: docker compose configFileMounts agent materialization is not yet enabled", apperrors.ErrUnsupportedOperation)
+
 func dockerDeliveryDigest(value any) (string, error) {
 	encoded, err := json.Marshal(value)
 	if err != nil {
@@ -181,6 +183,10 @@ func (s *Service) ValidateDeliveryProject(ctx context.Context, principal domaini
 	if err != nil {
 		return err
 	}
+	return s.validateDeliveryProjectSnapshot(ctx, principal, snapshot, frozen)
+}
+
+func (s *Service) validateDeliveryProjectSnapshot(ctx context.Context, principal domainidentity.Principal, snapshot sohaapi.DockerDeliverySnapshot, frozen frozenDeliveryProject) error {
 	rendered, err := dockerDeliveryDigest(struct{ Compose, Env string }{frozen.Project.ComposeContent, frozen.Project.EnvContent})
 	if err != nil {
 		return err
@@ -198,7 +204,17 @@ func (s *Service) QueueDeliveryProject(ctx context.Context, principal domainiden
 	if !slices.Contains([]string{"validate", "delivery_deploy"}, action) {
 		return domaindocker.Operation{}, apperrors.ErrInvalidArgument
 	}
-	if err := s.ValidateDeliveryProject(ctx, principal, snapshot, ciphertext); err != nil {
+	if len(snapshot.ConfigFileDigests) > 0 {
+		return domaindocker.Operation{}, errDeliveryConfigFilesUnsupported
+	}
+	frozen, err := s.openDeliveryProject(ciphertext)
+	if err != nil {
+		return domaindocker.Operation{}, err
+	}
+	if len(frozen.ConfigFileDigests) > 0 {
+		return domaindocker.Operation{}, errDeliveryConfigFilesUnsupported
+	}
+	if err := s.validateDeliveryProjectSnapshot(ctx, principal, snapshot, frozen); err != nil {
 		return domaindocker.Operation{}, err
 	}
 	claim, err := deliveryProjectClaim(principal, snapshot, action)
@@ -213,13 +229,6 @@ func (s *Service) QueueDeliveryProject(ctx context.Context, principal domainiden
 		return domaindocker.Operation{}, apperrors.ErrConflict
 	}
 	payload := node.Metadata(map[string]any{"action": action, "applicationId": snapshot.ApplicationID, "applicationEnvironmentId": snapshot.ApplicationEnvironmentID, "deliveryPlanId": snapshot.DeliveryPlanID, "releaseTargetId": snapshot.TargetID, "renderedDigest": snapshot.RenderedDigest, "deliveryCiphertext": ciphertext})
-	if len(snapshot.ConfigFileDigests) > 0 {
-		payload["configFileDigests"] = snapshot.ConfigFileDigests
-	}
-	frozen, err := s.openDeliveryProject(ciphertext)
-	if err != nil {
-		return domaindocker.Operation{}, err
-	}
 	if frozen.RuntimeBinding != nil {
 		payload["runtimeBinding"] = *frozen.RuntimeBinding
 	}
@@ -252,6 +261,9 @@ func (s *Service) hydrateDeliveryOperation(item domaindocker.Operation) (domaind
 	frozen, err := s.openDeliveryProject(ciphertext)
 	if err != nil {
 		return item, err
+	}
+	if len(frozen.ConfigFileDigests) > 0 {
+		return item, errDeliveryConfigFilesUnsupported
 	}
 	if frozen.Project.ID != item.ProjectID || frozen.Project.HostID != item.HostID {
 		return item, apperrors.ErrConflict

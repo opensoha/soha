@@ -34,7 +34,18 @@ type vmDeploymentFakeRepo struct {
 	deps  map[string]dd.VMDeployment
 	hosts map[string]dd.VMHostExecution
 	tasks map[string]dd.ExecutionTask
+	plans []dd.DeliveryPlan
 	order []string
+}
+
+func (r *vmDeploymentFakeRepo) ListDeliveryPlansByBundle(_ context.Context, id string) ([]dd.DeliveryPlan, error) {
+	var plans []dd.DeliveryPlan
+	for _, plan := range r.plans {
+		if plan.ReleaseBundleID == id {
+			plans = append(plans, plan)
+		}
+	}
+	return plans, nil
 }
 
 func (r *vmDeploymentFakeRepo) GetReleaseBundle(_ context.Context, id string) (dd.ReleaseBundle, error) {
@@ -49,8 +60,8 @@ func (r *vmDeploymentFakeRepo) GetReleaseBundle(_ context.Context, id string) (d
 	return dd.ReleaseBundle{
 		ID: id, ApplicationID: "app", ApplicationEnvironmentID: "binding", Status: "ready",
 		PackageFiles: []dd.BundlePackageFile{{
-			ArtifactID: "artifact-" + id, Path: "package.zip", SHA256: digest,
-			Metadata: map[string]any{"downloadUrl": "https://artifacts.example.com/package.zip?ticket=opaque"},
+			ArtifactID: "artifact-" + id, Path: "package.zip", SHA256: digest, StorageKey: "packages/" + id,
+			Metadata: map[string]any{"storageIntegrationId": "store", "downloadUrl": "https://artifacts.example.com/package.zip?ticket=opaque"},
 		}},
 	}, nil
 }
@@ -207,18 +218,23 @@ func (identities vmRunnerList) ListRunnerIdentities(context.Context) ([]dd.Runne
 }
 
 type vmGatewayFake struct {
-	calls  []string
-	run    func(string, sohaapi.VirtualMachineSSHCommandInput) (sohaapi.VirtualMachineSSHCommand, error)
-	cancel func(string) (sohaapi.VirtualMachineSSHCommand, error)
+	calls      []string
+	inspectErr error
+	run        func(string, sohaapi.VirtualMachineSSHCommandInput) (sohaapi.VirtualMachineSSHCommand, error)
+	cancel     func(string) (sohaapi.VirtualMachineSSHCommand, error)
 }
 
 func (g *vmGatewayFake) InspectVMHost(_ context.Context, _ di.Principal, id string, _ int) (VMHostDescriptor, error) {
-	return VMHostDescriptor{VMID: id, VMName: "host-" + id, HostAddress: id + ".example.com", Status: "running", SSHReady: true, SSHBindingRevision: 7}, nil
+	return VMHostDescriptor{VMID: id, VMName: "host-" + id, HostAddress: id + ".example.com", Status: "running", SSHReady: true, SSHBindingRevision: 7}, g.inspectErr
 }
 
-func (g *vmGatewayFake) RunVMSSHCommand(_ context.Context, _ di.Principal, id string, input sohaapi.VirtualMachineSSHCommandInput) (sohaapi.VirtualMachineSSHCommand, error) {
+func (g *vmGatewayFake) RunVMSSHCommand(_ context.Context, actor di.Principal, id string, input sohaapi.VirtualMachineSSHCommandInput) (sohaapi.VirtualMachineSSHCommand, error) {
 	g.calls = append(g.calls, id)
-	return g.run(id, input)
+	receipt, err := g.run(id, input)
+	if err == nil {
+		receipt.ID = vmSSHCommandID(actor.UserID, id, input.IdempotencyKey)
+	}
+	return receipt, err
 }
 
 func (g *vmGatewayFake) GetVMSSHCommand(context.Context, di.Principal, string) (sohaapi.VirtualMachineSSHCommand, error) {
@@ -226,7 +242,15 @@ func (g *vmGatewayFake) GetVMSSHCommand(context.Context, di.Principal, string) (
 }
 
 func (g *vmGatewayFake) CancelVMSSHCommand(_ context.Context, _ di.Principal, id string) (sohaapi.VirtualMachineSSHCommand, error) {
-	return g.cancel(id)
+	receipt, err := g.cancel(id)
+	if err == nil {
+		receipt.ID = id
+	}
+	return receipt, err
+}
+
+func (g *vmGatewayFake) IssueVMArtifactDownloadURL(context.Context, di.Principal, dd.BundlePackageFile) (string, error) {
+	return "https://artifacts.example.com/controlled.zip?ticket=opaque", nil
 }
 
 type vmCancelExecutionFake struct {
@@ -252,7 +276,7 @@ func vmDeployFixture(cfg sohaapi.VMDeliveryConfiguration, floor *sohaapi.Deliver
 		appaccess.PermDeliveryReleasesTrigger, appaccess.PermVirtualizationVMsConnect,
 	))
 	service.SetExecutionPrincipalReader(fixtureExecutionPrincipalReader{})
-	return service, repo, dd.VMDeployInput{ApplicationID: "app", ApplicationEnvironmentID: "binding", ServiceID: "service", ReleaseBundleID: "bundle", ExpectedCommandRevision: 3}
+	return service, repo, dd.VMDeployInput{ApplicationID: "app", ApplicationEnvironmentID: "binding", ServiceID: "service", ReleaseBundleID: "bundle", ExpectedCommandRevision: 3, WaveSize: cfg.WaveSize}
 }
 
 func vmSeedPrevious(repo *vmDeploymentFakeRepo, input dd.VMDeployInput, vms ...string) {
@@ -273,7 +297,7 @@ func TestVMDeploymentMixedWavesAndRecovery(t *testing.T) {
 		ReloadCommand: "echo token=private-value",
 	}, nil)
 	vmSeedPrevious(repo, input, "vm1", "vm2", "vm3", "vm4", "vm5", "vm6")
-	s.SetVMRunnerIdentityReader(vmRunnerList{{AgentID: "worker2", Enabled: true, TrustedLabels: map[string]string{"vm_id": "vm2", "transport": "vm_agent"}}})
+	s.SetVMRunnerIdentityReader(vmRunnerList{{AgentID: "worker2", Enabled: true, AllowSecretLease: true, TrustedLabels: map[string]string{"vm_id": "vm2", "transport": "vm_agent"}}})
 	gateway := &vmGatewayFake{}
 	gateway.run = func(id string, command sohaapi.VirtualMachineSSHCommandInput) (sohaapi.VirtualMachineSSHCommand, error) {
 		require.Equal(t, 7, command.BindingRevision)
@@ -304,8 +328,12 @@ func TestVMDeploymentMixedWavesAndRecovery(t *testing.T) {
 	require.Equal(t, dd.VMTaskKindDeploy, agent.TaskKind)
 	require.Equal(t, map[string]string{"vm_id": "vm2", "transport": "vm_agent"}, agent.RequiredRunnerLabels)
 	require.Equal(t, "worker2", agent.Payload["agentId"])
+	require.Equal(t, "worker2", agent.Payload["executionAgentId"])
 	require.Equal(t, dd.VMHostLockKey("vm2", created.DeployDir), agent.LockKey)
 	require.Equal(t, "bundle-aaaaaaaaaaaa", agent.Payload["releaseDirName"])
+	require.Equal(t, vmArtifactDownloadPath("artifact-bundle"), agent.Payload["artifactUrl"])
+	require.Equal(t, "store", agent.Payload["artifactStorageIntegrationId"])
+	require.Equal(t, "packages/bundle", agent.Payload["artifactStorageKey"])
 	require.NotContains(t, fmt.Sprint(created.SanitizedCommandDiff), "private-value")
 
 	runtime, err := s.GetServiceVMRuntime(ctx, principal, "app", "binding", "service")
@@ -401,8 +429,8 @@ func TestVMDeploymentExclusiveReservationAndCancel(t *testing.T) {
 	ctx, principal := t.Context(), deliveryActionPrincipal()
 	s, repo, input := vmDeployFixture(sohaapi.VMDeliveryConfiguration{VMIDs: []string{"vm1", "vm2"}, TransportMode: "vm_agent", WaveSize: 1, StopOnWaveFailure: true}, nil)
 	s.SetVMRunnerIdentityReader(vmRunnerList{
-		{AgentID: "runner-1", Enabled: true, TrustedLabels: map[string]string{"vm_id": "vm1"}},
-		{AgentID: "runner-2", Enabled: true, TrustedLabels: map[string]string{"vm_id": "vm2"}},
+		{AgentID: "runner-1", Enabled: true, AllowSecretLease: true, TrustedLabels: vmAgentRequiredLabels("vm1", false)},
+		{AgentID: "runner-2", Enabled: true, AllowSecretLease: true, TrustedLabels: vmAgentRequiredLabels("vm2", false)},
 	})
 	results := make(chan error, 2)
 	for range 2 {
@@ -426,14 +454,24 @@ func TestVMDeploymentExclusiveReservationAndCancel(t *testing.T) {
 		host, err := repo.GetVMHostExecutionByTaskID(ctx, id)
 		require.NoError(t, err)
 		require.Equal(t, dd.VMExecCancelRequested, host.ExecutionStatus)
-		return dd.ExecutionTask{}, context.DeadlineExceeded
+		return dd.ExecutionTask{ID: id, TaskKind: dd.VMTaskKindDeploy, Status: dd.VMExecCancelRequested, AttemptCount: 1}, nil
 	}}
 	settled, err := s.CancelVMDeployment(ctx, principal, selected.ID, dd.VMCancelInput{Reason: "operator canceled"})
 	require.NoError(t, err)
-	require.Equal(t, dd.VMDeployStatusUnknown, settled.Status)
-	require.Equal(t, dd.VMExecUnknown, settled.Hosts[0].ExecutionStatus)
+	require.Equal(t, dd.VMDeployStatusCancelRequested, settled.Status)
+	require.Equal(t, dd.VMExecCancelRequested, settled.Hosts[0].ExecutionStatus)
+	locked, err := repo.HasActiveVMHostLock(ctx, settled.Hosts[0].LockKey)
+	require.NoError(t, err)
+	require.True(t, locked)
 	require.Equal(t, dd.VMExecCanceled, settled.Hosts[1].ExecutionStatus)
 	require.Equal(t, dd.VMEffectiveUnchanged, settled.Hosts[1].TargetEffectiveStatus)
+
+	timedOut := repo.tasks[repo.order[0]]
+	timedOut.Status, timedOut.AttemptCount = "callback_timeout", 1
+	require.NoError(t, s.RecordExecutionTaskResult(ctx, timedOut))
+	locked, err = repo.HasActiveVMHostLock(ctx, settled.Hosts[0].LockKey)
+	require.NoError(t, err)
+	require.False(t, locked)
 
 	probed, err := s.ReprobeVMDeployment(ctx, principal, selected.ID, dd.VMReprobeInput{})
 	require.NoError(t, err)
@@ -442,6 +480,7 @@ func TestVMDeploymentExclusiveReservationAndCancel(t *testing.T) {
 	require.Equal(t, dd.VMTaskKindProbe, probe.TaskKind)
 	require.Equal(t, map[string]string{"vm_id": "vm1"}, probe.RequiredRunnerLabels)
 	require.Equal(t, "runner-1", probe.Payload["agentId"])
+	require.Equal(t, "runner-1", probe.Payload["executionAgentId"])
 	task := repo.tasks[repo.order[0]]
 	task.Status = "completed"
 	task.Result = map[string]any{"targetEffectiveStatus": "switched", "observedReleaseDigest": vmFixtureDigest, "verificationStatus": "passed"}
@@ -460,14 +499,14 @@ func TestVMDeploymentSSHReceiptAndScope(t *testing.T) {
 	ctx, principal := t.Context(), deliveryActionPrincipal()
 	s, repo, input := vmDeployFixture(sohaapi.VMDeliveryConfiguration{VMIDs: []string{"vm1"}, TransportMode: "ssh_relay"}, nil)
 	gateway := &vmGatewayFake{run: func(string, sohaapi.VirtualMachineSSHCommandInput) (sohaapi.VirtualMachineSSHCommand, error) {
-		return sohaapi.VirtualMachineSSHCommand{ID: "ssh-command", Status: "queued"}, nil
+		return sohaapi.VirtualMachineSSHCommand{Status: "queued"}, nil
 	}}
 	s.SetVMHostExecutionGateway(gateway)
 	dep, err := s.CreateVMDeployment(ctx, principal, input)
 	require.NoError(t, err)
 	require.Equal(t, dd.VMDeployStatusRunning, dep.Status)
 	require.NoError(t, s.RecordExecutionTaskResult(ctx, dd.ExecutionTask{
-		ID: "ssh-command", TaskKind: "vm_ssh_command", Status: "completed", Result: map[string]any{
+		ID: dep.Hosts[0].SSHCommandID, TaskKind: "vm_ssh_command", Status: "completed", Result: map[string]any{
 			"sshCommand": sohaapi.AgentSSHCommandResult{
 				Effect: "exited", ExitCode: new(int), Stdout: "SOHA_VM_SWITCHED=" + vmFixtureDigest + "\nSOHA_VM_VERIFIED=passed",
 			},
@@ -485,6 +524,315 @@ func TestVMDeploymentSSHReceiptAndScope(t *testing.T) {
 	require.ErrorIs(t, err, apperrors.ErrAccessDenied)
 	_, err = s.GetServiceVMRuntime(ctx, principal, "different-app", "binding", "service")
 	require.ErrorIs(t, err, apperrors.ErrAccessDenied)
+}
+
+func TestVMSSHSubmissionKeepsLockThroughCancellationRace(t *testing.T) {
+	ctx, actor := t.Context(), deliveryActionPrincipal()
+	s, repo, input := vmDeployFixture(sohaapi.VMDeliveryConfiguration{VMIDs: []string{"vm1"}, TransportMode: "ssh_relay"}, nil)
+	var hostID, commandID string
+	stopAttempts := 0
+	gateway := &vmGatewayFake{
+		run: func(vmID string, input sohaapi.VirtualMachineSSHCommandInput) (sohaapi.VirtualMachineSSHCommand, error) {
+			commandID = vmSSHCommandID(actor.UserID, vmID, input.IdempotencyKey)
+			host, err := repo.GetVMHostExecutionByTaskID(ctx, commandID)
+			require.NoError(t, err)
+			hostID = host.ID
+			require.Equal(t, input.IdempotencyKey, host.Metadata["sshIdempotencyKey"])
+			pending, err := s.CancelVMDeployment(ctx, actor, host.DeploymentID, dd.VMCancelInput{})
+			require.NoError(t, err)
+			require.Equal(t, dd.VMExecCancelRequested, pending.Hosts[0].ExecutionStatus)
+			active, err := repo.HasActiveVMHostLock(ctx, host.LockKey)
+			require.NoError(t, err)
+			require.True(t, active)
+			return sohaapi.VirtualMachineSSHCommand{Status: "queued"}, nil
+		},
+		cancel: func(id string) (sohaapi.VirtualMachineSSHCommand, error) {
+			require.Equal(t, commandID, id)
+			stopAttempts++
+			if stopAttempts == 1 {
+				return sohaapi.VirtualMachineSSHCommand{}, apperrors.ErrNotFound
+			}
+			return sohaapi.VirtualMachineSSHCommand{Status: "canceled", Outcome: "canceled", Terminal: true}, nil
+		},
+	}
+	s.SetVMHostExecutionGateway(gateway)
+	dep, err := s.CreateVMDeployment(ctx, actor, input)
+	require.NoError(t, err)
+	require.Equal(t, 2, stopAttempts)
+	require.Equal(t, hostID, dep.Hosts[0].ID)
+	require.Equal(t, dd.VMExecCanceled, dep.Hosts[0].ExecutionStatus)
+	active, err := repo.HasActiveVMHostLock(ctx, dep.Hosts[0].LockKey)
+	require.NoError(t, err)
+	require.False(t, active)
+}
+
+func TestVMAgentTimeoutSettlesHostAndStopsWave(t *testing.T) {
+	ctx, actor := t.Context(), deliveryActionPrincipal()
+	s, repo, input := vmDeployFixture(sohaapi.VMDeliveryConfiguration{
+		VMIDs: []string{"vm1", "vm2"}, TransportMode: "vm_agent", WaveSize: 1, StopOnWaveFailure: true,
+	}, nil)
+	s.SetVMRunnerIdentityReader(vmTestRunners("vm1", "vm2"))
+	dep, err := s.CreateVMDeployment(ctx, actor, input)
+	require.NoError(t, err)
+	task, err := repo.GetExecutionTask(ctx, dep.Hosts[0].ExecutionTaskID)
+	require.NoError(t, err)
+	task.Status = "callback_timeout"
+	require.NoError(t, s.RecordExecutionTaskResult(ctx, task))
+	settled, err := s.GetVMDeployment(ctx, actor, dep.ID)
+	require.NoError(t, err)
+	require.Equal(t, dd.VMExecUnknown, settled.Hosts[0].ExecutionStatus)
+	require.Equal(t, dd.VMExecCanceled, settled.Hosts[1].ExecutionStatus)
+	active, err := repo.HasActiveVMHostLock(ctx, settled.Hosts[0].LockKey)
+	require.NoError(t, err)
+	require.False(t, active)
+	require.NoError(t, s.RecordExecutionTaskResult(ctx, task))
+	replayed, err := s.GetVMDeployment(ctx, actor, dep.ID)
+	require.NoError(t, err)
+	require.Equal(t, settled.UpdatedAt, replayed.UpdatedAt)
+
+	probed, err := s.ReprobeVMDeployment(ctx, actor, dep.ID, dd.VMReprobeInput{VMIDs: []string{"vm1"}})
+	require.NoError(t, err)
+	probe, err := repo.GetExecutionTask(ctx, probed.Hosts[0].ExecutionTaskID)
+	require.NoError(t, err)
+	probe.Status = "callback_timeout"
+	require.NoError(t, s.RecordExecutionTaskResult(ctx, probe))
+	active, err = repo.HasActiveVMHostLock(ctx, settled.Hosts[0].LockKey)
+	require.NoError(t, err)
+	require.False(t, active)
+}
+
+func vmTestRunners(ids ...string) vmRunnerList {
+	runners := make(vmRunnerList, 0, len(ids))
+	for _, id := range ids {
+		runners = append(runners, dd.RunnerIdentity{AgentID: "agent-" + id, Enabled: true, AllowSecretLease: true, TrustedLabels: vmAgentRequiredLabels(id, false)})
+	}
+	return runners
+}
+
+type vmPrincipalReaderFunc func(context.Context, string, string) (di.Principal, error)
+
+func (f vmPrincipalReaderFunc) CurrentExecutionPrincipal(ctx context.Context, userID, tokenID string) (di.Principal, error) {
+	return f(ctx, userID, tokenID)
+}
+
+func TestVMAgentRequiresInventoryAndRechecksWaveAuthorization(t *testing.T) {
+	ctx, actor := t.Context(), deliveryActionPrincipal()
+	s, repo, input := vmDeployFixture(sohaapi.VMDeliveryConfiguration{
+		VMIDs: []string{"vm1", "vm2"}, TransportMode: "vm_agent", WaveSize: 1,
+	}, nil)
+	s.SetVMRunnerIdentityReader(vmTestRunners("vm1", "vm2"))
+	gateway := &vmGatewayFake{inspectErr: apperrors.ErrNotFound}
+	s.SetVMHostExecutionGateway(gateway)
+	_, err := s.CreateVMDeployment(ctx, actor, input)
+	require.ErrorIs(t, err, apperrors.ErrNotFound)
+	require.Empty(t, repo.hosts)
+	runtime, err := s.GetServiceVMRuntime(ctx, actor, "app", "binding", "service")
+	require.NoError(t, err)
+	require.Equal(t, dd.VMTransportUnavailable, runtime.Hosts[0].Status)
+
+	gateway.inspectErr = nil
+	dep, err := s.CreateVMDeployment(ctx, actor, input)
+	require.NoError(t, err)
+	s.SetExecutionPrincipalReader(vmPrincipalReaderFunc(func(context.Context, string, string) (di.Principal, error) {
+		return di.Principal{}, apperrors.ErrUnauthorized
+	}))
+	first, err := repo.GetExecutionTask(ctx, dep.Hosts[0].ExecutionTaskID)
+	require.NoError(t, err)
+	first.Status = "completed"
+	first.Result = map[string]any{"targetEffectiveStatus": "switched", "verificationStatus": "passed", "observedReleaseDigest": vmFixtureDigest}
+	require.NoError(t, s.RecordExecutionTaskResult(ctx, first))
+	got, err := s.GetVMDeployment(ctx, actor, dep.ID)
+	require.NoError(t, err)
+	require.Equal(t, dd.VMExecFailed, got.Hosts[1].ExecutionStatus)
+	require.Empty(t, got.Hosts[1].ExecutionTaskID)
+	require.Len(t, repo.order, 1)
+}
+
+func TestVMArtifactURLIgnoresPackageMetadata(t *testing.T) {
+	s := &Service{}
+	actor := deliveryActionPrincipal()
+	file := dd.BundlePackageFile{ArtifactID: "artifact", Metadata: map[string]any{"downloadUrl": "https://untrusted.example/asset"}}
+	_, err := s.vmSSHArtifactURL(t.Context(), actor, file)
+	require.ErrorIs(t, err, apperrors.ErrConflict)
+	s.SetVMHostExecutionGateway(&vmGatewayFake{})
+	sshURL, err := s.vmSSHArtifactURL(t.Context(), actor, file)
+	require.NoError(t, err)
+	require.Equal(t, "https://artifacts.example.com/controlled.zip?ticket=opaque", sshURL)
+	agentURL, err := vmAgentArtifactURL(file)
+	require.NoError(t, err)
+	require.Equal(t, vmArtifactDownloadPath(file.ArtifactID), agentURL)
+}
+
+func TestVMAgentSelectionMatchesClaimRequirements(t *testing.T) {
+	runners := vmRunnerList{
+		{AgentID: "a-no-lease", Enabled: true, TrustedLabels: vmAgentRequiredLabels("vm1", false)},
+		{AgentID: "b-no-transport", Enabled: true, AllowSecretLease: true, TrustedLabels: map[string]string{"vm_id": "vm1"}},
+		{AgentID: "c-wrong-vm", Enabled: true, AllowSecretLease: true, TrustedLabels: vmAgentRequiredLabels("vm2", false)},
+		{AgentID: "d-ready", Enabled: true, AllowSecretLease: true, TrustedLabels: vmAgentRequiredLabels("vm1", false)},
+	}
+	require.Equal(t, "d-ready", vmAgentForHost(runners, "vm1", ""))
+	require.Empty(t, vmAgentForHost(runners, "vm1", "c-wrong-vm"))
+}
+
+func TestVMDeploymentWaveParameters(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		size        int
+		wantWaves   []int
+		firstQueued int
+	}{
+		{"zero dispatches all in wave zero", 0, []int{0, 0, 0}, 3},
+		{"explicit zero override stays in first wave", 1, []int{0, 0, 2}, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, repo, input := vmDeployFixture(sohaapi.VMDeliveryConfiguration{
+				VMIDs: []string{"vm1", "vm2", "vm3"}, TransportMode: "vm_agent", WaveSize: 1, StopOnWaveFailure: true,
+				HostOverrides: []sohaapi.VMHostTransportOverride{{VMID: "vm2", WaveIndex: 0}, {VMID: "vm3", WaveIndex: 2}},
+			}, nil)
+			s.SetVMRunnerIdentityReader(vmTestRunners("vm1", "vm2", "vm3"))
+			stop := false
+			input.WaveSize, input.StopOnWaveFailure = tc.size, &stop
+			dep, err := s.CreateVMDeployment(t.Context(), deliveryActionPrincipal(), input)
+			require.NoError(t, err)
+			require.Equal(t, tc.size, dep.WaveSize)
+			require.False(t, dep.StopOnWaveFailure)
+			require.Len(t, repo.order, tc.firstQueued)
+			for i, host := range dep.Hosts {
+				require.Equal(t, tc.wantWaves[i], host.WaveIndex)
+			}
+			for _, id := range slices.Clone(repo.order) {
+				task := repo.tasks[id]
+				task.Status = "failed"
+				task.Result = map[string]any{"targetEffectiveStatus": "unchanged", "verificationStatus": "failed"}
+				require.NoError(t, s.RecordExecutionTaskResult(t.Context(), task))
+			}
+			require.Len(t, repo.order, 3)
+		})
+	}
+}
+
+func TestVMTasksCannotUseGenericControl(t *testing.T) {
+	ctx, actor := t.Context(), deliveryActionPrincipal()
+	s, repo, _ := vmDeployFixture(sohaapi.VMDeliveryConfiguration{}, nil)
+	s.permissions = deliveryActionPermissions(
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryExecutionTasksManage, "cancel"),
+		appaccess.ManagedActionPermission(appaccess.PermDeliveryExecutionTasksManage, "retry"),
+	)
+	s.execution = vmCancelExecutionFake{}
+	for _, kind := range []string{"vm_ssh_command", dd.VMTaskKindDeploy, dd.VMTaskKindProbe} {
+		_, err := repo.CreateExecutionTask(ctx, dd.ExecutionTask{ID: kind, TaskKind: kind, ApplicationID: "app", ApplicationEnvironmentID: "binding"})
+		require.NoError(t, err)
+		_, err = s.CancelExecutionTask(ctx, actor, kind, dd.ExecutionTaskActionInput{})
+		require.ErrorIs(t, err, apperrors.ErrUnsupportedOperation)
+		_, err = s.RetryExecutionTask(ctx, actor, kind, dd.ExecutionTaskActionInput{})
+		require.ErrorIs(t, err, apperrors.ErrUnsupportedOperation)
+	}
+}
+
+func TestVMApprovalRequiresFrozenTargetDirectoryCommandsAndHosts(t *testing.T) {
+	for _, scenario := range []struct {
+		name   string
+		change func(*dd.DeliveryPlan, *sohaapi.VMDeliveryConfiguration, *dd.VMDeployInput)
+	}{
+		{name: "matching approval"},
+		{name: "missing command revision", change: func(_ *dd.DeliveryPlan, _ *sohaapi.VMDeliveryConfiguration, input *dd.VMDeployInput) {
+			input.ExpectedCommandRevision = 0
+		}},
+		{name: "wrong target", change: func(plan *dd.DeliveryPlan, _ *sohaapi.VMDeliveryConfiguration, _ *dd.VMDeployInput) {
+			plan.TargetID = "other"
+		}},
+		{name: "changed directory", change: func(_ *dd.DeliveryPlan, cfg *sohaapi.VMDeliveryConfiguration, _ *dd.VMDeployInput) {
+			cfg.DeployDir = "/opt/soha/other"
+		}},
+		{name: "changed command at same revision", change: func(_ *dd.DeliveryPlan, cfg *sohaapi.VMDeliveryConfiguration, _ *dd.VMDeployInput) {
+			cfg.ReloadCommand = "systemctl reload changed"
+		}},
+		{name: "changed host set", change: func(_ *dd.DeliveryPlan, cfg *sohaapi.VMDeliveryConfiguration, _ *dd.VMDeployInput) {
+			cfg.VMIDs = append(cfg.VMIDs, "vm2")
+		}},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			s, repo, input := vmDeployFixture(sohaapi.VMDeliveryConfiguration{
+				VMIDs: []string{"vm1"}, TransportMode: "vm_agent", ReloadCommand: "true",
+			}, &sohaapi.DeliveryFloorPolicy{RequireApproval: true})
+			target := s.catalog.(stubCatalogReader).bindings[0].Targets[0]
+			plan := dd.DeliveryPlan{ID: "plan", ApplicationID: "app", ApplicationEnvironmentID: "binding", TargetID: target.ID,
+				ReleaseBundleID: "bundle", Action: dd.ApplicationDeliveryActionDeploy, RequiresApproval: true,
+				Impact: map[string]any{"approval": []any{map[string]any{"status": "approved", "actorId": "reviewer"}}},
+			}
+			snapshot, err := packageTargetSnapshot(target)
+			require.NoError(t, err)
+			plan.Impact["preflightSnapshots"] = []packagePreflightSnapshot{snapshot}
+			if scenario.change != nil {
+				scenario.change(&plan, target.VM, &input)
+			}
+			repo.plans = []dd.DeliveryPlan{plan}
+			s.SetVMRunnerIdentityReader(vmTestRunners("vm1", "vm2"))
+			dep, err := s.CreateVMDeployment(t.Context(), deliveryActionPrincipal(), input)
+			if scenario.change != nil {
+				require.ErrorIs(t, err, apperrors.ErrConflict)
+				require.Empty(t, repo.hosts)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, plan.ID, dep.DeliveryPlanID)
+		})
+	}
+}
+
+func TestVMDeploymentWithCustomCommandsRequiresExpectedRevision(t *testing.T) {
+	s, repo, input := vmDeployFixture(sohaapi.VMDeliveryConfiguration{
+		VMIDs: []string{"vm1"}, TransportMode: "vm_agent", UnpackCommand: "true",
+	}, nil)
+	s.SetVMRunnerIdentityReader(vmTestRunners("vm1"))
+	input.ExpectedCommandRevision = 0
+	_, err := s.CreateVMDeployment(t.Context(), deliveryActionPrincipal(), input)
+	require.ErrorIs(t, err, apperrors.ErrConflict)
+	require.Empty(t, repo.hosts)
+}
+
+func TestVMRecoveryRejectsDirectoryCommandAndObservedReleaseDrift(t *testing.T) {
+	for _, kind := range []string{"retry", "rollback"} {
+		for _, drift := range []string{"directory", "commands", "newer release"} {
+			t.Run(kind+"/"+drift, func(t *testing.T) {
+				ctx, actor := t.Context(), deliveryActionPrincipal()
+				s, repo, input := vmDeployFixture(sohaapi.VMDeliveryConfiguration{VMIDs: []string{"vm1"}, TransportMode: "vm_agent"}, nil)
+				s.SetVMRunnerIdentityReader(vmTestRunners("vm1"))
+				dep, err := s.CreateVMDeployment(ctx, actor, input)
+				require.NoError(t, err)
+				task, err := repo.GetExecutionTask(ctx, dep.Hosts[0].ExecutionTaskID)
+				require.NoError(t, err)
+				task.Status, task.Result = "failed", map[string]any{"targetEffectiveStatus": "unchanged"}
+				if kind == "rollback" {
+					task.Status, task.Result = "completed", map[string]any{
+						"targetEffectiveStatus": "switched", "observedReleaseDigest": vmFixtureDigest, "verificationStatus": "passed",
+					}
+				}
+				require.NoError(t, s.RecordExecutionTaskResult(ctx, task))
+				cfg := s.catalog.(stubCatalogReader).bindings[0].Targets[0].VM
+				switch drift {
+				case "directory":
+					cfg.DeployDir = "/opt/soha/changed"
+				case "commands":
+					cfg.ReloadCommand = "systemctl reload changed"
+				case "newer release":
+					repo.hosts["newer"] = dd.VMHostExecution{
+						ID: "newer", VMID: "vm1", DeploymentID: "newer", ApplicationEnvironmentID: "binding", TargetID: "target",
+						ExecutionStatus: dd.VMExecCompleted, TargetEffectiveStatus: dd.VMEffectiveSwitched, ObservedReleaseDigest: vmPreviousDigest,
+						UpdatedAt: time.Now().Add(time.Second),
+					}
+				}
+				if kind == "retry" {
+					_, err = s.RetryFailedVMDeployment(ctx, actor, dep.ID, dd.VMRetryFailedInput{})
+				} else {
+					_, err = s.CreateVMRollbackDeployment(ctx, actor, dep.ID, dd.VMRollbackInput{ReleaseBundleID: "previous"})
+				}
+				require.ErrorIs(t, err, apperrors.ErrConflict)
+				require.Len(t, repo.deps, 1)
+				require.Len(t, repo.order, 1)
+			})
+		}
+	}
 }
 
 func TestVMReceiptsFailClosed(t *testing.T) {
@@ -508,6 +856,16 @@ func TestVMReceiptsFailClosed(t *testing.T) {
 	host := dd.VMHostExecution{TargetReleaseDigest: vmFixtureDigest}
 	applyVMSSHReceipt(&host, vmTerminalSSH("succeeded", "SOHA_VM_SWITCHED="+vmFixtureDigest+"\nSOHA_VM_SWITCHED="+vmPreviousDigest), false)
 	require.Equal(t, dd.VMEffectiveUnknown, host.TargetEffectiveStatus)
+}
+
+func TestVMProbeFailurePreservesObservedSwitch(t *testing.T) {
+	host := dd.VMHostExecution{TargetReleaseDigest: vmFixtureDigest}
+	applyVMProbe(&host, vmFixtureDigest, dd.VMVerifyFailed, "health check failed")
+	require.Equal(t, dd.VMExecFailed, host.ExecutionStatus)
+	require.Equal(t, dd.VMEffectiveSwitched, host.TargetEffectiveStatus)
+	require.Equal(t, dd.VMVerifyFailed, host.VerificationStatus)
+	require.Equal(t, vmFixtureDigest, host.ObservedReleaseDigest)
+	require.NotNil(t, host.FinishedAt)
 }
 
 func TestVMSSHScriptsQuoteInputsAndParseAsShell(t *testing.T) {

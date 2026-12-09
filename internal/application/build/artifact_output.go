@@ -15,6 +15,9 @@ func validateBuildOutputSource(source *domainapp.BuildSource) error {
 	if !domainapp.IsNonOCIOutputKind(domainapp.EffectiveBuildSourceOutputKind(source)) {
 		return nil
 	}
+	if configString(source, "providerKind") == "k8s_job_runner" {
+		return fmt.Errorf("%w: k8s_job_runner only supports OCI images", apperrors.ErrInvalidArgument)
+	}
 	switch source.Type {
 	case domainapp.BuildSourceTypeBuildpacks, domainapp.BuildSourceTypeExternalPipeline:
 		return fmt.Errorf("%w: build source %s only supports OCI images", apperrors.ErrInvalidArgument, source.Type)

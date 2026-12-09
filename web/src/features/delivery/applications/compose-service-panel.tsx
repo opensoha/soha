@@ -56,7 +56,7 @@ function ComposeContainerCard({
   canViewLogs: boolean
   canOpenTerminal: boolean
 }) {
-  const projectPath = `/docker/projects/${encodeURIComponent(projectId)}`
+  const projectPath = `/compute/runtimes/projects/${encodeURIComponent(projectId)}`
   const serviceQuery = `?service=${encodeURIComponent(container.serviceName)}`
   return (
     <Card

@@ -84,7 +84,15 @@ func (h *DeliveryHandler) PublishChannelArtifact(c *gin.Context) {
 	if !bindDeliveryArtifactJSON(c, &request) {
 		return
 	}
-	item, err := service.PublishChannelArtifact(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), domaindelivery.ChannelPublishInput{
+	ctx := c.Request.Context()
+	if scoped, ok := service.(interface {
+		WithChannelAPIBasePath(context.Context, string) context.Context
+	}); ok {
+		if basePath, ok := strings.CutSuffix(c.FullPath(), "/delivery/channel-publications"); ok {
+			ctx = scoped.WithChannelAPIBasePath(ctx, basePath)
+		}
+	}
+	item, err := service.PublishChannelArtifact(ctx, apiMiddleware.PrincipalFromContext(c), domaindelivery.ChannelPublishInput{
 		ApplicationID: request.ApplicationID, ApplicationEnvironmentID: request.ApplicationEnvironmentID,
 		ServiceID: request.ServiceID, TargetID: request.TargetID, ReleaseBundleID: request.ReleaseBundleID,
 		Version: request.Version, ReleaseNotes: request.ReleaseNotes, SelectedFilePaths: request.SelectedFilePaths,
@@ -149,14 +157,14 @@ func (h *DeliveryHandler) AcknowledgeChannelPublication(c *gin.Context) {
 		writeError(c, apperrors.ErrUnsupportedOperation)
 		return
 	}
+	ackToken, signature, err := channelAckCredentials(c.Request)
+	if err != nil || ackToken == "" || signature == "" {
+		writeError(c, apperrors.ErrUnauthorized)
+		return
+	}
 	var request sohaapi.DeliveryChannelAckRequest
 	rawBody, ok := readChannelPublicationJSON(c, &request, false)
 	if !ok {
-		return
-	}
-	ackToken, signature, err := channelAckCredentials(c.Request)
-	if err != nil {
-		writeError(c, err)
 		return
 	}
 	item, err := service.AcknowledgeChannelPublication(c.Request.Context(), c.Param("publicationID"), ackToken, signature, rawBody, domaindelivery.ChannelAckInput{
@@ -194,8 +202,10 @@ func readChannelPublicationJSON[T any](c *gin.Context, input *T, allowEmpty bool
 func channelAckCredentials(request *http.Request) (string, string, error) {
 	const tokenHeader = "X-Soha-Channel-Ack-Token"
 	const signatureHeader = "X-Soha-Signature-256"
+	const timestampHeader = "X-Soha-Timestamp"
 	authorization, singleAuthorization := apiMiddleware.SingleAuthorizationHeader(request)
-	if !singleAuthorization || len(request.Header.Values(tokenHeader)) > 1 || len(request.Header.Values(signatureHeader)) > 1 {
+	if !singleAuthorization || len(request.Header.Values(tokenHeader)) > 1 ||
+		len(request.Header.Values(signatureHeader)) > 1 || len(request.Header.Values(timestampHeader)) > 1 {
 		return "", "", apperrors.ErrUnauthorized
 	}
 	token := strings.TrimSpace(request.Header.Get(tokenHeader))
@@ -204,5 +214,17 @@ func channelAckCredentials(request *http.Request) (string, string, error) {
 			token = fields[1]
 		}
 	}
-	return token, request.Header.Get(signatureHeader), nil
+	signature := strings.TrimSpace(request.Header.Get(signatureHeader))
+	timestamp := strings.TrimSpace(request.Header.Get(timestampHeader))
+	if timestamp != "" {
+		if strings.HasPrefix(signature, "t=") {
+			prefix, _, _ := strings.Cut(signature, ",")
+			if prefix != "t="+timestamp {
+				return "", "", apperrors.ErrUnauthorized
+			}
+		} else if signature != "" {
+			signature = "t=" + timestamp + "," + signature
+		}
+	}
+	return token, signature, nil
 }

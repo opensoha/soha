@@ -1,28 +1,31 @@
 package dto
 
 import (
-	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	"time"
+
+	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 )
 
 type ReleaseTargetRequest struct {
-	ServiceID     string                               `json:"serviceId,omitempty"`
-	Docker        *sohaapi.DockerDeliveryConfiguration `json:"docker,omitempty"`
-	Helm          *sohaapi.HelmDeliveryConfiguration   `json:"helm,omitempty"`
-	ID            string                               `json:"id"`
-	ClusterID     string                               `json:"clusterId"`
-	Namespace     string                               `json:"namespace"`
-	TargetKind    string                               `json:"targetKind"`
-	ExecutorKind  string                               `json:"executorKind"`
-	GroupKey      string                               `json:"groupKey"`
-	WaveKey       string                               `json:"waveKey"`
-	RegionKey     string                               `json:"regionKey"`
-	ConfigRef     string                               `json:"configRef"`
-	WorkloadKind  string                               `json:"workloadKind"`
-	WorkloadName  string                               `json:"workloadName"`
-	ContainerName string                               `json:"containerName"`
-	Metadata      map[string]any                       `json:"metadata"`
-	Enabled       bool                                 `json:"enabled"`
+	ArtifactPublish *sohaapi.ArtifactPublishConfiguration `json:"artifactPublish,omitempty"`
+	VM              *sohaapi.VMDeliveryConfiguration      `json:"vm,omitempty"`
+	ServiceID       string                                `json:"serviceId,omitempty"`
+	Docker          *sohaapi.DockerDeliveryConfiguration  `json:"docker,omitempty"`
+	Helm            *sohaapi.HelmDeliveryConfiguration    `json:"helm,omitempty"`
+	ID              string                                `json:"id"`
+	ClusterID       string                                `json:"clusterId"`
+	Namespace       string                                `json:"namespace"`
+	TargetKind      string                                `json:"targetKind"`
+	ExecutorKind    string                                `json:"executorKind"`
+	GroupKey        string                                `json:"groupKey"`
+	WaveKey         string                                `json:"waveKey"`
+	RegionKey       string                                `json:"regionKey"`
+	ConfigRef       string                                `json:"configRef"`
+	WorkloadKind    string                                `json:"workloadKind"`
+	WorkloadName    string                                `json:"workloadName"`
+	ContainerName   string                                `json:"containerName"`
+	Metadata        map[string]any                        `json:"metadata"`
+	Enabled         bool                                  `json:"enabled"`
 }
 
 type ApplicationEnvironmentRequest struct {

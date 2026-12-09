@@ -2,13 +2,16 @@ package handlers
 
 import (
 	"context"
-	"github.com/gin-gonic/gin"
-	dc "github.com/opensoha/soha/internal/domain/catalog"
-	di "github.com/opensoha/soha/internal/domain/identity"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/gin-gonic/gin"
+	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
+	dc "github.com/opensoha/soha/internal/domain/catalog"
+	di "github.com/opensoha/soha/internal/domain/identity"
+	"github.com/stretchr/testify/require"
 )
 
 type targetIdentityEnvironmentStub struct {
@@ -17,10 +20,39 @@ type targetIdentityEnvironmentStub struct {
 	calls int
 }
 
-func (s *targetIdentityEnvironmentStub) UpdateApplicationEnvironment(_ context.Context, _ di.Principal, _ string, input dc.ApplicationEnvironmentInput) (dc.ApplicationEnvironment, error) {
+func (s *targetIdentityEnvironmentStub) CreateApplicationEnvironment(_ context.Context, _ di.Principal, input dc.ApplicationEnvironmentInput) (dc.ApplicationEnvironment, error) {
 	s.input = input
 	s.calls++
-	return dc.ApplicationEnvironment{}, nil
+	item := dc.ApplicationEnvironment{}
+	for _, target := range input.Targets {
+		item.Targets = append(item.Targets, dc.ReleaseTarget{ArtifactPublish: target.ArtifactPublish, VM: target.VM})
+	}
+	return item, nil
+}
+
+func (s *targetIdentityEnvironmentStub) UpdateApplicationEnvironment(ctx context.Context, p di.Principal, _ string, input dc.ApplicationEnvironmentInput) (dc.ApplicationEnvironment, error) {
+	return s.CreateApplicationEnvironment(ctx, p, input)
+}
+
+func TestCatalogApplicationEnvironmentPreservesArtifactPublishAndVM(t *testing.T) {
+	for _, tc := range []struct {
+		method, path string
+		status       int
+	}{{http.MethodPost, "/env", http.StatusCreated}, {http.MethodPut, "/env/dev", http.StatusOK}} {
+		t.Run(tc.method, func(t *testing.T) {
+			stub := &targetIdentityEnvironmentStub{}
+			handler := &CatalogHandler{environments: stub}
+			router := gin.New()
+			router.POST("/env", handler.CreateApplicationEnvironment)
+			router.PUT("/env/:applicationEnvironmentID", handler.UpdateApplicationEnvironment)
+			result := readDeliveryHTTPData[sohaapi.ApplicationEnvironment](t, router, tc.method, tc.path,
+				`{"targets":[{"artifactPublish":{"channelKind":"object_storage","storagePrefix":"releases","requireChannelAck":true}},{"vm":{"transportMode":"ssh_relay","deployDir":"/opt/app","vmIds":["vm1"],"waveSize":1}}]}`, tc.status)
+			require.Len(t, stub.input.Targets, 2)
+			require.Len(t, result.Targets, 2)
+			require.Equal(t, &sohaapi.ArtifactPublishConfiguration{ChannelKind: "object_storage", StoragePrefix: "releases", RequireChannelAck: true}, result.Targets[0].ArtifactPublish)
+			require.Equal(t, &sohaapi.VMDeliveryConfiguration{TransportMode: "ssh_relay", DeployDir: "/opt/app", VMIDs: []string{"vm1"}, WaveSize: 1}, result.Targets[1].VM)
+		})
+	}
 }
 func TestEnvironmentHTTPPreservesTargetOmissionAndTypedServiceIdentity(t *testing.T) {
 	gin.SetMode(gin.TestMode)

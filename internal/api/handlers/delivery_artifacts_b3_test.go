@@ -2,9 +2,11 @@ package handlers
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -173,7 +175,8 @@ func TestDeliveryDownloadArtifactHTTP(t *testing.T) {
 			service := &deliveryArtifactHTTPService{
 				artifact: domaindelivery.ExecutionArtifact{
 					ID: "artifact-1", Name: "build/windows\\file\"\r\n.zip", Digest: "sha256:abc",
-					Metadata: map[string]any{"contentType": tc.contentType},
+					SizeBytes: int64(len(binary)),
+					Metadata:  map[string]any{"contentType": tc.contentType},
 				},
 				body: &artifactDownloadTestBody{Reader: strings.NewReader(binary)},
 			}
@@ -186,6 +189,7 @@ func TestDeliveryDownloadArtifactHTTP(t *testing.T) {
 			require.Equal(t, "no-store", response.Header().Get("Cache-Control"))
 			require.Equal(t, "nosniff", response.Header().Get("X-Content-Type-Options"))
 			if tc.status == http.StatusOK {
+				require.Equal(t, strconv.Itoa(len(binary)), response.Header().Get("Content-Length"))
 				require.Equal(t, `attachment; filename="file.zip"`, response.Header().Get("Content-Disposition"))
 				require.Equal(t, `"sha256:abc"`, response.Header().Get("ETag"))
 				require.Equal(t, binary, response.Body.String())
@@ -198,6 +202,25 @@ func TestDeliveryDownloadArtifactHTTP(t *testing.T) {
 			}
 		})
 	}
+}
+
+type failingArtifactReader struct{}
+
+func (failingArtifactReader) Read([]byte) (int, error) { return 0, errors.New("storage read failed") }
+
+func TestDownloadArtifactReturnsServiceErrorBeforeHeadersAreSent(t *testing.T) {
+	service := &deliveryArtifactHTTPService{
+		artifact: domaindelivery.ExecutionArtifact{ID: "artifact-1", SizeBytes: 4},
+		body:     &artifactDownloadTestBody{Reader: failingArtifactReader{}},
+	}
+	handler := &DeliveryHandler{executions: service}
+	router := newDeliveryArtifactHTTPRouter("authorized")
+	router.GET("/delivery/artifacts/:artifactID/download", handler.DownloadArtifact)
+	response := serveDeliveryArtifactRequest(router, http.MethodGet, "/delivery/artifacts/artifact-1/download", "")
+	require.Equal(t, http.StatusServiceUnavailable, response.Code)
+	require.Empty(t, response.Header().Get("Content-Length"))
+	require.Empty(t, response.Header().Get("Content-Disposition"))
+	require.True(t, service.body.closed)
 }
 
 func TestDeliverySigningKeyHTTP(t *testing.T) {
@@ -258,7 +281,7 @@ func TestDeliveryClaimExecutionTaskBindsServiceAccountIdentity(t *testing.T) {
 		status        int
 	}{
 		{"matches user ID", "service_account:runner-1", http.StatusAccepted},
-		{"matches username", "runner-1", http.StatusAccepted},
+		{"matches username", "runner-1", http.StatusForbidden},
 		{"wrong runner", "runner-2", http.StatusForbidden},
 		{"blank agent ID", "  ", http.StatusForbidden},
 		{"padded agent ID", " runner-1 ", http.StatusForbidden},

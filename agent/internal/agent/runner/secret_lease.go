@@ -13,6 +13,7 @@ import (
 	"time"
 
 	sohaapi "github.com/opensoha/soha/contracts/gen/go/sohaapi"
+	"golang.org/x/sys/unix"
 )
 
 type secretValuesContextKey struct{}
@@ -158,6 +159,7 @@ func redactResolvedSecretText(values map[string]string, text string, decoded ...
 }
 
 type signingSecretsContextKey struct{}
+type signingCleanupContextKey struct{}
 
 type commandSigningSecrets struct {
 	files   map[string]string
@@ -166,8 +168,11 @@ type commandSigningSecrets struct {
 
 type signingSecretDirectory struct {
 	path    string
+	lock    *os.File
 	secrets []*os.File
 }
+
+const signingDirectoryPrefix = "soha-signing-"
 
 func prepareSigningSecrets(ctx context.Context, rawAliases any) (context.Context, signingSecretDirectory, error) {
 	aliases := valueAsStringSlice(rawAliases)
@@ -178,11 +183,16 @@ func prepareSigningSecrets(ctx context.Context, rawAliases any) (context.Context
 	if _, exists := values["SOHA_SIGNING_DIR"]; exists {
 		return ctx, signingSecretDirectory{}, fmt.Errorf("signing secret alias conflicts with SOHA_SIGNING_DIR")
 	}
-	dir, err := os.MkdirTemp("", "soha-signing-*")
+	dir, err := os.MkdirTemp("", signingDirectoryPrefix)
 	if err != nil {
 		return ctx, signingSecretDirectory{}, fmt.Errorf("create signing secret directory: %w", err)
 	}
-	directory := signingSecretDirectory{path: dir}
+	lock, err := lockSigningDirectory(dir)
+	if err != nil {
+		_ = os.Remove(dir)
+		return ctx, signingSecretDirectory{}, fmt.Errorf("lock signing secret directory: %w", err)
+	}
+	directory := signingSecretDirectory{path: dir, lock: lock}
 	signing := commandSigningSecrets{files: make(map[string]string, len(aliases))}
 	for _, alias := range aliases {
 		if _, exists := signing.files[alias]; exists {
@@ -240,6 +250,72 @@ func secureWipeDir(directory signingSecretDirectory) {
 		wipeSigningSecretFile(file)
 	}
 	_ = os.RemoveAll(directory.path)
+	if directory.lock != nil {
+		_ = directory.lock.Close()
+	}
+}
+
+func lockSigningDirectory(path string) (*os.File, error) {
+	fd, err := unix.Open(path, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return nil, err
+	}
+	var info unix.Stat_t
+	if err := unix.Fstat(fd, &info); err != nil || info.Uid != uint32(os.Getuid()) || info.Mode&0777 != 0700 {
+		_ = unix.Close(fd)
+		return nil, fmt.Errorf("signing secret directory is not private")
+	}
+	if err := unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		_ = unix.Close(fd)
+		return nil, err
+	}
+	return os.NewFile(uintptr(fd), path), nil
+}
+
+func sweepSigningDirectories() {
+	tempDir := os.TempDir()
+	entries, err := os.ReadDir(tempDir)
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		if entry.IsDir() && strings.HasPrefix(entry.Name(), signingDirectoryPrefix) {
+			sweepSigningDirectory(filepath.Join(tempDir, entry.Name()))
+		}
+	}
+}
+
+func sweepSigningDirectory(path string) {
+	lock, err := lockSigningDirectory(path)
+	if err != nil {
+		return
+	}
+	directory := signingSecretDirectory{path: path, lock: lock}
+	children, _ := lock.ReadDir(-1)
+	for _, child := range children {
+		alias, ok := strings.CutSuffix(child.Name(), ".secret")
+		if !ok || !validSecretEnvironmentAlias(alias) || !child.Type().IsRegular() {
+			continue
+		}
+		file, err := openStaleSigningFile(lock, child.Name())
+		if err == nil {
+			directory.secrets = append(directory.secrets, file)
+		}
+	}
+	secureWipeDir(directory)
+}
+
+func openStaleSigningFile(dir *os.File, name string) (*os.File, error) {
+	fd, err := unix.Openat(int(dir.Fd()), name, unix.O_WRONLY|unix.O_NOFOLLOW|unix.O_NONBLOCK|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return nil, err
+	}
+	var info unix.Stat_t
+	if err := unix.Fstat(fd, &info); err != nil || info.Mode&unix.S_IFMT != unix.S_IFREG || info.Nlink != 1 || info.Uid != uint32(os.Getuid()) {
+		_ = unix.Close(fd)
+		return nil, fmt.Errorf("stale signing secret file is not private")
+	}
+	return os.NewFile(uintptr(fd), name), nil
 }
 
 func wipeSigningSecretFile(file *os.File) {

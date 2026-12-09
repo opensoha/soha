@@ -197,6 +197,8 @@ func uploadChunkedArtifactFile(ctx context.Context, client *http.Client, base, t
 	if ticket.UploadMode != "chunked" || ticket.ExpectedPartCount != count {
 		return empty, errors.New("control plane returned an invalid chunked artifact upload ticket")
 	}
+	chunkClient := *client
+	chunkClient.Timeout = 5 * time.Minute
 	// Each response can include all recorded staging parts.
 	const maxChunkResponseBytes = 1 << 20
 	hash := sha256.New()
@@ -204,7 +206,7 @@ func uploadChunkedArtifactFile(ctx context.Context, client *http.Client, base, t
 	for part, remaining := 1, size; part <= count; part++ {
 		length := min(remaining, partSize)
 		partURL := fmt.Sprintf("%s%s/parts/%d", base, endpoint, part)
-		updated, err := sendArtifactUploadBody(ctx, client, http.MethodPut, partURL, ticket.UploadToken, stream, length, maxChunkResponseBytes)
+		updated, err := sendArtifactUploadBody(ctx, &chunkClient, http.MethodPut, partURL, ticket.UploadToken, stream, length, maxChunkResponseBytes)
 		if err != nil {
 			return empty, err
 		}
@@ -213,7 +215,7 @@ func uploadChunkedArtifactFile(ctx context.Context, client *http.Client, base, t
 		}
 		remaining -= length
 	}
-	completed, err := sendArtifactUploadBody(ctx, client, http.MethodPost, base+endpoint+"/complete", ticket.UploadToken, nil, 0, maxChunkResponseBytes)
+	completed, err := sendArtifactUploadBody(ctx, &chunkClient, http.MethodPost, base+endpoint+"/complete", ticket.UploadToken, nil, 0, maxChunkResponseBytes)
 	return verifyArtifactUploadCompletion(ticket, completed, hex.EncodeToString(hash.Sum(nil)), size, err)
 }
 

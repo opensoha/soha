@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -80,12 +82,18 @@ func (r *channelRepoFake) UpdateChannelPublication(_ context.Context, pub domain
 	return pub, nil
 }
 
-func (r *channelRepoFake) ListChannelPublications(context.Context, domaindelivery.ChannelPublicationFilter) ([]domaindelivery.ChannelPublication, error) {
+func (r *channelRepoFake) ListChannelPublications(_ context.Context, filter domaindelivery.ChannelPublicationFilter) ([]domaindelivery.ChannelPublication, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var pubs []domaindelivery.ChannelPublication
 	for _, pub := range r.rows {
 		pubs = append(pubs, pub)
+	}
+	slices.SortFunc(pubs, func(a, b domaindelivery.ChannelPublication) int { return strings.Compare(b.ID, a.ID) })
+	start := min(filter.Offset, len(pubs))
+	pubs = pubs[start:]
+	if filter.Limit > 0 {
+		pubs = pubs[:min(filter.Limit, len(pubs))]
 	}
 	return pubs, nil
 }
@@ -161,6 +169,9 @@ func channelFixture(t *testing.T, cfg sohaapi.ArtifactPublishConfiguration, floo
 	s := New(stubApplicationReader{}, catalog, nil, nil, nil, repo, nil, nil,
 		deliveryActionPermissions(appaccess.PermDeliveryReleaseBundlesView, appaccess.PermDeliveryReleasesTrigger))
 	s.SetArtifactObjectStorage(channelObjectOpenFunc(func(_ context.Context, integration, key string) (io.ReadCloser, error) {
+		if key != "objects/package" {
+			return nil, apperrors.ErrNotFound
+		}
 		require.Equal(t, "source", integration)
 		require.Equal(t, "objects/package", key)
 		return io.NopCloser(strings.NewReader(channelFixtureContent)), nil
@@ -168,6 +179,39 @@ func channelFixture(t *testing.T, cfg sohaapi.ArtifactPublishConfiguration, floo
 	return s, repo, domaindelivery.ChannelPublishInput{
 		ApplicationID: "app", ApplicationEnvironmentID: "binding", ServiceID: "service", ReleaseBundleID: "bundle", ReleaseNotes: "notes",
 	}
+}
+
+type channelViewOnlyCatalog struct {
+	CatalogReader
+}
+
+func (c channelViewOnlyCatalog) AuthorizeApplicationEnvironmentPermission(_ context.Context, _ domainidentity.Principal, binding, permission string) (domaincatalog.ApplicationEnvironment, error) {
+	if binding != "binding" || permission != appaccess.PermDeliveryReleasesTrigger {
+		panic("unexpected channel permission check")
+	}
+	return domaincatalog.ApplicationEnvironment{}, apperrors.ErrAccessDenied
+}
+
+func TestChannelWritesRequireEnvironmentReleasePermission(t *testing.T) {
+	s, repo, input := channelFixture(t, sohaapi.ArtifactPublishConfiguration{ChannelKind: "object_storage_or_apphosting", StoragePrefix: "apps"}, nil)
+	s.catalog = channelViewOnlyCatalog{CatalogReader: s.catalog}
+	principal := deliveryActionPrincipal()
+	_, err := s.PublishChannelArtifact(t.Context(), principal, input)
+	require.ErrorIs(t, err, apperrors.ErrAccessDenied)
+	require.Empty(t, repo.rows)
+
+	pub := domaindelivery.ChannelPublication{
+		ID: "publication", ApplicationID: "app", ApplicationEnvironmentID: "binding",
+		TargetEffectiveStatus: domaindelivery.ChannelEffectivePendingAck, ProbeURL: "https://hooks.example.com/probe",
+	}
+	repo.rows[pub.ID] = pub
+	_, err = s.GetChannelPublication(t.Context(), principal, pub.ID)
+	require.NoError(t, err)
+	_, err = s.ReprobeChannelPublication(t.Context(), principal, pub.ID)
+	require.ErrorIs(t, err, apperrors.ErrAccessDenied)
+	_, err = s.WithdrawChannelPublication(t.Context(), principal, pub.ID, domaindelivery.ChannelWithdrawInput{})
+	require.ErrorIs(t, err, apperrors.ErrAccessDenied)
+	require.Equal(t, pub, repo.rows[pub.ID])
 }
 
 func requireVisibleChannel(t *testing.T, pub domaindelivery.ChannelPublication) {
@@ -215,6 +259,45 @@ func TestChannelPublishGovernanceFailsClosed(t *testing.T) {
 	}
 }
 
+func approvedChannelPlan(t *testing.T, s *Service) domaindelivery.DeliveryPlan {
+	t.Helper()
+	binding, err := s.catalog.GetApplicationEnvironment(t.Context(), deliveryActionPrincipal(), "binding")
+	require.NoError(t, err)
+	revision, err := binding.Targets[0].ConfigurationRevision()
+	require.NoError(t, err)
+	return domaindelivery.DeliveryPlan{
+		ID: "approved", ApplicationID: "app", ApplicationEnvironmentID: "binding", ReleaseBundleID: "bundle",
+		Action: artifactPublishExecutor, TargetID: "target", RequiresApproval: true, Status: domaindelivery.DeliveryPlanStatusWaitingApproval,
+		Impact: map[string]any{"configurationDigest": revision, "approval": []any{map[string]any{"status": "approved"}}},
+	}
+}
+
+func TestChannelApprovalBindsActionTargetAndConfiguration(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		change func(*domaindelivery.DeliveryPlan)
+	}{
+		{"other target", func(p *domaindelivery.DeliveryPlan) { p.TargetID = "other" }},
+		{"other action", func(p *domaindelivery.DeliveryPlan) { p.Action = domaindelivery.ApplicationDeliveryActionDeploy }},
+		{"stale configuration", func(p *domaindelivery.DeliveryPlan) { p.Impact["configurationDigest"] = "stale" }},
+		{"missing configuration", func(p *domaindelivery.DeliveryPlan) { delete(p.Impact, "configurationDigest") }},
+		{"canceled", func(p *domaindelivery.DeliveryPlan) { p.Status = "canceled" }},
+		{"failed", func(p *domaindelivery.DeliveryPlan) { p.Status = "failed" }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, repo, input := channelFixture(t, sohaapi.ArtifactPublishConfiguration{
+				ChannelKind: "soha_software_library", SoftwareID: "software",
+			}, &sohaapi.DeliveryFloorPolicy{RequireApproval: true})
+			plan := approvedChannelPlan(t, s)
+			tc.change(&plan)
+			repo.plans = []domaindelivery.DeliveryPlan{plan}
+			_, err := s.PublishChannelArtifact(t.Context(), deliveryActionPrincipal(), input)
+			require.ErrorIs(t, err, apperrors.ErrConflict)
+			require.Empty(t, repo.rows)
+		})
+	}
+}
+
 func TestChannelPublishSoftwareLibraryVerifiesReceipt(t *testing.T) {
 	for _, mismatch := range []bool{false, true} {
 		name := "verified receipt"
@@ -225,10 +308,9 @@ func TestChannelPublishSoftwareLibraryVerifiesReceipt(t *testing.T) {
 			s, repo, input := channelFixture(t, sohaapi.ArtifactPublishConfiguration{
 				ChannelKind: "soha_software_library", SoftwareID: "software", StorageIntegrationID: "destination",
 			}, &sohaapi.DeliveryFloorPolicy{RequireApproval: true})
-			repo.plans = []domaindelivery.DeliveryPlan{{
-				ID: "approved", ApplicationID: "app", ApplicationEnvironmentID: "binding", ReleaseBundleID: "bundle",
-				RequiresApproval: true, Impact: map[string]any{"approval": []any{map[string]any{"status": "approved"}}},
-			}}
+			plan := approvedChannelPlan(t, s)
+			plan.TargetID, plan.TargetIDs = "first-target", []string{"first-target", "target"}
+			repo.plans = []domaindelivery.DeliveryPlan{plan}
 			gate, err := deliverygovernance.New(repo, batchGovernanceAudit{})
 			require.NoError(t, err)
 			s.governance = gate
@@ -263,6 +345,42 @@ func TestChannelPublishSoftwareLibraryVerifiesReceipt(t *testing.T) {
 			require.Equal(t, "sha256:"+repo.bundle.PackageFiles[0].SHA256, pub.SelectedFileDigests[0].SHA256)
 		})
 	}
+}
+
+func TestListChannelPublicationsContinuesPastHiddenRows(t *testing.T) {
+	s, repo, _ := channelFixture(t, sohaapi.ArtifactPublishConfiguration{}, nil)
+	for i := range 52 {
+		id := "restricted-" + strconv.Itoa(i)
+		repo.rows[id] = domaindelivery.ChannelPublication{ID: id, ApplicationID: "app", ApplicationEnvironmentID: "restricted"}
+	}
+	repo.rows["allowed"] = domaindelivery.ChannelPublication{ID: "allowed", ApplicationID: "app", ApplicationEnvironmentID: "binding"}
+	items, err := s.ListChannelPublications(t.Context(), deliveryActionPrincipal(), domaindelivery.ChannelPublicationFilter{Limit: 1, Offset: 1})
+	require.NoError(t, err)
+	require.Len(t, items, 1)
+	require.Equal(t, "allowed", items[0].ID)
+}
+
+func TestChannelSoftwarePreflightRejectsDuplicatesAndPreservesBusinessErrors(t *testing.T) {
+	s, repo, _ := channelFixture(t, sohaapi.ArtifactPublishConfiguration{}, nil)
+	files := repo.bundle.PackageFiles
+	pub := domaindelivery.ChannelPublication{SelectedFileDigests: freezeChannelFiles(files, "/api/v1")}
+	cfg := &sohaapi.ArtifactPublishConfiguration{}
+	denied := apperrors.NewBusiness(apperrors.ErrAccessDenied, "software_denied", "No access", "")
+	calls := 0
+	s.SetChannelSoftwarePublisher(channelSoftwareFunc(func(context.Context, domainidentity.Principal, ChannelSoftwareUploadRequest, io.Reader) (ChannelSoftwareUploadReceipt, error) {
+		calls++
+		return ChannelSoftwareUploadReceipt{}, denied
+	}))
+	for _, duplicatePath := range []string{files[0].Path, "other.dmg"} {
+		duplicate := files[0]
+		duplicate.Path = duplicatePath
+		err := s.publishChannelSoftware(t.Context(), deliveryActionPrincipal(), &pub, cfg, []domaindelivery.BundlePackageFile{files[0], duplicate}, "")
+		require.ErrorIs(t, err, apperrors.ErrConflict)
+		require.Zero(t, calls)
+	}
+	err := s.publishChannelSoftware(t.Context(), deliveryActionPrincipal(), &pub, cfg, files, "")
+	require.Equal(t, denied, err)
+	require.Equal(t, 1, calls)
 }
 
 func TestChannelPublishObjectStorageManifestAndLatest(t *testing.T) {
@@ -302,6 +420,57 @@ func TestChannelPublishObjectStorageManifestAndLatest(t *testing.T) {
 	}}, manifest["files"])
 }
 
+func TestChannelVersionManifestIsImmutable(t *testing.T) {
+	const manifestKey = "apps/versions/v2/manifest.json"
+	for _, tc := range []struct {
+		name    string
+		body    func(string) string
+		openErr error
+		want    error
+	}{
+		{"same", func(digest string) string { return `{"manifestDigest":"` + digest + `","releaseBundleId":"original"}` }, nil, nil},
+		{"different", func(string) string { return `{"manifestDigest":"sha256:` + strings.Repeat("b", 64) + `"}` }, nil, apperrors.ErrConflict},
+		{"malformed", func(string) string { return `invalid` }, nil, apperrors.ErrConflict},
+		{"inaccessible", nil, apperrors.ErrAccessDenied, apperrors.ErrServiceUnavailable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, repo, input := channelFixture(t, sohaapi.ArtifactPublishConfiguration{
+				ChannelKind: "object_storage_or_apphosting", StoragePrefix: "apps", StorageIntegrationID: "store",
+			}, nil)
+			var existing string
+			if tc.body != nil {
+				existing = tc.body(repo.bundle.ManifestDigest)
+			}
+			s.SetArtifactObjectStorage(channelObjectOpenFunc(func(_ context.Context, integration, key string) (io.ReadCloser, error) {
+				require.Equal(t, "store", integration)
+				require.Equal(t, manifestKey, key)
+				if tc.openErr != nil {
+					return nil, tc.openErr
+				}
+				return io.NopCloser(strings.NewReader(existing)), nil
+			}))
+			var writes []string
+			s.SetChannelObjectWriter(channelObjectPutFunc(func(_ context.Context, _ string, key string, content io.Reader) (int64, string, error) {
+				writes = append(writes, key)
+				body, err := io.ReadAll(content)
+				require.NoError(t, err)
+				require.Equal(t, existing, string(body))
+				return int64(len(body)), "", nil
+			}))
+			pub, err := s.PublishChannelArtifact(t.Context(), deliveryActionPrincipal(), input)
+			if tc.want == nil {
+				require.NoError(t, err)
+				requireVisibleChannel(t, pub)
+				require.Equal(t, []string{"apps/latest.json"}, writes)
+			} else {
+				require.ErrorIs(t, err, tc.want)
+				require.Equal(t, domaindelivery.ChannelEffectiveFailed, pub.TargetEffectiveStatus)
+				require.Empty(t, writes)
+			}
+		})
+	}
+}
+
 func TestChannelPublishAppHostingSelectsArchive(t *testing.T) {
 	s, repo, input := channelFixture(t, sohaapi.ArtifactPublishConfiguration{
 		ChannelKind: "object_storage_or_apphosting", AppHostingAppID: "hosted",
@@ -333,7 +502,7 @@ func TestChannelPublishAppHostingSelectsArchive(t *testing.T) {
 func TestChannelWebhookBlocksUnsafeEndpointsBeforeClient(t *testing.T) {
 	for _, host := range []string{"127.0.0.1", "10.0.0.1", "169.254.169.254", "[::1]", "[::ffff:127.0.0.1]", "not-allowed.example"} {
 		t.Run(host, func(t *testing.T) {
-			cfg := sohaapi.ArtifactPublishConfiguration{ChannelKind: "controlled_webhook", WebhookURL: "https://" + host, AllowPrivateNetwork: true}
+			cfg := sohaapi.ArtifactPublishConfiguration{ChannelKind: "controlled_webhook", WebhookURL: "https://" + host, WebhookSecretRef: "key", AllowPrivateNetwork: true}
 			if host == "not-allowed.example" {
 				cfg.AllowedWebhookHosts = []string{"allowed.example"}
 			}
@@ -378,8 +547,12 @@ func TestChannelWebhookSignedDispatchAndAcknowledgement(t *testing.T) {
 		require.NoError(t, json.Unmarshal(data, &sent))
 		require.Equal(t, "delivery.channel.publish", req.Header.Get("X-Soha-Event"))
 		require.Equal(t, sent.PublicationID, req.Header.Get("X-Soha-Publication-Id"))
-		require.Equal(t, testChannelSignature(secret, data), req.Header.Get("X-Soha-Signature-256"))
-		require.Equal(t, "pending", repo.rows[sent.PublicationID].TargetEffectiveStatus)
+		timestamp := req.Header.Get("X-Soha-Timestamp")
+		seconds, err := strconv.ParseInt(timestamp, 10, 64)
+		require.NoError(t, err)
+		require.WithinDuration(t, time.Now(), time.Unix(seconds, 0), 5*time.Second)
+		require.Equal(t, testChannelSignature(secret, timestamp, "delivery.channel.publish", sent.PublicationID, data), req.Header.Get("X-Soha-Signature-256"))
+		require.Equal(t, "pending_channel_ack", repo.rows[sent.PublicationID].TargetEffectiveStatus)
 		return channelHTTPResponse(http.StatusAccepted), nil
 	}))
 	pub, err := s.PublishChannelArtifact(t.Context(), deliveryActionPrincipal(), input)
@@ -396,16 +569,47 @@ func TestChannelWebhookSignedDispatchAndAcknowledgement(t *testing.T) {
 	require.Len(t, decoded, 32)
 	require.Equal(t, channelTokenHash(sent.AckToken), repo.rows[pub.ID].AckTokenHash)
 	require.NotEqual(t, sent.AckToken, repo.rows[pub.ID].AckTokenHash)
+	expires, err := time.Parse(time.RFC3339Nano, repo.rows[pub.ID].Metadata["ackExpiresAt"].(string))
+	require.NoError(t, err)
+	require.WithinDuration(t, time.Now().Add(7*24*time.Hour), expires, 5*time.Second)
 
 	ack := domaindelivery.ChannelAckInput{Status: " published_visible ", ExternalReferenceID: "receipt"}
 	rawBody, err := json.Marshal(ack)
 	require.NoError(t, err)
-	signature := testChannelSignature(secret, rawBody)
+	sign := func(at time.Time, id string, data []byte) string {
+		timestamp := strconv.FormatInt(at.Unix(), 10)
+		return "t=" + timestamp + "," + testChannelSignature(secret, timestamp, "delivery.channel.ack", id, data)
+	}
+	now := time.Now()
+	signature := sign(now, pub.ID, rawBody)
 	for _, attempt := range []struct{ token, sig string }{
-		{"bad", signature}, {sent.AckToken, ""}, {sent.AckToken, testChannelSignature(secret, []byte("other"))},
+		{"bad", signature}, {sent.AckToken, ""}, {sent.AckToken, sign(now, pub.ID, []byte("other"))},
+		{sent.AckToken, sign(now, "other-publication", rawBody)},
+		{sent.AckToken, sign(now.Add(-16*time.Minute), pub.ID, rawBody)},
+		{sent.AckToken, sign(now.Add(16*time.Minute), pub.ID, rawBody)},
+		{sent.AckToken, strings.SplitN(signature, ",", 2)[1]},
 	} {
 		_, err := s.AcknowledgeChannelPublication(t.Context(), pub.ID, attempt.token, attempt.sig, rawBody, ack)
 		require.ErrorIs(t, err, apperrors.ErrUnauthorized)
+	}
+	for _, tc := range []struct {
+		name   string
+		change func(*domaindelivery.ChannelPublication)
+	}{
+		{"expired", func(p *domaindelivery.ChannelPublication) {
+			p.Metadata = map[string]any{"ackExpiresAt": now.Add(-time.Second).Format(time.RFC3339Nano)}
+		}},
+		{"no expiry", func(p *domaindelivery.ChannelPublication) { p.Metadata = nil }},
+		{"no secret", func(p *domaindelivery.ChannelPublication) { p.AckSecretRef = "" }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pending := pub
+			tc.change(&pending)
+			repo.rows[pub.ID] = pending
+			t.Cleanup(func() { repo.rows[pub.ID] = pub })
+			_, err := s.AcknowledgeChannelPublication(t.Context(), pub.ID, sent.AckToken, signature, rawBody, ack)
+			require.ErrorIs(t, err, apperrors.ErrUnauthorized)
+		})
 	}
 	require.Equal(t, "pending_channel_ack", repo.rows[pub.ID].TargetEffectiveStatus)
 	result, err := s.AcknowledgeChannelPublication(t.Context(), pub.ID, sent.AckToken, signature, rawBody, ack)
@@ -418,8 +622,47 @@ func TestChannelWebhookSignedDispatchAndAcknowledgement(t *testing.T) {
 	require.ErrorIs(t, err, apperrors.ErrConflict)
 }
 
-func testChannelSignature(secret string, data []byte) string {
+func TestChannelWebhookAcceptsImmediateAckAndFencesWithdrawal(t *testing.T) {
+	s, repo, input := channelFixture(t, sohaapi.ArtifactPublishConfiguration{
+		ChannelKind: "controlled_webhook", WebhookURL: "https://hooks.example.com/publish",
+		WebhookSecretRef: "key", ProbeURL: "https://hooks.example.com/probe",
+	}, nil)
+	s.SetAPIBasePath("/control/api/")
+	setChannelTestSecret(s)
+	principal := deliveryActionPrincipal()
+	s.SetChannelHTTPClientFactory(channelHTTPFixture(func(req *http.Request) (*http.Response, error) {
+		var payload channelWebhookPayload
+		require.NoError(t, json.NewDecoder(req.Body).Decode(&payload))
+		current, err := repo.GetChannelPublication(req.Context(), payload.PublicationID)
+		require.NoError(t, err)
+		require.Equal(t, "running", current.ExecutionStatus)
+		require.Equal(t, "pending_channel_ack", current.TargetEffectiveStatus)
+		require.Equal(t, "key", current.AckSecretRef)
+		require.Equal(t, "https://hooks.example.com/probe", current.ProbeURL)
+		require.Equal(t, channelTokenHash(payload.AckToken), current.AckTokenHash)
+		require.Equal(t, "/control/api/delivery/channel-publications/"+current.ID+"/ack", payload.AckCallbackPath)
+		require.Equal(t, "/control/api/delivery/artifacts/artifact/download", payload.SelectedFileDigests[0].DownloadURL)
+		_, err = s.WithdrawChannelPublication(req.Context(), principal, current.ID, domaindelivery.ChannelWithdrawInput{})
+		require.ErrorIs(t, err, apperrors.ErrConflict)
+		ack := domaindelivery.ChannelAckInput{Status: "published_visible", ExternalReferenceID: "immediate"}
+		body, err := json.Marshal(ack)
+		require.NoError(t, err)
+		timestamp := strconv.FormatInt(time.Now().Unix(), 10)
+		header := "t=" + timestamp + "," + testChannelSignature("fixture-secret", timestamp, "delivery.channel.ack", current.ID, body)
+		_, err = s.AcknowledgeChannelPublication(req.Context(), current.ID, payload.AckToken, header, body, ack)
+		require.NoError(t, err)
+		return channelHTTPResponse(http.StatusAccepted), nil
+	}))
+	pub, err := s.PublishChannelArtifact(t.Context(), principal, input)
+	require.NoError(t, err)
+	requireVisibleChannel(t, pub)
+	require.Equal(t, "immediate", pub.ExternalReferenceID)
+	require.Empty(t, pub.AckTokenHash)
+}
+
+func testChannelSignature(secret, timestamp, event, publicationID string, data []byte) string {
 	mac := hmac.New(sha256.New, []byte(secret))
+	_, _ = io.WriteString(mac, strings.Join([]string{timestamp, event, publicationID, ""}, "\n"))
 	_, _ = mac.Write(data)
 	return "sha256=" + hex.EncodeToString(mac.Sum(nil))
 }
@@ -435,11 +678,14 @@ func channelHTTPResponse(status int) *http.Response {
 }
 
 func TestChannelWebhookRedirectAndMissingSecretFailClosed(t *testing.T) {
-	for _, ref := range []string{"", "missing"} {
+	for _, ref := range []string{"", "missing", "configured"} {
 		t.Run("secret "+ref, func(t *testing.T) {
 			s, _, input := channelFixture(t, sohaapi.ArtifactPublishConfiguration{
 				ChannelKind: "controlled_webhook", WebhookURL: "https://hooks.example.com", WebhookSecretRef: ref,
 			}, nil)
+			if ref == "configured" {
+				setChannelTestSecret(s)
+			}
 			var calls int
 			s.SetChannelHTTPClientFactory(channelHTTPFixture(func(req *http.Request) (*http.Response, error) {
 				calls++
@@ -449,10 +695,17 @@ func TestChannelWebhookRedirectAndMissingSecretFailClosed(t *testing.T) {
 				return res, nil
 			}))
 			pub, err := s.PublishChannelArtifact(t.Context(), deliveryActionPrincipal(), input)
+			if ref == "" {
+				require.ErrorIs(t, err, apperrors.ErrInvalidArgument)
+				require.ErrorContains(t, err, "webhookSecretRef")
+				require.Zero(t, calls)
+				return
+			}
 			require.ErrorIs(t, err, apperrors.ErrServiceUnavailable)
 			require.Equal(t, "failed", pub.ExecutionStatus)
+			require.Empty(t, pub.AckTokenHash)
 			require.NotContains(t, pub.ErrorMessage, "private upstream response")
-			if ref == "" {
+			if ref == "configured" {
 				require.Equal(t, 1, calls)
 				require.ErrorContains(t, err, "307")
 			} else {
@@ -463,18 +716,45 @@ func TestChannelWebhookRedirectAndMissingSecretFailClosed(t *testing.T) {
 	}
 }
 
+func TestChannelWebhookProbeRequiresSuccessStatus(t *testing.T) {
+	cfg := sohaapi.ArtifactPublishConfiguration{
+		ChannelKind: "controlled_webhook", WebhookURL: "https://hooks.example.com/publish", WebhookSecretRef: "key",
+	}
+	for _, status := range []int{0, 199, 200, 299, 300, 307} {
+		t.Run(strconv.Itoa(status), func(t *testing.T) {
+			cfg.ProbeExpectedStatus = status
+			err := domaindelivery.ValidateArtifactPublishConfiguration(&cfg)
+			if status == 0 || status >= 200 && status < 300 {
+				require.NoError(t, err)
+			} else {
+				require.ErrorIs(t, err, apperrors.ErrInvalidArgument)
+				require.ErrorContains(t, err, "probeExpectedStatus")
+			}
+		})
+	}
+}
+
+func setChannelTestSecret(s *Service) {
+	s.SetChannelSecretResolver(channelSecretFunc(func(context.Context, domainidentity.Principal, string) (string, error) {
+		return "fixture-secret", nil
+	}))
+}
+
 func TestChannelReprobeUpdatesOnlyPendingPublication(t *testing.T) {
 	s, repo, input := channelFixture(t, sohaapi.ArtifactPublishConfiguration{
-		ChannelKind: "controlled_webhook", WebhookURL: "https://hooks.example.com/publish", ProbeURL: "https://hooks.example.com/probe",
+		ChannelKind: "controlled_webhook", WebhookURL: "https://hooks.example.com/publish", ProbeURL: "https://hooks.example.com/probe", WebhookSecretRef: "key",
 	}, nil)
+	setChannelTestSecret(s)
 	probeCode := http.StatusNotFound
+	var probeHeader http.Header
+	var probeBody string
 	s.SetChannelHTTPClientFactory(channelHTTPFixture(func(req *http.Request) (*http.Response, error) {
 		if req.Method == http.MethodPost {
 			return channelHTTPResponse(http.StatusAccepted), nil
 		}
 		require.Equal(t, http.MethodGet, req.Method)
 		require.Equal(t, "/probe", req.URL.Path)
-		return channelHTTPResponse(probeCode), nil
+		return &http.Response{StatusCode: probeCode, Header: probeHeader, Body: io.NopCloser(strings.NewReader(probeBody))}, nil
 	}))
 	principal := deliveryActionPrincipal()
 	pub, err := s.PublishChannelArtifact(t.Context(), principal, input)
@@ -501,32 +781,73 @@ func TestChannelReprobeUpdatesOnlyPendingPublication(t *testing.T) {
 	_, err = repo.UpdateChannelPublication(t.Context(), probe)
 	require.NoError(t, err)
 	probeCode = http.StatusOK
-	probe, err = s.ReprobeChannelPublication(t.Context(), principal, pub.ID)
-	require.NoError(t, err)
-	requireVisibleChannel(t, probe)
-	require.Empty(t, probe.ErrorMessage)
-	require.Empty(t, probe.AckTokenHash)
+	for _, tc := range []struct {
+		name   string
+		body   string
+		header http.Header
+	}{
+		{"generic success", "up", nil},
+		{"unrelated release", `{"version":"old"}`, nil},
+		{"conflicting claims", `{"version":"v2","manifestDigest":"wrong"}`, nil},
+		{"oversized body", `{"publicationId":"` + pub.ID + `"}` + strings.Repeat(" ", maxChannelProbeBody), nil},
+		{"different publication header", "", http.Header{"X-Soha-Publication-Id": []string{"other"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			probeBody, probeHeader = tc.body, tc.header
+			probe, err := s.ReprobeChannelPublication(t.Context(), principal, pub.ID)
+			require.NoError(t, err)
+			require.Equal(t, domaindelivery.ChannelEffectivePendingAck, probe.TargetEffectiveStatus)
+			require.Equal(t, pub.AckTokenHash, probe.AckTokenHash)
+			require.Contains(t, probe.ErrorMessage, "did not provide matching publication evidence")
+		})
+	}
+	for _, tc := range []struct {
+		name   string
+		body   string
+		header http.Header
+	}{
+		{"same digest", `{"sha256":"` + strings.TrimPrefix(pub.ManifestDigest, "sha256:") + `"}`, nil},
+		{"same publication header", "", http.Header{"X-Soha-Publication-Id": []string{pub.ID}}},
+		{"same version", `{"version":"` + pub.Version + `"}`, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pub.UpdatedAt = repo.rows[pub.ID].UpdatedAt
+			repo.rows[pub.ID] = pub
+			probeBody, probeHeader = tc.body, tc.header
+			probe, err := s.ReprobeChannelPublication(t.Context(), principal, pub.ID)
+			require.NoError(t, err)
+			requireVisibleChannel(t, probe)
+			require.Empty(t, probe.ErrorMessage)
+			require.Empty(t, probe.AckTokenHash)
+		})
+	}
 }
 
 func TestChannelWithdrawFencesAnInFlightReprobe(t *testing.T) {
 	s, repo, input := channelFixture(t, sohaapi.ArtifactPublishConfiguration{
-		ChannelKind: "controlled_webhook", WebhookURL: "https://hooks.example.com", ProbeURL: "https://hooks.example.com/probe",
+		ChannelKind: "controlled_webhook", WebhookURL: "https://hooks.example.com", ProbeURL: "https://hooks.example.com/probe", WebhookSecretRef: "key",
 	}, nil)
+	setChannelTestSecret(s)
 	started := make(chan struct{})
 	done := make(chan struct{})
 	var cleanup sync.Once
 	releaseProbe := func() { cleanup.Do(func() { close(done) }) }
 	t.Cleanup(releaseProbe)
+	var publicationID string
 	s.SetChannelHTTPClientFactory(channelHTTPFixture(func(req *http.Request) (*http.Response, error) {
 		if req.Method == http.MethodGet {
 			close(started)
 			<-done
+			res := channelHTTPResponse(http.StatusOK)
+			res.Header = http.Header{"X-Soha-Publication-Id": []string{publicationID}}
+			return res, nil
 		}
 		return channelHTTPResponse(http.StatusOK), nil
 	}))
 	principal := deliveryActionPrincipal()
 	pub, err := s.PublishChannelArtifact(t.Context(), principal, input)
 	require.NoError(t, err)
+	publicationID = pub.ID
 	probeResult := make(chan error, 1)
 	go func() {
 		_, err := s.ReprobeChannelPublication(t.Context(), principal, pub.ID)

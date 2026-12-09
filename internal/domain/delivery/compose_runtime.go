@@ -13,7 +13,7 @@ import (
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
-const maxDockerConfigFileMounts = 64
+const maxDockerConfigFileMounts = 32
 
 var (
 	fileModePattern           = regexp.MustCompile(`^0?[0-7]{3}$`)

@@ -70,6 +70,7 @@ func TestFrozenNonOCIBuildUsesBoundServiceWithoutContainers(t *testing.T) {
 	_, err = service.TriggerFrozen(ctx, principal, prepared)
 	require.NoError(t, err)
 	require.Equal(t, "app_package", runner.plan.ArtifactKind)
+	require.Equal(t, domainsecret.Target{Type: "project", Ref: "app", Purpose: "artifact_signing"}, runner.secrets.Target)
 	require.Equal(t, map[string]string{"os": "darwin"}, runner.plan.RequiredRunnerLabels)
 	uploadPlan := metadataMap(runner.plan.Metadata, "artifactUploadPlan")
 	require.Equal(t, "storage", uploadPlan["storageIntegrationId"])
@@ -88,6 +89,10 @@ func TestNonOCIBuildRejectsInvalidSourceConfiguration(t *testing.T) {
 		{name: "missing spec", source: domainapp.BuildSourceTypeRepoDockerfile},
 		{name: "path traversal", source: domainapp.BuildSourceTypeRepoDockerfile, config: map[string]any{"artifactOutputSpec": domainapp.ArtifactOutputSpec{OutputPaths: []string{"../outside"}}}},
 		{name: "missing commands", source: domainapp.BuildSourceTypeRepoDockerfile, config: map[string]any{"artifactOutputSpec": domainapp.ArtifactOutputSpec{OutputPaths: []string{"dist/out"}}}},
+		{name: "explicit Kubernetes job", source: domainapp.BuildSourceTypeRepoDockerfile, config: map[string]any{
+			"providerKind": "k8s_job_runner", "artifactOutputSpec": domainapp.ArtifactOutputSpec{OutputPaths: []string{"dist/out"}},
+			"buildCommands": []string{"make package"},
+		}},
 		{name: "external pipeline", source: domainapp.BuildSourceTypeExternalPipeline},
 		{name: "buildpacks", source: domainapp.BuildSourceTypeBuildpacks},
 	} {
@@ -99,6 +104,9 @@ func TestNonOCIBuildRejectsInvalidSourceConfiguration(t *testing.T) {
 			s := New(repo, buildAppFake{app: app}, nil, nil, nil, nil, nil, nil)
 			_, err := s.Trigger(t.Context(), domainidentity.Principal{}, domainbuild.TriggerInput{ApplicationID: app.ID, BuildSourceID: "source", RefName: "main"})
 			require.ErrorIs(t, err, apperrors.ErrInvalidArgument)
+			if tc.name == "explicit Kubernetes job" {
+				require.ErrorContains(t, err, "k8s_job_runner")
+			}
 			require.Empty(t, repo.record.ID)
 		})
 	}

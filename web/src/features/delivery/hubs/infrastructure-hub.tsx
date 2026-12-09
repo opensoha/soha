@@ -215,7 +215,7 @@ function RunnerIdentityModal({ onClose }: { onClose: () => void }) {
             <Select
               mode="tags"
               tokenSeparators={[',', '，']}
-              placeholder="如 bundle_signing, app_package_signing"
+              placeholder="如 artifact_signing"
             />
           </Form.Item>
           <Form.Item name="notes" label="备注">
@@ -230,7 +230,13 @@ function RunnerIdentityModal({ onClose }: { onClose: () => void }) {
   )
 }
 
-function SigningKeyModal({ onClose }: { onClose: () => void }) {
+function SigningKeyModal({
+  canCreateGlobalKey,
+  onClose,
+}: {
+  canCreateGlobalKey: boolean
+  onClose: () => void
+}) {
   const { message } = App.useApp()
   const queryClient = useQueryClient()
   const [form] = Form.useForm<SigningKeyFormValues>()
@@ -290,8 +296,23 @@ function SigningKeyModal({ onClose }: { onClose: () => void }) {
           >
             <Input placeholder="生产版本包签名公钥" />
           </Form.Item>
-          <Form.Item name="applicationId" label="应用范围">
-            <Input placeholder="留空表示平台级可信公钥" />
+          <Form.Item
+            name="applicationId"
+            label="应用范围"
+            rules={
+              canCreateGlobalKey
+                ? undefined
+                : [{ required: true, message: '仅拥有平台集成创建权限时可留空登记全局公钥' }]
+            }
+            extra={
+              canCreateGlobalKey
+                ? '留空表示平台级全局验签公钥，填写应用 ID 则仅对该应用生效。'
+                : '当前账户仅可登记应用级验签公钥，请指定目标应用 ID。'
+            }
+          >
+            <Input
+              placeholder={canCreateGlobalKey ? '留空表示平台级可信公钥' : '请输入应用 ID'}
+            />
           </Form.Item>
           <Form.Item name="algorithm" hidden>
             <Input />
@@ -319,12 +340,18 @@ function SigningKeyModal({ onClose }: { onClose: () => void }) {
 
 function RunnerPoolView({
   canCreateSigningKey,
+  canCreateGlobalSigningKey,
   canUpdateRunner,
-  canDeleteTrust,
+  canDeleteRunner,
+  canDeleteGlobalSigningKey,
+  canDeleteAppSigningKey,
 }: {
   canCreateSigningKey: boolean
+  canCreateGlobalSigningKey: boolean
   canUpdateRunner: boolean
-  canDeleteTrust: boolean
+  canDeleteRunner: boolean
+  canDeleteGlobalSigningKey: boolean
+  canDeleteAppSigningKey: boolean
 }) {
   const { message, modal } = App.useApp()
   const queryClient = useQueryClient()
@@ -451,7 +478,7 @@ function RunnerPoolView({
               title: '操作',
               dataIndex: 'id',
               render: (_: string, runner: DeliveryRunnerIdentity) =>
-                canDeleteTrust ? (
+                canDeleteRunner ? (
                   <TableRowActionMenu
                     targetLabel={runner.displayName || runner.agentId}
                     items={[
@@ -554,8 +581,11 @@ function RunnerPoolView({
               ...tableColumnPresets.action,
               title: '操作',
               dataIndex: 'id',
-              render: (_: string, key: DeliverySigningKey) =>
-                canDeleteTrust ? (
+              render: (_: string, key: DeliverySigningKey) => {
+                const canDeleteKey = key.applicationId
+                  ? canDeleteAppSigningKey
+                  : canDeleteGlobalSigningKey
+                return canDeleteKey ? (
                   <TableRowActionMenu
                     targetLabel={key.name}
                     items={[
@@ -570,14 +600,18 @@ function RunnerPoolView({
                   />
                 ) : (
                   <Text type="secondary">只读</Text>
-                ),
+                )
+              },
             },
           ]}
         />
       </Space>
       {runnerModalOpen ? <RunnerIdentityModal onClose={() => setRunnerModalOpen(false)} /> : null}
       {signingKeyModalOpen ? (
-        <SigningKeyModal onClose={() => setSigningKeyModalOpen(false)} />
+        <SigningKeyModal
+          canCreateGlobalKey={canCreateGlobalSigningKey}
+          onClose={() => setSigningKeyModalOpen(false)}
+        />
       ) : null}
     </Space>
   )
@@ -590,9 +624,14 @@ export function InfrastructureHub() {
   const snapshot = permissionQuery.data?.data
   const canViewEnvironments = hasPermission(snapshot, 'delivery.application-environments.view')
   const canViewRegistries = hasPermission(snapshot, 'delivery.registries.view')
-  const canCreateSigningKey = hasPermission(snapshot, 'delivery.application-environments.create')
-  const canUpdateRunner = hasPermission(snapshot, 'delivery.application-environments.update')
-  const canDeleteTrust = hasPermission(snapshot, 'delivery.application-environments.delete')
+  const canViewIntegrations = hasPermission(snapshot, 'settings.system-integrations.view')
+  const canCreateGlobalSigningKey = hasPermission(snapshot, 'settings.system-integrations.create')
+  const canCreateAppSigningKey = hasPermission(snapshot, 'delivery.application-environments.create')
+  const canCreateSigningKey = canCreateGlobalSigningKey || canCreateAppSigningKey
+  const canUpdateRunner = hasPermission(snapshot, 'settings.system-integrations.update')
+  const canDeleteRunner = hasPermission(snapshot, 'settings.system-integrations.delete')
+  const canDeleteGlobalSigningKey = canDeleteRunner
+  const canDeleteAppSigningKey = hasPermission(snapshot, 'delivery.application-environments.delete')
   const canOpenStorageSettings = hasPermission(snapshot, 'software.package.view')
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -621,22 +660,29 @@ export function InfrastructureHub() {
       {
         key: 'runners' as const,
         label: english ? 'Runner Pools' : '运行器池',
-        visible: canViewEnvironments || canViewRegistries,
+        visible: canViewEnvironments || canViewRegistries || canViewIntegrations,
         render: () => (
           <RunnerPoolView
             canCreateSigningKey={canCreateSigningKey}
+            canCreateGlobalSigningKey={canCreateGlobalSigningKey}
             canUpdateRunner={canUpdateRunner}
-            canDeleteTrust={canDeleteTrust}
+            canDeleteRunner={canDeleteRunner}
+            canDeleteGlobalSigningKey={canDeleteGlobalSigningKey}
+            canDeleteAppSigningKey={canDeleteAppSigningKey}
           />
         ),
       },
     ],
     [
+      canCreateGlobalSigningKey,
       canCreateSigningKey,
-      canDeleteTrust,
+      canDeleteAppSigningKey,
+      canDeleteGlobalSigningKey,
+      canDeleteRunner,
       canOpenStorageSettings,
       canUpdateRunner,
       canViewEnvironments,
+      canViewIntegrations,
       canViewRegistries,
       english,
     ],

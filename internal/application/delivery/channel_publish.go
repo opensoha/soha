@@ -4,12 +4,16 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
+	"math"
 	"net/url"
 	"path"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -22,7 +26,14 @@ import (
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
-const artifactPublishExecutor = "artifact_publish"
+const (
+	artifactPublishExecutor       = "artifact_publish"
+	channelConfigurationDigestKey = "configurationDigest"
+	maxChannelManifestBytes       = 1 << 20
+	maxVisibilityScanBatches      = 10
+)
+
+var channelVersionManifestMu sync.Mutex
 
 type channelPublicationRepository interface {
 	CreateChannelPublication(context.Context, domaindelivery.ChannelPublication) (domaindelivery.ChannelPublication, error)
@@ -57,19 +68,34 @@ func (s *Service) ListChannelPublications(ctx context.Context, principal domaini
 	if err != nil {
 		return nil, err
 	}
-	items, err := repo.ListChannelPublications(ctx, filter)
-	if err != nil {
-		return nil, err
+	limit, batches := filter.Limit, 1
+	if limit > 0 {
+		limit, batches = min(limit, 200), maxVisibilityScanBatches
+		filter.Limit = max(limit, 50)
 	}
-	visible := make([]domaindelivery.ChannelPublication, 0, len(items))
-	for _, pub := range items {
-		include, err := s.traceScopeVisible(ctx, principal, filter.ApplicationID, pub.ApplicationID, pub.ApplicationEnvironmentID)
+	filter.Offset = max(filter.Offset, 0)
+	visible := []domaindelivery.ChannelPublication{}
+	for range batches {
+		items, err := repo.ListChannelPublications(ctx, filter)
 		if err != nil {
 			return nil, err
 		}
-		if include {
-			visible = append(visible, pub)
+		for _, pub := range items {
+			include, err := s.traceScopeVisible(ctx, principal, filter.ApplicationID, pub.ApplicationID, pub.ApplicationEnvironmentID)
+			if err != nil {
+				return nil, err
+			}
+			if include {
+				visible = append(visible, pub)
+				if len(visible) == limit {
+					return visible, nil
+				}
+			}
 		}
+		if limit <= 0 || len(items) < filter.Limit || filter.Offset > math.MaxInt-len(items) {
+			break
+		}
+		filter.Offset += len(items)
 	}
 	return visible, nil
 }
@@ -94,7 +120,26 @@ func (s *Service) scopedChannelPublication(ctx context.Context, principal domain
 	if err := s.authorizeRuntimeScope(ctx, principal, pub.ApplicationID, pub.ApplicationEnvironmentID); err != nil {
 		return nil, domaindelivery.ChannelPublication{}, err
 	}
+	if permission == appaccess.PermDeliveryReleasesTrigger {
+		if _, err := s.authorizeChannelEnvironment(ctx, principal, pub.ApplicationID, pub.ApplicationEnvironmentID); err != nil {
+			return nil, domaindelivery.ChannelPublication{}, err
+		}
+	}
 	return repo, pub, nil
+}
+
+func (s *Service) authorizeChannelEnvironment(ctx context.Context, principal domainidentity.Principal, appID, bindingID string) (domaincatalog.ApplicationEnvironment, error) {
+	if s.catalog == nil || bindingID == "" {
+		return domaincatalog.ApplicationEnvironment{}, fmt.Errorf("%w: application environment scope unavailable", apperrors.ErrAccessDenied)
+	}
+	binding, err := s.catalog.AuthorizeApplicationEnvironmentPermission(ctx, principal, bindingID, appaccess.PermDeliveryReleasesTrigger)
+	if err != nil {
+		return domaincatalog.ApplicationEnvironment{}, err
+	}
+	if binding.ApplicationID != appID || binding.ID != bindingID {
+		return domaincatalog.ApplicationEnvironment{}, fmt.Errorf("%w: application environment does not belong to application", apperrors.ErrAccessDenied)
+	}
+	return binding, nil
 }
 
 func (s *Service) PublishChannelArtifact(ctx context.Context, principal domainidentity.Principal, input domaindelivery.ChannelPublishInput) (domaindelivery.ChannelPublication, error) {
@@ -113,18 +158,18 @@ func (s *Service) PublishChannelArtifact(ctx context.Context, principal domainid
 	if err != nil {
 		return domaindelivery.ChannelPublication{}, err
 	}
-	dispatchErr := s.dispatchChannelPublication(ctx, principal, &pub, cfg, files, input.ReleaseNotes)
-	if dispatchErr != nil {
-		pub.ExecutionStatus = domaindelivery.ChannelExecutionFailed
-		pub.TargetEffectiveStatus = domaindelivery.ChannelEffectiveFailed
-		pub.VerificationStatus = domaindelivery.ChannelVerificationFailed
-		pub.ErrorMessage = dispatchErr.Error()
-		pub.AckTokenHash = ""
-	}
+	dispatchErr := s.dispatchChannelPublication(ctx, principal, repo, &pub, cfg, files, input.ReleaseNotes)
 	// Finish the durable transition even if cancellation interrupted a channel request.
 	saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	pub, err = repo.UpdateChannelPublication(saveCtx, pub)
+	if pub.TargetEffectiveStatus == domaindelivery.ChannelEffectivePendingAck {
+		pub, err = finishChannelWebhook(saveCtx, repo, pub, dispatchErr)
+	} else {
+		if dispatchErr != nil {
+			failChannelPublication(&pub, dispatchErr)
+		}
+		pub, err = repo.UpdateChannelPublication(saveCtx, pub)
+	}
 	if err != nil {
 		return domaindelivery.ChannelPublication{}, err
 	}
@@ -132,6 +177,14 @@ func (s *Service) PublishChannelArtifact(ctx context.Context, principal domainid
 		s.recordArtifactAction(saveCtx, principal, "delivery.channel.publish", "ChannelPublication", pub.ID)
 	}
 	return pub, dispatchErr
+}
+
+func failChannelPublication(pub *domaindelivery.ChannelPublication, err error) {
+	pub.ExecutionStatus = domaindelivery.ChannelExecutionFailed
+	pub.TargetEffectiveStatus = domaindelivery.ChannelEffectiveFailed
+	pub.VerificationStatus = domaindelivery.ChannelVerificationFailed
+	pub.ErrorMessage = err.Error()
+	pub.AckTokenHash = ""
 }
 
 func (s *Service) prepareChannelPublication(ctx context.Context, principal domainidentity.Principal, input domaindelivery.ChannelPublishInput) (domaindelivery.ChannelPublication, *sohaapi.ArtifactPublishConfiguration, []domaindelivery.BundlePackageFile, error) {
@@ -143,12 +196,9 @@ func (s *Service) prepareChannelPublication(ctx context.Context, principal domai
 	if err := s.authorizeRuntimeScope(ctx, principal, appID, bindingID); err != nil {
 		return pub, nil, nil, err
 	}
-	binding, err := s.catalog.GetApplicationEnvironment(ctx, principal, bindingID)
+	binding, err := s.authorizeChannelEnvironment(ctx, principal, appID, bindingID)
 	if err != nil {
 		return pub, nil, nil, err
-	}
-	if binding.ApplicationID != appID || binding.ID != bindingID {
-		return pub, nil, nil, fmt.Errorf("%w: application environment does not belong to application", apperrors.ErrAccessDenied)
 	}
 	env, err := s.catalog.GetEnvironment(ctx, principal, binding.EnvironmentID)
 	if err != nil {
@@ -157,6 +207,10 @@ func (s *Service) prepareChannelPublication(ctx context.Context, principal domai
 	target, err := selectChannelTarget(binding, input.TargetID, input.ServiceID)
 	if err != nil {
 		return pub, nil, nil, err
+	}
+	revision, err := target.ConfigurationRevision()
+	if err != nil {
+		return pub, nil, nil, fmt.Errorf("%w: invalid channel target configuration: %v", apperrors.ErrInvalidArgument, err)
 	}
 	bundle, err := s.scopedReleaseBundle(ctx, principal, input.ReleaseBundleID)
 	if err != nil {
@@ -182,13 +236,13 @@ func (s *Service) prepareChannelPublication(ctx context.Context, principal domai
 		ID: uuid.NewString(), ApplicationID: appID, ApplicationEnvironmentID: bindingID,
 		ServiceID: target.ServiceID, TargetID: target.ID, ReleaseBundleID: bundle.ID, ExecutionTaskID: buildID,
 		ChannelKind: string(cfg.ChannelKind), ChannelKey: strings.TrimSpace(cfg.ChannelKey), ChannelName: strings.TrimSpace(cfg.ChannelName),
-		Version: firstNonEmpty(input.Version, bundle.Version), ManifestDigest: digest, SelectedFileDigests: freezeChannelFiles(files),
+		Version: firstNonEmpty(input.Version, bundle.Version), ManifestDigest: digest, SelectedFileDigests: freezeChannelFiles(files, s.channelAPIBasePath(ctx)),
 		ExecutionStatus: domaindelivery.ChannelExecutionRunning, TargetEffectiveStatus: domaindelivery.ChannelEffectivePending,
-		VerificationStatus: domaindelivery.ChannelVerificationPending, Metadata: map[string]any{},
+		VerificationStatus: domaindelivery.ChannelVerificationPending, Metadata: map[string]any{channelConfigurationDigestKey: revision},
 		CreatedBy: principal.UserID, CreatedAt: now, UpdatedAt: now,
 	}
 	floor := domaincatalog.EffectiveFloorPolicy(env, binding)
-	pub.DeliveryPlanID, err = s.evaluateChannelGovernance(ctx, principal, pub, bundle, floor)
+	pub.DeliveryPlanID, err = s.evaluateChannelGovernance(ctx, principal, pub, target, bundle, floor)
 	return pub, cfg, files, err
 }
 
@@ -242,7 +296,7 @@ func (s *Service) channelBundleManifest(ctx context.Context, principal domainide
 	return digest, build.ID, validateBundlePackageManifest(bundle, build)
 }
 
-func freezeChannelFiles(files []domaindelivery.BundlePackageFile) []domaindelivery.ChannelSelectedFile {
+func freezeChannelFiles(files []domaindelivery.BundlePackageFile, basePath string) []domaindelivery.ChannelSelectedFile {
 	selected := make([]domaindelivery.ChannelSelectedFile, 0, len(files))
 	for _, file := range files {
 		entry := domaindelivery.ChannelSelectedFile{
@@ -250,14 +304,14 @@ func freezeChannelFiles(files []domaindelivery.BundlePackageFile) []domaindelive
 			SHA256: file.SHA256, SizeBytes: file.SizeBytes,
 		}
 		if file.ArtifactID != "" {
-			entry.DownloadURL = "/api/v1/delivery/artifacts/" + url.PathEscape(file.ArtifactID) + "/download"
+			entry.DownloadURL = basePath + "/delivery/artifacts/" + url.PathEscape(file.ArtifactID) + "/download"
 		}
 		selected = append(selected, entry)
 	}
 	return selected
 }
 
-func (s *Service) evaluateChannelGovernance(ctx context.Context, principal domainidentity.Principal, pub domaindelivery.ChannelPublication, bundle domaindelivery.ReleaseBundle, floor sohaapi.DeliveryFloorPolicy) (string, error) {
+func (s *Service) evaluateChannelGovernance(ctx context.Context, principal domainidentity.Principal, pub domaindelivery.ChannelPublication, target domaincatalog.ReleaseTarget, bundle domaindelivery.ReleaseBundle, floor sohaapi.DeliveryFloorPolicy) (string, error) {
 	if floor.RequireSignedBundle && bundle.SignatureStatus != domaindelivery.SignatureStatusVerified {
 		return "", fmt.Errorf("%w: a verified bundle signature is required", apperrors.ErrConflict)
 	}
@@ -265,7 +319,7 @@ func (s *Service) evaluateChannelGovernance(ctx context.Context, principal domai
 	if err != nil {
 		return "", err
 	}
-	plan, err := s.channelGovernancePlan(ctx, pub, floor)
+	plan, err := s.channelGovernancePlan(ctx, pub, target, floor)
 	if err != nil {
 		return "", err
 	}
@@ -280,7 +334,7 @@ func (s *Service) evaluateChannelGovernance(ctx context.Context, principal domai
 		ApplicationEnvironmentID: pub.ApplicationEnvironmentID, ReleaseBundleID: pub.ReleaseBundleID,
 		RequiresApproval: floor.RequireApproval, ApprovalStatus: approvalStatus(plan), ApproverID: deliveryPlanApproverID(plan),
 		RequireSignedBundle: floor.RequireSignedBundle, RequiredTestPlanIDs: floor.RequiredTestPlanIDs,
-		AllowedTestSourceEnvIDs: floor.AllowedTestSourceEnvIDs, ExpectedArtifactDigest: bundle.ArtifactDigest,
+		AllowedTestSourceEnvIDs: floor.AllowedTestSourceEnvIDs, ExpectedArtifactDigest: firstNonEmpty(bundle.EffectiveManifestDigest(), bundle.ArtifactDigest),
 		RequiresValidation: floor.RequirePreflight || len(floor.RequiredTestPlanIDs) > 0, AIStatus: "available",
 	}
 	if floor.RequirePreflight {
@@ -302,7 +356,7 @@ func (s *Service) evaluateChannelGovernance(ctx context.Context, principal domai
 	return plan.ID, nil
 }
 
-func (s *Service) channelGovernancePlan(ctx context.Context, pub domaindelivery.ChannelPublication, floor sohaapi.DeliveryFloorPolicy) (domaindelivery.DeliveryPlan, error) {
+func (s *Service) channelGovernancePlan(ctx context.Context, pub domaindelivery.ChannelPublication, target domaincatalog.ReleaseTarget, floor sohaapi.DeliveryFloorPolicy) (domaindelivery.DeliveryPlan, error) {
 	var empty domaindelivery.DeliveryPlan
 	if !floor.RequireApproval && !floor.RequirePreflight {
 		return empty, nil
@@ -319,14 +373,15 @@ func (s *Service) channelGovernancePlan(ctx context.Context, pub domaindelivery.
 	if err != nil {
 		return empty, err
 	}
+	targetSnapshot, err := packageTargetSnapshot(target)
+	if err != nil {
+		return empty, err
+	}
 	for _, plan := range plans {
 		if plan.ApplicationID != pub.ApplicationID || plan.ApplicationEnvironmentID != pub.ApplicationEnvironmentID || plan.ReleaseBundleID != pub.ReleaseBundleID {
 			continue
 		}
-		if floor.RequireApproval && approvalStatus(plan) != "approved" {
-			continue
-		}
-		if floor.RequirePreflight && (!preflightCoversPlanTargets(plan) || (plan.TargetID != pub.TargetID && !slices.Contains(plan.TargetIDs, pub.TargetID))) {
+		if !matchesChannelGovernancePlan(plan, pub, targetSnapshot, floor.RequirePreflight) || (floor.RequireApproval && approvalStatus(plan) != "approved") {
 			continue
 		}
 		return plan, nil
@@ -334,10 +389,35 @@ func (s *Service) channelGovernancePlan(ctx context.Context, pub domaindelivery.
 	return empty, fmt.Errorf("%w: %s", apperrors.ErrConflict, gate)
 }
 
-func (s *Service) dispatchChannelPublication(ctx context.Context, principal domainidentity.Principal, pub *domaindelivery.ChannelPublication, cfg *sohaapi.ArtifactPublishConfiguration, files []domaindelivery.BundlePackageFile, releaseNotes string) error {
+func matchesChannelGovernancePlan(plan domaindelivery.DeliveryPlan, pub domaindelivery.ChannelPublication, targetSnapshot packagePreflightSnapshot, requirePreflight bool) bool {
+	switch plan.Status {
+	case "canceled", "cancelled", "failed":
+		return false
+	}
+	if !slices.Contains(planPreflightTargetIDs(plan), pub.TargetID) {
+		return false
+	}
+	if plan.Action == domaindelivery.ApplicationDeliveryActionDeploy || plan.Action == artifactPublishExecutor {
+		if snapshots, err := frozenPackagePreflights(plan); err == nil {
+			if snapshot, ok := snapshots[pub.TargetID]; ok && snapshot.ExecutorKind == artifactPublishExecutor && snapshot.ConfigDigest == targetSnapshot.ConfigDigest {
+				if !requirePreflight {
+					return true
+				}
+				return snapshot.PreflightTaskID != "" && snapshot.ManifestDigest == pub.ManifestDigest && preflightCoversPlanTargets(plan)
+			}
+		}
+	}
+	revision := metadataString(pub.Metadata, channelConfigurationDigestKey)
+	if plan.Action != artifactPublishExecutor || revision == "" || metadataString(plan.Impact, channelConfigurationDigestKey) != revision {
+		return false
+	}
+	return !requirePreflight || preflightCoversPlanTargets(plan)
+}
+
+func (s *Service) dispatchChannelPublication(ctx context.Context, principal domainidentity.Principal, repo channelPublicationRepository, pub *domaindelivery.ChannelPublication, cfg *sohaapi.ArtifactPublishConfiguration, files []domaindelivery.BundlePackageFile, releaseNotes string) error {
 	switch pub.ChannelKind {
 	case domaindelivery.ChannelKindControlledWebhook:
-		return s.dispatchChannelWebhook(ctx, principal, pub, cfg, releaseNotes)
+		return s.dispatchChannelWebhook(ctx, principal, repo, pub, cfg, releaseNotes)
 	case domaindelivery.ChannelKindSoftwareLibrary:
 		if err := s.publishChannelSoftware(ctx, principal, pub, cfg, files, releaseNotes); err != nil {
 			return err
@@ -374,7 +454,7 @@ func (s *Service) openChannelArtifact(ctx context.Context, file domaindelivery.B
 	}
 	stream, err := s.artifactStorage.Open(ctx, metadataString(file.Metadata, "storageIntegrationId"), file.StorageKey)
 	if err != nil {
-		return nil, fmt.Errorf("%w: verified artifact could not be opened", apperrors.ErrServiceUnavailable)
+		return nil, channelSoftwareError(err, "verified artifact could not be opened")
 	}
 	return stream, nil
 }
@@ -382,6 +462,9 @@ func (s *Service) openChannelArtifact(ctx context.Context, file domaindelivery.B
 func (s *Service) publishChannelSoftware(ctx context.Context, principal domainidentity.Principal, pub *domaindelivery.ChannelPublication, cfg *sohaapi.ArtifactPublishConfiguration, files []domaindelivery.BundlePackageFile, releaseNotes string) error {
 	if s.channelSoftware == nil || s.artifactStorage == nil {
 		return fmt.Errorf("%w: software library or artifact storage is unavailable", apperrors.ErrServiceUnavailable)
+	}
+	if err := validateChannelSoftwareFiles(files); err != nil {
+		return err
 	}
 	for i, file := range files {
 		stream, err := s.openChannelArtifact(ctx, file)
@@ -395,7 +478,7 @@ func (s *Service) publishChannelSoftware(ctx context.Context, principal domainid
 		}, stream)
 		_ = stream.Close()
 		if err != nil {
-			return fmt.Errorf("%w: software library publication failed", apperrors.ErrServiceUnavailable)
+			return channelSoftwareError(err, "software library publication failed")
 		}
 		if !traceDigestMatches(receipt.SHA256, file.SHA256) {
 			return fmt.Errorf("%w: software library reported a different artifact digest", apperrors.ErrConflict)
@@ -406,6 +489,37 @@ func (s *Service) publishChannelSoftware(ctx context.Context, principal domainid
 		}
 	}
 	return nil
+}
+
+func validateChannelSoftwareFiles(files []domaindelivery.BundlePackageFile) error {
+	type installerTarget struct{ platform, arch string }
+	seenTargets := make(map[installerTarget]string, len(files))
+	for _, file := range files {
+		target := installerTarget{strings.TrimSpace(file.Platform), strings.TrimSpace(file.Arch)}
+		relativePath := strings.TrimSpace(file.Path)
+		// The software library stores one installer per version, platform and architecture.
+		if previous, exists := seenTargets[target]; exists {
+			if previous == relativePath {
+				return fmt.Errorf("%w: duplicate software library installer path for platform and architecture", apperrors.ErrConflict)
+			}
+			return fmt.Errorf("%w: multiple software library installer paths for one platform and architecture", apperrors.ErrConflict)
+		}
+		seenTargets[target] = relativePath
+	}
+	return nil
+}
+
+func channelSoftwareError(err error, message string) error {
+	if _, ok := errors.AsType[*apperrors.BusinessError](err); ok {
+		return err
+	}
+	for _, businessError := range []error{apperrors.ErrAccessDenied, apperrors.ErrConflict, apperrors.ErrInvalidArgument,
+		apperrors.ErrUnauthorized, apperrors.ErrMFARequired, apperrors.ErrNotFound, apperrors.ErrGone, apperrors.ErrUnsupportedOperation} {
+		if errors.Is(err, businessError) {
+			return err
+		}
+	}
+	return fmt.Errorf("%w: %s", apperrors.ErrServiceUnavailable, message)
 }
 
 func selectChannelArchive(files []domaindelivery.BundlePackageFile) ([]domaindelivery.BundlePackageFile, error) {
@@ -437,7 +551,7 @@ func (s *Service) publishChannelAppHosting(ctx context.Context, principal domain
 }
 
 func (s *Service) publishChannelManifests(ctx context.Context, pub *domaindelivery.ChannelPublication, cfg *sohaapi.ArtifactPublishConfiguration) error {
-	if s.channelObjectStore == nil {
+	if s.channelObjectStore == nil || s.artifactStorage == nil {
 		return fmt.Errorf("%w: channel object storage is unavailable", apperrors.ErrServiceUnavailable)
 	}
 	if !validArtifactObjectKey(pub.Version) || strings.ContainsAny(pub.Version, "/%") {
@@ -461,6 +575,9 @@ func (s *Service) publishChannelManifests(ctx context.Context, pub *domaindelive
 	if err != nil {
 		return fmt.Errorf("%w: channel manifest could not be encoded", apperrors.ErrInvalidArgument)
 	}
+	if len(body) > maxChannelManifestBytes {
+		return fmt.Errorf("%w: channel manifest is too large", apperrors.ErrInvalidArgument)
+	}
 	if base := strings.TrimSpace(cfg.PublicBaseURL); base != "" {
 		pub.DownloadURL, err = channelObjectURL(base, manifestKey)
 		if err != nil {
@@ -471,13 +588,56 @@ func (s *Service) publishChannelManifests(ctx context.Context, pub *domaindelive
 			return fmt.Errorf("%w: invalid public latest URL", apperrors.ErrInvalidArgument)
 		}
 	}
-	for _, key := range []string{manifestKey, latestKey} {
-		if _, _, err := s.channelObjectStore.Put(ctx, strings.TrimSpace(cfg.StorageIntegrationID), key, bytes.NewReader(body)); err != nil {
-			return fmt.Errorf("%w: channel manifest write failed", apperrors.ErrServiceUnavailable)
-		}
+	integrationID := strings.TrimSpace(cfg.StorageIntegrationID)
+	ctx, cancel := context.WithTimeout(ctx, channelHTTPTimeout)
+	defer cancel()
+	body, err = s.ensureChannelVersionManifest(ctx, integrationID, manifestKey, pub.ManifestDigest, body)
+	if err != nil {
+		return err
+	}
+	if _, _, err := s.channelObjectStore.Put(ctx, integrationID, latestKey, bytes.NewReader(body)); err != nil {
+		return fmt.Errorf("%w: channel latest manifest write failed", apperrors.ErrServiceUnavailable)
 	}
 	pub.Metadata["manifestObjectKey"], pub.Metadata["latestObjectKey"] = manifestKey, latestKey
 	return nil
+}
+
+func (s *Service) ensureChannelVersionManifest(ctx context.Context, integrationID, key, digest string, body []byte) ([]byte, error) {
+	// shortcut: serialize writers in this process until the storage port supports conditional creation.
+	channelVersionManifestMu.Lock()
+	defer channelVersionManifestMu.Unlock()
+	stream, err := s.artifactStorage.Open(ctx, integrationID, key)
+	switch {
+	case err == nil:
+		return readExistingChannelManifest(stream, digest)
+	case !channelManifestMissing(err):
+		return nil, fmt.Errorf("%w: channel version manifest could not be checked", apperrors.ErrServiceUnavailable)
+	}
+	if _, _, err := s.channelObjectStore.Put(ctx, integrationID, key, bytes.NewReader(body)); err != nil {
+		return nil, fmt.Errorf("%w: channel version manifest write failed", apperrors.ErrServiceUnavailable)
+	}
+	return body, nil
+}
+
+func channelManifestMissing(err error) bool {
+	var objectError interface{ ErrorCode() string }
+	return errors.Is(err, apperrors.ErrNotFound) || errors.Is(err, fs.ErrNotExist) ||
+		(errors.As(err, &objectError) && objectError.ErrorCode() == "NoSuchKey")
+}
+
+func readExistingChannelManifest(stream io.ReadCloser, digest string) ([]byte, error) {
+	defer stream.Close()
+	body, err := io.ReadAll(io.LimitReader(stream, maxChannelManifestBytes+1))
+	if err != nil || len(body) > maxChannelManifestBytes {
+		return nil, fmt.Errorf("%w: existing channel version manifest could not be read", apperrors.ErrServiceUnavailable)
+	}
+	var manifest struct {
+		Digest string `json:"manifestDigest"`
+	}
+	if err := json.Unmarshal(body, &manifest); err != nil || !traceDigestMatches(manifest.Digest, digest) {
+		return nil, fmt.Errorf("%w: version manifest already exists with a different digest", apperrors.ErrConflict)
+	}
+	return body, nil
 }
 
 func channelObjectURL(base, key string) (string, error) {
@@ -492,6 +652,9 @@ func (s *Service) WithdrawChannelPublication(ctx context.Context, principal doma
 	repo, pub, err := s.scopedChannelPublication(ctx, principal, publicationID, appaccess.PermDeliveryReleasesTrigger)
 	if err != nil {
 		return pub, err
+	}
+	if pub.ExecutionStatus == domaindelivery.ChannelExecutionRunning {
+		return domaindelivery.ChannelPublication{}, fmt.Errorf("%w: running channel publication cannot be withdrawn", apperrors.ErrConflict)
 	}
 	if pub.TargetEffectiveStatus == domaindelivery.ChannelEffectiveWithdrawn {
 		return domaindelivery.ChannelPublication{}, fmt.Errorf("%w: channel publication is already withdrawn", apperrors.ErrConflict)

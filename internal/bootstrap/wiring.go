@@ -1331,12 +1331,9 @@ func newDeliveryServices(lifecycleCtx context.Context, cfg cfgpkg.Config, infra 
 	deliveryService.SetGovernance(governanceService)
 	deliveryService.SetTestPlanKeyResolver(governanceService)
 	deliveryService.SetTestRunTraceReader(repos.deliveryTestRepository)
+	deliveryService.SetAPIBasePath(cfg.HTTP.BasePath)
 	core.executionService.SetRunnerIdentityReader(repos.deliveryRepository)
-	if core.softwareObjectStore != nil {
-		core.executionService.SetUploadTicketStorage(core.softwareObjectStore)
-		deliveryService.SetArtifactObjectStorage(core.softwareObjectStore)
-		deliveryService.SetChannelObjectWriter(core.softwareObjectStore)
-	}
+	wireDeliveryObjectStorage(deliveryService, core)
 	wireDeliveryChannelPublishers(deliveryService, core)
 	deliveryTestService := newDeliveryTestService(infra, repos, core, deliveryService)
 	deliveryTestService.SetGovernanceEvaluator(governanceService)
@@ -1692,7 +1689,7 @@ func newDeliveryRouteServices(cfg cfgpkg.Config, infra *infrastructure, repos *r
 	core.executionService.SetExecutionTaskHydrator(sshExecutionHydrator{delivery: delivery.deliveryService, virtualization: delivery.virtualizationService})
 	core.secretService.SetReferenceReader(delivery.virtualizationService.ListCredentialReferences)
 	core.executionService.AddExecutionTaskSink(delivery.virtualizationService)
-	core.executionService.AddExecutionTaskSink(deliveryVMSSHResultSink(delivery.deliveryService.RecordExecutionTaskResult))
+	core.executionService.AddExecutionTaskSink(deliveryVMResultSink(delivery.deliveryService.RecordExecutionTaskResult))
 	delivery.workflowService.SetDeliveryRuntime(delivery.deliveryService, core.identityService)
 	core.executionService.AddExecutionTaskSink(manifestDeclarativeService)
 	deliveryDocuments := appcatalog.NewDocuments(core.catalogService, delivery.workflowService, core.applicationService, repos.catalogRepository)

@@ -47,6 +47,7 @@ func TestEvaluateRealBundleSignatureAndRemainingGates(t *testing.T) {
 	decision, err := service.EvaluateReadOnly(t.Context(), req)
 	require.NoError(t, err)
 	require.True(t, decision.Allowed, "%v", decision.Reasons)
+	require.Equal(t, domaindelivery.SignatureStatusVerified, decision.SignatureStatus)
 	require.Contains(t, decision.Evidence.ValidationTaskIDs, "task-verify")
 
 	req.RequiredTestPlanIDs = []string{"smoke"}
@@ -56,6 +57,10 @@ func TestEvaluateRealBundleSignatureAndRemainingGates(t *testing.T) {
 	require.False(t, decision.Allowed)
 	require.Contains(t, decision.Reasons, "approval is required before execution")
 	require.Contains(t, strings.Join(decision.Reasons, " "), `testPlanId "smoke"`)
+	req.RequireSignedBundle = false
+	decision, err = service.EvaluateReadOnly(t.Context(), req)
+	require.NoError(t, err)
+	require.Equal(t, SignatureStatusNotRequired, decision.SignatureStatus)
 }
 
 func TestEvaluateSignatureRejectsMissingRevokedAndTamperedEvidence(t *testing.T) {
@@ -64,14 +69,14 @@ func TestEvaluateSignatureRejectsMissingRevokedAndTamperedEvidence(t *testing.T)
 	der, err := x509.MarshalPKIXPublicKey(pub)
 	require.NoError(t, err)
 	for _, tc := range []struct {
-		name, reason string
+		name, reason, status string
 	}{
-		{"no bundle ID", "releaseBundleId is required for a signed release"},
-		{"status without signature", "bundle_signature_missing: release bundle is not cryptographically signed"},
-		{"deleted key", "bundle_signature_untrusted_key: signing key is missing, disabled, or out of application scope"},
-		{"disabled key", "bundle_signature_untrusted_key: signing key is missing, disabled, or out of application scope"},
-		{"foreign key", "bundle_signature_untrusted_key: signing key is missing, disabled, or out of application scope"},
-		{"changed digest", "bundle_signature_invalid: cryptographic signature verification failed"},
+		{"no bundle ID", "releaseBundleId is required for a signed release", "unsigned"},
+		{"status without signature", "bundle_signature_missing: release bundle is not cryptographically signed", "unsigned"},
+		{"deleted key", "bundle_signature_untrusted_key: signing key is missing, disabled, or out of application scope", "invalid"},
+		{"disabled key", "bundle_signature_untrusted_key: signing key is missing, disabled, or out of application scope", "invalid"},
+		{"foreign key", "bundle_signature_untrusted_key: signing key is missing, disabled, or out of application scope", "invalid"},
+		{"changed digest", "bundle_signature_invalid: cryptographic signature verification failed", "invalid"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			evidence, req := governanceEvidence(), governanceRequest()
@@ -101,6 +106,7 @@ func TestEvaluateSignatureRejectsMissingRevokedAndTamperedEvidence(t *testing.T)
 			require.NoError(t, err)
 			require.False(t, decision.Allowed)
 			require.Contains(t, decision.Reasons, tc.reason)
+			require.Equal(t, tc.status, decision.SignatureStatus)
 		})
 	}
 }

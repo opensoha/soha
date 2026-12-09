@@ -131,6 +131,23 @@ func TestCompleteUploadTicketRechecksAttemptAndBodySize(t *testing.T) {
 	}
 }
 
+func TestReportUploadStreamsWithoutTaskLock(t *testing.T) {
+	service, repo := newUploadTicketTestService()
+	service.SetUploadTicketStorage(&uploadStorageFake{})
+	ticket := issueUploadTicketFixture(t, service, 4)
+	body := strings.NewReader("data")
+	_, _, err := service.CompleteUploadTicket(t.Context(), ticket.ID, ticket.UploadToken, uploadReaderFunc(func(p []byte) (int, error) {
+		if !repo.taskLock.TryLock() {
+			return 0, errors.New("report upload holds the task lock while reading")
+		}
+		defer repo.taskLock.Unlock()
+		return body.Read(p)
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestCompleteUploadTicketCleansRollbackAndPreservesCommittedObject(t *testing.T) {
 	for _, committed := range []bool{false, true} {
 		t.Run(fmt.Sprintf("committed=%t", committed), func(t *testing.T) {
@@ -216,6 +233,15 @@ func (r *uploadTicketRepoFake) GetUploadTicket(_ context.Context, id string) (do
 	return r.ticket, nil
 }
 
+func (r *uploadTicketRepoFake) GetExecutionArtifact(_ context.Context, id string) (domaindelivery.ExecutionArtifact, error) {
+	for _, artifact := range r.artifacts {
+		if artifact.ID == id {
+			return artifact, nil
+		}
+	}
+	return domaindelivery.ExecutionArtifact{}, apperrors.ErrNotFound
+}
+
 func (r *uploadTicketRepoFake) CompleteUploadTicket(_ context.Context, ticket domaindelivery.ArtifactUploadTicket) (domaindelivery.ArtifactUploadTicket, error) {
 	r.ticketLock.Lock()
 	defer r.ticketLock.Unlock()
@@ -234,6 +260,9 @@ func (r *uploadTicketRepoFake) WithExecutionTaskForUpdate(ctx context.Context, i
 	artifacts := len(r.artifacts)
 	if err := r.executionRepoFake.WithExecutionTaskForUpdate(ctx, id, apply); err != nil {
 		return err
+	}
+	if len(r.artifacts) == artifacts {
+		return nil
 	}
 	if r.commitErr != nil && !r.commitSucceeded {
 		_, _ = r.CreateUploadTicket(ctx, ticket)

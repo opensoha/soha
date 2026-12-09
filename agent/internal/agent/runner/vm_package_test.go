@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -97,8 +98,8 @@ func TestVMPackageDeployFormatsAndProbe(t *testing.T) {
 				DeployDir: dir, ArtifactID: "artifact", ArtifactPath: "binary", ArtifactSHA256: vmPackageTestDigest(content),
 				ReleaseDirName: "new-release", KeepReleases: 1,
 				PreSwitchCommands: []string{`test "$(readlink "$SOHA_DEPLOY_DIR/current")" = releases/old && test -f binary && touch prepared`},
-				ReloadCommand:     `test "$(readlink "$SOHA_DEPLOY_DIR/current")" = releases/new-release && touch reloaded`,
-				HealthCheck:       &sohaapi.VMHealthCheckSpec{Kind: "command", Command: "test -f prepared && test -f reloaded"},
+				ReloadCommand:     `test -f "$SOHA_ARTIFACT_PATH" && test "$(readlink "$SOHA_DEPLOY_DIR/current")" = releases/new-release && printf '%s' "$SOHA_ARTIFACT_PATH" > reloaded`,
+				HealthCheck:       &sohaapi.VMHealthCheckSpec{Kind: "command", Command: `test -f prepared && test -f "$SOHA_ARTIFACT_PATH" && test "$(cat reloaded)" = "$SOHA_ARTIFACT_PATH"`},
 			}
 			if format == "custom" {
 				payload.UnpackCommand = `cp "$SOHA_ARTIFACT_PATH" "$SOHA_RELEASE_DIR/binary"`
@@ -111,6 +112,13 @@ func TestVMPackageDeployFormatsAndProbe(t *testing.T) {
 				t.Fatalf("deployment result = %+v", result)
 			}
 			vmAssertCurrent(t, dir, "new-release")
+			artifact, err := os.ReadFile(filepath.Join(result.ReleaseDir, "reloaded"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(string(artifact)); !os.IsNotExist(err) {
+				t.Fatalf("staged artifact still exists after verification: %v", err)
+			}
 			if _, err := os.Stat(filepath.Join(dir, "releases", "old")); err != nil {
 				t.Fatalf("previous release was pruned: %v", err)
 			}
@@ -130,8 +138,9 @@ func verifyVMProbes(t *testing.T, r *Runner, payload vmPackagePayload, deployed 
 		t.Fatalf("probe result = %+v", probe)
 	}
 	payload.ArtifactSHA256 = deployed.Previous
+	payload.HealthCheck.Command = `test -z "$SOHA_ARTIFACT_PATH" && test "$SOHA_DEPLOY_DIR" = "$(dirname "$(dirname "$SOHA_RELEASE_DIR")")"`
 	probe = r.runVMPackage(t.Context(), "vm_package_probe", payload)
-	if probe.Effective != "unchanged" || probe.Observed != deployed.Observed {
+	if probe.Effective != "unchanged" || probe.Observed != deployed.Observed || probe.Verification != "passed" {
 		t.Fatalf("probe for another expected release = %+v", probe)
 	}
 }
@@ -236,10 +245,53 @@ func TestVMPackagePathsAndProbeUnknown(t *testing.T) {
 		root.Close()
 		t.Fatal("symlink escaped the allowlisted deploy directory")
 	}
+	if root, err := openVMPackageRoot(filepath.Join(dir, "child"), true); err == nil {
+		root.Close()
+		t.Fatal("symlink in a parent escaped the allowlisted deploy directory")
+	}
 	r := vmPackageTestRunner(nil)
 	result := r.runVMPackage(t.Context(), "vm_package_probe", vmPackagePayload{DeployDir: dir})
 	if result.Effective != "unknown" || result.Verification != "unknown" || result.Observed != "" {
 		t.Fatalf("unexpected probe state %+v", result)
+	}
+}
+
+func TestVMPackageZIPLimits(t *testing.T) {
+	for _, tc := range []struct {
+		name, message string
+		entries       int
+		entryBytes    uint64
+	}{
+		{"too many entries", "oversized VM zip directory", vmExtractMaxEntries + 1, 0},
+		{"oversized file", "oversized VM zip archive", 1, vmPackageMaxBytes + 1},
+		{"oversized expansion", "oversized VM zip archive", vmExtractMaxBytes/vmPackageMaxBytes + 1, vmPackageMaxBytes},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			source, err := os.CreateTemp(dir, "zip")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer source.Close()
+			writer := zip.NewWriter(source)
+			for i := range tc.entries {
+				header := &zip.FileHeader{Name: fmt.Sprintf("file-%d", i), UncompressedSize64: tc.entryBytes}
+				if _, err := writer.CreateRaw(header); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := writer.Close(); err != nil {
+				t.Fatal(err)
+			}
+			target, err := os.OpenRoot(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer target.Close()
+			if err := extractVMZip(t.Context(), target, source); err == nil || !strings.Contains(err.Error(), tc.message) {
+				t.Fatalf("extractVMZip = %v, want %s", err, tc.message)
+			}
+		})
 	}
 }
 
@@ -271,7 +323,7 @@ func TestVMPackageDispatchAndStructuredCallback(t *testing.T) {
 		Payload: map[string]any{
 			"deployDir": dir, "agentId": "vm-runner", "releaseDirName": "release-1",
 			"artifactUrl": "/artifact", "artifactPath": "binary", "artifactSha256": digest,
-			"healthCheck": map[string]any{"kind": "http", "url": "https://app.example.com/health", "expectedStatus": 204},
+			"healthCheck": map[string]any{"kind": "command", "command": "true"},
 		},
 	}
 	var callbacks []callbackRequest
@@ -279,11 +331,6 @@ func TestVMPackageDispatchAndStructuredCallback(t *testing.T) {
 		switch req.URL.Path {
 		case "/artifact":
 			return vmPackageHTTPResponse(http.StatusOK, bytes.NewReader(content)), nil
-		case "/health":
-			if req.Header.Get("Authorization") != "" || req.Method != http.MethodGet {
-				t.Fatalf("unexpected health request: %v", req.Header)
-			}
-			return vmPackageHTTPResponse(http.StatusNoContent, bytes.NewReader(nil)), nil
 		default:
 			var callback callbackRequest
 			if err := json.NewDecoder(req.Body).Decode(&callback); err != nil {
@@ -309,6 +356,38 @@ func TestVMPackageDispatchAndStructuredCallback(t *testing.T) {
 		t.Fatalf("unexpected callback payload: %+v", result)
 	}
 	vmAssertCurrent(t, dir, "release-1")
+}
+
+func TestVMHTTPHealthProbeRestrictsHostAndRedirects(t *testing.T) {
+	for _, raw := range []string{"http://127.0.0.1:8080", "http://[::1]", "https://localhost"} {
+		if !validVMHealthHTTP(&sohaapi.VMHealthCheckSpec{URL: raw}) {
+			t.Errorf("loopback health check %q was rejected", raw)
+		}
+	}
+	for _, raw := range []string{"http://10.0.0.1", "http://169.254.169.254", "http://localhost.example.com", "http://user@localhost"} {
+		if validVMHealthHTTP(&sohaapi.VMHealthCheckSpec{URL: raw}) {
+			t.Errorf("non-loopback or credentialed health check %q was accepted", raw)
+		}
+	}
+	server := httptest.NewTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.Header.Get("Authorization") != "" || req.Method != http.MethodGet {
+			t.Errorf("unexpected health request: %s %s", req.Method, req.URL.Path)
+		}
+		if req.URL.Path == "/redirect" {
+			http.Redirect(w, req, "http://10.0.0.1/healthy", http.StatusFound)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	transport := server.Client().Transport
+	if !probeVMHealthHTTP(ctx, &sohaapi.VMHealthCheckSpec{URL: "http://localhost/healthy"}, transport) {
+		t.Fatal("loopback health check did not succeed")
+	}
+	if probeVMHealthHTTP(ctx, &sohaapi.VMHealthCheckSpec{URL: "http://localhost/redirect"}, transport) {
+		t.Fatal("probe followed a redirect")
+	}
 }
 
 func vmZipArtifact(t *testing.T, name string, symlink bool) []byte {

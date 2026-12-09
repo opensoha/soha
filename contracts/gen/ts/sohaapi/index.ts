@@ -3824,6 +3824,7 @@ export interface paths {
         };
         get: operations["listDeliverySigningKeys"];
         put?: never;
+        /** @description Registers an Ed25519 verification public key. Global keys (empty applicationId) require settings.system-integrations.create; application-scoped keys require delivery.application-environments.create with application write scope. */
         post: operations["createDeliverySigningKey"];
         delete?: never;
         options?: never;
@@ -3841,6 +3842,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /** @description Deletes an Ed25519 verification public key. Global keys require settings.system-integrations.delete; application-scoped keys require delivery.application-environments.delete with application write scope. */
         delete: operations["deleteDeliverySigningKey"];
         options?: never;
         head?: never;
@@ -27076,6 +27078,10 @@ export interface components {
             webhookUrl?: string;
             webhookSecretRef?: string;
             allowedWebhookHosts?: string[];
+            /**
+             * @deprecated
+             * @description Reserved field; private, loopback, and link-local destinations remain blocked by server egress policy.
+             */
             allowPrivateNetwork?: boolean;
             requireChannelAck?: boolean;
             probeUrl?: string;
@@ -56027,6 +56033,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
             409: components["responses"]["Error"];
         };
     };
@@ -56048,6 +56055,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
         };
     };
@@ -56096,6 +56104,7 @@ export interface operations {
                 };
             };
             400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
         };
     };
     deleteDeliveryRunnerIdentity: {
@@ -56116,6 +56125,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: components["responses"]["Error"];
             404: components["responses"]["Error"];
         };
     };
@@ -56253,7 +56263,14 @@ export interface operations {
     acknowledgeDeliveryChannelPublication: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description One-time publication acknowledgment token (alternatively provided via Authorization Bearer token). */
+                "X-Soha-Channel-Ack-Token"?: string;
+                /** @description Unix timestamp in seconds within +/-15 minutes bound into the HMAC-SHA256 signature (alternatively supplied as t=<unix>,sha256=<hex> in X-Soha-Signature-256). */
+                "X-Soha-Timestamp"?: string;
+                /** @description HMAC-SHA256 signature over "<timestamp>\ndelivery.channel.ack\n<publicationID>\n<rawBody>" using the publication webhook secret. */
+                "X-Soha-Signature-256": string;
+            };
             path: {
                 publicationID: string;
             };
@@ -56277,6 +56294,7 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
         };
     };
     listDeliveryVMDeployments: {
@@ -56793,7 +56811,10 @@ export interface operations {
     createExecutionArtifactUploadTicket: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Per-attempt task callback token (alternatively provided via Authorization Bearer token). */
+                "X-Soha-Callback-Token"?: string;
+            };
             path: {
                 taskID: components["parameters"]["TaskID"];
             };
@@ -56814,12 +56835,18 @@ export interface operations {
                     "application/json": components["schemas"]["DeliveryArtifactUploadTicketEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     uploadExecutionArtifactByTicket: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Short-lived upload ticket token (alternatively provided via Authorization Bearer token). */
+                "X-Soha-Upload-Token"?: string;
+            };
             path: {
                 ticketID: string;
             };
@@ -56840,12 +56867,18 @@ export interface operations {
                     "application/json": components["schemas"]["DeliveryArtifactUploadTicketEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     uploadExecutionArtifactPart: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Short-lived upload ticket token (alternatively provided via Authorization Bearer token). */
+                "X-Soha-Upload-Token"?: string;
+            };
             path: {
                 ticketID: string;
                 partNumber: number;
@@ -56867,12 +56900,18 @@ export interface operations {
                     "application/json": components["schemas"]["DeliveryArtifactUploadTicketEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     completeChunkedExecutionArtifactUpload: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Short-lived upload ticket token (alternatively provided via Authorization Bearer token). */
+                "X-Soha-Upload-Token"?: string;
+            };
             path: {
                 ticketID: string;
             };
@@ -56889,6 +56928,9 @@ export interface operations {
                     "application/json": components["schemas"]["DeliveryArtifactUploadTicketEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     listDeliveryTestPlans: {

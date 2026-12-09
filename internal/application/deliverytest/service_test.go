@@ -2,7 +2,11 @@ package deliverytest
 
 import (
 	"context"
+	"crypto/ed25519"
 	"crypto/sha256"
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/pem"
 	"fmt"
 	"io"
 	"slices"
@@ -12,6 +16,7 @@ import (
 
 	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	appaccess "github.com/opensoha/soha/internal/application/access"
+	"github.com/opensoha/soha/internal/application/deliverygovernance"
 	domainaudit "github.com/opensoha/soha/internal/domain/audit"
 	domaincatalog "github.com/opensoha/soha/internal/domain/catalog"
 	domaindelivery "github.com/opensoha/soha/internal/domain/delivery"
@@ -811,4 +816,39 @@ func TestDeliveryTestingMatrixSharesReadOnlyGateAndSourceLineage(t *testing.T) {
 	floor.RequireApproval, floor.RequirePreflight, floor.RequireSignedBundle = false, false, false
 	floor.RequiredTestPlanKeys = append(floor.RequiredTestPlanKeys, "missing")
 	require.Contains(t, strings.Join(list().Reasons, " "), "missing")
+}
+
+type testingMatrixSigningKey struct{ key domaindelivery.SigningKey }
+
+func (k testingMatrixSigningKey) GetSigningKeyByKeyID(context.Context, string) (domaindelivery.SigningKey, error) {
+	return k.key, nil
+}
+
+func TestDeliveryTestingMatrixShowsCryptographicSignatureStatus(t *testing.T) {
+	s, _, catalog, execution := newTestingCenter()
+	catalog.environment.FloorPolicy = &sohaapi.DeliveryFloorPolicy{RequireSignedBundle: true}
+	bundle := &execution.bundle
+	bundle.ArtifactDigest = "sha256:" + strings.Repeat("a", 64)
+	pub, priv, err := ed25519.GenerateKey(nil)
+	require.NoError(t, err)
+	der, err := x509.MarshalPKIXPublicKey(pub)
+	require.NoError(t, err)
+	key := domaindelivery.SigningKey{Enabled: true, PublicKeyPEM: string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}))}
+	s.governance.(*deliverygovernance.Service).SetSigningKeyReader(testingMatrixSigningKey{key})
+	assertStatus := func(status, decision string) {
+		t.Helper()
+		entries, err := s.ListGovernanceMatrix(t.Context(), testingCenterActor, "app", "test-a", bundle.ID, 1)
+		require.NoError(t, err)
+		require.Len(t, entries, 1)
+		require.Equal(t, status, entries[0].SignatureStatus)
+		require.Equal(t, decision, entries[0].Decision)
+	}
+	assertStatus("unsigned", "blocked")
+	bundle.SignatureKeyID = "key"
+	bundle.SignaturePayload = base64.StdEncoding.EncodeToString(ed25519.Sign(priv, domaindelivery.CanonicalBundleSigningPayload(bundle.ApplicationID, bundle.ArtifactDigest)))
+	assertStatus("verified", "allowed")
+	bundle.ArtifactDigest = "sha256:" + strings.Repeat("b", 64)
+	assertStatus("invalid", "blocked")
+	s.SetGovernanceEvaluator(nil)
+	assertStatus("unavailable", "blocked")
 }

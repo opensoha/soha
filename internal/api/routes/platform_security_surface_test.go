@@ -344,11 +344,13 @@ func deliveryArtifactMutationSecuritySurface(method, path string) (nonPlatformMu
 		}, true
 	case "POST /api/v1/delivery/signing-keys", "DELETE /api/v1/delivery/signing-keys/:keyID":
 		return nonPlatformMutationSecuritySurfaceEntry{
-			ResourceKind: "DeliverySigningKey", Action: action, PermissionKey: appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, action), ScopeRequired: true,
+			ResourceKind: "DeliverySigningKey", Action: action,
+			PermissionKey:     appaccess.ManagedActionPermission(appaccess.PermSettingsSystemIntegrationsManage, action) + "|" + appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, action),
+			DynamicPermission: true, ScopeRequired: true,
 		}, true
 	case "PUT /api/v1/delivery/runner-identities/:agentID", "DELETE /api/v1/delivery/runner-identities/:agentID":
 		return nonPlatformMutationSecuritySurfaceEntry{
-			ResourceKind: "DeliveryRunnerIdentity", Action: action, PermissionKey: appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, action),
+			ResourceKind: "DeliveryRunnerIdentity", Action: action, PermissionKey: appaccess.ManagedActionPermission(appaccess.PermSettingsSystemIntegrationsManage, action),
 		}, true
 	default:
 		return nonPlatformMutationSecuritySurfaceEntry{}, false

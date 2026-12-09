@@ -192,6 +192,24 @@ func TestClaimExecutionTaskWithLabelsFiltersInQueue(t *testing.T) {
 	}
 }
 
+func TestClaimVMExecutionTaskBindsFrozenAgentInSelection(t *testing.T) {
+	db, mock := newDeliverySQLMock(t)
+	mock.ExpectBegin()
+	mock.ExpectQuery(`(?s)WHERE status = 'queued'.*provider_kind <> 'vm_agent'.*COALESCE\(NULLIF\(payload->>'executionAgentId', ''\), payload->>'agentId', ''\) = ''.*CASE WHEN provider_kind = 'vm_agent'.*THEN COALESCE\(NULLIF\(payload->>'executionAgentId', ''\), payload->>'agentId'\).*END\) = \$5.*FOR UPDATE SKIP LOCKED`).
+		WithArgs("vm_agent", "outpost_runtime.", "proxy_deployment.", "radius_deployment.", "frozen-runner", "{}", true, `{"transport":"vm_agent","vm_id":"vm1"}`).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}))
+	mock.ExpectRollback()
+	_, err := New(db).ClaimExecutionTaskWithTrust(t.Context(), []string{"vm_agent"}, " frozen-runner ", "", nil, true, map[string]string{
+		"vm_id": "vm1", "transport": "vm_agent",
+	})
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("claim error = %v, want not found", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestUploadTicketRoundTripAndConditionalCompletion(t *testing.T) {
 	db, mock := newDeliverySQLMock(t)
 	repo := New(db)

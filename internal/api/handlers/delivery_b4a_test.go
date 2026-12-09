@@ -25,6 +25,7 @@ type deliveryB4aHandlerService struct {
 	filter      domaindelivery.ChannelPublicationFilter
 	composeIDs  [3]string
 	publish     domaindelivery.ChannelPublishInput
+	basePath    string
 	withdraw    domaindelivery.ChannelWithdrawInput
 	ack         domaindelivery.ChannelAckInput
 	token       string
@@ -46,6 +47,11 @@ func (s *deliveryB4aHandlerService) ListChannelPublications(_ context.Context, p
 func (s *deliveryB4aHandlerService) PublishChannelArtifact(_ context.Context, p domainidentity.Principal, input domaindelivery.ChannelPublishInput) (domaindelivery.ChannelPublication, error) {
 	s.publish = input
 	return s.publicationResult("publish", p.UserID, "pub")
+}
+
+func (s *deliveryB4aHandlerService) WithChannelAPIBasePath(ctx context.Context, basePath string) context.Context {
+	s.basePath = basePath
+	return ctx
 }
 
 func (s *deliveryB4aHandlerService) GetChannelPublication(_ context.Context, p domainidentity.Principal, id string) (domaindelivery.ChannelPublication, error) {
@@ -199,18 +205,33 @@ func TestDeliveryB4aRejectsInvalidPublicationJSON(t *testing.T) {
 		t.Run(endpoint.name, func(t *testing.T) {
 			service := &deliveryB4aHandlerService{}
 			router := deliveryB4aTestRouter(service)
+			header := make(http.Header)
+			if endpoint.name == "ack" {
+				header.Set("X-Soha-Channel-Ack-Token", "fixture-token")
+				header.Set("X-Soha-Signature-256", "sha256=fixture")
+			}
 			for _, tc := range []struct{ name, body string }{
 				{"unknown field", `{"unexpected":true}`}, {"trailing value", `{} {}`}, {"duplicate field", endpoint.duplicate},
 				{"null", `null`}, {"array", `[]`}, {"malformed", `{`},
 			} {
 				t.Run(tc.name, func(t *testing.T) {
-					out := deliveryB4aRequest(router, http.MethodPost, endpoint.path, strings.NewReader(tc.body), nil)
+					out := deliveryB4aRequest(router, http.MethodPost, endpoint.path, strings.NewReader(tc.body), header)
 					require.Equal(t, http.StatusBadRequest, out.Code, out.Body.String())
 					require.Empty(t, service.operation)
 				})
 			}
 		})
 	}
+}
+
+func TestDeliveryB4aPublishForwardsMountedAPIBasePath(t *testing.T) {
+	service := &deliveryB4aHandlerService{}
+	handler := &DeliveryHandler{releases: service}
+	router := gin.New()
+	router.Group("/control/v2").POST(b4aPublicationPath, handler.PublishChannelArtifact)
+	out := deliveryB4aRequest(router, http.MethodPost, "/control/v2"+b4aPublicationPath, strings.NewReader(`{}`), nil)
+	require.Equal(t, http.StatusCreated, out.Code)
+	require.Equal(t, "/control/v2", service.basePath)
 }
 
 func TestDeliveryB4aAcknowledgeChannelPublication(t *testing.T) {
@@ -235,6 +256,10 @@ func TestDeliveryB4aAcknowledgeChannelPublication(t *testing.T) {
 			out := deliveryB4aRequest(deliveryB4aTestRouter(service), http.MethodPost, b4aPublicationPath+"/pub/ack", strings.NewReader(body), header)
 			require.Equal(t, tc.status, out.Code, out.Body.String())
 			require.Equal(t, "no-store", out.Header().Get("Cache-Control"))
+			if tc.status == http.StatusUnauthorized {
+				require.Empty(t, service.operation)
+				return
+			}
 			require.Equal(t, "pub", service.publication)
 			require.Equal(t, tc.wantToken, service.token)
 			require.Equal(t, "sha256=fixture", service.signature)
@@ -265,6 +290,7 @@ func TestDeliveryB4aAcknowledgementBodyLimit(t *testing.T) {
 			body := payload + strings.Repeat(" ", tc.size-len(payload))
 			header := make(http.Header)
 			header.Set("X-Soha-Channel-Ack-Token", "fixture-token")
+			header.Set("X-Soha-Signature-256", "sha256=fixture")
 			out := deliveryB4aRequest(deliveryB4aTestRouter(service), http.MethodPost, b4aPublicationPath+"/pub/ack", strings.NewReader(body), header)
 			require.Equal(t, tc.status, out.Code, out.Body.String())
 			if tc.status == http.StatusOK {
@@ -272,6 +298,19 @@ func TestDeliveryB4aAcknowledgementBodyLimit(t *testing.T) {
 			} else {
 				require.Empty(t, service.operation)
 			}
+		})
+	}
+}
+
+func TestDeliveryB4aAcknowledgementChecksMissingCredentialsBeforeBody(t *testing.T) {
+	for _, credential := range []string{"X-Soha-Channel-Ack-Token", "X-Soha-Signature-256"} {
+		t.Run(credential, func(t *testing.T) {
+			service := &deliveryB4aHandlerService{}
+			header := make(http.Header)
+			header.Set(credential, "fixture")
+			out := deliveryB4aRequest(deliveryB4aTestRouter(service), http.MethodPost, b4aPublicationPath+"/pub/ack", strings.NewReader("invalid JSON"), header)
+			require.Equal(t, http.StatusUnauthorized, out.Code)
+			require.Empty(t, service.operation)
 		})
 	}
 }

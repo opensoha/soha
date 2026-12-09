@@ -112,6 +112,10 @@ type Runner struct {
 	sshClusterID        string
 	chatToolGrants      sync.Map
 	buildpacksBlocked   atomic.Bool
+	lifecycleMu         sync.Mutex
+	stop                context.CancelFunc
+	done                chan struct{}
+	workers             sync.WaitGroup
 }
 
 type ManifestExecutor interface {
@@ -433,21 +437,69 @@ func (s runnerMetricSet) snapshot() RunnerMetricSnapshot {
 	}
 }
 
-func (r *Runner) Start(ctx context.Context) {
+func (r *Runner) Start(parent context.Context) {
+	r.lifecycleMu.Lock()
+	defer r.lifecycleMu.Unlock()
+	if r.done != nil {
+		return
+	}
+	r.done = make(chan struct{})
+	ctx, cancel := context.WithCancel(parent)
+	r.stop = cancel
+	sweepSigningDirectories()
 	if !r.controlPlaneEnabled() {
+		close(r.done)
+		cancel()
 		return
 	}
 	if r.executionClaimEnabled() {
-		go r.loop(ctx)
+		r.workers.Go(func() { r.loop(ctx) })
 	}
 	if r.cfg.Docker.Enabled {
-		go r.dockerLoop(ctx)
+		r.workers.Go(func() { r.dockerLoop(ctx) })
 	}
 	if r.cfg.AgentRuntime.Enabled {
-		go r.agentProviderRegistryLoop(ctx)
-		go r.agentRuntimeLoop(ctx)
+		r.workers.Go(func() { r.agentProviderRegistryLoop(ctx) })
+		r.workers.Go(func() { r.agentRuntimeLoop(ctx) })
 	}
 	r.startOutpost(ctx)
+	go func() {
+		r.workers.Wait()
+		close(r.done)
+	}()
+}
+
+func (r *Runner) Shutdown(ctx context.Context) error {
+	r.lifecycleMu.Lock()
+	if r.stop != nil {
+		r.stop()
+	}
+	if r.done == nil {
+		r.done = make(chan struct{})
+		close(r.done)
+	}
+	r.lifecycleMu.Unlock()
+	return r.Wait(ctx)
+}
+
+func (r *Runner) Wait(ctx context.Context) error {
+	r.lifecycleMu.Lock()
+	done := r.done
+	r.lifecycleMu.Unlock()
+	if done == nil {
+		return nil
+	}
+	select {
+	case <-done:
+		return nil
+	default:
+	}
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 func (r *Runner) loop(ctx context.Context) {
@@ -459,6 +511,9 @@ func (r *Runner) loop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			if ctx.Err() != nil {
+				return
+			}
 			if !r.tryAcquireExecutionSlot() {
 				continue
 			}
@@ -467,10 +522,10 @@ func (r *Runner) loop(ctx context.Context) {
 				r.releaseExecutionSlot()
 				continue
 			}
-			go func(current ExecutionTask) {
+			r.workers.Go(func() {
 				defer r.releaseExecutionSlot()
-				r.executeClaimedTask(ctx, current)
-			}(task)
+				r.executeClaimedTask(ctx, task)
+			})
 		}
 	}
 }
@@ -491,6 +546,9 @@ func (r *Runner) dockerLoop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			if ctx.Err() != nil {
+				return
+			}
 			operation, ok := r.claimDockerOperation(ctx)
 			if !ok {
 				continue
@@ -516,6 +574,9 @@ func (r *Runner) agentRuntimeLoop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			if ctx.Err() != nil {
+				return
+			}
 			if !r.tryAcquireExecutionSlot() {
 				continue
 			}
@@ -524,10 +585,10 @@ func (r *Runner) agentRuntimeLoop(ctx context.Context) {
 				r.releaseExecutionSlot()
 				continue
 			}
-			go func(current AgentRun) {
+			r.workers.Go(func() {
 				defer r.releaseExecutionSlot()
-				r.executeAgentRun(ctx, current)
-			}(run)
+				r.executeAgentRun(ctx, run)
+			})
 		}
 	}
 }
@@ -603,7 +664,11 @@ func (r *Runner) execute(ctx context.Context, task ExecutionTask) {
 		r.metrics.markOutcome(metricScopeExecution, "failed")
 		return
 	}
-	defer secureWipeDir(signingDir)
+	if signingDir.path != "" {
+		cleanup := sync.OnceFunc(func() { secureWipeDir(signingDir) })
+		defer cleanup()
+		secretCtx = context.WithValue(secretCtx, signingCleanupContextKey{}, cleanup)
+	}
 	task.SecretLease = nil
 	ctx = secretCtx
 	taskCtx, cancelTask := r.executionTaskContext(ctx, task)
@@ -1822,6 +1887,9 @@ func (r *Runner) callback(ctx context.Context, task ExecutionTask, status string
 }
 
 func (r *Runner) finalCallback(ctx context.Context, task ExecutionTask, status string, payload map[string]any) (ExecutionTask, bool) {
+	if cleanup, ok := ctx.Value(signingCleanupContextKey{}).(func()); ok {
+		cleanup()
+	}
 	finalCtx, cancel := r.finalCallbackContext(ctx)
 	defer cancel()
 	return r.callback(finalCtx, task, status, payload)

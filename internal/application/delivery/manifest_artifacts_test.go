@@ -1,12 +1,26 @@
 package delivery
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
 	domainapp "github.com/opensoha/soha/internal/domain/application"
 	domaindelivery "github.com/opensoha/soha/internal/domain/delivery"
+	"github.com/opensoha/soha/internal/platform/apperrors"
 )
+
+func TestImageDeploymentRejectsSignedNonOCIBundles(t *testing.T) {
+	_, repo, bundle := artifactB3Fixture()
+	bundle.SignatureStatus = domaindelivery.SignatureStatusVerified
+	service := domainapp.Service{ID: "service", BuildSourceID: "build-source"}
+	for _, kind := range []string{domaindelivery.ArtifactKindAppPackage, domaindelivery.ArtifactKindFileArtifact} {
+		bundle.ArtifactKind = kind
+		if _, err := serviceBundleArtifacts(bundle, repo.build, service); !errors.Is(err, apperrors.ErrInvalidArgument) {
+			t.Fatalf("image deployment accepted %s: %v", kind, err)
+		}
+	}
+}
 
 func TestManifestArtifactsMatchBuildSourceContainerAndReportedDigest(t *testing.T) {
 	digest := "sha256:" + strings.Repeat("a", 64)

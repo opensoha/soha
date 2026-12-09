@@ -95,6 +95,33 @@ func TestArtifactAndDeliveryPlanLookups(t *testing.T) {
 	checkB3Mock(t, mock)
 }
 
+func TestUpdateReleaseBundleSignatureGuardsReadyDigestAndPreservesConcurrentFields(t *testing.T) {
+	db, mock := newDeliverySQLMock(t)
+	repo := New(db)
+	now := time.Now().UTC()
+	digest := "sha256:" + strings.Repeat("a", 64)
+	bundle := domaindelivery.ReleaseBundle{
+		ID: "bundle", ManifestDigest: digest, SignatureStatus: "verified", SignatureKeyID: "key", SignaturePayload: "signature",
+		Metadata: map[string]any{"old": true},
+	}
+	query := regexp.QuoteMeta("UPDATE release_bundles SET signature_status = $1, signature_key_id = $2, signature_payload = $3, updated_at = clock_timestamp() WHERE id = $4 AND status = 'ready' AND COALESCE(NULLIF(btrim(manifest_digest), ''), btrim(artifact_digest)) = $5 RETURNING")
+	expect := func() *sqlmock.ExpectedQuery {
+		return mock.ExpectQuery(query).WithArgs("verified", "key", "signature", "bundle", digest)
+	}
+	rows := func() *sqlmock.Rows { return sqlmock.NewRows(b3ColumnNames(releaseBundleColumns)) }
+	expect().WillReturnRows(rows().AddRow("bundle", "app", nil, "v2", "build", "ready", nil, digest,
+		`{"concurrent":true}`, now, now, "file_artifact", digest, "[]", "verified", "key", "signature"))
+	updated, err := repo.UpdateReleaseBundleSignature(t.Context(), bundle)
+	if err != nil || updated.Version != "v2" || updated.Metadata["concurrent"] != true {
+		t.Fatalf("updated bundle = %+v, err = %v", updated, err)
+	}
+	expect().WillReturnRows(rows())
+	if _, err := repo.UpdateReleaseBundleSignature(t.Context(), bundle); !errors.Is(err, apperrors.ErrConflict) {
+		t.Fatalf("stale signature update error = %v", err)
+	}
+	checkB3Mock(t, mock)
+}
+
 func TestRecordAndListUploadTicketParts(t *testing.T) {
 	db, mock := newDeliverySQLMock(t)
 	repo := New(db)

@@ -2,14 +2,21 @@ package runner
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 )
 
+var errDeliveryConfigFilesUnsupported = errors.New("docker compose configFileMounts agent materialization is not yet enabled")
+
 // Validation uses a private temporary directory, so a preflight cannot replace
 // the live project's Compose or .env files before approval.
 func (r *Runner) validateDeliveryCompose(ctx context.Context, operation DockerOperation) ([]string, error) {
+	if err := validateDeliveryComposeConfigFiles(operation.Payload); err != nil {
+		return nil, err
+	}
 	if err := validateBoundProjectNamespace(ctx, operation); err != nil {
 		return nil, err
 	}
@@ -38,4 +45,18 @@ func (r *Runner) validateDeliveryCompose(ctx context.Context, operation DockerOp
 	}
 	output, err := runComposeOperation(ctx, dir, operation, composeArgsForAction("validate"))
 	return append(logs, output...), err
+}
+
+func validateDeliveryComposeConfigFiles(payload map[string]any) error {
+	var configFiles struct {
+		Mounts  []json.RawMessage          `json:"configFileMounts"`
+		Digests map[string]json.RawMessage `json:"configFileDigests"`
+	}
+	raw, err := json.Marshal(map[string]any{
+		"configFileMounts": payload["configFileMounts"], "configFileDigests": payload["configFileDigests"],
+	})
+	if err != nil || json.Unmarshal(raw, &configFiles) != nil || len(configFiles.Mounts) > 0 || len(configFiles.Digests) > 0 {
+		return errDeliveryConfigFilesUnsupported
+	}
+	return nil
 }

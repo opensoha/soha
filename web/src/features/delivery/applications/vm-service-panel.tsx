@@ -197,14 +197,30 @@ export function VMServicePanel({
   const [deployError, setDeployError] = useState<string>()
   const [form] = Form.useForm<VMDeployFormValues>()
 
-  const runtimeQuery = useQuery(
-    deliveryQueries.workloads.vmRuntime(
+  const runtimeQuery = useQuery({
+    ...deliveryQueries.workloads.vmRuntime(
       applicationId,
       applicationEnvironmentId,
       serviceId,
       canViewVMs,
     ),
-  )
+    refetchInterval: ({ state }) => {
+      const latest = state.data?.latestDeployment
+      if (!latest) return false
+      const activeDeployment =
+        latest.status === 'queued' ||
+        latest.status === 'running' ||
+        latest.status === 'cancel_requested'
+      const activeHost = latest.hosts?.some(
+        (host) =>
+          host.executionStatus === 'queued' ||
+          host.executionStatus === 'running' ||
+          host.executionStatus === 'cancel_requested',
+      )
+      return activeDeployment || activeHost ? 5_000 : false
+    },
+    refetchIntervalInBackground: false,
+  })
 
   const bundlesQuery = useQuery(
     deliveryQueries.releaseBundles.list({
@@ -218,9 +234,11 @@ export function VMServicePanel({
   const selectedBundleId = Form.useWatch('releaseBundleId', form)
   const selectedBundle = readyBundles.find((item) => item.id === selectedBundleId)
 
+  const createBase = deliveryMutations.vmDeployments.create(queryClient)
   const createMutation = useMutation({
-    ...deliveryMutations.vmDeployments.create(queryClient),
-    onSuccess: (created) => {
+    ...createBase,
+    onSuccess: async (created, variables, onMutateResult, context) => {
+      await createBase.onSuccess?.(created, variables, onMutateResult, context)
       setDeployError(undefined)
       setDeployOpen(false)
       form.resetFields()
@@ -232,27 +250,43 @@ export function VMServicePanel({
     },
   })
 
+  const reprobeBase = deliveryMutations.vmDeployments.reprobe(queryClient)
   const reprobeMutation = useMutation({
-    ...deliveryMutations.vmDeployments.reprobe(queryClient),
-    onSuccess: () => message.success('已完成未知主机补查'),
+    ...reprobeBase,
+    onSuccess: async (updated, variables, onMutateResult, context) => {
+      await reprobeBase.onSuccess?.(updated, variables, onMutateResult, context)
+      message.success('已提交未知主机补查请求')
+    },
     onError: (error) => message.error(error instanceof Error ? error.message : '补查主机状态失败'),
   })
 
+  const retryFailedBase = deliveryMutations.vmDeployments.retryFailed(queryClient)
   const retryFailedMutation = useMutation({
-    ...deliveryMutations.vmDeployments.retryFailed(queryClient),
-    onSuccess: () => message.success('已为失败/未切换主机创建重试任务'),
+    ...retryFailedBase,
+    onSuccess: async (created, variables, onMutateResult, context) => {
+      await retryFailedBase.onSuccess?.(created, variables, onMutateResult, context)
+      message.success('已为失败/未切换主机创建重试任务')
+    },
     onError: (error) => message.error(error instanceof Error ? error.message : '重试失败主机失败'),
   })
 
+  const rollbackBase = deliveryMutations.vmDeployments.rollback(queryClient)
   const rollbackMutation = useMutation({
-    ...deliveryMutations.vmDeployments.rollback(queryClient),
-    onSuccess: () => message.success('已为已切换主机创建回滚发版'),
+    ...rollbackBase,
+    onSuccess: async (created, variables, onMutateResult, context) => {
+      await rollbackBase.onSuccess?.(created, variables, onMutateResult, context)
+      message.success('已为已切换主机创建回滚发版')
+    },
     onError: (error) => message.error(error instanceof Error ? error.message : '创建回滚发版失败'),
   })
 
+  const cancelBase = deliveryMutations.vmDeployments.cancel(queryClient)
   const cancelMutation = useMutation({
-    ...deliveryMutations.vmDeployments.cancel(queryClient),
-    onSuccess: () => message.success('已提交取消请求'),
+    ...cancelBase,
+    onSuccess: async (updated, variables, onMutateResult, context) => {
+      await cancelBase.onSuccess?.(updated, variables, onMutateResult, context)
+      message.success('已提交取消请求')
+    },
     onError: (error) => message.error(error instanceof Error ? error.message : '取消 VM 发版失败'),
   })
 

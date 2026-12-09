@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
+	"github.com/google/uuid"
 	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	"github.com/opensoha/soha/internal/application/deliverygovernance"
 	domaincatalog "github.com/opensoha/soha/internal/domain/catalog"
@@ -194,7 +196,7 @@ func (s *Service) deliveryGovernanceRequest(ctx context.Context, principal domai
 }
 
 func (s *Service) deliveryGovernanceRequestForFloor(ctx context.Context, principal domainidentity.Principal, plan domaindelivery.DeliveryPlan, floor sohaapi.DeliveryFloorPolicy) (deliverygovernance.Request, error) {
-	hasSnapshots := len(plan.ManifestSnapshots)+len(plan.HelmSnapshots)+len(plan.DockerSnapshots) > 0
+	hasSnapshots := len(plan.ManifestSnapshots)+len(plan.HelmSnapshots)+len(plan.DockerSnapshots) > 0 || plan.Impact["preflightSnapshots"] != nil
 	request := deliverygovernance.Request{
 		PlanID: plan.ID, ApplicationID: plan.ApplicationID, ApplicationEnvironmentID: plan.ApplicationEnvironmentID,
 		Action: string(plan.Action), ReleaseBundleID: plan.ReleaseBundleID,
@@ -219,7 +221,7 @@ func (s *Service) deliveryGovernanceRequestForFloor(ctx context.Context, princip
 }
 
 func preflightCoversPlanTargets(plan domaindelivery.DeliveryPlan) bool {
-	targets := uniqueStrings(append(append([]string(nil), plan.TargetIDs...), plan.TargetID))
+	targets := planPreflightTargetIDs(plan)
 	if len(targets) == 0 {
 		return false
 	}
@@ -233,12 +235,25 @@ func preflightCoversPlanTargets(plan domaindelivery.DeliveryPlan) bool {
 	for _, snapshot := range plan.DockerSnapshots {
 		covered[snapshot.TargetID] = true
 	}
+	snapshots, err := frozenPackagePreflights(plan)
+	if err != nil {
+		return false
+	}
+	for _, snapshot := range snapshots {
+		if snapshot.PreflightTaskID != "" {
+			covered[snapshot.TargetID] = true
+		}
+	}
 	for _, id := range targets {
 		if !covered[id] {
 			return false
 		}
 	}
 	return true
+}
+
+func planPreflightTargetIDs(plan domaindelivery.DeliveryPlan) []string {
+	return uniqueStrings(append(slices.Clone(plan.TargetIDs), plan.TargetID))
 }
 
 func (s *Service) deliveryPlanFloor(ctx context.Context, principal domainidentity.Principal, plan domaindelivery.DeliveryPlan) (sohaapi.DeliveryFloorPolicy, error) {
@@ -298,11 +313,15 @@ func (s *Service) confirmationFloor(ctx context.Context, principal domainidentit
 
 func nativeDeploymentTarget(target domaincatalog.ReleaseTarget) bool {
 	return target.Helm == nil && target.Docker == nil && target.ExecutorKind != "manifest_ssa" &&
+		!packagePreflightTarget(target) &&
 		target.TargetKind != "helm_release" && (target.WorkloadKind == "" || target.WorkloadKind == "Deployment")
 }
 
 func (s *Service) freezeDeploymentBundle(ctx context.Context, plan *domaindelivery.DeliveryPlanInput, targets []domaincatalog.ReleaseTarget) error {
 	plan.ReleaseBundleID = strings.TrimSpace(plan.ReleaseBundleID)
+	if err := s.freezePackagePreflights(ctx, plan, targets); err != nil {
+		return err
+	}
 	if plan.Action != domaindelivery.ApplicationDeliveryActionDeploy || plan.ReleaseBundleID == "" || !slices.ContainsFunc(targets, nativeDeploymentTarget) {
 		return nil
 	}
@@ -439,5 +458,251 @@ func (s *Service) deliveryPreflightEvidence(ctx context.Context, principal domai
 		}
 		taskIDs = append(taskIDs, snapshot.PreflightOperationID)
 	}
+	packageTasks, err := s.packagePreflightEvidence(ctx, principal, plan)
+	if err != nil {
+		return nil, err
+	}
+	return append(taskIDs, packageTasks...), nil
+}
+
+const packagePreflightTaskKind = "delivery_target_preflight"
+
+type packagePreflightSnapshot struct {
+	TargetID              string   `json:"targetId"`
+	ExecutorKind          string   `json:"executorKind"`
+	ConfigDigest          string   `json:"configDigest"`
+	PreflightTaskID       string   `json:"preflightTaskId,omitempty"`
+	ManifestDigest        string   `json:"manifestDigest,omitempty"`
+	ArtifactPath          string   `json:"artifactPath,omitempty"`
+	ArtifactDigest        string   `json:"artifactDigest,omitempty"`
+	DeployDir             string   `json:"deployDir,omitempty"`
+	CommandRevisionDigest string   `json:"commandRevisionDigest,omitempty"`
+	VMIDs                 []string `json:"vmIds,omitempty"`
+}
+
+func packagePreflightTarget(target domaincatalog.ReleaseTarget) bool {
+	return target.ExecutorKind == artifactPublishExecutor || target.ExecutorKind == vmPackageExecutor
+}
+
+func frozenPackagePreflights(plan domaindelivery.DeliveryPlan) (map[string]packagePreflightSnapshot, error) {
+	value := plan.Impact["preflightSnapshots"]
+	if value == nil {
+		return nil, nil
+	}
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var snapshots []packagePreflightSnapshot
+	if err := json.Unmarshal(raw, &snapshots); err != nil {
+		return nil, fmt.Errorf("%w: malformed package preflight snapshots", apperrors.ErrConflict)
+	}
+	targetIDs := planPreflightTargetIDs(plan)
+	byTarget := make(map[string]packagePreflightSnapshot, len(snapshots))
+	for _, snapshot := range snapshots {
+		if !slices.Contains(targetIDs, snapshot.TargetID) || byTarget[snapshot.TargetID].TargetID != "" ||
+			snapshot.ExecutorKind != artifactPublishExecutor && snapshot.ExecutorKind != vmPackageExecutor {
+			return nil, fmt.Errorf("%w: package preflight does not belong to a unique plan target", apperrors.ErrConflict)
+		}
+		if _, err := domaindelivery.NormalizeSHA256Digest(snapshot.ConfigDigest); err != nil {
+			return nil, fmt.Errorf("%w: package preflight configuration digest is invalid", apperrors.ErrConflict)
+		}
+		byTarget[snapshot.TargetID] = snapshot
+	}
+	return byTarget, nil
+}
+
+func packageTargetSnapshot(target domaincatalog.ReleaseTarget) (packagePreflightSnapshot, error) {
+	snapshot := packagePreflightSnapshot{TargetID: target.ID, ExecutorKind: target.ExecutorKind}
+	var config any
+	switch target.ExecutorKind {
+	case vmPackageExecutor:
+		var err error
+		target, err = selectVMTarget(domaincatalog.ApplicationEnvironment{Targets: []domaincatalog.ReleaseTarget{target}}, target.ID, "")
+		if err != nil {
+			return snapshot, err
+		}
+		cfg := target.VM
+		cfg.CommandRevision = effectiveCommandRevision(cfg)
+		snapshot.DeployDir, snapshot.CommandRevisionDigest = cfg.DeployDir, domaindelivery.VMCommandRevisionDigest(cfg)
+		snapshot.VMIDs = slices.Clone(cfg.VMIDs)
+		slices.Sort(snapshot.VMIDs)
+		config = cfg
+	case artifactPublishExecutor:
+		if err := domaindelivery.ValidateArtifactPublishConfiguration(target.ArtifactPublish); err != nil {
+			return snapshot, err
+		}
+		config = target.ArtifactPublish
+	default:
+		return snapshot, apperrors.ErrUnsupportedOperation
+	}
+	digest, err := referenceImpactDigest(config)
+	snapshot.ConfigDigest = "sha256:" + digest
+	return snapshot, err
+}
+
+func (s *Service) freezePackagePreflights(ctx context.Context, plan *domaindelivery.DeliveryPlanInput, targets []domaincatalog.ReleaseTarget) error {
+	if !slices.ContainsFunc(targets, packagePreflightTarget) || (plan.Action != domaindelivery.ApplicationDeliveryActionDeploy && plan.Action != domaindelivery.ApplicationDeliveryActionRollback) {
+		return nil
+	}
+	floor, err := recordedDeliveryPlanFloor(domaindelivery.DeliveryPlan{Impact: plan.Impact})
+	if err != nil {
+		return err
+	}
+	if !plan.RequiresApproval && !floor.RequirePreflight {
+		return nil
+	}
+	var bundle domaindelivery.ReleaseBundle
+	if floor.RequirePreflight && plan.ReleaseBundleID != "" {
+		bundle, err = s.repository.GetReleaseBundle(ctx, plan.ReleaseBundleID)
+		if err != nil {
+			return err
+		}
+		if bundle.ID != plan.ReleaseBundleID || bundle.ApplicationID != plan.ApplicationID ||
+			(bundle.ApplicationEnvironmentID != "" && bundle.ApplicationEnvironmentID != plan.ApplicationEnvironmentID) || bundle.Status != "ready" {
+			return fmt.Errorf("%w: package preflight requires a ready bundle in the delivery plan scope", apperrors.ErrInvalidArgument)
+		}
+	}
+	var snapshots []packagePreflightSnapshot
+	for _, target := range targets {
+		if !packagePreflightTarget(target) {
+			continue
+		}
+		snapshot, err := packageTargetSnapshot(target)
+		if err != nil {
+			return err
+		}
+		if bundle.ID != "" {
+			if err := s.recordPackagePreflight(ctx, plan, target, bundle, &snapshot); err != nil {
+				return err
+			}
+		}
+		snapshots = append(snapshots, snapshot)
+	}
+	plan.Impact["preflightSnapshots"] = snapshots
+	return nil
+}
+
+func validatePackagePreflightBundle(bundle domaindelivery.ReleaseBundle, target domaincatalog.ReleaseTarget, snapshot *packagePreflightSnapshot) error {
+	if snapshot.ExecutorKind == vmPackageExecutor {
+		file, manifest, err := selectVMArtifact(bundle, bundle.ApplicationID, strings.TrimSpace(target.VM.ArtifactFilePath))
+		snapshot.ArtifactPath, snapshot.ArtifactDigest, snapshot.ManifestDigest = file.Path, file.SHA256, manifest
+		return err
+	}
+	cfg := target.ArtifactPublish
+	files, err := domaindelivery.SelectBundleFilesForChannel(bundle, cfg.FileSelectors, nil)
+	if err != nil {
+		return err
+	}
+	if string(cfg.ChannelKind) == domaindelivery.ChannelKindObjectStorageOrAppHosting && strings.TrimSpace(cfg.AppHostingAppID) != "" {
+		if _, err := selectChannelArchive(files); err != nil {
+			return err
+		}
+	}
+	snapshot.ManifestDigest = domaindelivery.ComputeManifestDigest(bundle.PackageFiles)
+	if bundle.ManifestDigest != "" && bundle.ManifestDigest != snapshot.ManifestDigest {
+		return fmt.Errorf("%w: package preflight bundle manifest changed", apperrors.ErrConflict)
+	}
+	return nil
+}
+
+func (s *Service) recordPackagePreflight(ctx context.Context, plan *domaindelivery.DeliveryPlanInput, target domaincatalog.ReleaseTarget, bundle domaindelivery.ReleaseBundle, snapshot *packagePreflightSnapshot) error {
+	if err := validatePackagePreflightBundle(bundle, target, snapshot); err != nil {
+		return err
+	}
+	snapshot.PreflightTaskID = uuid.NewString()
+	digest, err := referenceImpactDigest(snapshot)
+	if err != nil {
+		return err
+	}
+	now := time.Now().UTC()
+	_, err = s.repository.CreateExecutionTask(ctx, domaindelivery.ExecutionTask{
+		ID: snapshot.PreflightTaskID, TaskKind: packagePreflightTaskKind, ProviderKind: "control_plane", TargetKind: target.TargetKind,
+		ApplicationID: plan.ApplicationID, ApplicationEnvironmentID: plan.ApplicationEnvironmentID, ReleaseBundleID: bundle.ID,
+		Status: "completed", FinishedAt: &now, CreatedAt: now, UpdatedAt: now,
+		Payload: map[string]any{"deliveryPlanId": plan.ID, "targetId": target.ID, "configDigest": snapshot.ConfigDigest, "snapshotDigest": digest},
+	})
+	return err
+}
+
+func (s *Service) packagePreflightEvidence(ctx context.Context, principal domainidentity.Principal, plan domaindelivery.DeliveryPlan) ([]string, error) {
+	snapshots, err := frozenPackagePreflights(plan)
+	if err != nil {
+		return nil, err
+	}
+	targetIDs := planPreflightTargetIDs(plan)
+	if len(targetIDs) == 0 {
+		return nil, nil
+	}
+	if s.catalog == nil {
+		if len(snapshots) == 0 {
+			return nil, nil
+		}
+		return nil, apperrors.ErrServiceUnavailable
+	}
+	binding, err := s.catalog.GetApplicationEnvironment(ctx, principal, plan.ApplicationEnvironmentID)
+	if err != nil {
+		return nil, err
+	}
+	if binding.ID != plan.ApplicationEnvironmentID || binding.ApplicationID != plan.ApplicationID {
+		return nil, apperrors.ErrConflict
+	}
+	var taskIDs []string
+	for _, id := range targetIDs {
+		snapshot, frozen := snapshots[id]
+		index := slices.IndexFunc(binding.Targets, func(target domaincatalog.ReleaseTarget) bool { return target.ID == id })
+		if !frozen && (index < 0 || !packagePreflightTarget(binding.Targets[index])) {
+			continue
+		}
+		if !frozen || index < 0 || !binding.Targets[index].Enabled || snapshot.PreflightTaskID == "" {
+			return nil, fmt.Errorf("%w: package target %s has no matching preflight", apperrors.ErrConflict, id)
+		}
+		if err := s.validatePackagePreflightEvidence(ctx, principal, plan, binding.Targets[index], snapshot); err != nil {
+			return nil, err
+		}
+		taskIDs = append(taskIDs, snapshot.PreflightTaskID)
+	}
 	return taskIDs, nil
+}
+
+func (s *Service) validatePackagePreflightEvidence(ctx context.Context, principal domainidentity.Principal, plan domaindelivery.DeliveryPlan, target domaincatalog.ReleaseTarget, snapshot packagePreflightSnapshot) error {
+	current, err := packageTargetSnapshot(target)
+	if err != nil {
+		return err
+	}
+	bundle, err := s.scopedReleaseBundle(ctx, principal, plan.ReleaseBundleID)
+	if err != nil {
+		return err
+	}
+	if bundle.ID != plan.ReleaseBundleID || bundle.ApplicationID != plan.ApplicationID || bundle.Status != "ready" {
+		return apperrors.ErrConflict
+	}
+	if err := validatePackagePreflightBundle(bundle, target, &current); err != nil {
+		return err
+	}
+	current.PreflightTaskID = snapshot.PreflightTaskID
+	digest, err := referenceImpactDigest(current)
+	if err != nil {
+		return err
+	}
+	frozenDigest, err := referenceImpactDigest(snapshot)
+	if err != nil {
+		return err
+	}
+	task, err := s.repository.GetExecutionTask(ctx, snapshot.PreflightTaskID)
+	if err != nil {
+		return err
+	}
+	if digest != frozenDigest || !packagePreflightTaskMatches(task, plan, snapshot, frozenDigest) {
+		return fmt.Errorf("%w: package preflight evidence changed or belongs to another target or plan", apperrors.ErrConflict)
+	}
+	return nil
+}
+
+func packagePreflightTaskMatches(task domaindelivery.ExecutionTask, plan domaindelivery.DeliveryPlan, snapshot packagePreflightSnapshot, digest string) bool {
+	return task.ID == snapshot.PreflightTaskID && task.TaskKind == packagePreflightTaskKind && task.ProviderKind == "control_plane" &&
+		task.Status == "completed" && task.ReleaseBundleID == plan.ReleaseBundleID && task.ApplicationID == plan.ApplicationID &&
+		task.ApplicationEnvironmentID == plan.ApplicationEnvironmentID && metadataString(task.Payload, "deliveryPlanId") == plan.ID &&
+		metadataString(task.Payload, "targetId") == snapshot.TargetID && metadataString(task.Payload, "configDigest") == snapshot.ConfigDigest &&
+		metadataString(task.Payload, "snapshotDigest") == digest
 }

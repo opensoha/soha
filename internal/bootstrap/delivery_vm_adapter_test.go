@@ -44,6 +44,51 @@ type deliveryVMFixture struct {
 	command         domaindelivery.ExecutionTask
 }
 
+type vmClaimPresignFunc func(context.Context, string, string) (string, error)
+
+func (f vmClaimPresignFunc) PresignHostedSource(ctx context.Context, integrationID, key string) (string, error) {
+	return f(ctx, integrationID, key)
+}
+
+func TestEnrichDeliveryVMClaimDownloadURL(t *testing.T) {
+	const fallback = "/api/v1/delivery/artifacts/artifact/download"
+	for _, tc := range []struct {
+		name, kind, key, integration, signed string
+		signErr, wantErr                     error
+	}{
+		{name: "frozen integration", kind: domaindelivery.VMTaskKindDeploy, key: "objects/release.zip", integration: "store", signed: "https://s3.example/release.zip?signature=fresh"},
+		{name: "default integration", kind: domaindelivery.VMTaskKindDeploy, key: "objects/release.zip", signed: "https://s3.example/release.zip?signature=fresh"},
+		{name: "controlled fallback", kind: domaindelivery.VMTaskKindDeploy, key: "objects/release.zip", signErr: apperrors.ErrServiceUnavailable},
+		{name: "missing object key", kind: domaindelivery.VMTaskKindDeploy},
+		{name: "probe", kind: domaindelivery.VMTaskKindProbe, key: "objects/release.zip"},
+		{name: "signing failure", kind: domaindelivery.VMTaskKindDeploy, key: "objects/release.zip", signErr: errors.New("signing details"), wantErr: apperrors.ErrServiceUnavailable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			task := domaindelivery.ExecutionTask{TaskKind: tc.kind, ProviderKind: domaindelivery.VMProviderAgent, Payload: map[string]any{
+				"artifactUrl": fallback, "artifactStorageKey": tc.key, "artifactStorageIntegrationId": tc.integration,
+			}}
+			calls := 0
+			enrich := enrichDeliveryVMClaim(vmClaimPresignFunc(func(_ context.Context, integration, key string) (string, error) {
+				calls++
+				require.Equal(t, tc.integration, integration)
+				require.Equal(t, tc.key, key)
+				return tc.signed, tc.signErr
+			}))
+			require.ErrorIs(t, enrich(t.Context(), &task), tc.wantErr)
+			if tc.kind == domaindelivery.VMTaskKindDeploy && tc.key != "" {
+				require.Equal(t, 1, calls)
+			} else {
+				require.Zero(t, calls)
+			}
+			wantURL := fallback
+			if tc.signed != "" {
+				wantURL = tc.signed
+			}
+			require.Equal(t, wantURL, task.Payload["artifactUrl"])
+		})
+	}
+}
+
 func newDeliveryVMFixture() *deliveryVMFixture {
 	return &deliveryVMFixture{
 		vm: domainvm.VM{ID: "vm-1", Name: "delivery-host", ConnectionID: "pve-1", Provider: "pve", ExternalID: "101",
@@ -282,21 +327,25 @@ func TestDeliveryVMGatewaySSHCommandLifecycle(t *testing.T) {
 	require.Equal(t, "closed", f.session.Status)
 }
 
-func TestDeliveryVMSSHResultSink(t *testing.T) {
+func TestDeliveryVMResultSink(t *testing.T) {
 	ctx := t.Context()
-	want := domaindelivery.ExecutionTask{ID: "relay-command", TaskKind: "vm_ssh_command", Status: "completed"}
 	wantErr := errors.New("projection failed")
-	calls := 0
-	sink := deliveryVMSSHResultSink(func(gotCtx context.Context, got domaindelivery.ExecutionTask) error {
-		calls++
+	var calls []domaindelivery.ExecutionTask
+	sink := deliveryVMResultSink(func(gotCtx context.Context, got domaindelivery.ExecutionTask) error {
+		calls = append(calls, got)
 		require.Equal(t, ctx, gotCtx)
-		require.Equal(t, want, got)
 		return wantErr
 	})
-	for _, kind := range []string{domaindelivery.VMTaskKindDeploy, domaindelivery.VMTaskKindProbe, "release"} {
-		require.NoError(t, sink.RecordExecutionTaskResult(ctx, domaindelivery.ExecutionTask{TaskKind: kind, Status: "completed"}))
+	require.NoError(t, sink.RecordExecutionTaskResult(ctx, domaindelivery.ExecutionTask{TaskKind: "release", Status: "completed"}))
+	require.NoError(t, sink.RecordExecutionTaskResult(ctx, domaindelivery.ExecutionTask{TaskKind: domaindelivery.VMTaskKindProbe, Status: "running"}))
+	require.Empty(t, calls)
+	for _, task := range []domaindelivery.ExecutionTask{
+		{ID: "relay-command", TaskKind: "vm_ssh_command", Status: "completed"},
+		{ID: "agent-deploy", TaskKind: domaindelivery.VMTaskKindDeploy, Status: "callback_timeout"},
+		{ID: "agent-probe", TaskKind: domaindelivery.VMTaskKindProbe, Status: "canceled"},
+	} {
+		require.ErrorIs(t, sink.RecordExecutionTaskResult(ctx, task), wantErr)
+		require.Equal(t, task, calls[len(calls)-1])
 	}
-	require.Zero(t, calls)
-	require.ErrorIs(t, sink.RecordExecutionTaskResult(ctx, want), wantErr)
-	require.Equal(t, 1, calls)
+	require.Len(t, calls, 3)
 }

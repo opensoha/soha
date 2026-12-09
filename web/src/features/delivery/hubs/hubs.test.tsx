@@ -283,12 +283,28 @@ describe('delivery navigation hubs', () => {
     expect(tabs.every((label) => !label.includes('与'))).toBe(true)
   })
 
-  it('shows trusted runner identities and Ed25519 keys with admin management controls', async () => {
+  it('keeps trusted runner registration read-only without platform integration permissions', async () => {
     testState.permissions = [
       'delivery.application-environments.view',
       'delivery.application-environments.create',
       'delivery.application-environments.update',
       'delivery.application-environments.delete',
+    ]
+    const appEnvOnlyContainer = await renderHub(
+      <InfrastructureHub />,
+      '/delivery/infrastructure?view=runners',
+    )
+    expect(appEnvOnlyContainer.textContent).toContain('runner-macos-01')
+    expect(appEnvOnlyContainer.textContent).not.toContain('登记运行器')
+    expect(appEnvOnlyContainer.textContent).toContain('登记验签公钥')
+  })
+
+  it('shows trusted runner identities and Ed25519 keys with platform admin management controls', async () => {
+    testState.permissions = [
+      'settings.system-integrations.view',
+      'settings.system-integrations.create',
+      'settings.system-integrations.update',
+      'settings.system-integrations.delete',
     ]
     const container = await renderHub(
       <InfrastructureHub />,

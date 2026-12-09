@@ -86,6 +86,10 @@ func preserveVMTargetsForValidation(validation *domaincatalog.ApplicationEnviron
 		if target.VM != nil {
 			cfg := *target.VM
 			cfg.VMIDs = slices.Clone(cfg.VMIDs)
+			if cfg.HealthCheck != nil {
+				check := *cfg.HealthCheck
+				cfg.HealthCheck = &check
+			}
 			validation.Targets[i].VM = &cfg
 		}
 	}

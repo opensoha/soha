@@ -141,6 +141,23 @@ func (a deliveryChannelSecretAdapter) readStoredSigningSecret(ctx context.Contex
 	return value, nil
 }
 
+func wireDeliveryObjectStorage(delivery *appdelivery.Service, core *coreServices) {
+	if core.softwareObjectStore == nil {
+		return
+	}
+	core.executionService.SetUploadTicketStorage(core.softwareObjectStore)
+	core.executionService.SetDefaultArtifactStorageResolver(func(ctx context.Context) (string, error) {
+		backend, err := core.softwareObjectStore.Active(ctx, "")
+		if err != nil {
+			return "", err
+		}
+		return backend.IntegrationID, nil
+	})
+	delivery.SetArtifactObjectStorage(core.softwareObjectStore)
+	core.executionService.SetClaimPayloadEnricher(enrichDeliveryVMClaim(core.softwareObjectStore))
+	delivery.SetChannelObjectWriter(core.softwareObjectStore)
+}
+
 func wireDeliveryChannelPublishers(delivery *appdelivery.Service, core *coreServices) {
 	if core.softwareService != nil {
 		delivery.SetChannelSoftwarePublisher(deliveryChannelSoftwareAdapter{service: core.softwareService})

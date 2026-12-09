@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -33,6 +34,7 @@ const (
 	vmPackageMaxBytes   = 2 << 30
 	vmExtractMaxBytes   = 8 << 30
 	vmExtractMaxEntries = 10000
+	vmZipMetadataBytes  = 32 << 20
 )
 
 var (
@@ -82,10 +84,18 @@ func (r *Runner) executeVMPackageTask(ctx context.Context, task ExecutionTask) {
 	}
 	if err == nil {
 		current, ok := r.callback(ctx, task, "running", nil)
-		if !ok || current.CallbackToken != task.CallbackToken || current.Status != "running" {
+		if !ok || current.CallbackToken != task.CallbackToken {
 			return
 		}
-		result = r.runVMPackageWithHeartbeat(ctx, cancel, task, payload)
+		switch current.Status {
+		case "running":
+			result = r.runVMPackageWithHeartbeat(ctx, cancel, task, payload)
+		case "cancel_requested":
+			result.Message = ""
+			cancel()
+		default:
+			return
+		}
 	}
 	status := "completed"
 	switch {
@@ -208,22 +218,46 @@ func (r *Runner) runVMPackageWithHeartbeat(ctx context.Context, stop context.Can
 }
 
 func openVMPackageRoot(dir string, create bool) (*os.Root, error) {
-	// Refuse symlink components before opening the deployment directory as a filesystem root.
-	current := "/"
-	for _, part := range strings.Split(strings.TrimPrefix(dir, "/"), "/") {
-		current = filepath.Join(current, part)
-		info, err := os.Lstat(current)
-		if create && errors.Is(err, os.ErrNotExist) {
-			if err := os.Mkdir(current, 0750); err != nil && !errors.Is(err, os.ErrExist) {
-				return nil, err
-			}
-			info, err = os.Lstat(current)
-		}
-		if err != nil || !info.IsDir() {
-			return nil, errors.New("VM deploy directory or a parent is not a real directory")
-		}
+	if err := validateVMPackagePath(dir); err != nil {
+		return nil, err
 	}
-	return os.OpenRoot(dir)
+	root, err := os.OpenRoot("/")
+	if err != nil {
+		return nil, err
+	}
+	for _, part := range strings.Split(strings.TrimPrefix(dir, "/"), "/") {
+		next, err := openVMPackageDir(root, part, create)
+		_ = root.Close()
+		if err != nil {
+			return nil, err
+		}
+		root = next
+	}
+	return root, nil
+}
+
+func openVMPackageDir(root *os.Root, part string, create bool) (*os.Root, error) {
+	info, err := root.Lstat(part)
+	if create && errors.Is(err, os.ErrNotExist) {
+		if err := root.Mkdir(part, 0750); err != nil && !errors.Is(err, os.ErrExist) {
+			return nil, err
+		}
+		info, err = root.Lstat(part)
+	}
+	if err != nil || !info.IsDir() {
+		return nil, errors.New("VM deploy directory or a parent is not a real directory")
+	}
+	next, err := root.OpenRoot(part)
+	if err != nil {
+		return nil, err
+	}
+	opened, err := next.Stat(".")
+	// Recheck directory identity if the entry changed between Lstat and OpenRoot.
+	if err != nil || !os.SameFile(info, opened) {
+		_ = next.Close()
+		return nil, errors.New("VM deploy directory changed while opening")
+	}
+	return next, nil
 }
 
 func (r *Runner) runVMPackage(ctx context.Context, kind string, payload vmPackagePayload) vmPackageResult {
@@ -247,19 +281,11 @@ func (r *Runner) runVMPackage(ctx context.Context, kind string, payload vmPackag
 		if digest == payload.ArtifactSHA256 {
 			result.Effective = "switched"
 		}
-		result.Verification, result.Message = r.verifyVMRelease(ctx, payload.HealthCheck, result.ReleaseDir)
+		result.Verification, result.Message = r.verifyVMRelease(ctx, payload.HealthCheck, result.ReleaseDir, "", payload.DeployDir)
 		return result
 	}
 	result.Previous = digest
-	if err := r.switchVMPackage(ctx, root, payload); err != nil {
-		result.Message = err.Error()
-		return result
-	}
-	result.Effective, result.Observed = "switched", payload.ArtifactSHA256
-	result.ReleaseDir = filepath.Join(payload.DeployDir, "releases", payload.ReleaseDirName)
-	result.Verification, result.Message = r.verifySwitchedVMRelease(ctx, payload, result.ReleaseDir)
-	pruneVMReleases(root, previousDir, filepath.Join("releases", payload.ReleaseDirName), payload.KeepReleases)
-	return result
+	return r.deployVMPackage(ctx, root, payload, previousDir, result)
 }
 
 func vmCurrentRelease(root *os.Root) (string, string) {
@@ -303,18 +329,40 @@ func vmReadReleaseDigest(root *os.Root, release string) string {
 	return vmPackageDigest(string(data))
 }
 
-func (r *Runner) switchVMPackage(ctx context.Context, root *os.Root, payload vmPackagePayload) error {
+func (r *Runner) deployVMPackage(ctx context.Context, root *os.Root, payload vmPackagePayload, previousDir string, result vmPackageResult) vmPackageResult {
 	if err := root.Mkdir("releases", 0750); err != nil && !errors.Is(err, os.ErrExist) {
-		return errors.New("could not create VM releases directory")
+		result.Message = "could not create VM releases directory"
+		return result
 	}
 	info, err := root.Lstat("releases")
 	if err != nil || !info.IsDir() {
-		return errors.New("VM releases path is not a real directory")
+		result.Message = "VM releases path is not a real directory"
+		return result
 	}
+	stage := filepath.Join("releases", ".stage-"+rand.Text())
+	if err := root.Mkdir(stage, 0700); err != nil {
+		result.Message = "could not create VM package staging directory"
+		return result
+	}
+	defer root.RemoveAll(stage)
+	artifact := filepath.Join(stage, "artifact")
 	release := filepath.Join("releases", payload.ReleaseDirName)
-	if err := r.prepareVMRelease(ctx, root, payload, release); err != nil {
-		return err
+	if err := r.prepareVMRelease(ctx, root, payload, stage, artifact, release); err != nil {
+		result.Message = err.Error()
+		return result
 	}
+	if err := switchVMRelease(ctx, root, release); err != nil {
+		result.Message = err.Error()
+		return result
+	}
+	result.Effective, result.Observed = "switched", payload.ArtifactSHA256
+	result.ReleaseDir = filepath.Join(payload.DeployDir, release)
+	result.Verification, result.Message = r.verifySwitchedVMRelease(ctx, payload, result.ReleaseDir, filepath.Join(root.Name(), artifact))
+	pruneVMReleases(root, previousDir, release, payload.KeepReleases)
+	return result
+}
+
+func switchVMRelease(ctx context.Context, root *os.Root, release string) error {
 	tempLink := ".current.tmp." + rand.Text()
 	if err := root.Symlink(release, tempLink); err != nil {
 		return errors.New("could not stage VM current symlink")
@@ -329,13 +377,7 @@ func (r *Runner) switchVMPackage(ctx context.Context, root *os.Root, payload vmP
 	return nil
 }
 
-func (r *Runner) prepareVMRelease(ctx context.Context, root *os.Root, payload vmPackagePayload, release string) error {
-	stage := filepath.Join("releases", ".stage-"+rand.Text())
-	if err := root.Mkdir(stage, 0700); err != nil {
-		return errors.New("could not create VM package staging directory")
-	}
-	defer root.RemoveAll(stage)
-	artifact := filepath.Join(stage, "artifact")
+func (r *Runner) prepareVMRelease(ctx context.Context, root *os.Root, payload vmPackagePayload, stage, artifact, release string) error {
 	if err := r.downloadVMPackage(ctx, root, payload, artifact); err != nil {
 		return err
 	}
@@ -451,7 +493,7 @@ func writeVerifiedVMPackage(root *os.Root, digest, dest string, source io.Reader
 
 func unpackVMPackage(ctx context.Context, root *os.Root, payload vmPackagePayload, artifact, content string) error {
 	artifactPath := filepath.Join(root.Name(), artifact)
-	if payload.UnpackCommand != "" {
+	if strings.TrimSpace(payload.UnpackCommand) != "" {
 		if err := runVMPackageCommand(ctx, filepath.Join(root.Name(), content), artifactPath, payload.DeployDir, payload.UnpackCommand); err != nil {
 			return errors.New("VM unpack command failed")
 		}
@@ -513,21 +555,90 @@ func extractVMZip(ctx context.Context, target *os.Root, source *os.File) error {
 	if err != nil {
 		return errors.New("could not inspect VM zip archive")
 	}
-	archive, err := zip.NewReader(source, info.Size())
+	if !validVMZipDirectoryCount(source, info.Size()) {
+		return errors.New("invalid or oversized VM zip directory")
+	}
+	bounded := &vmZipMetadataReader{source: source, remaining: vmZipMetadataBytes}
+	archive, err := zip.NewReader(bounded, info.Size())
 	if err != nil || len(archive.File) > vmExtractMaxEntries {
 		return errors.New("invalid or oversized VM zip archive")
 	}
+	bounded.ready = true
 	var expanded uint64
 	for _, entry := range archive.File {
-		if entry.UncompressedSize64 > vmExtractMaxBytes-expanded {
+		if entry.UncompressedSize64 > vmPackageMaxBytes || entry.UncompressedSize64 > vmExtractMaxBytes-expanded {
 			return errors.New("oversized VM zip archive")
 		}
 		expanded += entry.UncompressedSize64
+	}
+	for _, entry := range archive.File {
 		if err := extractVMZipEntry(ctx, target, entry); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func validVMZipDirectoryCount(source io.ReaderAt, size int64) bool {
+	const footerSize = 22
+	tail := make([]byte, min(size, 65*1024))
+	if _, err := source.ReadAt(tail, size-int64(len(tail))); err != nil {
+		return false
+	}
+	// Bound archive/zip's initial allocation before it trusts the directory count.
+	for offset := len(tail) - footerSize; offset >= 0; offset-- {
+		footer := tail[offset:]
+		if string(footer[:4]) != "PK\x05\x06" {
+			continue
+		}
+		le := binary.LittleEndian
+		if footerSize+int(le.Uint16(footer[20:])) > len(footer) {
+			return false
+		}
+		count := le.Uint16(footer[10:])
+		if count == 0xffff || le.Uint32(footer[12:]) == 0xffffffff || le.Uint32(footer[16:]) == 0xffffffff {
+			return validVMZip64DirectoryCount(source, size-int64(len(footer)))
+		}
+		return count <= vmExtractMaxEntries
+	}
+	return false
+}
+
+func validVMZip64DirectoryCount(source io.ReaderAt, footerOffset int64) bool {
+	var locator [20]byte
+	if footerOffset < int64(len(locator)) {
+		return false
+	}
+	if _, err := source.ReadAt(locator[:], footerOffset-int64(len(locator))); err != nil || string(locator[:4]) != "PK\x06\x07" {
+		return false
+	}
+	le := binary.LittleEndian
+	offset := le.Uint64(locator[8:])
+	var footer [56]byte
+	if offset > uint64(footerOffset) {
+		return false
+	}
+	if _, err := source.ReadAt(footer[:], int64(offset)); err != nil || string(footer[:4]) != "PK\x06\x06" {
+		return false
+	}
+	return le.Uint64(footer[32:]) <= vmExtractMaxEntries
+}
+
+type vmZipMetadataReader struct {
+	source    io.ReaderAt
+	remaining int
+	ready     bool
+}
+
+func (r *vmZipMetadataReader) ReadAt(p []byte, offset int64) (int, error) {
+	if !r.ready {
+		// The actual central directory can contain more records than its footer declares.
+		if len(p) > r.remaining {
+			return 0, errors.New("oversized VM zip directory")
+		}
+		r.remaining -= len(p)
+	}
+	return r.source.ReadAt(p, offset)
 }
 
 func extractVMZipEntry(ctx context.Context, target *os.Root, entry *zip.File) error {
@@ -618,20 +729,25 @@ func validVMPackageHealth(check *sohaapi.VMHealthCheckSpec) bool {
 }
 
 func validVMHealthHTTP(check *sohaapi.VMHealthCheckSpec) bool {
-	location, err := url.Parse(check.URL)
-	return err == nil && location.User == nil && location.Hostname() != "" &&
-		(location.Scheme == "http" || location.Scheme == "https") &&
-		(check.ExpectedStatus == 0 || (check.ExpectedStatus >= 200 && check.ExpectedStatus <= 399))
+	location, err := url.Parse(strings.TrimSpace(check.URL))
+	if err != nil || location.User != nil || (location.Scheme != "http" && location.Scheme != "https") {
+		return false
+	}
+	switch strings.ToLower(location.Hostname()) {
+	case "127.0.0.1", "::1", "localhost":
+		return check.ExpectedStatus == 0 || (check.ExpectedStatus >= 200 && check.ExpectedStatus <= 399)
+	}
+	return false
 }
 
-func (r *Runner) verifySwitchedVMRelease(ctx context.Context, payload vmPackagePayload, dir string) (string, string) {
-	if payload.ReloadCommand != "" && runVMPackageCommand(ctx, dir, "", payload.DeployDir, payload.ReloadCommand) != nil {
+func (r *Runner) verifySwitchedVMRelease(ctx context.Context, payload vmPackagePayload, dir, artifact string) (string, string) {
+	if payload.ReloadCommand != "" && runVMPackageCommand(ctx, dir, artifact, payload.DeployDir, payload.ReloadCommand) != nil {
 		return "failed", "VM reload command failed after switching"
 	}
-	return r.verifyVMRelease(ctx, payload.HealthCheck, dir)
+	return r.verifyVMRelease(ctx, payload.HealthCheck, dir, artifact, payload.DeployDir)
 }
 
-func (r *Runner) verifyVMRelease(ctx context.Context, check *sohaapi.VMHealthCheckSpec, dir string) (string, string) {
+func (r *Runner) verifyVMRelease(ctx context.Context, check *sohaapi.VMHealthCheckSpec, dir, artifact, deployDir string) (string, string) {
 	if check == nil {
 		return "passed", ""
 	}
@@ -641,7 +757,7 @@ func (r *Runner) verifyVMRelease(ctx context.Context, check *sohaapi.VMHealthChe
 	}
 	for attempt := 0; attempt <= check.Retries; attempt++ {
 		attemptCtx, cancel := context.WithTimeout(ctx, timeout)
-		passed := r.probeVMRelease(attemptCtx, check, dir)
+		passed := r.probeVMRelease(attemptCtx, check, dir, artifact, deployDir)
 		cancel()
 		if passed {
 			return "passed", ""
@@ -660,10 +776,10 @@ func (r *Runner) verifyVMRelease(ctx context.Context, check *sohaapi.VMHealthChe
 	return "failed", "VM health check failed"
 }
 
-func (r *Runner) probeVMRelease(ctx context.Context, check *sohaapi.VMHealthCheckSpec, dir string) bool {
+func (r *Runner) probeVMRelease(ctx context.Context, check *sohaapi.VMHealthCheckSpec, dir, artifact, deployDir string) bool {
 	switch string(check.Kind) {
 	case "command":
-		return runVMPackageCommand(ctx, dir, "", filepath.Dir(filepath.Dir(dir)), check.Command) == nil
+		return runVMPackageCommand(ctx, dir, artifact, deployDir, check.Command) == nil
 	case "tcp":
 		var dialer net.Dialer
 		conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(check.Port)))
@@ -673,24 +789,51 @@ func (r *Runner) probeVMRelease(ctx context.Context, check *sohaapi.VMHealthChec
 		_ = conn.Close()
 		return true
 	case "http":
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, check.URL, nil)
-		if err != nil {
-			return false
-		}
-		client := *r.httpClient
-		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-		resp, err := client.Do(req)
-		if err != nil {
-			return false
-		}
-		defer resp.Body.Close()
-		expected := check.ExpectedStatus
-		if expected == 0 {
-			expected = http.StatusOK
-		}
-		return resp.StatusCode == expected
+		return probeVMHealthHTTP(ctx, check, &http.Transport{DisableKeepAlives: true, DialContext: dialVMHealthLoopback})
 	}
 	return false
+}
+
+func probeVMHealthHTTP(ctx context.Context, check *sohaapi.VMHealthCheckSpec, transport http.RoundTripper) bool {
+	if !validVMHealthHTTP(check) {
+		return false
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimSpace(check.URL), nil)
+	if err != nil {
+		return false
+	}
+	client := http.Client{
+		Transport:     transport,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return false
+	}
+	defer resp.Body.Close()
+	expected := check.ExpectedStatus
+	if expected == 0 {
+		expected = http.StatusOK
+	}
+	return resp.StatusCode == expected
+}
+
+func dialVMHealthLoopback(ctx context.Context, network, address string) (net.Conn, error) {
+	host, port, err := net.SplitHostPort(address)
+	if err != nil {
+		return nil, err
+	}
+	var dialer net.Dialer
+	switch strings.ToLower(host) {
+	case "localhost":
+		if conn, err := dialer.DialContext(ctx, network, net.JoinHostPort("127.0.0.1", port)); err == nil {
+			return conn, nil
+		}
+		return dialer.DialContext(ctx, network, net.JoinHostPort("::1", port))
+	case "127.0.0.1", "::1":
+		return dialer.DialContext(ctx, network, address)
+	}
+	return nil, errors.New("VM health checks require a loopback host")
 }
 
 func pruneVMReleases(root *os.Root, previous, current string, keep int) {

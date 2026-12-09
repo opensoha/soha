@@ -8119,7 +8119,7 @@ paths:
       operationId: listDeliverySigningKeys
       x-soha-permissions:
         mode: any
-        keys: [ delivery.application-environments.view, delivery.registries.view, delivery.release-bundles.view ]
+        keys: [ settings.system-integrations.view, delivery.application-environments.view, delivery.registries.view, delivery.release-bundles.view ]
       parameters:
         - name: applicationId
           in: query
@@ -8135,9 +8135,10 @@ paths:
     post:
       tags: [ Delivery ]
       operationId: createDeliverySigningKey
+      description: Registers an Ed25519 verification public key. Global keys (empty applicationId) require settings.system-integrations.create; application-scoped keys require delivery.application-environments.create with application write scope.
       x-soha-permissions:
-        mode: all
-        keys: [ delivery.application-environments.create ]
+        mode: any
+        keys: [ settings.system-integrations.create, delivery.application-environments.create ]
       requestBody:
         required: true
         content:
@@ -8153,15 +8154,18 @@ paths:
                 $ref: "#/components/schemas/DeliverySigningKeyEnvelope"
         "400":
           $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
         "409":
           $ref: "#/components/responses/Error"
   /delivery/signing-keys/{keyID}:
     delete:
       tags: [ Delivery ]
       operationId: deleteDeliverySigningKey
+      description: Deletes an Ed25519 verification public key. Global keys require settings.system-integrations.delete; application-scoped keys require delivery.application-environments.delete with application write scope.
       x-soha-permissions:
-        mode: all
-        keys: [ delivery.application-environments.delete ]
+        mode: any
+        keys: [ settings.system-integrations.delete, delivery.application-environments.delete ]
       parameters:
         - name: keyID
           in: path
@@ -8170,6 +8174,8 @@ paths:
       responses:
         "204":
           description: Deleted trusted signing public key.
+        "403":
+          $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
   /delivery/runner-identities:
@@ -8178,7 +8184,7 @@ paths:
       operationId: listDeliveryRunnerIdentities
       x-soha-permissions:
         mode: any
-        keys: [ delivery.application-environments.view, delivery.registries.view ]
+        keys: [ settings.system-integrations.view, delivery.application-environments.view, delivery.registries.view ]
       responses:
         "200":
           description: Administrator-registered runner identities with trusted capability labels and SecretLease authorization.
@@ -8192,7 +8198,7 @@ paths:
       operationId: upsertDeliveryRunnerIdentity
       x-soha-permissions:
         mode: all
-        keys: [ delivery.application-environments.update ]
+        keys: [ settings.system-integrations.update ]
       parameters:
         - name: agentID
           in: path
@@ -8213,12 +8219,14 @@ paths:
                 $ref: "#/components/schemas/DeliveryRunnerIdentityEnvelope"
         "400":
           $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
     delete:
       tags: [ Delivery ]
       operationId: deleteDeliveryRunnerIdentity
       x-soha-permissions:
         mode: all
-        keys: [ delivery.application-environments.delete ]
+        keys: [ settings.system-integrations.delete ]
       parameters:
         - name: agentID
           in: path
@@ -8227,6 +8235,8 @@ paths:
       responses:
         "204":
           description: Deleted trusted runner identity.
+        "403":
+          $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
   /delivery/channel-publications:
@@ -8386,6 +8396,21 @@ paths:
           in: path
           required: true
           schema: { type: string, minLength: 1 }
+        - name: X-Soha-Channel-Ack-Token
+          in: header
+          required: false
+          description: One-time publication acknowledgment token (alternatively provided via Authorization Bearer token).
+          schema: { type: string, minLength: 1 }
+        - name: X-Soha-Timestamp
+          in: header
+          required: false
+          description: Unix timestamp in seconds within +/-15 minutes bound into the HMAC-SHA256 signature (alternatively supplied as t=<unix>,sha256=<hex> in X-Soha-Signature-256).
+          schema: { type: string, minLength: 1 }
+        - name: X-Soha-Signature-256
+          in: header
+          required: true
+          description: HMAC-SHA256 signature over "<timestamp>\ndelivery.channel.ack\n<publicationID>\n<rawBody>" using the publication webhook secret.
+          schema: { type: string, minLength: 1 }
       requestBody:
         required: true
         content:
@@ -8404,6 +8429,8 @@ paths:
         "401":
           $ref: "#/components/responses/Error"
         "409":
+          $ref: "#/components/responses/Error"
+        "429":
           $ref: "#/components/responses/Error"
   /delivery/vm-deployments:
     get:
@@ -8963,6 +8990,11 @@ paths:
       security: []
       parameters:
         - $ref: "#/components/parameters/TaskID"
+        - name: X-Soha-Callback-Token
+          in: header
+          required: false
+          description: Per-attempt task callback token (alternatively provided via Authorization Bearer token).
+          schema: { type: string, minLength: 1 }
       requestBody:
         required: true
         content:
@@ -8976,6 +9008,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DeliveryArtifactUploadTicketEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
   /delivery/artifact-uploads/{ticketID}:
     put:
       tags: [ Runner ]
@@ -8988,6 +9026,11 @@ paths:
           schema:
             type: string
             minLength: 1
+        - name: X-Soha-Upload-Token
+          in: header
+          required: false
+          description: Short-lived upload ticket token (alternatively provided via Authorization Bearer token).
+          schema: { type: string, minLength: 1 }
       requestBody:
         required: true
         content:
@@ -9002,6 +9045,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DeliveryArtifactUploadTicketEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
   /delivery/artifact-uploads/{ticketID}/parts/{partNumber}:
     put:
       tags: [ Runner ]
@@ -9021,6 +9070,11 @@ paths:
             type: integer
             minimum: 1
             maximum: 1000
+        - name: X-Soha-Upload-Token
+          in: header
+          required: false
+          description: Short-lived upload ticket token (alternatively provided via Authorization Bearer token).
+          schema: { type: string, minLength: 1 }
       requestBody:
         required: true
         content:
@@ -9035,6 +9089,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DeliveryArtifactUploadTicketEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
   /delivery/artifact-uploads/{ticketID}/complete:
     post:
       tags: [ Runner ]
@@ -9047,6 +9107,11 @@ paths:
           schema:
             type: string
             minLength: 1
+        - name: X-Soha-Upload-Token
+          in: header
+          required: false
+          description: Short-lived upload ticket token (alternatively provided via Authorization Bearer token).
+          schema: { type: string, minLength: 1 }
       responses:
         "200":
           description: Assembled all uploaded parts in streaming mode, computed authoritative sha256, and committed the execution artifact.
@@ -9054,6 +9119,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DeliveryArtifactUploadTicketEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
   /delivery/test-plans:
     get:
       tags: [ Delivery ]
@@ -55310,10 +55381,13 @@ components:
           type: array
           maxItems: 32
           items: { type: string, minLength: 1, maxLength: 255 }
-        allowPrivateNetwork: { type: boolean }
+        allowPrivateNetwork:
+          type: boolean
+          deprecated: true
+          description: Reserved field; private, loopback, and link-local destinations remain blocked by server egress policy.
         requireChannelAck: { type: boolean }
         probeUrl: { type: string, maxLength: 2048 }
-        probeExpectedStatus: { type: integer, minimum: 100, maximum: 599 }
+        probeExpectedStatus: { type: integer, minimum: 200, maximum: 299 }
       additionalProperties: false
     DockerDeliverySnapshot:
       type: object

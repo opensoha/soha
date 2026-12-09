@@ -152,6 +152,7 @@ func canonicalPackageFile(reported reportedBuildFile, ticket domaindelivery.Arti
 			metadata[key] = strings.TrimSpace(value)
 		}
 	}
+	delete(metadata, "downloadUrl")
 	metadata["storageIntegrationId"] = ticket.StorageIntegrationID
 	for _, key := range required {
 		if buildFileMetadataString(metadata, key) == "" {

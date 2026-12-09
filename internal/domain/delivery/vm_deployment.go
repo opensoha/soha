@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"path"
 	"regexp"
 	"slices"
@@ -321,10 +322,10 @@ func validateVMCommands(cfg *sohaapi.VMDeliveryConfiguration) error {
 		}
 		return nil
 	}
-	if err := check("unpackCommand", cfg.UnpackCommand); err != nil {
+	if err := normalizeVMCommand("unpackCommand", &cfg.UnpackCommand, 4096); err != nil {
 		return err
 	}
-	if err := check("reloadCommand", cfg.ReloadCommand); err != nil {
+	if err := normalizeVMCommand("reloadCommand", &cfg.ReloadCommand, 4096); err != nil {
 		return err
 	}
 	for _, cmd := range cfg.PreSwitchCommands {
@@ -338,6 +339,15 @@ func validateVMCommands(cfg *sohaapi.VMDeliveryConfiguration) error {
 	return nil
 }
 
+func normalizeVMCommand(name string, command *string, limit int) error {
+	trimmed := strings.TrimSpace(*command)
+	if len(*command) > limit || strings.ContainsRune(*command, 0) || (*command != "" && trimmed == "") {
+		return fmt.Errorf("%w: invalid %s command", apperrors.ErrInvalidArgument, name)
+	}
+	*command = trimmed
+	return nil
+}
+
 func validateVMHealthCheck(hc *sohaapi.VMHealthCheckSpec) error {
 	if hc == nil {
 		return nil
@@ -345,11 +355,15 @@ func validateVMHealthCheck(hc *sohaapi.VMHealthCheckSpec) error {
 	if hc.TimeoutSeconds < 0 || hc.TimeoutSeconds > 300 || hc.IntervalSeconds < 0 || hc.IntervalSeconds > 60 || hc.Retries < 0 || hc.Retries > 20 {
 		return fmt.Errorf("%w: invalid vm healthCheck timing bounds", apperrors.ErrInvalidArgument)
 	}
+	if err := normalizeVMCommand("healthCheck", &hc.Command, 1024); err != nil {
+		return err
+	}
 	switch string(hc.Kind) {
 	case "http":
-		if err := validateChannelHTTPURL(hc.URL, false); err != nil {
-			return fmt.Errorf("%w: invalid vm healthCheck url: %v", apperrors.ErrInvalidArgument, err)
+		if err := ValidateVMHealthHTTPURL(hc.URL); err != nil {
+			return err
 		}
+		hc.URL = strings.TrimSpace(hc.URL)
 		if hc.ExpectedStatus != 0 && (hc.ExpectedStatus < 200 || hc.ExpectedStatus > 399) {
 			return fmt.Errorf("%w: invalid vm healthCheck expectedStatus", apperrors.ErrInvalidArgument)
 		}
@@ -358,14 +372,27 @@ func validateVMHealthCheck(hc *sohaapi.VMHealthCheckSpec) error {
 			return fmt.Errorf("%w: tcp healthCheck requires port 1..65535", apperrors.ErrInvalidArgument)
 		}
 	case "command":
-		cmd := strings.TrimSpace(hc.Command)
-		if cmd == "" || len(cmd) > 1024 || strings.ContainsRune(cmd, 0) {
+		if hc.Command == "" {
 			return fmt.Errorf("%w: command healthCheck requires bounded command", apperrors.ErrInvalidArgument)
 		}
 	default:
 		return fmt.Errorf("%w: unsupported vm healthCheck kind %q", apperrors.ErrInvalidArgument, hc.Kind)
 	}
 	return nil
+}
+
+func ValidateVMHealthHTTPURL(raw string) error {
+	if err := validateChannelHTTPURL(raw, false); err != nil {
+		return fmt.Errorf("%w: invalid vm healthCheck url: %v", apperrors.ErrInvalidArgument, err)
+	}
+	location, err := url.Parse(strings.TrimSpace(raw))
+	if err == nil {
+		switch strings.ToLower(location.Hostname()) {
+		case "127.0.0.1", "::1", "localhost":
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: vm healthCheck URL must use a loopback host", apperrors.ErrInvalidArgument)
 }
 
 func validateVMHostOverrides(overrides []sohaapi.VMHostTransportOverride, vmSet map[string]struct{}) error {
@@ -496,7 +523,8 @@ func BuildVMCommandDiff(prev, next *sohaapi.VMDeliveryConfiguration) []VMCommand
 
 func SummarizeVMDeployment(hosts []VMHostExecution) (VMDeploymentSummary, string, []string) {
 	summary := VMDeploymentSummary{TotalHosts: len(hosts)}
-	var hasQueued, hasRunning, hasCancelReq, hasCanceled, hasUnverifiedSwitched bool
+	var queued int
+	var hasRunning, hasCancelReq, hasCanceled, hasUnverifiedSwitched bool
 	for _, host := range hosts {
 		switch host.TargetEffectiveStatus {
 		case VMEffectiveSwitched:
@@ -517,7 +545,7 @@ func SummarizeVMDeployment(hosts []VMHostExecution) (VMDeploymentSummary, string
 		}
 		switch host.ExecutionStatus {
 		case VMExecQueued:
-			hasQueued = true
+			queued++
 		case VMExecRunning:
 			hasRunning = true
 		case VMExecCancelRequested:
@@ -526,12 +554,12 @@ func SummarizeVMDeployment(hosts []VMHostExecution) (VMDeploymentSummary, string
 			hasCanceled = true
 		}
 	}
-	status := resolveVMDeploymentStatus(summary, hasQueued, hasRunning, hasCancelReq, hasCanceled, hasUnverifiedSwitched)
-	recovery := resolveVMRecoveryActions(summary, hasQueued, hasRunning, hasCancelReq, hasUnverifiedSwitched)
+	status := resolveVMDeploymentStatus(summary, queued, hasRunning, hasCancelReq, hasCanceled, hasUnverifiedSwitched)
+	recovery := resolveVMRecoveryActions(summary, queued > 0 || hasRunning || hasCancelReq, hasUnverifiedSwitched)
 	return summary, status, recovery
 }
 
-func resolveVMDeploymentStatus(s VMDeploymentSummary, hasQueued, hasRunning, hasCancelReq, hasCanceled, hasUnverifiedSwitched bool) string {
+func resolveVMDeploymentStatus(s VMDeploymentSummary, queued int, hasRunning, hasCancelReq, hasCanceled, hasUnverifiedSwitched bool) string {
 	if s.TotalHosts == 0 {
 		return VMDeployStatusCompleted
 	}
@@ -541,8 +569,11 @@ func resolveVMDeploymentStatus(s VMDeploymentSummary, hasQueued, hasRunning, has
 	if hasRunning {
 		return VMDeployStatusRunning
 	}
-	if hasQueued && s.SwitchedCount == 0 && s.FailedCount == 0 && s.UnknownCount == 0 {
-		return VMDeployStatusQueued
+	if queued > 0 {
+		if queued == s.TotalHosts {
+			return VMDeployStatusQueued
+		}
+		return VMDeployStatusRunning
 	}
 	if s.SwitchedCount == s.TotalHosts && s.FailedCount == 0 && s.UnknownCount == 0 && !hasUnverifiedSwitched {
 		return VMDeployStatusCompleted
@@ -559,15 +590,15 @@ func resolveVMDeploymentStatus(s VMDeploymentSummary, hasQueued, hasRunning, has
 	return VMDeployStatusFailed
 }
 
-func resolveVMRecoveryActions(s VMDeploymentSummary, hasQueued, hasRunning, hasCancelReq, hasUnverifiedSwitched bool) []string {
-	actions := make([]string, 0, 4)
-	if hasQueued || hasRunning || hasCancelReq {
-		actions = append(actions, "cancel")
+func resolveVMRecoveryActions(s VMDeploymentSummary, active, hasUnverifiedSwitched bool) []string {
+	if active {
+		return []string{"cancel"}
 	}
+	actions := make([]string, 0, 3)
 	if s.UnknownCount > 0 {
 		actions = append(actions, "reprobe")
 	}
-	if !hasRunning && !hasCancelReq && s.UnknownCount == 0 && (s.UnchangedCount > 0 || s.FailedCount > 0 || hasUnverifiedSwitched) {
+	if s.UnknownCount == 0 && (s.UnchangedCount > 0 || s.FailedCount > 0 || hasUnverifiedSwitched) {
 		actions = append(actions, "retry_failed_hosts")
 	}
 	if s.SwitchedCount > 0 {

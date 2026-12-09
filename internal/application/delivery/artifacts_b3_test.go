@@ -26,6 +26,7 @@ type artifactB3Repository struct {
 	bundles      map[string]domaindelivery.ReleaseBundle
 	build        domaindelivery.ExecutionTask
 	artifacts    []domaindelivery.ExecutionArtifact
+	tickets      map[string]domaindelivery.ArtifactUploadTicket
 	fileBundles  []domaindelivery.ReleaseBundle
 	plans        []domaindelivery.DeliveryPlan
 	key          domaindelivery.SigningKey
@@ -69,6 +70,14 @@ func (r *artifactB3Repository) GetExecutionArtifact(_ context.Context, id string
 		}
 	}
 	return domaindelivery.ExecutionArtifact{}, apperrors.ErrNotFound
+}
+
+func (r *artifactB3Repository) GetUploadTicket(_ context.Context, id string) (domaindelivery.ArtifactUploadTicket, error) {
+	ticket, ok := r.tickets[id]
+	if !ok {
+		return ticket, apperrors.ErrNotFound
+	}
+	return ticket, nil
 }
 
 func (r *artifactB3Repository) ListReleaseBundlesByFileDigest(_ context.Context, digest, _ string, _ int) ([]domaindelivery.ReleaseBundle, error) {
@@ -200,21 +209,11 @@ func TestNonOCIBundlePromotionRejectsInvalidScopeAndManifest(t *testing.T) {
 	}
 }
 
-func TestNonOCIManifestAndBatchProjectionUsePackageFiles(t *testing.T) {
-	_, repo, bundle := artifactB3Fixture()
-	service := domainapp.Service{ID: "service", BuildSourceID: "build-source"}
-	artifacts, err := serviceBundleArtifacts(bundle, repo.build, service)
-	require.NoError(t, err)
-	require.Equal(t, bundle.ArtifactKind, artifacts.ArtifactKind)
-	require.Equal(t, bundle.ManifestDigest, artifacts.ManifestDigest)
-	require.Len(t, artifacts.PackageFiles, 2)
-	require.Equal(t, bundle.PackageFiles[1].ToAPIPackageFile(), artifacts.PackageFiles[1])
-	require.Empty(t, artifacts.ContainerImages)
+func TestNonOCIBatchProjectionUsesVerifiedPackageManifest(t *testing.T) {
+	_, repo, _ := artifactB3Fixture()
 	require.Equal(t, "completed", projectBatchTask(domainworkflow.NodeRun{}, repo.build).Status)
 
 	repo.build.Result["manifestDigest"] = "sha256:" + strings.Repeat("c", 64)
-	_, err = serviceBundleArtifacts(bundle, repo.build, service)
-	require.ErrorIs(t, err, apperrors.ErrInvalidArgument)
 	require.Equal(t, "failed", projectBatchTask(domainworkflow.NodeRun{}, repo.build).Status)
 }
 
@@ -286,17 +285,36 @@ func TestDownloadArtifactEnforcesScopeAndStreamsValidatedKey(t *testing.T) {
 	store := &artifactObjectFake{}
 	s.SetArtifactObjectStorage(store)
 	repo.artifacts = []domaindelivery.ExecutionArtifact{
-		{ID: "private", ApplicationID: "app", ApplicationEnvironmentID: "restricted", Ref: "objects/private"},
-		{ID: "unsafe", ApplicationID: "app", ApplicationEnvironmentID: "dev", Ref: "objects/%2e%2e/private"},
-		{ID: "visible", ApplicationID: "app", ApplicationEnvironmentID: "dev", Ref: "objects/fallback",
-			Metadata: map[string]any{"storageKey": "objects/download", "storageIntegrationId": "storage"}},
+		{ID: "private", ExecutionTaskID: "task", ApplicationID: "app", ApplicationEnvironmentID: "restricted"},
+		{ID: "visible", ExecutionTaskID: "task", ApplicationID: "app", ApplicationEnvironmentID: "dev", Ref: "objects/forged",
+			Metadata: map[string]any{"storageKey": "objects/forged", "storageIntegrationId": "other-storage"}},
 	}
 	_, _, err := s.DownloadArtifact(t.Context(), principal, "private")
 	require.ErrorIs(t, err, apperrors.ErrAccessDenied)
-	_, _, err = s.DownloadArtifact(t.Context(), principal, "unsafe")
-	require.ErrorIs(t, err, apperrors.ErrInvalidArgument)
+	_, _, err = s.DownloadArtifact(t.Context(), principal, "visible")
+	require.ErrorIs(t, err, apperrors.ErrNotFound)
+	valid := domaindelivery.ArtifactUploadTicket{
+		ID: "visible", ExecutionTaskID: "task", ArtifactID: "visible", Status: domaindelivery.UploadTicketStatusCompleted,
+		StorageKey: "objects/download", StorageIntegrationID: "storage",
+	}
+	for _, mutate := range []func(*domaindelivery.ArtifactUploadTicket){
+		func(ticket *domaindelivery.ArtifactUploadTicket) { ticket.StorageKey = "objects/%2e%2e/private" },
+		func(ticket *domaindelivery.ArtifactUploadTicket) { ticket.StorageKey = "" },
+		func(ticket *domaindelivery.ArtifactUploadTicket) {
+			ticket.Status = domaindelivery.UploadTicketStatusIssued
+		},
+		func(ticket *domaindelivery.ArtifactUploadTicket) { ticket.ArtifactID = "other-artifact" },
+		func(ticket *domaindelivery.ArtifactUploadTicket) { ticket.ExecutionTaskID = "other-task" },
+	} {
+		ticket := valid
+		mutate(&ticket)
+		repo.tickets = map[string]domaindelivery.ArtifactUploadTicket{"visible": ticket}
+		_, _, err = s.DownloadArtifact(t.Context(), principal, "visible")
+		require.ErrorIs(t, err, apperrors.ErrInvalidArgument)
+	}
 	require.Zero(t, store.calls)
 
+	repo.tickets["visible"] = valid
 	artifact, body, err := s.DownloadArtifact(t.Context(), principal, "visible")
 	require.NoError(t, err)
 	data, err := io.ReadAll(body)
@@ -337,16 +355,15 @@ func TestAttachBundleSignaturePersistsOnlyVerifiedInScopeEd25519(t *testing.T) {
 
 func TestSigningKeyCRUDRequiresManagementAndValidPEM(t *testing.T) {
 	s, repo, _ := artifactB3Fixture(appaccess.PermDeliveryRegistriesView)
+	apps := &taskActionApplication{stubApplicationReader: stubApplicationReader{app: domainapp.App{ID: "app"}}}
+	s.applications = apps
 	principal := deliveryActionPrincipal()
 	input := domaindelivery.SigningKeyInput{KeyID: "key", Name: "release", PublicKeyPEM: "invalid", ApplicationID: "app"}
 	_, err := s.CreateSigningKey(t.Context(), principal, input)
 	require.ErrorIs(t, err, apperrors.ErrAccessDenied)
-	s.permissions = deliveryActionPermissions(
-		appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, "create"),
-		appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, "update"),
-		appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, "delete"),
-		appaccess.PermDeliveryReleaseBundlesView,
-	)
+	create := appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, "create")
+	remove := appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, "delete")
+	s.permissions = deliveryActionPermissions(create, remove, appaccess.PermDeliveryReleaseBundlesView)
 	_, err = s.CreateSigningKey(t.Context(), principal, input)
 	require.ErrorIs(t, err, apperrors.ErrInvalidArgument)
 	public, _, err := ed25519.GenerateKey(nil)
@@ -354,6 +371,12 @@ func TestSigningKeyCRUDRequiresManagementAndValidPEM(t *testing.T) {
 	der, err := x509.MarshalPKIXPublicKey(public)
 	require.NoError(t, err)
 	input.PublicKeyPEM = string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der}))
+	apps.err = apperrors.ErrAccessDenied
+	_, err = s.CreateSigningKey(t.Context(), principal, input)
+	require.ErrorIs(t, err, apperrors.ErrAccessDenied)
+	require.Equal(t, "app", apps.application)
+	require.Equal(t, create, apps.permission)
+	apps.err = nil
 	key, err := s.CreateSigningKey(t.Context(), principal, input)
 	require.NoError(t, err)
 	require.True(t, key.Enabled)
@@ -361,8 +384,26 @@ func TestSigningKeyCRUDRequiresManagementAndValidPEM(t *testing.T) {
 	keys, err := s.ListSigningKeys(t.Context(), principal, "app")
 	require.NoError(t, err)
 	require.Equal(t, []domaindelivery.SigningKey{key}, keys)
+	apps.err = apperrors.ErrAccessDenied
+	require.ErrorIs(t, s.DeleteSigningKey(t.Context(), principal, key.KeyID), apperrors.ErrAccessDenied)
+	require.Equal(t, remove, apps.permission)
+	apps.err = nil
 	require.NoError(t, s.DeleteSigningKey(t.Context(), principal, key.KeyID))
 	require.Empty(t, repo.key.ID)
+
+	input.ApplicationID = ""
+	_, err = s.CreateSigningKey(t.Context(), principal, input)
+	require.ErrorIs(t, err, apperrors.ErrAccessDenied)
+	repo.key = domaindelivery.SigningKey{ID: "global", KeyID: "key"}
+	require.ErrorIs(t, s.DeleteSigningKey(t.Context(), principal, "key"), apperrors.ErrAccessDenied)
+	s.permissions = deliveryActionPermissions(
+		appaccess.ManagedActionPermission(appaccess.PermSettingsSystemIntegrationsManage, "create"),
+		appaccess.ManagedActionPermission(appaccess.PermSettingsSystemIntegrationsManage, "delete"),
+	)
+	key, err = s.CreateSigningKey(t.Context(), principal, input)
+	require.NoError(t, err)
+	require.Empty(t, key.ApplicationID)
+	require.NoError(t, s.DeleteSigningKey(t.Context(), principal, key.KeyID))
 }
 
 func TestRunnerIdentityCRUDValidatesLabelsAndPreservesDisabledState(t *testing.T) {
@@ -373,8 +414,16 @@ func TestRunnerIdentityCRUDValidatesLabelsAndPreservesDisabledState(t *testing.T
 		appaccess.PermDeliveryRegistriesView,
 	)
 	principal := deliveryActionPrincipal()
+	_, err := s.UpsertRunnerIdentity(t.Context(), principal, "runner", domaindelivery.RunnerIdentityInput{})
+	require.ErrorIs(t, err, apperrors.ErrAccessDenied)
+	require.ErrorIs(t, s.DeleteRunnerIdentity(t.Context(), principal, "runner"), apperrors.ErrAccessDenied)
+	s.permissions = deliveryActionPermissions(
+		appaccess.ManagedActionPermission(appaccess.PermSettingsSystemIntegrationsManage, "update"),
+		appaccess.ManagedActionPermission(appaccess.PermSettingsSystemIntegrationsManage, "delete"),
+		appaccess.PermDeliveryRegistriesView,
+	)
 	input := domaindelivery.RunnerIdentityInput{TrustedLabels: map[string]string{"os": ""}}
-	_, err := s.UpsertRunnerIdentity(t.Context(), principal, "runner", input)
+	_, err = s.UpsertRunnerIdentity(t.Context(), principal, "runner", input)
 	require.ErrorIs(t, err, apperrors.ErrInvalidArgument)
 	disabled := false
 	input.Enabled, input.TrustedLabels = &disabled, map[string]string{" os ": " darwin "}

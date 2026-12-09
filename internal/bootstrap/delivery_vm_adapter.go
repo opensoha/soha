@@ -3,6 +3,8 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"net/url"
+	"strings"
 
 	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	appdelivery "github.com/opensoha/soha/internal/application/delivery"
@@ -58,11 +60,44 @@ func (a deliveryVMGatewayAdapter) CancelVMSSHCommand(ctx context.Context, princi
 	return a.service.CancelVMSSHCommand(ctx, principal, commandID)
 }
 
-type deliveryVMSSHResultSink func(context.Context, domaindelivery.ExecutionTask) error
+type deliveryVMResultSink func(context.Context, domaindelivery.ExecutionTask) error
 
-func (record deliveryVMSSHResultSink) RecordExecutionTaskResult(ctx context.Context, task domaindelivery.ExecutionTask) error {
-	if task.TaskKind != "vm_ssh_command" {
+func (record deliveryVMResultSink) RecordExecutionTaskResult(ctx context.Context, task domaindelivery.ExecutionTask) error {
+	switch task.Status {
+	case "completed", "failed", "canceled", "callback_timeout":
+	default:
 		return nil
 	}
-	return record(ctx, task)
+	switch task.TaskKind {
+	case "vm_ssh_command", domaindelivery.VMTaskKindDeploy, domaindelivery.VMTaskKindProbe:
+		return record(ctx, task)
+	}
+	return nil
+}
+
+type deliveryVMArtifactPresigner interface {
+	PresignHostedSource(context.Context, string, string) (string, error)
+}
+
+func enrichDeliveryVMClaim(presigner deliveryVMArtifactPresigner) func(context.Context, *domaindelivery.ExecutionTask) error {
+	return func(ctx context.Context, task *domaindelivery.ExecutionTask) error {
+		key, _ := task.Payload["artifactStorageKey"].(string)
+		if presigner == nil || task.TaskKind != domaindelivery.VMTaskKindDeploy || task.ProviderKind != domaindelivery.VMProviderAgent || strings.TrimSpace(key) == "" {
+			return nil
+		}
+		integrationID, _ := task.Payload["artifactStorageIntegrationId"].(string)
+		signed, err := presigner.PresignHostedSource(ctx, integrationID, key)
+		if errors.Is(err, apperrors.ErrServiceUnavailable) || errors.Is(err, apperrors.ErrUnsupportedOperation) {
+			return nil
+		}
+		if err != nil {
+			return apperrors.ErrServiceUnavailable
+		}
+		location, err := url.Parse(signed)
+		if err != nil || (location.Scheme != "https" && location.Scheme != "http") || location.Hostname() == "" || location.User != nil || location.Fragment != "" {
+			return apperrors.ErrServiceUnavailable
+		}
+		task.Payload["artifactUrl"] = signed
+		return nil
+	}
 }

@@ -174,6 +174,9 @@ func validateObjectStorageOrAppHostingChannel(cfg *sohaapi.ArtifactPublishConfig
 }
 
 func validateControlledWebhookChannel(cfg *sohaapi.ArtifactPublishConfiguration) error {
+	if strings.TrimSpace(cfg.WebhookSecretRef) == "" {
+		return fmt.Errorf("%w: controlled_webhook requires webhookSecretRef", apperrors.ErrInvalidArgument)
+	}
 	if err := validateChannelHTTPURL(cfg.WebhookURL, true); err != nil {
 		return fmt.Errorf("%w: invalid webhookUrl: %v", apperrors.ErrInvalidArgument, err)
 	}
@@ -182,8 +185,8 @@ func validateControlledWebhookChannel(cfg *sohaapi.ArtifactPublishConfiguration)
 			return fmt.Errorf("%w: invalid probeUrl: %v", apperrors.ErrInvalidArgument, err)
 		}
 	}
-	if cfg.ProbeExpectedStatus != 0 && (cfg.ProbeExpectedStatus < 200 || cfg.ProbeExpectedStatus > 399) {
-		return fmt.Errorf("%w: probeExpectedStatus must be between 200 and 399", apperrors.ErrInvalidArgument)
+	if cfg.ProbeExpectedStatus != 0 && (cfg.ProbeExpectedStatus < 200 || cfg.ProbeExpectedStatus > 299) {
+		return fmt.Errorf("%w: probeExpectedStatus must be between 200 and 299", apperrors.ErrInvalidArgument)
 	}
 	for _, host := range cfg.AllowedWebhookHosts {
 		trimmed := strings.ToLower(strings.TrimSpace(host))

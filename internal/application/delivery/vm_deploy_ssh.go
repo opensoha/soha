@@ -3,6 +3,7 @@ package delivery
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"path"
@@ -24,23 +25,19 @@ type vmArtifactURLIssuer interface {
 }
 
 func (s *Service) vmSSHArtifactURL(ctx context.Context, principal di.Principal, file dd.BundlePackageFile) (string, error) {
-	raw := metadataString(file.Metadata, "downloadUrl")
+	var raw string
+	var err error
 	issuer, ok := s.artifactStorage.(vmArtifactURLIssuer)
 	if !ok {
 		issuer, ok = s.vmGateway.(vmArtifactURLIssuer)
 	}
 	if ok {
-		var err error
 		raw, err = issuer.IssueVMArtifactDownloadURL(ctx, principal, file)
-		if err != nil {
-			return "", err
-		}
-	} else if raw == "" {
-		var err error
+	} else {
 		raw, err = s.presignVMArtifact(ctx, file)
-		if err != nil {
-			return "", err
-		}
+	}
+	if err != nil {
+		return "", err
 	}
 	location, err := url.Parse(raw)
 	if err != nil || location.Scheme != "https" || location.Hostname() == "" || location.User != nil || location.Fragment != "" || len(raw) > 4096 {
@@ -61,19 +58,19 @@ func (s *Service) presignVMArtifact(ctx context.Context, file dd.BundlePackageFi
 	return presigner.PresignHostedSource(ctx, metadataString(file.Metadata, "storageIntegrationId"), file.StorageKey)
 }
 
-func (s *Service) vmAgentArtifactURL(ctx context.Context, file dd.BundlePackageFile) (string, error) {
-	location := metadataString(file.Metadata, "downloadUrl")
-	if location == "" {
-		signed, err := s.presignVMArtifact(ctx, file)
-		if err == nil && signed != "" {
-			return signed, nil
-		}
-		location = vmArtifactDownloadPath(file.ArtifactID)
-	}
+func vmAgentArtifactURL(file dd.BundlePackageFile) (string, error) {
+	location := vmArtifactDownloadPath(file.ArtifactID)
 	if location == "" {
 		return "", apperrors.ErrServiceUnavailable
 	}
 	return location, nil
+}
+
+func freezeVMArtifactStorage(payload map[string]any, file dd.BundlePackageFile) {
+	if validArtifactObjectKey(file.StorageKey) {
+		payload["artifactStorageKey"] = file.StorageKey
+		payload["artifactStorageIntegrationId"] = metadataString(file.Metadata, "storageIntegrationId")
+	}
 }
 
 func (s *Service) dispatchVMSSHHost(ctx context.Context, principal di.Principal, repo vmDeploymentRepository, dep dd.VMDeployment, host dd.VMHostExecution, snapshot vmDeploymentSnapshot, probe bool) (dd.VMHostExecution, error) {
@@ -90,44 +87,109 @@ func (s *Service) dispatchVMSSHHost(ctx context.Context, principal di.Principal,
 	}
 	now := time.Now().UTC()
 	host.Metadata = cloneMetadata(host.Metadata)
+	host.Metadata["sshIdempotencyKey"] = input.IdempotencyKey
 	host.Metadata["sshOperation"] = "deploy"
 	if probe {
 		host.Metadata["sshOperation"] = "probe"
 		host.LastProbeAt = &now
 	}
-	host.ExecutionTaskID, host.SSHCommandID = "", ""
+	host.SSHCommandID = vmSSHCommandID(principal.UserID, host.VMID, input.IdempotencyKey)
+	host.ExecutionTaskID = host.SSHCommandID
 	host.ExecutionStatus, host.StartedAt, host.FinishedAt = dd.VMExecRunning, &now, nil
-	host, err = repo.UpdateVMHostExecution(ctx, host)
+	runCtx, cancel := context.WithTimeout(ctx, 305*time.Second)
+	defer cancel()
+	if transaction, ok := repo.(vmExecutionCreationTransaction); ok {
+		var saved dd.VMHostExecution
+		err := transaction.WithExecutionCreation(runCtx, func(txCtx context.Context) error {
+			var err error
+			saved, err = s.submitVMSSHCommand(txCtx, principal, repo, host, input)
+			return err
+		})
+		return saved, err
+	}
+	return s.submitVMSSHCommand(runCtx, principal, repo, host, input)
+}
+
+func (s *Service) submitVMSSHCommand(ctx context.Context, actor di.Principal, repo vmDeploymentRepository, host dd.VMHostExecution, input sohaapi.VirtualMachineSSHCommandInput) (dd.VMHostExecution, error) {
+	host, err := repo.UpdateVMHostExecution(ctx, host)
 	if err != nil {
 		return host, err
 	}
-	runCtx, cancel := context.WithTimeout(ctx, 305*time.Second)
-	defer cancel()
-	receipt, runErr := s.vmGateway.RunVMSSHCommand(runCtx, principal, host.VMID, input)
+	receipt, runErr := s.vmGateway.RunVMSSHCommand(ctx, actor, host.VMID, input)
 	saveCtx, done := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer done()
-	host, err = saveVMSSHSubmission(saveCtx, repo, host, receipt, runErr, probe)
-	if err != nil || !vmHostActive(host) || host.SSHCommandID == "" {
+	receipt, err = s.confirmVMSSHSubmission(saveCtx, actor, host.SSHCommandID, receipt, runErr)
+	if err != nil {
 		return host, err
 	}
-	// A relay callback can finish before the command ID is attached to the host row.
-	if current, err := s.vmGateway.GetVMSSHCommand(saveCtx, principal, host.SSHCommandID); err == nil && current.Terminal {
-		return saveVMSSHSubmission(saveCtx, repo, host, current, nil, probe)
-	}
-	return host, nil
+	return s.reconcileVMSSHSubmission(saveCtx, actor, repo, host, receipt)
 }
 
-func saveVMSSHSubmission(ctx context.Context, repo vmDeploymentRepository, host dd.VMHostExecution, receipt sohaapi.VirtualMachineSSHCommand, runErr error, probe bool) (dd.VMHostExecution, error) {
-	host.SSHCommandID, host.ExecutionTaskID = receipt.ID, receipt.ID
-	switch {
-	case runErr != nil:
-		markVMUnknown(&host, "VM SSH command outcome could not be confirmed")
-	case !receipt.Terminal && receipt.ID == "":
-		markVMUnknown(&host, "VM SSH command returned no execution receipt")
-	default:
-		applyVMSSHReceipt(&host, receipt, probe)
+func vmSSHCommandID(actorID, vmID, key string) string {
+	// This identity matches virtualization's commandRequest so callbacks can find the reservation before submission returns.
+	return uuid.NewSHA1(uuid.NameSpaceOID, []byte("vm-ssh/"+actorID+"/"+vmID+"/"+key)).String()
+}
+
+func (s *Service) confirmVMSSHSubmission(ctx context.Context, actor di.Principal, id string, receipt sohaapi.VirtualMachineSSHCommand, runErr error) (sohaapi.VirtualMachineSSHCommand, error) {
+	if receipt.ID != "" && receipt.ID != id {
+		_, err := s.vmGateway.CancelVMSSHCommand(ctx, actor, receipt.ID)
+		return receipt, errors.Join(fmt.Errorf("%w: unexpected VM SSH command identity", apperrors.ErrConflict), err)
 	}
-	return repo.UpdateVMHostExecution(ctx, host)
+	if runErr == nil && receipt.ID == id {
+		return receipt, nil
+	}
+	receipt, err := s.vmGateway.GetVMSSHCommand(ctx, actor, id)
+	if errors.Is(err, apperrors.ErrNotFound) {
+		return sohaapi.VirtualMachineSSHCommand{ID: id, Terminal: true, Outcome: "unknown"}, nil
+	}
+	if err != nil {
+		return receipt, errors.Join(err, runErr)
+	}
+	return receipt, nil
+}
+
+func (s *Service) reconcileVMSSHSubmission(ctx context.Context, actor di.Principal, repo vmDeploymentRepository, host dd.VMHostExecution, receipt sohaapi.VirtualMachineSSHCommand) (dd.VMHostExecution, error) {
+	for range 5 {
+		if !vmHostActive(host) {
+			return host, nil
+		}
+		if !receipt.Terminal && host.ExecutionStatus == dd.VMExecCancelRequested {
+			var err error
+			receipt, err = s.vmGateway.CancelVMSSHCommand(ctx, actor, host.SSHCommandID)
+			if err != nil || !receipt.Terminal {
+				return host, err
+			}
+		}
+		next := host
+		applyVMSSHReceipt(&next, receipt, metadataString(host.Metadata, "sshOperation") == "probe")
+		saved, err := repo.UpdateVMHostExecution(ctx, next)
+		if !errors.Is(err, apperrors.ErrConflict) {
+			return saved, err
+		}
+		host, err = repo.GetVMHostExecutionByTaskID(ctx, receipt.ID)
+		if err != nil {
+			return host, err
+		}
+	}
+	return host, fmt.Errorf("%w: VM SSH submission changed concurrently", apperrors.ErrConflict)
+}
+
+func (s *Service) cancelVMSSHHost(ctx context.Context, actor di.Principal, repo vmDeploymentRepository, host dd.VMHostExecution) error {
+	if s.vmGateway == nil || host.SSHCommandID == "" {
+		return nil
+	}
+	receipt, err := s.vmGateway.CancelVMSSHCommand(ctx, actor, host.SSHCommandID)
+	if errors.Is(err, apperrors.ErrNotFound) {
+		// An in-flight submitter can still commit this command ID.
+		return nil
+	}
+	if err != nil || !receipt.Terminal {
+		return err
+	}
+	saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	_, err = s.reconcileVMSSHSubmission(saveCtx, actor, repo, host, receipt)
+	return err
 }
 
 func (s *Service) vmSSHInput(ctx context.Context, principal di.Principal, dep dd.VMDeployment, host dd.VMHostExecution, snapshot vmDeploymentSnapshot, probe bool) (sohaapi.VirtualMachineSSHCommandInput, error) {
@@ -139,7 +201,7 @@ func (s *Service) vmSSHInput(ctx context.Context, principal di.Principal, dep dd
 	}
 	input := sohaapi.VirtualMachineSSHCommandInput{BindingRevision: host.SSHBindingRevision, TimeoutSeconds: 300, IdempotencyKey: "vm-deploy:" + host.ID}
 	if probe {
-		input.IdempotencyKey = "vm-probe:" + uuid.NewString()
+		input.IdempotencyKey = "vm-probe:" + host.ID + ":" + strconv.FormatInt(host.UpdatedAt.UnixNano(), 10)
 		input.Command = buildVMSSHProbeScript(dep.DeployDir, snapshot.HealthCheck)
 	} else {
 		location, err := s.vmSSHArtifactURL(ctx, principal, snapshot.File)
@@ -297,7 +359,7 @@ verified=passed
 func writeVMSSHUnpack(script *strings.Builder, snapshot vmDeploymentSnapshot) {
 	name := strings.ToLower(snapshot.File.Path)
 	switch {
-	case snapshot.UnpackCommand != "":
+	case strings.TrimSpace(snapshot.UnpackCommand) != "":
 		fmt.Fprintf(script, "    /bin/sh -c %s >/dev/null 2>&1\n", vmSSHQuote(snapshot.UnpackCommand))
 	case strings.HasSuffix(name, ".tar.gz"), strings.HasSuffix(name, ".tgz"), strings.HasSuffix(name, ".zip"):
 		kind := "tar"
@@ -362,11 +424,14 @@ func vmSSHHealthCheck(check *sohaapi.VMHealthCheckSpec) string {
 	case "tcp":
 		command = fmt.Sprintf("timeout %d nc -z -w %d 127.0.0.1 %d >/dev/null 2>&1", timeout, timeout, check.Port)
 	case "http":
+		if dd.ValidateVMHealthHTTPURL(check.URL) != nil {
+			return "  false\n"
+		}
 		expected := check.ExpectedStatus
 		if expected == 0 {
 			expected = 200
 		}
-		command = fmt.Sprintf("[ \"$(curl --silent --proto '=http,https' --max-time %d --output /dev/null --write-out '%%{http_code}' -- %s)\" = %s ]", timeout, vmSSHQuote(check.URL), vmSSHQuote(strconv.Itoa(expected)))
+		command = fmt.Sprintf("[ \"$(curl --disable --noproxy '*' --globoff --connect-to 'localhost::127.0.0.1:' --silent --proto '=http,https' --max-time %d --output /dev/null --write-out '%%{http_code}' -- %s)\" = %s ]", timeout, vmSSHQuote(strings.TrimSpace(check.URL)), vmSSHQuote(strconv.Itoa(expected)))
 	default:
 		command = "false"
 	}

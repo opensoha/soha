@@ -26,6 +26,8 @@ const (
 	DecisionPending = "pending"
 
 	SignatureVerificationUnavailable = "signature_verification_unavailable: cryptographic bundle signature verification is not enabled"
+	SignatureStatusUnavailable       = "unavailable"
+	SignatureStatusNotRequired       = "not_required"
 )
 
 // EvidenceReader is the small read surface needed by the governance gate.
@@ -152,6 +154,7 @@ type Decision struct {
 	Allowed         bool      `json:"allowed"`
 	PlanID          string    `json:"planId,omitempty"`
 	ReleaseBundleID string    `json:"releaseBundleId,omitempty"`
+	SignatureStatus string    `json:"signatureStatus"`
 	Reasons         []string  `json:"reasons,omitempty"`
 	Evidence        Evidence  `json:"evidence"`
 	EvaluatedAt     time.Time `json:"evaluatedAt"`
@@ -189,11 +192,12 @@ func (s *Service) EvaluateReadOnly(ctx context.Context, req Request) (Decision, 
 	}
 	now := time.Now().UTC()
 	decision := Decision{
-		Status:      DecisionAllowed,
-		Allowed:     true,
-		PlanID:      strings.TrimSpace(req.PlanID),
-		EvaluatedAt: now,
-		Evidence:    Evidence{AIStatus: strings.TrimSpace(req.AIStatus)},
+		Status:          DecisionAllowed,
+		Allowed:         true,
+		PlanID:          strings.TrimSpace(req.PlanID),
+		SignatureStatus: SignatureStatusNotRequired,
+		EvaluatedAt:     now,
+		Evidence:        Evidence{AIStatus: strings.TrimSpace(req.AIStatus)},
 	}
 
 	if req.RequiresApproval && !strings.EqualFold(strings.TrimSpace(req.ApprovalStatus), "approved") {
@@ -202,6 +206,7 @@ func (s *Service) EvaluateReadOnly(ctx context.Context, req Request) (Decision, 
 	decision.ReleaseBundleID = strings.TrimSpace(req.ReleaseBundleID)
 	if req.RequireSignedBundle {
 		if s.signingKeys == nil {
+			decision.SignatureStatus = SignatureStatusUnavailable
 			decision.block(SignatureVerificationUnavailable)
 			if decision.ReleaseBundleID == "" {
 				decision.requireTestPlans(req.RequiredTestPlanIDs, nil)
@@ -209,6 +214,7 @@ func (s *Service) EvaluateReadOnly(ctx context.Context, req Request) (Decision, 
 			return decision, nil
 		}
 		if decision.ReleaseBundleID == "" {
+			decision.SignatureStatus = domaindelivery.SignatureStatusUnsigned
 			decision.block("releaseBundleId is required for a signed release")
 			decision.requireTestPlans(req.RequiredTestPlanIDs, nil)
 			return decision, nil
@@ -246,10 +252,11 @@ func (s *Service) evaluateCandidate(ctx context.Context, decision *Decision, req
 	}
 
 	if req.RequireSignedBundle {
-		reason, err := s.evaluateBundleSignature(ctx, bundle)
+		status, reason, err := s.evaluateBundleSignature(ctx, bundle)
 		if err != nil {
 			return err
 		}
+		decision.SignatureStatus = status
 		if reason != "" {
 			decision.block(reason)
 		}
@@ -271,21 +278,21 @@ func (s *Service) evaluateCandidate(ctx context.Context, decision *Decision, req
 	return nil
 }
 
-func (s *Service) evaluateBundleSignature(ctx context.Context, bundle domaindelivery.ReleaseBundle) (string, error) {
+func (s *Service) evaluateBundleSignature(ctx context.Context, bundle domaindelivery.ReleaseBundle) (status, reason string, err error) {
 	if strings.TrimSpace(bundle.SignatureKeyID) == "" || strings.TrimSpace(bundle.SignaturePayload) == "" {
-		return "bundle_signature_missing: release bundle is not cryptographically signed", nil
+		return domaindelivery.SignatureStatusUnsigned, "bundle_signature_missing: release bundle is not cryptographically signed", nil
 	}
 	key, err := s.signingKeys.GetSigningKeyByKeyID(ctx, bundle.SignatureKeyID)
 	if err != nil && !errors.Is(err, apperrors.ErrNotFound) {
-		return "", fmt.Errorf("get bundle signing key: %w", err)
+		return "", "", fmt.Errorf("get bundle signing key: %w", err)
 	}
 	if err != nil || !key.Enabled || (key.ApplicationID != "" && key.ApplicationID != bundle.ApplicationID) {
-		return "bundle_signature_untrusted_key: signing key is missing, disabled, or out of application scope", nil
+		return domaindelivery.SignatureStatusInvalid, "bundle_signature_untrusted_key: signing key is missing, disabled, or out of application scope", nil
 	}
 	if err := domaindelivery.VerifyEd25519BundleSignature(key.PublicKeyPEM, bundle.ApplicationID, bundle.EffectiveManifestDigest(), bundle.SignaturePayload); err != nil {
-		return "bundle_signature_invalid: cryptographic signature verification failed", nil
+		return domaindelivery.SignatureStatusInvalid, "bundle_signature_invalid: cryptographic signature verification failed", nil
 	}
-	return "", nil
+	return domaindelivery.SignatureStatusVerified, "", nil
 }
 
 func (s *Service) sourceBundleID(ctx context.Context, req Request, bundle domaindelivery.ReleaseBundle) (string, error) {

@@ -111,7 +111,7 @@ func composeProjectionPermissions() *appaccess.PermissionResolver {
 	}})
 }
 
-func TestDockerDeliveryConfigDigestsAreSealedAndQueued(t *testing.T) {
+func TestDockerDeliveryRejectsSealedConfigFilesAtDispatch(t *testing.T) {
 	repo := newMemoryDockerRepo()
 	now := time.Now().UTC()
 	repo.hosts["host"] = domaindocker.Host{ID: "host", Status: "online", AgentID: "agent", DockerVersion: "28", ComposeVersion: "2", LastHeartbeatAt: &now}
@@ -138,15 +138,6 @@ func TestDockerDeliveryConfigDigestsAreSealedAndQueued(t *testing.T) {
 		DeliveryPlanID: "plan", TargetID: "target", HostID: "host", ProjectID: "project",
 		ProjectDigest: prepared.ProjectDigest, RenderedDigest: prepared.RenderedDigest, ConfigFileDigests: digests,
 	}
-	run := domainworkflow.Run{ID: "run", Scope: domainworkflow.ScopeDeliveryBatch}
-	ctx := domainworkflow.WithNodeExecution(t.Context(), run, domainworkflow.NodeRun{NodeID: "plan-node", TargetID: "target", Stage: "plan"})
-	first, err := s.QueueDeliveryProject(ctx, principal, snapshot, prepared.Ciphertext, "validate")
-	require.NoError(t, err)
-	require.Equal(t, digests, first.Payload["configFileDigests"])
-	retry, err := s.QueueDeliveryProject(ctx, principal, snapshot, prepared.Ciphertext, "validate")
-	require.NoError(t, err)
-	require.Equal(t, first.ID, retry.ID)
-
 	originalClaim, err := deliveryProjectClaim(principal, snapshot, "validate")
 	require.NoError(t, err)
 	snapshot.ConfigFileDigests = changed
@@ -154,6 +145,28 @@ func TestDockerDeliveryConfigDigestsAreSealedAndQueued(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, originalClaim.id, changedClaim.id)
 	require.NotEqual(t, originalClaim.inputHash, changedClaim.inputHash)
-	_, err = s.QueueDeliveryProject(ctx, principal, snapshot, prepared.Ciphertext, "validate")
-	require.ErrorIs(t, err, apperrors.ErrConflict)
+	for _, tc := range []struct {
+		action string
+		stage  string
+	}{
+		{"validate", "plan"},
+		{"delivery_deploy", "deploy"},
+	} {
+		t.Run(tc.action, func(t *testing.T) {
+			run := domainworkflow.Run{ID: "run", Scope: domainworkflow.ScopeDeliveryBatch}
+			ctx := domainworkflow.WithNodeExecution(t.Context(), run, domainworkflow.NodeRun{NodeID: "node", TargetID: "target", Stage: tc.stage})
+			_, err := s.QueueDeliveryProject(ctx, principal, snapshot, frozen.Ciphertext, tc.action)
+			require.ErrorIs(t, err, apperrors.ErrUnsupportedOperation)
+			noDigests := snapshot
+			noDigests.ConfigFileDigests = nil
+			_, err = s.QueueDeliveryProject(ctx, principal, noDigests, prepared.Ciphertext, tc.action)
+			require.ErrorIs(t, err, apperrors.ErrUnsupportedOperation)
+			_, err = s.hydrateDeliveryOperation(domaindocker.Operation{
+				HostID: snapshot.HostID, ProjectID: snapshot.ProjectID,
+				Payload: map[string]any{"action": tc.action, "deliveryCiphertext": prepared.Ciphertext},
+			})
+			require.ErrorIs(t, err, apperrors.ErrUnsupportedOperation)
+			require.Empty(t, repo.operations)
+		})
+	}
 }

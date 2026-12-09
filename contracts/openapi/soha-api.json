@@ -9802,6 +9802,8 @@
             "type": "array"
           },
           "allowPrivateNetwork": {
+            "deprecated": true,
+            "description": "Reserved field; private, loopback, and link-local destinations remain blocked by server egress policy.",
             "type": "boolean"
           },
           "appHostingAppId": {
@@ -9836,8 +9838,8 @@
             "type": "array"
           },
           "probeExpectedStatus": {
-            "maximum": 599,
-            "minimum": 100,
+            "maximum": 299,
+            "minimum": 200,
             "type": "integer"
           },
           "probeUrl": {
@@ -138651,6 +138653,16 @@
               "minLength": 1,
               "type": "string"
             }
+          },
+          {
+            "description": "Short-lived upload ticket token (alternatively provided via Authorization Bearer token).",
+            "in": "header",
+            "name": "X-Soha-Upload-Token",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -138674,6 +138686,15 @@
               }
             },
             "description": "Uploaded artifact verified with authoritative server-side sha256."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [],
@@ -138694,6 +138715,16 @@
               "minLength": 1,
               "type": "string"
             }
+          },
+          {
+            "description": "Short-lived upload ticket token (alternatively provided via Authorization Bearer token).",
+            "in": "header",
+            "name": "X-Soha-Upload-Token",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -138706,6 +138737,15 @@
               }
             },
             "description": "Assembled all uploaded parts in streaming mode, computed authoritative sha256, and committed the execution artifact."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [],
@@ -138736,6 +138776,16 @@
               "minimum": 1,
               "type": "integer"
             }
+          },
+          {
+            "description": "Short-lived upload ticket token (alternatively provided via Authorization Bearer token).",
+            "in": "header",
+            "name": "X-Soha-Upload-Token",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -138759,6 +138809,15 @@
               }
             },
             "description": "Stored one bounded upload part and recorded its server-side sha256."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [],
@@ -139391,6 +139450,36 @@
               "minLength": 1,
               "type": "string"
             }
+          },
+          {
+            "description": "One-time publication acknowledgment token (alternatively provided via Authorization Bearer token).",
+            "in": "header",
+            "name": "X-Soha-Channel-Ack-Token",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Unix timestamp in seconds within +/-15 minutes bound into the HMAC-SHA256 signature (alternatively supplied as t=<unix>,sha256=<hex> in X-Soha-Signature-256).",
+            "in": "header",
+            "name": "X-Soha-Timestamp",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "HMAC-SHA256 signature over \"<timestamp>\\ndelivery.channel.ack\\n<publicationID>\\n<rawBody>\" using the publication webhook secret.",
+            "in": "header",
+            "name": "X-Soha-Signature-256",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -139421,6 +139510,9 @@
             "$ref": "#/components/responses/Error"
           },
           "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
             "$ref": "#/components/responses/Error"
           }
         },
@@ -140220,6 +140312,16 @@
         "parameters": [
           {
             "$ref": "#/components/parameters/TaskID"
+          },
+          {
+            "description": "Per-attempt task callback token (alternatively provided via Authorization Bearer token).",
+            "in": "header",
+            "name": "X-Soha-Callback-Token",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -140242,6 +140344,15 @@
               }
             },
             "description": "Issued short-lived artifact upload ticket shared by test reports and build artifacts."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
           }
         },
         "security": [],
@@ -142625,6 +142736,7 @@
         ],
         "x-soha-permissions": {
           "keys": [
+            "settings.system-integrations.view",
             "delivery.application-environments.view",
             "delivery.registries.view"
           ],
@@ -142651,6 +142763,9 @@
           "204": {
             "description": "Deleted trusted runner identity."
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "404": {
             "$ref": "#/components/responses/Error"
           }
@@ -142660,7 +142775,7 @@
         ],
         "x-soha-permissions": {
           "keys": [
-            "delivery.application-environments.delete"
+            "settings.system-integrations.delete"
           ],
           "mode": "all"
         }
@@ -142702,6 +142817,9 @@
           },
           "400": {
             "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
           }
         },
         "tags": [
@@ -142709,7 +142827,7 @@
         ],
         "x-soha-permissions": {
           "keys": [
-            "delivery.application-environments.update"
+            "settings.system-integrations.update"
           ],
           "mode": "all"
         }
@@ -142999,6 +143117,7 @@
         ],
         "x-soha-permissions": {
           "keys": [
+            "settings.system-integrations.view",
             "delivery.application-environments.view",
             "delivery.registries.view",
             "delivery.release-bundles.view"
@@ -143007,6 +143126,7 @@
         }
       },
       "post": {
+        "description": "Registers an Ed25519 verification public key. Global keys (empty applicationId) require settings.system-integrations.create; application-scoped keys require delivery.application-environments.create with application write scope.",
         "operationId": "createDeliverySigningKey",
         "requestBody": {
           "content": {
@@ -143032,6 +143152,9 @@
           "400": {
             "$ref": "#/components/responses/Error"
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "409": {
             "$ref": "#/components/responses/Error"
           }
@@ -143041,14 +143164,16 @@
         ],
         "x-soha-permissions": {
           "keys": [
+            "settings.system-integrations.create",
             "delivery.application-environments.create"
           ],
-          "mode": "all"
+          "mode": "any"
         }
       }
     },
     "/delivery/signing-keys/{keyID}": {
       "delete": {
+        "description": "Deletes an Ed25519 verification public key. Global keys require settings.system-integrations.delete; application-scoped keys require delivery.application-environments.delete with application write scope.",
         "operationId": "deleteDeliverySigningKey",
         "parameters": [
           {
@@ -143065,6 +143190,9 @@
           "204": {
             "description": "Deleted trusted signing public key."
           },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
           "404": {
             "$ref": "#/components/responses/Error"
           }
@@ -143074,9 +143202,10 @@
         ],
         "x-soha-permissions": {
           "keys": [
+            "settings.system-integrations.delete",
             "delivery.application-environments.delete"
           ],
-          "mode": "all"
+          "mode": "any"
         }
       }
     },

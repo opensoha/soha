@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"reflect"
 
-	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	appexecution "github.com/opensoha/soha/internal/application/execution"
 	domainapp "github.com/opensoha/soha/internal/domain/application"
 	domaincatalog "github.com/opensoha/soha/internal/domain/catalog"
@@ -16,6 +15,10 @@ import (
 )
 
 func (s *Service) manifestArtifacts(ctx context.Context, principal domainidentity.Principal, applicationID, serviceID, bundleID string) (domainmanifest.DeliveryArtifacts, error) {
+	return s.serviceBundleManifestArtifacts(ctx, principal, applicationID, serviceID, bundleID, false)
+}
+
+func (s *Service) serviceBundleManifestArtifacts(ctx context.Context, principal domainidentity.Principal, applicationID, serviceID, bundleID string, allowFileArtifact bool) (domainmanifest.DeliveryArtifacts, error) {
 	if bundleID == "" {
 		return domainmanifest.DeliveryArtifacts{}, nil
 	}
@@ -39,7 +42,7 @@ func (s *Service) manifestArtifacts(ctx context.Context, principal domainidentit
 	}
 	for _, service := range services {
 		if service.ID == serviceID && service.ApplicationID == applicationID {
-			return serviceBundleArtifacts(bundle, build, service)
+			return serviceBundleArtifactsWithOptions(bundle, build, service, allowFileArtifact)
 		}
 	}
 	return domainmanifest.DeliveryArtifacts{}, fmt.Errorf("%w: select a service associated with this build", apperrors.ErrInvalidArgument)
@@ -88,20 +91,20 @@ func matchesOriginalBuildBundle(source, promoted domaindelivery.ReleaseBundle) b
 }
 
 func serviceBundleArtifacts(bundle domaindelivery.ReleaseBundle, task domaindelivery.ExecutionTask, service domainapp.Service) (domainmanifest.DeliveryArtifacts, error) {
+	return serviceBundleArtifactsWithOptions(bundle, task, service, false)
+}
+
+func serviceBundleArtifactsWithOptions(bundle domaindelivery.ReleaseBundle, task domaindelivery.ExecutionTask, service domainapp.Service, allowFileArtifact bool) (domainmanifest.DeliveryArtifacts, error) {
 	result := domainmanifest.DeliveryArtifacts{ReleaseBundleID: bundle.ID, ServiceID: service.ID, ContainerImages: map[string]string{}}
 	if service.BuildSourceID == "" || task.Payload["buildSourceId"] != service.BuildSourceID {
 		return result, fmt.Errorf("%w: bundle build source is not bound to the selected service", apperrors.ErrInvalidArgument)
 	}
 	result.ArtifactKind, result.ManifestDigest = bundle.EffectiveArtifactKind(), bundle.EffectiveManifestDigest()
 	if result.ArtifactKind != domaindelivery.ArtifactKindOCIImage {
-		if err := validateBundlePackageManifest(bundle, task); err != nil {
-			return result, err
+		if allowFileArtifact && result.ArtifactKind == domaindelivery.ArtifactKindFileArtifact {
+			return result, validateBundlePackageManifest(bundle, task)
 		}
-		result.PackageFiles = make([]sohaapi.DeliveryBundlePackageFile, 0, len(bundle.PackageFiles))
-		for _, file := range bundle.PackageFiles {
-			result.PackageFiles = append(result.PackageFiles, file.ToAPIPackageFile())
-		}
-		return result, nil
+		return result, fmt.Errorf("%w: this deployment requires an OCI image bundle", apperrors.ErrInvalidArgument)
 	}
 	image, err := domaindelivery.ImmutableImageReference(bundle.ArtifactRef, bundle.ArtifactDigest)
 	if err != nil {

@@ -796,6 +796,42 @@ func (s *Service) ListArtifacts(ctx context.Context, principal domainidentity.Pr
 			return nil, err
 		}
 	}
+	return s.listVisibleArtifacts(ctx, principal, filter, scopeApplicationID != "" || scopeEnvironmentID != "")
+}
+
+func (s *Service) listVisibleArtifacts(ctx context.Context, principal domainidentity.Principal, filter domaindelivery.ArtifactFilter, preScoped bool) ([]domaindelivery.ExecutionArtifact, error) {
+	const maxArtifactFilterBatches = 10
+	targetLimit := filter.Limit
+	if preScoped || targetLimit <= 0 {
+		return s.filterVisibleArtifacts(ctx, principal, filter)
+	}
+	batch := filter
+	batch.Limit = max(targetLimit, 50)
+	filtered := make([]domaindelivery.ExecutionArtifact, 0, targetLimit)
+	for step := 0; step < maxArtifactFilterBatches && len(filtered) < targetLimit; step++ {
+		raw, err := s.repository.ListArtifacts(ctx, batch)
+		if err != nil {
+			return nil, err
+		}
+		for _, item := range raw {
+			if err := s.authorizeRuntimeScope(ctx, principal, item.ApplicationID, item.ApplicationEnvironmentID); err == nil {
+				filtered = append(filtered, item)
+				if len(filtered) >= targetLimit {
+					return filtered, nil
+				}
+			} else if !isHiddenRuntimeScopeError(err) {
+				return nil, err
+			}
+		}
+		if len(raw) < batch.Limit {
+			break
+		}
+		batch.Offset += len(raw)
+	}
+	return filtered, nil
+}
+
+func (s *Service) filterVisibleArtifacts(ctx context.Context, principal domainidentity.Principal, filter domaindelivery.ArtifactFilter) ([]domaindelivery.ExecutionArtifact, error) {
 	items, err := s.repository.ListArtifacts(ctx, filter)
 	if err != nil {
 		return nil, err
@@ -2932,7 +2968,8 @@ func (s *Service) CancelExecutionTask(ctx context.Context, principal domainident
 	if err := s.authorizeExecutionTaskScope(ctx, principal, task, permission); err != nil {
 		return domaindelivery.ExecutionTask{}, err
 	}
-	if task.TaskKind == "vm_ssh_command" {
+	switch task.TaskKind {
+	case "vm_ssh_command", domaindelivery.VMTaskKindDeploy, domaindelivery.VMTaskKindProbe:
 		return domaindelivery.ExecutionTask{}, apperrors.ErrUnsupportedOperation
 	}
 	result, err := s.execution.CancelExecutionTask(ctx, strings.TrimSpace(taskID), input)
@@ -2957,7 +2994,8 @@ func (s *Service) RetryExecutionTask(ctx context.Context, principal domainidenti
 	if err := s.authorizeExecutionTaskScope(ctx, principal, task, permission); err != nil {
 		return domaindelivery.ExecutionTask{}, err
 	}
-	if task.TaskKind == "vm_ssh_command" {
+	switch task.TaskKind {
+	case "vm_ssh_command", domaindelivery.VMTaskKindDeploy, domaindelivery.VMTaskKindProbe:
 		return domaindelivery.ExecutionTask{}, apperrors.ErrUnsupportedOperation
 	}
 	result, err := s.execution.RetryExecutionTask(ctx, strings.TrimSpace(taskID), input)
