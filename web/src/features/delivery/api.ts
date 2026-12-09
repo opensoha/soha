@@ -34,6 +34,21 @@ import type {
   DeliveryDocumentApplyInput,
   DeliveryDocumentImport,
   DeliveryDocumentExport,
+  DeliveryArtifactListParams,
+  DeliveryArtifactTraceResponse,
+  DeliveryChannelPublication,
+  DeliveryChannelPublicationListParams,
+  DeliveryChannelPublishRequest,
+  DeliveryChannelWithdrawRequest,
+  DeliveryComposeRuntime,
+  DeliveryVMCancelRequest,
+  DeliveryVMDeployRequest,
+  DeliveryVMDeployment,
+  DeliveryVMDeploymentListParams,
+  DeliveryVMReprobeRequest,
+  DeliveryVMRetryFailedRequest,
+  DeliveryVMRollbackRequest,
+  DeliveryVMRuntime,
   DeliveryBatch,
   WorkflowCatalogParams,
   DeliveryExecutionHistoryParams,
@@ -86,6 +101,12 @@ import type {
   DeliveryRecordInput,
   DeliveryRuntimeDetail,
   DeliveryRuntimeKind,
+  DeliveryReleaseBundlePromoteRequest,
+  DeliveryReleaseBundleSignatureRequest,
+  DeliveryRunnerIdentity,
+  DeliveryRunnerIdentityInput,
+  DeliverySigningKey,
+  DeliverySigningKeyInput,
   DeliveryTargetCandidatePage,
   DeliveryTargetCandidateParams,
   DeliveryWorkloadMetricsRef,
@@ -158,6 +179,14 @@ function withQuery(path: string, params: object = {}) {
   })
   const query = search.toString()
   return query ? `${path}?${query}` : path
+}
+
+function deliveryArtifactDownloadApiPath(artifactId: string) {
+  return `/delivery/artifacts/${encodeURIComponent(artifactId)}/download`
+}
+
+function deliveryArtifactDownloadPath(artifactId: string) {
+  return `/api/v1${deliveryArtifactDownloadApiPath(artifactId)}`
 }
 
 export function deliveryRuntimeDetailPath(kind: DeliveryRuntimeKind, id: string) {
@@ -606,6 +635,25 @@ export const deliveryApi = {
           payload,
         ),
       ),
+    updateTargetOwnership: (
+      bindingId: string,
+      targetId: string,
+      payload: {
+        ownershipMode: 'observe_only' | 'managed'
+        executorKind?: string
+        configRef?: string
+        rootCRGeneration?: number
+        expectedUpdatedAt?: string
+        expectedUid?: string
+        expectedSpecDigest?: string
+      },
+    ) =>
+      unwrap(
+        api.put<ApiResponse<ApplicationEnvironment>>(
+          `/application-environments/${segment(bindingId)}/targets/${segment(targetId)}/ownership`,
+          payload,
+        ),
+      ),
     saveWorkflow: (applicationId: string, id: string, payload: ApplicationWorkflowInput) =>
       unwrap(
         api.put<ApiResponse<ApplicationEnvironment>>(
@@ -812,6 +860,145 @@ export const deliveryApi = {
           `/delivery/release-bundles/${segment(id)}/artifacts`,
         ),
       ),
+    promote: (id: string, input: DeliveryReleaseBundlePromoteRequest) =>
+      unwrap(
+        api.post<ApiResponse<ReleaseBundle>>(
+          `/delivery/release-bundles/${segment(id)}/promote`,
+          input,
+        ),
+      ),
+    attachSignature: (id: string, input: DeliveryReleaseBundleSignatureRequest) =>
+      unwrap(
+        api.post<ApiResponse<ReleaseBundle>>(
+          `/delivery/release-bundles/${segment(id)}/signature`,
+          input,
+        ),
+      ),
+  },
+  artifacts: {
+    list: (params: DeliveryArtifactListParams = {}, signal?: AbortSignal) =>
+      unwrap(
+        api.get<ApiResponse<ExecutionArtifact[]>>(
+          withQuery('/delivery/artifacts', params),
+          signal ? { signal } : undefined,
+        ),
+      ),
+    trace: (sha256: string, applicationId?: string, signal?: AbortSignal) =>
+      unwrap(
+        api.get<ApiResponse<DeliveryArtifactTraceResponse>>(
+          withQuery('/delivery/artifact-traces', {
+            sha256: sha256.trim(),
+            applicationId: applicationId?.trim(),
+          }),
+          signal ? { signal } : undefined,
+        ),
+      ),
+    downloadUrl: deliveryArtifactDownloadPath,
+    download: (artifactId: string) => api.getBlob(deliveryArtifactDownloadApiPath(artifactId)),
+  },
+  signingKeys: {
+    list: (applicationId?: string) =>
+      unwrap(
+        api.get<ApiResponse<DeliverySigningKey[]>>(
+          withQuery('/delivery/signing-keys', { applicationId: applicationId?.trim() }),
+        ),
+      ),
+    create: (input: DeliverySigningKeyInput) =>
+      unwrap(api.post<ApiResponse<DeliverySigningKey>>('/delivery/signing-keys', input)),
+    delete: (keyId: string) => discard(api.delete(`/delivery/signing-keys/${segment(keyId)}`)),
+  },
+  runnerIdentities: {
+    list: () =>
+      unwrap(api.get<ApiResponse<DeliveryRunnerIdentity[]>>('/delivery/runner-identities')),
+    upsert: (agentId: string, input: DeliveryRunnerIdentityInput) =>
+      unwrap(
+        api.put<ApiResponse<DeliveryRunnerIdentity>>(
+          `/delivery/runner-identities/${segment(agentId)}`,
+          input,
+        ),
+      ),
+    delete: (agentId: string) =>
+      discard(api.delete(`/delivery/runner-identities/${segment(agentId)}`)),
+  },
+  channelPublications: {
+    list: (params: DeliveryChannelPublicationListParams = {}, signal?: AbortSignal) =>
+      unwrap(
+        api.get<ApiResponse<DeliveryChannelPublication[]>>(
+          withQuery('/delivery/channel-publications', params),
+          signal ? { signal } : undefined,
+        ),
+      ),
+    get: (id: string, signal?: AbortSignal) =>
+      unwrap(
+        api.get<ApiResponse<DeliveryChannelPublication>>(
+          `/delivery/channel-publications/${segment(id)}`,
+          signal ? { signal } : undefined,
+        ),
+      ),
+    publish: (input: DeliveryChannelPublishRequest) =>
+      unwrap(
+        api.post<ApiResponse<DeliveryChannelPublication>>('/delivery/channel-publications', input),
+      ),
+    reprobe: (id: string) =>
+      unwrap(
+        api.post<ApiResponse<DeliveryChannelPublication>>(
+          `/delivery/channel-publications/${segment(id)}/reprobe`,
+          {},
+        ),
+      ),
+    withdraw: (id: string, input: DeliveryChannelWithdrawRequest = {}) =>
+      unwrap(
+        api.post<ApiResponse<DeliveryChannelPublication>>(
+          `/delivery/channel-publications/${segment(id)}/withdraw`,
+          input,
+        ),
+      ),
+  },
+  vmDeployments: {
+    list: (params: DeliveryVMDeploymentListParams = {}, signal?: AbortSignal) =>
+      unwrap(
+        api.get<ApiResponse<DeliveryVMDeployment[]>>(
+          withQuery('/delivery/vm-deployments', params),
+          signal ? { signal } : undefined,
+        ),
+      ),
+    get: (id: string, signal?: AbortSignal) =>
+      unwrap(
+        api.get<ApiResponse<DeliveryVMDeployment>>(
+          `/delivery/vm-deployments/${segment(id)}`,
+          signal ? { signal } : undefined,
+        ),
+      ),
+    create: (input: DeliveryVMDeployRequest) =>
+      unwrap(api.post<ApiResponse<DeliveryVMDeployment>>('/delivery/vm-deployments', input)),
+    reprobe: (id: string, input: DeliveryVMReprobeRequest = {}) =>
+      unwrap(
+        api.post<ApiResponse<DeliveryVMDeployment>>(
+          `/delivery/vm-deployments/${segment(id)}/reprobe`,
+          input,
+        ),
+      ),
+    retryFailed: (id: string, input: DeliveryVMRetryFailedRequest = {}) =>
+      unwrap(
+        api.post<ApiResponse<DeliveryVMDeployment>>(
+          `/delivery/vm-deployments/${segment(id)}/retry-failed`,
+          input,
+        ),
+      ),
+    rollback: (id: string, input: DeliveryVMRollbackRequest = {}) =>
+      unwrap(
+        api.post<ApiResponse<DeliveryVMDeployment>>(
+          `/delivery/vm-deployments/${segment(id)}/rollback`,
+          input,
+        ),
+      ),
+    cancel: (id: string, input: DeliveryVMCancelRequest = {}) =>
+      unwrap(
+        api.post<ApiResponse<DeliveryVMDeployment>>(
+          `/delivery/vm-deployments/${segment(id)}/cancel`,
+          input,
+        ),
+      ),
   },
   executionTasks: {
     rollout: (id: string) =>
@@ -882,6 +1069,30 @@ export const deliveryApi = {
             `/applications/${segment(applicationId)}/application-environments/${segment(bindingId)}/services/${segment(serviceId)}/pods`,
             { signal },
           ),
+        ),
+      ),
+    composeRuntime: (
+      applicationId: string,
+      bindingId: string,
+      serviceId: string,
+      signal?: AbortSignal,
+    ) =>
+      unwrap(
+        api.get<ApiResponse<DeliveryComposeRuntime>>(
+          `/applications/${segment(applicationId)}/application-environments/${segment(bindingId)}/services/${segment(serviceId)}/compose-runtime`,
+          signal ? { signal } : undefined,
+        ),
+      ),
+    vmRuntime: (
+      applicationId: string,
+      bindingId: string,
+      serviceId: string,
+      signal?: AbortSignal,
+    ) =>
+      unwrap(
+        api.get<ApiResponse<DeliveryVMRuntime>>(
+          `/applications/${segment(applicationId)}/application-environments/${segment(bindingId)}/services/${segment(serviceId)}/vm-runtime`,
+          signal ? { signal } : undefined,
         ),
       ),
     runtime: (ref: DeliveryWorkloadRef) =>

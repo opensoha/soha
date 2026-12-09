@@ -9,9 +9,11 @@ import (
 	contractruntime "github.com/opensoha/soha/contracts/resource/runtime"
 	apprelease "github.com/opensoha/soha/internal/application/release"
 	domaincluster "github.com/opensoha/soha/internal/domain/cluster"
+	domainrelease "github.com/opensoha/soha/internal/domain/release"
 	k8sinfra "github.com/opensoha/soha/internal/infrastructure/kubernetes"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 	appsv1 "k8s.io/api/apps/v1"
+	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -46,11 +48,17 @@ func (r *DirectRuntime) UpdateDeploymentImage(ctx context.Context, clusterID, na
 	if err := contractruntime.ValidateDirectManifestOwner(deployment); err != nil {
 		return "", "", fmt.Errorf("%w: %v", apperrors.ErrConflict, err)
 	}
+	if expectedUID := domainrelease.ExpectedResourceUID(ctx); expectedUID != "" && string(deployment.UID) != expectedUID {
+		return "", "", fmt.Errorf("%w: deployment UID changed (%s != %s)", apperrors.ErrConflict, deployment.UID, expectedUID)
+	}
 	resolvedContainer, previousImage, err := mutateDeploymentImage(deployment, containerName, image)
 	if err != nil {
 		return "", "", err
 	}
 	if _, err := bundle.Typed.AppsV1().Deployments(namespace).Update(queryCtx, deployment, metav1.UpdateOptions{}); err != nil {
+		if k8serrors.IsConflict(err) {
+			return "", "", fmt.Errorf("%w: %w", apperrors.ErrConflict, err)
+		}
 		return "", "", err
 	}
 	return resolvedContainer, previousImage, nil

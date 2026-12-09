@@ -6,8 +6,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
+	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	appaccess "github.com/opensoha/soha/internal/application/access"
 	domainapp "github.com/opensoha/soha/internal/domain/application"
 	domainbuild "github.com/opensoha/soha/internal/domain/build"
@@ -93,6 +95,7 @@ func (s *Service) FreezeDeliveryTarget(ctx context.Context, principal domainiden
 	}
 	snapshot := domainworkflow.DeliveryTargetSnapshot{Target: target, ApplicationName: app.Name, ServiceName: service.Name, ServiceVersion: service.Version, BuildSourceID: service.BuildSourceID, DeploymentTemplate: service.DeploymentTemplate}
 	var binding domaincatalog.ApplicationEnvironment
+	var environment domaincatalog.Environment
 	if target.ApplicationEnvironmentID != "" {
 		binding, err = s.catalog.GetApplicationEnvironment(ctx, principal, target.ApplicationEnvironmentID)
 		if err != nil {
@@ -103,6 +106,13 @@ func (s *Service) FreezeDeliveryTarget(ctx context.Context, principal domainiden
 		}
 		snapshot.HealthTimeoutSeconds = binding.ReleasePolicy.RolloutTimeoutSeconds
 		snapshot.EnvironmentName = firstNonEmpty(binding.Alias, binding.EnvironmentKey, binding.ID)
+		environment, err = s.loadDeliveryEnvironment(ctx, principal, binding)
+		if err != nil {
+			return snapshot, err
+		}
+	}
+	if err := freezeDeliveryGates(&snapshot, environment, binding); err != nil {
+		return snapshot, err
 	}
 	if target.Action == "build" || target.Action == "build_deploy" {
 		builder, ok := s.builds.(frozenBuildRuntime)
@@ -128,8 +138,23 @@ func (s *Service) FreezeDeliveryTarget(ctx context.Context, principal domainiden
 		}
 	}
 	snapshot.FrozenScope = deliveryTargetScope(app, snapshot.Target, snapshot.FrozenReleaseTarget)
-	snapshot.ConfigurationDigest, err = s.deliveryConfigurationDigest(ctx, principal, service, binding, snapshot.FrozenManifest, snapshot.FrozenReleaseTarget)
+	snapshot.ConfigurationDigest, err = configurationDigest(service, environment, binding, snapshot.FrozenManifest, snapshot.FrozenReleaseTarget)
 	return snapshot, err
+}
+
+func freezeDeliveryGates(snapshot *domainworkflow.DeliveryTargetSnapshot, environment domaincatalog.Environment, binding domaincatalog.ApplicationEnvironment) error {
+	if snapshot.Target.Action == "build" {
+		return nil
+	}
+	stages := snapshot.Target.Stages
+	floor := domaincatalog.EffectiveFloorPolicy(environment, binding)
+	preflight := slices.Contains(stages, "plan") || slices.Contains(stages, "preflight")
+	if floor.RequirePreflight && len(stages) > 0 && !preflight {
+		return apperrors.NewBusiness(apperrors.ErrInvalidArgument, "floor_policy_violation", "This environment requires a plan or preflight stage.", "此环境要求工作流保留计划或预检阶段。")
+	}
+	snapshot.RequiresApproval = floor.RequireApproval || slices.Contains(stages, "manual_approval")
+	snapshot.RequiresPreflight = floor.RequirePreflight || preflight
+	return nil
 }
 
 func (s *Service) deliveryTargetService(ctx context.Context, principal domainidentity.Principal, target domainworkflow.DeliveryTargetInput) (domainapp.App, domainapp.Service, error) {
@@ -201,22 +226,23 @@ func (s *Service) freezeDeliveryDeployment(ctx context.Context, principal domain
 }
 
 func (s *Service) deliveryConfigurationDigest(ctx context.Context, principal domainidentity.Principal, service domainapp.Service, binding domaincatalog.ApplicationEnvironment, intent *domainmanifest.DeliveryConfiguration, target *domaincatalog.ReleaseTarget) (string, error) {
-	environmentApproval := false
-	if binding.EnvironmentID != "" {
-		environments, err := s.catalog.ListEnvironments(ctx, principal)
-		if err != nil {
-			return "", err
-		}
-		found := false
-		for _, environment := range environments {
-			if environment.ID == binding.EnvironmentID {
-				environmentApproval, found = environment.RequiresApproval, environment.Enabled
-				break
-			}
-		}
-		if !found {
-			return "", fmt.Errorf("%w: target environment is unavailable", apperrors.ErrInvalidArgument)
-		}
+	environment, err := s.loadDeliveryEnvironment(ctx, principal, binding)
+	if err != nil {
+		return "", err
+	}
+	return configurationDigest(service, environment, binding, intent, target)
+}
+
+func (s *Service) loadDeliveryEnvironment(ctx context.Context, principal domainidentity.Principal, binding domaincatalog.ApplicationEnvironment) (domaincatalog.Environment, error) {
+	if binding.EnvironmentID == "" {
+		return domaincatalog.Environment{}, nil
+	}
+	return s.catalog.GetEnvironment(ctx, principal, binding.EnvironmentID)
+}
+
+func configurationDigest(service domainapp.Service, environment domaincatalog.Environment, binding domaincatalog.ApplicationEnvironment, intent *domainmanifest.DeliveryConfiguration, target *domaincatalog.ReleaseTarget) (string, error) {
+	if binding.EnvironmentID != "" && !environment.Enabled {
+		return "", fmt.Errorf("%w: target environment is unavailable", apperrors.ErrInvalidArgument)
 	}
 	// Unrelated targets and cosmetic environment edits do not change this target.
 	data, err := json.Marshal(struct {
@@ -227,7 +253,9 @@ func (s *Service) deliveryConfigurationDigest(ctx context.Context, principal dom
 		EnvironmentID       string
 		Intent              *domainmanifest.DeliveryConfiguration
 		Target              *domaincatalog.ReleaseTarget
-	}{service, binding.BuildPolicy, binding.ReleasePolicy, environmentApproval, binding.ID, intent, target})
+		EnvironmentFloor    *sohaapi.DeliveryFloorPolicy `json:",omitempty"`
+		Production          bool                         `json:",omitempty"`
+	}{service, binding.BuildPolicy, binding.ReleasePolicy, environment.RequiresApproval, binding.ID, intent, target, environment.FloorPolicy, environment.IsProduction && !environment.RequiresApproval})
 	if err != nil {
 		return "", err
 	}

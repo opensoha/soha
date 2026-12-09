@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"sort"
 	"strings"
@@ -13,7 +14,41 @@ import (
 	cfgpkg "github.com/opensoha/soha/agent/internal/agent/config"
 	k8sagent "github.com/opensoha/soha/agent/internal/agent/kubernetes"
 	contractresource "github.com/opensoha/soha/contracts/resource"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 )
+
+func TestBatchJobRoutesRequireCreatePermission(t *testing.T) {
+	for _, tc := range []struct {
+		action string
+		want   int
+	}{
+		{actionPlatformResourcesApply, http.StatusForbidden},
+		{actionPlatformResourcesCreate, http.StatusBadRequest},
+	} {
+		t.Run(tc.action, func(t *testing.T) {
+			router := gin.New()
+			policy := newActionPolicy(cfgpkg.SecurityConfig{AllowedActions: []string{tc.action}}, nil, nil)
+			registerBasicResourceMutationRoutes(router.Group("/platform"), &k8sagent.Client{}, policy)
+			for _, path := range []string{"/platform/workloads/cronjobs/backup/trigger", "/platform/workloads/jobs/backup/rerun"} {
+				recorder := httptest.NewRecorder()
+				router.ServeHTTP(recorder, httptest.NewRequest(http.MethodPost, path, nil))
+				if recorder.Code != tc.want {
+					t.Fatalf("%s status = %d, want %d: %s", path, recorder.Code, tc.want, recorder.Body)
+				}
+			}
+		})
+	}
+}
+
+func TestWriteErrorReportsAlreadyExistingJobAsConflict(t *testing.T) {
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	writeError(ctx, apierrors.NewAlreadyExists(schema.GroupResource{Group: "batch", Resource: "jobs"}, "duplicate"))
+	if recorder.Code != http.StatusConflict || !strings.Contains(recorder.Body.String(), `"conflict"`) {
+		t.Fatalf("duplicate Job status = %d, body = %s", recorder.Code, recorder.Body)
+	}
+}
 
 func TestNewRegistersRouteFamilies(t *testing.T) {
 	gin.SetMode(gin.TestMode)
@@ -87,8 +122,8 @@ func TestNewRegistersRouteFamilies(t *testing.T) {
 		signatures = append(signatures, signature)
 	}
 	sort.Strings(signatures)
-	const expectedRouteCount = 209
-	const expectedRouteDigest = "1a49a2271d07f344a3233fc4650f459a58f193e900f0476d8a3086c8b5f2bf50"
+	const expectedRouteCount = 211
+	const expectedRouteDigest = "8e402e8ad2a7b5e2781d81632bba27b5cc8f5213092c26d7410bbfeb3096204e"
 	routeDigest := fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(signatures, "\n"))))
 	if len(signatures) != expectedRouteCount || routeDigest != expectedRouteDigest {
 		t.Fatalf("route surface has %d routes and digest %s, want %d and %s", len(signatures), routeDigest, expectedRouteCount, expectedRouteDigest)
@@ -99,6 +134,8 @@ func TestNewRegistersRouteFamilies(t *testing.T) {
 		uidBoundLogs,
 		uidBoundLogStream,
 		uidBoundTerminal,
+		http.MethodPost + " /api/v1/platform/ownership-v2/workloads/cronjobs/:name/trigger",
+		http.MethodPost + " /api/v1/platform/ownership-v2/workloads/jobs/:name/rerun",
 		http.MethodGet + " /api/v1/platform/infrastructure/resource-monitoring",
 		http.MethodPost + " /api/v1/platform/network/topology/snapshot",
 		http.MethodGet + " /api/v1/diagnostics/actions",

@@ -269,6 +269,38 @@ func TestDeliveryExecutorSerialTenTargetsAndRecoveryKeepOneTask(t *testing.T) {
 	}
 }
 
+func TestDeliveryExecutorCompletesAtLastConfiguredStage(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		stages       []string
+		deployStatus string
+		healthStatus string
+		want         string
+	}{
+		{"deploy completes dynamic batch", []string{"build", "deploy"}, "completed", "", "completed"},
+		{"deploy fails dynamic batch", []string{"build", "deploy"}, "failed", "", "failed"},
+		{"health still gates legacy batch", nil, "completed", "failed", "failed"},
+		{"health still gates dynamic batch", []string{"build", "deploy", "health"}, "completed", "failed", "failed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			service, repo, runtime := newDeliveryExecutorCheck(t, domainworkflow.DeliveryWorkflowDefinition{
+				Name: "terminal stage", Stages: tc.stages, Targets: deliveryCheckTargets(1),
+			})
+			runtime.states["service1:deploy"] = tc.deployStatus
+			runtime.states["service1:health"] = tc.healthStatus
+			for range 8 {
+				if deliveryRunTerminal(repo.run.Status) {
+					break
+				}
+				tickDeliveryCheck(t, service, repo)
+			}
+			if repo.run.Status != tc.want {
+				t.Fatalf("persisted status = %s, want %s; nodes: %+v", repo.run.Status, tc.want, repo.run.NodeRuns)
+			}
+		})
+	}
+}
+
 func TestDeliveryExecutorFailureBarrierAndHonestStop(t *testing.T) {
 	service, repo, runtime := newDeliveryExecutorCheck(t, domainworkflow.DeliveryWorkflowDefinition{Name: "build-all", Mode: domainworkflow.DeliveryModeBuildAll, MaxConcurrency: 2, Targets: deliveryCheckTargets(3)})
 	runtime.states["service1:build"], runtime.states["service2:build"] = "failed", "waiting_execution"

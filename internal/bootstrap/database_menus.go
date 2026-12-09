@@ -138,20 +138,22 @@ var builtinMenuSeeds = []menuSeed{
 	{ID: "docker-workbench-templates", ParentID: "docker-workbench", Path: "/compute/runtimes/templates", LabelZH: "部署模板", LabelEN: "Deployment Templates", IconKey: "code", Section: "runtime", SortOrder: 24, Enabled: true},
 	{ID: "compute-workbench-tasks-operations", ParentID: "compute-workbench", Path: "/compute/tasks/operations", LabelZH: "任务中心", LabelEN: "Task Center", IconKey: "history", SortOrder: 82, Enabled: true},
 	{ID: "builds", Path: "/applications", LabelZH: "应用中心", LabelEN: "Application Center", IconKey: "blocks", Section: "delivery", SortOrder: 10, Enabled: true},
-	{ID: "delivery-overview", Path: "/delivery/overview", LabelZH: "总览", LabelEN: "Overview", IconKey: "gauge", Section: "delivery", SortOrder: 15, Enabled: true},
+	{ID: "delivery-overview", Path: "/delivery/overview", LabelZH: "总览", LabelEN: "Overview", IconKey: "gauge", Section: "", SortOrder: 0, Enabled: true},
 	{ID: "delivery-onboarding", Path: "/delivery/onboarding", LabelZH: "应用接入", LabelEN: "Application Onboarding", IconKey: "code", Section: "delivery", SortOrder: 20, Enabled: false},
 	{ID: "delivery-manifest-library", Path: "/delivery/manifests", LabelZH: "应用清单库", LabelEN: "Manifest Library", IconKey: "code", Section: "delivery", SortOrder: 25, Enabled: false},
-	{ID: "release-board", Path: "/release-board", LabelZH: "工作流中心", LabelEN: "Workflow Center", IconKey: "activity", Section: "delivery", SortOrder: 30, Enabled: true},
-	{ID: "delivery-testing", Path: "/delivery/testing", LabelZH: "测试验证", LabelEN: "Testing & Verification", IconKey: "shield", Section: "delivery", SortOrder: 40, Enabled: true},
-	{ID: "delivery-analysis", Path: "/delivery/analysis", LabelZH: "问题分析", LabelEN: "Issue Analysis", IconKey: "inspect", Section: "delivery", SortOrder: 50, Enabled: true},
-	{ID: "execution-history", Path: "/execution-history", LabelZH: "执行记录", LabelEN: "Execution History", IconKey: "history", Section: "delivery-records", SortOrder: 5, Enabled: true},
-	{ID: "release-bundles", Path: "/delivery/release-bundles", LabelZH: "版本包", LabelEN: "Release Bundles", IconKey: "clipboard-list", Section: "delivery-records", SortOrder: 10, Enabled: true},
-	{ID: "releases", Path: "/releases", LabelZH: "发布记录", LabelEN: "Release Records", IconKey: "file-clock", Section: "delivery-records", SortOrder: 40, Enabled: true},
-	{ID: "delivery-blueprints", Path: "/delivery/blueprints", LabelZH: "应用接入模板", LabelEN: "Onboarding Templates", IconKey: "puzzle", Section: "delivery-platform", SortOrder: 10, Enabled: true},
-	{ID: "build-templates", Path: "/build-templates", LabelZH: "构建模板", LabelEN: "Build Templates", IconKey: "code", Section: "delivery-platform", SortOrder: 20, Enabled: true},
-	{ID: "deployment-templates", Path: "/deployment-templates", LabelZH: "部署模板", LabelEN: "Deployment Templates", IconKey: "code", Section: "delivery-platform", SortOrder: 25, Enabled: true},
-	{ID: "workflow-templates", Path: "/workflow-templates", LabelZH: "发布流程模板", LabelEN: "Workflow Templates", IconKey: "sync", Section: "delivery-platform", SortOrder: 30, Enabled: true},
-	{ID: "delivery-environment-directory", Path: "/delivery/environments", LabelZH: "环境目录", LabelEN: "Environment Directory", IconKey: "cluster", Section: "delivery-platform", SortOrder: 40, Enabled: true},
+	{ID: "release-board", Path: "/release-board", LabelZH: "工作流中心", LabelEN: "Workflow Center", IconKey: "activity", Section: "delivery", SortOrder: 20, Enabled: true},
+	{ID: "delivery-testing", Path: "/delivery/testing", LabelZH: "测试中心", LabelEN: "Testing Center", IconKey: "shield", Section: "delivery", SortOrder: 30, Enabled: true},
+	{ID: "delivery-analysis", Path: "/delivery/analysis", LabelZH: "问题分析", LabelEN: "Issue Analysis", IconKey: "inspect", Section: "delivery", SortOrder: 50, Enabled: false},
+	{ID: "execution-history", Path: "/execution-history", LabelZH: "交付记录", LabelEN: "Delivery Records", IconKey: "history", Section: "delivery-records", SortOrder: 10, Enabled: true},
+	{ID: "release-bundles", Path: "/delivery/release-bundles", LabelZH: "制品中心", LabelEN: "Artifact Center", IconKey: "clipboard-list", Section: "delivery-records", SortOrder: 20, Enabled: true},
+	{ID: "releases", Path: "/releases", LabelZH: "发布记录", LabelEN: "Release Records", IconKey: "file-clock", Section: "delivery-records", SortOrder: 40, Enabled: false},
+	{ID: "delivery-templates", Path: "/delivery/templates", LabelZH: "模板中心", LabelEN: "Template Center", IconKey: "boxes", Section: "delivery-platform", SortOrder: 10, Enabled: true},
+	{ID: "delivery-infrastructure", Path: "/delivery/infrastructure", LabelZH: "基础设施", LabelEN: "Infrastructure", IconKey: "wrench", Section: "delivery-platform", SortOrder: 20, Enabled: true},
+	{ID: "delivery-blueprints", Path: "/delivery/blueprints", LabelZH: "应用接入模板", LabelEN: "Onboarding Templates", IconKey: "puzzle", Section: "delivery-platform", SortOrder: 10, Enabled: false},
+	{ID: "build-templates", Path: "/build-templates", LabelZH: "构建模板", LabelEN: "Build Templates", IconKey: "code", Section: "delivery-platform", SortOrder: 20, Enabled: false},
+	{ID: "deployment-templates", Path: "/deployment-templates", LabelZH: "部署模板", LabelEN: "Deployment Templates", IconKey: "code", Section: "delivery-platform", SortOrder: 25, Enabled: false},
+	{ID: "workflow-templates", Path: "/workflow-templates", LabelZH: "发布流程模板", LabelEN: "Workflow Templates", IconKey: "sync", Section: "delivery-platform", SortOrder: 30, Enabled: false},
+	{ID: "delivery-environment-directory", Path: "/delivery/environments", LabelZH: "环境目录", LabelEN: "Environment Directory", IconKey: "cluster", Section: "delivery-platform", SortOrder: 40, Enabled: false},
 	{ID: "identity", Path: "/internal-workbench", LabelZH: "内网工作台", LabelEN: "Internal Workbench", IconKey: "shield", Section: "admin", SortOrder: 220, Enabled: true},
 	{ID: "identity-overview", ParentID: "identity", Path: "/internal-workbench/overview", LabelZH: "总览", LabelEN: "Overview", IconKey: "gauge", SortOrder: 1, Enabled: true},
 	{ID: "identity-software", ParentID: "identity", Path: "/internal-workbench/software", LabelZH: "软件库", LabelEN: "Software Library", IconKey: "blocks", Section: "software", SortOrder: 5, Enabled: true},
@@ -198,7 +200,7 @@ var builtinMenuSeeds = []menuSeed{
 	{ID: "system-online-users", ParentID: "system", Path: "/system/online-users", LabelZH: "在线用户", LabelEN: "Online Users", IconKey: "users", Section: "operations", SortOrder: 40, Enabled: true},
 	{ID: "operations", ParentID: "system", Path: "/system/operations", LabelZH: "操作日志", LabelEN: "Operation Logs", IconKey: "clipboard-list", Section: "operations", SortOrder: 50, Enabled: true},
 	{ID: "audit", ParentID: "system", Path: "/system/audit", LabelZH: "审计日志", LabelEN: "Audit Logs", IconKey: "file-clock", Section: "operations", SortOrder: 60, Enabled: true},
-	{ID: "registries", Path: "/registries", LabelZH: "镜像仓库", LabelEN: "Registry Connections", IconKey: "storage", Section: "delivery-platform", SortOrder: 70, Enabled: true},
+	{ID: "registries", Path: "/registries", LabelZH: "镜像仓库", LabelEN: "Registry Connections", IconKey: "storage", Section: "delivery-platform", SortOrder: 70, Enabled: false},
 	{ID: "settings", Path: "/settings", LabelZH: "设置中心", LabelEN: "Settings Center", IconKey: "cog", Section: "admin", SortOrder: 260, Enabled: true},
 	{ID: "settings-overview", ParentID: "settings", Path: "/settings/overview", LabelZH: "总览", LabelEN: "Overview", IconKey: "gauge", SortOrder: 1, Enabled: true},
 	{ID: "settings-login", ParentID: "settings", Path: "/settings/login", LabelZH: "登录设置", LabelEN: "Login Settings", IconKey: "shield", Section: "users", SortOrder: 60, Enabled: true},
@@ -250,11 +252,32 @@ func seedMenus(ctx context.Context, db *gorm.DB, modules cfgpkg.ModulesConfig) e
 	if err := reconcileConsolidatedAIMenus(ctx, db, items, now); err != nil {
 		return err
 	}
+	if err := reconcileConsolidatedDeliveryMenus(ctx, db, items, now); err != nil {
+		return err
+	}
 	menuIDs := make([]string, 0, len(items))
 	for _, item := range items {
 		menuIDs = append(menuIDs, item.ID)
 	}
 	return db.WithContext(ctx).Exec(`DELETE FROM menu_role_bindings WHERE menu_id IN ?`, menuIDs).Error
+}
+
+func reconcileConsolidatedDeliveryMenus(ctx context.Context, db *gorm.DB, items []menuSeed, now time.Time) error {
+	for _, item := range items {
+		switch item.ID {
+		case "delivery-overview", "builds", "release-board", "delivery-testing", "execution-history", "release-bundles",
+			"delivery-templates", "delivery-infrastructure", "delivery-analysis", "releases", "delivery-blueprints",
+			"build-templates", "deployment-templates", "workflow-templates", "delivery-environment-directory", "registries":
+			if err := db.WithContext(ctx).Exec(`
+				UPDATE menus
+				SET label_zh = ?, label_en = ?, icon_key = ?, section = ?, sort_order = ?, enabled = ?, updated_at = ?
+				WHERE id = ?
+			`, item.LabelZH, item.LabelEN, item.IconKey, item.Section, item.SortOrder, item.Enabled, now, item.ID).Error; err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 var retiredAIWorkbenchMenuIDs = []string{
@@ -382,26 +405,37 @@ func disabledModuleMenuIDs(items []menuSeed, modules cfgpkg.ModulesConfig) []str
 	return menuIDs
 }
 
+var deliveryMenuSeedPrefixes = []string{
+	"/applications",
+	"/delivery/overview",
+	"/delivery/workflows",
+	"/delivery/batches",
+	"/application-environments",
+	"/build-templates",
+	"/deployment-templates",
+	"/delivery/onboarding",
+	"/delivery/manifests",
+	"/delivery/testing",
+	"/delivery/templates",
+	"/delivery/infrastructure",
+	"/delivery/analysis",
+	"/delivery/blueprints",
+	"/delivery/environments",
+	"/delivery/release-bundles",
+	"/workflow-templates",
+	"/release-board",
+	"/execution-history",
+	"/releases",
+	"/registries",
+}
+
 func isDeliveryMenuSeed(item menuSeed) bool {
-	return strings.HasPrefix(item.Path, "/applications") ||
-		strings.HasPrefix(item.Path, "/delivery/overview") ||
-		strings.HasPrefix(item.Path, "/delivery/workflows") ||
-		strings.HasPrefix(item.Path, "/delivery/batches") ||
-		strings.HasPrefix(item.Path, "/application-environments") ||
-		strings.HasPrefix(item.Path, "/build-templates") ||
-		strings.HasPrefix(item.Path, "/deployment-templates") ||
-		strings.HasPrefix(item.Path, "/delivery/onboarding") ||
-		strings.HasPrefix(item.Path, "/delivery/manifests") ||
-		strings.HasPrefix(item.Path, "/delivery/testing") ||
-		strings.HasPrefix(item.Path, "/delivery/analysis") ||
-		strings.HasPrefix(item.Path, "/delivery/blueprints") ||
-		strings.HasPrefix(item.Path, "/delivery/environments") ||
-		strings.HasPrefix(item.Path, "/delivery/release-bundles") ||
-		strings.HasPrefix(item.Path, "/workflow-templates") ||
-		strings.HasPrefix(item.Path, "/release-board") ||
-		strings.HasPrefix(item.Path, "/execution-history") ||
-		strings.HasPrefix(item.Path, "/releases") ||
-		strings.HasPrefix(item.Path, "/registries")
+	for _, prefix := range deliveryMenuSeedPrefixes {
+		if strings.HasPrefix(item.Path, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 func isSecurityMenuSeed(item menuSeed) bool {

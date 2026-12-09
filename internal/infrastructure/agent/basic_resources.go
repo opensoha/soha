@@ -111,3 +111,31 @@ func (c *Client) SetCronJobSuspend(ctx context.Context, namespace, name string, 
 	err := c.request(ctx, http.MethodPost, basicMutationPath+"/workloads/cronjobs/"+url.PathEscape(name)+"/suspend?namespace="+url.QueryEscape(namespace), map[string]bool{"suspend": suspend}, &payload)
 	return payload.Data, err
 }
+func (c *Client) TriggerCronJob(ctx context.Context, namespace, name, expectedUID, jobName string) (domainresource.JobDetailView, error) {
+	var payload struct {
+		Data domainresource.JobDetailView `json:"data"`
+	}
+	body := map[string]string{}
+	if expectedUID != "" {
+		body["expectedUid"] = expectedUID
+	}
+	if jobName != "" {
+		body["jobName"] = jobName
+	}
+	err := c.request(ctx, http.MethodPost, basicMutationPath+"/workloads/cronjobs/"+url.PathEscape(name)+"/trigger?namespace="+url.QueryEscape(namespace), body, &payload)
+	return payload.Data, err
+}
+func (c *Client) RerunJob(ctx context.Context, namespace, name, expectedUID, newJobName string) (domainresource.JobDetailView, error) {
+	var payload struct {
+		Data domainresource.JobDetailView `json:"data"`
+	}
+	body := map[string]string{}
+	if expectedUID != "" {
+		body["expectedUid"] = expectedUID
+	}
+	if newJobName != "" {
+		body["jobName"] = newJobName
+	}
+	err := c.request(ctx, http.MethodPost, basicMutationPath+"/workloads/jobs/"+url.PathEscape(name)+"/rerun?namespace="+url.QueryEscape(namespace), body, &payload)
+	return payload.Data, err
+}

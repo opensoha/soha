@@ -2,8 +2,10 @@ package catalog
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	domaincatalog "github.com/opensoha/soha/internal/domain/catalog"
@@ -15,6 +17,23 @@ import (
 func TestErrNotFoundWrapsAppErrorSentinel(t *testing.T) {
 	if !errors.Is(ErrNotFound, apperrors.ErrNotFound) {
 		t.Fatalf("ErrNotFound should wrap apperrors.ErrNotFound")
+	}
+}
+
+func TestListEnvironmentsReadsFloorPolicy(t *testing.T) {
+	repo, mock := newCatalogRepository(t)
+	now := time.Now().UTC()
+	mock.ExpectQuery(`SELECT .*floor_policy .*FROM delivery_environments`).WillReturnRows(
+		sqlmock.NewRows([]string{"id", "environment_key", "name", "tier", "stage_level", "sort_order", "is_production", "requires_approval", "enabled", "created_at", "updated_at", "floor_policy"}).
+			AddRow("prod", "prod", "Production", nil, 0, 0, true, false, true, now, now, `{"requireSignedBundle":true,"requiredTestPlanIds":["smoke"]}`).
+			AddRow("dev", "dev", "Development", nil, 0, 0, false, false, true, now, now, `{}`),
+	)
+	envs, err := repo.ListEnvironments(t.Context())
+	if err != nil || len(envs) != 2 || envs[0].FloorPolicy == nil || !envs[0].FloorPolicy.RequireSignedBundle || len(envs[0].FloorPolicy.RequiredTestPlanIDs) != 1 || envs[1].FloorPolicy != nil {
+		t.Fatalf("environments = %+v, error = %v", envs, err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -39,6 +58,23 @@ func TestNormalizeApplicationEnvironmentInputPreservesEnvironmentDefaults(t *tes
 	}
 	if item.ResourceSelector.MatchLabels["app"] != "api" {
 		t.Fatalf("resource selector = %#v", item.ResourceSelector)
+	}
+}
+
+func TestBindingReadRejectsMalformedFloor(t *testing.T) {
+	repo, mock := newCatalogRepository(t)
+	now := time.Now().UTC()
+	mock.ExpectQuery(`FROM application_environments ae`).WithArgs("channel").WillReturnRows(
+		sqlmock.NewRows([]string{"id", "application_id", "business_line_id", "app_group", "environment_id", "environment_key", "alias", "cluster_id", "namespace", "registry_id", "strategy_profile_id", "promotion_policy_id", "artifact_policy_id", "workflow_template_id", "workflow_template_version", "build_policy", "release_policy", "resource_selector", "created_at", "updated_at"}).
+			AddRow("channel", "app", nil, nil, "prod", "prod", nil, nil, nil, nil, nil, nil, nil, nil, 0, `{}`, `{"floorPolicy":{"requirePreflight":"true"}}`, `{}`, now, now),
+	)
+	_, err := repo.GetApplicationEnvironment(t.Context(), "channel")
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		t.Fatalf("read error = %v, want release policy decoding error", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
 	}
 }
 

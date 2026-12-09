@@ -81,6 +81,7 @@ type Service struct {
 	repo        ReleaseRepository
 	apps        ApplicationReader
 	bindings    BindingReader
+	floorPolicy FloorPolicyReader
 	resolver    ConnectionResolver
 	execution   ExecutionPlane
 	authorizer  domainaccess.Authorizer
@@ -98,7 +99,8 @@ type releasePruner interface {
 }
 
 func New(repo ReleaseRepository, apps ApplicationReader, bindings BindingReader, resolver ConnectionResolver, execution ExecutionPlane, authorizer domainaccess.Authorizer, permissions *appaccess.PermissionResolver, events EventWriter, audit AuditRecorder, operations OperationRecorder, direct DirectRuntime, agents AgentClientFactory, helm HelmReleaseRuntime) *Service {
-	return &Service{repo: repo, apps: apps, bindings: bindings, resolver: resolver, execution: execution, authorizer: authorizer, permissions: permissions, events: events, audit: audit, operations: operations, direct: direct, agents: agents, helm: helm}
+	floorPolicy, _ := bindings.(FloorPolicyReader)
+	return &Service{repo: repo, apps: apps, bindings: bindings, floorPolicy: floorPolicy, resolver: resolver, execution: execution, authorizer: authorizer, permissions: permissions, events: events, audit: audit, operations: operations, direct: direct, agents: agents, helm: helm}
 }
 
 func (s *Service) List(ctx context.Context, principal domainidentity.Principal, filter domainrelease.Filter) ([]domainrelease.Record, error) {
@@ -248,6 +250,9 @@ func (s *Service) Trigger(ctx context.Context, principal domainidentity.Principa
 	if err := validateReleaseTriggerInput(input); err != nil {
 		return domainrelease.Record{}, err
 	}
+	input.ClusterID = strings.TrimSpace(input.ClusterID)
+	input.Namespace = strings.TrimSpace(input.Namespace)
+	input.DeploymentName = strings.TrimSpace(input.DeploymentName)
 
 	prepared, err := s.prepareReleaseTrigger(ctx, principal, input)
 	if err != nil {
@@ -259,10 +264,16 @@ func (s *Service) Trigger(ctx context.Context, principal domainidentity.Principa
 	targetKind := resolveReleaseTargetKind(target)
 	providerKind := resolveReleaseProviderKind(target)
 	if targetKind == "helm_release" && providerKind == "helm_sdk" {
+		if err := validateFrozenReleaseImage(ctx, input, ""); err != nil {
+			return domainrelease.Record{}, err
+		}
 		return s.applyAndPersistHelmRelease(ctx, principal, app, connection, target, input)
 	}
 
 	resolvedImage, err := resolveImage(app, input)
+	if guardErr := validateFrozenReleaseImage(ctx, input, resolvedImage); guardErr != nil {
+		return domainrelease.Record{}, guardErr
+	}
 	if err != nil {
 		return domainrelease.Record{}, err
 	}
@@ -280,13 +291,19 @@ func (s *Service) Trigger(ctx context.Context, principal domainidentity.Principa
 	if !shouldApplyReleaseDirectly(target) {
 		return s.createQueuedRelease(ctx, principal, prepared, input, plan)
 	}
-	bundleID, taskID := s.startReleaseExecution(ctx, plan)
+	bundleID, taskID, err := s.startReleaseExecution(ctx, plan)
+	if err != nil {
+		return domainrelease.Record{}, err
+	}
 	applied, err := s.applyAndPersistDirectRelease(ctx, app, connection, input, resolvedImage, bundleID, taskID)
 	if err != nil {
 		return domainrelease.Record{}, err
 	}
 	if applied.applyErr != nil {
 		s.recordFailedReleaseExecution(ctx, principal, connection, input, resolvedImage, bundleID, taskID, applied.applyErr)
+		if errors.Is(applied.applyErr, apperrors.ErrConflict) {
+			return domainrelease.Record{}, applied.applyErr
+		}
 		return domainrelease.Record{}, fmt.Errorf("%w: %v", apperrors.ErrClusterUnready, applied.applyErr)
 	}
 	s.completeReleaseExecution(ctx, connection, input, resolvedImage, bundleID, taskID, applied)
@@ -416,7 +433,7 @@ func (s *Service) prepareReleaseTrigger(ctx context.Context, principal domainide
 	if err != nil {
 		return preparedReleaseTrigger{}, normalizeApplicationError(err)
 	}
-	target, err := s.resolveTarget(ctx, input)
+	binding, target, err := s.resolveTarget(ctx, input, app.ID)
 	if err != nil {
 		return preparedReleaseTrigger{}, err
 	}
@@ -431,8 +448,14 @@ func (s *Service) prepareReleaseTrigger(ctx context.Context, principal domainide
 	if err := s.authorize(ctx, principal, connection.Summary.ID, input.Namespace, resourceKind, input.DeploymentName, app.BusinessLineID, app.Group, input.ApplicationID, domainaccess.ActionTrigger); err != nil {
 		return preparedReleaseTrigger{}, err
 	}
+	if err := s.authorizeFloorRelease(ctx, app.ID, binding, target, input); err != nil {
+		return preparedReleaseTrigger{}, err
+	}
 	if resolveReleaseTargetKind(target) == "kustomize_overlay" || target.ExecutorKind == "manifest_ssa" {
 		return preparedReleaseTrigger{}, fmt.Errorf("%w: Kustomize 发布需要关联资源包并通过应用交付计划预检和确认；旧命令目标请先迁移", apperrors.ErrInvalidArgument)
+	}
+	if shouldApplyReleaseDirectly(target) && !isDeploymentTarget(target) {
+		return preparedReleaseTrigger{}, fmt.Errorf("%w: direct image updates require a Deployment target", apperrors.ErrInvalidArgument)
 	}
 	return preparedReleaseTrigger{app: app, target: target, connection: connection}, nil
 }
@@ -452,15 +475,19 @@ func validateReleaseTriggerInput(input domainrelease.TriggerInput) error {
 	}
 }
 
-func (s *Service) startReleaseExecution(ctx context.Context, plan execution.ReleasePlan) (string, string) {
+func (s *Service) startReleaseExecution(ctx context.Context, plan execution.ReleasePlan) (string, string, error) {
 	if s.execution == nil {
-		return plan.ReleaseBundleID, ""
+		return plan.ReleaseBundleID, "", nil
 	}
 	bundle, task, err := s.execution.StartReleaseExecution(ctx, plan)
 	if err != nil {
-		return plan.ReleaseBundleID, ""
+		auth, _ := domainrelease.InternalAuthorizationFrom(ctx)
+		if auth.ImmutableImage != "" {
+			return "", "", err
+		}
+		return plan.ReleaseBundleID, "", nil
 	}
-	return bundle.ID, task.ID
+	return bundle.ID, task.ID, nil
 }
 
 func (s *Service) createQueuedRelease(ctx context.Context, principal domainidentity.Principal, prepared preparedReleaseTrigger, input domainrelease.TriggerInput, plan execution.ReleasePlan) (domainrelease.Record, error) {
@@ -862,35 +889,6 @@ func boolValue(raw any, fallback bool) bool {
 	default:
 		return fallback
 	}
-}
-
-func (s *Service) resolveTarget(ctx context.Context, input domainrelease.TriggerInput) (domaincatalog.ReleaseTarget, error) {
-	if strings.TrimSpace(input.ApplicationEnvironmentID) == "" {
-		return domaincatalog.ReleaseTarget{TargetKind: "k8s_workload", ExecutorKind: "k8s_job_runner", WorkloadKind: "Deployment", WorkloadName: input.DeploymentName}, nil
-	}
-	if s.bindings == nil {
-		return domaincatalog.ReleaseTarget{}, fmt.Errorf("%w: application environment binding reader is not configured", apperrors.ErrInvalidArgument)
-	}
-	binding, err := s.bindings.GetApplicationEnvironment(ctx, strings.TrimSpace(input.ApplicationEnvironmentID))
-	if err != nil {
-		return domaincatalog.ReleaseTarget{}, fmt.Errorf("%w: application environment binding not found", apperrors.ErrInvalidArgument)
-	}
-	for _, target := range binding.Targets {
-		if !target.Enabled {
-			continue
-		}
-		if target.ClusterID == strings.TrimSpace(input.ClusterID) &&
-			target.Namespace == strings.TrimSpace(input.Namespace) &&
-			target.WorkloadName == strings.TrimSpace(input.DeploymentName) {
-			return target, nil
-		}
-	}
-	for _, target := range binding.Targets {
-		if target.Enabled {
-			return target, nil
-		}
-	}
-	return domaincatalog.ReleaseTarget{}, fmt.Errorf("%w: no enabled target is configured for application environment", apperrors.ErrInvalidArgument)
 }
 
 func (s *Service) agentClient(connection domaincluster.Connection) (AgentDeploymentClient, error) {

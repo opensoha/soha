@@ -719,7 +719,7 @@ func TestDefaultMenuSeedsGroupDeliveryWorkbenchByUserTask(t *testing.T) {
 	items := defaultMenuSeeds()
 	expected := map[string]string{
 		"builds":                         "delivery",
-		"delivery-overview":              "delivery",
+		"delivery-overview":              "",
 		"delivery-manifest-library":      "delivery",
 		"delivery-onboarding":            "delivery",
 		"release-board":                  "delivery",
@@ -727,6 +727,8 @@ func TestDefaultMenuSeedsGroupDeliveryWorkbenchByUserTask(t *testing.T) {
 		"delivery-analysis":              "delivery",
 		"release-bundles":                "delivery-records",
 		"releases":                       "delivery-records",
+		"delivery-templates":             "delivery-platform",
+		"delivery-infrastructure":        "delivery-platform",
 		"delivery-blueprints":            "delivery-platform",
 		"build-templates":                "delivery-platform",
 		"workflow-templates":             "delivery-platform",

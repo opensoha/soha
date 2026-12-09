@@ -102,6 +102,7 @@ func (r *Runner) claimExecutionTask(ctx context.Context, client *sohaapi.Client,
 		AgentID:         firstNonEmpty(strings.TrimSpace(r.cfg.AgentID), "local-agent"),
 		ProviderKinds:   providers,
 		RuntimeEndpoint: strings.TrimSpace(r.cfg.RuntimeEndpoint),
+		RunnerLabels:    r.runnerLabels,
 	})
 	if err == nil && strings.HasPrefix(task.ProviderKind, manifestAdmissionProviderPrefix) && !slices.Contains(providers, task.ProviderKind) {
 		err = errManifestAdmission

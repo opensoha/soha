@@ -1,0 +1,18 @@
+{
+  "name": "Fast dev workflow",
+  "mode": "service_serial",
+  "stopOnFailure": true,
+  "stages": [
+    "build",
+    "deploy"
+  ],
+  "targets": [
+    {
+      "id": "api-dev",
+      "applicationId": "app-1",
+      "serviceId": "svc-api",
+      "applicationEnvironmentId": "env-dev",
+      "action": "build_deploy"
+    }
+  ]
+}

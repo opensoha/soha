@@ -28,6 +28,13 @@ const artifactSelectColumns = `
 	FROM execution_artifacts
 `
 
+const releaseBundleColumns = `id, application_id, application_environment_id, version, source_type, status, artifact_ref, artifact_digest, metadata, created_at, updated_at,
+	artifact_kind, manifest_digest, package_files, signature_status, signature_key_id, signature_payload`
+
+const uploadTicketColumns = `id, execution_task_id, execution_attempt, release_bundle_id, artifact_kind, relative_path,
+	content_type, max_bytes, token_hash, status, storage_key, sha256, size_bytes, artifact_id,
+	expires_at, completed_at, created_at, storage_integration_id, upload_mode, expected_part_count, uploaded_parts, file_metadata`
+
 type Repository struct {
 	db *gorm.DB
 }
@@ -457,11 +464,11 @@ func (r *Repository) ListReleaseBundles(ctx context.Context, filter domaindelive
 	}
 	offset := max(filter.Offset, 0)
 	query := `
-		SELECT id, application_id, application_environment_id, version, source_type, status, artifact_ref, artifact_digest, metadata, created_at, updated_at
+		SELECT ` + releaseBundleColumns + `
 		FROM release_bundles
 	`
 	args := []any{}
-	clauses := make([]string, 0, 3)
+	clauses := make([]string, 0, 5)
 	if value := strings.TrimSpace(filter.ApplicationID); value != "" {
 		clauses = append(clauses, "application_id = ?")
 		args = append(args, value)
@@ -474,26 +481,20 @@ func (r *Repository) ListReleaseBundles(ctx context.Context, filter domaindelive
 		clauses = append(clauses, "status = ?")
 		args = append(args, value)
 	}
+	if value := strings.TrimSpace(filter.ArtifactKind); value != "" {
+		clauses = append(clauses, "artifact_kind = ?")
+		args = append(args, value)
+	}
+	if value := strings.TrimSpace(filter.ManifestDigest); value != "" {
+		clauses = append(clauses, "manifest_digest = ?")
+		args = append(args, value)
+	}
 	if len(clauses) > 0 {
 		query += " WHERE " + strings.Join(clauses, " AND ")
 	}
 	query += ` ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`
 	args = append(args, limit, offset)
-	rows, err := dbtx.DB(ctx, r.db).Raw(query, args...).Rows()
-	if err != nil {
-		return nil, fmt.Errorf("query release bundles: %w", err)
-	}
-	defer func() { _ = rows.Close() }()
-
-	items := make([]domaindelivery.ReleaseBundle, 0, limit)
-	for rows.Next() {
-		item, scanErr := scanReleaseBundle(rows)
-		if scanErr != nil {
-			return nil, scanErr
-		}
-		items = append(items, item)
-	}
-	return items, rows.Err()
+	return r.queryReleaseBundles(ctx, query, args...)
 }
 
 // ListLatestReleaseBundlesForApplications returns the newest bundle per
@@ -507,9 +508,9 @@ func (r *Repository) ListLatestReleaseBundlesForApplications(ctx context.Context
 		return []domaindelivery.ReleaseBundle{}, nil
 	}
 	rows, err := dbtx.DB(ctx, r.db).Raw(`
-		SELECT id, application_id, application_environment_id, version, source_type, status, artifact_ref, artifact_digest, metadata, created_at, updated_at
+		SELECT `+releaseBundleColumns+`
 		FROM (
-			SELECT id, application_id, application_environment_id, version, source_type, status, artifact_ref, artifact_digest, metadata, created_at, updated_at,
+			SELECT `+releaseBundleColumns+`,
 			       ROW_NUMBER() OVER (PARTITION BY application_id, COALESCE(NULLIF(BTRIM(application_environment_id), ''), '__app__') ORDER BY created_at DESC, id DESC) AS rn_binding,
 			       ROW_NUMBER() OVER (PARTITION BY application_id ORDER BY created_at DESC, id DESC) AS rn_app
 			FROM release_bundles
@@ -546,7 +547,7 @@ func (r *Repository) GetReleaseBundleForUpdate(ctx context.Context, id string) (
 
 func (r *Repository) getReleaseBundle(ctx context.Context, id string, lock bool) (domaindelivery.ReleaseBundle, error) {
 	query := `
-		SELECT id, application_id, application_environment_id, version, source_type, status, artifact_ref, artifact_digest, metadata, created_at, updated_at
+		SELECT ` + releaseBundleColumns + `
 		FROM release_bundles
 		WHERE id = ?
 		LIMIT 1
@@ -554,7 +555,7 @@ func (r *Repository) getReleaseBundle(ctx context.Context, id string, lock bool)
 	if lock {
 		query += " FOR UPDATE"
 	}
-	return scanReleaseBundleRow(dbtx.DB(ctx, r.db).Raw(query, strings.TrimSpace(id)).Row())
+	return scanReleaseBundle(dbtx.DB(ctx, r.db).Raw(query, strings.TrimSpace(id)).Row())
 }
 
 func (r *Repository) CreateReleaseBundle(ctx context.Context, item domaindelivery.ReleaseBundle) (domaindelivery.ReleaseBundle, error) {
@@ -565,29 +566,32 @@ func (r *Repository) CreateReleaseBundle(ctx context.Context, item domaindeliver
 }
 
 func (r *Repository) createReleaseBundle(ctx context.Context, item domaindelivery.ReleaseBundle) (domaindelivery.ReleaseBundle, error) {
-	payload, err := json.Marshal(item.Metadata)
+	item, payload, files, err := bundlePersistenceFields(item)
 	if err != nil {
-		return domaindelivery.ReleaseBundle{}, fmt.Errorf("marshal release bundle metadata: %w", err)
+		return domaindelivery.ReleaseBundle{}, err
 	}
 	if err := dbtx.DB(ctx, r.db).Exec(`
-		INSERT INTO release_bundles (id, application_id, application_environment_id, version, source_type, status, artifact_ref, artifact_digest, metadata, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`, item.ID, item.ApplicationID, nullableString(item.ApplicationEnvironmentID), item.Version, item.SourceType, item.Status, nullableString(item.ArtifactRef), nullableString(item.ArtifactDigest), string(payload), item.CreatedAt, item.UpdatedAt).Error; err != nil {
+		INSERT INTO release_bundles (`+releaseBundleColumns+`)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?::jsonb, ?, ?, ?)
+	`, item.ID, item.ApplicationID, nullableString(item.ApplicationEnvironmentID), item.Version, item.SourceType, item.Status, nullableString(item.ArtifactRef), nullableString(item.ArtifactDigest), payload, item.CreatedAt, item.UpdatedAt,
+		item.ArtifactKind, item.ManifestDigest, files, item.SignatureStatus, item.SignatureKeyID, item.SignaturePayload).Error; err != nil {
 		return domaindelivery.ReleaseBundle{}, fmt.Errorf("create release bundle: %w", err)
 	}
 	return item, nil
 }
 
 func (r *Repository) UpdateReleaseBundle(ctx context.Context, item domaindelivery.ReleaseBundle) (domaindelivery.ReleaseBundle, error) {
-	payload, err := json.Marshal(item.Metadata)
+	item, payload, files, err := bundlePersistenceFields(item)
 	if err != nil {
-		return domaindelivery.ReleaseBundle{}, fmt.Errorf("marshal release bundle metadata: %w", err)
+		return domaindelivery.ReleaseBundle{}, err
 	}
 	result := dbtx.DB(ctx, r.db).Exec(`
 		UPDATE release_bundles
-		SET status = ?, artifact_ref = ?, artifact_digest = ?, metadata = ?, updated_at = ?
+		SET status = ?, artifact_ref = ?, artifact_digest = ?, metadata = ?::jsonb, updated_at = ?,
+		    artifact_kind = ?, manifest_digest = ?, package_files = ?::jsonb, signature_status = ?, signature_key_id = ?, signature_payload = ?
 		WHERE id = ?
-	`, item.Status, nullableString(item.ArtifactRef), nullableString(item.ArtifactDigest), string(payload), item.UpdatedAt, item.ID)
+	`, item.Status, nullableString(item.ArtifactRef), nullableString(item.ArtifactDigest), payload, item.UpdatedAt,
+		item.ArtifactKind, item.ManifestDigest, files, item.SignatureStatus, item.SignatureKeyID, item.SignaturePayload, item.ID)
 	if result.Error != nil {
 		return domaindelivery.ReleaseBundle{}, fmt.Errorf("update release bundle: %w", result.Error)
 	}
@@ -604,7 +608,7 @@ func (r *Repository) ListExecutionTasks(ctx context.Context, filter domaindelive
 	}
 	query := `
 		SELECT id, release_bundle_id, COALESCE(application_id,''), application_environment_id, task_kind, provider_kind, target_kind, status, queue_key, lock_key,
-		       max_retries, attempt_count, timeout_seconds, callback_token, claimed_by_agent_id, runtime_endpoint, runtime_cluster_id, stop_transport, secret_refs, secret_principal, secret_target, payload, result, started_at, last_heartbeat_at, last_runtime_seen_at, finished_at, created_at, updated_at
+		       max_retries, attempt_count, timeout_seconds, callback_token, claimed_by_agent_id, runtime_endpoint, runtime_cluster_id, stop_transport, secret_refs, secret_principal, secret_target, payload, result, started_at, last_heartbeat_at, last_runtime_seen_at, finished_at, created_at, updated_at, required_runner_labels
 		FROM execution_tasks
 	`
 	args := []any{}
@@ -650,7 +654,7 @@ func (r *Repository) ListExecutionTasks(ctx context.Context, filter domaindelive
 
 	items := make([]domaindelivery.ExecutionTask, 0, limit)
 	for rows.Next() {
-		item, scanErr := scanExecutionTask(rows)
+		item, scanErr := scanExecutionTaskRow(rows)
 		if scanErr != nil {
 			return nil, scanErr
 		}
@@ -669,10 +673,10 @@ func (r *Repository) ListLatestExecutionTasksForApplications(ctx context.Context
 	}
 	rows, err := dbtx.DB(ctx, r.db).Raw(`
 		SELECT id, release_bundle_id, COALESCE(application_id,''), application_environment_id, task_kind, provider_kind, target_kind, status, queue_key, lock_key,
-		       max_retries, attempt_count, timeout_seconds, callback_token, claimed_by_agent_id, runtime_endpoint, runtime_cluster_id, stop_transport, secret_refs, secret_principal, secret_target, payload, result, started_at, last_heartbeat_at, last_runtime_seen_at, finished_at, created_at, updated_at
+		       max_retries, attempt_count, timeout_seconds, callback_token, claimed_by_agent_id, runtime_endpoint, runtime_cluster_id, stop_transport, secret_refs, secret_principal, secret_target, payload, result, started_at, last_heartbeat_at, last_runtime_seen_at, finished_at, created_at, updated_at, required_runner_labels
 		FROM (
 			SELECT id, release_bundle_id, COALESCE(application_id,'') AS application_id, application_environment_id, task_kind, provider_kind, target_kind, status, queue_key, lock_key,
-			       max_retries, attempt_count, timeout_seconds, callback_token, claimed_by_agent_id, runtime_endpoint, runtime_cluster_id, stop_transport, secret_refs, secret_principal, secret_target, payload, result, started_at, last_heartbeat_at, last_runtime_seen_at, finished_at, created_at, updated_at,
+			       max_retries, attempt_count, timeout_seconds, callback_token, claimed_by_agent_id, runtime_endpoint, runtime_cluster_id, stop_transport, secret_refs, secret_principal, secret_target, payload, result, started_at, last_heartbeat_at, last_runtime_seen_at, finished_at, created_at, updated_at, required_runner_labels,
 			       ROW_NUMBER() OVER (PARTITION BY application_id, COALESCE(NULLIF(BTRIM(application_environment_id), ''), '__app__') ORDER BY created_at DESC, id DESC) AS rn_binding,
 			       ROW_NUMBER() OVER (PARTITION BY application_id ORDER BY created_at DESC, id DESC) AS rn_app
 			FROM execution_tasks
@@ -687,7 +691,7 @@ func (r *Repository) ListLatestExecutionTasksForApplications(ctx context.Context
 	defer func() { _ = rows.Close() }()
 	items := make([]domaindelivery.ExecutionTask, 0, len(applicationIDs)*2)
 	for rows.Next() {
-		item, scanErr := scanExecutionTask(rows)
+		item, scanErr := scanExecutionTaskRow(rows)
 		if scanErr != nil {
 			return nil, scanErr
 		}
@@ -720,7 +724,7 @@ func (r *Repository) GetExecutionTask(ctx context.Context, id string) (domaindel
 func (r *Repository) getExecutionTask(ctx context.Context, id string, lock bool) (domaindelivery.ExecutionTask, error) {
 	query := `
 		SELECT id, release_bundle_id, COALESCE(application_id,''), application_environment_id, task_kind, provider_kind, target_kind, status, queue_key, lock_key,
-		       max_retries, attempt_count, timeout_seconds, callback_token, claimed_by_agent_id, runtime_endpoint, runtime_cluster_id, stop_transport, secret_refs, secret_principal, secret_target, payload, result, started_at, last_heartbeat_at, last_runtime_seen_at, finished_at, created_at, updated_at
+		       max_retries, attempt_count, timeout_seconds, callback_token, claimed_by_agent_id, runtime_endpoint, runtime_cluster_id, stop_transport, secret_refs, secret_principal, secret_target, payload, result, started_at, last_heartbeat_at, last_runtime_seen_at, finished_at, created_at, updated_at, required_runner_labels
 		FROM execution_tasks
 		WHERE id = ?
 		LIMIT 1
@@ -738,7 +742,7 @@ func (r *Repository) GetExecutionTaskByCallbackToken(ctx context.Context, token 
 func (r *Repository) getExecutionTaskByCallbackToken(ctx context.Context, token string, lock bool) (domaindelivery.ExecutionTask, error) {
 	query := `
 		SELECT id, release_bundle_id, COALESCE(application_id,''), application_environment_id, task_kind, provider_kind, target_kind, status, queue_key, lock_key,
-		       max_retries, attempt_count, timeout_seconds, callback_token, claimed_by_agent_id, runtime_endpoint, runtime_cluster_id, stop_transport, secret_refs, secret_principal, secret_target, payload, result, started_at, last_heartbeat_at, last_runtime_seen_at, finished_at, created_at, updated_at
+		       max_retries, attempt_count, timeout_seconds, callback_token, claimed_by_agent_id, runtime_endpoint, runtime_cluster_id, stop_transport, secret_refs, secret_principal, secret_target, payload, result, started_at, last_heartbeat_at, last_runtime_seen_at, finished_at, created_at, updated_at, required_runner_labels
 		FROM execution_tasks
 		WHERE callback_token = ?
 		LIMIT 1
@@ -750,6 +754,14 @@ func (r *Repository) getExecutionTaskByCallbackToken(ctx context.Context, token 
 }
 
 func (r *Repository) ClaimExecutionTask(ctx context.Context, providerKinds []string, agentID, runtimeEndpoint string) (domaindelivery.ExecutionTask, error) {
+	return r.ClaimExecutionTaskWithLabels(ctx, providerKinds, agentID, runtimeEndpoint, nil)
+}
+
+func (r *Repository) ClaimExecutionTaskWithLabels(ctx context.Context, providerKinds []string, agentID, runtimeEndpoint string, runnerLabels map[string]string) (domaindelivery.ExecutionTask, error) {
+	return r.ClaimExecutionTaskWithTrust(ctx, providerKinds, agentID, runtimeEndpoint, runnerLabels, false, nil)
+}
+
+func (r *Repository) ClaimExecutionTaskWithTrust(ctx context.Context, providerKinds []string, agentID, runtimeEndpoint string, selfLabels map[string]string, trustedRunner bool, trustedLabels map[string]string) (domaindelivery.ExecutionTask, error) {
 	if len(providerKinds) == 0 {
 		return domaindelivery.ExecutionTask{}, ErrNotFound
 	}
@@ -761,18 +773,38 @@ func (r *Repository) ClaimExecutionTask(ctx context.Context, providerKinds []str
 		return domaindelivery.ExecutionTask{}, err
 	}
 
+	_, labels, err := executionRunnerLabelsJSON(selfLabels)
+	if err != nil {
+		return domaindelivery.ExecutionTask{}, err
+	}
+	_, verifiedLabels, err := executionRunnerLabelsJSON(trustedLabels)
+	if err != nil {
+		return domaindelivery.ExecutionTask{}, err
+	}
 	var task domaindelivery.ExecutionTask
 	err = dbtx.DB(ctx, r.db).Transaction(func(tx *gorm.DB) error {
 		row := tx.Raw(`
 			SELECT id, release_bundle_id, COALESCE(application_id,''), application_environment_id, task_kind, provider_kind, target_kind, status, queue_key, lock_key,
-			       max_retries, attempt_count, timeout_seconds, callback_token, claimed_by_agent_id, runtime_endpoint, runtime_cluster_id, stop_transport, secret_refs, secret_principal, secret_target, payload, result, started_at, last_heartbeat_at, last_runtime_seen_at, finished_at, created_at, updated_at
+			       max_retries, attempt_count, timeout_seconds, callback_token, claimed_by_agent_id, runtime_endpoint, runtime_cluster_id, stop_transport, secret_refs, secret_principal, secret_target, payload, result, started_at, last_heartbeat_at, last_runtime_seen_at, finished_at, created_at, updated_at, required_runner_labels
 			FROM execution_tasks
 			WHERE status = 'queued' AND provider_kind IN ?
 			  AND (provider_kind NOT LIKE 'outpost_runtime.%' OR provider_kind = ?)
  AND (provider_kind NOT LIKE 'proxy_deployment.%' OR provider_kind = ?)
  AND (provider_kind NOT LIKE 'radius_deployment.%' OR provider_kind = ?)
 			  AND provider_kind NOT LIKE 'external_pipeline.%'
-			  AND (provider_kind NOT LIKE 'vm_ssh.%' OR payload->>'executionAgentId' = ?)
+			  AND (
+				(provider_kind NOT LIKE 'vm_ssh.%' AND (provider_kind <> 'vm_agent'
+				 OR COALESCE(NULLIF(payload->>'executionAgentId', ''), payload->>'agentId', '') = ''))
+				OR (CASE WHEN provider_kind = 'vm_agent'
+				 THEN COALESCE(NULLIF(payload->>'executionAgentId', ''), payload->>'agentId')
+				 ELSE payload->>'executionAgentId' END) = ?
+			  )
+			  AND (
+				(COALESCE(payload->>'requireTrustedRunner', 'false') <> 'true'
+				 AND (COALESCE(required_runner_labels, '{}'::jsonb) = '{}'::jsonb OR required_runner_labels <@ ?::jsonb))
+				OR (COALESCE(payload->>'requireTrustedRunner', 'false') = 'true' AND ?::boolean
+				 AND (COALESCE(required_runner_labels, '{}'::jsonb) = '{}'::jsonb OR required_runner_labels <@ ?::jsonb))
+			  )
 			  AND (COALESCE(payload->>'workflowScope', '') <> 'delivery_batch' OR EXISTS (
 				SELECT 1 FROM workflow_runs wr WHERE wr.id = execution_tasks.payload->>'workflowRunId'
 				AND wr.scope = 'delivery_batch' AND wr.stop_reason = ''
@@ -780,7 +812,7 @@ func (r *Repository) ClaimExecutionTask(ctx context.Context, providerKinds []str
 			ORDER BY created_at ASC
 			LIMIT 1
 			FOR UPDATE SKIP LOCKED
-		`, providerKinds, "outpost_runtime."+privateExecutor, "proxy_deployment."+proxyExecutor, "radius_deployment."+domaindelivery.RadiusDeploymentClaimExecutor(ctx), strings.TrimSpace(agentID)).Row()
+		`, providerKinds, "outpost_runtime."+privateExecutor, "proxy_deployment."+proxyExecutor, "radius_deployment."+domaindelivery.RadiusDeploymentClaimExecutor(ctx), strings.TrimSpace(agentID), labels, trustedRunner, verifiedLabels).Row()
 		item, scanErr := scanExecutionTaskRow(row)
 		if scanErr != nil {
 			return fmt.Errorf("claim execution task query: %w", scanErr)
@@ -894,13 +926,37 @@ func (r *Repository) createExecutionTask(ctx context.Context, item domaindeliver
 	if err != nil {
 		return domaindelivery.ExecutionTask{}, fmt.Errorf("marshal execution task result: %w", err)
 	}
+	normalizedLabels, labels, err := executionRunnerLabelsJSON(item.RequiredRunnerLabels)
+	if err != nil {
+		return domaindelivery.ExecutionTask{}, err
+	}
+	item.RequiredRunnerLabels = normalizedLabels
 	if err := dbtx.DB(ctx, r.db).Exec(`
-		INSERT INTO execution_tasks (id, release_bundle_id, application_id, application_environment_id, task_kind, provider_kind, target_kind, status, queue_key, lock_key, max_retries, attempt_count, timeout_seconds, callback_token, claimed_by_agent_id, runtime_endpoint, runtime_cluster_id, stop_transport, secret_refs, secret_principal, secret_target, payload, result, started_at, last_heartbeat_at, last_runtime_seen_at, finished_at, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`, item.ID, nullableString(item.ReleaseBundleID), nullableString(item.ApplicationID), nullableString(item.ApplicationEnvironmentID), item.TaskKind, item.ProviderKind, item.TargetKind, item.Status, nullableString(item.QueueKey), nullableString(item.LockKey), item.MaxRetries, item.AttemptCount, item.TimeoutSeconds, nullableString(item.CallbackToken), nullableString(item.ClaimedByAgentID), nullableString(item.RuntimeEndpoint), nullableString(item.RuntimeClusterID), nullableString(item.StopTransport), string(secretRefs), string(secretPrincipal), string(secretTarget), string(payload), string(result), item.StartedAt, item.LastHeartbeatAt, item.LastRuntimeSeenAt, item.FinishedAt, item.CreatedAt, item.UpdatedAt).Error; err != nil {
+		INSERT INTO execution_tasks (id, release_bundle_id, application_id, application_environment_id, task_kind, provider_kind, target_kind, status, queue_key, lock_key, max_retries, attempt_count, timeout_seconds, callback_token, claimed_by_agent_id, runtime_endpoint, runtime_cluster_id, stop_transport, secret_refs, secret_principal, secret_target, payload, result, started_at, last_heartbeat_at, last_runtime_seen_at, finished_at, created_at, updated_at, required_runner_labels)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)
+	`, item.ID, nullableString(item.ReleaseBundleID), nullableString(item.ApplicationID), nullableString(item.ApplicationEnvironmentID), item.TaskKind, item.ProviderKind, item.TargetKind, item.Status, nullableString(item.QueueKey), nullableString(item.LockKey), item.MaxRetries, item.AttemptCount, item.TimeoutSeconds, nullableString(item.CallbackToken), nullableString(item.ClaimedByAgentID), nullableString(item.RuntimeEndpoint), nullableString(item.RuntimeClusterID), nullableString(item.StopTransport), string(secretRefs), string(secretPrincipal), string(secretTarget), string(payload), string(result), item.StartedAt, item.LastHeartbeatAt, item.LastRuntimeSeenAt, item.FinishedAt, item.CreatedAt, item.UpdatedAt, labels).Error; err != nil {
 		return domaindelivery.ExecutionTask{}, fmt.Errorf("create execution task: %w", err)
 	}
 	return item, nil
+}
+
+func executionRunnerLabelsJSON(labels map[string]string) (map[string]string, string, error) {
+	normalized := make(map[string]string, len(labels))
+	for key, value := range labels {
+		key, value = strings.TrimSpace(key), strings.TrimSpace(value)
+		if key == "" || value == "" {
+			continue
+		}
+		if other, exists := normalized[key]; exists && other != value {
+			return nil, "", fmt.Errorf("%w: conflicting runner label values for %q", apperrors.ErrInvalidArgument, key)
+		}
+		normalized[key] = value
+	}
+	raw, err := json.Marshal(normalized)
+	if err != nil {
+		return nil, "", fmt.Errorf("marshal runner labels: %w", err)
+	}
+	return normalized, string(raw), nil
 }
 
 func (r *Repository) UpdateExecutionTask(ctx context.Context, item domaindelivery.ExecutionTask) (domaindelivery.ExecutionTask, error) {
@@ -1033,6 +1089,51 @@ func (r *Repository) CreateExecutionCallback(ctx context.Context, item domaindel
 	return nil
 }
 
+func (r *Repository) CreateUploadTicket(ctx context.Context, ticket domaindelivery.ArtifactUploadTicket) (domaindelivery.ArtifactUploadTicket, error) {
+	if ticket.UploadMode == "" {
+		ticket.UploadMode = domaindelivery.UploadModeSingle
+	}
+	parts, metadata, err := uploadTicketJSON(ticket)
+	if err != nil {
+		return domaindelivery.ArtifactUploadTicket{}, err
+	}
+	result := dbtx.DB(ctx, r.db).Exec(`
+		INSERT INTO delivery_artifact_upload_tickets (`+uploadTicketColumns+`)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb)
+	`, ticket.ID, ticket.ExecutionTaskID, ticket.ExecutionAttempt, ticket.ReleaseBundleID, ticket.ArtifactKind,
+		ticket.RelativePath, ticket.ContentType, ticket.MaxBytes, ticket.TokenHash, ticket.Status, ticket.StorageKey,
+		ticket.SHA256, ticket.SizeBytes, ticket.ArtifactID, ticket.ExpiresAt, ticket.CompletedAt, ticket.CreatedAt,
+		ticket.StorageIntegrationID, ticket.UploadMode, ticket.ExpectedPartCount, parts, metadata)
+	if result.Error != nil {
+		return domaindelivery.ArtifactUploadTicket{}, fmt.Errorf("insert artifact upload ticket: %w", result.Error)
+	}
+	return ticket, nil
+}
+
+func (r *Repository) GetUploadTicket(ctx context.Context, id string) (domaindelivery.ArtifactUploadTicket, error) {
+	return scanUploadTicket(dbtx.DB(ctx, r.db).Raw(uploadTicketSelect+` WHERE id = ?`, id).Row())
+}
+
+func (r *Repository) CompleteUploadTicket(ctx context.Context, ticket domaindelivery.ArtifactUploadTicket) (domaindelivery.ArtifactUploadTicket, error) {
+	if ticket.CompletedAt == nil {
+		now := time.Now().UTC()
+		ticket.CompletedAt = &now
+	}
+	row := dbtx.DB(ctx, r.db).Raw(`
+		UPDATE delivery_artifact_upload_tickets SET
+			status = 'completed', storage_key = ?, sha256 = ?, size_bytes = ?, artifact_id = ?, completed_at = ?
+		WHERE id = ? AND status = 'issued'
+		RETURNING `+uploadTicketColumns, ticket.StorageKey, ticket.SHA256, ticket.SizeBytes, ticket.ArtifactID, ticket.CompletedAt, ticket.ID).Row()
+	completed, err := scanUploadTicket(row)
+	if errors.Is(err, ErrNotFound) {
+		return domaindelivery.ArtifactUploadTicket{}, fmt.Errorf("%w: artifact upload ticket is no longer issued", apperrors.ErrConflict)
+	}
+	if err != nil {
+		return domaindelivery.ArtifactUploadTicket{}, fmt.Errorf("complete artifact upload ticket: %w", err)
+	}
+	return completed, nil
+}
+
 func (r *Repository) ListExecutionArtifacts(ctx context.Context, taskID string) ([]domaindelivery.ExecutionArtifact, error) {
 	return r.ListArtifacts(ctx, domaindelivery.ArtifactFilter{ExecutionTaskID: strings.TrimSpace(taskID), Limit: 500})
 }
@@ -1048,7 +1149,7 @@ func (r *Repository) ListArtifacts(ctx context.Context, filter domaindelivery.Ar
 	}
 	query := artifactSelectColumns
 	args := []any{}
-	clauses := make([]string, 0, 8)
+	clauses := make([]string, 0, 9)
 	if value := strings.TrimSpace(filter.ApplicationID); value != "" {
 		clauses = append(clauses, "application_id = ?")
 		args = append(args, value)
@@ -1081,11 +1182,19 @@ func (r *Repository) ListArtifacts(ctx context.Context, filter domaindelivery.Ar
 		clauses = append(clauses, "status = ?")
 		args = append(args, value)
 	}
+	if value := strings.TrimSpace(filter.Digest); value != "" {
+		clauses = append(clauses, "digest = ?")
+		args = append(args, value)
+	}
 	if len(clauses) > 0 {
 		query += " WHERE " + strings.Join(clauses, " AND ")
 	}
 	query += " ORDER BY created_at ASC LIMIT ?"
 	args = append(args, limit)
+	if filter.Offset > 0 {
+		query += " OFFSET ?"
+		args = append(args, filter.Offset)
+	}
 	rows, err := dbtx.DB(ctx, r.db).Raw(query, args...).Rows()
 	if err != nil {
 		return nil, fmt.Errorf("query execution artifacts: %w", err)
@@ -1455,48 +1564,7 @@ func (r *Repository) saveDeliveryPlan(ctx context.Context, item domaindelivery.D
 	return nil
 }
 
-func scanReleaseBundle(rows *sql.Rows) (domaindelivery.ReleaseBundle, error) {
-	var item domaindelivery.ReleaseBundle
-	var applicationEnvironmentID sql.NullString
-	var artifactRef sql.NullString
-	var artifactDigest sql.NullString
-	var metadata []byte
-	if err := rows.Scan(&item.ID, &item.ApplicationID, &applicationEnvironmentID, &item.Version, &item.SourceType, &item.Status, &artifactRef, &artifactDigest, &metadata, &item.CreatedAt, &item.UpdatedAt); err != nil {
-		return domaindelivery.ReleaseBundle{}, fmt.Errorf("scan release bundle: %w", err)
-	}
-	item.ApplicationEnvironmentID = applicationEnvironmentID.String
-	item.ArtifactRef = artifactRef.String
-	item.ArtifactDigest = artifactDigest.String
-	_ = json.Unmarshal(metadata, &item.Metadata)
-	if item.Metadata == nil {
-		item.Metadata = map[string]any{}
-	}
-	return item, nil
-}
-
-func scanReleaseBundleRow(row *sql.Row) (domaindelivery.ReleaseBundle, error) {
-	var item domaindelivery.ReleaseBundle
-	var applicationEnvironmentID sql.NullString
-	var artifactRef sql.NullString
-	var artifactDigest sql.NullString
-	var metadata []byte
-	if err := row.Scan(&item.ID, &item.ApplicationID, &applicationEnvironmentID, &item.Version, &item.SourceType, &item.Status, &artifactRef, &artifactDigest, &metadata, &item.CreatedAt, &item.UpdatedAt); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return domaindelivery.ReleaseBundle{}, ErrNotFound
-		}
-		return domaindelivery.ReleaseBundle{}, fmt.Errorf("scan release bundle row: %w", err)
-	}
-	item.ApplicationEnvironmentID = applicationEnvironmentID.String
-	item.ArtifactRef = artifactRef.String
-	item.ArtifactDigest = artifactDigest.String
-	_ = json.Unmarshal(metadata, &item.Metadata)
-	if item.Metadata == nil {
-		item.Metadata = map[string]any{}
-	}
-	return item, nil
-}
-
-func scanExecutionTask(rows *sql.Rows) (domaindelivery.ExecutionTask, error) {
+func scanExecutionTaskRow(row interface{ Scan(...any) error }) (domaindelivery.ExecutionTask, error) {
 	var item domaindelivery.ExecutionTask
 	var releaseBundleID sql.NullString
 	var applicationEnvironmentID sql.NullString
@@ -1508,76 +1576,21 @@ func scanExecutionTask(rows *sql.Rows) (domaindelivery.ExecutionTask, error) {
 	var runtimeClusterID sql.NullString
 	var stopTransport sql.NullString
 	var secretRefs, secretPrincipal, secretTarget, payload []byte
-	var result []byte
+	var result, labels []byte
 	var startedAt sql.NullTime
 	var lastHeartbeatAt sql.NullTime
 	var lastRuntimeSeenAt sql.NullTime
 	var finishedAt sql.NullTime
-	if err := rows.Scan(&item.ID, &releaseBundleID, &item.ApplicationID, &applicationEnvironmentID, &item.TaskKind, &item.ProviderKind, &item.TargetKind, &item.Status, &queueKey, &lockKey, &item.MaxRetries, &item.AttemptCount, &item.TimeoutSeconds, &callbackToken, &claimedByAgentID, &runtimeEndpoint, &runtimeClusterID, &stopTransport, &secretRefs, &secretPrincipal, &secretTarget, &payload, &result, &startedAt, &lastHeartbeatAt, &lastRuntimeSeenAt, &finishedAt, &item.CreatedAt, &item.UpdatedAt); err != nil {
-		return domaindelivery.ExecutionTask{}, fmt.Errorf("scan execution task: %w", err)
-	}
-	item.ReleaseBundleID = releaseBundleID.String
-	item.ApplicationEnvironmentID = applicationEnvironmentID.String
-	item.QueueKey = queueKey.String
-	item.LockKey = lockKey.String
-	item.CallbackToken = callbackToken.String
-	item.ClaimedByAgentID = claimedByAgentID.String
-	item.RuntimeEndpoint = runtimeEndpoint.String
-	item.RuntimeClusterID = runtimeClusterID.String
-	item.StopTransport = stopTransport.String
-	_ = json.Unmarshal(secretRefs, &item.SecretRefs)
-	item.SecretPrincipal = unmarshalExecutionPrincipal(secretPrincipal)
-	_ = json.Unmarshal(secretTarget, &item.SecretTarget)
-	_ = json.Unmarshal(payload, &item.Payload)
-	_ = json.Unmarshal(result, &item.Result)
-	if item.Payload == nil {
-		item.Payload = map[string]any{}
-	}
-	if item.Result == nil {
-		item.Result = map[string]any{}
-	}
-	item.Artifacts = buildExecutionArtifacts(item)
-	if startedAt.Valid {
-		value := startedAt.Time
-		item.StartedAt = &value
-	}
-	if lastHeartbeatAt.Valid {
-		value := lastHeartbeatAt.Time
-		item.LastHeartbeatAt = &value
-	}
-	if lastRuntimeSeenAt.Valid {
-		value := lastRuntimeSeenAt.Time
-		item.LastRuntimeSeenAt = &value
-	}
-	if finishedAt.Valid {
-		value := finishedAt.Time
-		item.FinishedAt = &value
-	}
-	return item, nil
-}
-
-func scanExecutionTaskRow(row *sql.Row) (domaindelivery.ExecutionTask, error) {
-	var item domaindelivery.ExecutionTask
-	var releaseBundleID sql.NullString
-	var applicationEnvironmentID sql.NullString
-	var queueKey sql.NullString
-	var lockKey sql.NullString
-	var callbackToken sql.NullString
-	var claimedByAgentID sql.NullString
-	var runtimeEndpoint sql.NullString
-	var runtimeClusterID sql.NullString
-	var stopTransport sql.NullString
-	var secretRefs, secretPrincipal, secretTarget, payload []byte
-	var result []byte
-	var startedAt sql.NullTime
-	var lastHeartbeatAt sql.NullTime
-	var lastRuntimeSeenAt sql.NullTime
-	var finishedAt sql.NullTime
-	if err := row.Scan(&item.ID, &releaseBundleID, &item.ApplicationID, &applicationEnvironmentID, &item.TaskKind, &item.ProviderKind, &item.TargetKind, &item.Status, &queueKey, &lockKey, &item.MaxRetries, &item.AttemptCount, &item.TimeoutSeconds, &callbackToken, &claimedByAgentID, &runtimeEndpoint, &runtimeClusterID, &stopTransport, &secretRefs, &secretPrincipal, &secretTarget, &payload, &result, &startedAt, &lastHeartbeatAt, &lastRuntimeSeenAt, &finishedAt, &item.CreatedAt, &item.UpdatedAt); err != nil {
+	if err := row.Scan(&item.ID, &releaseBundleID, &item.ApplicationID, &applicationEnvironmentID, &item.TaskKind, &item.ProviderKind, &item.TargetKind, &item.Status, &queueKey, &lockKey, &item.MaxRetries, &item.AttemptCount, &item.TimeoutSeconds, &callbackToken, &claimedByAgentID, &runtimeEndpoint, &runtimeClusterID, &stopTransport, &secretRefs, &secretPrincipal, &secretTarget, &payload, &result, &startedAt, &lastHeartbeatAt, &lastRuntimeSeenAt, &finishedAt, &item.CreatedAt, &item.UpdatedAt, &labels); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return domaindelivery.ExecutionTask{}, ErrNotFound
 		}
 		return domaindelivery.ExecutionTask{}, fmt.Errorf("scan execution task row: %w", err)
+	}
+	if len(labels) != 0 {
+		if err := json.Unmarshal(labels, &item.RequiredRunnerLabels); err != nil {
+			return domaindelivery.ExecutionTask{}, fmt.Errorf("decode required runner labels: %w", err)
+		}
 	}
 	item.ReleaseBundleID = releaseBundleID.String
 	item.ApplicationEnvironmentID = applicationEnvironmentID.String
@@ -2155,6 +2168,9 @@ func mergeMaps(base, overlay map[string]any) map[string]any {
 }
 
 func buildExecutionArtifacts(task domaindelivery.ExecutionTask) []domaindelivery.ExecutionArtifact {
+	if task.TaskKind == "build" && domainapp.IsNonOCIOutputKind(artifactString(task.Payload["outputKind"])) {
+		return nil
+	}
 	items := make([]domaindelivery.ExecutionArtifact, 0)
 
 	appendArtifact := func(item domaindelivery.ExecutionArtifact) {

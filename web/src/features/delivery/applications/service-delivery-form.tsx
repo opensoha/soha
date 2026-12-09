@@ -1,6 +1,7 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { useRef, useState } from 'react'
-import { App, Button, Card, Descriptions, Space } from 'antd'
+import { App, Button, Card, Descriptions, Space, Tag, Typography } from 'antd'
+import { LockOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { ManagementState } from '@/components/management-list'
@@ -13,6 +14,7 @@ import { deliveryMutations } from '../mutations'
 import { deliveryQueries } from '../queries'
 import './service-delivery-form.css'
 import type { ApplicationServiceComponent, DeliveryBatchInput, DeliveryTargetInput } from '../types'
+import { effectiveEnvironmentFloor } from '../environments/floor-policy'
 
 export function ServiceDeliveryForm({
   service,
@@ -27,6 +29,7 @@ export function ServiceDeliveryForm({
   const permissions = usePermissionSnapshot().data?.data
   const canView = hasPermission(permissions, 'delivery.workflows.view')
   const canTrigger = hasPermission(permissions, 'delivery.workflows.trigger')
+  const canViewEnvironments = hasPermission(permissions, 'delivery.application-environments.view')
   const queryClient = useQueryClient()
   const create = useMutation(deliveryMutations.batches.create(queryClient))
   const [preview, setPreview] = useState<DeliveryTargetInput>()
@@ -40,9 +43,24 @@ export function ServiceDeliveryForm({
     ),
   )
   const detail = useQuery(deliveryQueries.applications.detail(service.applicationId))
+  const environmentBindings = useQuery(deliveryQueries.environments.list(canViewEnvironments))
+  const environmentCatalog = useQuery(deliveryQueries.environmentCatalog.list(canViewEnvironments))
   const previewBinding = detail.data?.bindings?.find(
     (binding) => binding.applicationEnvironmentId === preview?.applicationEnvironmentId,
   )
+  const targetEnvironmentId = preview?.applicationEnvironmentId || applicationEnvironmentId
+  const selectedBinding = environmentBindings.data?.find(
+    (binding) => binding.id === targetEnvironmentId,
+  )
+  const selectedEnvironment = environmentCatalog.data?.find(
+    (environment) => environment.id === selectedBinding?.environmentId,
+  )
+  const floor = effectiveEnvironmentFloor({
+    floorPolicy: selectedEnvironment?.floorPolicy,
+    bindingPolicy: selectedBinding?.releasePolicy,
+    isProduction: selectedEnvironment?.isProduction,
+    requiresApproval: selectedEnvironment?.requiresApproval,
+  })
   const start = async () => {
     if (!preview || !canTrigger) return
     const input: Omit<DeliveryBatchInput, 'idempotencyKey'> = {
@@ -74,6 +92,28 @@ export function ServiceDeliveryForm({
       size={16}
       style={{ width: '100%' }}
     >
+      {floor.active ? (
+        <ContextFeedback
+          type="warning"
+          showIcon
+          icon={<LockOutlined />}
+          title="环境安全下限已生效"
+          description={
+            <Space orientation="vertical" size={4} style={{ width: '100%' }}>
+              <Typography.Text type="secondary">
+                预览态已按环境安全下限补齐必经门禁，执行时将严格校验冻结计划。
+              </Typography.Text>
+              <Space wrap size={[4, 4]} aria-label="实际强制门禁">
+                {floor.gates.map((gate) => (
+                  <Tag key={gate} color="warning">
+                    {gate}
+                  </Tag>
+                ))}
+              </Space>
+            </Space>
+          }
+        />
+      ) : null}
       <Card title="交付配置" size="small">
         {canTrigger ? (
           <DeliveryTargetEditor
@@ -137,10 +177,13 @@ export function ServiceDeliveryForm({
                 children:
                   preview.action === 'build'
                     ? '无部署步骤'
-                    : previewBinding?.requiresApproval
+                    : previewBinding?.requiresApproval || floor.gates.includes('人工审批')
                       ? '部署前需要审批'
                       : '按环境策略执行预检',
               },
+              ...(floor.active
+                ? [{ key: 'floor', label: '环境安全下限', children: floor.gates.join('、') }]
+                : []),
             ]}
           />
           <Space>

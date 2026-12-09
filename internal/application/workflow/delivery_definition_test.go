@@ -3,8 +3,10 @@ package workflow
 import (
 	"encoding/json"
 	"fmt"
-	domainmanifest "github.com/opensoha/soha/internal/domain/manifest"
+	"slices"
 	"testing"
+
+	domainmanifest "github.com/opensoha/soha/internal/domain/manifest"
 
 	domainworkflow "github.com/opensoha/soha/internal/domain/workflow"
 )
@@ -19,6 +21,26 @@ func deliveryTestTargets(count int) []domainworkflow.DeliveryTargetSnapshot {
 		}
 	}
 	return items
+}
+
+func TestDynamicDeliveryDAGRetainsPlanWithoutHealth(t *testing.T) {
+	targets := deliveryTestTargets(1)
+	definition := domainworkflow.DeliveryWorkflowDefinition{Name: "fast", Stages: []string{"build", "deploy"}, Targets: []domainworkflow.DeliveryTargetInput{targets[0].Target}}
+	definition, err := normalizeDeliveryDefinition(definition)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dag, err := compileDeliveryDAG(definition, targets)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(dag.Nodes) != 3 || dag.Nodes[0].Stage != "build" || dag.Nodes[1].Stage != "plan" || dag.Nodes[2].Stage != "deploy" {
+		t.Fatalf("DAG nodes = %+v", dag.Nodes)
+	}
+	definition.Stages = []string{"deploy", "preflight"}
+	if _, err := normalizeDeliveryDefinition(definition); err == nil {
+		t.Fatal("explicit stages accepted out of order")
+	}
 }
 
 func TestTemplateAdoptionUsesWaveDAGWithoutBuildOrHealth(t *testing.T) {
@@ -212,5 +234,43 @@ func TestDeliveryRejectsOverlappingResourceTargets(t *testing.T) {
 	b.FrozenManifest = &domainmanifest.DeliveryConfiguration{ResourceKeys: []string{"cluster/apps/Deployment/prod/api"}}
 	if err := validateDeliveryResourceTargets([]domainworkflow.DeliveryTargetSnapshot{a, b}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestCompileDeliveryTestPlanStage(t *testing.T) {
+	for _, tc := range []struct {
+		name, candidate string
+		stages, want    []string
+	}{
+		{"explicit test plan", "", []string{"plan", "test_plan", "deploy"}, []string{"plan", "test_plan", "deploy"}},
+		{"test plan with health", "", []string{"test_plan", "deploy", "health"}, []string{"plan", "test_plan", "deploy", "health"}},
+		{"default recipe", "", nil, []string{"plan", "deploy", "health"}},
+		{"template adoption", "candidate", []string{"test_plan", "deploy", "health"}, []string{"plan", "deploy"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			target := domainworkflow.DeliveryTargetInput{ID: "target", ApplicationID: "app", ServiceID: "svc", ApplicationEnvironmentID: "TestA", Action: "config_update", TemplateCandidateID: tc.candidate}
+			definition, err := normalizeDeliveryDefinition(domainworkflow.DeliveryWorkflowDefinition{
+				Name: tc.name, Stages: tc.stages, Targets: []domainworkflow.DeliveryTargetInput{target},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			dag, err := compileDeliveryDAG(definition, []domainworkflow.DeliveryTargetSnapshot{{Target: target}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var stages []string
+			for _, node := range dag.Nodes {
+				stages = append(stages, node.Stage)
+			}
+			if !slices.Equal(stages, tc.want) || len(dag.Edges) != len(tc.want)-1 {
+				t.Fatalf("stages = %v, edges = %+v", stages, dag.Edges)
+			}
+			for i, edge := range dag.Edges {
+				if edge.Source != "target:"+tc.want[i] || edge.Target != "target:"+tc.want[i+1] || edge.Condition != "success" {
+					t.Fatalf("edge = %+v", edge)
+				}
+			}
+		})
 	}
 }

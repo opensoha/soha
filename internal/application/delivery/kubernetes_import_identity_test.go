@@ -18,7 +18,11 @@ func identityImportInput() domaindelivery.KubernetesServiceImportInput {
 }
 
 func identityImportSource(kind string) domainresource.ResourceSourceSnapshot {
-	return domainresource.ResourceSourceSnapshot{Resource: domainresource.ResourceRef{ClusterID: "cluster", Namespace: "team", APIVersion: "apps/v1", Kind: kind, Name: "api", UID: "uid-1"}, SpecDigest: strings.Repeat("a", 64)}
+	version := "apps/v1"
+	if kind == "Job" || kind == "CronJob" {
+		version = "batch/v1"
+	}
+	return domainresource.ResourceSourceSnapshot{Resource: domainresource.ResourceRef{ClusterID: "cluster", Namespace: "team", APIVersion: version, Kind: kind, Name: "api", UID: "uid-1"}, SpecDigest: strings.Repeat("a", 64)}
 }
 
 func identityImportService(app stubApplicationReader, catalog stubCatalogReader, targets stubTargetReader, repo stubRepository) *Service {
@@ -76,6 +80,8 @@ func TestImportPinsAllKindsAndAuthorizesActualDestination(t *testing.T) {
 				source.Plural = "widgets"
 				source.Resource.Kind = "Widget"
 				source.Resource.APIVersion = "example.com/v1"
+			} else {
+				input.OwnershipMode = managedOwnershipMode
 			}
 			var captured domaindelivery.KubernetesServiceImportInput
 			var appID, bindingID string
@@ -101,6 +107,10 @@ func TestCronJobChildrenCannotBecomeIndependentImportServices(t *testing.T) {
 	service := identityImportService(stubApplicationReader{}, stubCatalogReader{}, stubTargetReader{importSources: map[string]domainresource.ResourceSourceSnapshot{"Job/api": source}}, stubRepository{})
 	if _, err := service.ImportKubernetesServices(context.Background(), deliveryActionPrincipal(), input); !errors.Is(err, apperrors.ErrInvalidArgument) {
 		t.Fatalf("child import=%v", err)
+	}
+	input.OwnershipMode = managedOwnershipMode
+	if _, err := service.ImportKubernetesServices(context.Background(), deliveryActionPrincipal(), input); !errors.Is(err, apperrors.ErrConflict) {
+		t.Fatalf("managed child import=%v", err)
 	}
 }
 

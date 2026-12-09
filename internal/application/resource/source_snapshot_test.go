@@ -79,6 +79,45 @@ func TestDeliveryImportSourceUsesSingleNamedReadDecision(t *testing.T) {
 	}
 }
 
+func TestAuthorizeImportManagementUsesNamedWorkloadKind(t *testing.T) {
+	var checks int
+	service := New(Dependencies{
+		Audit:       noopResourceAuditRecorder{},
+		Connections: stubConnectionResolver{connection: domaincluster.Connection{Summary: domaincluster.Summary{ID: "cluster"}}},
+		Authorizer: creationAuthorizeFunc(func(_ context.Context, request domainaccess.Request) (domainaccess.Decision, error) {
+			checks++
+			wantPermission := appaccess.PlatformActionPermission("workloads", "StatefulSet", "update")
+			allowed := request.Action == domainaccess.ActionUpdate && request.PermissionKey == wantPermission &&
+				request.Resource.Kind == "StatefulSet" && request.Resource.Name == "db" && request.Namespace.Namespace == "team"
+			return domainaccess.Decision{Allowed: allowed}, nil
+		}),
+	})
+	runtime := service.Runtime()
+	if err := runtime.AuthorizeImportManagement(t.Context(), domainidentity.Principal{}, "cluster", "team", "StatefulSet", "db"); err != nil {
+		t.Fatal(err)
+	}
+	if err := runtime.AuthorizeImportManagement(t.Context(), domainidentity.Principal{}, "cluster", "team", "CustomResource", "db"); !errors.Is(err, apperrors.ErrInvalidArgument) || checks != 1 {
+		t.Fatalf("unsupported kind: err = %v, authorization checks = %d", err, checks)
+	}
+}
+
+func TestImportSourceSnapshotPreservesExternalManagement(t *testing.T) {
+	for _, managed := range []bool{true, false} {
+		source := domainresource.ResourceSourceSnapshot{ExternallyManaged: managed}
+		raw, err := json.Marshal(source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var restored domainresource.ResourceSourceSnapshot
+		if err := json.Unmarshal(raw, &restored); err != nil {
+			t.Fatal(err)
+		}
+		if restored.ExternallyManaged != managed || strings.Contains(string(raw), "externallyManaged") != managed {
+			t.Fatalf("external management did not round trip for %v: %s", managed, raw)
+		}
+	}
+}
+
 type importSourceDirect struct {
 	DirectCustomResource
 	content     string

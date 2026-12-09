@@ -44,6 +44,21 @@ func TestDeliveryHistoryProjectionHidesForeignTargetsAndCounts(t *testing.T) {
 	}
 }
 
+func TestDeliveryHistoryProjectionCountsCompletedHealthlessTarget(t *testing.T) {
+	batch := domainworkflow.DeliveryBatch{Targets: deliveryTestTargets(3), Nodes: []domainworkflow.NodeRun{
+		{NodeID: "service1:deploy", TargetID: "service1", Stage: "deploy", Status: "completed"},
+		{NodeID: "service2:deploy", TargetID: "service2", Stage: "deploy", Status: "completed"},
+		{NodeID: "service2:health", TargetID: "service2", Stage: "health", Status: "failed"},
+		{NodeID: "service3:health", TargetID: "service3", Stage: "health", Status: "completed"},
+	}}
+	if got := filterDeliveryBatch(batch, map[string]bool{"service1": true, "service2": true}); got.Status != "partially_completed" {
+		t.Fatalf("mixed visible batch status = %q", got.Status)
+	}
+	if got := filterDeliveryBatch(batch, map[string]bool{"service2": true}); got.Status != "failed" {
+		t.Fatalf("visible target with failed health status = %q", got.Status)
+	}
+}
+
 func TestDeliveryBatchProjectionDoesNotExposeOrMutateInternalConfiguration(t *testing.T) {
 	batch := domainworkflow.DeliveryBatch{Targets: []domainworkflow.DeliveryTargetSnapshot{{FrozenHelm: &sohaapi.HelmDeliverySnapshot{}, FrozenHelmCiphertext: "private ciphertext", FrozenBuild: &domainbuild.Prepared{Metadata: map[string]any{"commands": []string{"private command"}}}, FrozenManifest: &domainmanifest.DeliveryConfiguration{}, FrozenReleaseTarget: &domaincatalog.ReleaseTarget{Metadata: map[string]any{"private": "reference"}}}}}
 	projected := projectDeliveryBatch(batch, domainworkflow.Run{Status: "running"})

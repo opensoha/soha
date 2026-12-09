@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/hex"
 	"fmt"
+	"slices"
 	"strings"
 
 	appaccess "github.com/opensoha/soha/internal/application/access"
@@ -43,8 +44,7 @@ func (s *Service) resolveDeliveryRecipe(ctx context.Context, principal domainide
 	if err != nil {
 		return input, "", err
 	}
-	digest, err := hex.DecodeString(strings.TrimPrefix(item.ContentDigest, "sha256:"))
-	if err != nil || len(digest) != 32 || !strings.HasPrefix(item.ContentDigest, "sha256:") || item.ID != input.WorkflowTemplateID || item.PublishedVersion != int64(input.WorkflowTemplateVersion) {
+	if !verifiedDeliveryRecipeVersion(input, item) {
 		return input, "", fmt.Errorf("%w: workflow template version is not a verified publication", apperrors.ErrInvalidArgument)
 	}
 	recipe, err := domaincatalog.ParseDeliveryRecipe(item.Definition)
@@ -54,6 +54,12 @@ func (s *Service) resolveDeliveryRecipe(ctx context.Context, principal domainide
 	if input.Mode == "" {
 		input.Mode = recipe.ExecutionMode
 	}
+	if len(input.Stages) > 0 && !slices.EqualFunc(input.Stages, recipe.Stages, func(inline, published string) bool {
+		return strings.EqualFold(strings.TrimSpace(inline), published)
+	}) {
+		return input, "", fmt.Errorf("%w: inline stages conflict with workflow template", apperrors.ErrInvalidArgument)
+	}
+	input.Stages = recipe.Stages
 	if input.MaxConcurrency == 0 {
 		input.MaxConcurrency = recipe.MaxConcurrency
 	}
@@ -61,4 +67,10 @@ func (s *Service) resolveDeliveryRecipe(ctx context.Context, principal domainide
 		input.StopOnFailure = &recipe.StopOnFailure
 	}
 	return input, item.ContentDigest, nil
+}
+
+func verifiedDeliveryRecipeVersion(input domainworkflow.DeliveryWorkflowDefinition, item domaincatalog.WorkflowTemplate) bool {
+	encoded, prefixed := strings.CutPrefix(item.ContentDigest, "sha256:")
+	digest, err := hex.DecodeString(encoded)
+	return prefixed && err == nil && len(digest) == 32 && item.ID == input.WorkflowTemplateID && item.PublishedVersion == int64(input.WorkflowTemplateVersion)
 }

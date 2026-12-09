@@ -5,7 +5,24 @@ import { MutationFeedback, ReadFeedback } from '@/components/request-feedback'
 import { isApiError } from '@/services/api-error'
 import { writeOutcomeUnknown } from '@/utils/query-feedback'
 import { lazy, Suspense, useCallback, useRef, useState } from 'react'
-import { App, Button, Form, Input, InputNumber, Modal, Select, Space, Switch, Tabs } from 'antd'
+import {
+  App,
+  Button,
+  Checkbox,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Segmented,
+  Select,
+  Space,
+  Steps,
+  Switch,
+  Tabs,
+  Tag,
+  Typography,
+} from 'antd'
+import { LockOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ManagementState } from '@/components/management-list'
 import {
@@ -14,7 +31,13 @@ import {
   type ReleaseDagDefinition,
 } from '@/components/release-flow-dag-definition'
 import { deliveryMutations } from '../mutations'
-import { deliveryModeLabels } from '../batches/model'
+import {
+  DELIVERY_RECIPE_PRESETS,
+  DELIVERY_STAGE_KEYS,
+  deliveryModeLabels,
+  deliveryStageLabels,
+  type DeliveryStage,
+} from '../batches/model'
 import type { WorkflowTemplate } from '../types'
 import { workflowTemplateDocument } from '../documents/model'
 import { DeliveryDocumentSourceEditor, DocumentDiagnostics } from '../documents/source-editor'
@@ -24,6 +47,13 @@ import { downloadText } from '@/utils/download'
 import { useUnsavedDocument } from '../documents/use-unsaved-document'
 import { deliveryQueries } from '../queries'
 import { DocumentSourcePanel } from '../template-sources/source-panel'
+import {
+  applyRecipePreset,
+  DEFAULT_RECIPE_STAGES,
+  recipeStages,
+  setRecipeSchemaVersion,
+  toggleRecipeStage,
+} from './recipe'
 
 export function retainsWorkflowDefinition(original: unknown, represented: unknown): boolean {
   if (original && typeof original === 'object') {
@@ -136,6 +166,9 @@ export function WorkflowTemplateDraftEditor({
           message.error(failure.message)
           return
         }
+      } else if (!stages.length) {
+        message.error('请至少选择一个交付阶段')
+        return
       }
       const payload = {
         ...values,
@@ -161,6 +194,12 @@ export function WorkflowTemplateDraftEditor({
     setDefinition((current) => ({ ...current, ...value }))
     setDirty(true)
   }
+  const schemaVersion: 1 | 2 = definition.schemaVersion === 2 ? 2 : 1
+  const stages = recipeStages(definition)
+  const displayedStages = [
+    ...stages,
+    ...DELIVERY_STAGE_KEYS.filter((stage) => !stages.includes(stage)),
+  ]
   return (
     <Modal
       open
@@ -322,6 +361,86 @@ export function WorkflowTemplateDraftEditor({
           </Space>
           {recipe ? (
             <Space orientation="vertical" style={{ width: '100%' }}>
+              <ContextFeedback
+                type="warning"
+                showIcon
+                icon={<LockOutlined />}
+                title="环境安全下限不可跳过"
+                description="高风险环境已启用的最低安全下限不可由模板跳过；模板只能增加更严格的阶段。"
+              />
+              <Space wrap align="end">
+                <Form.Item label="阶段编排版本" style={{ marginBottom: 0 }}>
+                  <Segmented
+                    value={String(schemaVersion)}
+                    options={[
+                      { value: '1', label: 'v1 标准四阶段' },
+                      { value: '2', label: 'v2 动态阶段' },
+                    ]}
+                    onChange={(value) =>
+                      patch(setRecipeSchemaVersion(definition, Number(value) === 2 ? 2 : 1))
+                    }
+                  />
+                </Form.Item>
+                <Space wrap>
+                  {DELIVERY_RECIPE_PRESETS.map((preset) => (
+                    <Button
+                      key={preset.name}
+                      onClick={() => patch(applyRecipePreset(definition, preset))}
+                    >
+                      {preset.name}
+                    </Button>
+                  ))}
+                </Space>
+              </Space>
+              {schemaVersion === 1 ? (
+                <Steps
+                  current={-1}
+                  items={DEFAULT_RECIPE_STAGES.map((stage) => ({
+                    key: stage,
+                    title: deliveryStageLabels[stage],
+                    status: 'wait',
+                  }))}
+                />
+              ) : (
+                <div
+                  role="group"
+                  aria-label="动态交付阶段"
+                  style={{ display: 'grid', gap: 6, width: '100%' }}
+                >
+                  {displayedStages.map((stage: DeliveryStage) => {
+                    const selectedIndex = stages.indexOf(stage)
+                    const selected = selectedIndex >= 0
+                    return (
+                      <Space
+                        key={stage}
+                        style={{
+                          width: '100%',
+                          justifyContent: 'space-between',
+                          padding: '4px 8px',
+                          border: '1px solid var(--ant-color-border-secondary)',
+                          borderRadius: 6,
+                        }}
+                      >
+                        <Checkbox
+                          checked={selected}
+                          disabled={selected && stages.length === 1}
+                          onChange={(event) =>
+                            patch({
+                              stages: toggleRecipeStage(stages, stage, event.target.checked),
+                            })
+                          }
+                        >
+                          <span>{deliveryStageLabels[stage]}</span>
+                          <Typography.Text type="secondary" style={{ marginLeft: 8 }}>
+                            {stage}
+                          </Typography.Text>
+                        </Checkbox>
+                        {selected ? <Tag>{selectedIndex + 1}</Tag> : null}
+                      </Space>
+                    )
+                  })}
+                </div>
+              )}
               <Form.Item label="执行方式">
                 <Select
                   value={String(definition.executionMode)}

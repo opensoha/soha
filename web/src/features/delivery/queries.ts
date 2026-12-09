@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query'
 import { takeWorkbenchEntryRead } from '@/features/auth'
 import { deliveryApi } from './api'
+import { deliveryTestQueries } from './testing/api'
 import {
   deliveryKeys,
   normalizeBatchListParams,
@@ -19,7 +20,10 @@ import {
   normalizeExecutionTaskListParams,
 } from './keys'
 import type {
+  DeliveryArtifactListParams,
+  DeliveryChannelPublicationListParams,
   DeliveryDocumentKind,
+  DeliveryVMDeploymentListParams,
   WorkflowCatalogParams,
   DeliveryExecutionHistoryParams,
   DeliveryDeploymentRef,
@@ -37,6 +41,126 @@ import type {
   GitReferenceParams,
   GitCommitParams,
 } from './types'
+
+const DELIVERY_ARTIFACTS = [...deliveryKeys.all, 'artifacts'] as const
+const DELIVERY_SIGNING_KEYS = [...deliveryKeys.all, 'signing-keys'] as const
+const DELIVERY_RUNNER_IDENTITIES = [...deliveryKeys.all, 'runner-identities'] as const
+const DELIVERY_CHANNEL_PUBLICATIONS = [...deliveryKeys.all, 'channel-publications'] as const
+const DELIVERY_VM_DEPLOYMENTS = [...deliveryKeys.all, 'vm-deployments'] as const
+
+function normalizeVMDeploymentListParams(
+  params: DeliveryVMDeploymentListParams = {},
+): DeliveryVMDeploymentListParams {
+  const applicationId = params.applicationId?.trim()
+  const applicationEnvironmentId = params.applicationEnvironmentId?.trim()
+  const serviceId = params.serviceId?.trim()
+  const limit =
+    typeof params.limit === 'number' && Number.isFinite(params.limit) && params.limit > 0
+      ? Math.floor(params.limit)
+      : undefined
+  const offset =
+    typeof params.offset === 'number' && Number.isFinite(params.offset) && params.offset >= 0
+      ? Math.floor(params.offset)
+      : undefined
+  return {
+    ...(applicationId ? { applicationId } : {}),
+    ...(applicationEnvironmentId ? { applicationEnvironmentId } : {}),
+    ...(serviceId ? { serviceId } : {}),
+    ...(params.status ? { status: params.status } : {}),
+    ...(limit ? { limit } : {}),
+    ...(offset !== undefined ? { offset } : {}),
+  }
+}
+
+function normalizeChannelPublicationListParams(
+  params: DeliveryChannelPublicationListParams = {},
+): DeliveryChannelPublicationListParams {
+  const applicationId = params.applicationId?.trim()
+  const applicationEnvironmentId = params.applicationEnvironmentId?.trim()
+  const serviceId = params.serviceId?.trim()
+  const releaseBundleId = params.releaseBundleId?.trim()
+  const channelKey = params.channelKey?.trim()
+  const limit =
+    typeof params.limit === 'number' && Number.isFinite(params.limit) && params.limit > 0
+      ? Math.floor(params.limit)
+      : undefined
+  const offset =
+    typeof params.offset === 'number' && Number.isFinite(params.offset) && params.offset >= 0
+      ? Math.floor(params.offset)
+      : undefined
+  return {
+    ...(applicationId ? { applicationId } : {}),
+    ...(applicationEnvironmentId ? { applicationEnvironmentId } : {}),
+    ...(serviceId ? { serviceId } : {}),
+    ...(releaseBundleId ? { releaseBundleId } : {}),
+    ...(params.channelKind ? { channelKind: params.channelKind } : {}),
+    ...(channelKey ? { channelKey } : {}),
+    ...(params.targetEffectiveStatus
+      ? { targetEffectiveStatus: params.targetEffectiveStatus }
+      : {}),
+    ...(limit ? { limit } : {}),
+    ...(offset !== undefined ? { offset } : {}),
+  }
+}
+
+function normalizeArtifactListParams(params: DeliveryArtifactListParams = {}) {
+  const applicationId = params.applicationId?.trim()
+  const applicationEnvironmentId = params.applicationEnvironmentId?.trim()
+  const releaseBundleId = params.releaseBundleId?.trim()
+  const kind = params.kind?.trim()
+  const digest = params.digest?.trim()
+  const limit =
+    typeof params.limit === 'number' && Number.isFinite(params.limit) && params.limit > 0
+      ? Math.floor(params.limit)
+      : undefined
+  return {
+    ...(applicationId ? { applicationId } : {}),
+    ...(applicationEnvironmentId ? { applicationEnvironmentId } : {}),
+    ...(releaseBundleId ? { releaseBundleId } : {}),
+    ...(kind ? { kind } : {}),
+    ...(digest ? { digest } : {}),
+    ...(limit ? { limit } : {}),
+  }
+}
+
+export const deliveryArtifactKeys = {
+  all: DELIVERY_ARTIFACTS,
+  list: (params: DeliveryArtifactListParams = {}) =>
+    [...DELIVERY_ARTIFACTS, 'list', normalizeArtifactListParams(params)] as const,
+  trace: (sha256: string, applicationId?: string) =>
+    [
+      ...DELIVERY_ARTIFACTS,
+      'trace',
+      sha256.trim(),
+      normalizeDeliveryId(applicationId ?? ''),
+    ] as const,
+}
+
+export const deliveryAuthorityKeys = {
+  signingKeys: {
+    all: DELIVERY_SIGNING_KEYS,
+    list: (applicationId?: string) =>
+      [...DELIVERY_SIGNING_KEYS, 'list', normalizeDeliveryId(applicationId ?? '')] as const,
+  },
+  runnerIdentities: {
+    all: DELIVERY_RUNNER_IDENTITIES,
+    list: () => [...DELIVERY_RUNNER_IDENTITIES, 'list'] as const,
+  },
+}
+
+export const deliveryChannelPublicationKeys = {
+  all: DELIVERY_CHANNEL_PUBLICATIONS,
+  list: (params: DeliveryChannelPublicationListParams = {}) =>
+    [...DELIVERY_CHANNEL_PUBLICATIONS, 'list', normalizeChannelPublicationListParams(params)] as const,
+  detail: (id: string) => [...DELIVERY_CHANNEL_PUBLICATIONS, 'detail', normalizeDeliveryId(id)] as const,
+}
+
+export const deliveryVMDeploymentKeys = {
+  all: DELIVERY_VM_DEPLOYMENTS,
+  list: (params: DeliveryVMDeploymentListParams = {}) =>
+    [...DELIVERY_VM_DEPLOYMENTS, 'list', normalizeVMDeploymentListParams(params)] as const,
+  detail: (id: string) => [...DELIVERY_VM_DEPLOYMENTS, 'detail', normalizeDeliveryId(id)] as const,
+}
 
 export interface DeliveryQueryOptions {
   enabled?: boolean
@@ -574,6 +698,77 @@ export const deliveryQueries = {
       })
     },
   },
+  artifacts: {
+    list: (params: DeliveryArtifactListParams = {}, enabled = true) => {
+      const normalized = normalizeArtifactListParams(params)
+      return queryOptions({
+        queryKey: deliveryArtifactKeys.list(normalized),
+        queryFn: ({ signal }) => deliveryApi.artifacts.list(normalized, signal),
+        enabled,
+      })
+    },
+    trace: (sha256: string, applicationId?: string, enabled = true) =>
+      queryOptions({
+        queryKey: deliveryArtifactKeys.trace(sha256, applicationId),
+        queryFn: ({ signal }) => deliveryApi.artifacts.trace(sha256, applicationId, signal),
+        enabled: enabled && hasValue(sha256),
+      }),
+  },
+  signingKeys: {
+    list: (applicationId?: string, enabled = true) =>
+      queryOptions({
+        queryKey: deliveryAuthorityKeys.signingKeys.list(applicationId),
+        queryFn: () => deliveryApi.signingKeys.list(applicationId),
+        enabled,
+      }),
+  },
+  runnerIdentities: {
+    list: (enabled = true) =>
+      queryOptions({
+        queryKey: deliveryAuthorityKeys.runnerIdentities.list(),
+        queryFn: deliveryApi.runnerIdentities.list,
+        enabled,
+      }),
+  },
+  channelPublications: {
+    list: (params: DeliveryChannelPublicationListParams = {}, enabled = true) => {
+      const normalized = normalizeChannelPublicationListParams(params)
+      return queryOptions({
+        queryKey: deliveryChannelPublicationKeys.list(normalized),
+        queryFn: ({ signal }) => deliveryApi.channelPublications.list(normalized, signal),
+        enabled,
+      })
+    },
+    detail: (id: string, enabled = true) => {
+      const publicationId = normalizeDeliveryId(id)
+      return queryOptions({
+        queryKey: deliveryChannelPublicationKeys.detail(publicationId),
+        queryFn: ({ signal }) => deliveryApi.channelPublications.get(publicationId, signal),
+        enabled: enabled && hasValue(publicationId),
+      })
+    },
+  },
+  vmDeployments: {
+    list: (params: DeliveryVMDeploymentListParams = {}, enabled = true) => {
+      const normalized = normalizeVMDeploymentListParams(params)
+      return queryOptions({
+        queryKey: deliveryVMDeploymentKeys.list(normalized),
+        queryFn: ({ signal }) => deliveryApi.vmDeployments.list(normalized, signal),
+        enabled,
+      })
+    },
+    detail: (id: string, enabled = true) => {
+      const deploymentId = normalizeDeliveryId(id)
+      return queryOptions({
+        queryKey: deliveryVMDeploymentKeys.detail(deploymentId),
+        queryFn: ({ signal }) => deliveryApi.vmDeployments.get(deploymentId, signal),
+        enabled: enabled && hasValue(deploymentId),
+      })
+    },
+  },
+  testing: {
+    governanceMatrix: deliveryTestQueries.governance,
+  },
   executionTasks: {
     rollout: (id: string, enabled: boolean) =>
       queryOptions({
@@ -660,6 +855,32 @@ export const deliveryQueries = {
             ? 15_000
             : false,
         refetchIntervalInBackground: false,
+      })
+    },
+    composeRuntime: (app: string, binding: string, service: string, enabled = true) => {
+      const applicationId = normalizeDeliveryId(app)
+      const bindingId = normalizeDeliveryId(binding)
+      const serviceId = normalizeDeliveryId(service)
+      return queryOptions({
+        queryKey: deliveryKeys.workloads.composeRuntime(applicationId, bindingId, serviceId),
+        queryFn: ({ signal }) =>
+          deliveryApi.workloads.composeRuntime(applicationId, bindingId, serviceId, signal),
+        enabled: enabled && hasValue(applicationId) && hasValue(bindingId) && hasValue(serviceId),
+        retry: false,
+        retryOnMount: false,
+      })
+    },
+    vmRuntime: (app: string, binding: string, service: string, enabled = true) => {
+      const applicationId = normalizeDeliveryId(app)
+      const bindingId = normalizeDeliveryId(binding)
+      const serviceId = normalizeDeliveryId(service)
+      return queryOptions({
+        queryKey: deliveryKeys.workloads.vmRuntime(applicationId, bindingId, serviceId),
+        queryFn: ({ signal }) =>
+          deliveryApi.workloads.vmRuntime(applicationId, bindingId, serviceId, signal),
+        enabled: enabled && hasValue(applicationId) && hasValue(bindingId) && hasValue(serviceId),
+        retry: false,
+        retryOnMount: false,
       })
     },
     runtime: (

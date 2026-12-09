@@ -37,10 +37,11 @@ for (const height of [1206, 800]) {
     for (const name of [
       /^Pods/,
       /^指标$/,
-      /^发布与工作流$/,
-      /^配置与模板$/,
-      /^状态$/,
       /^资源关系$/,
+      /^配置$/,
+      /^构建$/,
+      /^测试$/,
+      /^记录$/,
     ]) {
       await page.getByRole('tab', { name }).click()
       await expect(page.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true')

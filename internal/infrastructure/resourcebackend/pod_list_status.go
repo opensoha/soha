@@ -30,7 +30,10 @@ func buildPodListContainerStatuses(pod corev1.Pod) ([]domainresource.PodContaine
 			if state == "" {
 				state = "unknown"
 			}
-			view := domainresource.PodContainerStatusView{Name: spec.Name, Kind: kind, Ready: status.Ready, State: state, Reason: reason}
+			view := domainresource.PodContainerStatusView{
+				Name: spec.Name, Kind: kind, Ready: status.Ready, State: state, Reason: reason,
+				Image: strings.TrimSpace(status.Image), ImageID: strings.TrimSpace(status.ImageID),
+			}
 			if status.State.Terminated != nil {
 				code := status.State.Terminated.ExitCode
 				view.ExitCode = &code

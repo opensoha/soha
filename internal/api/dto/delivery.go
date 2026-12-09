@@ -32,9 +32,10 @@ type ExecutionCallbackRequest struct {
 }
 
 type ClaimExecutionTaskRequest struct {
-	AgentID         string   `json:"agentId"`
-	ProviderKinds   []string `json:"providerKinds"`
-	RuntimeEndpoint string   `json:"runtimeEndpoint"`
+	AgentID         string            `json:"agentId"`
+	ProviderKinds   []string          `json:"providerKinds"`
+	RuntimeEndpoint string            `json:"runtimeEndpoint"`
+	RunnerLabels    map[string]string `json:"runnerLabels,omitempty"`
 }
 
 type DeliveryBlueprintFileRequest struct {

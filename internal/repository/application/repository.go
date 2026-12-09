@@ -48,7 +48,7 @@ func (r *Repository) list(ctx context.Context, filter domainapp.Filter) ([]domai
 			repository_project_id, repository_path, default_branch, default_tag, build_image, build_context_dir,
 			dockerfile_path, enabled, metadata, created_at, updated_at, version,
 			COALESCE((SELECT json_agg(json_build_object(
-				'id', b.id, 'name', b.source_name, 'type', b.source_type,
+				'id', b.id, 'name', b.source_name, 'type', b.source_type, 'outputKind', b.output_kind,
 				'enabled', b.enabled, 'isDefault', b.is_default,
 				'buildImage', b.build_image, 'defaultTag', b.default_tag,
 				'config', b.config, 'createdAt', b.created_at, 'updatedAt', b.updated_at
@@ -129,8 +129,14 @@ func (r *Repository) get(ctx context.Context, applicationID string) (domainapp.A
 }
 
 func (r *Repository) Create(ctx context.Context, input domainapp.UpsertInput) (domainapp.App, error) {
-	now := time.Now().UTC()
-	item := normalizeInput(input, now)
+	id := strings.TrimSpace(input.ID)
+	if id == "" {
+		id = strings.ToLower(strings.ReplaceAll(strings.TrimSpace(input.Key), "_", "-"))
+	}
+	item, err := normalizeInput(id, input, time.Now().UTC())
+	if err != nil {
+		return domainapp.App{}, err
+	}
 	metadata, err := json.Marshal(item.Metadata)
 	if err != nil {
 		return domainapp.App{}, fmt.Errorf("marshal application metadata: %w", err)
@@ -146,7 +152,7 @@ func (r *Repository) Create(ctx context.Context, input domainapp.UpsertInput) (d
 			nullableString(item.BuildImage), nullableString(item.BuildContextDir), nullableString(item.DockerfilePath), item.Enabled, string(metadata), item.CreatedAt, item.UpdatedAt).Error; err != nil {
 			return fmt.Errorf("create application: %w", err)
 		}
-		if err := replaceBuildSourcesTx(tx, item.ID, resolveBuildSources(item, input.BuildSources), item.CreatedAt); err != nil {
+		if err := replaceBuildSourcesTx(tx, item.ID, item.BuildSources); err != nil {
 			return err
 		}
 		if err := replaceApplicationRepositoriesTx(tx, item.ID, input.RepositoryIDs); err != nil {
@@ -160,9 +166,10 @@ func (r *Repository) Create(ctx context.Context, input domainapp.UpsertInput) (d
 }
 
 func (r *Repository) Update(ctx context.Context, applicationID string, input domainapp.UpsertInput) (domainapp.App, error) {
-	now := time.Now().UTC()
-	item := normalizeInput(input, now)
-	item.ID = strings.TrimSpace(applicationID)
+	item, err := normalizeInput(strings.TrimSpace(applicationID), input, time.Now().UTC())
+	if err != nil {
+		return domainapp.App{}, err
+	}
 	metadata, err := json.Marshal(item.Metadata)
 	if err != nil {
 		return domainapp.App{}, fmt.Errorf("marshal application metadata: %w", err)
@@ -187,7 +194,7 @@ func (r *Repository) Update(ctx context.Context, applicationID string, input dom
 		if err != nil {
 			return fmt.Errorf("update application: %w", err)
 		}
-		if err := replaceBuildSourcesTx(tx, item.ID, resolveBuildSources(item, input.BuildSources), item.UpdatedAt); err != nil {
+		if err := replaceBuildSourcesTx(tx, item.ID, item.BuildSources); err != nil {
 			return err
 		}
 		if err := replaceApplicationRepositoriesTx(tx, item.ID, input.RepositoryIDs); err != nil {
@@ -203,7 +210,7 @@ func (r *Repository) Update(ctx context.Context, applicationID string, input dom
 func (r *Repository) ListServices(ctx context.Context, applicationID string) ([]domainapp.Service, error) {
 	rows, err := dbtx.DB(ctx, r.db).Raw(`
 		SELECT id, application_id, service_key, service_name, description, service_kind, owner_team, repository_provider,
-			repository_id, repository_project_id, repository_path, default_branch, build_source_id, enabled, metadata, created_at, updated_at, version, deployment_template
+			repository_id, repository_project_id, repository_path, default_branch, build_source_id, enabled, metadata, created_at, updated_at, version, deployment_template, service_role
 		FROM application_services
 		WHERE application_id = ?
 		ORDER BY enabled DESC, service_key ASC, id ASC
@@ -275,7 +282,7 @@ func (r *Repository) ListServiceIdentities(ctx context.Context, applicationID st
 func (r *Repository) GetService(ctx context.Context, applicationID, serviceID string) (domainapp.Service, error) {
 	row := dbtx.DB(ctx, r.db).Raw(`
 		SELECT id, application_id, service_key, service_name, description, service_kind, owner_team, repository_provider,
-			repository_id, repository_project_id, repository_path, default_branch, build_source_id, enabled, metadata, created_at, updated_at, version, deployment_template
+			repository_id, repository_project_id, repository_path, default_branch, build_source_id, enabled, metadata, created_at, updated_at, version, deployment_template, service_role
 		FROM application_services
 		WHERE application_id = ? AND id = ?
 		LIMIT 1
@@ -292,6 +299,9 @@ func (r *Repository) GetService(ctx context.Context, applicationID, serviceID st
 }
 
 func (r *Repository) CreateService(ctx context.Context, applicationID string, input domainapp.ServiceInput) (domainapp.Service, error) {
+	if err := input.ValidateServiceRole(); err != nil {
+		return domainapp.Service{}, err
+	}
 	now := time.Now().UTC()
 	item := normalizeServiceInput(strings.TrimSpace(applicationID), input, now)
 	if err := dbtx.DB(ctx, r.db).Transaction(func(tx *gorm.DB) error {
@@ -309,6 +319,9 @@ func (r *Repository) CreateService(ctx context.Context, applicationID string, in
 }
 
 func (r *Repository) UpdateService(ctx context.Context, applicationID, serviceID string, input domainapp.ServiceInput) (domainapp.Service, error) {
+	if err := input.ValidateServiceRole(); err != nil {
+		return domainapp.Service{}, err
+	}
 	now := time.Now().UTC()
 	item := normalizeServiceInput(strings.TrimSpace(applicationID), input, now)
 	item.ID = strings.TrimSpace(serviceID)
@@ -330,11 +343,11 @@ func (r *Repository) UpdateService(ctx context.Context, applicationID, serviceID
 		result := tx.Exec(`
 			UPDATE application_services
 			SET service_key = ?, service_name = ?, description = ?, service_kind = ?, owner_team = ?, repository_provider = ?, repository_id = ?,
-				repository_project_id = ?, repository_path = ?, default_branch = ?, build_source_id = ?, enabled = ?, metadata = ?, updated_at = ?, version = ?, deployment_template = ?::jsonb
+				repository_project_id = ?, repository_path = ?, default_branch = ?, build_source_id = ?, enabled = ?, metadata = ?, updated_at = ?, version = ?, deployment_template = ?::jsonb, service_role = ?
 			WHERE application_id = ? AND id = ?
 		`, item.Key, item.Name, nullableString(item.Description), string(item.ServiceKind), nullableString(item.OwnerTeam), nullableString(item.RepositoryProvider), nullableString(item.RepositoryID),
 			nullableString(item.RepositoryProjectID), nullableString(item.RepositoryPath), nullableString(item.DefaultBranch), nullableString(item.BuildSourceID),
-			item.Enabled, string(metadata), item.UpdatedAt, item.Version, string(deploymentTemplate), item.ApplicationID, item.ID)
+			item.Enabled, string(metadata), item.UpdatedAt, item.Version, string(deploymentTemplate), nullableString(item.ServiceRole), item.ApplicationID, item.ID)
 		if result.Error != nil {
 			return fmt.Errorf("update application service: %w", result.Error)
 		}
@@ -406,7 +419,7 @@ func scanApp(rows *sql.Rows) (domainapp.App, error) {
 		}
 	}
 	if len(item.BuildSources) == 0 {
-		if legacy := legacyBuildSource(item); legacy != nil {
+		if legacy := legacyBuildSource(item, time.Now().UTC()); legacy != nil {
 			item.BuildSources = []domainapp.BuildSource{*legacy}
 		}
 	}
@@ -418,7 +431,7 @@ func scanApp(rows *sql.Rows) (domainapp.App, error) {
 
 func (r *Repository) listBuildSources(ctx context.Context, applicationID string, app domainapp.App) ([]domainapp.BuildSource, error) {
 	rows, err := dbtx.DB(ctx, r.db).Raw(`
-		SELECT id, source_name, source_type, enabled, is_default, build_image, default_tag, config, created_at, updated_at
+		SELECT id, source_name, source_type, enabled, is_default, build_image, default_tag, config, created_at, updated_at, output_kind
 		FROM application_build_sources
 		WHERE application_id = ?
 		ORDER BY is_default DESC, created_at ASC
@@ -439,7 +452,7 @@ func (r *Repository) listBuildSources(ctx context.Context, applicationID string,
 	if len(items) > 0 {
 		return items, rows.Err()
 	}
-	if legacy := legacyBuildSource(app); legacy != nil {
+	if legacy := legacyBuildSource(app, time.Now().UTC()); legacy != nil {
 		return []domainapp.BuildSource{*legacy}, nil
 	}
 	return items, rows.Err()
@@ -480,13 +493,15 @@ func scanAppRow(row *sql.Row) (domainapp.App, error) {
 func scanBuildSource(rows *sql.Rows) (domainapp.BuildSource, error) {
 	var item domainapp.BuildSource
 	var sourceType string
+	var outputKind sql.NullString
 	var buildImage sql.NullString
 	var defaultTag sql.NullString
 	var config []byte
-	if err := rows.Scan(&item.ID, &item.Name, &sourceType, &item.Enabled, &item.IsDefault, &buildImage, &defaultTag, &config, &item.CreatedAt, &item.UpdatedAt); err != nil {
+	if err := rows.Scan(&item.ID, &item.Name, &sourceType, &item.Enabled, &item.IsDefault, &buildImage, &defaultTag, &config, &item.CreatedAt, &item.UpdatedAt, &outputKind); err != nil {
 		return domainapp.BuildSource{}, fmt.Errorf("scan application build source: %w", err)
 	}
 	item.Type = domainapp.BuildSourceType(sourceType)
+	item.OutputKind = outputKind.String
 	item.BuildImage = buildImage.String
 	item.DefaultTag = defaultTag.String
 	_ = json.Unmarshal(config, &item.Config)
@@ -507,13 +522,15 @@ func scanService(rows *sql.Rows) (domainapp.Service, error) {
 	var defaultBranch sql.NullString
 	var buildSourceID sql.NullString
 	var serviceKind string
+	var serviceRole sql.NullString
 	var metadata, deploymentTemplate []byte
 	if err := rows.Scan(&item.ID, &item.ApplicationID, &item.Key, &item.Name, &description, &serviceKind, &ownerTeam, &repositoryProvider, &repositoryID,
-		&repositoryProjectID, &repositoryPath, &defaultBranch, &buildSourceID, &item.Enabled, &metadata, &item.CreatedAt, &item.UpdatedAt, &item.Version, &deploymentTemplate); err != nil {
+		&repositoryProjectID, &repositoryPath, &defaultBranch, &buildSourceID, &item.Enabled, &metadata, &item.CreatedAt, &item.UpdatedAt, &item.Version, &deploymentTemplate, &serviceRole); err != nil {
 		return domainapp.Service{}, fmt.Errorf("scan application service: %w", err)
 	}
 	item.Description = description.String
 	item.ServiceKind = domainapp.ServiceKind(serviceKind)
+	item.ServiceRole = serviceRole.String
 	item.OwnerTeam = ownerTeam.String
 	item.RepositoryProvider = repositoryProvider.String
 	item.RepositoryID = repositoryID.String
@@ -546,9 +563,10 @@ func scanServiceRow(row *sql.Row) (domainapp.Service, error) {
 	var defaultBranch sql.NullString
 	var buildSourceID sql.NullString
 	var serviceKind string
+	var serviceRole sql.NullString
 	var metadata, deploymentTemplate []byte
 	if err := row.Scan(&item.ID, &item.ApplicationID, &item.Key, &item.Name, &description, &serviceKind, &ownerTeam, &repositoryProvider, &repositoryID,
-		&repositoryProjectID, &repositoryPath, &defaultBranch, &buildSourceID, &item.Enabled, &metadata, &item.CreatedAt, &item.UpdatedAt, &item.Version, &deploymentTemplate); err != nil {
+		&repositoryProjectID, &repositoryPath, &defaultBranch, &buildSourceID, &item.Enabled, &metadata, &item.CreatedAt, &item.UpdatedAt, &item.Version, &deploymentTemplate, &serviceRole); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return domainapp.Service{}, ErrNotFound
 		}
@@ -556,6 +574,7 @@ func scanServiceRow(row *sql.Row) (domainapp.Service, error) {
 	}
 	item.Description = description.String
 	item.ServiceKind = domainapp.ServiceKind(serviceKind)
+	item.ServiceRole = serviceRole.String
 	item.OwnerTeam = ownerTeam.String
 	item.RepositoryProvider = repositoryProvider.String
 	item.RepositoryID = repositoryID.String
@@ -632,14 +651,16 @@ func decodeStrings(item *domainapp.App, description, ownerTeam, repositoryProvid
 	item.DockerfilePath = dockerfilePath.String
 }
 
-func normalizeInput(input domainapp.UpsertInput, now time.Time) domainapp.App {
+func normalizeInput(id string, input domainapp.UpsertInput, now time.Time) (domainapp.App, error) {
+	for _, source := range input.BuildSources {
+		if err := source.ValidateOutputKind(); err != nil {
+			return domainapp.App{}, err
+		}
+	}
+	now = now.Truncate(time.Microsecond)
 	metadata := input.Metadata
 	if metadata == nil {
 		metadata = map[string]any{}
-	}
-	id := strings.TrimSpace(input.ID)
-	if id == "" {
-		id = strings.ToLower(strings.ReplaceAll(strings.TrimSpace(input.Key), "_", "-"))
 	}
 	item := domainapp.App{
 		ID:                  id,
@@ -663,7 +684,8 @@ func normalizeInput(input domainapp.UpsertInput, now time.Time) domainapp.App {
 		CreatedAt:           now,
 		UpdatedAt:           now,
 	}
-	for _, source := range resolveBuildSources(item, input.BuildSources) {
+	item.BuildSources = resolveBuildSources(item, input.BuildSources)
+	for _, source := range item.BuildSources {
 		if source.IsDefault {
 			item.BuildImage = strings.TrimSpace(source.BuildImage)
 			item.DefaultTag = strings.TrimSpace(source.DefaultTag)
@@ -676,7 +698,7 @@ func normalizeInput(input domainapp.UpsertInput, now time.Time) domainapp.App {
 			break
 		}
 	}
-	return item
+	return item, nil
 }
 
 func nullableString(value string) any {
@@ -688,17 +710,17 @@ func nullableString(value string) any {
 
 func resolveBuildSources(app domainapp.App, inputs []domainapp.BuildSourceInput) []domainapp.BuildSource {
 	if len(inputs) == 0 {
-		if legacy := legacyBuildSource(app); legacy != nil {
+		if legacy := legacyBuildSource(app, app.UpdatedAt); legacy != nil {
 			return []domainapp.BuildSource{*legacy}
 		}
 		return nil
 	}
 
-	now := time.Now().UTC()
 	items := make([]domainapp.BuildSource, 0, len(inputs))
 	defaultSeen := false
 	for index, input := range inputs {
 		item := domainapp.BuildSource{
+			OutputKind: input.OutputKind,
 			ID:         strings.TrimSpace(input.ID),
 			Name:       strings.TrimSpace(input.Name),
 			Type:       input.Type,
@@ -707,8 +729,8 @@ func resolveBuildSources(app domainapp.App, inputs []domainapp.BuildSourceInput)
 			BuildImage: strings.TrimSpace(input.BuildImage),
 			DefaultTag: strings.TrimSpace(input.DefaultTag),
 			Config:     input.Config,
-			CreatedAt:  now,
-			UpdatedAt:  now,
+			CreatedAt:  app.UpdatedAt,
+			UpdatedAt:  app.UpdatedAt,
 		}
 		if item.ID == "" {
 			if index == 0 {
@@ -737,11 +759,10 @@ func resolveBuildSources(app domainapp.App, inputs []domainapp.BuildSourceInput)
 	return items
 }
 
-func legacyBuildSource(app domainapp.App) *domainapp.BuildSource {
+func legacyBuildSource(app domainapp.App, now time.Time) *domainapp.BuildSource {
 	if strings.TrimSpace(app.BuildImage) == "" && strings.TrimSpace(app.DockerfilePath) == "" && strings.TrimSpace(app.BuildContextDir) == "" {
 		return nil
 	}
-	now := time.Now().UTC()
 	return &domainapp.BuildSource{
 		ID:         "default:" + app.ID,
 		Name:       "Repository Dockerfile",
@@ -760,7 +781,7 @@ func legacyBuildSource(app domainapp.App) *domainapp.BuildSource {
 	}
 }
 
-func replaceBuildSourcesTx(tx *gorm.DB, applicationID string, items []domainapp.BuildSource, now time.Time) error {
+func replaceBuildSourcesTx(tx *gorm.DB, applicationID string, items []domainapp.BuildSource) error {
 	if err := tx.Exec(`DELETE FROM application_build_sources WHERE application_id = ?`, applicationID).Error; err != nil {
 		return fmt.Errorf("delete application build sources: %w", err)
 	}
@@ -770,9 +791,9 @@ func replaceBuildSourcesTx(tx *gorm.DB, applicationID string, items []domainapp.
 			return fmt.Errorf("marshal application build source config: %w", err)
 		}
 		if err := tx.Exec(`
-			INSERT INTO application_build_sources (id, application_id, source_name, source_type, enabled, is_default, build_image, default_tag, config, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		`, item.ID, applicationID, item.Name, string(item.Type), item.Enabled, item.IsDefault, nullableString(item.BuildImage), nullableString(item.DefaultTag), string(config), now, now).Error; err != nil {
+			INSERT INTO application_build_sources (id, application_id, source_name, source_type, enabled, is_default, build_image, default_tag, config, created_at, updated_at, output_kind)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		`, item.ID, applicationID, item.Name, string(item.Type), item.Enabled, item.IsDefault, nullableString(item.BuildImage), nullableString(item.DefaultTag), string(config), item.CreatedAt, item.UpdatedAt, nullableString(item.OutputKind)).Error; err != nil {
 			return fmt.Errorf("create application build source: %w", err)
 		}
 	}
@@ -830,6 +851,7 @@ func normalizeServiceInput(applicationID string, input domainapp.ServiceInput, n
 		Name:                strings.TrimSpace(input.Name),
 		Description:         strings.TrimSpace(input.Description),
 		ServiceKind:         serviceKind,
+		ServiceRole:         input.ServiceRole,
 		OwnerTeam:           strings.TrimSpace(input.OwnerTeam),
 		RepositoryProvider:  strings.TrimSpace(input.RepositoryProvider),
 		RepositoryID:        strings.TrimSpace(input.RepositoryID),
@@ -901,11 +923,11 @@ func insertServiceTx(tx *gorm.DB, item domainapp.Service) error {
 	if err := tx.Exec(`
 		INSERT INTO application_services (
 			id, application_id, service_key, service_name, description, service_kind, owner_team, repository_provider, repository_id,
-			repository_project_id, repository_path, default_branch, build_source_id, enabled, metadata, created_at, updated_at, deployment_template
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb)
+			repository_project_id, repository_path, default_branch, build_source_id, enabled, metadata, created_at, updated_at, deployment_template, service_role
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?)
 	`, item.ID, item.ApplicationID, item.Key, item.Name, nullableString(item.Description), string(item.ServiceKind), nullableString(item.OwnerTeam), nullableString(item.RepositoryProvider), nullableString(item.RepositoryID),
 		nullableString(item.RepositoryProjectID), nullableString(item.RepositoryPath), nullableString(item.DefaultBranch), nullableString(item.BuildSourceID),
-		item.Enabled, string(metadata), item.CreatedAt, item.UpdatedAt, string(deploymentTemplate)).Error; err != nil {
+		item.Enabled, string(metadata), item.CreatedAt, item.UpdatedAt, string(deploymentTemplate), nullableString(item.ServiceRole)).Error; err != nil {
 		return fmt.Errorf("create application service: %w", err)
 	}
 	return nil

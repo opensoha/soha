@@ -238,7 +238,7 @@ func writeError(c *gin.Context, err error) {
 		apiresponse.Error(c, 400, "invalid_argument", "invalid resource input or immutable resource")
 		return
 	}
-	if apierrors.IsConflict(err) {
+	if apierrors.IsConflict(err) || apierrors.IsAlreadyExists(err) {
 		apiresponse.Error(c, 409, "conflict", "resource changed; refresh and try again")
 		return
 	}

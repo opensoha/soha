@@ -2,9 +2,11 @@ package delivery
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -12,6 +14,7 @@ import (
 	domaincatalog "github.com/opensoha/soha/internal/domain/catalog"
 	domaindelivery "github.com/opensoha/soha/internal/domain/delivery"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
+	domainresource "github.com/opensoha/soha/internal/domain/resource"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 	"golang.org/x/sync/errgroup"
 )
@@ -84,7 +87,10 @@ func (s *Service) GetApplicationEnvironmentRuntimeSummary(ctx context.Context, p
 	for i := range deployments {
 		deployments[i].Spec.DeliverySnapshot = nil
 	}
+	observedAt := time.Now().UTC()
 	for i := range workloads {
+		workloads[i].ObservedDigest = ""
+		workloads[i].ObservedVersionStatus, workloads[i].ObservedAt = "unavailable", &observedAt
 		if service := runtimeServiceForWorkload(workloads[i], services); service != nil {
 			workloads[i].ServiceID, workloads[i].ServiceKey = service.ID, service.Key
 		}
@@ -102,8 +108,94 @@ func (s *Service) GetApplicationEnvironmentRuntimeSummary(ctx context.Context, p
 		result.Status = runtimeEnvironmentUnavailable
 	}
 	return domaindelivery.ApplicationEnvironmentRuntimeSummary{
-		Environment: result, ObservationStatus: status, ObservedAt: time.Now().UTC(),
+		Environment: result, ObservationStatus: status, ObservedAt: observedAt,
 	}, nil
+}
+
+func (s *Service) ResolveTestRunPrincipal(ctx context.Context, actorID, tokenID string) (domainidentity.Principal, error) {
+	if s.executionPrincipals == nil {
+		return domainidentity.Principal{}, apperrors.ErrAccessDenied
+	}
+	principal, err := s.executionPrincipals.CurrentExecutionPrincipal(ctx, actorID, tokenID)
+	if err != nil {
+		return principal, err
+	}
+	if actorID == "" || principal.UserID != actorID {
+		return domainidentity.Principal{}, apperrors.ErrAccessDenied
+	}
+	return principal, nil
+}
+
+func (s *Service) GetDeliveryTestWorkloadSource(ctx context.Context, principal domainidentity.Principal, workload domaindelivery.ApplicationRuntimeWorkload) (domainresource.ResourceSourceSnapshot, error) {
+	reader, ok := s.targets.(KubernetesImportSourceReader)
+	if !ok {
+		return domainresource.ResourceSourceSnapshot{}, apperrors.ErrUnsupportedOperation
+	}
+	crd := ""
+	if workload.Source != nil {
+		crd = workload.Source.CRDName
+	}
+	return reader.GetImportSource(ctx, principal, workload.ClusterID, workload.Namespace, workload.WorkloadKind, workload.WorkloadName, crd)
+}
+
+func (s *Service) GetDeliveryTestHelmRevision(ctx context.Context, principal domainidentity.Principal, cluster, namespace, name string) (int, error) {
+	reader, ok := s.targets.(HelmImportTargetReader)
+	if !ok {
+		return 0, apperrors.ErrUnsupportedOperation
+	}
+	releases, err := reader.ListHelmReleases(ctx, principal, cluster, namespace)
+	if err != nil {
+		return 0, err
+	}
+	for _, release := range releases {
+		if release.Name == name && release.Namespace == namespace && release.Status == "deployed" {
+			return strconv.Atoi(release.Revision)
+		}
+	}
+	return 0, apperrors.ErrNotFound
+}
+
+func ObserveReadyPodImageDigests(pods []domainresource.PodView) (map[string][]string, int) {
+	digests := make(map[string][]string)
+	readyPods := 0
+	for _, pod := range pods {
+		if pod.Phase != "Running" {
+			continue
+		}
+		ready := false
+		for _, container := range pod.ContainerStatuses {
+			if container.Name == "" || container.Kind == "init" || container.Kind == "ephemeral" || !container.Ready ||
+				(container.State != "" && !strings.EqualFold(container.State, "running")) {
+				continue
+			}
+			ready = true
+			digest := runtimeImageDigest(container.ImageID)
+			if !slices.Contains(digests[container.Name], digest) {
+				digests[container.Name] = append(digests[container.Name], digest)
+			}
+		}
+		if ready {
+			readyPods++
+		}
+	}
+	return digests, readyPods
+}
+
+func runtimeImageDigest(imageID string) string {
+	imageID = strings.TrimSpace(imageID)
+	if _, digest, ok := strings.Cut(imageID, "@"); ok {
+		imageID = digest
+	} else if _, digest, ok := strings.Cut(imageID, "://"); ok {
+		imageID = digest
+	}
+	hash, ok := strings.CutPrefix(imageID, "sha256:")
+	if !ok || len(hash) != 64 {
+		return ""
+	}
+	if _, err := hex.DecodeString(hash); err != nil {
+		return ""
+	}
+	return strings.ToLower(imageID)
 }
 
 func (s *Service) withDeliveryObservation(ctx context.Context) context.Context {

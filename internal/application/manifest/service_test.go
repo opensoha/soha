@@ -3,6 +3,7 @@ package manifest
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -467,5 +468,31 @@ func TestSaveConfigurationRevisionDoesNotExecuteAndRejectsStaleDraft(t *testing.
 	}
 	if promoter.calls != 0 {
 		t.Fatal("configuration save triggered execution")
+	}
+}
+
+func TestSaveEmptyConfigurationRevisionRequiresGitSource(t *testing.T) {
+	for _, renderer := range []string{domainmanifest.RendererRaw, domainmanifest.RendererKustomize} {
+		t.Run(renderer, func(t *testing.T) {
+			repo := &testRepository{source: domainmanifest.Source{Mode: domainmanifest.SourceModeSohaManaged}}
+			service := newTestService(repo, testAuthorizer{})
+			principal := testPrincipal()
+			created, err := service.Create(t.Context(), principal, domainmanifest.Input{Name: "Git template", ApplicationID: "payments", Renderer: renderer})
+			if err != nil {
+				t.Fatal(err)
+			}
+			input := domainmanifest.RevisionInput{ExpectedUpdatedAt: created.UpdatedAt}
+			if _, err := service.SaveRevision(t.Context(), principal, created.ID, input); !errors.Is(err, apperrors.ErrInvalidArgument) {
+				t.Fatalf("empty managed revision error = %v", err)
+			}
+			repo.source = domainmanifest.Source{Mode: domainmanifest.SourceModeGitSynced, RepositoryID: "repo", RefType: domainmanifest.SourceRefCommit, RefValue: strings.Repeat("a", 40), Path: "deploy"}
+			saved, err := service.SaveRevision(t.Context(), principal, created.ID, input)
+			if err != nil || saved.CurrentRevision != 1 || len(repo.revisions) != 1 || len(repo.revisions[0].Files) != 0 {
+				t.Fatalf("Git configuration revision = %+v, error = %v", saved, err)
+			}
+			if _, err := service.Publish(t.Context(), principal, created.ID, "publish"); !errors.Is(err, apperrors.ErrInvalidArgument) {
+				t.Fatalf("empty Git revision published as renderable: %v", err)
+			}
+		})
 	}
 }

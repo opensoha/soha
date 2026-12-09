@@ -39,6 +39,7 @@ import (
 	appcopilot "github.com/opensoha/soha/internal/application/copilot"
 	appdelivery "github.com/opensoha/soha/internal/application/delivery"
 	appdeliverygovernance "github.com/opensoha/soha/internal/application/deliverygovernance"
+	appdeliverytest "github.com/opensoha/soha/internal/application/deliverytest"
 	appdeliverytrigger "github.com/opensoha/soha/internal/application/deliverytrigger"
 	appdirectorysync "github.com/opensoha/soha/internal/application/directorysync"
 	appdocker "github.com/opensoha/soha/internal/application/docker"
@@ -75,6 +76,7 @@ import (
 	apptemplateupdate "github.com/opensoha/soha/internal/application/templateupdate"
 	appvirtualization "github.com/opensoha/soha/internal/application/virtualization"
 	appworkflow "github.com/opensoha/soha/internal/application/workflow"
+	domaincatalog "github.com/opensoha/soha/internal/domain/catalog"
 	domaincluster "github.com/opensoha/soha/internal/domain/cluster"
 	domaincopilot "github.com/opensoha/soha/internal/domain/copilot"
 	directorysyncdomain "github.com/opensoha/soha/internal/domain/directorysync"
@@ -134,6 +136,7 @@ import (
 	copilotrepo "github.com/opensoha/soha/internal/repository/copilot"
 	dashboardrepo "github.com/opensoha/soha/internal/repository/dashboard"
 	deliveryrepo "github.com/opensoha/soha/internal/repository/delivery"
+	deliverytestrepo "github.com/opensoha/soha/internal/repository/deliverytest"
 	deliverytriggerrepo "github.com/opensoha/soha/internal/repository/deliverytrigger"
 	directorysyncrepo "github.com/opensoha/soha/internal/repository/directorysync"
 	dockerrepo "github.com/opensoha/soha/internal/repository/docker"
@@ -199,6 +202,7 @@ type repositories struct {
 	catalogRepository             *catalogrepo.Repository
 	workflowRepository            *workflowrepo.Repository
 	deliveryRepository            *deliveryrepo.Repository
+	deliveryTestRepository        *deliverytestrepo.Repository
 	manifestRepository            *manifestrepo.Repository
 	registryRepository            *registryrepo.Repository
 	releaseRepository             *releaserepo.Repository
@@ -259,7 +263,9 @@ type coreServices struct {
 	accessManagementService        *appaccess.ManagementService
 	accessConsoleService           *appaccess.ConsoleService
 	systemIntegrationService       *appsystemintegration.Service
+	softwareObjectStore            *softwareobjectstoreinfra.Provider
 	secretService                  *appsecret.Service
+	deliveryChannelSecrets         appdelivery.ChannelSecretResolver
 	networkAccessService           *appnetworkaccess.Service
 	networkEndpointOnboarding      *appnetworkaccess.EndpointOnboardingService
 	networkEndpointResponseService *appnetworkaccess.EndpointResponseService
@@ -314,6 +320,7 @@ type deliveryServices struct {
 	aiProductionService       *appaiproduction.Service
 	agentProviderService      *appagentharness.ProviderControlPlane
 	deliveryService           *appdelivery.Service
+	deliveryTestService       *appdeliverytest.Service
 }
 
 type copilotProviderCatalogObserver struct {
@@ -444,6 +451,7 @@ func newRepositories(cfg cfgpkg.Config, databaseStore *dbinfra.Store) *repositor
 		catalogRepository:             catalogrepo.New(db),
 		workflowRepository:            workflowrepo.New(db, durableStorageKeys(cfg)),
 		deliveryRepository:            deliveryrepo.New(db),
+		deliveryTestRepository:        deliverytestrepo.New(db),
 		manifestRepository:            manifestrepo.New(db),
 		registryRepository:            registryrepo.New(db),
 		releaseRepository:             releaserepo.New(db),
@@ -505,7 +513,8 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 	systemIntegrationService.RegisterOAuthProvider("gitlab", gitlabinfra.NewOAuthProvider())
 	objectStoreFactory := softwareobjectstoreinfra.Factory{}
 	systemIntegrationService.RegisterConnectionTester("storage", "s3", objectStoreFactory)
-	softwareStore, err := softwarerepo.New(infra.databaseStore.DB(), softwareobjectstoreinfra.NewProvider(systemIntegrationService))
+	softwareObjectStore := softwareobjectstoreinfra.NewProvider(systemIntegrationService)
+	softwareStore, err := softwarerepo.New(infra.databaseStore.DB(), softwareObjectStore)
 	if err != nil {
 		return nil, fmt.Errorf("build software package storage: %w", err)
 	}
@@ -728,7 +737,9 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 		accessManagementService:        accessManagementService,
 		accessConsoleService:           accessConsoleService,
 		systemIntegrationService:       systemIntegrationService,
+		softwareObjectStore:            softwareObjectStore,
 		secretService:                  secretService,
+		deliveryChannelSecrets:         deliveryChannelSecretAdapter{service: secretService, repo: repos.secretRepository, keys: cfg.Security.CredentialEncryptionKeys, vault: vaultReader},
 		networkAccessService:           networkAccessService,
 		networkEndpointOnboarding:      networkEndpointOnboarding,
 		networkEndpointResponseService: networkEndpointResponseService,
@@ -930,6 +941,7 @@ func newDeliveryCoreServices(cfg cfgpkg.Config, infra *infrastructure, repos *re
 		cfg.Runtime.ExecutionJobTTLSeconds, cfg.Runtime.ExecutionRunnerToken, permissions,
 	)
 	executionService.SetSecretLeaseService(secretService)
+	executionService.SetUploadTicketRepository(repos.deliveryRepository)
 	outpostLifecycle, outpostExecutor, err := newOutpostRuntimeServices(cfg, infra, permissions, audit, executionService)
 	if err != nil {
 		return nil, fmt.Errorf("build Outpost lifecycle services: %w", err)
@@ -942,6 +954,7 @@ func newDeliveryCoreServices(cfg cfgpkg.Config, infra *infrastructure, repos *re
 		},
 		helm,
 	)
+	releases.SetFloorPolicyReader(repos.catalogRepository)
 	marketplaceProvider, err := startupMarketplaceProvider(cfg.Plugins.Marketplace, runtimeSnapshot, infra.logger)
 	if err != nil {
 		return nil, err
@@ -1303,12 +1316,30 @@ func newDeliveryServices(lifecycleCtx context.Context, cfg cfgpkg.Config, infra 
 	deliveryService.SetServiceReferenceManifestConfigurationReader(repos.manifestRepository)
 	deliveryService.SetExecutionPrincipalReader(core.identityService)
 	deliveryService.SetDockerDelivery(dockerService)
+	deliveryService.SetDockerComposeRuntimeReader(dockerService)
+	if virtualizationService != nil {
+		deliveryService.SetVMHostExecutionGateway(deliveryVMGatewayAdapter{service: virtualizationService})
+	}
+	deliveryService.SetVMRunnerIdentityReader(repos.deliveryRepository)
 	deliveryService.SetLogRuntime(core.resourceService.Logs(), core.identityService)
 	governanceService, governanceErr := appdeliverygovernance.New(repos.deliveryRepository, core.auditService)
 	if governanceErr != nil {
 		panic(fmt.Errorf("build delivery governance service: %w", governanceErr))
 	}
+	governanceService.SetTestRunReader(repos.deliveryTestRepository)
+	governanceService.SetSigningKeyReader(repos.deliveryRepository)
 	deliveryService.SetGovernance(governanceService)
+	deliveryService.SetTestPlanKeyResolver(governanceService)
+	deliveryService.SetTestRunTraceReader(repos.deliveryTestRepository)
+	deliveryService.SetAPIBasePath(cfg.HTTP.BasePath)
+	core.executionService.SetRunnerIdentityReader(repos.deliveryRepository)
+	wireDeliveryObjectStorage(deliveryService, core)
+	wireDeliveryChannelPublishers(deliveryService, core)
+	deliveryTestService := newDeliveryTestService(infra, repos, core, deliveryService)
+	deliveryTestService.SetGovernanceEvaluator(governanceService)
+	core.executionService.SetTestRunCallbackHandler(deliveryTestService.SettleExecutionTaskCallback)
+	core.executionService.SetVMDeployCallbackHandler(deliveryService.SettleVMExecutionTaskCallback)
+	deliveryService.SetTestStageExecutor(deliveryTestService)
 	core.catalogService.SetTemplateUsageRuntimeReaders(appcatalog.TemplateUsageRuntimeReaders{
 		Builds:    core.buildService,
 		Workflows: workflowService,
@@ -1347,6 +1378,7 @@ func newDeliveryServices(lifecycleCtx context.Context, cfg cfgpkg.Config, infra 
 		aiProductionService:   aiProductionService,
 		agentProviderService:  agentProviderService,
 		deliveryService:       deliveryService,
+		deliveryTestService:   deliveryTestService,
 	}
 	core.runtimeConfigService.RegisterApplier(newModuleLifecycleApplier(lifecycleCtx, map[string]restartableModule{
 		appruntimeconfig.KeyModuleMonitoring:     core.monitoringService,
@@ -1657,6 +1689,7 @@ func newDeliveryRouteServices(cfg cfgpkg.Config, infra *infrastructure, repos *r
 	core.executionService.SetExecutionTaskHydrator(sshExecutionHydrator{delivery: delivery.deliveryService, virtualization: delivery.virtualizationService})
 	core.secretService.SetReferenceReader(delivery.virtualizationService.ListCredentialReferences)
 	core.executionService.AddExecutionTaskSink(delivery.virtualizationService)
+	core.executionService.AddExecutionTaskSink(deliveryVMResultSink(delivery.deliveryService.RecordExecutionTaskResult))
 	delivery.workflowService.SetDeliveryRuntime(delivery.deliveryService, core.identityService)
 	core.executionService.AddExecutionTaskSink(manifestDeclarativeService)
 	deliveryDocuments := appcatalog.NewDocuments(core.catalogService, delivery.workflowService, core.applicationService, repos.catalogRepository)
@@ -1748,6 +1781,7 @@ func wirePlatformRouteHandlers(dependencies *apiRoutes.Dependencies, cfg cfgpkg.
 		core.catalogService, core.catalogService, core.catalogService,
 	)
 	dependencies.Delivery = newDeliveryHandler(delivery.deliveryService, cfg.Runtime.ExecutionRunnerKeys, core.clusterService)
+	dependencies.DeliveryTesting = apiHandlers.NewDeliveryTestingHandler(delivery.deliveryTestService).WithUploads(core.executionService)
 	dependencies.Applications = apiHandlers.NewApplicationHandlerWithServices(
 		core.applicationService, core.applicationService, core.applicationService,
 	)
@@ -1830,6 +1864,41 @@ func wirePlatformRouteHandlers(dependencies *apiRoutes.Dependencies, cfg cfgpkg.
 		AccessURL:              core.runtimeConfigService,
 	})
 	dependencies.Authn = core.identityService
+}
+
+type deliveryTestCatalog struct{ *appcatalog.Service }
+
+func (c deliveryTestCatalog) ListApplicationEnvironments(ctx context.Context, principal domainidentity.Principal, appID string) ([]domaincatalog.ApplicationEnvironment, error) {
+	if appID == "" {
+		return c.Service.ListApplicationEnvironments(ctx, principal)
+	}
+	return c.ListApplicationEnvironmentsByApplication(ctx, principal, appID)
+}
+
+func newDeliveryTestService(infra *infrastructure, repos *repositories, core *coreServices, deliveryService *appdelivery.Service) *appdeliverytest.Service {
+	service := appdeliverytest.New(repos.deliveryTestRepository, deliveryTestCatalog{core.catalogService}, repos.deliveryRepository, core.permissionResolver)
+	service.SetRecorders(core.auditService, core.operationService)
+	service.SetPlanAuthorizer(core.applicationService.AuthorizeApplicationPermission)
+	var gatewayReader deliveryTestGatewayReader
+	if core.resourceService != nil {
+		gatewayReader = core.resourceService.Network()
+	}
+	runtimeAdapter := newDeliveryTestRuntimeAdapter(deliveryService, gatewayReader)
+	service.SetTargetProofObserver(runtimeAdapter)
+	service.SetEndpointSource(runtimeAdapter)
+	if core.softwareObjectStore != nil {
+		service.SetObjectStorage(core.softwareObjectStore)
+	}
+	db := infra.databaseStore.DB()
+	service.SetRunTransaction(func(ctx context.Context, id string, apply func(context.Context) error) error {
+		return dbtx.Within(ctx, db, func(txCtx context.Context) error {
+			if err := dbtx.DB(txCtx, db).Exec(`SELECT pg_advisory_xact_lock(hashtextextended(?,0))`, "delivery-test-run/"+id).Error; err != nil {
+				return fmt.Errorf("lock delivery test run: %w", err)
+			}
+			return apply(txCtx)
+		})
+	})
+	return service
 }
 
 func newDeliveryHandler(service *appdelivery.Service, keys keyring.Ring, agents apiHandlers.DeliveryAgentAuthenticator) *apiHandlers.DeliveryHandler {

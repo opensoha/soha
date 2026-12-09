@@ -21,6 +21,7 @@ const (
 )
 
 type DeliveryTargetInput struct {
+	Stages                   []string                    `json:"-"`
 	TemplateCandidateID      string                      `json:"templateCandidateId,omitempty"`
 	ID                       string                      `json:"id"`
 	ApplicationID            string                      `json:"applicationId"`
@@ -37,6 +38,7 @@ type DeliveryTargetInput struct {
 }
 
 type DeliveryWorkflowDefinition struct {
+	Stages                  []string              `json:"stages,omitempty"`
 	Name                    string                `json:"name"`
 	Mode                    string                `json:"mode,omitempty"`
 	StopOnFailure           *bool                 `json:"stopOnFailure,omitempty"`
@@ -79,6 +81,8 @@ type DeliveryBatchInput struct {
 }
 
 type DeliveryTargetSnapshot struct {
+	RequiresApproval     bool                                     `json:"_requiresApproval,omitempty"`
+	RequiresPreflight    bool                                     `json:"_requiresPreflight,omitempty"`
 	TemplateUpdate       *sohaapi.TemplateUpdateReceipt           `json:"templateUpdate,omitempty"`
 	FrozenScope          map[string]string                        `json:"_frozenScope,omitempty"`
 	FrozenDocker         *domaindocker.PreparedDeliveryProject    `json:"_frozenDocker,omitempty"`

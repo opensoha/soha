@@ -65,6 +65,14 @@ func TestDeliveryBatchMenusRequireWorkflowAndWorkbenchPermissions(t *testing.T) 
 	}
 }
 
+func TestDeliveryEnvironmentDirectoryRequiresDeliveryWorkbench(t *testing.T) {
+	item := domainmenu.Record{ID: "delivery-environment-directory", Path: "/delivery/environments", Enabled: true}
+	if isVisibleByPermissions(item, []string{appaccess.PermDeliveryApplicationEnvView}) ||
+		!isVisibleByPermissions(item, []string{appaccess.PermDeliveryApplicationEnvView, appaccess.PermWorkbenchDeliveryView}) {
+		t.Fatal("environment directory must require both the view and Delivery workbench permissions")
+	}
+}
+
 func TestDeliveryWorkbenchTaskMenusUseAnyEvidencePermission(t *testing.T) {
 	overviewMenu := domainmenu.Record{ID: "delivery-overview", Path: "/delivery/overview"}
 	testingMenu := domainmenu.Record{ID: "delivery-testing", Path: "/delivery/testing"}
@@ -84,6 +92,25 @@ func TestDeliveryWorkbenchTaskMenusUseAnyEvidencePermission(t *testing.T) {
 	}
 	if !isVisibleByPermissions(analysisMenu, []string{appaccess.PermWorkbenchDeliveryView, appaccess.PermDeliveryReleaseBoardView}) {
 		t.Fatalf("delivery analysis menu should be visible with release board evidence permission")
+	}
+
+	templatesHub := domainmenu.Record{ID: "delivery-templates", Path: "/delivery/templates"}
+	infraHub := domainmenu.Record{ID: "delivery-infrastructure", Path: "/delivery/infrastructure"}
+	recordsHub := domainmenu.Record{ID: "execution-history", Path: "/execution-history"}
+	if isVisibleByPermissions(templatesHub, []string{appaccess.PermDeliveryBuildTemplatesView}) {
+		t.Fatalf("delivery templates hub should require %s", appaccess.PermWorkbenchDeliveryView)
+	}
+	if !isVisibleByPermissions(templatesHub, []string{appaccess.PermWorkbenchDeliveryView, appaccess.PermDeliveryWorkflowTemplatesView}) {
+		t.Fatal("delivery templates hub should accept any template tab permission")
+	}
+	if isVisibleByPermissions(infraHub, []string{appaccess.PermDeliveryRegistriesView}) {
+		t.Fatalf("delivery infrastructure hub should require %s", appaccess.PermWorkbenchDeliveryView)
+	}
+	if !isVisibleByPermissions(infraHub, []string{appaccess.PermWorkbenchDeliveryView, appaccess.PermDeliveryRegistriesView}) {
+		t.Fatal("delivery infrastructure hub should accept registry or environment view permission")
+	}
+	if !isVisibleByPermissions(recordsHub, []string{appaccess.PermWorkbenchDeliveryView, appaccess.PermDeliveryReleasesView}) {
+		t.Fatal("delivery records hub should accept release records view permission")
 	}
 }
 

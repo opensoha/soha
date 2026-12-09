@@ -26,6 +26,48 @@ export type DeliveryDocumentApplyInput = SohaAPISchemas['DeliveryDocumentApplyIn
 export type DeliveryDocumentImport = SohaAPISchemas['DeliveryDocumentImport']
 export type DeliveryDocumentExport = SohaAPISchemas['DeliveryDocumentExport']
 export type DeliveryDocumentSourceInfo = SohaAPISchemas['DeliveryDocumentSourceInfo']
+export type ArtifactOutputSpec = SohaAPISchemas['ArtifactOutputSpec']
+export type DeliveryBundlePackageFile = SohaAPISchemas['DeliveryBundlePackageFile']
+export type DeliveryArtifactTraceResponse = SohaAPISchemas['DeliveryArtifactTraceResponse']
+export type DeliveryArtifactTraceMatch = SohaAPISchemas['DeliveryArtifactTraceMatch']
+export type DeliveryReleaseBundlePromoteRequest =
+  SohaAPISchemas['DeliveryReleaseBundlePromoteRequest']
+export type DeliveryReleaseBundleSignatureRequest =
+  SohaAPISchemas['DeliveryReleaseBundleSignatureRequest']
+export type DeliverySigningKey = SohaAPISchemas['DeliverySigningKey']
+export type DeliverySigningKeyInput = SohaAPISchemas['DeliverySigningKeyInput']
+export type DeliveryRunnerIdentity = SohaAPISchemas['DeliveryRunnerIdentity']
+export type DeliveryRunnerIdentityInput = SohaAPISchemas['DeliveryRunnerIdentityInput']
+export type DockerConfigFileMount = SohaAPISchemas['DockerConfigFileMount']
+export type ArtifactChannelFileSelector = SohaAPISchemas['ArtifactChannelFileSelector']
+export type ArtifactPublishConfiguration = SohaAPISchemas['ArtifactPublishConfiguration']
+export type DeliveryComposeEndpoint = SohaAPISchemas['DeliveryComposeEndpoint']
+export type DeliveryComposeContainer = SohaAPISchemas['DeliveryComposeContainer']
+export type DeliveryComposeRuntime = SohaAPISchemas['DeliveryComposeRuntime']
+export type DeliveryChannelSelectedFile = SohaAPISchemas['DeliveryChannelSelectedFile']
+export type DeliveryChannelPublication = SohaAPISchemas['DeliveryChannelPublication']
+export type DeliveryChannelPublishRequest = SohaAPISchemas['DeliveryChannelPublishRequest']
+export type DeliveryChannelWithdrawRequest = SohaAPISchemas['DeliveryChannelWithdrawRequest']
+export type DeliveryChannelPublicationListParams = NonNullable<
+  SohaAPIOperations['listDeliveryChannelPublications']['parameters']['query']
+>
+export type VMHealthCheckSpec = SohaAPISchemas['VMHealthCheckSpec']
+export type VMHostTransportOverride = SohaAPISchemas['VMHostTransportOverride']
+export type VMDeliveryConfiguration = SohaAPISchemas['VMDeliveryConfiguration']
+export type DeliveryVMCommandDiffItem = SohaAPISchemas['DeliveryVMCommandDiffItem']
+export type DeliveryVMHostExecution = SohaAPISchemas['DeliveryVMHostExecution']
+export type DeliveryVMDeploymentSummary = SohaAPISchemas['DeliveryVMDeploymentSummary']
+export type DeliveryVMDeployment = SohaAPISchemas['DeliveryVMDeployment']
+export type DeliveryVMRuntimeHost = SohaAPISchemas['DeliveryVMRuntimeHost']
+export type DeliveryVMRuntime = SohaAPISchemas['DeliveryVMRuntime']
+export type DeliveryVMDeployRequest = SohaAPISchemas['DeliveryVMDeployRequest']
+export type DeliveryVMReprobeRequest = SohaAPISchemas['DeliveryVMReprobeRequest']
+export type DeliveryVMRetryFailedRequest = SohaAPISchemas['DeliveryVMRetryFailedRequest']
+export type DeliveryVMRollbackRequest = SohaAPISchemas['DeliveryVMRollbackRequest']
+export type DeliveryVMCancelRequest = SohaAPISchemas['DeliveryVMCancelRequest']
+export type DeliveryVMDeploymentListParams = NonNullable<
+  SohaAPIOperations['listDeliveryVMDeployments']['parameters']['query']
+>
 export type DeliveryTrigger = SohaAPISchemas['DeliveryTrigger']
 export type DeliveryTriggerInput = SohaAPISchemas['DeliveryTriggerInput']
 export type DeliveryTriggerEvent = SohaAPISchemas['DeliveryTriggerEvent']
@@ -41,6 +83,10 @@ export type WorkflowCatalogEntry = SohaAPISchemas['WorkflowCatalogEntry']
 export type WorkflowCatalogPage = SohaAPISchemas['WorkflowCatalogPage']
 export type DeliveryExecutionHistoryPage = SohaAPISchemas['DeliveryExecutionHistoryPage']
 export type DeliveryExecutionHistoryEntry = SohaAPISchemas['DeliveryExecutionHistoryEntry']
+export type DeliveryFloorPolicy = SohaAPISchemas['DeliveryFloorPolicy']
+export type DeliveryWorkflowDefinition = SohaAPISchemas['DeliveryWorkflowDefinition']
+export type DeliveryBatchTemplateDefinition = SohaAPISchemas['DeliveryBatchTemplateDefinition']
+export type ApplicationService = SohaAPISchemas['ApplicationService']
 export type DeliveryExecutionHistoryParams = NonNullable<
   SohaAPIOperations['listDeliveryExecutionHistory']['parameters']['query']
 >
@@ -90,6 +136,7 @@ export interface DeliveryEnvironment {
   sortOrder: number
   isProduction: boolean
   requiresApproval: boolean
+  floorPolicy?: DeliveryFloorPolicy
   enabled: boolean
   createdAt: string
   updatedAt: string
@@ -204,17 +251,29 @@ export interface BuildRepositoryRefInput {
   refName: string
 }
 
+export interface DeliveryArtifactListParams {
+  applicationId?: string
+  applicationEnvironmentId?: string
+  releaseBundleId?: string
+  kind?: string
+  digest?: string
+  limit?: number
+}
+
 export interface BuildSourceConfig extends Record<string, unknown> {
   repositoryId?: string
   repositoryBindings?: BuildRepositoryBinding[]
   buildpacks?: SohaAPISchemas['BuildpacksConfiguration']
   secretRefs?: SohaAPISchemas['SecretReferenceMap']
+  artifactOutputSpec?: ArtifactOutputSpec
+  buildCommands?: string[]
 }
 
 export interface BuildSource extends ContractBuildSource {
   id: string
   name: string
   type: ContractBuildSource['type']
+  outputKind?: 'oci_image' | 'file_artifact' | 'app_package'
   enabled: boolean
   isDefault: boolean
   buildImage?: string
@@ -534,8 +593,14 @@ export interface ReleaseBundle extends ContractReleaseBundle {
   version: string
   sourceType: string
   status: string
+  artifactKind?: 'oci_image' | 'file_artifact' | 'app_package'
   artifactRef?: string
   artifactDigest?: string
+  manifestDigest?: string
+  packageFiles?: DeliveryBundlePackageFile[]
+  signatureStatus?: 'unsigned' | 'verified' | 'invalid'
+  signatureKeyId?: string
+  signaturePayload?: string
   artifacts?: ExecutionArtifact[]
   metadata?: ContractStructuredJSONMap
   createdAt: string
@@ -762,6 +827,9 @@ export interface ApplicationRuntimeWorkload {
   latestBuild?: BuildRecord
   latestWorkflow?: WorkflowRun
   latestRelease?: ReleaseRecord
+  observedDigest?: string
+  observedVersionStatus?: 'verified' | 'mixed' | 'unavailable'
+  observedAt?: string
 }
 
 export interface ApplicationRuntimeEnvironment {

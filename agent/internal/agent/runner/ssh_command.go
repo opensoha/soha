@@ -68,11 +68,19 @@ func (r *Runner) checkSSHCommandAuthorization(ctx context.Context, input sohaapi
 	return nil
 }
 
-func (r *Runner) executeSSHCommand(ctx context.Context, task ExecutionTask) {
-	r.metrics.markStarted(metricScopeExecution)
+func (r *Runner) decodeSSHCommandTask(task ExecutionTask) (sohaapi.AgentSSHCommandRequest, bool) {
 	var input sohaapi.AgentSSHCommandRequest
 	raw, _ := json.Marshal(task.Payload["sshCommand"])
-	valid := json.Unmarshal(raw, &input) == nil && r.sshClusterID != "" && input.Session.ExecutionClusterID == r.sshClusterID && task.ProviderKind == "vm_ssh."+r.sshClusterID && input.Session.SessionID == task.ID && input.TimeoutSeconds == task.TimeoutSeconds && input.TimeoutSeconds >= 1 && input.TimeoutSeconds <= 300 && len(input.Command) > 0 && len(input.Command) <= 16384 && !strings.ContainsRune(input.Command, 0) && ValidateSSHRequest(r.cfg, input.Session) == nil
+	valid := json.Unmarshal(raw, &input) == nil && r.sshClusterID != "" && input.Session.ExecutionClusterID == r.sshClusterID &&
+		task.ProviderKind == "vm_ssh."+r.sshClusterID && input.Session.SessionID == task.ID && input.TimeoutSeconds == task.TimeoutSeconds &&
+		input.TimeoutSeconds >= 1 && input.TimeoutSeconds <= 300 && len(input.Command) > 0 && len(input.Command) <= 16384 &&
+		!strings.ContainsRune(input.Command, 0) && ValidateSSHRequest(r.cfg, input.Session) == nil
+	return input, valid
+}
+
+func (r *Runner) executeSSHCommand(ctx context.Context, task ExecutionTask) {
+	r.metrics.markStarted(metricScopeExecution)
+	input, valid := r.decodeSSHCommandTask(task)
 	sum := sha256.Sum256([]byte(input.Command))
 	result := sohaapi.AgentSSHCommandResult{SessionID: task.ID, AgentID: r.cfg.AgentID, CommandDigest: "sha256:" + hex.EncodeToString(sum[:]), Effect: "not_started", Stopped: true}
 	stage := "validation"

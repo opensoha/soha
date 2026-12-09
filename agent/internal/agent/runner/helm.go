@@ -44,24 +44,7 @@ func (r *Runner) executeHelmTask(ctx context.Context, task ExecutionTask) {
 	r.registerActiveTask(task, cancel)
 	defer r.unregisterActiveTask(task.ID)
 	result := sohaapi.HelmExecutionTaskResult{Stopped: true}
-	var payload sohaapi.HelmExecutionTaskPayload
-	encoded, err := json.Marshal(task.Payload["helm"])
-	if err == nil {
-		err = json.Unmarshal(encoded, &payload)
-	}
-	if err == nil {
-		err = helmrelease.ValidateTaskIdentity(payload)
-	}
-	expectedProvider := helmAgentProviderPrefix + r.helmClusterID
-	if helmrelease.IsInitialization(payload.Snapshot) {
-		expectedProvider = helmrelease.InitializationProviderPrefix + r.helmClusterID
-	}
-	if err == nil && (r.helmExecutor == nil || payload.Snapshot.ClusterID != r.helmClusterID || task.ProviderKind != expectedProvider || task.TaskKind != "helm_"+string(payload.Action)) {
-		err = fmt.Errorf("helm runtime identity mismatch")
-	}
-	if err == nil && payload.Action == sohaapi.Apply && !r.helmMutationAllowed(payload.Snapshot.Operation) {
-		err = fmt.Errorf("helm delivery mutation is not allowlisted")
-	}
+	payload, err := r.decodeHelmTask(task)
 	if err == nil {
 		current, ok := r.callback(ctx, task, "running", map[string]any{"helm": sohaapi.HelmExecutionTaskResult{}})
 		if !ok {
@@ -91,6 +74,28 @@ func (r *Runner) executeHelmTask(ctx context.Context, task ExecutionTask) {
 	result.Diagnostics = nil
 	r.finalCallback(context.WithoutCancel(ctx), task, status, map[string]any{"helm": result})
 	r.metrics.markOutcome(metricScopeExecution, status)
+}
+
+func (r *Runner) decodeHelmTask(task ExecutionTask) (sohaapi.HelmExecutionTaskPayload, error) {
+	var payload sohaapi.HelmExecutionTaskPayload
+	encoded, err := json.Marshal(task.Payload["helm"])
+	if err == nil {
+		err = json.Unmarshal(encoded, &payload)
+	}
+	if err == nil {
+		err = helmrelease.ValidateTaskIdentity(payload)
+	}
+	expectedProvider := helmAgentProviderPrefix + r.helmClusterID
+	if helmrelease.IsInitialization(payload.Snapshot) {
+		expectedProvider = helmrelease.InitializationProviderPrefix + r.helmClusterID
+	}
+	if err == nil && (r.helmExecutor == nil || payload.Snapshot.ClusterID != r.helmClusterID || task.ProviderKind != expectedProvider || task.TaskKind != "helm_"+string(payload.Action)) {
+		err = fmt.Errorf("helm runtime identity mismatch")
+	}
+	if err == nil && payload.Action == sohaapi.Apply && !r.helmMutationAllowed(payload.Snapshot.Operation) {
+		err = fmt.Errorf("helm delivery mutation is not allowlisted")
+	}
+	return payload, err
 }
 
 func (r *Runner) helmMutationAllowed(operation sohaapi.HelmDeliverySnapshotOperation) bool {

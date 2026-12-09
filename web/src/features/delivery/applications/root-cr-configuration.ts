@@ -100,6 +100,41 @@ export function rootCRPackageInput(
   }
 }
 
+export function rootCROwnershipPayload(
+  binding: ApplicationEnvironment,
+  workload: ApplicationRuntimeWorkload,
+  configRef: string,
+  generation: number,
+  managed: boolean,
+) {
+  const target = binding.targets?.find((item) => item.id === workload.targetId)
+  if (!target || target.workloadKind !== 'CustomResource' || !workload.source?.crdName)
+    throw new Error('根 CR 关联已失效。')
+  let source: { resource?: { uid?: string } }
+  try {
+    source = JSON.parse(String(target.metadata?.resourceSource ?? ''))
+  } catch {
+    throw new Error('根 CR 身份无效。')
+  }
+  const uid = workload.source.resource.uid ?? ''
+  if (
+    !uid ||
+    source.resource?.uid !== uid ||
+    !Number.isSafeInteger(generation) ||
+    generation < 1 ||
+    (managed && !configRef)
+  )
+    throw new Error('发布控制权必须绑定原 UID 和已审阅的配置基线。')
+  return {
+    ownershipMode: (managed ? 'managed' : 'observe_only') as 'managed' | 'observe_only',
+    executorKind: managed ? 'manifest_ssa' : 'observe_only',
+    configRef: managed ? configRef : undefined,
+    rootCRGeneration: generation,
+    expectedUpdatedAt: binding.updatedAt,
+    expectedUid: uid,
+  }
+}
+
 export function rootCRControlPayload(
   binding: ApplicationEnvironment,
   workload: ApplicationRuntimeWorkload,

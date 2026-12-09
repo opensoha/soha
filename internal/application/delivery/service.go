@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	appaccess "github.com/opensoha/soha/internal/application/access"
 	deliverygovernance "github.com/opensoha/soha/internal/application/deliverygovernance"
 	domainapp "github.com/opensoha/soha/internal/domain/application"
@@ -111,7 +113,7 @@ type HelmImportTargetReader interface {
 
 type KubernetesImportSourceReader interface {
 	GetImportSource(context.Context, domainidentity.Principal, string, string, string, string, string) (domainresource.ResourceSourceSnapshot, error)
-	AuthorizeImportManagement(context.Context, domainidentity.Principal, string, string, string) error
+	AuthorizeImportManagement(ctx context.Context, principal domainidentity.Principal, clusterID, namespace, workloadKind, name string) error
 }
 
 type KubernetesImportExtendedReader interface {
@@ -144,6 +146,10 @@ type OperationRecorder interface {
 	Record(context.Context, domainoperation.Entry) error
 }
 
+type TestPlanKeyResolver interface {
+	ResolveTestPlanIDsByKeys(context.Context, string, []string) (resolvedIDs []string, missingKeys []string, err error)
+}
+
 type Service struct {
 	executionPrincipals ExecutionPrincipalReader
 	templateUpdates     TemplateUpdates
@@ -162,12 +168,23 @@ type Service struct {
 	audit               AuditRecorder
 	operations          OperationRecorder
 	governance          *deliverygovernance.Service
+	testPlanKeys        TestPlanKeyResolver
+	artifactStorage     ArtifactObjectReader
+	testRunTraceReader  TestRunTraceReader
 	logs                LogRuntime
 	logTickets          LogStreamTicketIssuer
 	manifestPackages    ManifestPackageWriter
 	manifestDelivery    ManifestDelivery
 	referenceManifests  ServiceReferenceManifestConfigurationReader
 	docker              DockerDelivery
+	dockerRuntime       DockerComposeRuntimeReader
+	channelSoftware     ChannelSoftwarePublisher
+	channelObjectStore  ChannelObjectWriter
+	channelAppHosting   ChannelAppHostingPublisher
+	channelSecrets      ChannelSecretResolver
+	channelHTTPClient   ChannelHTTPClientFactory
+	vmGateway           VMHostExecutionGateway
+	vmRunners           VMRunnerIdentityReader
 	helm                HelmDeliveryDependencies
 }
 
@@ -220,6 +237,10 @@ func (s *Service) SetManifestDelivery(runtime ManifestDelivery) {
 
 func (s *Service) SetGovernance(service *deliverygovernance.Service) {
 	s.governance = service
+}
+
+func (s *Service) SetTestPlanKeyResolver(resolver TestPlanKeyResolver) {
+	s.testPlanKeys = resolver
 }
 
 func (s *Service) SetLogRuntime(logs LogRuntime, tickets LogStreamTicketIssuer) {
@@ -354,91 +375,6 @@ func isRuntimeObservationFailure(err error) bool {
 		errors.Is(err, context.DeadlineExceeded) ||
 		errors.Is(err, apperrors.ErrAccessDenied) ||
 		errors.Is(err, apperrors.ErrUnauthorized)
-}
-
-func (s *Service) GetApplicationWorkloadRuntimeDetail(ctx context.Context, principal domainidentity.Principal, applicationID, bindingID, workloadName string) (domaindelivery.ApplicationWorkloadRuntimeDetail, error) {
-	app, err := s.applications.Get(ctx, principal, strings.TrimSpace(applicationID))
-	if err != nil {
-		return domaindelivery.ApplicationWorkloadRuntimeDetail{}, err
-	}
-	binding, err := s.catalog.GetApplicationEnvironment(ctx, principal, strings.TrimSpace(bindingID))
-	if err != nil {
-		return domaindelivery.ApplicationWorkloadRuntimeDetail{}, err
-	}
-	if binding.ApplicationID != app.ID {
-		return domaindelivery.ApplicationWorkloadRuntimeDetail{}, fmt.Errorf("application environment does not belong to application")
-	}
-	_, environments, bundles, tasks, builds, workflows, releases, err := s.loadDeliveryContext(ctx, principal, app.ID)
-	if err != nil {
-		return domaindelivery.ApplicationWorkloadRuntimeDetail{}, err
-	}
-	var environment *domaincatalog.Environment
-	for _, item := range environments {
-		if item.ID == binding.EnvironmentID {
-			copyItem := item
-			environment = &copyItem
-			break
-		}
-	}
-	runtimeBinding, _, err := s.manifestRuntimeBinding(ctx, principal, binding)
-	if err != nil {
-		return domaindelivery.ApplicationWorkloadRuntimeDetail{}, err
-	}
-	workloads, err := s.listRuntimeWorkloadsForBinding(ctx, principal, app, runtimeBinding, bundles, tasks, builds, workflows, releases)
-	if err != nil {
-		return domaindelivery.ApplicationWorkloadRuntimeDetail{}, err
-	}
-	selected, err := selectRuntimeWorkload(workloads, strings.TrimSpace(workloadName))
-	if err != nil {
-		return domaindelivery.ApplicationWorkloadRuntimeDetail{}, err
-	}
-	if selected.SourceStatus != "" {
-		if selected.SourceStatus != "linked" && selected.SourceStatus != "changed" {
-			return domaindelivery.ApplicationWorkloadRuntimeDetail{}, fmt.Errorf("%w: linked workload identity is unavailable", apperrors.ErrConflict)
-		}
-	}
-	if selected.WorkloadKind != "Deployment" {
-		return domaindelivery.ApplicationWorkloadRuntimeDetail{}, fmt.Errorf("%w: use the linked source resource view", apperrors.ErrUnsupportedOperation)
-	}
-	var (
-		deployment domainresource.DeploymentDetailView
-		pods       []domainresource.PodView
-		services   []domainresource.ServiceView
-		ingresses  []domainresource.IngressView
-		errs       [4]error
-		group      sync.WaitGroup
-	)
-	group.Go(func() {
-		deployment, errs[0] = s.targets.GetDeploymentDetail(ctx, principal, selected.ClusterID, selected.Namespace, selected.WorkloadName)
-	})
-	group.Go(func() {
-		pods, errs[1] = s.targets.ListPods(ctx, principal, selected.ClusterID, selected.Namespace)
-	})
-	group.Go(func() {
-		services, errs[2] = s.targets.ListServices(ctx, principal, selected.ClusterID, selected.Namespace)
-	})
-	group.Go(func() {
-		ingresses, errs[3] = s.targets.ListIngresses(ctx, principal, selected.ClusterID, selected.Namespace)
-	})
-	group.Wait()
-	for _, err := range errs {
-		if err != nil {
-			return domaindelivery.ApplicationWorkloadRuntimeDetail{}, err
-		}
-	}
-	if err := s.verifyImportedRuntimeIdentity(ctx, principal, *selected); err != nil {
-		return domaindelivery.ApplicationWorkloadRuntimeDetail{}, err
-	}
-	return domaindelivery.ApplicationWorkloadRuntimeDetail{
-		Application: app,
-		Binding:     binding,
-		Environment: environment,
-		Workload:    *selected,
-		Deployment:  deployment,
-		Pods:        filterPodsBySelector(pods, deployment.Selector),
-		Services:    filterServicesBySelector(services, deployment.Selector),
-		Ingresses:   filterIngressesByServices(ingresses, filterServicesBySelector(services, deployment.Selector)),
-	}, nil
 }
 
 func (s *Service) GetApplicationEnvironmentDetail(ctx context.Context, principal domainidentity.Principal, bindingID string) (domaindelivery.ApplicationEnvironmentDetail, error) {
@@ -860,6 +796,42 @@ func (s *Service) ListArtifacts(ctx context.Context, principal domainidentity.Pr
 			return nil, err
 		}
 	}
+	return s.listVisibleArtifacts(ctx, principal, filter, scopeApplicationID != "" || scopeEnvironmentID != "")
+}
+
+func (s *Service) listVisibleArtifacts(ctx context.Context, principal domainidentity.Principal, filter domaindelivery.ArtifactFilter, preScoped bool) ([]domaindelivery.ExecutionArtifact, error) {
+	const maxArtifactFilterBatches = 10
+	targetLimit := filter.Limit
+	if preScoped || targetLimit <= 0 {
+		return s.filterVisibleArtifacts(ctx, principal, filter)
+	}
+	batch := filter
+	batch.Limit = max(targetLimit, 50)
+	filtered := make([]domaindelivery.ExecutionArtifact, 0, targetLimit)
+	for step := 0; step < maxArtifactFilterBatches && len(filtered) < targetLimit; step++ {
+		raw, err := s.repository.ListArtifacts(ctx, batch)
+		if err != nil {
+			return nil, err
+		}
+		for _, item := range raw {
+			if err := s.authorizeRuntimeScope(ctx, principal, item.ApplicationID, item.ApplicationEnvironmentID); err == nil {
+				filtered = append(filtered, item)
+				if len(filtered) >= targetLimit {
+					return filtered, nil
+				}
+			} else if !isHiddenRuntimeScopeError(err) {
+				return nil, err
+			}
+		}
+		if len(raw) < batch.Limit {
+			break
+		}
+		batch.Offset += len(raw)
+	}
+	return filtered, nil
+}
+
+func (s *Service) filterVisibleArtifacts(ctx context.Context, principal domainidentity.Principal, filter domaindelivery.ArtifactFilter) ([]domaindelivery.ExecutionArtifact, error) {
 	items, err := s.repository.ListArtifacts(ctx, filter)
 	if err != nil {
 		return nil, err
@@ -1270,6 +1242,10 @@ func (s *Service) ConfirmDeliveryDraft(ctx context.Context, principal domainiden
 }
 
 func (s *Service) CreateDeliveryPlan(ctx context.Context, principal domainidentity.Principal, input domaindelivery.DeliveryPlanInput) (domaindelivery.DeliveryPlan, error) {
+	return s.createDeliveryPlan(ctx, principal, input, nil)
+}
+
+func (s *Service) createDeliveryPlan(ctx context.Context, principal domainidentity.Principal, input domaindelivery.DeliveryPlanInput, workflowFloor *sohaapi.DeliveryFloorPolicy) (domaindelivery.DeliveryPlan, error) {
 	if input.Source == domainworkflow.ScopeDeliveryBatch {
 		node, ok := domainworkflow.NodeExecutionFrom(ctx)
 		if !ok || node.Stage != "plan" {
@@ -1309,8 +1285,18 @@ func (s *Service) CreateDeliveryPlan(ctx context.Context, principal domainidenti
 	if action != domaindelivery.ApplicationDeliveryActionBuild && len(targets) == 0 {
 		return domaindelivery.DeliveryPlan{}, fmt.Errorf("%w: no enabled release target is configured", apperrors.ErrInvalidArgument)
 	}
-	environment := s.environmentForBinding(ctx, principal, binding)
-	requiresApproval := requiresApproval(binding, environment)
+	environment, err := s.loadDeliveryEnvironment(ctx, principal, binding)
+	if err != nil {
+		return domaindelivery.DeliveryPlan{}, err
+	}
+	floor, err := s.resolveFloorTestPlans(ctx, app.ID, domaincatalog.EffectiveFloorPolicy(environment, binding))
+	if err != nil {
+		return domaindelivery.DeliveryPlan{}, err
+	}
+	if workflowFloor != nil {
+		floor.RequireApproval = floor.RequireApproval || workflowFloor.RequireApproval
+		floor.RequirePreflight = floor.RequirePreflight || workflowFloor.RequirePreflight
+	}
 	planInput := input
 	planInput.Action = action
 	planInput.ApplicationID = app.ID
@@ -1320,13 +1306,22 @@ func (s *Service) CreateDeliveryPlan(ctx context.Context, principal domainidenti
 	planInput.TargetID = firstTargetID(targets, input.TargetID)
 	planInput.TargetIDs = targetIDs(targets, input.TargetIDs)
 	planInput.TargetSummary = deliveryPlanTargetSummary(targets)
-	planInput.RiskLevel = deliveryPlanRiskLevel(action, environment, requiresApproval)
-	planInput.RequiresApproval = requiresApproval
+	planInput.RiskLevel = deliveryPlanRiskLevel(action, environment, floor.RequireApproval)
+	planInput.RequiresApproval = floor.RequireApproval
 	planInput.Impact = deliveryPlanImpact(app, binding, environment, firstTarget(targets), planInput)
+	planInput.Impact["floorPolicy"] = floor
 	planInput.RollbackStrategy = deliveryPlanRollbackStrategy(action, binding)
 	planInput.ID = firstNonEmpty(strings.TrimSpace(planInput.ID), uuid.NewString())
+	return s.prepareRuntimeDeliveryPlan(ctx, principal, binding, targets, planInput)
+}
+
+func (s *Service) prepareRuntimeDeliveryPlan(ctx context.Context, principal domainidentity.Principal, binding domaincatalog.ApplicationEnvironment, targets []domaincatalog.ReleaseTarget, planInput domaindelivery.DeliveryPlanInput) (domaindelivery.DeliveryPlan, error) {
+	if err := s.freezeDeploymentBundle(ctx, &planInput, targets); err != nil {
+		return domaindelivery.DeliveryPlan{}, err
+	}
 	ctx, _ = domainmanifest.WithPreparedOperations(ctx)
-	planInput.ManifestSnapshots, err = s.prepareManifestDelivery(ctx, principal, app.ID, binding.ID, targets, planInput)
+	var err error
+	planInput.ManifestSnapshots, err = s.prepareManifestDelivery(ctx, principal, planInput.ApplicationID, binding.ID, targets, planInput)
 	if err != nil {
 		return domaindelivery.DeliveryPlan{}, err
 	}
@@ -1408,10 +1403,14 @@ func (s *Service) confirmRuntimeDeliveryPlan(ctx context.Context, principal doma
 	if result, recovered, err := s.recoverDockerPlanConfirmation(ctx, principal, plan); recovered || err != nil {
 		return result, err
 	}
-	if err := s.validateServiceReferenceImpact(ctx, principal, plan); err != nil {
+	if err := validateDeliveryPlanConfirmStatus(plan); err != nil {
 		return domaindelivery.DeliveryPlanConfirmResult{}, err
 	}
-	if err := validateDeliveryPlanConfirmStatus(plan); err != nil {
+	floor, err := s.confirmationFloor(ctx, principal, plan)
+	if err != nil {
+		return domaindelivery.DeliveryPlanConfirmResult{}, err
+	}
+	if err := s.validateServiceReferenceImpact(ctx, principal, plan); err != nil {
 		return domaindelivery.DeliveryPlanConfirmResult{}, err
 	}
 	if plan.RequiresApproval && !deliveryPlanApprovalGranted(plan) {
@@ -1425,9 +1424,13 @@ func (s *Service) confirmRuntimeDeliveryPlan(ctx context.Context, principal doma
 		s.recordDeliveryPlanApproval(ctx, principal, updated, "requested", "")
 		return domaindelivery.DeliveryPlanConfirmResult{Plan: updated}, nil
 	}
-	if err := s.validateDeliveryPlanGovernance(ctx, principal, plan); err != nil {
+	if err := s.validateDeliveryPlanGovernanceForFloor(ctx, principal, plan, floor); err != nil {
 		return domaindelivery.DeliveryPlanConfirmResult{}, err
 	}
+	return s.dispatchConfirmedPlan(ctx, principal, plan)
+}
+
+func (s *Service) dispatchConfirmedPlan(ctx context.Context, principal domainidentity.Principal, plan domaindelivery.DeliveryPlan) (domaindelivery.DeliveryPlanConfirmResult, error) {
 	now := time.Now().UTC()
 	plan.Status = domaindelivery.DeliveryPlanStatusConfirming
 	plan.UpdatedAt = now
@@ -1467,40 +1470,55 @@ func validateDeliveryPlanConfirmStatus(plan domaindelivery.DeliveryPlan) error {
 }
 
 func (s *Service) validateDeliveryPlanGovernance(ctx context.Context, principal domainidentity.Principal, plan domaindelivery.DeliveryPlan) error {
-	if s.governance == nil || strings.TrimSpace(plan.ReleaseBundleID) == "" || !deliveryPlanRequiresValidation(plan) {
-		return nil
-	}
 	request, err := s.deliveryGovernanceRequest(ctx, principal, plan)
 	if err != nil {
 		return err
 	}
+	return s.evaluateDeliveryPlanGovernance(ctx, principal, request)
+}
+
+func (s *Service) validateDeliveryPlanGovernanceForFloor(ctx context.Context, principal domainidentity.Principal, plan domaindelivery.DeliveryPlan, floor sohaapi.DeliveryFloorPolicy) error {
+	request, err := s.deliveryGovernanceRequestForFloor(ctx, principal, plan, floor)
+	if err != nil {
+		if errors.Is(err, apperrors.ErrInvalidArgument) || errors.Is(err, apperrors.ErrConflict) || errors.Is(err, apperrors.ErrNotFound) {
+			return floorEvidenceMissing(err.Error())
+		}
+		return err
+	}
+	return s.evaluateDeliveryPlanGovernance(ctx, principal, request)
+}
+
+func (s *Service) evaluateDeliveryPlanGovernance(ctx context.Context, principal domainidentity.Principal, request deliverygovernance.Request) error {
+	if request.RequiresApproval && request.ApprovalStatus != "approved" {
+		return apperrors.NewBusiness(apperrors.ErrInvalidArgument, "floor_policy_violation", "Approval is required before execution.", "执行前必须获得审批。")
+	}
+	requiresBundleEvidence := len(request.RequiredTestPlanIDs) > 0 || request.RequireSignedBundle
+	if !requiresBundleEvidence && (!request.RequiresValidation || strings.TrimSpace(request.ReleaseBundleID) == "" || s.governance == nil) {
+		return nil
+	}
+	if s.governance == nil {
+		if request.RequireSignedBundle {
+			return floorEvidenceMissing(deliverygovernance.SignatureVerificationUnavailable)
+		}
+		return floorEvidenceMissing("Required bundle evidence cannot be verified.")
+	}
 	decision, err := s.governance.Evaluate(ctx, principal, request)
 	if err != nil {
+		if errors.Is(err, apperrors.ErrNotFound) {
+			return floorEvidenceMissing("The candidate release bundle is missing.")
+		}
 		return err
 	}
 	if !decision.Allowed {
-		return fmt.Errorf("%w: delivery governance %s: %s", apperrors.ErrInvalidArgument, decision.Status, strings.Join(decision.Reasons, "; "))
+		return floorEvidenceMissing(strings.Join(decision.Reasons, "; "))
 	}
 	return nil
 }
 
-func deliveryPlanRequiresValidation(plan domaindelivery.DeliveryPlan) bool {
-	if value, ok := plan.Impact["requiresValidation"].(bool); ok {
-		return value
-	}
-	return plan.Action == domaindelivery.ApplicationDeliveryActionDeploy || plan.Action == domaindelivery.ApplicationDeliveryActionBuildDeploy
-}
-
-func approvalStatus(plan domaindelivery.DeliveryPlan) string {
-	history, _ := plan.Impact["approval"].([]any)
-	if len(history) > 0 {
-		decision, _ := history[len(history)-1].(map[string]any)
-		status, _ := decision["status"].(string)
-		if status == "approved" || status == "rejected" {
-			return status
-		}
-	}
-	return "pending"
+func floorEvidenceMissing(reason string) error {
+	return apperrors.NewBusiness(apperrors.ErrInvalidArgument, "floor_policy_evidence_missing",
+		"Delivery evidence is missing or invalid. Complete the required checks before confirming. "+reason,
+		"交付证据缺失或无效，请补跑要求的检查后再确认。"+reason)
 }
 
 func (s *Service) DecideDeliveryPlanApproval(ctx context.Context, principal domainidentity.Principal, planID string, input domaindelivery.DeliveryPlanApprovalInput) (domaindelivery.DeliveryPlan, error) {
@@ -1570,12 +1588,7 @@ func deliveryPlanApprovalImpact(plan domaindelivery.DeliveryPlan, principal doma
 }
 
 func deliveryPlanApprovalGranted(plan domaindelivery.DeliveryPlan) bool {
-	history, _ := plan.Impact["approval"].([]any)
-	if len(history) == 0 {
-		return false
-	}
-	decision, _ := history[len(history)-1].(map[string]any)
-	return strings.EqualFold(strings.TrimSpace(fmt.Sprint(decision["status"])), "approved")
+	return strings.EqualFold(metadataString(latestDeliveryPlanApproval(plan), "status"), "approved")
 }
 
 // GetExecutingDeliveryPlan permits the confirmation-to-dispatch window without bypassing approval.
@@ -1656,7 +1669,10 @@ func (s *Service) DeliveryActionRequiresApproval(ctx context.Context, principal 
 	if binding.ApplicationID != app.ID {
 		return false, fmt.Errorf("%w: application environment does not belong to application", apperrors.ErrInvalidArgument)
 	}
-	environment := s.environmentForBinding(ctx, principal, binding)
+	environment, err := s.loadDeliveryEnvironment(ctx, principal, binding)
+	if err != nil {
+		return false, err
+	}
 	return requiresApproval(binding, environment), nil
 }
 
@@ -1729,9 +1745,12 @@ func (s *Service) TriggerApplicationDeliveryAction(ctx context.Context, principa
 	if binding.ApplicationID != app.ID {
 		return domaindelivery.ApplicationDeliveryActionResult{}, fmt.Errorf("%w: application environment does not belong to application", apperrors.ErrInvalidArgument)
 	}
-	environment := s.environmentForBinding(ctx, principal, binding)
-	if requiresApproval(binding, environment) && !input.ApprovalGranted {
-		return domaindelivery.ApplicationDeliveryActionResult{}, fmt.Errorf("%w: delivery approval is required", apperrors.ErrInvalidArgument)
+	environment, err := s.loadDeliveryEnvironment(ctx, principal, binding)
+	if err != nil {
+		return domaindelivery.ApplicationDeliveryActionResult{}, err
+	}
+	if err := validateDeliveryActionFloor(ctx, binding, environment, input, action); err != nil {
+		return domaindelivery.ApplicationDeliveryActionResult{}, err
 	}
 	targets, err := selectReleaseTargets(binding, input.TargetID, input.TargetIDs)
 	if err != nil {
@@ -1753,6 +1772,9 @@ func (s *Service) TriggerApplicationDeliveryAction(ctx context.Context, principa
 		Target:                   firstTarget(targets),
 		Targets:                  targets,
 	}
+	if err := s.validateExecutionDeploymentBundle(ctx, binding, environment, targets, action); err != nil {
+		return result, err
+	}
 	if err := s.validateManifestDelivery(ctx, principal, app.ID, binding.ID, targets, input); err != nil {
 		return result, err
 	}
@@ -1763,6 +1785,77 @@ func (s *Service) TriggerApplicationDeliveryAction(ctx context.Context, principa
 		return result, err
 	}
 	return s.executeApplicationDeliveryAction(ctx, principal, app, binding, targets, input, result)
+}
+
+func validateDeliveryActionFloor(ctx context.Context, binding domaincatalog.ApplicationEnvironment, environment domaincatalog.Environment, input domaindelivery.ApplicationDeliveryActionInput, action domaindelivery.ApplicationDeliveryActionKind) error {
+	floor := domaincatalog.EffectiveFloorPolicy(environment, binding)
+	if floor.RequireApproval && !input.ApprovalGranted {
+		return apperrors.NewBusiness(apperrors.ErrInvalidArgument, "floor_policy_violation", "Delivery approval is required.", "交付执行前必须获得审批。")
+	}
+	if action == domaindelivery.ApplicationDeliveryActionBuild || action == domaindelivery.ApplicationDeliveryActionVerify ||
+		!hasDeliveryFloor(floor) {
+		return nil
+	}
+	plan, ok := ctx.Value(referenceExecutionPlanKey{}).(domaindelivery.DeliveryPlan)
+	if !ok || plan.ApplicationID != binding.ApplicationID || plan.ApplicationEnvironmentID != binding.ID || plan.Action != action {
+		return apperrors.NewBusiness(apperrors.ErrInvalidArgument, "floor_policy_violation", "A governed delivery plan is required for this action.", "此操作必须通过受治理的交付计划执行。")
+	}
+	recorded, err := recordedDeliveryPlanFloor(plan)
+	if err != nil {
+		return err
+	}
+	recorded.RequireApproval = recorded.RequireApproval || plan.RequiresApproval
+	return tightenedFloorError(floor, recorded)
+}
+
+func hasDeliveryFloor(floor sohaapi.DeliveryFloorPolicy) bool {
+	return floor.RequireApproval || floor.RequirePreflight || floor.RequireSignedBundle ||
+		len(floor.RequiredTestPlanIDs) > 0 || len(floor.RequiredTestPlanKeys) > 0
+}
+
+func tightenedFloorError(floor, recorded sohaapi.DeliveryFloorPolicy) error {
+	missingEN, missingZH := missingTightenedFloorGates(floor, recorded)
+	if len(missingEN) == 0 {
+		return nil
+	}
+	return apperrors.NewBusiness(apperrors.ErrInvalidArgument, "floor_policy_tightened",
+		fmt.Sprintf("The delivery floor tightened after plan freeze (changed: %s). Create a new delivery plan and obtain approval if required.", strings.Join(missingEN, ", ")),
+		fmt.Sprintf("交付计划冻结后环境安全下限已收紧（变更：%s），请重新生成交付计划，必要时重新审批。", strings.Join(missingZH, "、")))
+}
+
+func missingTightenedFloorGates(floor, recorded sohaapi.DeliveryFloorPolicy) ([]string, []string) {
+	var en, zh []string
+	if floor.RequireApproval && !recorded.RequireApproval {
+		en = append(en, "approval")
+		zh = append(zh, "人工审批")
+	}
+	if floor.RequirePreflight && !recorded.RequirePreflight {
+		en = append(en, "preflight")
+		zh = append(zh, "配置预检")
+	}
+	if floor.RequireSignedBundle && !recorded.RequireSignedBundle {
+		en = append(en, "signed bundle")
+		zh = append(zh, "签名制品")
+	}
+	for _, id := range floor.RequiredTestPlanIDs {
+		if !slices.Contains(recorded.RequiredTestPlanIDs, id) {
+			en = append(en, fmt.Sprintf("test plan %s", id))
+			zh = append(zh, fmt.Sprintf("测试计划 %s", id))
+		}
+	}
+	for _, key := range floor.RequiredTestPlanKeys {
+		if !slices.Contains(recorded.RequiredTestPlanKeys, key) {
+			en = append(en, fmt.Sprintf("plan_key %s", key))
+			zh = append(zh, fmt.Sprintf("测试计划键 %s", key))
+		}
+	}
+	for _, id := range recorded.AllowedTestSourceEnvIDs {
+		if !slices.Contains(floor.AllowedTestSourceEnvIDs, id) {
+			en = append(en, fmt.Sprintf("test source environment %s removed", id))
+			zh = append(zh, fmt.Sprintf("测试来源环境 %s 已移除", id))
+		}
+	}
+	return en, zh
 }
 
 func (s *Service) executeApplicationDeliveryAction(
@@ -1834,6 +1927,11 @@ func (s *Service) executeApplicationDeliveryAction(
 
 func (s *Service) executeApplicationDeploy(ctx context.Context, principal domainidentity.Principal, app domainapp.App, binding domaincatalog.ApplicationEnvironment, targets []domaincatalog.ReleaseTarget, input domaindelivery.ApplicationDeliveryActionInput, result domaindelivery.ApplicationDeliveryActionResult) (domaindelivery.ApplicationDeliveryActionResult, error) {
 	for _, target := range targets {
+		if target.WorkloadKind != "CustomResource" && (target.ExecutorKind == "manifest_ssa" || target.Helm != nil || target.Docker != nil) {
+			if _, err := s.verifyManagedImportTargetLiveIdentity(ctx, principal, target); err != nil {
+				return result, err
+			}
+		}
 		if target.Docker != nil {
 			if err := s.applyDockerDelivery(ctx, principal, target.ID, input, &result); err != nil {
 				return result, err
@@ -1924,20 +2022,50 @@ func (s *Service) triggerApplicationBuild(ctx context.Context, principal domaini
 }
 
 func (s *Service) triggerApplicationRelease(ctx context.Context, principal domainidentity.Principal, app domainapp.App, binding domaincatalog.ApplicationEnvironment, target domaincatalog.ReleaseTarget, input domaindelivery.ApplicationDeliveryActionInput) (domainrelease.Record, error) {
+	uid, err := s.verifyManagedImportTargetLiveIdentity(ctx, principal, target)
+	if err != nil {
+		return domainrelease.Record{}, err
+	}
+	if uid != "" && target.WorkloadKind != "Deployment" {
+		return domainrelease.Record{}, fmt.Errorf("%w: use a Manifest delivery target for %s", apperrors.ErrUnsupportedOperation, target.WorkloadKind)
+	}
+	if uid != "" {
+		ctx = context.WithValue(ctx, expectedResourceUIDKey{}, uid)
+		ctx = domainrelease.WithExpectedResourceUID(ctx, uid)
+	}
 	_, buildSource, _, _, imageTag := resolveDeliveryBuildDefaults(app, binding, input)
-	if target.TargetKind != "helm_release" && imageTag == "" {
+	bundleID := firstNonEmpty(input.ReleaseBundleID, metadataString(input.Variables, "releaseBundleId"))
+	image := resolveDeliveryImageRef(app, buildSource, imageTag)
+	pinned := false
+	if plan, ok := executingDeploymentPlan(ctx, app.ID, binding.ID); ok {
+		bundleID = plan.ReleaseBundleID
+		auth := domainrelease.InternalReleaseAuthorization{
+			PlanID: plan.ID, ApplicationID: plan.ApplicationID, ApplicationEnvironmentID: plan.ApplicationEnvironmentID,
+			TargetID: target.ID, ReleaseBundleID: bundleID,
+		}
+		if nativeDeploymentTarget(target) {
+			auth.ImmutableImage = metadataString(plan.Impact, "frozenDeploymentImage")
+			auth.ArtifactDigest = metadataString(plan.Impact, "frozenDeploymentDigest")
+			if auth.ImmutableImage != "" {
+				image = auth.ImmutableImage
+				pinned = true
+			}
+		}
+		ctx = domainrelease.WithInternalAuthorization(ctx, auth)
+	}
+	if target.TargetKind != "helm_release" && imageTag == "" && !pinned {
 		return domainrelease.Record{}, fmt.Errorf("%w: imageTag or defaultTag is required", apperrors.ErrInvalidArgument)
 	}
 	return s.releases.Trigger(ctx, principal, domainrelease.TriggerInput{
 		ApplicationID:            app.ID,
 		ApplicationEnvironmentID: binding.ID,
-		ReleaseBundleID:          metadataString(input.Variables, "releaseBundleId"),
+		ReleaseBundleID:          bundleID,
 		ClusterID:                target.ClusterID,
 		Namespace:                target.Namespace,
 		DeploymentName:           target.WorkloadName,
 		ContainerName:            firstNonEmpty(input.ContainerName, target.ContainerName),
 		ImageTag:                 imageTag,
-		Image:                    resolveDeliveryImageRef(app, buildSource, imageTag),
+		Image:                    image,
 		ReleaseName:              firstNonEmpty(input.ReleaseName, imageTag, binding.ID),
 		ActionKind:               actionKindForBinding(binding, domaincatalog.Environment{}),
 		ValuesContent:            input.ValuesContent,
@@ -2203,7 +2331,7 @@ func (s *Service) deliveryBlueprintUsage(ctx context.Context, principal domainid
 			continue
 		}
 		env := envByID[binding.EnvironmentID]
-		requiresApproval := binding.ReleasePolicy.RequiresApproval || env.RequiresApproval
+		requiresApproval := requiresApproval(binding, env)
 		risk := deliveryBindingUsageRisk(env, requiresApproval, len(binding.Targets))
 		app := appByID(matchedApps, binding.ApplicationID)
 		summary.Bindings = append(summary.Bindings, domaincatalog.TemplateUsageBinding{
@@ -2840,7 +2968,8 @@ func (s *Service) CancelExecutionTask(ctx context.Context, principal domainident
 	if err := s.authorizeExecutionTaskScope(ctx, principal, task, permission); err != nil {
 		return domaindelivery.ExecutionTask{}, err
 	}
-	if task.TaskKind == "vm_ssh_command" {
+	switch task.TaskKind {
+	case "vm_ssh_command", domaindelivery.VMTaskKindDeploy, domaindelivery.VMTaskKindProbe:
 		return domaindelivery.ExecutionTask{}, apperrors.ErrUnsupportedOperation
 	}
 	result, err := s.execution.CancelExecutionTask(ctx, strings.TrimSpace(taskID), input)
@@ -2865,7 +2994,8 @@ func (s *Service) RetryExecutionTask(ctx context.Context, principal domainidenti
 	if err := s.authorizeExecutionTaskScope(ctx, principal, task, permission); err != nil {
 		return domaindelivery.ExecutionTask{}, err
 	}
-	if task.TaskKind == "vm_ssh_command" {
+	switch task.TaskKind {
+	case "vm_ssh_command", domaindelivery.VMTaskKindDeploy, domaindelivery.VMTaskKindProbe:
 		return domaindelivery.ExecutionTask{}, apperrors.ErrUnsupportedOperation
 	}
 	result, err := s.execution.RetryExecutionTask(ctx, strings.TrimSpace(taskID), input)
@@ -3198,7 +3328,7 @@ func actionKindForBinding(binding domaincatalog.ApplicationEnvironment, environm
 }
 
 func requiresApproval(binding domaincatalog.ApplicationEnvironment, environment domaincatalog.Environment) bool {
-	return binding.ReleasePolicy.RequiresApproval || environment.RequiresApproval
+	return domaincatalog.EffectiveFloorPolicy(environment, binding).RequireApproval
 }
 
 func workflowTemplateName(binding domaincatalog.ApplicationEnvironment) string {

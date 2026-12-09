@@ -108,25 +108,19 @@ func (s *Service) resolveSelectedImportSources(ctx context.Context, principal do
 		if err != nil {
 			return err
 		}
-		if workload.ExpectedUID != "" && (workload.ExpectedUID != source.Resource.UID || workload.ExpectedSpecDigest != source.SpecDigest) {
-			return fmt.Errorf("%w: workload changed since preview; select it again", apperrors.ErrConflict)
-		}
-		if hasCronJobOwner(&source) && workload.WorkloadKind == "Job" {
-			return fmt.Errorf("%w: import the owning CronJob instead of its generated Job", apperrors.ErrInvalidArgument)
-		}
 		if input.OwnershipMode == managedOwnershipMode {
-			if len(source.Owners) != 0 || source.ExternallyManaged {
-				return fmt.Errorf("%w: controller-owned workloads require an explicit handoff", apperrors.ErrConflict)
-			}
-			if err := reader.AuthorizeImportManagement(ctx, principal, input.ClusterID, input.Namespace, workload.WorkloadName); err != nil {
+			if err := validateManagedImportPreview(source, workload.ExpectedUID, workload.ExpectedSpecDigest); err != nil {
 				return err
 			}
+			if err := reader.AuthorizeImportManagement(ctx, principal, input.ClusterID, input.Namespace, workload.WorkloadKind, workload.WorkloadName); err != nil {
+				return err
+			}
+		} else if workload.ExpectedUID != "" && (workload.ExpectedUID != source.Resource.UID || workload.ExpectedSpecDigest != source.SpecDigest) {
+			return fmt.Errorf("%w: workload changed since preview; select it again", apperrors.ErrConflict)
+		} else if workload.WorkloadKind == "Job" && hasCronJobOwner(&source) {
+			return fmt.Errorf("%w: import the owning CronJob instead of its generated Job", apperrors.ErrInvalidArgument)
 		}
 		workload.Source = &source
-	}
-	// shortcut: enable managed import only after release snapshots and runners enforce source UIDs.
-	if input.OwnershipMode == managedOwnershipMode {
-		return fmt.Errorf("%w: managed import requires a separate UID-aware handoff; use observe_only", apperrors.ErrUnsupportedOperation)
 	}
 	return nil
 }

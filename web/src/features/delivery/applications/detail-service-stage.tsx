@@ -34,6 +34,7 @@ import { serviceKindLabel } from './service-workspace-model'
 import { ServiceDirectoryFeedback } from './service-overview-panel'
 import { ServiceSlotBadge, type ApplicationWorkspaceDetailProps } from './workspace-shell'
 import type { ManifestLaunch } from './detail-delivery-stage'
+import { ServiceReadinessBar, ServiceTestsPanel } from './service-readiness-bar'
 
 const ImportedSourceBrowser = lazy(async () => {
   const module = await import('./imported-source-browser')
@@ -59,6 +60,18 @@ const ObservedManifestInventoryWorkbench = lazy(async () => {
 const ReferencedPodSessions = lazy(async () => {
   const module = await import('./referenced-pod-sessions')
   return { default: module.ReferencedPodSessions }
+})
+const ComposeServicePanel = lazy(async () => {
+  const module = await import('./compose-service-panel')
+  return { default: module.ComposeServicePanel }
+})
+const AppChannelServicePanel = lazy(async () => {
+  const module = await import('./app-channel-service-panel')
+  return { default: module.AppChannelServicePanel }
+})
+const VMServicePanel = lazy(async () => {
+  const module = await import('./vm-service-panel')
+  return { default: module.VMServicePanel }
 })
 
 const { Text } = Typography
@@ -250,6 +263,29 @@ export function ApplicationServiceStage({
       target.executorKind === 'manifest_ssa' &&
       (target.serviceId || target.metadata?.serviceId) === focusedService.id,
   )
+  const focusedServiceTargets = (
+    activeRuntimeBinding?.targets ??
+    activeEnvironment?.targets ??
+    []
+  ).filter(
+    (target) =>
+      Boolean(focusedService) &&
+      target.enabled &&
+      (target.serviceId || target.metadata?.serviceId) === focusedService?.id,
+  )
+  const isComposeService = focusedServiceTargets.some(
+    (target) => target.executorKind === 'docker_compose',
+  )
+  const artifactPublishTargets = focusedServiceTargets.filter(
+    (target) => target.executorKind === 'artifact_publish',
+  )
+  const isArtifactPublishService = !isComposeService && artifactPublishTargets.length > 0
+  const isVMService =
+    !isComposeService &&
+    !isArtifactPublishService &&
+    focusedServiceTargets.some((target) => target.executorKind === 'vm_package')
+  const canViewDockerRuntime = hasPermission(permissionSnapshot, 'docker.projects.view')
+  const canViewVMs = hasPermission(permissionSnapshot, 'virtualization.vms.view')
   const selectedManifestDeployments = (activeEnvironment?.manifestDeployments ?? []).filter(
     (deployment) => manifestTargets.some((target) => target.configRef === deployment.bindingId),
   )
@@ -313,6 +349,9 @@ export function ApplicationServiceStage({
         ? selectedWorkloads[0]
         : undefined
   const runtimeTab = ['runtime', 'resources', 'related-resources'].includes(serviceTab)
+  const recordsTab = ['records', 'events', 'releases', 'status'].includes(serviceTab)
+  const testsTab = serviceTab === 'tests'
+  const normalizedServiceTab = runtimeTab ? 'runtime' : recordsTab ? 'records' : serviceTab
   const podView = runtimeTab
     ? 'runtime'
     : serviceTab === 'pods' || serviceTab === 'metrics'
@@ -580,12 +619,18 @@ export function ApplicationServiceStage({
             </div>
             <Tabs
               className="soha-resource-tabs is-header-only"
-              activeKey={runtimeTab ? 'runtime' : serviceTab}
+              activeKey={normalizedServiceTab}
               onChange={openServiceTab}
               items={[
                 {
                   key: 'pods',
-                  label: (
+                  label: isComposeService ? (
+                    '容器'
+                  ) : isArtifactPublishService ? (
+                    '渠道版本'
+                  ) : isVMService ? (
+                    '主机实例'
+                  ) : (
                     <>
                       Pods
                       {podCount !== undefined && !hasOtherPodSources ? (
@@ -598,13 +643,51 @@ export function ApplicationServiceStage({
                   ),
                 },
                 { key: 'metrics', label: '指标' },
-                { key: 'build', label: '发布与工作流' },
-                { key: 'configuration', label: '配置与模板' },
-                { key: 'events', label: '状态' },
                 { key: 'runtime', label: '资源关系' },
+                { key: 'configuration', label: '配置' },
+                { key: 'build', label: '构建' },
+                { key: 'tests', label: '测试' },
+                { key: 'records', label: '记录' },
               ]}
             />
           </header>
+          {focusedService ? (
+            <ServiceReadinessBar
+              applicationId={application.id}
+              applicationEnvironmentId={activeEnvironmentId}
+              environmentName={activeNavigation?.environmentName || activeNavigation?.environmentKey}
+              environmentCatalog={
+                activeNavigation
+                  ? {
+                      isProduction: activeNavigation.isProduction,
+                      requiresApproval: activeNavigation.requiresApproval,
+                    }
+                  : undefined
+              }
+              binding={activeRuntimeBinding}
+              serviceId={focusedService.id}
+              serviceName={serviceName}
+              serviceTab={normalizedServiceTab}
+              slotLabel={
+                focusedReference
+                  ? `跨环境引用`
+                  : selectedWorkloads.length > 0
+                    ? '本地部署'
+                    : '未配置'
+              }
+              workloads={selectedWorkloads}
+              canViewTesting={
+                canViewWorkflows ||
+                hasPermission(permissionSnapshot, 'delivery.release-bundles.view') ||
+                hasPermission(permissionSnapshot, 'delivery.execution-tasks.view')
+              }
+              canRelease={!runtimeForbidden && (canTriggerRelease || canOpenManifestRelease)}
+              onTriggerRelease={
+                canOpenManifestRelease ? () => handleOpenManifestRelease() : handleOpenWorkflowRelease
+              }
+              onOpenTestsTab={() => openServiceTab('tests')}
+            />
+          ) : null}
           {!verifiedService &&
           !selectedNativeImports &&
           selectedWorkloads.some((workload) =>
@@ -783,8 +866,16 @@ export function ApplicationServiceStage({
                 进入发布与工作流
               </Button>
             </section>
-          ) : serviceTab === 'events' ? (
-            <section className="soha-service-state" aria-label="状态">
+          ) : testsTab ? (
+            <section className="soha-service-workflow" aria-label="服务测试">
+              <ServiceTestsPanel
+                applicationId={application.id}
+                applicationEnvironmentId={activeEnvironmentId}
+                serviceId={focusedService?.id}
+              />
+            </section>
+          ) : recordsTab ? (
+            <section className="soha-service-state" aria-label="交付记录与运行状态">
               {runtimeReadable
                 ? selectedManifestDeployments.map((deployment) => (
                     <ManifestDeploymentState key={deployment.id} deployment={deployment} />
@@ -846,6 +937,38 @@ export function ApplicationServiceStage({
                     bordered={false}
                     kind="no-permission"
                     title="无运行态查看权限"
+                  />
+                ) : isComposeService &&
+                  focusedService &&
+                  activeEnvironmentId &&
+                  podView === 'pods' ? (
+                  <ComposeServicePanel
+                    applicationId={application.id}
+                    applicationEnvironmentId={activeEnvironmentId}
+                    serviceId={focusedService.id}
+                    canViewDockerRuntime={canViewDockerRuntime}
+                  />
+                ) : isArtifactPublishService &&
+                  focusedService &&
+                  activeEnvironmentId &&
+                  podView === 'pods' ? (
+                  <AppChannelServicePanel
+                    applicationId={application.id}
+                    applicationEnvironmentId={activeEnvironmentId}
+                    serviceId={focusedService.id}
+                    targets={artifactPublishTargets}
+                    canPublish={canTriggerRelease}
+                    onOpenChannelHub={() => navigate('/delivery/release-bundles?view=channels')}
+                  />
+                ) : isVMService &&
+                  focusedService &&
+                  activeEnvironmentId &&
+                  podView === 'pods' ? (
+                  <VMServicePanel
+                    applicationId={application.id}
+                    applicationEnvironmentId={activeEnvironmentId}
+                    serviceId={focusedService.id}
+                    canViewVMs={canViewVMs}
                   />
                 ) : focusedReference && podView === 'pods' ? (
                   source ? (

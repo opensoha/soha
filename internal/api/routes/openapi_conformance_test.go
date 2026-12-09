@@ -86,6 +86,49 @@ func pathItemOperations(item openAPIRoutePathItem) map[string]*openAPIRouteOpera
 	}
 }
 
+func TestOpenAPIRouteConformance(t *testing.T) {
+	document := decodeOpenAPIDocument(t)
+	baseURL := strings.TrimSuffix(document.Servers[0].URL, "/")
+	router := gin.New()
+	registerPublicRoutes(router.Group(baseURL), allRoutesEnabledConfig(), routeTestDependencies())
+	registerProtectedRoutes(router.Group(baseURL), allRoutesEnabledConfig(), routeTestDependencies())
+	liveRoutes := routeMethodPaths(router.Routes())
+
+	remaining := map[string]struct{}{
+		"uploadExecutionArtifactPart":            {},
+		"completeChunkedExecutionArtifactUpload": {},
+		"promoteDeliveryReleaseBundle":           {},
+		"attachReleaseBundleSignature":           {},
+		"traceDeliveryArtifactByDigest":          {},
+		"downloadDeliveryArtifact":               {},
+		"listDeliverySigningKeys":                {},
+		"createDeliverySigningKey":               {},
+		"deleteDeliverySigningKey":               {},
+		"listDeliveryRunnerIdentities":           {},
+		"upsertDeliveryRunnerIdentity":           {},
+		"deleteDeliveryRunnerIdentity":           {},
+	}
+	ginParams := strings.NewReplacer("{", ":", "}", "")
+	for path, pathItem := range document.Paths {
+		for method, operation := range pathItemOperations(pathItem) {
+			if operation == nil {
+				continue
+			}
+			if _, ok := remaining[operation.OperationID]; !ok {
+				continue
+			}
+			want := method + " " + baseURL + ginParams.Replace(path)
+			if !slices.Contains(liveRoutes, want) {
+				t.Errorf("OpenAPI operation %s has no exact live route %s", operation.OperationID, want)
+			}
+			delete(remaining, operation.OperationID)
+		}
+	}
+	for id := range remaining {
+		t.Errorf("missing B3 OpenAPI operation %s", id)
+	}
+}
+
 func TestOpenAPIExposedOperationsHaveLiveRoutes(t *testing.T) {
 	document := decodeOpenAPIDocument(t)
 

@@ -82,7 +82,7 @@ func (s *Service) List(context.Context) ([]domainmodule.Status, error) {
 			EnabledConfigKey:   "modules.delivery.enabled",
 			Dependencies:       []string{},
 			VisiblePermissions: []string{"workbench.delivery.view"},
-			SeedMenus:          []string{"builds", "delivery-overview", "delivery-onboarding", "release-board", "delivery-testing", "delivery-analysis", "build-templates", "deployment-templates", "release-bundles", "workflow-templates", "delivery-environment-directory", "releases", "registries", "delivery-blueprints"},
+			SeedMenus:          []string{"builds", "delivery-overview", "delivery-onboarding", "release-board", "delivery-testing", "delivery-analysis", "execution-history", "delivery-templates", "delivery-infrastructure", "build-templates", "deployment-templates", "release-bundles", "workflow-templates", "delivery-environment-directory", "releases", "registries", "delivery-blueprints"},
 		},
 		{
 			ID:                 "ai",

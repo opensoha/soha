@@ -4,8 +4,10 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"reflect"
 	"time"
 
+	domaindelivery "github.com/opensoha/soha/internal/domain/delivery"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainworkflow "github.com/opensoha/soha/internal/domain/workflow"
 	"github.com/opensoha/soha/internal/platform/apperrors"
@@ -32,22 +34,34 @@ func (s *Service) batchTargetBundle(ctx context.Context, principal domainidentit
 	if err != nil {
 		return "", err
 	}
-	bundle.Metadata = maps.Clone(bundle.Metadata)
-	if bundle.Metadata == nil {
-		bundle.Metadata = map[string]any{}
-	}
-	// Flatten successive promotions to the actual completed build, never another
-	// promotion or a caller-provided digest.
-	bundle.Metadata["sourceReleaseBundleId"], bundle.Metadata["sourceBuildTaskId"] = build.ReleaseBundleID, build.ID
-	bundle.ID, bundle.ApplicationEnvironmentID = node.ResourceID("bundle"), target.ApplicationEnvironmentID
-	bundle.SourceType, bundle.Artifacts = "promotion", nil
-	bundle.CreatedAt, bundle.UpdatedAt = time.Now().UTC(), time.Now().UTC()
+	bundle = promotedBuildBundle(bundle, build, node.ResourceID("bundle"), target.ApplicationEnvironmentID)
 	promoted, err := s.repository.CreateReleaseBundle(ctx, bundle)
 	if err != nil {
 		return "", err
 	}
-	if promoted.ApplicationID != target.ApplicationID || promoted.ApplicationEnvironmentID != target.ApplicationEnvironmentID || promoted.ArtifactRef != bundle.ArtifactRef || promoted.ArtifactDigest != bundle.ArtifactDigest || promoted.Metadata["sourceReleaseBundleId"] != build.ReleaseBundleID || promoted.Metadata["sourceBuildTaskId"] != build.ID {
+	if !matchesBatchPromotion(bundle, promoted) {
 		return "", fmt.Errorf("%w: recovered promotion does not match the frozen build", apperrors.ErrConflict)
 	}
 	return promoted.ID, nil
+}
+
+func promotedBuildBundle(bundle domaindelivery.ReleaseBundle, build domaindelivery.ExecutionTask, id, environmentID string) domaindelivery.ReleaseBundle {
+	bundle.Metadata = maps.Clone(bundle.Metadata)
+	if bundle.Metadata == nil {
+		bundle.Metadata = map[string]any{}
+	}
+	bundle.Metadata["sourceReleaseBundleId"], bundle.Metadata["sourceBuildTaskId"] = build.ReleaseBundleID, build.ID
+	bundle.ID, bundle.ApplicationEnvironmentID = id, environmentID
+	bundle.SourceType, bundle.Artifacts = "promotion", nil
+	bundle.CreatedAt, bundle.UpdatedAt = time.Now().UTC(), time.Now().UTC()
+	return bundle
+}
+
+func matchesBatchPromotion(bundle, persisted domaindelivery.ReleaseBundle) bool {
+	return persisted.ApplicationID == bundle.ApplicationID && persisted.ApplicationEnvironmentID == bundle.ApplicationEnvironmentID &&
+		persisted.ArtifactRef == bundle.ArtifactRef && persisted.ArtifactDigest == bundle.ArtifactDigest &&
+		persisted.EffectiveArtifactKind() == bundle.EffectiveArtifactKind() && persisted.EffectiveManifestDigest() == bundle.EffectiveManifestDigest() &&
+		((len(persisted.PackageFiles) == 0 && len(bundle.PackageFiles) == 0) || reflect.DeepEqual(persisted.PackageFiles, bundle.PackageFiles)) &&
+		persisted.Metadata["sourceReleaseBundleId"] == bundle.Metadata["sourceReleaseBundleId"] &&
+		persisted.Metadata["sourceBuildTaskId"] == bundle.Metadata["sourceBuildTaskId"]
 }

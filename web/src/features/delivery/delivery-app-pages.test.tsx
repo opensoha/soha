@@ -2784,42 +2784,23 @@ describe('ApplicationsPage workspace layout', () => {
     ).toBe('/applications/app-1?tab=services&applicationEnvironmentId=binding-1')
   })
 
-  it('renders testing verification with global candidates and opens the existing AI assist', async () => {
+  it('renders the first-class Testing Center three-view shell and loads quality gates on demand', async () => {
     const container = await renderWithProviders(
       <>
         <DeliveryTestingPage />
         <LocationProbe />
       </>,
-      '/delivery/testing?releaseBundleId=bundle-2',
+      '/delivery/testing?view=gates&releaseBundleId=bundle-2',
     )
 
-    expect(testState.apiGet).toHaveBeenCalledWith('/delivery/release-bundles?limit=50')
-    expect(testState.apiGet).toHaveBeenCalledWith('/delivery/execution-tasks?limit=100')
-    expect(testState.apiGet).toHaveBeenCalledWith('/delivery/release-board?limit=100')
-    expect(container.querySelector('[aria-label="按验证判断筛选"]')).not.toBeNull()
-    const judgment = container.querySelector('[aria-label="晋级判断"]')
-    expect(judgment?.textContent).toContain('2.0.0-rc1')
-    expect(judgment?.textContent).toContain('禁止晋级')
-    expect(container.textContent).toContain('1.2.3')
-    expect(container.querySelectorAll('.soha-overview-metric-card')).toHaveLength(0)
-    expect(testState.apiGet).not.toHaveBeenCalledWith(
-      '/ai-gateway/capabilities?source=delivery-workbench&skillId=delivery-tester',
-    )
-
-    await clickButton(findButton(container, '验证辅助'))
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 10))
-    })
-    expect(testState.apiGet).toHaveBeenCalledWith(
-      '/ai-gateway/capabilities?source=delivery-workbench&skillId=delivery-tester',
-    )
+    expect(container.textContent).toContain('测试中心')
     expect(
-      document.body
-        .querySelector('[aria-label="AI Gateway 验证辅助说明"]')
-        ?.getAttribute('tabindex'),
-    ).toBe('0')
-    expect(document.body.textContent).toContain('需要审批')
-    expect(document.body.textContent).not.toContain('可以汇总版本、任务日志、diff 和验证证据')
+      Array.from(container.querySelectorAll('[role="tab"]')).map((tab) => tab.textContent),
+    ).toEqual(['测试计划', '执行记录', '质量门禁'])
+    expect(testState.apiGet).toHaveBeenCalledWith(
+      '/delivery/test-governance?releaseBundleId=bundle-2&limit=50',
+    )
+    expect(container.querySelectorAll('.soha-overview-metric-card')).toHaveLength(0)
   })
 
   it('filters the problem queue and links selected failed task evidence to the original record', async () => {
@@ -2845,23 +2826,16 @@ describe('ApplicationsPage workspace layout', () => {
     expect(container.querySelectorAll('.soha-overview-metric-card')).toHaveLength(0)
   })
 
-  it('keeps unavailable validation evidence distinct from a clear candidate result', async () => {
-    testState.permissionSnapshot.permissionKeys = ['delivery.release-bundles.view']
-    const container = await renderWithProviders(
-      <DeliveryTestingPage />,
-      '/delivery/testing?judgment=passed',
-    )
+  it('hides Testing Center data queries when the caller lacks delivery view permissions', async () => {
+    testState.permissionSnapshot.permissionKeys = []
+    const container = await renderWithProviders(<DeliveryTestingPage />, '/delivery/testing')
 
-    expect(testState.apiGet).toHaveBeenCalledWith('/delivery/release-bundles?limit=50')
+    expect(container.textContent).toContain('当前账号暂无测试中心查看权限')
     expect(testState.apiGet).not.toHaveBeenCalledWith(
-      expect.stringContaining('/delivery/execution-tasks'),
+      expect.stringContaining('/delivery/test-plans'),
     )
     expect(testState.apiGet).not.toHaveBeenCalledWith(
-      expect.stringContaining('/delivery/release-board'),
+      expect.stringContaining('/delivery/test-governance'),
     )
-    expect(container.textContent).toContain('没有符合当前判断的候选版本')
-    await clickButton(findButton(container, '清除筛选'))
-    expect(container.textContent).toContain('证据待核对')
-    expect(container.textContent).toContain('无查看权限')
   })
 })

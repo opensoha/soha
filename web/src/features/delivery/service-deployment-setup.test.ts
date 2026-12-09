@@ -10,7 +10,7 @@ import type {
   ReleaseTarget,
   ServiceDeploymentTemplate,
 } from './types'
-import type { ManifestPackage } from './manifests/types'
+import type { ManifestPackage, ManifestSource } from './manifests/types'
 
 vi.mock('./api', () => ({
   deliveryApi: {
@@ -25,6 +25,8 @@ vi.mock('./manifests/api', () => ({
     get: vi.fn(),
     update: vi.fn(),
     saveRevision: vi.fn(),
+    source: vi.fn(),
+    updateSource: vi.fn(),
   },
 }))
 
@@ -420,4 +422,161 @@ it('rejects a concurrent environment edit before changing Helm targets', async (
   ])
   await expect(saveServiceDeployment(input, checkpoint())).rejects.toMatchObject({ status: 409 })
   expect(deliveryApi.environments.update).not.toHaveBeenCalled()
+})
+
+it('creates a Git deployment package and pins its source to the template commit', async () => {
+  const git = { repositoryId: 'repo', commit: 'abcdef123456', path: 'deploy/api' }
+  const gitPackage = {
+    ...storedPackage,
+    files: [],
+    bindings: storedPackage.bindings.map((binding) => ({
+      ...binding,
+      kustomize: { entryPath: 'deploy/api' },
+    })),
+  }
+  const input: ServiceSetupDraft = {
+    ...draft,
+    deployment: {
+      ...draft.deployment!,
+      template: {
+        ...draft.deployment!.template!,
+        source: {
+          renderer: 'raw_yaml',
+          files: [],
+          git,
+          kustomize: { entryPath: 'deploy/api' },
+        },
+      },
+    },
+  }
+  vi.mocked(manifestApi.create).mockResolvedValue(gitPackage)
+  const managedSource = {
+    id: 'source',
+    packageId: 'package',
+    mode: 'soha_managed',
+    syncPolicy: 'manual',
+    autoPublish: false,
+    autoDeploy: false,
+    generation: 3,
+    createdAt: '2026-09-12T00:00:00Z',
+    updatedAt: '2026-09-12T00:00:00Z',
+  } satisfies ManifestSource
+  vi.mocked(manifestApi.source).mockResolvedValue(managedSource)
+  vi.mocked(manifestApi.updateSource).mockResolvedValue({
+    ...managedSource,
+    mode: 'git_synced',
+    repositoryId: git.repositoryId,
+    refType: 'commit',
+    refValue: git.commit,
+    path: git.path,
+    generation: 4,
+  })
+
+  await saveServiceDeployment(input, checkpoint())
+
+  expect(manifestApi.create).toHaveBeenCalledWith(
+    expect.objectContaining({
+      renderer: 'raw_yaml',
+      files: [],
+      bindings: [
+        expect.objectContaining({
+          templateParameters: { enabled: false, replicas: 0 },
+          kustomize: { entryPath: 'deploy/api' },
+        }),
+      ],
+    }),
+  )
+  expect(manifestApi.source).toHaveBeenCalledWith('package')
+  expect(manifestApi.updateSource).toHaveBeenCalledWith('package', {
+    mode: 'git_synced',
+    repositoryId: git.repositoryId,
+    refType: 'commit',
+    refValue: git.commit,
+    path: git.path,
+    syncPolicy: 'manual',
+    autoPublish: false,
+    autoDeploy: false,
+    expectedGeneration: 3,
+  })
+  expect(manifestApi.saveRevision).not.toHaveBeenCalled()
+  expect(deliveryApi.applications.updateService).toHaveBeenCalledWith(
+    'app',
+    'service',
+    expect.objectContaining({
+      deploymentTemplate: { ...reference, manifestPackageId: 'package' },
+    }),
+  )
+})
+
+it('keeps an already pinned Git source idempotent across repeated saves', async () => {
+  const git = { repositoryId: 'repo', commit: 'abcdef123456', path: 'deploy/api' }
+  const gitPackage = {
+    ...storedPackage,
+    files: [],
+    bindings: storedPackage.bindings.map((binding) => ({
+      ...binding,
+      kustomize: { entryPath: 'deploy/api' },
+    })),
+  }
+  const input: ServiceSetupDraft = {
+    ...draft,
+    deployment: {
+      ...draft.deployment!,
+      template: {
+        ...draft.deployment!.template!,
+        source: {
+          renderer: 'raw_yaml',
+          files: [],
+          git,
+          kustomize: { entryPath: 'deploy/api' },
+        },
+      },
+      originalPackage: gitPackage,
+    },
+  }
+  vi.mocked(manifestApi.get).mockResolvedValue(gitPackage)
+  vi.mocked(manifestApi.source).mockResolvedValue({
+    id: 'source',
+    packageId: 'package',
+    mode: 'git_synced',
+    repositoryId: git.repositoryId,
+    refType: 'commit',
+    refValue: git.commit,
+    path: git.path,
+    syncPolicy: 'manual',
+    autoPublish: false,
+    autoDeploy: false,
+    generation: 4,
+    createdAt: '2026-09-12T00:00:00Z',
+    updatedAt: '2026-09-12T00:00:00Z',
+  } satisfies ManifestSource)
+  const state = checkpoint()
+
+  await saveServiceDeployment(input, state)
+  await saveServiceDeployment(input, state)
+
+  expect(manifestApi.updateSource).not.toHaveBeenCalled()
+  expect(manifestApi.update).not.toHaveBeenCalled()
+  expect(manifestApi.saveRevision).not.toHaveBeenCalled()
+  expect(manifestApi.source).toHaveBeenCalledTimes(1)
+  expect(deliveryApi.applications.updateService).toHaveBeenCalledTimes(1)
+})
+
+it('rejects a non-Git deployment template without files before creating a package', async () => {
+  const input: ServiceSetupDraft = {
+    ...draft,
+    deployment: {
+      ...draft.deployment!,
+      template: {
+        ...draft.deployment!.template!,
+        source: { renderer: 'raw_yaml' },
+      },
+    },
+  }
+
+  await expect(saveServiceDeployment(input, checkpoint())).rejects.toThrow(
+    '此部署来源尚未接入服务配置保存。',
+  )
+  expect(manifestApi.create).not.toHaveBeenCalled()
+  expect(deliveryApi.applications.updateService).not.toHaveBeenCalled()
 })

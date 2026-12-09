@@ -16,6 +16,7 @@ type deliveryQueryCapture struct {
 	board      domaindelivery.ReleaseBoardFilter
 	bundle     domaindelivery.ReleaseBundleFilter
 	task       domaindelivery.ExecutionTaskFilter
+	artifact   domaindelivery.ArtifactFilter
 }
 
 func (c *deliveryQueryCapture) ListReleaseBoard(_ context.Context, _ domainidentity.Principal, filter domaindelivery.ReleaseBoardFilter) ([]domaindelivery.ReleaseBoardEntry, error) {
@@ -46,7 +47,8 @@ func (c *deliveryQueryCapture) ListExecutionLogs(context.Context, domainidentity
 	return nil, nil
 }
 
-func (c *deliveryQueryCapture) ListArtifacts(context.Context, domainidentity.Principal, domaindelivery.ArtifactFilter) ([]domaindelivery.ExecutionArtifact, error) {
+func (c *deliveryQueryCapture) ListArtifacts(_ context.Context, _ domainidentity.Principal, filter domaindelivery.ArtifactFilter) ([]domaindelivery.ExecutionArtifact, error) {
+	c.artifact = filter
 	return nil, nil
 }
 
@@ -78,9 +80,17 @@ func TestDeliveryListQueryParametersAreWired(t *testing.T) {
 		t.Fatalf("release-board query = %+v, status=%d", capture.board, response.Code)
 	}
 
-	response = runDeliveryQueryHandler(t, handler.ListReleaseBundles, "/delivery/release-bundles?applicationId=app-1&applicationEnvironmentId=binding-1&status=succeeded&limit=10&offset=3")
+	response = runDeliveryQueryHandler(t, handler.ListReleaseBundles, "/delivery/release-bundles?applicationId=app-1&applicationEnvironmentId=binding-1&status=succeeded&limit=10&offset=3&artifactKind=file_artifact&manifestDigest=sha256:abcd")
 	if response.Code != http.StatusOK || capture.bundle.ApplicationID != "app-1" || capture.bundle.ApplicationEnvironmentID != "binding-1" || capture.bundle.Status != "succeeded" || capture.bundle.Limit != 10 || capture.bundle.Offset != 3 {
 		t.Fatalf("release-bundles query = %+v, status=%d", capture.bundle, response.Code)
+	}
+	if capture.bundle.ArtifactKind != "file_artifact" || capture.bundle.ManifestDigest != "sha256:abcd" {
+		t.Fatalf("release-bundles artifact filters = %+v", capture.bundle)
+	}
+
+	response = runDeliveryQueryHandler(t, handler.ListArtifacts, "/delivery/artifacts?digest=sha256:1234")
+	if response.Code != http.StatusOK || capture.artifact.Digest != "sha256:1234" {
+		t.Fatalf("artifacts query = %+v, status=%d", capture.artifact, response.Code)
 	}
 
 	response = runDeliveryQueryHandler(t, handler.ListExecutionTasks, "/delivery/execution-tasks?applicationId=app-1&status=running&limit=4&offset=2")

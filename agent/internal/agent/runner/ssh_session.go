@@ -53,12 +53,10 @@ func ValidateSSHRequest(cfg cfgpkg.ControlPlaneConfig, input sohaapi.AgentSSHSes
 	if err != nil || address.IsUnspecified() || address.IsLoopback() || address.IsLinkLocalUnicast() || address.IsMulticast() {
 		return fmt.Errorf("invalid SSH address")
 	}
-	endpoint, err := url.Parse(cfg.BaseURL)
-	if err != nil || endpoint.Host == "" || endpoint.User != nil || (endpoint.Scheme != "http" && endpoint.Scheme != "https") || strings.TrimRight(input.ControlPlaneEndpoint, "/") != strings.TrimRight(cfg.BaseURL, "/") {
+	if !trustedSSHControlPlaneEndpoint(cfg.BaseURL, input.ControlPlaneEndpoint) {
 		return fmt.Errorf("untrusted control plane endpoint")
 	}
-	now := time.Now()
-	if cfg.AgentID == "" || cfg.BearerToken == "" || input.AgentID != cfg.AgentID || input.ExecutionClusterID == "" || len(input.ExecutionClusterID) > 128 || input.SessionID == "" || len(input.SessionID) > 128 || input.Port < 1 || input.Port > 65535 || !sshUsernamePattern.MatchString(input.Username) || input.Username == "root" || input.Cols < 1 || input.Cols > 512 || input.Rows < 1 || input.Rows > 512 || !input.ExpiresAt.After(now) || input.ExpiresAt.After(now.Add(30*time.Minute+5*time.Second)) || !input.Lease.ExpiresAt.After(now) || input.Lease.ExpiresAt.After(input.ExpiresAt) || input.Lease.ID == "" || len(input.Lease.ID) > 128 || len(input.Lease.Token) < 16 || len(input.Lease.Token) > 256 {
+	if !validSSHSessionBinding(cfg, input) {
 		return fmt.Errorf("invalid SSH session binding")
 	}
 	if input.CredentialKind != "ssh_keypair" && input.CredentialKind != "ssh_password" {
@@ -69,6 +67,27 @@ func ValidateSSHRequest(cfg cfgpkg.ControlPlaneConfig, input sohaapi.AgentSSHSes
 		return fmt.Errorf("invalid trusted host key")
 	}
 	return nil
+}
+
+func trustedSSHControlPlaneEndpoint(baseURL, suppliedURL string) bool {
+	endpoint, err := url.Parse(baseURL)
+	return err == nil && endpoint.Host != "" && endpoint.User == nil && (endpoint.Scheme == "http" || endpoint.Scheme == "https") &&
+		strings.TrimRight(suppliedURL, "/") == strings.TrimRight(baseURL, "/")
+}
+
+func validSSHSessionBinding(cfg cfgpkg.ControlPlaneConfig, input sohaapi.AgentSSHSessionRequest) bool {
+	now := time.Now()
+	return cfg.AgentID != "" && cfg.BearerToken != "" && input.AgentID == cfg.AgentID &&
+		input.ExecutionClusterID != "" && len(input.ExecutionClusterID) <= 128 && input.SessionID != "" && len(input.SessionID) <= 128 &&
+		input.Port >= 1 && input.Port <= 65535 && sshUsernamePattern.MatchString(input.Username) && input.Username != "root" &&
+		input.Cols >= 1 && input.Cols <= 512 && input.Rows >= 1 && input.Rows <= 512 &&
+		input.ExpiresAt.After(now) && !input.ExpiresAt.After(now.Add(30*time.Minute+5*time.Second)) &&
+		validSSHSessionLease(input, now)
+}
+
+func validSSHSessionLease(input sohaapi.AgentSSHSessionRequest, now time.Time) bool {
+	return input.Lease.ExpiresAt.After(now) && !input.Lease.ExpiresAt.After(input.ExpiresAt) &&
+		input.Lease.ID != "" && len(input.Lease.ID) <= 128 && len(input.Lease.Token) >= 16 && len(input.Lease.Token) <= 256
 }
 
 var sshUsernamePattern = regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`)

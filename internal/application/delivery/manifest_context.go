@@ -37,6 +37,14 @@ func (s *Service) validateManifestApprovalControl(ctx context.Context, principal
 // CurrentManifestDeliveryContext is a read-only policy projection. Publishing
 // and approval retain their separate authorization at their owning entry points.
 func (s *Service) CurrentManifestDeliveryContext(ctx context.Context, principal domainidentity.Principal, applicationID, environmentID, targetID string) (domainmanifest.DeliveryContext, error) {
+	return s.manifestDeliveryContext(ctx, principal, applicationID, environmentID, targetID, false)
+}
+
+func (s *Service) CurrentManifestExecutionContext(ctx context.Context, principal domainidentity.Principal, applicationID, environmentID, targetID string) (domainmanifest.DeliveryContext, error) {
+	return s.manifestDeliveryContext(ctx, principal, applicationID, environmentID, targetID, true)
+}
+
+func (s *Service) manifestDeliveryContext(ctx context.Context, principal domainidentity.Principal, applicationID, environmentID, targetID string, verifyLive bool) (domainmanifest.DeliveryContext, error) {
 	var empty domainmanifest.DeliveryContext
 	if s.applications == nil || s.catalog == nil {
 		return empty, apperrors.ErrUnsupportedOperation
@@ -60,6 +68,11 @@ func (s *Service) CurrentManifestDeliveryContext(ctx context.Context, principal 
 	target := binding.Targets[index]
 	if err := validateManifestPublicationTarget(binding, target); err != nil {
 		return empty, err
+	}
+	if verifyLive && target.WorkloadKind != "CustomResource" {
+		if _, err := s.verifyManagedImportTargetLiveIdentity(ctx, principal, target); err != nil {
+			return empty, err
+		}
 	}
 	environment, err := s.manifestContextEnvironment(ctx, principal, binding.EnvironmentID)
 	if err != nil {
@@ -109,8 +122,16 @@ func validateManifestPublicationTarget(binding domaincatalog.ApplicationEnvironm
 	if target.ApplicationEnvironmentID != binding.ID || !target.Enabled || target.ExecutorKind != "manifest_ssa" || target.ConfigRef == "" || target.ClusterID == "" || target.Namespace == "" || mode == observeOnlyOwnershipMode || mode != "" && mode != managedOwnershipMode {
 		return fmt.Errorf("%w: target no longer grants Manifest publication control", apperrors.ErrConflict)
 	}
-	if source := metadataString(target.Metadata, "importSource"); source != "" && (source != "kubernetes" || target.WorkloadKind != "CustomResource" || mode != managedOwnershipMode) {
+	source := metadataString(target.Metadata, "importSource")
+	if source != "" && (source != "kubernetes" || mode != managedOwnershipMode) {
 		return fmt.Errorf("%w: publish through the authoritative target controller", apperrors.ErrConflict)
+	}
+	if source == "kubernetes" && target.WorkloadKind != "CustomResource" {
+		imported, err := managedNativeImportSource(target)
+		if err != nil {
+			return err
+		}
+		return validateUnownedImport(imported)
 	}
 	return nil
 }

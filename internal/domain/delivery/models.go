@@ -29,8 +29,14 @@ type ReleaseBundle struct {
 	Version                  string              `json:"version"`
 	SourceType               string              `json:"sourceType"`
 	Status                   string              `json:"status"`
+	ArtifactKind             string              `json:"artifactKind,omitempty"`
 	ArtifactRef              string              `json:"artifactRef,omitempty"`
 	ArtifactDigest           string              `json:"artifactDigest,omitempty"`
+	ManifestDigest           string              `json:"manifestDigest,omitempty"`
+	PackageFiles             []BundlePackageFile `json:"packageFiles,omitempty"`
+	SignatureStatus          string              `json:"signatureStatus,omitempty"`
+	SignatureKeyID           string              `json:"signatureKeyId,omitempty"`
+	SignaturePayload         string              `json:"signaturePayload,omitempty"`
 	Metadata                 map[string]any      `json:"metadata,omitempty"`
 	Artifacts                []ExecutionArtifact `json:"artifacts,omitempty"`
 	CreatedAt                time.Time           `json:"createdAt"`
@@ -221,6 +227,8 @@ type ReleaseBundleFilter struct {
 	ApplicationID            string
 	ApplicationEnvironmentID string
 	Status                   string
+	ArtifactKind             string
+	ManifestDigest           string
 	Limit                    int
 	Offset                   int
 }
@@ -245,6 +253,7 @@ type ExecutionTask struct {
 	SecretPrincipal            domainidentity.Principal `json:"-" gorm:"-"`
 	ManifestAdmissionValidated bool                     `json:"-" gorm:"-"`
 	SecretTarget               domainsecret.Target      `json:"-" gorm:"-"`
+	RequiredRunnerLabels       map[string]string        `json:"requiredRunnerLabels,omitempty"`
 	ClaimedByAgentID           string                   `json:"claimedByAgentId,omitempty"`
 	RuntimeEndpoint            string                   `json:"runtimeEndpoint,omitempty"`
 	RuntimeClusterID           string                   `json:"runtimeClusterId,omitempty"`
@@ -313,7 +322,9 @@ type ArtifactFilter struct {
 	ExecutionTaskID          string
 	Kind                     string
 	Status                   string
+	Digest                   string
 	Limit                    int
+	Offset                   int
 }
 
 const defaultOperationTimeoutSeconds = 300
@@ -716,6 +727,9 @@ type ApplicationRuntimeWorkload struct {
 	LatestBuild                *domainbuild.Record                    `json:"latestBuild,omitempty"`
 	LatestWorkflow             *domainworkflow.Run                    `json:"latestWorkflow,omitempty"`
 	LatestRelease              *domainrelease.Record                  `json:"latestRelease,omitempty"`
+	ObservedDigest             string                                 `json:"observedDigest,omitempty"`
+	ObservedVersionStatus      string                                 `json:"observedVersionStatus,omitempty"`
+	ObservedAt                 *time.Time                             `json:"observedAt,omitempty"`
 }
 
 type ApplicationRuntimeSummary struct {

@@ -1,0 +1,25 @@
+{
+  "data": [
+    {
+      "id": "env-prod",
+      "key": "prod",
+      "name": "Production",
+      "tier": "prod",
+      "stageLevel": 4,
+      "sortOrder": 40,
+      "isProduction": true,
+      "requiresApproval": true,
+      "floorPolicy": {
+        "requirePreflight": true,
+        "requireApproval": true,
+        "requiredTestPlanIds": [
+          "tp-smoke"
+        ],
+        "requireSignedBundle": false
+      },
+      "enabled": true,
+      "createdAt": "2026-12-08T12:00:00Z",
+      "updatedAt": "2026-12-08T12:00:00Z"
+    }
+  ]
+}

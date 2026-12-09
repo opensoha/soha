@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	appaccess "github.com/opensoha/soha/internal/application/access"
 	domainaccess "github.com/opensoha/soha/internal/domain/access"
 	domainapp "github.com/opensoha/soha/internal/domain/application"
@@ -46,6 +48,11 @@ type Service struct {
 type catalogLookupRepository interface {
 	domaincatalog.Repository
 	GetApplicationEnvironment(context.Context, string) (domaincatalog.ApplicationEnvironment, error)
+}
+
+type environmentWriter interface {
+	CreateEnvironment(context.Context, domaincatalog.Environment) (domaincatalog.Environment, error)
+	UpdateEnvironment(context.Context, string, domaincatalog.Environment, time.Time) (domaincatalog.Environment, error)
 }
 
 type ApplicationReader interface {
@@ -98,6 +105,71 @@ func (s *Service) GetEnvironment(ctx context.Context, principal domainidentity.P
 	}
 	item, err := s.repo.GetEnvironment(ctx, id)
 	return item, normalizeRepoError(err)
+}
+
+func (s *Service) CreateEnvironment(ctx context.Context, principal domainidentity.Principal, input domaincatalog.Environment) (domaincatalog.Environment, error) {
+	if err := s.authorize(ctx, principal, appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, "create")); err != nil {
+		return domaincatalog.Environment{}, err
+	}
+	floor, err := validatePlatformFloor(input.FloorPolicy, nil)
+	if err != nil {
+		return domaincatalog.Environment{}, err
+	}
+	input.FloorPolicy = floor
+	writer, ok := s.repo.(environmentWriter)
+	if !ok {
+		return domaincatalog.Environment{}, fmt.Errorf("%w: platform environment writes are unavailable", apperrors.ErrUnsupportedOperation)
+	}
+	item, err := writer.CreateEnvironment(ctx, input)
+	return item, normalizeRepoError(err)
+}
+
+func (s *Service) UpdateEnvironment(ctx context.Context, principal domainidentity.Principal, id string, input domaincatalog.Environment) (domaincatalog.Environment, error) {
+	if err := s.authorize(ctx, principal, appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, "update")); err != nil {
+		return domaincatalog.Environment{}, err
+	}
+	id = strings.TrimSpace(id)
+	current, err := s.repo.GetEnvironment(ctx, id)
+	if err != nil {
+		return domaincatalog.Environment{}, normalizeRepoError(err)
+	}
+	floor, err := validatePlatformFloor(input.FloorPolicy, current.FloorPolicy)
+	if err != nil {
+		return domaincatalog.Environment{}, err
+	}
+	input.FloorPolicy = floor
+	writer, ok := s.repo.(environmentWriter)
+	if !ok {
+		return domaincatalog.Environment{}, fmt.Errorf("%w: platform environment writes are unavailable", apperrors.ErrUnsupportedOperation)
+	}
+	item, err := writer.UpdateEnvironment(ctx, id, input, current.UpdatedAt)
+	return item, normalizeRepoError(err)
+}
+
+func validatePlatformFloor(next, current *sohaapi.DeliveryFloorPolicy) (*sohaapi.DeliveryFloorPolicy, error) {
+	if next == nil {
+		return nil, nil
+	}
+	previous := domaincatalog.EffectiveFloorPolicy(domaincatalog.Environment{FloorPolicy: current}, domaincatalog.ApplicationEnvironment{})
+	for _, id := range next.RequiredTestPlanIDs {
+		if !slices.Contains(previous.RequiredTestPlanIDs, strings.TrimSpace(id)) {
+			return nil, fmt.Errorf("%w: platform floor policy cannot add requiredTestPlanId %q; use requiredTestPlanKeys", apperrors.ErrInvalidArgument, id)
+		}
+	}
+	normalized := *next
+	normalized.RequiredTestPlanKeys = domaincatalog.EffectiveFloorPolicy(domaincatalog.Environment{FloorPolicy: next}, domaincatalog.ApplicationEnvironment{}).RequiredTestPlanKeys
+	return &normalized, nil
+}
+
+func validateBindingFloorUpdate(input *domaincatalog.ApplicationEnvironmentInput, current domaincatalog.ApplicationEnvironment) error {
+	floor := input.ReleasePolicy.FloorPolicy
+	if floor != nil && floor.RequireSignedBundle {
+		if input.ExpectedUpdatedAt != nil && !input.ExpectedUpdatedAt.Equal(current.UpdatedAt) {
+			return fmt.Errorf("%w: application environment changed; reload before saving", apperrors.ErrConflict)
+		}
+		input.ExpectedUpdatedAt = &current.UpdatedAt
+	}
+	return nil
 }
 
 func (s *Service) ListApplicationEnvironments(ctx context.Context, principal domainidentity.Principal) ([]domaincatalog.ApplicationEnvironment, error) {
@@ -226,13 +298,10 @@ func (s *Service) CreateApplicationEnvironment(ctx context.Context, principal do
 	if err := s.validateApplicationEnvironmentWorkflow(ctx, input); err != nil {
 		return domaincatalog.ApplicationEnvironment{}, err
 	}
-	if err := validateHelmTargets(input.Targets, nil); err != nil {
+	if err := validateApplicationEnvironmentTargets(input.Targets, nil); err != nil {
 		return domaincatalog.ApplicationEnvironment{}, err
 	}
-	if err := validateDockerTargets(input.Targets); err != nil {
-		return domaincatalog.ApplicationEnvironment{}, err
-	}
-	if err := validateRelationTargets(input.Targets); err != nil {
+	if err := enforceVMCommandEditPermissions(ctx, s.permissions, principal, nil, input.Targets); err != nil {
 		return domaincatalog.ApplicationEnvironment{}, err
 	}
 	item, err := s.repo.CreateApplicationEnvironment(ctx, input)
@@ -259,6 +328,9 @@ func (s *Service) UpdateApplicationEnvironment(ctx context.Context, principal do
 	if err := s.authorizeApplicationEnvironmentInput(ctx, principal, domainaccess.ActionUpdate, input); err != nil {
 		return domaincatalog.ApplicationEnvironment{}, err
 	}
+	if err := validateBindingFloorUpdate(&input, current); err != nil {
+		return domaincatalog.ApplicationEnvironment{}, err
+	}
 	if input.Targets == nil && len(current.Targets) > 0 && current.ApplicationID != input.ApplicationID {
 		return domaincatalog.ApplicationEnvironment{}, fmt.Errorf("%w: moving a binding requires explicit service target mappings", apperrors.ErrConflict)
 	}
@@ -268,29 +340,49 @@ func (s *Service) UpdateApplicationEnvironment(ctx context.Context, principal do
 	}
 	input = prepared
 	validation := validationTargets(input, current)
+	if input.Targets == nil {
+		for i, target := range current.Targets {
+			validation.Targets[i].ArtifactPublish = target.ArtifactPublish
+		}
+		preserveVMTargetsForValidation(&validation, current)
+	}
+	if err := validateRelationRuleRevision(validation, current); err != nil {
+		return domaincatalog.ApplicationEnvironment{}, err
+	}
 	if err := validateTemplateAdoptionUpdate(ctx, current, validation); err != nil {
 		return domaincatalog.ApplicationEnvironment{}, err
 	}
 	if err := s.validateApplicationEnvironmentWorkflow(ctx, validation); err != nil {
 		return domaincatalog.ApplicationEnvironment{}, err
 	}
-	if err := validateHelmTargets(validation.Targets, current.Targets); err != nil {
+	if err := validateApplicationEnvironmentTargets(validation.Targets, current.Targets); err != nil {
 		return domaincatalog.ApplicationEnvironment{}, err
 	}
-	if err := validateDockerTargets(validation.Targets); err != nil {
+	if err := enforceVMCommandEditPermissions(ctx, s.permissions, principal, current.Targets, input.Targets); err != nil {
 		return domaincatalog.ApplicationEnvironment{}, err
 	}
-	if err := validateRelationTargets(validation.Targets); err != nil {
-		return domaincatalog.ApplicationEnvironment{}, err
-	}
-	if err := validateRelationRuleRevision(validation, current); err != nil {
-		return domaincatalog.ApplicationEnvironment{}, err
-	}
+	fenceVMTargetUpdates(&input, current)
 	item, err := s.repo.UpdateApplicationEnvironment(ctx, id, input)
 	if err == nil {
 		s.recordWriteLogs(ctx, principal, "delivery.application_environment.update", "ApplicationEnvironment", item.ID, item.ID, "updated application environment binding")
 	}
 	return item, normalizeRepoError(err)
+}
+
+func validateApplicationEnvironmentTargets(targets []domaincatalog.ReleaseTargetInput, current []domaincatalog.ReleaseTarget) error {
+	if err := validateHelmTargets(targets, current); err != nil {
+		return err
+	}
+	if err := validateDockerTargets(targets); err != nil {
+		return err
+	}
+	if err := validateArtifactPublishTargets(targets); err != nil {
+		return err
+	}
+	if err := validateVMTargets(targets); err != nil {
+		return err
+	}
+	return validateRelationTargets(targets)
 }
 
 func (s *Service) DeleteApplicationEnvironment(ctx context.Context, principal domainidentity.Principal, id string) error {

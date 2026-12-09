@@ -756,7 +756,7 @@ func (p *pack01Targets) GetImportSource(ctx context.Context, _ domainidentity.Pr
 	}, nil
 }
 
-func (p *pack01Targets) AuthorizeImportManagement(context.Context, domainidentity.Principal, string, string, string) error {
+func (p *pack01Targets) AuthorizeImportManagement(context.Context, domainidentity.Principal, string, string, string, string) error {
 	return nil
 }
 

@@ -15,6 +15,10 @@ export { isOwnership } from './shared/resource-insights/relationship-model'
 export { buildRelatedResourcePath } from './workloads-model'
 
 export { deploymentMutations } from './workloads/deployments/mutations'
+export { statefulSetMutations } from './workloads/statefulsets/mutations'
+export { daemonSetMutations } from './workloads/daemonsets/mutations'
+export { cronJobMutations } from './workloads/cronjobs/mutations'
+export { jobMutations } from './workloads/jobs/mutations'
 
 export { RelatedResourceYaml } from './related-resource-yaml'
 export { helmQueries as kubernetesHelmQueries } from './extensions/helm/queries'

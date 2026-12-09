@@ -1669,6 +1669,10 @@ func (c *Client) RestartDaemonSet(ctx context.Context, namespace, name string) e
 }
 
 func (c *Client) UpdateDeploymentImage(ctx context.Context, namespace, name, containerName, image string) (string, string, error) {
+	return c.UpdateDeploymentImageWithExpectedUID(ctx, namespace, name, containerName, image, "")
+}
+
+func (c *Client) UpdateDeploymentImageWithExpectedUID(ctx context.Context, namespace, name, containerName, image, expectedUID string) (string, string, error) {
 	queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	deployment, err := c.typed.AppsV1().Deployments(namespace).Get(queryCtx, name, metav1.GetOptions{})
@@ -1677,6 +1681,9 @@ func (c *Client) UpdateDeploymentImage(ctx context.Context, namespace, name, con
 	}
 	if err := contractruntime.ValidateDirectManifestOwner(deployment); err != nil {
 		return "", "", err
+	}
+	if expectedUID != "" && string(deployment.UID) != expectedUID {
+		return "", "", apierrors.NewConflict(appsv1.Resource("deployments"), name, fmt.Errorf("deployment UID changed"))
 	}
 	if len(deployment.Spec.Template.Spec.Containers) == 0 {
 		return "", "", fmt.Errorf("deployment has no containers")

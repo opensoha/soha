@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -34,7 +35,7 @@ type Repository interface {
 	WithExecutionCreation(context.Context, func(context.Context) error) error
 	WithExecutionTaskForUpdate(context.Context, string, func(context.Context, domaindelivery.ExecutionTask) error) error
 	WithExecutionCallback(context.Context, string, func(context.Context, domaindelivery.ExecutionTask) error) error
-	ClaimExecutionTask(context.Context, []string, string, string) (domaindelivery.ExecutionTask, error)
+	ClaimExecutionTaskWithLabels(context.Context, []string, string, string, map[string]string) (domaindelivery.ExecutionTask, error)
 	CreateExecutionTask(context.Context, domaindelivery.ExecutionTask) (domaindelivery.ExecutionTask, error)
 	UpdateExecutionTask(context.Context, domaindelivery.ExecutionTask) (domaindelivery.ExecutionTask, error)
 	ListExecutionLogs(context.Context, string, int) ([]domaindelivery.ExecutionLog, error)
@@ -47,25 +48,31 @@ type Repository interface {
 }
 
 type Service struct {
-	repo               Repository
-	builds             BuildRecordRepository
-	releases           ReleaseRecordRepository
-	clusters           ClusterRuntime
-	httpClient         *http.Client
-	jobConfigMu        sync.RWMutex
-	jobConfig          JobRuntimeOptions
-	runnerToken        string
-	permissions        *appaccess.PermissionResolver
-	secretLeases       SecretLeaseService
-	payloadHydrator    ExecutionTaskHydrator
-	workflowSink       WorkflowExecutionTaskSink
-	resultSinksMu      sync.RWMutex
-	resultSinks        []ExecutionTaskSink
-	outpostMonitorOnce sync.Once
-	proxyMonitorOnce   sync.Once
-	radiusMonitorOnce  sync.Once
-	pipelines          ExternalPipelineResolver
-	pipelineImages     BuildImageVerifier
+	repo                 Repository
+	builds               BuildRecordRepository
+	releases             ReleaseRecordRepository
+	clusters             ClusterRuntime
+	httpClient           *http.Client
+	jobConfigMu          sync.RWMutex
+	jobConfig            JobRuntimeOptions
+	runnerToken          string
+	permissions          *appaccess.PermissionResolver
+	secretLeases         SecretLeaseService
+	runnerIdentities     RunnerIdentityReader
+	payloadHydrator      ExecutionTaskHydrator
+	claimPayloadEnricher func(context.Context, *domaindelivery.ExecutionTask) error
+	workflowSink         WorkflowExecutionTaskSink
+	resultSinksMu        sync.RWMutex
+	resultSinks          []ExecutionTaskSink
+	outpostMonitorOnce   sync.Once
+	proxyMonitorOnce     sync.Once
+	radiusMonitorOnce    sync.Once
+	pipelines            ExternalPipelineResolver
+	pipelineImages       BuildImageVerifier
+	uploadTickets        ArtifactUploadTicketRepository
+	uploadStore          ArtifactObjectStorage
+	testRunCallback      func(context.Context, domaindelivery.ExecutionTask) error
+	vmDeployCallback     func(context.Context, domaindelivery.ExecutionTask) error
 }
 
 type ExecutionTaskRetryValidator interface {
@@ -78,6 +85,10 @@ type ExecutionTaskHydrator interface {
 
 func (s *Service) SetExecutionTaskHydrator(hydrator ExecutionTaskHydrator) {
 	s.payloadHydrator = hydrator
+}
+
+func (s *Service) SetClaimPayloadEnricher(enrich func(context.Context, *domaindelivery.ExecutionTask) error) {
+	s.claimPayloadEnricher = enrich
 }
 
 type SecretLeaseService interface {
@@ -135,6 +146,7 @@ func New(repo Repository, builds BuildRecordRepository, releases ReleaseRecordRe
 		runnerToken: strings.TrimSpace(runnerToken),
 		permissions: permissions,
 	}
+	service.uploadTickets, _ = repo.(ArtifactUploadTicketRepository)
 	service.SetJobRuntimeOptions(JobRuntimeOptions{ClusterID: jobClusterID, Namespace: jobNamespace, Image: jobImage, GitImage: jobGitImage, TTLSeconds: jobTTLSeconds})
 	return service
 }
@@ -170,6 +182,14 @@ func (s *Service) SetJobRuntimeOptions(options JobRuntimeOptions) {
 
 func (s *Service) SetSecretLeaseService(service SecretLeaseService) {
 	s.secretLeases = service
+}
+
+func (s *Service) SetTestRunCallbackHandler(handler func(context.Context, domaindelivery.ExecutionTask) error) {
+	s.testRunCallback = handler
+}
+
+func (s *Service) SetVMDeployCallbackHandler(handler func(context.Context, domaindelivery.ExecutionTask) error) {
+	s.vmDeployCallback = handler
 }
 
 func (s *Service) jobRuntimeOptions() JobRuntimeOptions {
@@ -214,7 +234,9 @@ type BuildPlan struct {
 	SourceType               string
 	ProviderKind             string
 	TargetKind               string
+	ArtifactKind             string
 	ArtifactRef              string
+	RequiredRunnerLabels     map[string]string
 	Metadata                 map[string]any
 	AssociateProjection      ProjectionAssociation
 }
@@ -236,33 +258,120 @@ type ReleasePlan struct {
 type ProjectionAssociation func(context.Context, domaindelivery.ReleaseBundle, domaindelivery.ExecutionTask) error
 
 func (s *Service) ClaimExecutionTask(ctx context.Context, providerKinds []string, agentID, runtimeEndpoint string) (domaindelivery.ExecutionTask, error) {
-	if strings.TrimSpace(agentID) == "" {
+	return s.ClaimExecutionTaskWithLabels(ctx, providerKinds, agentID, runtimeEndpoint, nil)
+}
+
+const ArtifactSigningSecretPurpose = "artifact_signing"
+
+type runnerClaimAuthenticationKey struct{}
+
+func WithRunnerClaimAuthentication(ctx context.Context, serviceAccountID string) context.Context {
+	return context.WithValue(ctx, runnerClaimAuthenticationKey{}, serviceAccountID)
+}
+
+func (s *Service) ClaimExecutionTaskWithLabels(ctx context.Context, providerKinds []string, agentID, runtimeEndpoint string, runnerLabels map[string]string) (domaindelivery.ExecutionTask, error) {
+	agentID, runtimeEndpoint = strings.TrimSpace(agentID), strings.TrimSpace(runtimeEndpoint)
+	if agentID == "" {
 		return domaindelivery.ExecutionTask{}, fmt.Errorf("%w: agentID is required", apperrors.ErrInvalidArgument)
 	}
-	task, err := s.repo.ClaimExecutionTask(ctx, providerKinds, strings.TrimSpace(agentID), strings.TrimSpace(runtimeEndpoint))
-	if err == nil && len(task.SecretRefs) > 0 {
+	task, err := s.claimAuthorizedRunnerTask(ctx, providerKinds, agentID, runtimeEndpoint, runnerLabels)
+	if err != nil {
+		return task, err
+	}
+	if len(task.SecretRefs) > 0 {
 		if s.secretLeases == nil {
 			return domaindelivery.ExecutionTask{}, fmt.Errorf("%w: secret lease service is not configured", apperrors.ErrInvalidArgument)
 		}
-		task.SecretLease, err = s.secretLeases.IssueLease(ctx, task.SecretPrincipal, task.SecretRefs, task.SecretTarget, "execution_task", task.ID, strings.TrimSpace(agentID))
+		task.SecretLease, err = s.secretLeases.IssueLease(ctx, task.SecretPrincipal, task.SecretRefs, executionSecretBindingTarget(task), "execution_task", task.ID, agentID)
 	}
 	if err == nil {
 		var hydrated domaindelivery.ExecutionTask
 		hydrated, err = s.hydrateExecutionClaim(ctx, task)
 		if err != nil {
-			failure := map[string]any{"error": "execution authorization or frozen preparation is no longer available", "helm": map[string]any{"stopped": true}}
-			if task.TaskKind == "vm_ssh_command" {
-				failure = map[string]any{"sshCommand": map[string]any{"sessionId": task.ID, "agentId": task.ClaimedByAgentID, "commandDigest": task.Payload["commandDigest"], "effect": "not_started", "stopped": true}}
-			}
-			failureCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-			_, _ = s.RecordCallback(failureCtx, domaindelivery.ExecutionCallbackInput{CallbackToken: task.CallbackToken, Status: "failed", Payload: failure})
-			cancel()
+			s.failExecutionClaim(ctx, task, "execution authorization or frozen preparation is no longer available")
 			return domaindelivery.ExecutionTask{}, err
 		}
 		task = hydrated
+		if s.claimPayloadEnricher != nil {
+			// Download credentials belong only to the claim response.
+			task.Payload = mergeMaps(nil, task.Payload)
+			if err := s.claimPayloadEnricher(ctx, &task); err != nil {
+				s.failExecutionClaim(ctx, task, "execution claim payload is unavailable")
+				return domaindelivery.ExecutionTask{}, err
+			}
+		}
 	}
 	task.OperationState = domaindelivery.BuildOperationState(task, time.Now().UTC())
 	return task, err
+}
+
+func (s *Service) claimAuthorizedRunnerTask(ctx context.Context, providerKinds []string, agentID, runtimeEndpoint string, runnerLabels map[string]string) (domaindelivery.ExecutionTask, error) {
+	serviceAccountID, external := ctx.Value(runnerClaimAuthenticationKey{}).(string)
+	trustedAuth := serviceAccountID != "" && serviceAccountID == agentID
+	var identity domaindelivery.RunnerIdentity
+	var registered bool
+	if trustedAuth {
+		var err error
+		identity, registered, err = s.readRunnerIdentity(ctx, agentID)
+		if err != nil {
+			return domaindelivery.ExecutionTask{}, err
+		}
+	}
+	trusted := trustedAuth && registered && identity.Enabled && identity.AllowSecretLease
+	var trustedLabels map[string]string
+	if trusted {
+		trustedLabels = identity.TrustedLabels
+	}
+	var task domaindelivery.ExecutionTask
+	// A denied claim must roll back the queue change and leave the task available to an authorized runner.
+	err := s.repo.WithExecutionCreation(ctx, func(ctx context.Context) error {
+		var err error
+		task, err = s.claimExecutionForRunner(ctx, providerKinds, agentID, runtimeEndpoint, runnerLabels, trusted, trustedLabels)
+		if err != nil {
+			return err
+		}
+		if len(task.SecretRefs) > 0 && ((external && !trustedAuth) || (registered && !trusted)) {
+			return apperrors.ErrAccessDenied
+		}
+		if taskRequiresTrustedRunner(task) && !authorizedTrustedRunnerTask(task, trusted, identity) {
+			return apperrors.ErrAccessDenied
+		}
+		return nil
+	})
+	if err != nil {
+		return domaindelivery.ExecutionTask{}, err
+	}
+	return task, nil
+}
+
+func authorizedTrustedRunnerTask(task domaindelivery.ExecutionTask, trusted bool, identity domaindelivery.RunnerIdentity) bool {
+	if !trusted || !domaindelivery.RunnerLabelsMatch(task.RequiredRunnerLabels, identity.TrustedLabels) {
+		return false
+	}
+	purpose := task.SecretTarget.Purpose
+	return len(task.SecretRefs) == 0 || (purpose != "" && slices.Contains(identity.AllowedSecretPurposes, purpose))
+}
+
+func executionSecretBindingTarget(task domaindelivery.ExecutionTask) domainsecret.Target {
+	target := task.SecretTarget
+	// The runner's signing authorization is separate from the existing project secret binding.
+	if task.TaskKind == "build" && target.Type == "project" && target.Purpose == ArtifactSigningSecretPurpose {
+		target.Purpose = ""
+	}
+	return target
+}
+
+func (s *Service) failExecutionClaim(ctx context.Context, task domaindelivery.ExecutionTask, message string) {
+	failure := map[string]any{"error": message, "helm": map[string]any{"stopped": true}}
+	if task.TaskKind == "vm_ssh_command" {
+		failure = map[string]any{"sshCommand": map[string]any{"sessionId": task.ID, "agentId": task.ClaimedByAgentID, "commandDigest": task.Payload["commandDigest"], "effect": "not_started", "stopped": true}}
+	}
+	if task.TaskKind == domaindelivery.VMTaskKindDeploy {
+		failure = map[string]any{"targetEffectiveStatus": domaindelivery.VMEffectiveUnchanged, "verificationStatus": domaindelivery.VMVerifyFailed, "errorMessage": message}
+	}
+	failureCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	_, _ = s.RecordCallback(failureCtx, domaindelivery.ExecutionCallbackInput{CallbackToken: task.CallbackToken, Status: "failed", Payload: failure})
 }
 
 func (s *Service) ListReleaseBundles(ctx context.Context, principal domainidentity.Principal, filter domaindelivery.ReleaseBundleFilter) ([]domaindelivery.ReleaseBundle, error) {
@@ -343,6 +452,9 @@ func (s *Service) CancelExecutionTask(ctx context.Context, taskID string, input 
 	if domaindelivery.IsPrivateRuntimeTask(task) {
 		return domaindelivery.ExecutionTask{}, apperrors.ErrAccessDenied
 	}
+	if isVMPackageTask(task) {
+		return s.cancelVMPackageTask(ctx, task.ID, firstNonEmpty(input.Reason, "canceled from control plane"))
+	}
 	if domaindelivery.RequiresStopConfirmation(task) {
 		return s.cancelDeliveryTask(ctx, task.ID, firstNonEmpty(input.Reason, "canceled from control plane"))
 	}
@@ -404,6 +516,37 @@ func (s *Service) CancelExecutionTask(ctx context.Context, taskID string, input 
 		return domaindelivery.ExecutionTask{}, err
 	}
 	return domaindelivery.WithOperationState(updated, time.Now().UTC()), nil
+}
+
+func isVMPackageTask(task domaindelivery.ExecutionTask) bool {
+	return task.TaskKind == domaindelivery.VMTaskKindDeploy || task.TaskKind == domaindelivery.VMTaskKindProbe
+}
+
+func (s *Service) cancelVMPackageTask(ctx context.Context, taskID, reason string) (domaindelivery.ExecutionTask, error) {
+	var updated domaindelivery.ExecutionTask
+	err := s.repo.WithExecutionTaskForUpdate(ctx, taskID, func(ctx context.Context, task domaindelivery.ExecutionTask) error {
+		updated = task
+		now := time.Now().UTC()
+		switch task.Status {
+		case "queued":
+			task.Status, task.FinishedAt = "canceled", &now
+		case "dispatching", "running":
+			task.Status = domaindelivery.VMExecCancelRequested
+		default:
+			return nil
+		}
+		task.UpdatedAt = now
+		task.Result = mergeMaps(task.Result, map[string]any{
+			"executionTaskStatus": task.Status, "cancelReason": reason, "cancelRequestedAt": now.Format(time.RFC3339),
+		})
+		var err error
+		updated, err = s.updateExecutionTask(ctx, task)
+		return err
+	})
+	if err == nil && isStrictTerminalTaskStatus(updated.Status) {
+		err = s.notifyExecutionTaskSinks(ctx, updated)
+	}
+	return domaindelivery.WithOperationState(updated, time.Now().UTC()), err
 }
 
 func (s *Service) notifyExecutionTaskSinks(ctx context.Context, task domaindelivery.ExecutionTask) error {
@@ -518,7 +661,7 @@ func (s *Service) requeueExecutionTask(ctx context.Context, task domaindelivery.
 }
 
 func (s *Service) resetRetryBundle(ctx context.Context, task domaindelivery.ExecutionTask, reason string, now time.Time) error {
-	if strings.TrimSpace(task.ReleaseBundleID) == "" {
+	if task.TaskKind == "test_plan" || strings.TrimSpace(task.ReleaseBundleID) == "" {
 		return nil
 	}
 	bundle, err := s.repo.GetReleaseBundleForUpdate(ctx, task.ReleaseBundleID)
@@ -547,6 +690,16 @@ func (s *Service) StartBuildExecution(ctx context.Context, plan BuildPlan) (doma
 }
 
 func (s *Service) createBuildExecution(ctx context.Context, plan BuildPlan, token string) (domaindelivery.ReleaseBundle, domaindelivery.ExecutionTask, error) {
+	outputKind := firstNonEmpty(plan.ArtifactKind, valueAsString(plan.Metadata["outputKind"]), domaindelivery.ArtifactKindOCIImage)
+	payload := ensureMap(plan.Metadata)
+	if outputKind != domaindelivery.ArtifactKindOCIImage || valueAsString(payload["outputKind"]) != "" {
+		payload = mergeMaps(payload, map[string]any{"outputKind": outputKind})
+	}
+	labels := plan.RequiredRunnerLabels
+	if len(labels) == 0 {
+		labels = buildRunnerLabels(plan.Metadata["requiredRunnerLabels"])
+	}
+
 	bundle, err := s.repo.CreateReleaseBundle(ctx, domaindelivery.ReleaseBundle{
 		ID:                       "bundle:" + uuid.NewString(),
 		ApplicationID:            strings.TrimSpace(plan.ApplicationID),
@@ -554,6 +707,8 @@ func (s *Service) createBuildExecution(ctx context.Context, plan BuildPlan, toke
 		Version:                  resolveVersion(plan.Version),
 		SourceType:               firstNonEmpty(plan.SourceType, "build"),
 		Status:                   "building",
+		ArtifactKind:             outputKind,
+		SignatureStatus:          domaindelivery.SignatureStatusUnsigned,
 		ArtifactRef:              strings.TrimSpace(plan.ArtifactRef),
 		Metadata:                 ensureMap(plan.Metadata),
 		CreatedAt:                time.Now().UTC(),
@@ -577,7 +732,8 @@ func (s *Service) createBuildExecution(ctx context.Context, plan BuildPlan, toke
 		AttemptCount:             0,
 		TimeoutSeconds:           buildExecutionTimeout(plan),
 		CallbackToken:            token,
-		Payload:                  ensureMap(plan.Metadata),
+		Payload:                  payload,
+		RequiredRunnerLabels:     labels,
 		Result:                   map[string]any{},
 		CreatedAt:                time.Now().UTC(),
 		UpdatedAt:                time.Now().UTC(),
@@ -816,6 +972,9 @@ func validateExecutionCallback(ctx context.Context, task domaindelivery.Executio
 }
 
 func (s *Service) applyExecutionCallback(ctx context.Context, task domaindelivery.ExecutionTask, input domaindelivery.ExecutionCallbackInput) (domaindelivery.ExecutionTask, error) {
+	if isVMPackageTask(task) && task.Status == domaindelivery.VMExecCancelRequested && !isStrictTerminalTaskStatus(input.Status) {
+		return task, nil
+	}
 	now := time.Now().UTC()
 	if strings.TrimSpace(task.Status) == "queued" || strings.TrimSpace(task.Status) == "dispatching" {
 		task.StartedAt = &now
@@ -837,13 +996,15 @@ func (s *Service) applyExecutionCallback(ctx context.Context, task domaindeliver
 }
 
 func (s *Service) persistCallbackResult(ctx context.Context, task domaindelivery.ExecutionTask, replay bool) error {
-	if isStrictTerminalTaskStatus(task.Status) && task.ReleaseBundleID != "" && !strings.HasPrefix(task.TaskKind, "helm_") {
+	if isStrictTerminalTaskStatus(task.Status) && task.ReleaseBundleID != "" && task.TaskKind != "test_plan" && !strings.HasPrefix(task.TaskKind, "helm_") && !strings.HasPrefix(task.TaskKind, "vm_package_") {
 		if err := s.syncCallbackBundle(ctx, task, replay); err != nil {
 			return fmt.Errorf("backfill callback release bundle: %w", err)
 		}
 	}
-	if err := s.persistCallbackArtifacts(ctx, task, replay); err != nil {
-		return fmt.Errorf("backfill callback artifacts: %w", err)
+	if task.TaskKind != "test_plan" {
+		if err := s.persistCallbackArtifacts(ctx, task, replay); err != nil {
+			return fmt.Errorf("backfill callback artifacts: %w", err)
+		}
 	}
 	switch task.TaskKind {
 	case "build":
@@ -853,6 +1014,14 @@ func (s *Service) persistCallbackResult(ctx context.Context, task domaindelivery
 	case "release":
 		if err := s.syncReleaseRecordResult(ctx, task, replay); err != nil {
 			return fmt.Errorf("backfill callback release record: %w", err)
+		}
+	case "test_plan":
+		if s.testRunCallback != nil && isStrictTerminalTaskStatus(task.Status) {
+			return s.testRunCallback(ctx, task)
+		}
+	case domaindelivery.VMTaskKindDeploy, domaindelivery.VMTaskKindProbe:
+		if s.vmDeployCallback != nil && isStrictTerminalTaskStatus(task.Status) {
+			return s.vmDeployCallback(ctx, task)
 		}
 	}
 	return nil
@@ -964,7 +1133,7 @@ func (s *Service) monitorLoop(ctx context.Context) {
 }
 
 func (s *Service) recoverStaleTasks(ctx context.Context, now time.Time) error {
-	for _, status := range []string{"queued", "dispatching", "running", "canceling"} {
+	for _, status := range []string{"queued", "dispatching", "running", "canceling", domaindelivery.VMExecCancelRequested} {
 		tasks, err := s.repo.ListExecutionTasks(ctx, domaindelivery.ExecutionTaskFilter{
 			Status: status,
 			Limit:  200,
@@ -982,6 +1151,12 @@ func (s *Service) recoverStaleTasks(ctx context.Context, now time.Time) error {
 			}
 			if status == "canceling" {
 				_, _ = s.cancelDeliveryTask(ctx, task.ID, valueAsString(task.Result["cancelReason"]))
+				continue
+			}
+			if isVMPackageTask(task) {
+				if taskHeartbeatExpired(task, now) {
+					_ = s.expireVMPackageTask(ctx, task.ID, now)
+				}
 				continue
 			}
 			if status == "queued" {
@@ -1013,7 +1188,9 @@ func (s *Service) recoverStaleTasks(ctx context.Context, now time.Time) error {
 }
 
 func taskHeartbeatExpired(task domaindelivery.ExecutionTask, now time.Time) bool {
-	if strings.TrimSpace(task.Status) != "dispatching" && strings.TrimSpace(task.Status) != "running" {
+	switch strings.TrimSpace(task.Status) {
+	case "dispatching", "running", domaindelivery.VMExecCancelRequested:
+	default:
 		return false
 	}
 	timeoutSeconds := task.TimeoutSeconds
@@ -1027,6 +1204,24 @@ func taskHeartbeatExpired(task domaindelivery.ExecutionTask, now time.Time) bool
 		reference = task.StartedAt.UTC()
 	}
 	return now.After(reference.Add(time.Duration(timeoutSeconds) * time.Second))
+}
+
+func (s *Service) expireVMPackageTask(ctx context.Context, id string, now time.Time) error {
+	var expired domaindelivery.ExecutionTask
+	err := s.repo.WithExecutionTaskForUpdate(ctx, id, func(ctx context.Context, task domaindelivery.ExecutionTask) error {
+		if !taskHeartbeatExpired(task, now) {
+			return nil
+		}
+		task.Status, task.FinishedAt, task.UpdatedAt = "callback_timeout", &now, now
+		task.Result = mergeMaps(task.Result, map[string]any{"executionTaskStatus": task.Status, "error": executionTimeoutMessage(task)})
+		var err error
+		expired, err = s.updateExecutionTask(ctx, task)
+		return err
+	})
+	if err != nil || expired.ID == "" {
+		return err
+	}
+	return s.notifyExecutionTaskSinks(ctx, expired)
 }
 
 func isCancelableTaskStatus(status string) bool {
@@ -1143,7 +1338,7 @@ func (s *Service) stopRemoteRuntimeTask(ctx context.Context, taskID string, resu
 }
 
 func (s *Service) persistArtifacts(ctx context.Context, task domaindelivery.ExecutionTask) error {
-	if len(task.Artifacts) == 0 {
+	if task.TaskKind == "test_plan" || len(task.Artifacts) == 0 {
 		return nil
 	}
 	for _, item := range task.Artifacts {
@@ -1682,6 +1877,9 @@ func mapTaskStatusToReleaseStatus(status string) string {
 }
 
 func (s *Service) updateTaskReleaseBundle(ctx context.Context, task domaindelivery.ExecutionTask, now time.Time) error {
+	if task.TaskKind == "test_plan" {
+		return nil
+	}
 	bundle, err := s.repo.GetReleaseBundle(ctx, task.ReleaseBundleID)
 	if err != nil {
 		return err
@@ -1695,12 +1893,19 @@ func (s *Service) updateTaskReleaseBundle(ctx context.Context, task domaindelive
 
 func applyTaskResultToBundle(bundle *domaindelivery.ReleaseBundle, task domaindelivery.ExecutionTask, now time.Time) bool {
 	// Helm consumes an immutable build bundle; operation outcomes belong to its task.
-	if bundle == nil || strings.HasPrefix(task.TaskKind, "helm_") {
+	if bundle == nil || task.TaskKind == "test_plan" || strings.HasPrefix(task.TaskKind, "helm_") {
 		return false
 	}
 	bundle.Metadata = mergeMaps(bundle.Metadata, task.Result)
 	if task.TaskKind == "build" {
 		bundle.Metadata = mergeMaps(bundle.Metadata, buildResultWithProvenance(task))
+		outputKind := firstNonEmpty(valueAsString(task.Payload["outputKind"]), bundle.EffectiveArtifactKind())
+		switch outputKind {
+		case domaindelivery.ArtifactKindFileArtifact, domaindelivery.ArtifactKindAppPackage:
+			applyPackageBuildResult(bundle, task, outputKind)
+			bundle.UpdatedAt = now
+			return true
+		}
 	}
 	switch strings.TrimSpace(task.TaskKind) {
 	case "build":

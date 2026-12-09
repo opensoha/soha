@@ -129,8 +129,13 @@ func (h *CatalogHandler) GetApplicationEnvironment(c *gin.Context) {
 	apiresponse.Item(c, http.StatusOK, item)
 }
 
+type applicationEnvironmentRequest struct {
+	dto.ApplicationEnvironmentRequest
+	ReleasePolicy domaincatalog.ReleasePolicy `json:"releasePolicy"`
+}
+
 func (h *CatalogHandler) CreateApplicationEnvironment(c *gin.Context) {
-	var req dto.ApplicationEnvironmentRequest
+	var req applicationEnvironmentRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid application environment payload")
 		return
@@ -153,9 +158,9 @@ func (h *CatalogHandler) UpdateApplicationEnvironment(c *gin.Context) {
 }
 
 func (h *CatalogHandler) updateApplicationEnvironment(c *gin.Context, configurationOnly bool) {
-	var req dto.ApplicationEnvironmentRequest
+	var req applicationEnvironmentRequest
 	var configuration struct {
-		dto.ApplicationEnvironmentRequest
+		applicationEnvironmentRequest
 		Targets json.RawMessage `json:"targets"`
 	}
 	var payload any = &req
@@ -167,7 +172,7 @@ func (h *CatalogHandler) updateApplicationEnvironment(c *gin.Context, configurat
 		return
 	}
 	if configurationOnly {
-		req = configuration.ApplicationEnvironmentRequest
+		req = configuration.applicationEnvironmentRequest
 	}
 	if configurationOnly && (len(configuration.Targets) != 0 || req.ExpectedUpdatedAt == nil) {
 		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "configuration update requires expectedUpdatedAt and must omit targets")
@@ -377,30 +382,32 @@ func (h *CatalogHandler) DeleteWorkflowTemplate(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
-func mapApplicationEnvironmentInput(req dto.ApplicationEnvironmentRequest) domaincatalog.ApplicationEnvironmentInput {
+func mapApplicationEnvironmentInput(req applicationEnvironmentRequest) domaincatalog.ApplicationEnvironmentInput {
 	var targets []domaincatalog.ReleaseTargetInput
 	if req.Targets != nil {
 		targets = make([]domaincatalog.ReleaseTargetInput, 0, len(req.Targets))
 	}
 	for _, item := range req.Targets {
 		targets = append(targets, domaincatalog.ReleaseTargetInput{
-			ServiceID:     item.ServiceID,
-			Helm:          item.Helm,
-			Docker:        item.Docker,
-			ID:            item.ID,
-			ClusterID:     item.ClusterID,
-			Namespace:     item.Namespace,
-			TargetKind:    item.TargetKind,
-			ExecutorKind:  item.ExecutorKind,
-			GroupKey:      item.GroupKey,
-			WaveKey:       item.WaveKey,
-			RegionKey:     item.RegionKey,
-			ConfigRef:     item.ConfigRef,
-			WorkloadKind:  item.WorkloadKind,
-			WorkloadName:  item.WorkloadName,
-			ContainerName: item.ContainerName,
-			Metadata:      item.Metadata,
-			Enabled:       item.Enabled,
+			ArtifactPublish: item.ArtifactPublish,
+			VM:              item.VM,
+			ServiceID:       item.ServiceID,
+			Helm:            item.Helm,
+			Docker:          item.Docker,
+			ID:              item.ID,
+			ClusterID:       item.ClusterID,
+			Namespace:       item.Namespace,
+			TargetKind:      item.TargetKind,
+			ExecutorKind:    item.ExecutorKind,
+			GroupKey:        item.GroupKey,
+			WaveKey:         item.WaveKey,
+			RegionKey:       item.RegionKey,
+			ConfigRef:       item.ConfigRef,
+			WorkloadKind:    item.WorkloadKind,
+			WorkloadName:    item.WorkloadName,
+			ContainerName:   item.ContainerName,
+			Metadata:        item.Metadata,
+			Enabled:         item.Enabled,
 		})
 	}
 	return domaincatalog.ApplicationEnvironmentInput{
@@ -426,14 +433,7 @@ func mapApplicationEnvironmentInput(req dto.ApplicationEnvironmentRequest) domai
 			Variables:        req.BuildPolicy.Variables,
 			BuildArgs:        req.BuildPolicy.BuildArgs,
 		},
-		ReleasePolicy: domaincatalog.ReleasePolicy{
-			ActionKind:            req.ReleasePolicy.ActionKind,
-			RequiresApproval:      req.ReleasePolicy.RequiresApproval,
-			ApproverRoles:         req.ReleasePolicy.ApproverRoles,
-			AutoRollback:          req.ReleasePolicy.AutoRollback,
-			RolloutTimeoutSeconds: req.ReleasePolicy.RolloutTimeoutSeconds,
-			VerificationMode:      req.ReleasePolicy.VerificationMode,
-		},
+		ReleasePolicy: req.ReleasePolicy,
 		ResourceSelector: domaincatalog.ResourceSelector{
 			MatchLabels: req.ResourceSelector.MatchLabels,
 		},

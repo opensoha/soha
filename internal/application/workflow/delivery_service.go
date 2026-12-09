@@ -419,6 +419,7 @@ func (s *Service) freezeDeliveryTargets(ctx context.Context, principal domainide
 	ctx = appbuild.WithRepositoryRefCache(ctx)
 	targets, builds := make([]domainworkflow.DeliveryTargetSnapshot, 0, len(definition.Targets)), map[string]string{}
 	for _, target := range definition.Targets {
+		target.Stages = definition.Stages
 		snapshot, err := s.deliveryRuntime.FreezeDeliveryTarget(ctx, principal, target)
 		if err != nil {
 			return nil, fmt.Errorf("target %s: %w", target.ID, err)
@@ -538,6 +539,8 @@ func projectDeliveryBatch(batch domainworkflow.DeliveryBatch, run domainworkflow
 		batch.Targets[i].FrozenHelm = nil
 		batch.Targets[i].FrozenScope = nil
 		batch.Targets[i].FrozenDocker = nil
+		batch.Targets[i].RequiresApproval = false
+		batch.Targets[i].RequiresPreflight = false
 		batch.Targets[i].FrozenHelmCiphertext = ""
 		batch.Targets[i].FrozenReleaseTarget = nil
 	}

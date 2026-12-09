@@ -2,9 +2,12 @@ package application
 
 import (
 	"context"
+	"fmt"
 	"time"
 
+	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	domaincatalog "github.com/opensoha/soha/internal/domain/catalog"
+	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
 type BuildSourceType string
@@ -17,6 +20,7 @@ const (
 )
 
 type BuildSource struct {
+	OutputKind string          `json:"outputKind,omitempty"`
 	ID         string          `json:"id"`
 	Name       string          `json:"name"`
 	Type       BuildSourceType `json:"type"`
@@ -30,6 +34,7 @@ type BuildSource struct {
 }
 
 type BuildSourceInput struct {
+	OutputKind string          `json:"outputKind,omitempty"`
 	ID         string          `json:"id"`
 	Name       string          `json:"name"`
 	Type       BuildSourceType `json:"type"`
@@ -38,6 +43,22 @@ type BuildSourceInput struct {
 	BuildImage string          `json:"buildImage,omitempty"`
 	DefaultTag string          `json:"defaultTag,omitempty"`
 	Config     map[string]any  `json:"config,omitempty"`
+}
+
+func (s BuildSource) EffectiveOutputKind() string {
+	if s.OutputKind != "" {
+		return s.OutputKind
+	}
+	return string(sohaapi.BuildSourceOutputKindOciImage)
+}
+
+func (s BuildSourceInput) ValidateOutputKind() error {
+	switch sohaapi.BuildSourceOutputKind(s.OutputKind) {
+	case "", sohaapi.BuildSourceOutputKindOciImage, sohaapi.BuildSourceOutputKindFileArtifact, sohaapi.BuildSourceOutputKindAppPackage:
+		return nil
+	default:
+		return fmt.Errorf("%w: unsupported outputKind %q", apperrors.ErrInvalidArgument, s.OutputKind)
+	}
 }
 
 type ServiceKind string
@@ -81,6 +102,7 @@ type ServiceContainerInput struct {
 }
 
 type Service struct {
+	ServiceRole         string                                   `json:"serviceRole,omitempty"`
 	Version             int64                                    `json:"version"`
 	DeploymentTemplate  *domaincatalog.DeploymentTemplateBinding `json:"deploymentTemplate,omitempty"`
 	ID                  string                                   `json:"id"`
@@ -103,6 +125,20 @@ type Service struct {
 	UpdatedAt           time.Time                                `json:"updatedAt"`
 }
 
+func (s Service) EffectiveServiceRole() string {
+	if s.ServiceRole != "" {
+		return s.ServiceRole
+	}
+	switch s.ServiceKind {
+	case ServiceKindJob:
+		return string(sohaapi.ApplicationServiceServiceRoleJob)
+	case ServiceKindExternalService:
+		return string(sohaapi.ApplicationServiceServiceRoleExternal)
+	default:
+		return string(sohaapi.ApplicationServiceServiceRoleService)
+	}
+}
+
 // ServiceIdentity is the service directory projection used by delivery reads.
 type ServiceIdentity struct {
 	ID            string
@@ -114,6 +150,7 @@ type ServiceIdentity struct {
 }
 
 type ServiceInput struct {
+	ServiceRole         string                                   `json:"serviceRole,omitempty"`
 	ExpectedVersion     *int64                                   `json:"expectedVersion,omitempty"`
 	DeploymentTemplate  *domaincatalog.DeploymentTemplateBinding `json:"deploymentTemplate,omitempty"`
 	ID                  string                                   `json:"id"`
@@ -131,6 +168,16 @@ type ServiceInput struct {
 	Enabled             bool                                     `json:"enabled"`
 	Metadata            map[string]any                           `json:"metadata,omitempty"`
 	Containers          []ServiceContainerInput                  `json:"containers,omitempty"`
+}
+
+func (s ServiceInput) ValidateServiceRole() error {
+	switch sohaapi.ApplicationServiceServiceRole(s.ServiceRole) {
+	case "", sohaapi.ApplicationServiceServiceRoleService, sohaapi.ApplicationServiceServiceRoleJob,
+		sohaapi.ApplicationServiceServiceRoleArtifactPackage, sohaapi.ApplicationServiceServiceRoleExternal:
+		return nil
+	default:
+		return fmt.Errorf("%w: unsupported serviceRole %q", apperrors.ErrInvalidArgument, s.ServiceRole)
+	}
 }
 
 type App struct {

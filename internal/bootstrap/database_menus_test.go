@@ -2,7 +2,9 @@ package bootstrap
 
 import (
 	"testing"
+	"time"
 
+	"github.com/DATA-DOG/go-sqlmock"
 	accessapp "github.com/opensoha/soha/internal/application/access"
 	menuapp "github.com/opensoha/soha/internal/application/menu"
 	domainmenu "github.com/opensoha/soha/internal/domain/menu"
@@ -61,6 +63,8 @@ func TestDefaultDeliveryMenuSeedsUseTaskSpecificIcons(t *testing.T) {
 		"workflow-templates":             "sync",
 		"delivery-environment-directory": "cluster",
 		"registries":                     "storage",
+		"delivery-templates":             "boxes",
+		"delivery-infrastructure":        "wrench",
 	}
 	used := make(map[string]string, len(want))
 	for _, item := range defaultMenuSeeds() {
@@ -103,6 +107,90 @@ func TestWorkflowCenterReplacesDeliveryBatchMenuSeeds(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("workflow center menu is missing")
+	}
+}
+
+func TestDeliveryWorkbenchSeedsExposeHubEntries(t *testing.T) {
+	want := map[string]struct {
+		path    string
+		labelZH string
+		labelEN string
+		section string
+		sort    int
+	}{
+		"delivery-overview":       {path: "/delivery/overview", labelZH: "总览", labelEN: "Overview", section: "", sort: 0},
+		"builds":                  {path: "/applications", labelZH: "应用中心", labelEN: "Application Center", section: "delivery", sort: 10},
+		"release-board":           {path: "/release-board", labelZH: "工作流中心", labelEN: "Workflow Center", section: "delivery", sort: 20},
+		"delivery-testing":        {path: "/delivery/testing", labelZH: "测试中心", labelEN: "Testing Center", section: "delivery", sort: 30},
+		"execution-history":       {path: "/execution-history", labelZH: "交付记录", labelEN: "Delivery Records", section: "delivery-records", sort: 10},
+		"release-bundles":         {path: "/delivery/release-bundles", labelZH: "制品中心", labelEN: "Artifact Center", section: "delivery-records", sort: 20},
+		"delivery-templates":      {path: "/delivery/templates", labelZH: "模板中心", labelEN: "Template Center", section: "delivery-platform", sort: 10},
+		"delivery-infrastructure": {path: "/delivery/infrastructure", labelZH: "基础设施", labelEN: "Infrastructure", section: "delivery-platform", sort: 20},
+	}
+
+	seeds := defaultMenuSeeds()
+	byID := make(map[string]menuSeed, len(seeds))
+	for _, item := range seeds {
+		byID[item.ID] = item
+	}
+	for id, expected := range want {
+		item, ok := byID[id]
+		if !ok {
+			t.Fatalf("delivery hub menu %q is missing", id)
+		}
+		if !item.Enabled || item.Path != expected.path || item.LabelZH != expected.labelZH || item.LabelEN != expected.labelEN || item.Section != expected.section || item.SortOrder != expected.sort {
+			t.Fatalf("delivery hub menu %s = enabled %v path %q labels %q/%q section %q sort %d", id, item.Enabled, item.Path, item.LabelZH, item.LabelEN, item.Section, item.SortOrder)
+		}
+	}
+
+	for _, id := range []string{
+		"delivery-analysis",
+		"releases",
+		"delivery-blueprints",
+		"build-templates",
+		"deployment-templates",
+		"workflow-templates",
+		"delivery-environment-directory",
+		"registries",
+	} {
+		item, ok := byID[id]
+		if !ok {
+			t.Fatalf("legacy delivery menu %q is missing", id)
+		}
+		if item.Enabled {
+			t.Fatalf("legacy delivery menu %q must stay disabled", id)
+		}
+	}
+}
+
+func TestReconcileConsolidatedDeliveryMenusUpdatesUpgradeRows(t *testing.T) {
+	db, mock := newMockBootstrapDB(t)
+	now := time.Now().UTC()
+	seeds := defaultMenuSeeds()
+	enabled := map[string]bool{
+		"delivery-overview": true, "builds": true, "release-board": true, "delivery-testing": true,
+		"execution-history": true, "release-bundles": true, "delivery-templates": true, "delivery-infrastructure": true,
+		"delivery-analysis": false, "releases": false, "delivery-blueprints": false, "build-templates": false,
+		"deployment-templates": false, "workflow-templates": false, "delivery-environment-directory": false, "registries": false,
+	}
+	for _, item := range seeds {
+		wantEnabled, ok := enabled[item.ID]
+		if !ok {
+			continue
+		}
+		mock.ExpectExec(`UPDATE menus SET label_zh = \$1, label_en = \$2, icon_key = \$3, section = \$4, sort_order = \$5, enabled = \$6, updated_at = \$7 WHERE id = \$8`).
+			WithArgs(item.LabelZH, item.LabelEN, item.IconKey, item.Section, item.SortOrder, wantEnabled, now, item.ID).
+			WillReturnResult(sqlmock.NewResult(0, 1))
+		delete(enabled, item.ID)
+	}
+	if len(enabled) != 0 {
+		t.Fatalf("missing consolidated seeds: %v", enabled)
+	}
+	if err := reconcileConsolidatedDeliveryMenus(t.Context(), db, seeds, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
 	}
 }
 

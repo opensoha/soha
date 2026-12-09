@@ -2,6 +2,8 @@ package catalog
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
@@ -22,69 +24,111 @@ type ResourceSelector struct {
 }
 
 type ReleasePolicy struct {
-	ActionKind            string   `json:"actionKind,omitempty"`
-	RequiresApproval      bool     `json:"requiresApproval"`
-	ApproverRoles         []string `json:"approverRoles,omitempty"`
-	AutoRollback          bool     `json:"autoRollback"`
-	RolloutTimeoutSeconds int      `json:"rolloutTimeoutSeconds,omitempty"`
-	VerificationMode      string   `json:"verificationMode,omitempty"`
+	FloorPolicy           *sohaapi.DeliveryFloorPolicy `json:"floorPolicy,omitempty"`
+	ActionKind            string                       `json:"actionKind,omitempty"`
+	RequiresApproval      bool                         `json:"requiresApproval"`
+	ApproverRoles         []string                     `json:"approverRoles,omitempty"`
+	AutoRollback          bool                         `json:"autoRollback"`
+	RolloutTimeoutSeconds int                          `json:"rolloutTimeoutSeconds,omitempty"`
+	VerificationMode      string                       `json:"verificationMode,omitempty"`
 }
 
 type Environment struct {
-	ID               string    `json:"id"`
-	Key              string    `json:"key"`
-	Name             string    `json:"name"`
-	Tier             string    `json:"tier,omitempty"`
-	StageLevel       int       `json:"stageLevel"`
-	SortOrder        int       `json:"sortOrder"`
-	IsProduction     bool      `json:"isProduction"`
-	RequiresApproval bool      `json:"requiresApproval"`
-	Enabled          bool      `json:"enabled"`
-	CreatedAt        time.Time `json:"createdAt"`
-	UpdatedAt        time.Time `json:"updatedAt"`
+	FloorPolicy      *sohaapi.DeliveryFloorPolicy `json:"floorPolicy,omitempty"`
+	ID               string                       `json:"id"`
+	Key              string                       `json:"key"`
+	Name             string                       `json:"name"`
+	Tier             string                       `json:"tier,omitempty"`
+	StageLevel       int                          `json:"stageLevel"`
+	SortOrder        int                          `json:"sortOrder"`
+	IsProduction     bool                         `json:"isProduction"`
+	RequiresApproval bool                         `json:"requiresApproval"`
+	Enabled          bool                         `json:"enabled"`
+	CreatedAt        time.Time                    `json:"createdAt"`
+	UpdatedAt        time.Time                    `json:"updatedAt"`
+}
+
+func EffectiveFloorPolicy(env Environment, binding ApplicationEnvironment) sohaapi.DeliveryFloorPolicy {
+	policy := sohaapi.DeliveryFloorPolicy{
+		RequireApproval: env.IsProduction || env.RequiresApproval || binding.ReleasePolicy.RequiresApproval,
+	}
+	for _, floor := range []*sohaapi.DeliveryFloorPolicy{env.FloorPolicy, binding.ReleasePolicy.FloorPolicy} {
+		if floor == nil {
+			continue
+		}
+		policy.RequireApproval = policy.RequireApproval || floor.RequireApproval
+		policy.RequirePreflight = policy.RequirePreflight || floor.RequirePreflight
+		policy.RequireSignedBundle = policy.RequireSignedBundle || floor.RequireSignedBundle
+		for _, key := range floor.RequiredTestPlanKeys {
+			if key = strings.ToLower(strings.TrimSpace(key)); key != "" {
+				policy.RequiredTestPlanKeys = append(policy.RequiredTestPlanKeys, key)
+			}
+		}
+		for _, id := range floor.RequiredTestPlanIDs {
+			if id = strings.TrimSpace(id); id != "" {
+				policy.RequiredTestPlanIDs = append(policy.RequiredTestPlanIDs, id)
+			}
+		}
+		for _, envID := range floor.AllowedTestSourceEnvIDs {
+			if envID = strings.TrimSpace(envID); envID != "" {
+				policy.AllowedTestSourceEnvIDs = append(policy.AllowedTestSourceEnvIDs, envID)
+			}
+		}
+	}
+	slices.Sort(policy.RequiredTestPlanKeys)
+	policy.RequiredTestPlanKeys = slices.Compact(policy.RequiredTestPlanKeys)
+	slices.Sort(policy.RequiredTestPlanIDs)
+	policy.RequiredTestPlanIDs = slices.Compact(policy.RequiredTestPlanIDs)
+	slices.Sort(policy.AllowedTestSourceEnvIDs)
+	policy.AllowedTestSourceEnvIDs = slices.Compact(policy.AllowedTestSourceEnvIDs)
+	return policy
 }
 
 type ReleaseTarget struct {
-	ServiceID                string                               `json:"serviceId,omitempty"`
-	Docker                   *sohaapi.DockerDeliveryConfiguration `json:"docker,omitempty"`
-	Helm                     *sohaapi.HelmDeliveryConfiguration   `json:"helm,omitempty"`
-	ID                       string                               `json:"id"`
-	ApplicationEnvironmentID string                               `json:"applicationEnvironmentId"`
-	ClusterID                string                               `json:"clusterId"`
-	Namespace                string                               `json:"namespace"`
-	TargetKind               string                               `json:"targetKind,omitempty"`
-	ExecutorKind             string                               `json:"executorKind,omitempty"`
-	GroupKey                 string                               `json:"groupKey,omitempty"`
-	WaveKey                  string                               `json:"waveKey,omitempty"`
-	RegionKey                string                               `json:"regionKey,omitempty"`
-	ConfigRef                string                               `json:"configRef,omitempty"`
-	WorkloadKind             string                               `json:"workloadKind"`
-	WorkloadName             string                               `json:"workloadName"`
-	ContainerName            string                               `json:"containerName,omitempty"`
-	Metadata                 map[string]any                       `json:"metadata,omitempty"`
-	Enabled                  bool                                 `json:"enabled"`
-	CreatedAt                time.Time                            `json:"createdAt"`
-	UpdatedAt                time.Time                            `json:"updatedAt"`
+	ServiceID                string                                `json:"serviceId,omitempty"`
+	Docker                   *sohaapi.DockerDeliveryConfiguration  `json:"docker,omitempty"`
+	Helm                     *sohaapi.HelmDeliveryConfiguration    `json:"helm,omitempty"`
+	ArtifactPublish          *sohaapi.ArtifactPublishConfiguration `json:"artifactPublish,omitempty"`
+	VM                       *sohaapi.VMDeliveryConfiguration      `json:"vm,omitempty"`
+	ID                       string                                `json:"id"`
+	ApplicationEnvironmentID string                                `json:"applicationEnvironmentId"`
+	ClusterID                string                                `json:"clusterId"`
+	Namespace                string                                `json:"namespace"`
+	TargetKind               string                                `json:"targetKind,omitempty"`
+	ExecutorKind             string                                `json:"executorKind,omitempty"`
+	GroupKey                 string                                `json:"groupKey,omitempty"`
+	WaveKey                  string                                `json:"waveKey,omitempty"`
+	RegionKey                string                                `json:"regionKey,omitempty"`
+	ConfigRef                string                                `json:"configRef,omitempty"`
+	WorkloadKind             string                                `json:"workloadKind"`
+	WorkloadName             string                                `json:"workloadName"`
+	ContainerName            string                                `json:"containerName,omitempty"`
+	Metadata                 map[string]any                        `json:"metadata,omitempty"`
+	Enabled                  bool                                  `json:"enabled"`
+	CreatedAt                time.Time                             `json:"createdAt"`
+	UpdatedAt                time.Time                             `json:"updatedAt"`
 }
 
 type ReleaseTargetInput struct {
-	ServiceID     string                               `json:"serviceId,omitempty"`
-	Docker        *sohaapi.DockerDeliveryConfiguration `json:"docker,omitempty"`
-	Helm          *sohaapi.HelmDeliveryConfiguration   `json:"helm,omitempty"`
-	ID            string                               `json:"id"`
-	ClusterID     string                               `json:"clusterId"`
-	Namespace     string                               `json:"namespace"`
-	TargetKind    string                               `json:"targetKind,omitempty"`
-	ExecutorKind  string                               `json:"executorKind,omitempty"`
-	GroupKey      string                               `json:"groupKey,omitempty"`
-	WaveKey       string                               `json:"waveKey,omitempty"`
-	RegionKey     string                               `json:"regionKey,omitempty"`
-	ConfigRef     string                               `json:"configRef,omitempty"`
-	WorkloadKind  string                               `json:"workloadKind"`
-	WorkloadName  string                               `json:"workloadName"`
-	ContainerName string                               `json:"containerName,omitempty"`
-	Metadata      map[string]any                       `json:"metadata,omitempty"`
-	Enabled       bool                                 `json:"enabled"`
+	ServiceID       string                                `json:"serviceId,omitempty"`
+	Docker          *sohaapi.DockerDeliveryConfiguration  `json:"docker,omitempty"`
+	Helm            *sohaapi.HelmDeliveryConfiguration    `json:"helm,omitempty"`
+	ArtifactPublish *sohaapi.ArtifactPublishConfiguration `json:"artifactPublish,omitempty"`
+	VM              *sohaapi.VMDeliveryConfiguration      `json:"vm,omitempty"`
+	ID              string                                `json:"id"`
+	ClusterID       string                                `json:"clusterId"`
+	Namespace       string                                `json:"namespace"`
+	TargetKind      string                                `json:"targetKind,omitempty"`
+	ExecutorKind    string                                `json:"executorKind,omitempty"`
+	GroupKey        string                                `json:"groupKey,omitempty"`
+	WaveKey         string                                `json:"waveKey,omitempty"`
+	RegionKey       string                                `json:"regionKey,omitempty"`
+	ConfigRef       string                                `json:"configRef,omitempty"`
+	WorkloadKind    string                                `json:"workloadKind"`
+	WorkloadName    string                                `json:"workloadName"`
+	ContainerName   string                                `json:"containerName,omitempty"`
+	Metadata        map[string]any                        `json:"metadata,omitempty"`
+	Enabled         bool                                  `json:"enabled"`
 }
 
 type ApplicationEnvironment struct {

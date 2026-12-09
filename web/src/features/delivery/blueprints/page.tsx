@@ -30,6 +30,7 @@ import {
   ManagementState,
   TemplateDesignerShell,
 } from '@/components/management-list'
+import { ContextFeedback } from '@/components/context-feedback'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { useConfirmDialog } from '@/components/use-confirm-dialog'
@@ -1805,6 +1806,11 @@ export function DeliveryBlueprintsPage() {
       className="soha-page soha-delivery-blueprint-page"
       designer={
         <>
+          <ContextFeedback
+            showIcon={false}
+            type="info"
+            title="初始化脚手架 · 仅用于新建应用，不参与跨应用版本传播"
+          />
           {blueprintToolbar}
           {blueprintDesigner}
         </>

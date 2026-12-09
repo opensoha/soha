@@ -87,8 +87,8 @@ func TestImportKubernetesServicesValidatesOwnershipAndLiveWorkloads(t *testing.T
 	}
 
 	input.OwnershipMode = "managed"
-	if _, err := service.ImportKubernetesServices(context.Background(), deliveryActionPrincipal(), input); !errors.Is(err, apperrors.ErrUnsupportedOperation) {
-		t.Fatalf("managed Deployment requires UID-aware handoff, got = %v", err)
+	if _, err := service.ImportKubernetesServices(context.Background(), deliveryActionPrincipal(), input); !errors.Is(err, apperrors.ErrInvalidArgument) {
+		t.Fatalf("managed Deployment requires a preview, got = %v", err)
 	}
 	input.OwnershipMode = "observe_only"
 	input.Workloads[0].WorkloadName = "missing"
@@ -100,15 +100,33 @@ func TestImportKubernetesServicesValidatesOwnershipAndLiveWorkloads(t *testing.T
 	}
 }
 
-func TestManagedKubernetesImportRejectsNonDeployment(t *testing.T) {
+func TestManagedKubernetesImportRequiresIdentityForEveryNativeKind(t *testing.T) {
 	t.Parallel()
-	input := domaindelivery.KubernetesServiceImportInput{
-		ClusterID: "cluster-a", Namespace: "team-a", ApplicationKey: "payments", ApplicationName: "Payments",
-		EnvironmentKey: "prod", EnvironmentName: "Production", OwnershipMode: "managed",
-		Workloads: []domaindelivery.KubernetesWorkloadImportInput{{WorkloadKind: "StatefulSet", WorkloadName: "db"}},
-	}
-	if err := validateKubernetesServiceImportInput(input); !errors.Is(err, apperrors.ErrInvalidArgument) {
-		t.Fatalf("validateKubernetesServiceImportInput() error = %v", err)
+	for _, kind := range []string{"Deployment", "StatefulSet", "DaemonSet", "CronJob", "Job", "CustomResource"} {
+		t.Run(kind, func(t *testing.T) {
+			input := identityImportInput()
+			input.OwnershipMode = managedOwnershipMode
+			input.Workloads[0].WorkloadKind = kind
+			if kind == "CustomResource" {
+				input.Workloads[0].CRDName = "widgets.example.com"
+				if err := validateKubernetesServiceImportInput(input); !errors.Is(err, apperrors.ErrInvalidArgument) {
+					t.Fatalf("managed CustomResource accepted: %v", err)
+				}
+				return
+			}
+			if err := validateKubernetesServiceImportInput(input); err != nil {
+				t.Fatal(err)
+			}
+			input.Workloads[0].ExpectedUID = ""
+			if err := validateKubernetesServiceImportInput(input); !errors.Is(err, apperrors.ErrInvalidArgument) {
+				t.Fatalf("missing UID accepted: %v", err)
+			}
+			input.Workloads[0].ExpectedUID = "uid-1"
+			input.Workloads[0].ExpectedSpecDigest = ""
+			if err := validateKubernetesServiceImportInput(input); !errors.Is(err, apperrors.ErrInvalidArgument) {
+				t.Fatalf("missing spec digest accepted: %v", err)
+			}
+		})
 	}
 }
 

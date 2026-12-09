@@ -54,11 +54,8 @@ func (s *DeclarativeService) CreateDeliverySnapshot(ctx context.Context, princip
 	if err != nil {
 		return domainmanifest.DeliverySnapshot{}, err
 	}
-	rendered, err := s.renderer.Render(ctx, item, binding, files, revision)
+	rendered, err := s.renderDeliveryPreflight(ctx, principal, item, binding, files, revision)
 	if err != nil {
-		return domainmanifest.DeliverySnapshot{}, err
-	}
-	if err := validateDeliveryDocuments(rendered.Documents, binding.Namespace); err != nil {
 		return domainmanifest.DeliverySnapshot{}, err
 	}
 	rootResource, err := s.freezeRootCR(ctx, principal, target, planID, rendered.Documents)
@@ -101,6 +98,17 @@ func (s *DeclarativeService) CreateDeliverySnapshot(ctx context.Context, princip
 	}
 	snapshot.PreflightTaskID = task.ID
 	return snapshot, nil
+}
+
+func (s *DeclarativeService) renderDeliveryPreflight(ctx context.Context, principal domainidentity.Principal, item domainmanifest.Package, binding domainmanifest.EnvironmentBinding, files []domainmanifest.File, revision int) (domainmanifest.RenderResult, error) {
+	rendered, err := s.renderer.Render(ctx, item, binding, files, revision)
+	if err != nil {
+		return domainmanifest.RenderResult{}, err
+	}
+	if err := validateDeliveryDocuments(rendered.Documents, binding.Namespace); err != nil {
+		return domainmanifest.RenderResult{}, err
+	}
+	return rendered, s.validateStatefulSetPreflight(ctx, principal, binding, rendered.Documents)
 }
 
 func (s *DeclarativeService) deliverySnapshotBaseline(ctx context.Context, packageID, bindingID string, revision int) (domainmanifest.Deployment, string, error) {

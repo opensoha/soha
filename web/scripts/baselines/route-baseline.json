@@ -56,14 +56,14 @@
     ]
   },
   "summary": {
-    "runtimePaths": 293,
-    "metadataPaths": 293,
-    "overlappingPaths": 293,
+    "runtimePaths": 295,
+    "metadataPaths": 295,
+    "overlappingPaths": 295,
     "runtimeOnlyPaths": 0,
     "metadataOnlyPaths": 0,
     "inlineJsxPaths": 0,
-    "lazyRouteLoads": 246,
-    "lazySourceModules": 229
+    "lazyRouteLoads": 248,
+    "lazySourceModules": 231
   },
   "paths": {
     "runtime": [
@@ -171,10 +171,12 @@
       "/delivery/environments",
       "/delivery/execution-tasks",
       "/delivery/execution-tasks/:executionTaskId",
+      "/delivery/infrastructure",
       "/delivery/manifests",
       "/delivery/overview",
       "/delivery/release-bundles",
       "/delivery/release-bundles/:releaseBundleId",
+      "/delivery/templates",
       "/delivery/testing",
       "/deployment-templates",
       "/execution-history",
@@ -466,10 +468,12 @@
       "/delivery/environments",
       "/delivery/execution-tasks",
       "/delivery/execution-tasks/:executionTaskId",
+      "/delivery/infrastructure",
       "/delivery/manifests",
       "/delivery/overview",
       "/delivery/release-bundles",
       "/delivery/release-bundles/:releaseBundleId",
+      "/delivery/templates",
       "/delivery/testing",
       "/deployment-templates",
       "/execution-history",
@@ -761,10 +765,12 @@
       "/delivery/environments",
       "/delivery/execution-tasks",
       "/delivery/execution-tasks/:executionTaskId",
+      "/delivery/infrastructure",
       "/delivery/manifests",
       "/delivery/overview",
       "/delivery/release-bundles",
       "/delivery/release-bundles/:releaseBundleId",
+      "/delivery/templates",
       "/delivery/testing",
       "/deployment-templates",
       "/execution-history",
@@ -1078,6 +1084,11 @@
         "source": "@/features/delivery/applications/workspace-page"
       },
       {
+        "exportName": "ArtifactCenterHub",
+        "moduleExport": "ArtifactCenterHub",
+        "source": "@/features/delivery/hubs/artifact-center-hub"
+      },
+      {
         "exportName": "BackendTLSPolicyDetailPage",
         "moduleExport": "BackendTLSPolicyDetailPage",
         "source": "@/features/platform/network/gateway-api/backend-tls-policy-detail-page"
@@ -1313,6 +1324,11 @@
         "source": "@/features/delivery/workbench/overview-page"
       },
       {
+        "exportName": "DeliveryRecordsHub",
+        "moduleExport": "DeliveryRecordsHub",
+        "source": "@/features/delivery/hubs/delivery-records-hub"
+      },
+      {
         "exportName": "DeliveryTestingPage",
         "moduleExport": "DeliveryTestingPage",
         "source": "@/features/delivery/workbench/testing-page"
@@ -1376,11 +1392,6 @@
         "exportName": "EventsPage",
         "moduleExport": "EventsPage",
         "source": "@/features/observability/events/page"
-      },
-      {
-        "exportName": "ExecutionHistoryPage",
-        "moduleExport": "ExecutionHistoryPage",
-        "source": "@/features/delivery/release-board/page"
       },
       {
         "exportName": "ExecutionTaskDetailPage",
@@ -1466,6 +1477,11 @@
         "exportName": "IdentityProvidersPage",
         "moduleExport": "IdentityProvidersPage",
         "source": "@/features/identity/providers/list-page"
+      },
+      {
+        "exportName": "InfrastructureHub",
+        "moduleExport": "InfrastructureHub",
+        "source": "@/features/delivery/hubs/infrastructure-hub"
       },
       {
         "exportName": "IngressClassDetailPage",
@@ -1898,11 +1914,6 @@
         "source": "@/features/delivery/release-bundles/detail-page"
       },
       {
-        "exportName": "ReleaseBundlesPage",
-        "moduleExport": "ReleaseBundlesPage",
-        "source": "@/features/delivery/release-bundles/list-page"
-      },
-      {
         "exportName": "ReleaseDetailPage",
         "moduleExport": "ReleaseDetailPage",
         "source": "@/features/delivery/releases/detail-page"
@@ -2093,6 +2104,11 @@
         "source": "@/features/copilot/hubs/tasks-hub-page"
       },
       {
+        "exportName": "TemplateCenterHub",
+        "moduleExport": "TemplateCenterHub",
+        "source": "@/features/delivery/hubs/template-center-hub"
+      },
+      {
         "exportName": "UserProfilePage",
         "moduleExport": "UserProfilePage",
         "source": "@/features/auth/user-profile-page"
@@ -2235,12 +2251,14 @@
       "@/features/delivery/environments/list-page",
       "@/features/delivery/execution-tasks/detail-page",
       "@/features/delivery/execution-tasks/list-page",
+      "@/features/delivery/hubs/artifact-center-hub",
+      "@/features/delivery/hubs/delivery-records-hub",
+      "@/features/delivery/hubs/infrastructure-hub",
+      "@/features/delivery/hubs/template-center-hub",
       "@/features/delivery/manifests/library-page",
       "@/features/delivery/registries/page",
-      "@/features/delivery/release-board/page",
       "@/features/delivery/release-board/workflow-catalog",
       "@/features/delivery/release-bundles/detail-page",
-      "@/features/delivery/release-bundles/list-page",
       "@/features/delivery/releases/detail-page",
       "@/features/delivery/releases/list-page",
       "@/features/delivery/runtime/workload-detail-page",
@@ -2471,12 +2489,14 @@
       "@/features/delivery/environments/list-page": ["ApplicationEnvironmentsPage"],
       "@/features/delivery/execution-tasks/detail-page": ["ExecutionTaskDetailPage"],
       "@/features/delivery/execution-tasks/list-page": ["ExecutionTasksPage"],
+      "@/features/delivery/hubs/artifact-center-hub": ["ArtifactCenterHub"],
+      "@/features/delivery/hubs/delivery-records-hub": ["DeliveryRecordsHub"],
+      "@/features/delivery/hubs/infrastructure-hub": ["InfrastructureHub"],
+      "@/features/delivery/hubs/template-center-hub": ["TemplateCenterHub"],
       "@/features/delivery/manifests/library-page": ["ManifestLibraryPage"],
       "@/features/delivery/registries/page": ["RegistriesPage"],
-      "@/features/delivery/release-board/page": ["ExecutionHistoryPage"],
       "@/features/delivery/release-board/workflow-catalog": ["WorkflowCatalog"],
       "@/features/delivery/release-bundles/detail-page": ["ReleaseBundleDetailPage"],
-      "@/features/delivery/release-bundles/list-page": ["ReleaseBundlesPage"],
       "@/features/delivery/releases/detail-page": ["ReleaseDetailPage"],
       "@/features/delivery/releases/list-page": ["ReleasesPage"],
       "@/features/delivery/runtime/workload-detail-page": ["ApplicationWorkloadDetailPage"],
@@ -2764,5 +2784,5 @@
       "@/features/virtualization/virtual-machines/list-page": ["VirtualizationVmsPage"]
     }
   },
-  "generatedAt": "2026-12-07T10:54:33.939Z"
+  "generatedAt": "2026-12-09T11:07:37.097Z"
 }

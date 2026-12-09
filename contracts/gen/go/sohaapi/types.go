@@ -939,6 +939,24 @@ func (e ApplicationEnvironmentRuntimeSummaryObservationStatus) Valid() bool {
 	}
 }
 
+// Defines values for ApplicationEnvironmentTargetOwnershipRequestOwnershipMode.
+const (
+	ApplicationEnvironmentTargetOwnershipRequestOwnershipModeManaged     ApplicationEnvironmentTargetOwnershipRequestOwnershipMode = "managed"
+	ApplicationEnvironmentTargetOwnershipRequestOwnershipModeObserveOnly ApplicationEnvironmentTargetOwnershipRequestOwnershipMode = "observe_only"
+)
+
+// Valid indicates whether the value is a known member of the ApplicationEnvironmentTargetOwnershipRequestOwnershipMode enum.
+func (e ApplicationEnvironmentTargetOwnershipRequestOwnershipMode) Valid() bool {
+	switch e {
+	case ApplicationEnvironmentTargetOwnershipRequestOwnershipModeManaged:
+		return true
+	case ApplicationEnvironmentTargetOwnershipRequestOwnershipModeObserveOnly:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ApplicationRuntimeEnvironmentStatus.
 const (
 	ApplicationRuntimeEnvironmentStatusAvailable   ApplicationRuntimeEnvironmentStatus = "available"
@@ -951,6 +969,27 @@ func (e ApplicationRuntimeEnvironmentStatus) Valid() bool {
 	case ApplicationRuntimeEnvironmentStatusAvailable:
 		return true
 	case ApplicationRuntimeEnvironmentStatusUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ApplicationRuntimeWorkloadObservedVersionStatus.
+const (
+	ApplicationRuntimeWorkloadObservedVersionStatusMixed       ApplicationRuntimeWorkloadObservedVersionStatus = "mixed"
+	ApplicationRuntimeWorkloadObservedVersionStatusUnavailable ApplicationRuntimeWorkloadObservedVersionStatus = "unavailable"
+	ApplicationRuntimeWorkloadObservedVersionStatusVerified    ApplicationRuntimeWorkloadObservedVersionStatus = "verified"
+)
+
+// Valid indicates whether the value is a known member of the ApplicationRuntimeWorkloadObservedVersionStatus enum.
+func (e ApplicationRuntimeWorkloadObservedVersionStatus) Valid() bool {
+	switch e {
+	case ApplicationRuntimeWorkloadObservedVersionStatusMixed:
+		return true
+	case ApplicationRuntimeWorkloadObservedVersionStatusUnavailable:
+		return true
+	case ApplicationRuntimeWorkloadObservedVersionStatusVerified:
 		return true
 	default:
 		return false
@@ -1011,6 +1050,30 @@ func (e ApplicationServiceServiceKind) Valid() bool {
 	}
 }
 
+// Defines values for ApplicationServiceServiceRole.
+const (
+	ApplicationServiceServiceRoleArtifactPackage ApplicationServiceServiceRole = "artifact_package"
+	ApplicationServiceServiceRoleExternal        ApplicationServiceServiceRole = "external"
+	ApplicationServiceServiceRoleJob             ApplicationServiceServiceRole = "job"
+	ApplicationServiceServiceRoleService         ApplicationServiceServiceRole = "service"
+)
+
+// Valid indicates whether the value is a known member of the ApplicationServiceServiceRole enum.
+func (e ApplicationServiceServiceRole) Valid() bool {
+	switch e {
+	case ApplicationServiceServiceRoleArtifactPackage:
+		return true
+	case ApplicationServiceServiceRoleExternal:
+		return true
+	case ApplicationServiceServiceRoleJob:
+		return true
+	case ApplicationServiceServiceRoleService:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ApplicationServiceDirectoryItemServiceKind.
 const (
 	ApplicationServiceDirectoryItemServiceKindExternalService    ApplicationServiceDirectoryItemServiceKind = "external_service"
@@ -1059,6 +1122,30 @@ func (e ApplicationServiceInputServiceKind) Valid() bool {
 	}
 }
 
+// Defines values for ApplicationServiceInputServiceRole.
+const (
+	ApplicationServiceInputServiceRoleArtifactPackage ApplicationServiceInputServiceRole = "artifact_package"
+	ApplicationServiceInputServiceRoleExternal        ApplicationServiceInputServiceRole = "external"
+	ApplicationServiceInputServiceRoleJob             ApplicationServiceInputServiceRole = "job"
+	ApplicationServiceInputServiceRoleService         ApplicationServiceInputServiceRole = "service"
+)
+
+// Valid indicates whether the value is a known member of the ApplicationServiceInputServiceRole enum.
+func (e ApplicationServiceInputServiceRole) Valid() bool {
+	switch e {
+	case ApplicationServiceInputServiceRoleArtifactPackage:
+		return true
+	case ApplicationServiceInputServiceRoleExternal:
+		return true
+	case ApplicationServiceInputServiceRoleJob:
+		return true
+	case ApplicationServiceInputServiceRoleService:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ApplicationServicePodsStatus.
 const (
 	ApplicationServicePodsStatusAvailable    ApplicationServicePodsStatus = "available"
@@ -1080,6 +1167,27 @@ func (e ApplicationServicePodsStatus) Valid() bool {
 	case ApplicationServicePodsStatusUnavailable:
 		return true
 	case ApplicationServicePodsStatusUnconfigured:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ArtifactPublishConfigurationChannelKind.
+const (
+	ArtifactPublishConfigurationChannelKindControlledWebhook         ArtifactPublishConfigurationChannelKind = "controlled_webhook"
+	ArtifactPublishConfigurationChannelKindObjectStorageOrApphosting ArtifactPublishConfigurationChannelKind = "object_storage_or_apphosting"
+	ArtifactPublishConfigurationChannelKindSohaSoftwareLibrary       ArtifactPublishConfigurationChannelKind = "soha_software_library"
+)
+
+// Valid indicates whether the value is a known member of the ArtifactPublishConfigurationChannelKind enum.
+func (e ArtifactPublishConfigurationChannelKind) Valid() bool {
+	switch e {
+	case ArtifactPublishConfigurationChannelKindControlledWebhook:
+		return true
+	case ArtifactPublishConfigurationChannelKindObjectStorageOrApphosting:
+		return true
+	case ArtifactPublishConfigurationChannelKindSohaSoftwareLibrary:
 		return true
 	default:
 		return false
@@ -1593,6 +1701,27 @@ func (e BuildRepositoryRefInputRefType) Valid() bool {
 	}
 }
 
+// Defines values for BuildSourceOutputKind.
+const (
+	BuildSourceOutputKindAppPackage   BuildSourceOutputKind = "app_package"
+	BuildSourceOutputKindFileArtifact BuildSourceOutputKind = "file_artifact"
+	BuildSourceOutputKindOciImage     BuildSourceOutputKind = "oci_image"
+)
+
+// Valid indicates whether the value is a known member of the BuildSourceOutputKind enum.
+func (e BuildSourceOutputKind) Valid() bool {
+	switch e {
+	case BuildSourceOutputKindAppPackage:
+		return true
+	case BuildSourceOutputKindFileArtifact:
+		return true
+	case BuildSourceOutputKindOciImage:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BuildSourceType.
 const (
 	BuildSourceTypeExternalPipeline      BuildSourceType = "external_pipeline"
@@ -1632,6 +1761,27 @@ func (e BuildSourceConfigBuilderKind) Valid() bool {
 	case BuildSourceConfigBuilderKindDocker:
 		return true
 	case BuildSourceConfigBuilderKindKaniko:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BuildSourceInputOutputKind.
+const (
+	BuildSourceInputOutputKindAppPackage   BuildSourceInputOutputKind = "app_package"
+	BuildSourceInputOutputKindFileArtifact BuildSourceInputOutputKind = "file_artifact"
+	BuildSourceInputOutputKindOciImage     BuildSourceInputOutputKind = "oci_image"
+)
+
+// Valid indicates whether the value is a known member of the BuildSourceInputOutputKind enum.
+func (e BuildSourceInputOutputKind) Valid() bool {
+	switch e {
+	case BuildSourceInputOutputKindAppPackage:
+		return true
+	case BuildSourceInputOutputKindFileArtifact:
+		return true
+	case BuildSourceInputOutputKindOciImage:
 		return true
 	default:
 		return false
@@ -3048,6 +3198,42 @@ func (e DeliveryAccessResultReachability) Valid() bool {
 	}
 }
 
+// Defines values for DeliveryArtifactUploadTicketUploadMode.
+const (
+	DeliveryArtifactUploadTicketUploadModeChunked DeliveryArtifactUploadTicketUploadMode = "chunked"
+	DeliveryArtifactUploadTicketUploadModeSingle  DeliveryArtifactUploadTicketUploadMode = "single"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryArtifactUploadTicketUploadMode enum.
+func (e DeliveryArtifactUploadTicketUploadMode) Valid() bool {
+	switch e {
+	case DeliveryArtifactUploadTicketUploadModeChunked:
+		return true
+	case DeliveryArtifactUploadTicketUploadModeSingle:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryArtifactUploadTicketRequestUploadMode.
+const (
+	DeliveryArtifactUploadTicketRequestUploadModeChunked DeliveryArtifactUploadTicketRequestUploadMode = "chunked"
+	DeliveryArtifactUploadTicketRequestUploadModeSingle  DeliveryArtifactUploadTicketRequestUploadMode = "single"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryArtifactUploadTicketRequestUploadMode enum.
+func (e DeliveryArtifactUploadTicketRequestUploadMode) Valid() bool {
+	switch e {
+	case DeliveryArtifactUploadTicketRequestUploadModeChunked:
+		return true
+	case DeliveryArtifactUploadTicketRequestUploadModeSingle:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DeliveryBatchStatus.
 const (
 	DeliveryBatchStatusCanceled           DeliveryBatchStatus = "canceled"
@@ -3162,12 +3348,15 @@ func (e DeliveryBatchTemplateDefinitionMode) Valid() bool {
 // Defines values for DeliveryBatchTemplateDefinitionSchemaVersion.
 const (
 	DeliveryBatchTemplateDefinitionSchemaVersionN1 DeliveryBatchTemplateDefinitionSchemaVersion = 1
+	DeliveryBatchTemplateDefinitionSchemaVersionN2 DeliveryBatchTemplateDefinitionSchemaVersion = 2
 )
 
 // Valid indicates whether the value is a known member of the DeliveryBatchTemplateDefinitionSchemaVersion enum.
 func (e DeliveryBatchTemplateDefinitionSchemaVersion) Valid() bool {
 	switch e {
 	case DeliveryBatchTemplateDefinitionSchemaVersionN1:
+		return true
+	case DeliveryBatchTemplateDefinitionSchemaVersionN2:
 		return true
 	default:
 		return false
@@ -3176,10 +3365,16 @@ func (e DeliveryBatchTemplateDefinitionSchemaVersion) Valid() bool {
 
 // Defines values for DeliveryBatchTemplateDefinitionStages.
 const (
-	DeliveryBatchTemplateDefinitionStagesBuild  DeliveryBatchTemplateDefinitionStages = "build"
-	DeliveryBatchTemplateDefinitionStagesDeploy DeliveryBatchTemplateDefinitionStages = "deploy"
-	DeliveryBatchTemplateDefinitionStagesHealth DeliveryBatchTemplateDefinitionStages = "health"
-	DeliveryBatchTemplateDefinitionStagesPlan   DeliveryBatchTemplateDefinitionStages = "plan"
+	DeliveryBatchTemplateDefinitionStagesBuild          DeliveryBatchTemplateDefinitionStages = "build"
+	DeliveryBatchTemplateDefinitionStagesDeploy         DeliveryBatchTemplateDefinitionStages = "deploy"
+	DeliveryBatchTemplateDefinitionStagesHealth         DeliveryBatchTemplateDefinitionStages = "health"
+	DeliveryBatchTemplateDefinitionStagesManualApproval DeliveryBatchTemplateDefinitionStages = "manual_approval"
+	DeliveryBatchTemplateDefinitionStagesNotify         DeliveryBatchTemplateDefinitionStages = "notify"
+	DeliveryBatchTemplateDefinitionStagesPlan           DeliveryBatchTemplateDefinitionStages = "plan"
+	DeliveryBatchTemplateDefinitionStagesPreflight      DeliveryBatchTemplateDefinitionStages = "preflight"
+	DeliveryBatchTemplateDefinitionStagesPublish        DeliveryBatchTemplateDefinitionStages = "publish"
+	DeliveryBatchTemplateDefinitionStagesRollback       DeliveryBatchTemplateDefinitionStages = "rollback"
+	DeliveryBatchTemplateDefinitionStagesTestPlan       DeliveryBatchTemplateDefinitionStages = "test_plan"
 )
 
 // Valid indicates whether the value is a known member of the DeliveryBatchTemplateDefinitionStages enum.
@@ -3191,7 +3386,19 @@ func (e DeliveryBatchTemplateDefinitionStages) Valid() bool {
 		return true
 	case DeliveryBatchTemplateDefinitionStagesHealth:
 		return true
+	case DeliveryBatchTemplateDefinitionStagesManualApproval:
+		return true
+	case DeliveryBatchTemplateDefinitionStagesNotify:
+		return true
 	case DeliveryBatchTemplateDefinitionStagesPlan:
+		return true
+	case DeliveryBatchTemplateDefinitionStagesPreflight:
+		return true
+	case DeliveryBatchTemplateDefinitionStagesPublish:
+		return true
+	case DeliveryBatchTemplateDefinitionStagesRollback:
+		return true
+	case DeliveryBatchTemplateDefinitionStagesTestPlan:
 		return true
 	default:
 		return false
@@ -3216,6 +3423,159 @@ func (e DeliveryBuildVariableSchemaType) Valid() bool {
 	case DeliveryBuildVariableSchemaTypeNumber:
 		return true
 	case DeliveryBuildVariableSchemaTypeString:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryChannelAckRequestStatus.
+const (
+	DeliveryChannelAckRequestStatusFailed           DeliveryChannelAckRequestStatus = "failed"
+	DeliveryChannelAckRequestStatusPublishedVisible DeliveryChannelAckRequestStatus = "published_visible"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryChannelAckRequestStatus enum.
+func (e DeliveryChannelAckRequestStatus) Valid() bool {
+	switch e {
+	case DeliveryChannelAckRequestStatusFailed:
+		return true
+	case DeliveryChannelAckRequestStatusPublishedVisible:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryChannelAckRequestVerificationStatus.
+const (
+	DeliveryChannelAckRequestVerificationStatusFailed  DeliveryChannelAckRequestVerificationStatus = "failed"
+	DeliveryChannelAckRequestVerificationStatusPassed  DeliveryChannelAckRequestVerificationStatus = "passed"
+	DeliveryChannelAckRequestVerificationStatusPending DeliveryChannelAckRequestVerificationStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryChannelAckRequestVerificationStatus enum.
+func (e DeliveryChannelAckRequestVerificationStatus) Valid() bool {
+	switch e {
+	case DeliveryChannelAckRequestVerificationStatusFailed:
+		return true
+	case DeliveryChannelAckRequestVerificationStatusPassed:
+		return true
+	case DeliveryChannelAckRequestVerificationStatusPending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryChannelPublicationChannelKind.
+const (
+	DeliveryChannelPublicationChannelKindControlledWebhook         DeliveryChannelPublicationChannelKind = "controlled_webhook"
+	DeliveryChannelPublicationChannelKindObjectStorageOrApphosting DeliveryChannelPublicationChannelKind = "object_storage_or_apphosting"
+	DeliveryChannelPublicationChannelKindSohaSoftwareLibrary       DeliveryChannelPublicationChannelKind = "soha_software_library"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryChannelPublicationChannelKind enum.
+func (e DeliveryChannelPublicationChannelKind) Valid() bool {
+	switch e {
+	case DeliveryChannelPublicationChannelKindControlledWebhook:
+		return true
+	case DeliveryChannelPublicationChannelKindObjectStorageOrApphosting:
+		return true
+	case DeliveryChannelPublicationChannelKindSohaSoftwareLibrary:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryChannelPublicationExecutionStatus.
+const (
+	DeliveryChannelPublicationExecutionStatusCanceled  DeliveryChannelPublicationExecutionStatus = "canceled"
+	DeliveryChannelPublicationExecutionStatusCompleted DeliveryChannelPublicationExecutionStatus = "completed"
+	DeliveryChannelPublicationExecutionStatusFailed    DeliveryChannelPublicationExecutionStatus = "failed"
+	DeliveryChannelPublicationExecutionStatusQueued    DeliveryChannelPublicationExecutionStatus = "queued"
+	DeliveryChannelPublicationExecutionStatusRunning   DeliveryChannelPublicationExecutionStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryChannelPublicationExecutionStatus enum.
+func (e DeliveryChannelPublicationExecutionStatus) Valid() bool {
+	switch e {
+	case DeliveryChannelPublicationExecutionStatusCanceled:
+		return true
+	case DeliveryChannelPublicationExecutionStatusCompleted:
+		return true
+	case DeliveryChannelPublicationExecutionStatusFailed:
+		return true
+	case DeliveryChannelPublicationExecutionStatusQueued:
+		return true
+	case DeliveryChannelPublicationExecutionStatusRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryChannelPublicationTargetEffectiveStatus.
+const (
+	DeliveryChannelPublicationTargetEffectiveStatusFailed            DeliveryChannelPublicationTargetEffectiveStatus = "failed"
+	DeliveryChannelPublicationTargetEffectiveStatusPending           DeliveryChannelPublicationTargetEffectiveStatus = "pending"
+	DeliveryChannelPublicationTargetEffectiveStatusPendingChannelAck DeliveryChannelPublicationTargetEffectiveStatus = "pending_channel_ack"
+	DeliveryChannelPublicationTargetEffectiveStatusPublishedVisible  DeliveryChannelPublicationTargetEffectiveStatus = "published_visible"
+	DeliveryChannelPublicationTargetEffectiveStatusWithdrawn         DeliveryChannelPublicationTargetEffectiveStatus = "withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryChannelPublicationTargetEffectiveStatus enum.
+func (e DeliveryChannelPublicationTargetEffectiveStatus) Valid() bool {
+	switch e {
+	case DeliveryChannelPublicationTargetEffectiveStatusFailed:
+		return true
+	case DeliveryChannelPublicationTargetEffectiveStatusPending:
+		return true
+	case DeliveryChannelPublicationTargetEffectiveStatusPendingChannelAck:
+		return true
+	case DeliveryChannelPublicationTargetEffectiveStatusPublishedVisible:
+		return true
+	case DeliveryChannelPublicationTargetEffectiveStatusWithdrawn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryChannelPublicationVerificationStatus.
+const (
+	DeliveryChannelPublicationVerificationStatusFailed  DeliveryChannelPublicationVerificationStatus = "failed"
+	DeliveryChannelPublicationVerificationStatusPassed  DeliveryChannelPublicationVerificationStatus = "passed"
+	DeliveryChannelPublicationVerificationStatusPending DeliveryChannelPublicationVerificationStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryChannelPublicationVerificationStatus enum.
+func (e DeliveryChannelPublicationVerificationStatus) Valid() bool {
+	switch e {
+	case DeliveryChannelPublicationVerificationStatusFailed:
+		return true
+	case DeliveryChannelPublicationVerificationStatusPassed:
+		return true
+	case DeliveryChannelPublicationVerificationStatusPending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryComposeEndpointScope.
+const (
+	DeliveryComposeEndpointScopeExternal DeliveryComposeEndpointScope = "external"
+	DeliveryComposeEndpointScopeInternal DeliveryComposeEndpointScope = "internal"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryComposeEndpointScope enum.
+func (e DeliveryComposeEndpointScope) Valid() bool {
+	switch e {
+	case DeliveryComposeEndpointScopeExternal:
+		return true
+	case DeliveryComposeEndpointScopeInternal:
 		return true
 	default:
 		return false
@@ -3852,6 +4212,51 @@ func (e DeliveryPlanInputSource) Valid() bool {
 	}
 }
 
+// Defines values for DeliveryReleaseBundleSignatureRequestAlgorithm.
+const (
+	DeliveryReleaseBundleSignatureRequestAlgorithmEd25519 DeliveryReleaseBundleSignatureRequestAlgorithm = "ed25519"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryReleaseBundleSignatureRequestAlgorithm enum.
+func (e DeliveryReleaseBundleSignatureRequestAlgorithm) Valid() bool {
+	switch e {
+	case DeliveryReleaseBundleSignatureRequestAlgorithmEd25519:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliverySigningKeyAlgorithm.
+const (
+	DeliverySigningKeyAlgorithmEd25519 DeliverySigningKeyAlgorithm = "ed25519"
+)
+
+// Valid indicates whether the value is a known member of the DeliverySigningKeyAlgorithm enum.
+func (e DeliverySigningKeyAlgorithm) Valid() bool {
+	switch e {
+	case DeliverySigningKeyAlgorithmEd25519:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliverySigningKeyInputAlgorithm.
+const (
+	DeliverySigningKeyInputAlgorithmEd25519 DeliverySigningKeyInputAlgorithm = "ed25519"
+)
+
+// Valid indicates whether the value is a known member of the DeliverySigningKeyInputAlgorithm enum.
+func (e DeliverySigningKeyInputAlgorithm) Valid() bool {
+	switch e {
+	case DeliverySigningKeyInputAlgorithmEd25519:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DeliverySourceCommitRefType.
 const (
 	DeliverySourceCommitRefTypeBranch DeliverySourceCommitRefType = "branch"
@@ -4203,6 +4608,294 @@ func (e DeliveryTriggerWebhookRefType) Valid() bool {
 	}
 }
 
+// Defines values for DeliveryVMDeploymentAction.
+const (
+	DeliveryVMDeploymentActionDeploy           DeliveryVMDeploymentAction = "deploy"
+	DeliveryVMDeploymentActionRetryFailedHosts DeliveryVMDeploymentAction = "retry_failed_hosts"
+	DeliveryVMDeploymentActionRollback         DeliveryVMDeploymentAction = "rollback"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryVMDeploymentAction enum.
+func (e DeliveryVMDeploymentAction) Valid() bool {
+	switch e {
+	case DeliveryVMDeploymentActionDeploy:
+		return true
+	case DeliveryVMDeploymentActionRetryFailedHosts:
+		return true
+	case DeliveryVMDeploymentActionRollback:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryVMDeploymentAllowedRecoveryActions.
+const (
+	DeliveryVMDeploymentAllowedRecoveryActionsCancel             DeliveryVMDeploymentAllowedRecoveryActions = "cancel"
+	DeliveryVMDeploymentAllowedRecoveryActionsCreateRollbackPlan DeliveryVMDeploymentAllowedRecoveryActions = "create_rollback_plan"
+	DeliveryVMDeploymentAllowedRecoveryActionsReprobe            DeliveryVMDeploymentAllowedRecoveryActions = "reprobe"
+	DeliveryVMDeploymentAllowedRecoveryActionsRetryFailedHosts   DeliveryVMDeploymentAllowedRecoveryActions = "retry_failed_hosts"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryVMDeploymentAllowedRecoveryActions enum.
+func (e DeliveryVMDeploymentAllowedRecoveryActions) Valid() bool {
+	switch e {
+	case DeliveryVMDeploymentAllowedRecoveryActionsCancel:
+		return true
+	case DeliveryVMDeploymentAllowedRecoveryActionsCreateRollbackPlan:
+		return true
+	case DeliveryVMDeploymentAllowedRecoveryActionsReprobe:
+		return true
+	case DeliveryVMDeploymentAllowedRecoveryActionsRetryFailedHosts:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryVMDeploymentStatus.
+const (
+	DeliveryVMDeploymentStatusCancelRequested DeliveryVMDeploymentStatus = "cancel_requested"
+	DeliveryVMDeploymentStatusCanceled        DeliveryVMDeploymentStatus = "canceled"
+	DeliveryVMDeploymentStatusCompleted       DeliveryVMDeploymentStatus = "completed"
+	DeliveryVMDeploymentStatusFailed          DeliveryVMDeploymentStatus = "failed"
+	DeliveryVMDeploymentStatusPartialSuccess  DeliveryVMDeploymentStatus = "partial_success"
+	DeliveryVMDeploymentStatusQueued          DeliveryVMDeploymentStatus = "queued"
+	DeliveryVMDeploymentStatusRunning         DeliveryVMDeploymentStatus = "running"
+	DeliveryVMDeploymentStatusUnknown         DeliveryVMDeploymentStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryVMDeploymentStatus enum.
+func (e DeliveryVMDeploymentStatus) Valid() bool {
+	switch e {
+	case DeliveryVMDeploymentStatusCancelRequested:
+		return true
+	case DeliveryVMDeploymentStatusCanceled:
+		return true
+	case DeliveryVMDeploymentStatusCompleted:
+		return true
+	case DeliveryVMDeploymentStatusFailed:
+		return true
+	case DeliveryVMDeploymentStatusPartialSuccess:
+		return true
+	case DeliveryVMDeploymentStatusQueued:
+		return true
+	case DeliveryVMDeploymentStatusRunning:
+		return true
+	case DeliveryVMDeploymentStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryVMHostExecutionAllowedActions.
+const (
+	DeliveryVMHostExecutionAllowedActionsCancel   DeliveryVMHostExecutionAllowedActions = "cancel"
+	DeliveryVMHostExecutionAllowedActionsReprobe  DeliveryVMHostExecutionAllowedActions = "reprobe"
+	DeliveryVMHostExecutionAllowedActionsRetry    DeliveryVMHostExecutionAllowedActions = "retry"
+	DeliveryVMHostExecutionAllowedActionsRollback DeliveryVMHostExecutionAllowedActions = "rollback"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryVMHostExecutionAllowedActions enum.
+func (e DeliveryVMHostExecutionAllowedActions) Valid() bool {
+	switch e {
+	case DeliveryVMHostExecutionAllowedActionsCancel:
+		return true
+	case DeliveryVMHostExecutionAllowedActionsReprobe:
+		return true
+	case DeliveryVMHostExecutionAllowedActionsRetry:
+		return true
+	case DeliveryVMHostExecutionAllowedActionsRollback:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryVMHostExecutionExecutionStatus.
+const (
+	DeliveryVMHostExecutionExecutionStatusCancelRequested DeliveryVMHostExecutionExecutionStatus = "cancel_requested"
+	DeliveryVMHostExecutionExecutionStatusCanceled        DeliveryVMHostExecutionExecutionStatus = "canceled"
+	DeliveryVMHostExecutionExecutionStatusCompleted       DeliveryVMHostExecutionExecutionStatus = "completed"
+	DeliveryVMHostExecutionExecutionStatusFailed          DeliveryVMHostExecutionExecutionStatus = "failed"
+	DeliveryVMHostExecutionExecutionStatusQueued          DeliveryVMHostExecutionExecutionStatus = "queued"
+	DeliveryVMHostExecutionExecutionStatusRunning         DeliveryVMHostExecutionExecutionStatus = "running"
+	DeliveryVMHostExecutionExecutionStatusUnknown         DeliveryVMHostExecutionExecutionStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryVMHostExecutionExecutionStatus enum.
+func (e DeliveryVMHostExecutionExecutionStatus) Valid() bool {
+	switch e {
+	case DeliveryVMHostExecutionExecutionStatusCancelRequested:
+		return true
+	case DeliveryVMHostExecutionExecutionStatusCanceled:
+		return true
+	case DeliveryVMHostExecutionExecutionStatusCompleted:
+		return true
+	case DeliveryVMHostExecutionExecutionStatusFailed:
+		return true
+	case DeliveryVMHostExecutionExecutionStatusQueued:
+		return true
+	case DeliveryVMHostExecutionExecutionStatusRunning:
+		return true
+	case DeliveryVMHostExecutionExecutionStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryVMHostExecutionFrozenTransportMode.
+const (
+	DeliveryVMHostExecutionFrozenTransportModeSSHRelay DeliveryVMHostExecutionFrozenTransportMode = "ssh_relay"
+	DeliveryVMHostExecutionFrozenTransportModeVMAgent  DeliveryVMHostExecutionFrozenTransportMode = "vm_agent"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryVMHostExecutionFrozenTransportMode enum.
+func (e DeliveryVMHostExecutionFrozenTransportMode) Valid() bool {
+	switch e {
+	case DeliveryVMHostExecutionFrozenTransportModeSSHRelay:
+		return true
+	case DeliveryVMHostExecutionFrozenTransportModeVMAgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryVMHostExecutionTargetEffectiveStatus.
+const (
+	DeliveryVMHostExecutionTargetEffectiveStatusSwitched  DeliveryVMHostExecutionTargetEffectiveStatus = "switched"
+	DeliveryVMHostExecutionTargetEffectiveStatusUnchanged DeliveryVMHostExecutionTargetEffectiveStatus = "unchanged"
+	DeliveryVMHostExecutionTargetEffectiveStatusUnknown   DeliveryVMHostExecutionTargetEffectiveStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryVMHostExecutionTargetEffectiveStatus enum.
+func (e DeliveryVMHostExecutionTargetEffectiveStatus) Valid() bool {
+	switch e {
+	case DeliveryVMHostExecutionTargetEffectiveStatusSwitched:
+		return true
+	case DeliveryVMHostExecutionTargetEffectiveStatusUnchanged:
+		return true
+	case DeliveryVMHostExecutionTargetEffectiveStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryVMHostExecutionVerificationStatus.
+const (
+	DeliveryVMHostExecutionVerificationStatusFailed  DeliveryVMHostExecutionVerificationStatus = "failed"
+	DeliveryVMHostExecutionVerificationStatusPassed  DeliveryVMHostExecutionVerificationStatus = "passed"
+	DeliveryVMHostExecutionVerificationStatusPending DeliveryVMHostExecutionVerificationStatus = "pending"
+	DeliveryVMHostExecutionVerificationStatusUnknown DeliveryVMHostExecutionVerificationStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryVMHostExecutionVerificationStatus enum.
+func (e DeliveryVMHostExecutionVerificationStatus) Valid() bool {
+	switch e {
+	case DeliveryVMHostExecutionVerificationStatusFailed:
+		return true
+	case DeliveryVMHostExecutionVerificationStatusPassed:
+		return true
+	case DeliveryVMHostExecutionVerificationStatusPending:
+		return true
+	case DeliveryVMHostExecutionVerificationStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryVMRuntimeTransportMode.
+const (
+	DeliveryVMRuntimeTransportModeAuto     DeliveryVMRuntimeTransportMode = "auto"
+	DeliveryVMRuntimeTransportModeSSHRelay DeliveryVMRuntimeTransportMode = "ssh_relay"
+	DeliveryVMRuntimeTransportModeVMAgent  DeliveryVMRuntimeTransportMode = "vm_agent"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryVMRuntimeTransportMode enum.
+func (e DeliveryVMRuntimeTransportMode) Valid() bool {
+	switch e {
+	case DeliveryVMRuntimeTransportModeAuto:
+		return true
+	case DeliveryVMRuntimeTransportModeSSHRelay:
+		return true
+	case DeliveryVMRuntimeTransportModeVMAgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryVMRuntimeHostResolvedTransportMode.
+const (
+	DeliveryVMRuntimeHostResolvedTransportModeSSHRelay    DeliveryVMRuntimeHostResolvedTransportMode = "ssh_relay"
+	DeliveryVMRuntimeHostResolvedTransportModeUnavailable DeliveryVMRuntimeHostResolvedTransportMode = "unavailable"
+	DeliveryVMRuntimeHostResolvedTransportModeVMAgent     DeliveryVMRuntimeHostResolvedTransportMode = "vm_agent"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryVMRuntimeHostResolvedTransportMode enum.
+func (e DeliveryVMRuntimeHostResolvedTransportMode) Valid() bool {
+	switch e {
+	case DeliveryVMRuntimeHostResolvedTransportModeSSHRelay:
+		return true
+	case DeliveryVMRuntimeHostResolvedTransportModeUnavailable:
+		return true
+	case DeliveryVMRuntimeHostResolvedTransportModeVMAgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryVMRuntimeHostTargetEffectiveStatus.
+const (
+	DeliveryVMRuntimeHostTargetEffectiveStatusSwitched  DeliveryVMRuntimeHostTargetEffectiveStatus = "switched"
+	DeliveryVMRuntimeHostTargetEffectiveStatusUnchanged DeliveryVMRuntimeHostTargetEffectiveStatus = "unchanged"
+	DeliveryVMRuntimeHostTargetEffectiveStatusUnknown   DeliveryVMRuntimeHostTargetEffectiveStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryVMRuntimeHostTargetEffectiveStatus enum.
+func (e DeliveryVMRuntimeHostTargetEffectiveStatus) Valid() bool {
+	switch e {
+	case DeliveryVMRuntimeHostTargetEffectiveStatusSwitched:
+		return true
+	case DeliveryVMRuntimeHostTargetEffectiveStatusUnchanged:
+		return true
+	case DeliveryVMRuntimeHostTargetEffectiveStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryVMRuntimeHostVerificationStatus.
+const (
+	DeliveryVMRuntimeHostVerificationStatusFailed  DeliveryVMRuntimeHostVerificationStatus = "failed"
+	DeliveryVMRuntimeHostVerificationStatusPassed  DeliveryVMRuntimeHostVerificationStatus = "passed"
+	DeliveryVMRuntimeHostVerificationStatusPending DeliveryVMRuntimeHostVerificationStatus = "pending"
+	DeliveryVMRuntimeHostVerificationStatusUnknown DeliveryVMRuntimeHostVerificationStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryVMRuntimeHostVerificationStatus enum.
+func (e DeliveryVMRuntimeHostVerificationStatus) Valid() bool {
+	switch e {
+	case DeliveryVMRuntimeHostVerificationStatusFailed:
+		return true
+	case DeliveryVMRuntimeHostVerificationStatusPassed:
+		return true
+	case DeliveryVMRuntimeHostVerificationStatusPending:
+		return true
+	case DeliveryVMRuntimeHostVerificationStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DeliveryWorkflowDefinitionMode.
 const (
 	DeliveryWorkflowDefinitionModeBuildAllThenDeploy DeliveryWorkflowDefinitionMode = "build_all_then_deploy"
@@ -4215,6 +4908,48 @@ func (e DeliveryWorkflowDefinitionMode) Valid() bool {
 	case DeliveryWorkflowDefinitionModeBuildAllThenDeploy:
 		return true
 	case DeliveryWorkflowDefinitionModeServiceSerial:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeliveryWorkflowDefinitionStages.
+const (
+	DeliveryWorkflowDefinitionStagesBuild          DeliveryWorkflowDefinitionStages = "build"
+	DeliveryWorkflowDefinitionStagesDeploy         DeliveryWorkflowDefinitionStages = "deploy"
+	DeliveryWorkflowDefinitionStagesHealth         DeliveryWorkflowDefinitionStages = "health"
+	DeliveryWorkflowDefinitionStagesManualApproval DeliveryWorkflowDefinitionStages = "manual_approval"
+	DeliveryWorkflowDefinitionStagesNotify         DeliveryWorkflowDefinitionStages = "notify"
+	DeliveryWorkflowDefinitionStagesPlan           DeliveryWorkflowDefinitionStages = "plan"
+	DeliveryWorkflowDefinitionStagesPreflight      DeliveryWorkflowDefinitionStages = "preflight"
+	DeliveryWorkflowDefinitionStagesPublish        DeliveryWorkflowDefinitionStages = "publish"
+	DeliveryWorkflowDefinitionStagesRollback       DeliveryWorkflowDefinitionStages = "rollback"
+	DeliveryWorkflowDefinitionStagesTestPlan       DeliveryWorkflowDefinitionStages = "test_plan"
+)
+
+// Valid indicates whether the value is a known member of the DeliveryWorkflowDefinitionStages enum.
+func (e DeliveryWorkflowDefinitionStages) Valid() bool {
+	switch e {
+	case DeliveryWorkflowDefinitionStagesBuild:
+		return true
+	case DeliveryWorkflowDefinitionStagesDeploy:
+		return true
+	case DeliveryWorkflowDefinitionStagesHealth:
+		return true
+	case DeliveryWorkflowDefinitionStagesManualApproval:
+		return true
+	case DeliveryWorkflowDefinitionStagesNotify:
+		return true
+	case DeliveryWorkflowDefinitionStagesPlan:
+		return true
+	case DeliveryWorkflowDefinitionStagesPreflight:
+		return true
+	case DeliveryWorkflowDefinitionStagesPublish:
+		return true
+	case DeliveryWorkflowDefinitionStagesRollback:
+		return true
+	case DeliveryWorkflowDefinitionStagesTestPlan:
 		return true
 	default:
 		return false
@@ -13829,13 +14564,13 @@ func (e PluginPackageDescriptorSignatureAlgorithm) Valid() bool {
 
 // Defines values for PluginProvenanceStatementSignatureAlgorithm.
 const (
-	PluginProvenanceStatementSignatureAlgorithmEd25519 PluginProvenanceStatementSignatureAlgorithm = "ed25519"
+	Ed25519 PluginProvenanceStatementSignatureAlgorithm = "ed25519"
 )
 
 // Valid indicates whether the value is a known member of the PluginProvenanceStatementSignatureAlgorithm enum.
 func (e PluginProvenanceStatementSignatureAlgorithm) Valid() bool {
 	switch e {
-	case PluginProvenanceStatementSignatureAlgorithmEd25519:
+	case Ed25519:
 		return true
 	default:
 		return false
@@ -14277,6 +15012,48 @@ const (
 func (e ReadyzResponseStatus) Valid() bool {
 	switch e {
 	case ReadyzStatusReady:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReleaseBundleArtifactKind.
+const (
+	AppPackage   ReleaseBundleArtifactKind = "app_package"
+	FileArtifact ReleaseBundleArtifactKind = "file_artifact"
+	OciImage     ReleaseBundleArtifactKind = "oci_image"
+)
+
+// Valid indicates whether the value is a known member of the ReleaseBundleArtifactKind enum.
+func (e ReleaseBundleArtifactKind) Valid() bool {
+	switch e {
+	case AppPackage:
+		return true
+	case FileArtifact:
+		return true
+	case OciImage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReleaseBundleSignatureStatus.
+const (
+	ReleaseBundleSignatureStatusInvalid  ReleaseBundleSignatureStatus = "invalid"
+	ReleaseBundleSignatureStatusUnsigned ReleaseBundleSignatureStatus = "unsigned"
+	ReleaseBundleSignatureStatusVerified ReleaseBundleSignatureStatus = "verified"
+)
+
+// Valid indicates whether the value is a known member of the ReleaseBundleSignatureStatus enum.
+func (e ReleaseBundleSignatureStatus) Valid() bool {
+	switch e {
+	case ReleaseBundleSignatureStatusInvalid:
+		return true
+	case ReleaseBundleSignatureStatusUnsigned:
+		return true
+	case ReleaseBundleSignatureStatusVerified:
 		return true
 	default:
 		return false
@@ -15689,13 +16466,13 @@ func (e TokenRotationRecordTokenKind) Valid() bool {
 
 // Defines values for TokenSetCredentialKind.
 const (
-	Session TokenSetCredentialKind = "session"
+	TokenSetCredentialKindSession TokenSetCredentialKind = "session"
 )
 
 // Valid indicates whether the value is a known member of the TokenSetCredentialKind enum.
 func (e TokenSetCredentialKind) Valid() bool {
 	switch e {
-	case Session:
+	case TokenSetCredentialKindSession:
 		return true
 	default:
 		return false
@@ -15786,6 +16563,66 @@ func (e UserProfileAvatarFit) Valid() bool {
 	case Cover:
 		return true
 	case Fill:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VMDeliveryConfigurationTransportMode.
+const (
+	VMDeliveryConfigurationTransportModeAuto     VMDeliveryConfigurationTransportMode = "auto"
+	VMDeliveryConfigurationTransportModeSSHRelay VMDeliveryConfigurationTransportMode = "ssh_relay"
+	VMDeliveryConfigurationTransportModeVMAgent  VMDeliveryConfigurationTransportMode = "vm_agent"
+)
+
+// Valid indicates whether the value is a known member of the VMDeliveryConfigurationTransportMode enum.
+func (e VMDeliveryConfigurationTransportMode) Valid() bool {
+	switch e {
+	case VMDeliveryConfigurationTransportModeAuto:
+		return true
+	case VMDeliveryConfigurationTransportModeSSHRelay:
+		return true
+	case VMDeliveryConfigurationTransportModeVMAgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VMHealthCheckSpecKind.
+const (
+	VMHealthCheckSpecKindCommand VMHealthCheckSpecKind = "command"
+	VMHealthCheckSpecKindHTTP    VMHealthCheckSpecKind = "http"
+	VMHealthCheckSpecKindTCP     VMHealthCheckSpecKind = "tcp"
+)
+
+// Valid indicates whether the value is a known member of the VMHealthCheckSpecKind enum.
+func (e VMHealthCheckSpecKind) Valid() bool {
+	switch e {
+	case VMHealthCheckSpecKindCommand:
+		return true
+	case VMHealthCheckSpecKindHTTP:
+		return true
+	case VMHealthCheckSpecKindTCP:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VMHostTransportOverrideTransportMode.
+const (
+	VMHostTransportOverrideTransportModeSSHRelay VMHostTransportOverrideTransportMode = "ssh_relay"
+	VMHostTransportOverrideTransportModeVMAgent  VMHostTransportOverrideTransportMode = "vm_agent"
+)
+
+// Valid indicates whether the value is a known member of the VMHostTransportOverrideTransportMode enum.
+func (e VMHostTransportOverrideTransportMode) Valid() bool {
+	switch e {
+	case VMHostTransportOverrideTransportModeSSHRelay:
+		return true
+	case VMHostTransportOverrideTransportModeVMAgent:
 		return true
 	default:
 		return false
@@ -16127,16 +16964,16 @@ func (e VirtualizationWorkerPoolSpecOwner) Valid() bool {
 
 // Defines values for WorkbenchAgentRunExecutionOwner.
 const (
-	External WorkbenchAgentRunExecutionOwner = "external"
-	Native   WorkbenchAgentRunExecutionOwner = "native"
+	WorkbenchAgentRunExecutionOwnerExternal WorkbenchAgentRunExecutionOwner = "external"
+	WorkbenchAgentRunExecutionOwnerNative   WorkbenchAgentRunExecutionOwner = "native"
 )
 
 // Valid indicates whether the value is a known member of the WorkbenchAgentRunExecutionOwner enum.
 func (e WorkbenchAgentRunExecutionOwner) Valid() bool {
 	switch e {
-	case External:
+	case WorkbenchAgentRunExecutionOwnerExternal:
 		return true
-	case Native:
+	case WorkbenchAgentRunExecutionOwnerNative:
 		return true
 	default:
 		return false
@@ -16202,25 +17039,25 @@ func (e WorkbenchAgentStatusEventProviderKind) Valid() bool {
 
 // Defines values for WorkbenchAgentStatusEventStatus.
 const (
-	Cancelled WorkbenchAgentStatusEventStatus = "cancelled"
-	Failed    WorkbenchAgentStatusEventStatus = "failed"
-	Queued    WorkbenchAgentStatusEventStatus = "queued"
-	Running   WorkbenchAgentStatusEventStatus = "running"
-	Succeeded WorkbenchAgentStatusEventStatus = "succeeded"
+	WorkbenchAgentStatusEventStatusCancelled WorkbenchAgentStatusEventStatus = "cancelled"
+	WorkbenchAgentStatusEventStatusFailed    WorkbenchAgentStatusEventStatus = "failed"
+	WorkbenchAgentStatusEventStatusQueued    WorkbenchAgentStatusEventStatus = "queued"
+	WorkbenchAgentStatusEventStatusRunning   WorkbenchAgentStatusEventStatus = "running"
+	WorkbenchAgentStatusEventStatusSucceeded WorkbenchAgentStatusEventStatus = "succeeded"
 )
 
 // Valid indicates whether the value is a known member of the WorkbenchAgentStatusEventStatus enum.
 func (e WorkbenchAgentStatusEventStatus) Valid() bool {
 	switch e {
-	case Cancelled:
+	case WorkbenchAgentStatusEventStatusCancelled:
 		return true
-	case Failed:
+	case WorkbenchAgentStatusEventStatusFailed:
 		return true
-	case Queued:
+	case WorkbenchAgentStatusEventStatusQueued:
 		return true
-	case Running:
+	case WorkbenchAgentStatusEventStatusRunning:
 		return true
-	case Succeeded:
+	case WorkbenchAgentStatusEventStatusSucceeded:
 		return true
 	default:
 		return false
@@ -16460,16 +17297,16 @@ func (e WorkbenchManagedRuntimeAssetKind) Valid() bool {
 
 // Defines values for WorkbenchManagedRuntimeAssetTransport.
 const (
-	HTTP  WorkbenchManagedRuntimeAssetTransport = "http"
-	Stdio WorkbenchManagedRuntimeAssetTransport = "stdio"
+	WorkbenchManagedRuntimeAssetTransportHTTP  WorkbenchManagedRuntimeAssetTransport = "http"
+	WorkbenchManagedRuntimeAssetTransportStdio WorkbenchManagedRuntimeAssetTransport = "stdio"
 )
 
 // Valid indicates whether the value is a known member of the WorkbenchManagedRuntimeAssetTransport enum.
 func (e WorkbenchManagedRuntimeAssetTransport) Valid() bool {
 	switch e {
-	case HTTP:
+	case WorkbenchManagedRuntimeAssetTransportHTTP:
 		return true
-	case Stdio:
+	case WorkbenchManagedRuntimeAssetTransportStdio:
 		return true
 	default:
 		return false
@@ -16691,16 +17528,16 @@ func (e WorkbenchRuntimeAssetStatusKind) Valid() bool {
 
 // Defines values for WorkbenchRuntimeAssetStatusStatus.
 const (
-	Loaded      WorkbenchRuntimeAssetStatusStatus = "loaded"
-	Unavailable WorkbenchRuntimeAssetStatusStatus = "unavailable"
+	WorkbenchRuntimeAssetStatusStatusLoaded      WorkbenchRuntimeAssetStatusStatus = "loaded"
+	WorkbenchRuntimeAssetStatusStatusUnavailable WorkbenchRuntimeAssetStatusStatus = "unavailable"
 )
 
 // Valid indicates whether the value is a known member of the WorkbenchRuntimeAssetStatusStatus enum.
 func (e WorkbenchRuntimeAssetStatusStatus) Valid() bool {
 	switch e {
-	case Loaded:
+	case WorkbenchRuntimeAssetStatusStatusLoaded:
 		return true
-	case Unavailable:
+	case WorkbenchRuntimeAssetStatusStatusUnavailable:
 		return true
 	default:
 		return false
@@ -17063,25 +17900,25 @@ func (e WorkbenchToolStartedEventType) Valid() bool {
 
 // Defines values for WorkbenchUpdateSessionRequestMode.
 const (
-	WorkbenchUpdateSessionRequestModeGeneral          WorkbenchUpdateSessionRequestMode = "general"
-	WorkbenchUpdateSessionRequestModeInspectionReview WorkbenchUpdateSessionRequestMode = "inspection_review"
-	WorkbenchUpdateSessionRequestModePerformance      WorkbenchUpdateSessionRequestMode = "performance"
-	WorkbenchUpdateSessionRequestModeRootCause        WorkbenchUpdateSessionRequestMode = "root_cause"
-	WorkbenchUpdateSessionRequestModeTrace            WorkbenchUpdateSessionRequestMode = "trace"
+	General          WorkbenchUpdateSessionRequestMode = "general"
+	InspectionReview WorkbenchUpdateSessionRequestMode = "inspection_review"
+	Performance      WorkbenchUpdateSessionRequestMode = "performance"
+	RootCause        WorkbenchUpdateSessionRequestMode = "root_cause"
+	Trace            WorkbenchUpdateSessionRequestMode = "trace"
 )
 
 // Valid indicates whether the value is a known member of the WorkbenchUpdateSessionRequestMode enum.
 func (e WorkbenchUpdateSessionRequestMode) Valid() bool {
 	switch e {
-	case WorkbenchUpdateSessionRequestModeGeneral:
+	case General:
 		return true
-	case WorkbenchUpdateSessionRequestModeInspectionReview:
+	case InspectionReview:
 		return true
-	case WorkbenchUpdateSessionRequestModePerformance:
+	case Performance:
 		return true
-	case WorkbenchUpdateSessionRequestModeRootCause:
+	case RootCause:
 		return true
-	case WorkbenchUpdateSessionRequestModeTrace:
+	case Trace:
 		return true
 	default:
 		return false
@@ -18224,19 +19061,19 @@ func (e ListAIGatewayRelayUpstreamsParamsProviderKind) Valid() bool {
 
 // Defines values for ListAIGatewayRelayUpstreamsParamsStatus.
 const (
-	ListAIGatewayRelayUpstreamsParamsStatusActive   ListAIGatewayRelayUpstreamsParamsStatus = "active"
-	ListAIGatewayRelayUpstreamsParamsStatusDegraded ListAIGatewayRelayUpstreamsParamsStatus = "degraded"
-	ListAIGatewayRelayUpstreamsParamsStatusDisabled ListAIGatewayRelayUpstreamsParamsStatus = "disabled"
+	Active   ListAIGatewayRelayUpstreamsParamsStatus = "active"
+	Degraded ListAIGatewayRelayUpstreamsParamsStatus = "degraded"
+	Disabled ListAIGatewayRelayUpstreamsParamsStatus = "disabled"
 )
 
 // Valid indicates whether the value is a known member of the ListAIGatewayRelayUpstreamsParamsStatus enum.
 func (e ListAIGatewayRelayUpstreamsParamsStatus) Valid() bool {
 	switch e {
-	case ListAIGatewayRelayUpstreamsParamsStatusActive:
+	case Active:
 		return true
-	case ListAIGatewayRelayUpstreamsParamsStatusDegraded:
+	case Degraded:
 		return true
-	case ListAIGatewayRelayUpstreamsParamsStatusDisabled:
+	case Disabled:
 		return true
 	default:
 		return false
@@ -18245,19 +19082,19 @@ func (e ListAIGatewayRelayUpstreamsParamsStatus) Valid() bool {
 
 // Defines values for TransitionAgentProviderRolloutParamsRolloutAction.
 const (
-	TransitionAgentProviderRolloutParamsRolloutActionPause    TransitionAgentProviderRolloutParamsRolloutAction = "pause"
-	TransitionAgentProviderRolloutParamsRolloutActionResume   TransitionAgentProviderRolloutParamsRolloutAction = "resume"
-	TransitionAgentProviderRolloutParamsRolloutActionRollback TransitionAgentProviderRolloutParamsRolloutAction = "rollback"
+	Pause    TransitionAgentProviderRolloutParamsRolloutAction = "pause"
+	Resume   TransitionAgentProviderRolloutParamsRolloutAction = "resume"
+	Rollback TransitionAgentProviderRolloutParamsRolloutAction = "rollback"
 )
 
 // Valid indicates whether the value is a known member of the TransitionAgentProviderRolloutParamsRolloutAction enum.
 func (e TransitionAgentProviderRolloutParamsRolloutAction) Valid() bool {
 	switch e {
-	case TransitionAgentProviderRolloutParamsRolloutActionPause:
+	case Pause:
 		return true
-	case TransitionAgentProviderRolloutParamsRolloutActionResume:
+	case Resume:
 		return true
-	case TransitionAgentProviderRolloutParamsRolloutActionRollback:
+	case Rollback:
 		return true
 	default:
 		return false
@@ -18585,18 +19422,66 @@ func (e SearchWorkbenchMessagesParamsWorkspace) Valid() bool {
 	}
 }
 
+// Defines values for ListDeliveryChannelPublicationsParamsChannelKind.
+const (
+	ControlledWebhook         ListDeliveryChannelPublicationsParamsChannelKind = "controlled_webhook"
+	ObjectStorageOrApphosting ListDeliveryChannelPublicationsParamsChannelKind = "object_storage_or_apphosting"
+	SohaSoftwareLibrary       ListDeliveryChannelPublicationsParamsChannelKind = "soha_software_library"
+)
+
+// Valid indicates whether the value is a known member of the ListDeliveryChannelPublicationsParamsChannelKind enum.
+func (e ListDeliveryChannelPublicationsParamsChannelKind) Valid() bool {
+	switch e {
+	case ControlledWebhook:
+		return true
+	case ObjectStorageOrApphosting:
+		return true
+	case SohaSoftwareLibrary:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListDeliveryChannelPublicationsParamsTargetEffectiveStatus.
+const (
+	ListDeliveryChannelPublicationsParamsTargetEffectiveStatusFailed            ListDeliveryChannelPublicationsParamsTargetEffectiveStatus = "failed"
+	ListDeliveryChannelPublicationsParamsTargetEffectiveStatusPending           ListDeliveryChannelPublicationsParamsTargetEffectiveStatus = "pending"
+	ListDeliveryChannelPublicationsParamsTargetEffectiveStatusPendingChannelAck ListDeliveryChannelPublicationsParamsTargetEffectiveStatus = "pending_channel_ack"
+	ListDeliveryChannelPublicationsParamsTargetEffectiveStatusPublishedVisible  ListDeliveryChannelPublicationsParamsTargetEffectiveStatus = "published_visible"
+	ListDeliveryChannelPublicationsParamsTargetEffectiveStatusWithdrawn         ListDeliveryChannelPublicationsParamsTargetEffectiveStatus = "withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the ListDeliveryChannelPublicationsParamsTargetEffectiveStatus enum.
+func (e ListDeliveryChannelPublicationsParamsTargetEffectiveStatus) Valid() bool {
+	switch e {
+	case ListDeliveryChannelPublicationsParamsTargetEffectiveStatusFailed:
+		return true
+	case ListDeliveryChannelPublicationsParamsTargetEffectiveStatusPending:
+		return true
+	case ListDeliveryChannelPublicationsParamsTargetEffectiveStatusPendingChannelAck:
+		return true
+	case ListDeliveryChannelPublicationsParamsTargetEffectiveStatusPublishedVisible:
+		return true
+	case ListDeliveryChannelPublicationsParamsTargetEffectiveStatusWithdrawn:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExportDeliveryDocumentParamsFormat.
 const (
-	JSON ExportDeliveryDocumentParamsFormat = "json"
-	Yaml ExportDeliveryDocumentParamsFormat = "yaml"
+	ExportDeliveryDocumentParamsFormatJSON ExportDeliveryDocumentParamsFormat = "json"
+	ExportDeliveryDocumentParamsFormatYaml ExportDeliveryDocumentParamsFormat = "yaml"
 )
 
 // Valid indicates whether the value is a known member of the ExportDeliveryDocumentParamsFormat enum.
 func (e ExportDeliveryDocumentParamsFormat) Valid() bool {
 	switch e {
-	case JSON:
+	case ExportDeliveryDocumentParamsFormatJSON:
 		return true
-	case Yaml:
+	case ExportDeliveryDocumentParamsFormatYaml:
 		return true
 	default:
 		return false
@@ -18645,6 +19530,42 @@ func (e ListDeliveryTriggersParamsTargetKind) Valid() bool {
 	case ListDeliveryTriggersParamsTargetKindTemplateSource:
 		return true
 	case ListDeliveryTriggersParamsTargetKindWorkflow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListDeliveryVMDeploymentsParamsStatus.
+const (
+	CancelRequested ListDeliveryVMDeploymentsParamsStatus = "cancel_requested"
+	Canceled        ListDeliveryVMDeploymentsParamsStatus = "canceled"
+	Completed       ListDeliveryVMDeploymentsParamsStatus = "completed"
+	Failed          ListDeliveryVMDeploymentsParamsStatus = "failed"
+	PartialSuccess  ListDeliveryVMDeploymentsParamsStatus = "partial_success"
+	Queued          ListDeliveryVMDeploymentsParamsStatus = "queued"
+	Running         ListDeliveryVMDeploymentsParamsStatus = "running"
+	Unknown         ListDeliveryVMDeploymentsParamsStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the ListDeliveryVMDeploymentsParamsStatus enum.
+func (e ListDeliveryVMDeploymentsParamsStatus) Valid() bool {
+	switch e {
+	case CancelRequested:
+		return true
+	case Canceled:
+		return true
+	case Completed:
+		return true
+	case Failed:
+		return true
+	case PartialSuccess:
+		return true
+	case Queued:
+		return true
+	case Running:
+		return true
+	case Unknown:
 		return true
 	default:
 		return false
@@ -21036,6 +21957,20 @@ type ApplicationEnvironmentRuntimeSummaryEnvelope struct {
 	Data ApplicationEnvironmentRuntimeSummary `json:"data"`
 }
 
+// ApplicationEnvironmentTargetOwnershipRequest defines model for ApplicationEnvironmentTargetOwnershipRequest.
+type ApplicationEnvironmentTargetOwnershipRequest struct {
+	ConfigRef          string                                                    `json:"configRef,omitempty"`
+	ExecutorKind       string                                                    `json:"executorKind,omitempty"`
+	ExpectedSpecDigest string                                                    `json:"expectedSpecDigest,omitempty"`
+	ExpectedUID        string                                                    `json:"expectedUid,omitempty"`
+	ExpectedUpdatedAt  *time.Time                                                `json:"expectedUpdatedAt,omitempty"`
+	OwnershipMode      ApplicationEnvironmentTargetOwnershipRequestOwnershipMode `json:"ownershipMode"`
+	RootCRGeneration   int64                                                     `json:"rootCRGeneration,omitempty"`
+}
+
+// ApplicationEnvironmentTargetOwnershipRequestOwnershipMode defines model for ApplicationEnvironmentTargetOwnershipRequest.OwnershipMode.
+type ApplicationEnvironmentTargetOwnershipRequestOwnershipMode string
+
 // ApplicationInput defines model for ApplicationInput.
 type ApplicationInput struct {
 	BuildContextDir string             `json:"buildContextDir,omitempty"`
@@ -21099,23 +22034,26 @@ type ApplicationRuntimeEnvironmentStatus string
 
 // ApplicationRuntimeWorkload defines model for ApplicationRuntimeWorkload.
 type ApplicationRuntimeWorkload struct {
-	ApplicationEnvironmentID string            `json:"applicationEnvironmentId"`
-	AvailableReplicas        int               `json:"availableReplicas"`
-	BuildSource              *BuildSource      `json:"buildSource,omitempty"`
-	ClusterID                string            `json:"clusterId"`
-	DesiredReplicas          int               `json:"desiredReplicas"`
-	HealthStatus             string            `json:"healthStatus,omitempty"`
-	Labels                   map[string]string `json:"labels,omitempty"`
-	LatestBuild              *BuildRecord      `json:"latestBuild,omitempty"`
-	LatestBundle             *ReleaseBundle    `json:"latestBundle,omitempty"`
-	LatestExecutionTask      *ExecutionTask    `json:"latestExecutionTask,omitempty"`
-	LatestRelease            *ReleaseRecord    `json:"latestRelease,omitempty"`
-	LatestWorkflow           *WorkflowRun      `json:"latestWorkflow,omitempty"`
-	Namespace                string            `json:"namespace"`
-	ReadyReplicas            int               `json:"readyReplicas"`
-	Selector                 map[string]string `json:"selector,omitempty"`
-	ServiceID                string            `json:"serviceId,omitempty"`
-	ServiceKey               string            `json:"serviceKey,omitempty"`
+	ApplicationEnvironmentID string                                          `json:"applicationEnvironmentId"`
+	AvailableReplicas        int                                             `json:"availableReplicas"`
+	BuildSource              *BuildSource                                    `json:"buildSource,omitempty"`
+	ClusterID                string                                          `json:"clusterId"`
+	DesiredReplicas          int                                             `json:"desiredReplicas"`
+	HealthStatus             string                                          `json:"healthStatus,omitempty"`
+	Labels                   map[string]string                               `json:"labels,omitempty"`
+	LatestBuild              *BuildRecord                                    `json:"latestBuild,omitempty"`
+	LatestBundle             *ReleaseBundle                                  `json:"latestBundle,omitempty"`
+	LatestExecutionTask      *ExecutionTask                                  `json:"latestExecutionTask,omitempty"`
+	LatestRelease            *ReleaseRecord                                  `json:"latestRelease,omitempty"`
+	LatestWorkflow           *WorkflowRun                                    `json:"latestWorkflow,omitempty"`
+	Namespace                string                                          `json:"namespace"`
+	ObservedAt               *time.Time                                      `json:"observedAt,omitempty"`
+	ObservedDigest           string                                          `json:"observedDigest,omitempty"`
+	ObservedVersionStatus    ApplicationRuntimeWorkloadObservedVersionStatus `json:"observedVersionStatus,omitempty"`
+	ReadyReplicas            int                                             `json:"readyReplicas"`
+	Selector                 map[string]string                               `json:"selector,omitempty"`
+	ServiceID                string                                          `json:"serviceId,omitempty"`
+	ServiceKey               string                                          `json:"serviceKey,omitempty"`
 
 	// Source Safe source identity captured from an authorized live read. No YAML, spec values, annotations or status are persisted here. For native workloads specDigest covers configuration and ownership metadata excluding status/resourceVersion. For CRs it fences the public UID, generation and owner references without hashing secret content; metadata-only edits are outside that fence. CRs without a positive generation are rejected. UID identifies recreation.
 	Source          *KubernetesImportSource                `json:"source,omitempty"`
@@ -21125,6 +22063,9 @@ type ApplicationRuntimeWorkload struct {
 	WorkloadKind    string                                 `json:"workloadKind"`
 	WorkloadName    string                                 `json:"workloadName"`
 }
+
+// ApplicationRuntimeWorkloadObservedVersionStatus defines model for ApplicationRuntimeWorkload.ObservedVersionStatus.
+type ApplicationRuntimeWorkloadObservedVersionStatus string
 
 // ApplicationRuntimeWorkloadSourceStatus defines model for ApplicationRuntimeWorkload.SourceStatus.
 type ApplicationRuntimeWorkloadSourceStatus string
@@ -21149,12 +22090,18 @@ type ApplicationService struct {
 	RepositoryProjectID string                            `json:"repositoryProjectId,omitempty"`
 	RepositoryProvider  string                            `json:"repositoryProvider,omitempty"`
 	ServiceKind         ApplicationServiceServiceKind     `json:"serviceKind"`
-	UpdatedAt           time.Time                         `json:"updatedAt"`
-	Version             int64                             `json:"version,omitempty"`
+
+	// ServiceRole Optional orthogonal service role. Derived from serviceKind when omitted.
+	ServiceRole ApplicationServiceServiceRole `json:"serviceRole,omitempty"`
+	UpdatedAt   time.Time                     `json:"updatedAt"`
+	Version     int64                         `json:"version,omitempty"`
 }
 
 // ApplicationServiceServiceKind defines model for ApplicationService.ServiceKind.
 type ApplicationServiceServiceKind string
+
+// ApplicationServiceServiceRole Optional orthogonal service role. Derived from serviceKind when omitted.
+type ApplicationServiceServiceRole string
 
 // ApplicationServiceContainer defines model for ApplicationServiceContainer.
 type ApplicationServiceContainer struct {
@@ -21231,10 +22178,16 @@ type ApplicationServiceInput struct {
 	RepositoryProjectID string                             `json:"repositoryProjectId,omitempty"`
 	RepositoryProvider  string                             `json:"repositoryProvider,omitempty"`
 	ServiceKind         ApplicationServiceInputServiceKind `json:"serviceKind"`
+
+	// ServiceRole Optional orthogonal service role. Derived from serviceKind when omitted.
+	ServiceRole ApplicationServiceInputServiceRole `json:"serviceRole,omitempty"`
 }
 
 // ApplicationServiceInputServiceKind defines model for ApplicationServiceInput.ServiceKind.
 type ApplicationServiceInputServiceKind string
+
+// ApplicationServiceInputServiceRole Optional orthogonal service role. Derived from serviceKind when omitted.
+type ApplicationServiceInputServiceRole string
 
 // ApplicationServiceListEnvelope Canonical data array with a deprecated items alias containing the same authorized rows, retained for existing Core list clients.
 type ApplicationServiceListEnvelope struct {
@@ -21463,6 +22416,52 @@ type ApprovalTrace struct {
 type ApproveHostedAppVisibilityRequest struct {
 	Comment string `json:"comment,omitempty"`
 }
+
+// ArtifactChannelFileSelector defines model for ArtifactChannelFileSelector.
+type ArtifactChannelFileSelector struct {
+	Arch        string `json:"arch,omitempty"`
+	PathPattern string `json:"pathPattern,omitempty"`
+	Platform    string `json:"platform,omitempty"`
+}
+
+// ArtifactOutputSpec Non-OCI build artifact output declaration for file_artifact and app_package build sources.
+type ArtifactOutputSpec struct {
+	MaxTotalBytes        int64               `json:"maxTotalBytes,omitempty"`
+	OutputPaths          []string            `json:"outputPaths,omitempty"`
+	RequiredMetadataKeys []string            `json:"requiredMetadataKeys,omitempty"`
+	RunnerLabels         map[string]string   `json:"runnerLabels,omitempty"`
+	SigningSecretRefs    *SecretReferenceMap `json:"signingSecretRefs,omitempty"`
+	StorageIntegrationID string              `json:"storageIntegrationId,omitempty"`
+}
+
+// ArtifactPublishConfiguration Controlled distribution channel target for executorKind artifact_publish.
+type ArtifactPublishConfiguration struct {
+	// AllowPrivateNetwork Reserved field; private, loopback, and link-local destinations remain blocked by server egress policy.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+	AllowPrivateNetwork  bool                                    `json:"allowPrivateNetwork,omitempty"`
+	AllowedWebhookHosts  []string                                `json:"allowedWebhookHosts,omitempty"`
+	AppHostingAppID      string                                  `json:"appHostingAppId,omitempty"`
+	Category             string                                  `json:"category,omitempty"`
+	ChannelKey           string                                  `json:"channelKey,omitempty"`
+	ChannelKind          ArtifactPublishConfigurationChannelKind `json:"channelKind"`
+	ChannelName          string                                  `json:"channelName,omitempty"`
+	FileSelectors        []ArtifactChannelFileSelector           `json:"fileSelectors,omitempty"`
+	ProbeExpectedStatus  int                                     `json:"probeExpectedStatus,omitempty"`
+	ProbeURL             string                                  `json:"probeUrl,omitempty"`
+	PublicBaseURL        string                                  `json:"publicBaseUrl,omitempty"`
+	Publisher            string                                  `json:"publisher,omitempty"`
+	RequireChannelAck    bool                                    `json:"requireChannelAck,omitempty"`
+	SoftwareID           string                                  `json:"softwareId,omitempty"`
+	SoftwareName         string                                  `json:"softwareName,omitempty"`
+	StorageIntegrationID string                                  `json:"storageIntegrationId,omitempty"`
+	StoragePrefix        string                                  `json:"storagePrefix,omitempty"`
+	Visibility           string                                  `json:"visibility,omitempty"`
+	WebhookSecretRef     string                                  `json:"webhookSecretRef,omitempty"`
+	WebhookURL           string                                  `json:"webhookUrl,omitempty"`
+}
+
+// ArtifactPublishConfigurationChannelKind defines model for ArtifactPublishConfiguration.ChannelKind.
+type ArtifactPublishConfigurationChannelKind string
 
 // AssistantMeshActionEnvelope defines model for AssistantMeshActionEnvelope.
 type AssistantMeshActionEnvelope struct {
@@ -22333,18 +23332,27 @@ type BuildSource struct {
 	ID         string             `json:"id"`
 	IsDefault  bool               `json:"isDefault"`
 	Name       string             `json:"name"`
-	Type       BuildSourceType    `json:"type"`
-	UpdatedAt  *time.Time         `json:"updatedAt,omitempty"`
+
+	// OutputKind Optional immutable artifact output kind. Defaults to oci_image when omitted.
+	OutputKind BuildSourceOutputKind `json:"outputKind,omitempty"`
+	Type       BuildSourceType       `json:"type"`
+	UpdatedAt  *time.Time            `json:"updatedAt,omitempty"`
 }
+
+// BuildSourceOutputKind Optional immutable artifact output kind. Defaults to oci_image when omitted.
+type BuildSourceOutputKind string
 
 // BuildSourceType defines model for BuildSource.Type.
 type BuildSourceType string
 
 // BuildSourceConfig defines model for BuildSourceConfig.
 type BuildSourceConfig struct {
-	BuildArgs       map[string]BuildSourceConfig_BuildArgs_AdditionalProperties `json:"buildArgs,omitempty"`
-	BuildImage      string                                                      `json:"buildImage,omitempty"`
-	BuildTemplateID string                                                      `json:"buildTemplateId,omitempty"`
+	// ArtifactOutputSpec Non-OCI build artifact output declaration for file_artifact and app_package build sources.
+	ArtifactOutputSpec *ArtifactOutputSpec                                         `json:"artifactOutputSpec,omitempty"`
+	BuildArgs          map[string]BuildSourceConfig_BuildArgs_AdditionalProperties `json:"buildArgs,omitempty"`
+	BuildCommands      []string                                                    `json:"buildCommands,omitempty"`
+	BuildImage         string                                                      `json:"buildImage,omitempty"`
+	BuildTemplateID    string                                                      `json:"buildTemplateId,omitempty"`
 
 	// BuildTemplateVersion Immutable published build template version, resolved and pinned on save when omitted.
 	BuildTemplateVersion int                          `json:"buildTemplateVersion,omitempty"`
@@ -22360,6 +23368,7 @@ type BuildSourceConfig struct {
 	ProviderKind       string                                                      `json:"providerKind,omitempty"`
 	RepositoryBindings []BuildRepositoryBinding                                    `json:"repositoryBindings,omitempty"`
 	RepositoryID       string                                                      `json:"repositoryId,omitempty"`
+	RunnerLabels       map[string]string                                           `json:"runnerLabels,omitempty"`
 	SecretRefs         *SecretReferenceMap                                         `json:"secretRefs,omitempty"`
 	Variables          map[string]BuildSourceConfig_Variables_AdditionalProperties `json:"variables,omitempty"`
 }
@@ -22397,15 +23406,21 @@ type BuildSourceConfig_Variables_AdditionalProperties struct {
 
 // BuildSourceInput defines model for BuildSourceInput.
 type BuildSourceInput struct {
-	BuildImage string               `json:"buildImage,omitempty"`
-	Config     *BuildSourceConfig   `json:"config,omitempty"`
-	DefaultTag string               `json:"defaultTag,omitempty"`
-	Enabled    bool                 `json:"enabled"`
-	ID         string               `json:"id,omitempty"`
-	IsDefault  bool                 `json:"isDefault"`
-	Name       string               `json:"name"`
-	Type       BuildSourceInputType `json:"type"`
+	BuildImage string             `json:"buildImage,omitempty"`
+	Config     *BuildSourceConfig `json:"config,omitempty"`
+	DefaultTag string             `json:"defaultTag,omitempty"`
+	Enabled    bool               `json:"enabled"`
+	ID         string             `json:"id,omitempty"`
+	IsDefault  bool               `json:"isDefault"`
+	Name       string             `json:"name"`
+
+	// OutputKind Optional immutable artifact output kind. Defaults to oci_image when omitted.
+	OutputKind BuildSourceInputOutputKind `json:"outputKind,omitempty"`
+	Type       BuildSourceInputType       `json:"type"`
 }
+
+// BuildSourceInputOutputKind Optional immutable artifact output kind. Defaults to oci_image when omitted.
+type BuildSourceInputOutputKind string
 
 // BuildSourceInputType defines model for BuildSourceInput.Type.
 type BuildSourceInputType string
@@ -24056,6 +25071,107 @@ type DeliveryAccessResultProbeLocation string
 // DeliveryAccessResultReachability defines model for DeliveryAccessResult.Reachability.
 type DeliveryAccessResultReachability string
 
+// DeliveryArtifactTraceApprovalSummary defines model for DeliveryArtifactTraceApprovalSummary.
+type DeliveryArtifactTraceApprovalSummary struct {
+	ApplicationEnvironmentID string     `json:"applicationEnvironmentId,omitempty"`
+	ApprovedAt               *time.Time `json:"approvedAt,omitempty"`
+	ApproverID               string     `json:"approverId,omitempty"`
+	PlanID                   string     `json:"planId"`
+	Status                   string     `json:"status"`
+}
+
+// DeliveryArtifactTraceBuildSummary defines model for DeliveryArtifactTraceBuildSummary.
+type DeliveryArtifactTraceBuildSummary struct {
+	BuildID         string     `json:"buildId,omitempty"`
+	ExecutionTaskID string     `json:"executionTaskId,omitempty"`
+	FinishedAt      *time.Time `json:"finishedAt,omitempty"`
+	RefName         string     `json:"refName,omitempty"`
+	ResolvedCommit  string     `json:"resolvedCommit,omitempty"`
+	Status          string     `json:"status,omitempty"`
+}
+
+// DeliveryArtifactTraceEnvelope defines model for DeliveryArtifactTraceEnvelope.
+type DeliveryArtifactTraceEnvelope struct {
+	Data DeliveryArtifactTraceResponse `json:"data"`
+}
+
+// DeliveryArtifactTraceMatch defines model for DeliveryArtifactTraceMatch.
+type DeliveryArtifactTraceMatch struct {
+	Approvals           []DeliveryArtifactTraceApprovalSummary `json:"approvals,omitempty"`
+	Artifact            *ExecutionArtifact                     `json:"artifact,omitempty"`
+	Build               *DeliveryArtifactTraceBuildSummary     `json:"build,omitempty"`
+	ChannelPublications []DeliveryChannelPublication           `json:"channelPublications,omitempty"`
+	PackageFile         *DeliveryBundlePackageFile             `json:"packageFile,omitempty"`
+	ReleaseBundle       ReleaseBundle                          `json:"releaseBundle"`
+	TestRuns            []DeliveryTestRun                      `json:"testRuns,omitempty"`
+}
+
+// DeliveryArtifactTraceResponse defines model for DeliveryArtifactTraceResponse.
+type DeliveryArtifactTraceResponse struct {
+	Matches []DeliveryArtifactTraceMatch `json:"matches"`
+	Sha256  string                       `json:"sha256"`
+}
+
+// DeliveryArtifactUploadPart defines model for DeliveryArtifactUploadPart.
+type DeliveryArtifactUploadPart struct {
+	PartNumber int        `json:"partNumber"`
+	Sha256     string     `json:"sha256"`
+	SizeBytes  int64      `json:"sizeBytes"`
+	StorageKey string     `json:"storageKey,omitempty"`
+	UploadedAt *time.Time `json:"uploadedAt,omitempty"`
+}
+
+// DeliveryArtifactUploadTicket defines model for DeliveryArtifactUploadTicket.
+type DeliveryArtifactUploadTicket struct {
+	ArtifactID           string                                 `json:"artifactId,omitempty"`
+	ArtifactKind         string                                 `json:"artifactKind"`
+	CompletedAt          *time.Time                             `json:"completedAt,omitempty"`
+	ContentType          string                                 `json:"contentType,omitempty"`
+	CreatedAt            time.Time                              `json:"createdAt"`
+	ExecutionAttempt     int                                    `json:"executionAttempt,omitempty"`
+	ExecutionTaskID      string                                 `json:"executionTaskId"`
+	ExpectedPartCount    int                                    `json:"expectedPartCount,omitempty"`
+	ExpiresAt            time.Time                              `json:"expiresAt"`
+	FileMetadata         map[string]string                      `json:"fileMetadata,omitempty"`
+	ID                   string                                 `json:"id"`
+	MaxBytes             int64                                  `json:"maxBytes"`
+	RelativePath         string                                 `json:"relativePath"`
+	ReleaseBundleID      string                                 `json:"releaseBundleId,omitempty"`
+	Sha256               string                                 `json:"sha256,omitempty"`
+	SizeBytes            int64                                  `json:"sizeBytes,omitempty"`
+	Status               string                                 `json:"status"`
+	StorageIntegrationID string                                 `json:"storageIntegrationId,omitempty"`
+	StorageKey           string                                 `json:"storageKey,omitempty"`
+	UploadMode           DeliveryArtifactUploadTicketUploadMode `json:"uploadMode,omitempty"`
+	UploadToken          string                                 `json:"uploadToken,omitempty"`
+	UploadURL            string                                 `json:"uploadUrl,omitempty"`
+	UploadedParts        []DeliveryArtifactUploadPart           `json:"uploadedParts,omitempty"`
+}
+
+// DeliveryArtifactUploadTicketUploadMode defines model for DeliveryArtifactUploadTicket.UploadMode.
+type DeliveryArtifactUploadTicketUploadMode string
+
+// DeliveryArtifactUploadTicketEnvelope defines model for DeliveryArtifactUploadTicketEnvelope.
+type DeliveryArtifactUploadTicketEnvelope struct {
+	Data DeliveryArtifactUploadTicket `json:"data"`
+}
+
+// DeliveryArtifactUploadTicketRequest defines model for DeliveryArtifactUploadTicketRequest.
+type DeliveryArtifactUploadTicketRequest struct {
+	ArtifactKind         string                                        `json:"artifactKind,omitempty"`
+	CallbackToken        string                                        `json:"callbackToken"`
+	ContentType          string                                        `json:"contentType,omitempty"`
+	ExpectedPartCount    int                                           `json:"expectedPartCount,omitempty"`
+	FileMetadata         map[string]string                             `json:"fileMetadata,omitempty"`
+	MaxBytes             int64                                         `json:"maxBytes,omitempty"`
+	RelativePath         string                                        `json:"relativePath"`
+	StorageIntegrationID string                                        `json:"storageIntegrationId,omitempty"`
+	UploadMode           DeliveryArtifactUploadTicketRequestUploadMode `json:"uploadMode,omitempty"`
+}
+
+// DeliveryArtifactUploadTicketRequestUploadMode defines model for DeliveryArtifactUploadTicketRequest.UploadMode.
+type DeliveryArtifactUploadTicketRequestUploadMode string
+
 // DeliveryBatch defines model for DeliveryBatch.
 type DeliveryBatch struct {
 	BuildCount int                        `json:"buildCount"`
@@ -24147,14 +25263,14 @@ type DeliveryBatchListEnvelope struct {
 	Data []DeliveryBatch `json:"data"`
 }
 
-// DeliveryBatchTemplateDefinition Versioned batch stage recipe. The server compiles these stages for each target and applies ordering and dependency policy.
+// DeliveryBatchTemplateDefinition Versioned batch stage recipe. Schema version 1 uses build, plan, deploy, health; schema version 2 allows dynamic ordered stages constrained by target environment floor policies.
 type DeliveryBatchTemplateDefinition struct {
 	ExecutionMode  DeliveryBatchTemplateDefinitionExecutionMode `json:"executionMode"`
 	MaxConcurrency int                                          `json:"maxConcurrency"`
 	Mode           DeliveryBatchTemplateDefinitionMode          `json:"mode"`
 	SchemaVersion  DeliveryBatchTemplateDefinitionSchemaVersion `json:"schemaVersion"`
 
-	// Stages Exactly build, plan, deploy, health in that order. Stages irrelevant to the target action are omitted; approval remains part of the final plan.
+	// Stages Ordered batch stages. Schema v1 requires exactly build, plan, deploy, health; schema v2 supports dynamic subsets (such as build, deploy) while enforcing environment floor policies.
 	Stages        []DeliveryBatchTemplateDefinitionStages `json:"stages"`
 	StopOnFailure bool                                    `json:"stopOnFailure"`
 }
@@ -24272,6 +25388,198 @@ type DeliveryBuildVariableSchema_Enum_Item struct {
 
 // DeliveryBuildVariableSchemaType defines model for DeliveryBuildVariableSchema.Type.
 type DeliveryBuildVariableSchemaType string
+
+// DeliveryBundlePackageFile defines model for DeliveryBundlePackageFile.
+type DeliveryBundlePackageFile struct {
+	AppVersion  string                         `json:"appVersion,omitempty"`
+	Arch        string                         `json:"arch,omitempty"`
+	ArtifactID  string                         `json:"artifactId,omitempty"`
+	ContentType string                         `json:"contentType,omitempty"`
+	Metadata    map[string]StructuredJSONValue `json:"metadata,omitempty"`
+	Path        string                         `json:"path"`
+	Platform    string                         `json:"platform,omitempty"`
+	Sha256      string                         `json:"sha256"`
+	SizeBytes   int64                          `json:"sizeBytes"`
+	StorageKey  string                         `json:"storageKey,omitempty"`
+}
+
+// DeliveryChannelAckRequest defines model for DeliveryChannelAckRequest.
+type DeliveryChannelAckRequest struct {
+	DownloadURL         string                                      `json:"downloadUrl,omitempty"`
+	ErrorMessage        string                                      `json:"errorMessage,omitempty"`
+	ExternalReferenceID string                                      `json:"externalReferenceId,omitempty"`
+	ExternalURL         string                                      `json:"externalUrl,omitempty"`
+	PreviewURL          string                                      `json:"previewUrl,omitempty"`
+	Status              DeliveryChannelAckRequestStatus             `json:"status"`
+	VerificationStatus  DeliveryChannelAckRequestVerificationStatus `json:"verificationStatus,omitempty"`
+}
+
+// DeliveryChannelAckRequestStatus defines model for DeliveryChannelAckRequest.Status.
+type DeliveryChannelAckRequestStatus string
+
+// DeliveryChannelAckRequestVerificationStatus defines model for DeliveryChannelAckRequest.VerificationStatus.
+type DeliveryChannelAckRequestVerificationStatus string
+
+// DeliveryChannelPublication defines model for DeliveryChannelPublication.
+type DeliveryChannelPublication struct {
+	ApplicationEnvironmentID string                                          `json:"applicationEnvironmentId"`
+	ApplicationID            string                                          `json:"applicationId"`
+	ChannelKey               string                                          `json:"channelKey,omitempty"`
+	ChannelKind              DeliveryChannelPublicationChannelKind           `json:"channelKind"`
+	ChannelName              string                                          `json:"channelName,omitempty"`
+	CreatedAt                time.Time                                       `json:"createdAt"`
+	CreatedBy                string                                          `json:"createdBy,omitempty"`
+	DeliveryPlanID           string                                          `json:"deliveryPlanId,omitempty"`
+	DownloadURL              string                                          `json:"downloadUrl,omitempty"`
+	ErrorMessage             string                                          `json:"errorMessage,omitempty"`
+	ExecutionStatus          DeliveryChannelPublicationExecutionStatus       `json:"executionStatus"`
+	ExecutionTaskID          string                                          `json:"executionTaskId,omitempty"`
+	ExternalReferenceID      string                                          `json:"externalReferenceId,omitempty"`
+	ExternalURL              string                                          `json:"externalUrl,omitempty"`
+	ID                       string                                          `json:"id"`
+	LastProbeAt              *time.Time                                      `json:"lastProbeAt,omitempty"`
+	ManifestDigest           string                                          `json:"manifestDigest,omitempty"`
+	Metadata                 map[string]StructuredJSONValue                  `json:"metadata,omitempty"`
+	PreviewURL               string                                          `json:"previewUrl,omitempty"`
+	ProbeURL                 string                                          `json:"probeUrl,omitempty"`
+	PublishedAt              *time.Time                                      `json:"publishedAt,omitempty"`
+	ReleaseBundleID          string                                          `json:"releaseBundleId"`
+	SelectedFileDigests      []DeliveryChannelSelectedFile                   `json:"selectedFileDigests,omitempty"`
+	ServiceID                string                                          `json:"serviceId,omitempty"`
+	TargetEffectiveStatus    DeliveryChannelPublicationTargetEffectiveStatus `json:"targetEffectiveStatus"`
+	TargetID                 string                                          `json:"targetId,omitempty"`
+	UpdatedAt                time.Time                                       `json:"updatedAt"`
+	VerificationStatus       DeliveryChannelPublicationVerificationStatus    `json:"verificationStatus"`
+	Version                  string                                          `json:"version,omitempty"`
+	WithdrawnAt              *time.Time                                      `json:"withdrawnAt,omitempty"`
+}
+
+// DeliveryChannelPublicationChannelKind defines model for DeliveryChannelPublication.ChannelKind.
+type DeliveryChannelPublicationChannelKind string
+
+// DeliveryChannelPublicationExecutionStatus defines model for DeliveryChannelPublication.ExecutionStatus.
+type DeliveryChannelPublicationExecutionStatus string
+
+// DeliveryChannelPublicationTargetEffectiveStatus defines model for DeliveryChannelPublication.TargetEffectiveStatus.
+type DeliveryChannelPublicationTargetEffectiveStatus string
+
+// DeliveryChannelPublicationVerificationStatus defines model for DeliveryChannelPublication.VerificationStatus.
+type DeliveryChannelPublicationVerificationStatus string
+
+// DeliveryChannelPublicationEnvelope defines model for DeliveryChannelPublicationEnvelope.
+type DeliveryChannelPublicationEnvelope struct {
+	Data DeliveryChannelPublication `json:"data"`
+}
+
+// DeliveryChannelPublicationListEnvelope defines model for DeliveryChannelPublicationListEnvelope.
+type DeliveryChannelPublicationListEnvelope struct {
+	Data []DeliveryChannelPublication `json:"data"`
+}
+
+// DeliveryChannelPublishRequest defines model for DeliveryChannelPublishRequest.
+type DeliveryChannelPublishRequest struct {
+	ApplicationEnvironmentID string   `json:"applicationEnvironmentId"`
+	ApplicationID            string   `json:"applicationId"`
+	ReleaseBundleID          string   `json:"releaseBundleId"`
+	ReleaseNotes             string   `json:"releaseNotes,omitempty"`
+	SelectedFilePaths        []string `json:"selectedFilePaths,omitempty"`
+	ServiceID                string   `json:"serviceId,omitempty"`
+	TargetID                 string   `json:"targetId,omitempty"`
+	Version                  string   `json:"version,omitempty"`
+}
+
+// DeliveryChannelSelectedFile defines model for DeliveryChannelSelectedFile.
+type DeliveryChannelSelectedFile struct {
+	AppVersion  string `json:"appVersion,omitempty"`
+	Arch        string `json:"arch,omitempty"`
+	ArtifactID  string `json:"artifactId,omitempty"`
+	DownloadURL string `json:"downloadUrl,omitempty"`
+	Path        string `json:"path"`
+	Platform    string `json:"platform,omitempty"`
+	Sha256      string `json:"sha256"`
+	SizeBytes   int64  `json:"sizeBytes"`
+}
+
+// DeliveryChannelWithdrawRequest defines model for DeliveryChannelWithdrawRequest.
+type DeliveryChannelWithdrawRequest struct {
+	Reason string `json:"reason,omitempty"`
+}
+
+// DeliveryChecklistItem defines model for DeliveryChecklistItem.
+type DeliveryChecklistItem struct {
+	Description string `json:"description,omitempty"`
+	Key         string `json:"key"`
+	Required    bool   `json:"required,omitempty"`
+	Title       string `json:"title"`
+}
+
+// DeliveryChecklistResult defines model for DeliveryChecklistResult.
+type DeliveryChecklistResult struct {
+	Attachments []string `json:"attachments,omitempty"`
+	Key         string   `json:"key"`
+	Note        string   `json:"note,omitempty"`
+	Passed      bool     `json:"passed"`
+}
+
+// DeliveryComposeContainer defines model for DeliveryComposeContainer.
+type DeliveryComposeContainer struct {
+	ContainerID   string                    `json:"containerId,omitempty"`
+	CPUPercent    float32                   `json:"cpuPercent,omitempty"`
+	HealthStatus  string                    `json:"healthStatus,omitempty"`
+	ID            string                    `json:"id"`
+	Image         string                    `json:"image,omitempty"`
+	ImageDigest   string                    `json:"imageDigest,omitempty"`
+	LastSeenAt    *time.Time                `json:"lastSeenAt,omitempty"`
+	LogsStreamURL string                    `json:"logsStreamUrl,omitempty"`
+	MemoryBytes   int64                     `json:"memoryBytes,omitempty"`
+	Ports         []DeliveryComposeEndpoint `json:"ports,omitempty"`
+	RestartCount  int                       `json:"restartCount"`
+	ServiceName   string                    `json:"serviceName"`
+	Status        string                    `json:"status"`
+	TerminalURL   string                    `json:"terminalUrl,omitempty"`
+}
+
+// DeliveryComposeEndpoint defines model for DeliveryComposeEndpoint.
+type DeliveryComposeEndpoint struct {
+	ContainerPort int                          `json:"containerPort,omitempty"`
+	DomainName    string                       `json:"domainName,omitempty"`
+	HostIP        string                       `json:"hostIp,omitempty"`
+	HostPort      int                          `json:"hostPort,omitempty"`
+	Name          string                       `json:"name"`
+	Protocol      string                       `json:"protocol,omitempty"`
+	Scope         DeliveryComposeEndpointScope `json:"scope"`
+	URL           string                       `json:"url"`
+}
+
+// DeliveryComposeEndpointScope defines model for DeliveryComposeEndpoint.Scope.
+type DeliveryComposeEndpointScope string
+
+// DeliveryComposeRuntime defines model for DeliveryComposeRuntime.
+type DeliveryComposeRuntime struct {
+	ApplicationEnvironmentID string                     `json:"applicationEnvironmentId"`
+	ApplicationID            string                     `json:"applicationId"`
+	CanDeploy                bool                       `json:"canDeploy,omitempty"`
+	CanOpenTerminal          bool                       `json:"canOpenTerminal,omitempty"`
+	CanViewLogs              bool                       `json:"canViewLogs,omitempty"`
+	ConfigFileMounts         []DockerConfigFileMount    `json:"configFileMounts,omitempty"`
+	Containers               []DeliveryComposeContainer `json:"containers"`
+	Endpoints                []DeliveryComposeEndpoint  `json:"endpoints"`
+	HostID                   string                     `json:"hostId"`
+	HostName                 string                     `json:"hostName,omitempty"`
+	HostStatus               string                     `json:"hostStatus,omitempty"`
+	LastDeployedAt           *time.Time                 `json:"lastDeployedAt,omitempty"`
+	ProjectID                string                     `json:"projectId"`
+	ProjectName              string                     `json:"projectName"`
+	ProjectSlug              string                     `json:"projectSlug,omitempty"`
+	ProjectStatus            string                     `json:"projectStatus"`
+	ServiceID                string                     `json:"serviceId"`
+	TargetID                 string                     `json:"targetId"`
+}
+
+// DeliveryComposeRuntimeEnvelope defines model for DeliveryComposeRuntimeEnvelope.
+type DeliveryComposeRuntimeEnvelope struct {
+	Data DeliveryComposeRuntime `json:"data"`
+}
 
 // DeliveryDeploymentTemplateDocument defines model for DeliveryDeploymentTemplateDocument.
 type DeliveryDeploymentTemplateDocument struct {
@@ -24740,17 +26048,20 @@ type DeliveryDraftServiceServiceKind string
 
 // DeliveryEnvironment defines model for DeliveryEnvironment.
 type DeliveryEnvironment struct {
-	CreatedAt        time.Time `json:"createdAt"`
-	Enabled          bool      `json:"enabled"`
-	ID               string    `json:"id"`
-	IsProduction     bool      `json:"isProduction"`
-	Key              string    `json:"key"`
-	Name             string    `json:"name"`
-	RequiresApproval bool      `json:"requiresApproval"`
-	SortOrder        int       `json:"sortOrder"`
-	StageLevel       int       `json:"stageLevel"`
-	Tier             string    `json:"tier,omitempty"`
-	UpdatedAt        time.Time `json:"updatedAt"`
+	CreatedAt time.Time `json:"createdAt"`
+	Enabled   bool      `json:"enabled"`
+
+	// FloorPolicy Non-weakening minimum governance floor applied to an environment or distribution channel. Workflow templates may add stricter stages, never bypass required floor gates.
+	FloorPolicy      *DeliveryFloorPolicy `json:"floorPolicy,omitempty"`
+	ID               string               `json:"id"`
+	IsProduction     bool                 `json:"isProduction"`
+	Key              string               `json:"key"`
+	Name             string               `json:"name"`
+	RequiresApproval bool                 `json:"requiresApproval"`
+	SortOrder        int                  `json:"sortOrder"`
+	StageLevel       int                  `json:"stageLevel"`
+	Tier             string               `json:"tier,omitempty"`
+	UpdatedAt        time.Time            `json:"updatedAt"`
 }
 
 // DeliveryEnvironmentListEnvelope Authorized delivery environments in the canonical data array.
@@ -24784,6 +26095,16 @@ type DeliveryExecutionHistoryPage struct {
 	NextCursor string `json:"nextCursor,omitempty"`
 }
 
+// DeliveryFloorPolicy Non-weakening minimum governance floor applied to an environment or distribution channel. Workflow templates may add stricter stages, never bypass required floor gates.
+type DeliveryFloorPolicy struct {
+	AllowedTestSourceEnvIDs []string `json:"allowedTestSourceEnvIds,omitempty"`
+	RequireApproval         bool     `json:"requireApproval,omitempty"`
+	RequirePreflight        bool     `json:"requirePreflight,omitempty"`
+	RequireSignedBundle     bool     `json:"requireSignedBundle,omitempty"`
+	RequiredTestPlanIDs     []string `json:"requiredTestPlanIds,omitempty"`
+	RequiredTestPlanKeys    []string `json:"requiredTestPlanKeys,omitempty"`
+}
+
 // DeliveryGitLabPushEvent External GitLab push/tag push webhook payload. Provider extension fields are retained only for signature verification and are never persisted or interpreted as trigger configuration.
 type DeliveryGitLabPushEvent struct {
 	After                string                            `json:"after"`
@@ -24800,6 +26121,37 @@ type DeliveryGitLabPushEventObjectKind string
 type DeliveryGitLabPushEvent_Project struct {
 	ID                   int            `json:"id"`
 	AdditionalProperties map[string]any `json:"-"`
+}
+
+// DeliveryGovernanceTestPlanStatus defines model for DeliveryGovernanceTestPlanStatus.
+type DeliveryGovernanceTestPlanStatus struct {
+	InvalidationReason string `json:"invalidationReason,omitempty"`
+	LatestRunID        string `json:"latestRunId,omitempty"`
+	ObservedDigest     string `json:"observedDigest,omitempty"`
+	Status             string `json:"status"`
+	TestPlanID         string `json:"testPlanId"`
+	TestPlanName       string `json:"testPlanName,omitempty"`
+	VerdictScope       string `json:"verdictScope,omitempty"`
+}
+
+// DeliveryManualChecklistSubmission defines model for DeliveryManualChecklistSubmission.
+type DeliveryManualChecklistSubmission struct {
+	ChecklistResults []DeliveryChecklistResult `json:"checklistResults"`
+	Passed           bool                      `json:"passed"`
+	Summary          string                    `json:"summary,omitempty"`
+}
+
+// DeliveryObservedTargetProof defines model for DeliveryObservedTargetProof.
+type DeliveryObservedTargetProof struct {
+	CanaryMixedTraffic   bool                          `json:"canaryMixedTraffic,omitempty"`
+	ObservedDigest       string                        `json:"observedDigest,omitempty"`
+	PostRun              []DeliveryTargetProofSnapshot `json:"postRun,omitempty"`
+	PreRun               []DeliveryTargetProofSnapshot `json:"preRun,omitempty"`
+	ProofComplete        bool                          `json:"proofComplete,omitempty"`
+	RedeployDetected     bool                          `json:"redeployDetected,omitempty"`
+	ReferenceSwitched    bool                          `json:"referenceSwitched,omitempty"`
+	SelectedBundleDigest string                        `json:"selectedBundleDigest,omitempty"`
+	Summary              string                        `json:"summary,omitempty"`
 }
 
 // DeliveryPlan defines model for DeliveryPlan.
@@ -24919,6 +26271,110 @@ type DeliveryPlanServiceReferenceImpact struct {
 	SourceApplicationEnvironmentID string                                `json:"sourceApplicationEnvironmentId"`
 }
 
+// DeliveryReleaseBundlePromoteRequest defines model for DeliveryReleaseBundlePromoteRequest.
+type DeliveryReleaseBundlePromoteRequest struct {
+	Reason                         string `json:"reason,omitempty"`
+	TargetApplicationEnvironmentID string `json:"targetApplicationEnvironmentId"`
+	Version                        string `json:"version,omitempty"`
+}
+
+// DeliveryReleaseBundleSignatureRequest defines model for DeliveryReleaseBundleSignatureRequest.
+type DeliveryReleaseBundleSignatureRequest struct {
+	Algorithm       DeliveryReleaseBundleSignatureRequestAlgorithm `json:"algorithm,omitempty"`
+	KeyID           string                                         `json:"keyId"`
+	SignatureBase64 string                                         `json:"signatureBase64"`
+}
+
+// DeliveryReleaseBundleSignatureRequestAlgorithm defines model for DeliveryReleaseBundleSignatureRequest.Algorithm.
+type DeliveryReleaseBundleSignatureRequestAlgorithm string
+
+// DeliveryResolvedEndpoint defines model for DeliveryResolvedEndpoint.
+type DeliveryResolvedEndpoint struct {
+	FromEnvRef bool   `json:"fromEnvRef,omitempty"`
+	Name       string `json:"name"`
+	Purpose    string `json:"purpose"`
+	Scope      string `json:"scope"`
+	ServiceKey string `json:"serviceKey,omitempty"`
+	SourceKind string `json:"sourceKind,omitempty"`
+	URL        string `json:"url"`
+}
+
+// DeliveryRunnerIdentity defines model for DeliveryRunnerIdentity.
+type DeliveryRunnerIdentity struct {
+	AgentID               string            `json:"agentId"`
+	AllowSecretLease      bool              `json:"allowSecretLease"`
+	AllowedSecretPurposes []string          `json:"allowedSecretPurposes,omitempty"`
+	CreatedAt             time.Time         `json:"createdAt"`
+	CreatedBy             string            `json:"createdBy,omitempty"`
+	DisplayName           string            `json:"displayName,omitempty"`
+	Enabled               bool              `json:"enabled"`
+	ID                    string            `json:"id"`
+	Notes                 string            `json:"notes,omitempty"`
+	TrustedLabels         map[string]string `json:"trustedLabels"`
+	UpdatedAt             time.Time         `json:"updatedAt"`
+	UpdatedBy             string            `json:"updatedBy,omitempty"`
+}
+
+// DeliveryRunnerIdentityEnvelope defines model for DeliveryRunnerIdentityEnvelope.
+type DeliveryRunnerIdentityEnvelope struct {
+	Data DeliveryRunnerIdentity `json:"data"`
+}
+
+// DeliveryRunnerIdentityInput defines model for DeliveryRunnerIdentityInput.
+type DeliveryRunnerIdentityInput struct {
+	AllowSecretLease      bool              `json:"allowSecretLease,omitempty"`
+	AllowedSecretPurposes []string          `json:"allowedSecretPurposes,omitempty"`
+	DisplayName           string            `json:"displayName,omitempty"`
+	Enabled               bool              `json:"enabled,omitempty"`
+	Notes                 string            `json:"notes,omitempty"`
+	TrustedLabels         map[string]string `json:"trustedLabels,omitempty"`
+}
+
+// DeliveryRunnerIdentityListEnvelope defines model for DeliveryRunnerIdentityListEnvelope.
+type DeliveryRunnerIdentityListEnvelope struct {
+	Data []DeliveryRunnerIdentity `json:"data"`
+}
+
+// DeliverySigningKey defines model for DeliverySigningKey.
+type DeliverySigningKey struct {
+	Algorithm     DeliverySigningKeyAlgorithm `json:"algorithm"`
+	ApplicationID string                      `json:"applicationId,omitempty"`
+	CreatedAt     time.Time                   `json:"createdAt"`
+	CreatedBy     string                      `json:"createdBy,omitempty"`
+	Enabled       bool                        `json:"enabled"`
+	ID            string                      `json:"id"`
+	KeyID         string                      `json:"keyId"`
+	Name          string                      `json:"name"`
+	PublicKeyPem  string                      `json:"publicKeyPem"`
+	UpdatedAt     time.Time                   `json:"updatedAt"`
+}
+
+// DeliverySigningKeyAlgorithm defines model for DeliverySigningKey.Algorithm.
+type DeliverySigningKeyAlgorithm string
+
+// DeliverySigningKeyEnvelope defines model for DeliverySigningKeyEnvelope.
+type DeliverySigningKeyEnvelope struct {
+	Data DeliverySigningKey `json:"data"`
+}
+
+// DeliverySigningKeyInput defines model for DeliverySigningKeyInput.
+type DeliverySigningKeyInput struct {
+	Algorithm     DeliverySigningKeyInputAlgorithm `json:"algorithm,omitempty"`
+	ApplicationID string                           `json:"applicationId,omitempty"`
+	Enabled       bool                             `json:"enabled,omitempty"`
+	KeyID         string                           `json:"keyId"`
+	Name          string                           `json:"name"`
+	PublicKeyPem  string                           `json:"publicKeyPem"`
+}
+
+// DeliverySigningKeyInputAlgorithm defines model for DeliverySigningKeyInput.Algorithm.
+type DeliverySigningKeyInputAlgorithm string
+
+// DeliverySigningKeyListEnvelope defines model for DeliverySigningKeyListEnvelope.
+type DeliverySigningKeyListEnvelope struct {
+	Data []DeliverySigningKey `json:"data"`
+}
+
 // DeliverySourceCommit Replace only explicit matching repository refs in a versioned workflow with a verified event commit. Unmatched repository/ref pairs are rejected; no repository is inferred.
 type DeliverySourceCommit struct {
 	Commit       string                      `json:"commit"`
@@ -24932,6 +26388,27 @@ type DeliverySourceCommitRefType string
 
 // DeliveryTargetInput defines model for DeliveryTargetInput.
 type DeliveryTargetInput = interface{}
+
+// DeliveryTargetProofSnapshot defines model for DeliveryTargetProofSnapshot.
+type DeliveryTargetProofSnapshot struct {
+	ContainerDigests    map[string][]string `json:"containerDigests,omitempty"`
+	Generation          int64               `json:"generation,omitempty"`
+	HelmRevision        int                 `json:"helmRevision,omitempty"`
+	ObservedAt          string              `json:"observedAt,omitempty"`
+	ObservedDigests     []string            `json:"observedDigests,omitempty"`
+	ObservedGeneration  int64               `json:"observedGeneration,omitempty"`
+	ReadyPodCount       int                 `json:"readyPodCount,omitempty"`
+	ReferenceID         string              `json:"referenceId,omitempty"`
+	ReferenceRevision   int                 `json:"referenceRevision,omitempty"`
+	ResourceUID         string              `json:"resourceUid,omitempty"`
+	ServiceID           string              `json:"serviceId,omitempty"`
+	SlotBindingMode     string              `json:"slotBindingMode,omitempty"`
+	SourceEnvironmentID string              `json:"sourceEnvironmentId,omitempty"`
+	TargetID            string              `json:"targetId,omitempty"`
+	TargetKind          string              `json:"targetKind,omitempty"`
+	WorkloadKind        string              `json:"workloadKind,omitempty"`
+	WorkloadName        string              `json:"workloadName,omitempty"`
+}
 
 // DeliveryTargetSnapshot defines model for DeliveryTargetSnapshot.
 type DeliveryTargetSnapshot struct {
@@ -25217,6 +26694,203 @@ type DeliveryTemplateUsageSummaryEnvelope struct {
 	Data DeliveryTemplateUsageSummary `json:"data"`
 }
 
+// DeliveryTestEndpointPreview defines model for DeliveryTestEndpointPreview.
+type DeliveryTestEndpointPreview struct {
+	ApplicationEnvironmentID string                     `json:"applicationEnvironmentId"`
+	Endpoints                []DeliveryResolvedEndpoint `json:"endpoints"`
+	EnvironmentKey           string                     `json:"environmentKey,omitempty"`
+	HasExposedEndpoints      bool                       `json:"hasExposedEndpoints"`
+	InjectedEnv              map[string]string          `json:"injectedEnv"`
+	RequiresSelection        bool                       `json:"requiresSelection"`
+	SelectedEndpoint         string                     `json:"selectedEndpoint,omitempty"`
+	ServiceID                string                     `json:"serviceId,omitempty"`
+	ServiceKey               string                     `json:"serviceKey,omitempty"`
+	Warnings                 []string                   `json:"warnings,omitempty"`
+}
+
+// DeliveryTestEndpointPreviewEnvelope defines model for DeliveryTestEndpointPreviewEnvelope.
+type DeliveryTestEndpointPreviewEnvelope struct {
+	Data DeliveryTestEndpointPreview `json:"data"`
+}
+
+// DeliveryTestEndpointPreviewRequest defines model for DeliveryTestEndpointPreviewRequest.
+type DeliveryTestEndpointPreviewRequest struct {
+	ApplicationEnvironmentID string `json:"applicationEnvironmentId"`
+	EndpointSelector         string `json:"endpointSelector,omitempty"`
+}
+
+// DeliveryTestFailureSample defines model for DeliveryTestFailureSample.
+type DeliveryTestFailureSample struct {
+	DurationMs int64  `json:"durationMs,omitempty"`
+	Message    string `json:"message,omitempty"`
+	Name       string `json:"name"`
+	StackTrace string `json:"stackTrace,omitempty"`
+	Suite      string `json:"suite,omitempty"`
+}
+
+// DeliveryTestGovernanceEntry defines model for DeliveryTestGovernanceEntry.
+type DeliveryTestGovernanceEntry struct {
+	ApplicationEnvironmentID string                             `json:"applicationEnvironmentId"`
+	ApplicationID            string                             `json:"applicationId"`
+	ArtifactDigest           string                             `json:"artifactDigest,omitempty"`
+	BundleVersion            string                             `json:"bundleVersion,omitempty"`
+	Decision                 string                             `json:"decision"`
+	EnvironmentKey           string                             `json:"environmentKey,omitempty"`
+	Reasons                  []string                           `json:"reasons,omitempty"`
+	RecentRuns               []DeliveryTestRun                  `json:"recentRuns,omitempty"`
+	ReleaseBundleID          string                             `json:"releaseBundleId"`
+	RequirePreflight         bool                               `json:"requirePreflight,omitempty"`
+	RequireSignedBundle      bool                               `json:"requireSignedBundle,omitempty"`
+	RequiredPlans            []DeliveryGovernanceTestPlanStatus `json:"requiredPlans"`
+	RequiresApproval         bool                               `json:"requiresApproval,omitempty"`
+	SignatureStatus          string                             `json:"signatureStatus,omitempty"`
+	SourceEnvironmentIDs     []string                           `json:"sourceEnvironmentIds,omitempty"`
+}
+
+// DeliveryTestGovernanceListEnvelope defines model for DeliveryTestGovernanceListEnvelope.
+type DeliveryTestGovernanceListEnvelope struct {
+	Data []DeliveryTestGovernanceEntry `json:"data"`
+}
+
+// DeliveryTestPassThreshold defines model for DeliveryTestPassThreshold.
+type DeliveryTestPassThreshold struct {
+	MaxFailedCases int     `json:"maxFailedCases,omitempty"`
+	MinPassRate    float32 `json:"minPassRate,omitempty"`
+}
+
+// DeliveryTestPlan defines model for DeliveryTestPlan.
+type DeliveryTestPlan struct {
+	ApplicationID    string                     `json:"applicationId"`
+	ChecklistSchema  []DeliveryChecklistItem    `json:"checklistSchema,omitempty"`
+	Commands         []string                   `json:"commands,omitempty"`
+	CreatedAt        time.Time                  `json:"createdAt"`
+	CreatedBy        string                     `json:"createdBy,omitempty"`
+	DefaultRefType   string                     `json:"defaultRefType,omitempty"`
+	DefaultRefValue  string                     `json:"defaultRefValue,omitempty"`
+	Description      string                     `json:"description,omitempty"`
+	Enabled          bool                       `json:"enabled"`
+	EndpointSelector string                     `json:"endpointSelector,omitempty"`
+	EnvVars          map[string]string          `json:"envVars,omitempty"`
+	ExecutionMode    string                     `json:"executionMode"`
+	ID               string                     `json:"id"`
+	Key              string                     `json:"key"`
+	Name             string                     `json:"name"`
+	PassThreshold    *DeliveryTestPassThreshold `json:"passThreshold,omitempty"`
+	ReportFormat     string                     `json:"reportFormat"`
+	ReportPaths      []string                   `json:"reportPaths,omitempty"`
+	RepositoryID     string                     `json:"repositoryId,omitempty"`
+	RunnerLabels     map[string]string          `json:"runnerLabels,omitempty"`
+	SecretRefs       []string                   `json:"secretRefs,omitempty"`
+	ServiceID        string                     `json:"serviceId,omitempty"`
+	TestKind         string                     `json:"testKind"`
+	TimeoutSeconds   int                        `json:"timeoutSeconds"`
+	UpdatedAt        time.Time                  `json:"updatedAt"`
+	UpdatedBy        string                     `json:"updatedBy,omitempty"`
+	Version          int                        `json:"version"`
+	WorkingDir       string                     `json:"workingDir,omitempty"`
+}
+
+// DeliveryTestPlanEnvelope defines model for DeliveryTestPlanEnvelope.
+type DeliveryTestPlanEnvelope struct {
+	Data DeliveryTestPlan `json:"data"`
+}
+
+// DeliveryTestPlanInput defines model for DeliveryTestPlanInput.
+type DeliveryTestPlanInput struct {
+	ApplicationID    string                     `json:"applicationId"`
+	ChecklistSchema  []DeliveryChecklistItem    `json:"checklistSchema,omitempty"`
+	Commands         []string                   `json:"commands,omitempty"`
+	DefaultRefType   string                     `json:"defaultRefType,omitempty"`
+	DefaultRefValue  string                     `json:"defaultRefValue,omitempty"`
+	Description      string                     `json:"description,omitempty"`
+	Enabled          bool                       `json:"enabled,omitempty"`
+	EndpointSelector string                     `json:"endpointSelector,omitempty"`
+	EnvVars          map[string]string          `json:"envVars,omitempty"`
+	ExecutionMode    string                     `json:"executionMode,omitempty"`
+	ExpectedVersion  int                        `json:"expectedVersion,omitempty"`
+	Key              string                     `json:"key"`
+	Name             string                     `json:"name"`
+	PassThreshold    *DeliveryTestPassThreshold `json:"passThreshold,omitempty"`
+	ReportFormat     string                     `json:"reportFormat,omitempty"`
+	ReportPaths      []string                   `json:"reportPaths,omitempty"`
+	RepositoryID     string                     `json:"repositoryId,omitempty"`
+	RunnerLabels     map[string]string          `json:"runnerLabels,omitempty"`
+	SecretRefs       []string                   `json:"secretRefs,omitempty"`
+	ServiceID        string                     `json:"serviceId,omitempty"`
+	TestKind         string                     `json:"testKind"`
+	TimeoutSeconds   int                        `json:"timeoutSeconds,omitempty"`
+	WorkingDir       string                     `json:"workingDir,omitempty"`
+}
+
+// DeliveryTestPlanListEnvelope defines model for DeliveryTestPlanListEnvelope.
+type DeliveryTestPlanListEnvelope struct {
+	Data []DeliveryTestPlan `json:"data"`
+}
+
+// DeliveryTestReportIngestionInput defines model for DeliveryTestReportIngestionInput.
+type DeliveryTestReportIngestionInput struct {
+	ArtifactID      string   `json:"artifactId,omitempty"`
+	Content         string   `json:"content,omitempty"`
+	Format          string   `json:"format"`
+	ObservedDigests []string `json:"observedDigests,omitempty"`
+	UploadTicketID  string   `json:"uploadTicketId,omitempty"`
+}
+
+// DeliveryTestRun defines model for DeliveryTestRun.
+type DeliveryTestRun struct {
+	ApplicationEnvironmentID string                       `json:"applicationEnvironmentId"`
+	ApplicationID            string                       `json:"applicationId"`
+	BundleArtifactDigest     string                       `json:"bundleArtifactDigest,omitempty"`
+	ChecklistResults         []DeliveryChecklistResult    `json:"checklistResults,omitempty"`
+	CreatedAt                time.Time                    `json:"createdAt"`
+	CreatedBy                string                       `json:"createdBy,omitempty"`
+	DurationMs               int64                        `json:"durationMs"`
+	ExecutionAttempt         int                          `json:"executionAttempt,omitempty"`
+	ExecutionTaskID          string                       `json:"executionTaskId,omitempty"`
+	FailedCases              int                          `json:"failedCases"`
+	FailureSamples           []DeliveryTestFailureSample  `json:"failureSamples,omitempty"`
+	FinishedAt               *time.Time                   `json:"finishedAt,omitempty"`
+	ID                       string                       `json:"id"`
+	InjectedEndpointsSummary map[string]string            `json:"injectedEndpointsSummary,omitempty"`
+	InvalidationReason       string                       `json:"invalidationReason,omitempty"`
+	ObservedTargetProof      *DeliveryObservedTargetProof `json:"observedTargetProof,omitempty"`
+	PassedCases              int                          `json:"passedCases"`
+	ReleaseBundleID          string                       `json:"releaseBundleId,omitempty"`
+	ReportArtifactID         string                       `json:"reportArtifactId,omitempty"`
+	ReportFormat             string                       `json:"reportFormat,omitempty"`
+	ServiceID                string                       `json:"serviceId,omitempty"`
+	SkippedCases             int                          `json:"skippedCases"`
+	StartedAt                *time.Time                   `json:"startedAt,omitempty"`
+	Status                   string                       `json:"status"`
+	SubmittedBy              string                       `json:"submittedBy,omitempty"`
+	TestPlanID               string                       `json:"testPlanId"`
+	TestPlanVersion          int                          `json:"testPlanVersion"`
+	TotalCases               int                          `json:"totalCases"`
+	TriggerSource            string                       `json:"triggerSource"`
+	UpdatedAt                time.Time                    `json:"updatedAt"`
+	VerdictScope             string                       `json:"verdictScope"`
+	WorkflowNodeID           string                       `json:"workflowNodeId,omitempty"`
+	WorkflowRunID            string                       `json:"workflowRunId,omitempty"`
+}
+
+// DeliveryTestRunEnvelope defines model for DeliveryTestRunEnvelope.
+type DeliveryTestRunEnvelope struct {
+	Data DeliveryTestRun `json:"data"`
+}
+
+// DeliveryTestRunListEnvelope defines model for DeliveryTestRunListEnvelope.
+type DeliveryTestRunListEnvelope struct {
+	Data []DeliveryTestRun `json:"data"`
+}
+
+// DeliveryTestRunTriggerInput defines model for DeliveryTestRunTriggerInput.
+type DeliveryTestRunTriggerInput struct {
+	ApplicationEnvironmentID string `json:"applicationEnvironmentId"`
+	EndpointSelector         string `json:"endpointSelector,omitempty"`
+	ReleaseBundleID          string `json:"releaseBundleId,omitempty"`
+	TriggerSource            string `json:"triggerSource,omitempty"`
+}
+
 // DeliveryTrigger defines model for DeliveryTrigger.
 type DeliveryTrigger struct {
 	CreatedAt time.Time `json:"createdAt"`
@@ -25368,6 +27042,217 @@ type DeliveryTriggerWebhookProvider string
 // DeliveryTriggerWebhookRefType defines model for DeliveryTriggerWebhook.RefType.
 type DeliveryTriggerWebhookRefType string
 
+// DeliveryVMCancelRequest defines model for DeliveryVMCancelRequest.
+type DeliveryVMCancelRequest struct {
+	Reason string   `json:"reason,omitempty"`
+	VMIDs  []string `json:"vmIds,omitempty"`
+}
+
+// DeliveryVMCommandDiffItem defines model for DeliveryVMCommandDiffItem.
+type DeliveryVMCommandDiffItem struct {
+	CurrentHash      string `json:"currentHash,omitempty"`
+	Field            string `json:"field"`
+	PreviousHash     string `json:"previousHash,omitempty"`
+	SanitizedPreview string `json:"sanitizedPreview"`
+}
+
+// DeliveryVMDeployRequest defines model for DeliveryVMDeployRequest.
+type DeliveryVMDeployRequest struct {
+	ApplicationEnvironmentID string   `json:"applicationEnvironmentId"`
+	ApplicationID            string   `json:"applicationId"`
+	ArtifactFilePath         string   `json:"artifactFilePath,omitempty"`
+	ExpectedCommandRevision  int      `json:"expectedCommandRevision,omitempty"`
+	ReleaseBundleID          string   `json:"releaseBundleId"`
+	ServiceID                string   `json:"serviceId,omitempty"`
+	StopOnWaveFailure        bool     `json:"stopOnWaveFailure,omitempty"`
+	TargetID                 string   `json:"targetId,omitempty"`
+	VMIDs                    []string `json:"vmIds,omitempty"`
+	WaveSize                 int      `json:"waveSize,omitempty"`
+}
+
+// DeliveryVMDeployment defines model for DeliveryVMDeployment.
+type DeliveryVMDeployment struct {
+	Action                   DeliveryVMDeploymentAction                   `json:"action"`
+	AllowedRecoveryActions   []DeliveryVMDeploymentAllowedRecoveryActions `json:"allowedRecoveryActions,omitempty"`
+	ApplicationEnvironmentID string                                       `json:"applicationEnvironmentId"`
+	ApplicationID            string                                       `json:"applicationId"`
+	ArtifactPath             string                                       `json:"artifactPath,omitempty"`
+	ArtifactSha256           string                                       `json:"artifactSha256,omitempty"`
+	CommandRevision          int                                          `json:"commandRevision"`
+	CommandRevisionDigest    string                                       `json:"commandRevisionDigest,omitempty"`
+	CreatedAt                time.Time                                    `json:"createdAt"`
+	CreatedBy                string                                       `json:"createdBy,omitempty"`
+	DeliveryPlanID           string                                       `json:"deliveryPlanId,omitempty"`
+	DeployDir                string                                       `json:"deployDir,omitempty"`
+	ErrorMessage             string                                       `json:"errorMessage,omitempty"`
+	FinishedAt               *time.Time                                   `json:"finishedAt,omitempty"`
+	Hosts                    []DeliveryVMHostExecution                    `json:"hosts"`
+	ID                       string                                       `json:"id"`
+	ManifestDigest           string                                       `json:"manifestDigest,omitempty"`
+	ReleaseBundleID          string                                       `json:"releaseBundleId"`
+	SanitizedCommandDiff     []DeliveryVMCommandDiffItem                  `json:"sanitizedCommandDiff,omitempty"`
+	ServiceID                string                                       `json:"serviceId,omitempty"`
+	SourceDeploymentID       string                                       `json:"sourceDeploymentId,omitempty"`
+	Status                   DeliveryVMDeploymentStatus                   `json:"status"`
+	StopOnWaveFailure        bool                                         `json:"stopOnWaveFailure,omitempty"`
+	Summary                  DeliveryVMDeploymentSummary                  `json:"summary"`
+	TargetID                 string                                       `json:"targetId,omitempty"`
+	UpdatedAt                time.Time                                    `json:"updatedAt"`
+	WaveSize                 int                                          `json:"waveSize,omitempty"`
+}
+
+// DeliveryVMDeploymentAction defines model for DeliveryVMDeployment.Action.
+type DeliveryVMDeploymentAction string
+
+// DeliveryVMDeploymentAllowedRecoveryActions defines model for DeliveryVMDeployment.AllowedRecoveryActions.
+type DeliveryVMDeploymentAllowedRecoveryActions string
+
+// DeliveryVMDeploymentStatus defines model for DeliveryVMDeployment.Status.
+type DeliveryVMDeploymentStatus string
+
+// DeliveryVMDeploymentEnvelope defines model for DeliveryVMDeploymentEnvelope.
+type DeliveryVMDeploymentEnvelope struct {
+	Data DeliveryVMDeployment `json:"data"`
+}
+
+// DeliveryVMDeploymentListEnvelope defines model for DeliveryVMDeploymentListEnvelope.
+type DeliveryVMDeploymentListEnvelope struct {
+	Data []DeliveryVMDeployment `json:"data"`
+}
+
+// DeliveryVMDeploymentSummary defines model for DeliveryVMDeploymentSummary.
+type DeliveryVMDeploymentSummary struct {
+	FailedCount    int `json:"failedCount"`
+	SwitchedCount  int `json:"switchedCount"`
+	TotalHosts     int `json:"totalHosts"`
+	UnchangedCount int `json:"unchangedCount"`
+	UnknownCount   int `json:"unknownCount"`
+	VerifiedCount  int `json:"verifiedCount"`
+}
+
+// DeliveryVMHostExecution defines model for DeliveryVMHostExecution.
+type DeliveryVMHostExecution struct {
+	AgentID                  string                                       `json:"agentId,omitempty"`
+	AllowedActions           []DeliveryVMHostExecutionAllowedActions      `json:"allowedActions,omitempty"`
+	ApplicationEnvironmentID string                                       `json:"applicationEnvironmentId,omitempty"`
+	ApplicationID            string                                       `json:"applicationId,omitempty"`
+	CreatedAt                time.Time                                    `json:"createdAt"`
+	DeploymentID             string                                       `json:"deploymentId"`
+	ErrorMessage             string                                       `json:"errorMessage,omitempty"`
+	ExecutionStatus          DeliveryVMHostExecutionExecutionStatus       `json:"executionStatus"`
+	ExecutionTaskID          string                                       `json:"executionTaskId,omitempty"`
+	FinishedAt               *time.Time                                   `json:"finishedAt,omitempty"`
+	FrozenTransportMode      DeliveryVMHostExecutionFrozenTransportMode   `json:"frozenTransportMode"`
+	GroupKey                 string                                       `json:"groupKey,omitempty"`
+	HostAddress              string                                       `json:"hostAddress,omitempty"`
+	ID                       string                                       `json:"id"`
+	LastProbeAt              *time.Time                                   `json:"lastProbeAt,omitempty"`
+	LockKey                  string                                       `json:"lockKey,omitempty"`
+	LogsSummary              string                                       `json:"logsSummary,omitempty"`
+	ObservedReleaseDigest    string                                       `json:"observedReleaseDigest,omitempty"`
+	PreviousReleaseDigest    string                                       `json:"previousReleaseDigest,omitempty"`
+	ReleaseDir               string                                       `json:"releaseDir,omitempty"`
+	ServiceID                string                                       `json:"serviceId,omitempty"`
+	SSHBindingRevision       int                                          `json:"sshBindingRevision,omitempty"`
+	SSHCommandID             string                                       `json:"sshCommandId,omitempty"`
+	StartedAt                *time.Time                                   `json:"startedAt,omitempty"`
+	TargetEffectiveStatus    DeliveryVMHostExecutionTargetEffectiveStatus `json:"targetEffectiveStatus"`
+	TargetID                 string                                       `json:"targetId,omitempty"`
+	TargetReleaseDigest      string                                       `json:"targetReleaseDigest,omitempty"`
+	UpdatedAt                time.Time                                    `json:"updatedAt"`
+	VerificationStatus       DeliveryVMHostExecutionVerificationStatus    `json:"verificationStatus"`
+	VMID                     string                                       `json:"vmId"`
+	VMName                   string                                       `json:"vmName,omitempty"`
+	WaveIndex                int                                          `json:"waveIndex"`
+}
+
+// DeliveryVMHostExecutionAllowedActions defines model for DeliveryVMHostExecution.AllowedActions.
+type DeliveryVMHostExecutionAllowedActions string
+
+// DeliveryVMHostExecutionExecutionStatus defines model for DeliveryVMHostExecution.ExecutionStatus.
+type DeliveryVMHostExecutionExecutionStatus string
+
+// DeliveryVMHostExecutionFrozenTransportMode defines model for DeliveryVMHostExecution.FrozenTransportMode.
+type DeliveryVMHostExecutionFrozenTransportMode string
+
+// DeliveryVMHostExecutionTargetEffectiveStatus defines model for DeliveryVMHostExecution.TargetEffectiveStatus.
+type DeliveryVMHostExecutionTargetEffectiveStatus string
+
+// DeliveryVMHostExecutionVerificationStatus defines model for DeliveryVMHostExecution.VerificationStatus.
+type DeliveryVMHostExecutionVerificationStatus string
+
+// DeliveryVMReprobeRequest defines model for DeliveryVMReprobeRequest.
+type DeliveryVMReprobeRequest struct {
+	VMIDs []string `json:"vmIds,omitempty"`
+}
+
+// DeliveryVMRetryFailedRequest defines model for DeliveryVMRetryFailedRequest.
+type DeliveryVMRetryFailedRequest struct {
+	ExpectedCommandRevision int      `json:"expectedCommandRevision,omitempty"`
+	VMIDs                   []string `json:"vmIds,omitempty"`
+}
+
+// DeliveryVMRollbackRequest defines model for DeliveryVMRollbackRequest.
+type DeliveryVMRollbackRequest struct {
+	Reason          string   `json:"reason,omitempty"`
+	ReleaseBundleID string   `json:"releaseBundleId,omitempty"`
+	VMIDs           []string `json:"vmIds,omitempty"`
+}
+
+// DeliveryVMRuntime defines model for DeliveryVMRuntime.
+type DeliveryVMRuntime struct {
+	ApplicationEnvironmentID string                         `json:"applicationEnvironmentId"`
+	ApplicationID            string                         `json:"applicationId"`
+	CanDeploy                bool                           `json:"canDeploy,omitempty"`
+	CanEditCommands          bool                           `json:"canEditCommands,omitempty"`
+	CommandRevision          int                            `json:"commandRevision"`
+	CommandRevisionDigest    string                         `json:"commandRevisionDigest,omitempty"`
+	DeployDir                string                         `json:"deployDir"`
+	Hosts                    []DeliveryVMRuntimeHost        `json:"hosts"`
+	LatestDeployment         *DeliveryVMDeployment          `json:"latestDeployment,omitempty"`
+	RecentDeployments        []DeliveryVMDeployment         `json:"recentDeployments,omitempty"`
+	SanitizedCommandPreview  []DeliveryVMCommandDiffItem    `json:"sanitizedCommandPreview,omitempty"`
+	ServiceID                string                         `json:"serviceId"`
+	TargetID                 string                         `json:"targetId"`
+	TransportMode            DeliveryVMRuntimeTransportMode `json:"transportMode"`
+}
+
+// DeliveryVMRuntimeTransportMode defines model for DeliveryVMRuntime.TransportMode.
+type DeliveryVMRuntimeTransportMode string
+
+// DeliveryVMRuntimeEnvelope defines model for DeliveryVMRuntimeEnvelope.
+type DeliveryVMRuntimeEnvelope struct {
+	Data DeliveryVMRuntime `json:"data"`
+}
+
+// DeliveryVMRuntimeHost defines model for DeliveryVMRuntimeHost.
+type DeliveryVMRuntimeHost struct {
+	ActiveLockKey         string                                     `json:"activeLockKey,omitempty"`
+	AgentID               string                                     `json:"agentId,omitempty"`
+	GroupKey              string                                     `json:"groupKey,omitempty"`
+	HostAddress           string                                     `json:"hostAddress,omitempty"`
+	LastDeployedAt        *time.Time                                 `json:"lastDeployedAt,omitempty"`
+	LastProbeAt           *time.Time                                 `json:"lastProbeAt,omitempty"`
+	ObservedReleaseDigest string                                     `json:"observedReleaseDigest,omitempty"`
+	ResolvedTransportMode DeliveryVMRuntimeHostResolvedTransportMode `json:"resolvedTransportMode"`
+	SSHBindingRevision    int                                        `json:"sshBindingRevision,omitempty"`
+	Status                string                                     `json:"status"`
+	TargetEffectiveStatus DeliveryVMRuntimeHostTargetEffectiveStatus `json:"targetEffectiveStatus,omitempty"`
+	VerificationStatus    DeliveryVMRuntimeHostVerificationStatus    `json:"verificationStatus,omitempty"`
+	VMID                  string                                     `json:"vmId"`
+	VMName                string                                     `json:"vmName"`
+	WaveIndex             int                                        `json:"waveIndex,omitempty"`
+}
+
+// DeliveryVMRuntimeHostResolvedTransportMode defines model for DeliveryVMRuntimeHost.ResolvedTransportMode.
+type DeliveryVMRuntimeHostResolvedTransportMode string
+
+// DeliveryVMRuntimeHostTargetEffectiveStatus defines model for DeliveryVMRuntimeHost.TargetEffectiveStatus.
+type DeliveryVMRuntimeHostTargetEffectiveStatus string
+
+// DeliveryVMRuntimeHostVerificationStatus defines model for DeliveryVMRuntimeHost.VerificationStatus.
+type DeliveryVMRuntimeHostVerificationStatus string
+
 // DeliveryWorkflow defines model for DeliveryWorkflow.
 type DeliveryWorkflow struct {
 	CreatedAt  time.Time                  `json:"createdAt"`
@@ -25380,17 +27265,23 @@ type DeliveryWorkflow struct {
 
 // DeliveryWorkflowDefinition defines model for DeliveryWorkflowDefinition.
 type DeliveryWorkflowDefinition struct {
-	MaxConcurrency          int                            `json:"maxConcurrency,omitempty"`
-	Mode                    DeliveryWorkflowDefinitionMode `json:"mode,omitempty"`
-	Name                    string                         `json:"name"`
-	StopOnFailure           *bool                          `json:"stopOnFailure,omitempty"`
-	Targets                 []DeliveryTargetInput          `json:"targets"`
-	WorkflowTemplateID      string                         `json:"workflowTemplateId,omitempty"`
-	WorkflowTemplateVersion int                            `json:"workflowTemplateVersion,omitempty"`
+	MaxConcurrency int                            `json:"maxConcurrency,omitempty"`
+	Mode           DeliveryWorkflowDefinitionMode `json:"mode,omitempty"`
+	Name           string                         `json:"name"`
+
+	// Stages Optional dynamic delivery stages resolved from a v2 workflow template or explicit workflow definition. Defaults to standard build, plan, deploy, health when omitted; environment floor policies cannot be bypassed.
+	Stages                  []DeliveryWorkflowDefinitionStages `json:"stages,omitempty"`
+	StopOnFailure           *bool                              `json:"stopOnFailure,omitempty"`
+	Targets                 []DeliveryTargetInput              `json:"targets"`
+	WorkflowTemplateID      string                             `json:"workflowTemplateId,omitempty"`
+	WorkflowTemplateVersion int                                `json:"workflowTemplateVersion,omitempty"`
 }
 
 // DeliveryWorkflowDefinitionMode defines model for DeliveryWorkflowDefinition.Mode.
 type DeliveryWorkflowDefinitionMode string
+
+// DeliveryWorkflowDefinitionStages defines model for DeliveryWorkflowDefinition.Stages.
+type DeliveryWorkflowDefinitionStages string
 
 // DeliveryWorkflowDocument defines model for DeliveryWorkflowDocument.
 type DeliveryWorkflowDocument struct {
@@ -25826,6 +27717,13 @@ type DirectorySyncRunSummary struct {
 	Trigger      string                 `json:"trigger"`
 }
 
+// DockerConfigFileMount Controlled config file artifact synced from a verified file_artifact release bundle into a bounded Compose config path.
+type DockerConfigFileMount struct {
+	Mode                  string `json:"mode,omitempty"`
+	ReleaseBundleFilePath string `json:"releaseBundleFilePath"`
+	TargetRelativePath    string `json:"targetRelativePath"`
+}
+
 // DockerConfigurationChange Replace one explicit top-level configuration field using exactly one typed value. Unsupported target fields, duplicate fields, nulls and runtime/identity fields are rejected. Empty strings/objects clear supported fields; TTL zero clears expiry and zero host ports restore the documented defaults 20000/39999.
 type DockerConfigurationChange struct {
 	Field        DockerConfigurationChangeField          `json:"field"`
@@ -25986,7 +27884,8 @@ type DockerContainerVolumeInputType string
 
 // DockerDeliveryConfiguration A host_service target with executorKind docker_compose. Uses an existing Docker project for both single-container and Compose deployments. clusterId and namespace must be empty. Images are supplied by a verified release bundle; unmapped services must already use immutable image digests.
 type DockerDeliveryConfiguration struct {
-	HostID string `json:"hostId"`
+	ConfigFileMounts []DockerConfigFileMount `json:"configFileMounts,omitempty"`
+	HostID           string                  `json:"hostId"`
 
 	// ImageMappings Compose service name to application container name in the release bundle.
 	ImageMappings map[string]string `json:"imageMappings"`
@@ -25997,6 +27896,7 @@ type DockerDeliveryConfiguration struct {
 type DockerDeliverySnapshot struct {
 	ApplicationEnvironmentID string            `json:"applicationEnvironmentId"`
 	ApplicationID            string            `json:"applicationId"`
+	ConfigFileDigests        map[string]string `json:"configFileDigests,omitempty"`
 	DeliveryPlanID           string            `json:"deliveryPlanId"`
 	DeployOperationID        string            `json:"deployOperationId"`
 	ExpectedServices         []string          `json:"expectedServices"`
@@ -27927,9 +29827,12 @@ type ExecutionTask struct {
 
 // ExecutionTaskClaimRequest defines model for ExecutionTaskClaimRequest.
 type ExecutionTaskClaimRequest struct {
-	AgentID         string   `json:"agentId"`
-	ProviderKinds   []string `json:"providerKinds,omitempty"`
-	RuntimeEndpoint string   `json:"runtimeEndpoint,omitempty"`
+	AgentID       string   `json:"agentId"`
+	ProviderKinds []string `json:"providerKinds,omitempty"`
+
+	// RunnerLabels Optional capability labels reported by the runner for subset matching against task requiredRunnerLabels.
+	RunnerLabels    map[string]string `json:"runnerLabels,omitempty"`
+	RuntimeEndpoint string            `json:"runtimeEndpoint,omitempty"`
 }
 
 // ExecutionTaskControlInput defines model for ExecutionTaskControlInput.
@@ -30744,6 +32647,12 @@ type KubernetesCronJobSuspendInput struct {
 	Suspend bool `json:"suspend"`
 }
 
+// KubernetesCronJobTriggerInput Optional preconditions and name override for triggering a one-off Job from a CronJob.
+type KubernetesCronJobTriggerInput struct {
+	ExpectedUID string `json:"expectedUid,omitempty"`
+	JobName     string `json:"jobName,omitempty"`
+}
+
 // KubernetesCustomResource defines model for KubernetesCustomResource.
 type KubernetesCustomResource struct {
 	AgeSeconds     int64                `json:"ageSeconds"`
@@ -31764,6 +33673,12 @@ type KubernetesJobListEnvelope struct {
 	Items []KubernetesJob `json:"items"`
 }
 
+// KubernetesJobRerunInput Optional preconditions and name override for rerunning a Job as a new Job instance.
+type KubernetesJobRerunInput struct {
+	ExpectedUID string `json:"expectedUid,omitempty"`
+	JobName     string `json:"jobName,omitempty"`
+}
+
 // KubernetesLease defines model for KubernetesLease.
 type KubernetesLease struct {
 	AcquireTime          string   `json:"acquireTime,omitempty"`
@@ -32224,8 +34139,14 @@ type KubernetesPodArgvInput struct {
 // KubernetesPodContainerStatus defines model for KubernetesPodContainerStatus.
 type KubernetesPodContainerStatus struct {
 	// ExitCode Present only when the current container state is terminated, including a successful zero exit code.
-	ExitCode *int32                           `json:"exitCode,omitempty"`
-	Kind     KubernetesPodContainerStatusKind `json:"kind"`
+	ExitCode *int32 `json:"exitCode,omitempty"`
+
+	// Image Container image reported in kubelet ContainerStatus.
+	Image string `json:"image,omitempty"`
+
+	// ImageID Runtime imageID (including resolved sha256 digest when available) reported in kubelet ContainerStatus.
+	ImageID string                           `json:"imageId,omitempty"`
+	Kind    KubernetesPodContainerStatusKind `json:"kind"`
 
 	// LastTerminationExitCode Exit code of the previous terminated container instance, including zero.
 	LastTerminationExitCode *int32 `json:"lastTerminationExitCode,omitempty"`
@@ -41796,16 +43717,28 @@ type ReleaseBundle struct {
 	ApplicationEnvironmentID string                         `json:"applicationEnvironmentId,omitempty"`
 	ApplicationID            string                         `json:"applicationId"`
 	ArtifactDigest           string                         `json:"artifactDigest,omitempty"`
+	ArtifactKind             ReleaseBundleArtifactKind      `json:"artifactKind,omitempty"`
 	ArtifactRef              string                         `json:"artifactRef,omitempty"`
 	Artifacts                []ExecutionArtifact            `json:"artifacts,omitempty"`
 	CreatedAt                time.Time                      `json:"createdAt"`
 	ID                       string                         `json:"id"`
+	ManifestDigest           string                         `json:"manifestDigest,omitempty"`
 	Metadata                 map[string]StructuredJSONValue `json:"metadata,omitempty"`
+	PackageFiles             []DeliveryBundlePackageFile    `json:"packageFiles,omitempty"`
+	SignatureKeyID           string                         `json:"signatureKeyId,omitempty"`
+	SignaturePayload         string                         `json:"signaturePayload,omitempty"`
+	SignatureStatus          ReleaseBundleSignatureStatus   `json:"signatureStatus,omitempty"`
 	SourceType               string                         `json:"sourceType"`
 	Status                   string                         `json:"status"`
 	UpdatedAt                time.Time                      `json:"updatedAt"`
 	Version                  string                         `json:"version"`
 }
+
+// ReleaseBundleArtifactKind defines model for ReleaseBundle.ArtifactKind.
+type ReleaseBundleArtifactKind string
+
+// ReleaseBundleSignatureStatus defines model for ReleaseBundle.SignatureStatus.
+type ReleaseBundleSignatureStatus string
 
 // ReleaseBundleEnvelope defines model for ReleaseBundleEnvelope.
 type ReleaseBundleEnvelope struct {
@@ -41819,12 +43752,15 @@ type ReleaseBundleListEnvelope struct {
 
 // ReleasePolicy defines model for ReleasePolicy.
 type ReleasePolicy struct {
-	ActionKind            string   `json:"actionKind,omitempty"`
-	ApproverRoles         []string `json:"approverRoles,omitempty"`
-	AutoRollback          bool     `json:"autoRollback,omitempty"`
-	RequiresApproval      bool     `json:"requiresApproval,omitempty"`
-	RolloutTimeoutSeconds int      `json:"rolloutTimeoutSeconds,omitempty"`
-	VerificationMode      string   `json:"verificationMode,omitempty"`
+	ActionKind    string   `json:"actionKind,omitempty"`
+	ApproverRoles []string `json:"approverRoles,omitempty"`
+	AutoRollback  bool     `json:"autoRollback,omitempty"`
+
+	// FloorPolicy Non-weakening minimum governance floor applied to an environment or distribution channel. Workflow templates may add stricter stages, never bypass required floor gates.
+	FloorPolicy           *DeliveryFloorPolicy `json:"floorPolicy,omitempty"`
+	RequiresApproval      bool                 `json:"requiresApproval,omitempty"`
+	RolloutTimeoutSeconds int                  `json:"rolloutTimeoutSeconds,omitempty"`
+	VerificationMode      string               `json:"verificationMode,omitempty"`
 }
 
 // ReleaseRecord defines model for ReleaseRecord.
@@ -41855,7 +43791,10 @@ type ReleaseRecordListEnvelope struct {
 // ReleaseTarget defines model for ReleaseTarget.
 type ReleaseTarget struct {
 	ApplicationEnvironmentID string `json:"applicationEnvironmentId"`
-	ClusterID                string `json:"clusterId"`
+
+	// ArtifactPublish Controlled distribution channel target for executorKind artifact_publish.
+	ArtifactPublish *ArtifactPublishConfiguration `json:"artifactPublish,omitempty"`
+	ClusterID       string                        `json:"clusterId"`
 
 	// ConfigRef For executorKind manifest_ssa, the ID of the Manifest environment binding owned by this application environment.
 	ConfigRef     string     `json:"configRef,omitempty"`
@@ -41874,17 +43813,22 @@ type ReleaseTarget struct {
 	RegionKey    string                         `json:"regionKey,omitempty"`
 
 	// ServiceID Logical application service identity. Must belong to this application; retained in the canonical serviceId metadata projection for older clients. Empty or omitted preserves legacy mapping.
-	ServiceID    string     `json:"serviceId,omitempty"`
-	TargetKind   string     `json:"targetKind,omitempty"`
-	UpdatedAt    *time.Time `json:"updatedAt,omitempty"`
-	WaveKey      string     `json:"waveKey,omitempty"`
-	WorkloadKind string     `json:"workloadKind"`
-	WorkloadName string     `json:"workloadName"`
+	ServiceID  string     `json:"serviceId,omitempty"`
+	TargetKind string     `json:"targetKind,omitempty"`
+	UpdatedAt  *time.Time `json:"updatedAt,omitempty"`
+
+	// VM Controlled Virtual Machine deployment specification for executorKind vm_package supporting ssh_relay and vm_agent dual transports.
+	VM           *VMDeliveryConfiguration `json:"vm,omitempty"`
+	WaveKey      string                   `json:"waveKey,omitempty"`
+	WorkloadKind string                   `json:"workloadKind"`
+	WorkloadName string                   `json:"workloadName"`
 }
 
 // ReleaseTargetInput defines model for ReleaseTargetInput.
 type ReleaseTargetInput struct {
-	ClusterID string `json:"clusterId"`
+	// ArtifactPublish Controlled distribution channel target for executorKind artifact_publish.
+	ArtifactPublish *ArtifactPublishConfiguration `json:"artifactPublish,omitempty"`
+	ClusterID       string                        `json:"clusterId"`
 
 	// ConfigRef For executorKind manifest_ssa, the ID of the Manifest environment binding owned by this application environment.
 	ConfigRef     string `json:"configRef,omitempty"`
@@ -41902,11 +43846,14 @@ type ReleaseTargetInput struct {
 	RegionKey    string                         `json:"regionKey,omitempty"`
 
 	// ServiceID Logical application service identity. Must belong to this application; retained in the canonical serviceId metadata projection for older clients. Empty or omitted preserves legacy mapping.
-	ServiceID    string `json:"serviceId,omitempty"`
-	TargetKind   string `json:"targetKind,omitempty"`
-	WaveKey      string `json:"waveKey,omitempty"`
-	WorkloadKind string `json:"workloadKind"`
-	WorkloadName string `json:"workloadName"`
+	ServiceID  string `json:"serviceId,omitempty"`
+	TargetKind string `json:"targetKind,omitempty"`
+
+	// VM Controlled Virtual Machine deployment specification for executorKind vm_package supporting ssh_relay and vm_agent dual transports.
+	VM           *VMDeliveryConfiguration `json:"vm,omitempty"`
+	WaveKey      string                   `json:"waveKey,omitempty"`
+	WorkloadKind string                   `json:"workloadKind"`
+	WorkloadName string                   `json:"workloadName"`
 }
 
 // ReleaseTriggerRequest defines model for ReleaseTriggerRequest.
@@ -44340,6 +46287,56 @@ type UserSessionRecord struct {
 	UserID         string                  `json:"userId"`
 	UserName       string                  `json:"userName"`
 }
+
+// VMDeliveryConfiguration Controlled Virtual Machine deployment specification for executorKind vm_package supporting ssh_relay and vm_agent dual transports.
+type VMDeliveryConfiguration struct {
+	ArtifactFilePath string `json:"artifactFilePath,omitempty"`
+	CommandRevision  int    `json:"commandRevision,omitempty"`
+	DeployDir        string `json:"deployDir"`
+
+	// HealthCheck Bounded post-switch verification probe for a Virtual Machine deployment.
+	HealthCheck       *VMHealthCheckSpec                   `json:"healthCheck,omitempty"`
+	HostOverrides     []VMHostTransportOverride            `json:"hostOverrides,omitempty"`
+	KeepReleases      int                                  `json:"keepReleases,omitempty"`
+	PreSwitchCommands []string                             `json:"preSwitchCommands,omitempty"`
+	ReloadCommand     string                               `json:"reloadCommand,omitempty"`
+	StopOnWaveFailure bool                                 `json:"stopOnWaveFailure,omitempty"`
+	TransportMode     VMDeliveryConfigurationTransportMode `json:"transportMode"`
+	UnpackCommand     string                               `json:"unpackCommand,omitempty"`
+	VMIDs             []string                             `json:"vmIds"`
+	WaveSize          int                                  `json:"waveSize,omitempty"`
+}
+
+// VMDeliveryConfigurationTransportMode defines model for VMDeliveryConfiguration.TransportMode.
+type VMDeliveryConfigurationTransportMode string
+
+// VMHealthCheckSpec Bounded post-switch verification probe for a Virtual Machine deployment.
+type VMHealthCheckSpec struct {
+	Command         string                `json:"command,omitempty"`
+	ExpectedStatus  int                   `json:"expectedStatus,omitempty"`
+	IntervalSeconds int                   `json:"intervalSeconds,omitempty"`
+	Kind            VMHealthCheckSpecKind `json:"kind"`
+	Port            int                   `json:"port,omitempty"`
+	Retries         int                   `json:"retries,omitempty"`
+	TimeoutSeconds  int                   `json:"timeoutSeconds,omitempty"`
+	URL             string                `json:"url,omitempty"`
+}
+
+// VMHealthCheckSpecKind defines model for VMHealthCheckSpec.Kind.
+type VMHealthCheckSpecKind string
+
+// VMHostTransportOverride Optional per-VM transport, agent, SSH binding revision, and wave/group assignment.
+type VMHostTransportOverride struct {
+	AgentID            string                               `json:"agentId,omitempty"`
+	GroupKey           string                               `json:"groupKey,omitempty"`
+	SSHBindingRevision int                                  `json:"sshBindingRevision,omitempty"`
+	TransportMode      VMHostTransportOverrideTransportMode `json:"transportMode,omitempty"`
+	VMID               string                               `json:"vmId"`
+	WaveIndex          int                                  `json:"waveIndex,omitempty"`
+}
+
+// VMHostTransportOverrideTransportMode defines model for VMHostTransportOverride.TransportMode.
+type VMHostTransportOverrideTransportMode string
 
 // VMSSHCredentialRedemptionInput defines model for VMSSHCredentialRedemptionInput.
 type VMSSHCredentialRedemptionInput struct {
@@ -48909,6 +50906,12 @@ type SetKubernetesCronJobSuspendParams struct {
 	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
 }
 
+// TriggerKubernetesCronJobParams defines parameters for TriggerKubernetesCronJob.
+type TriggerKubernetesCronJobParams struct {
+	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
+	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+}
+
 // GetKubernetesCronJobYamlParams defines parameters for GetKubernetesCronJobYaml.
 type GetKubernetesCronJobYamlParams struct {
 	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
@@ -49015,6 +51018,12 @@ type GetKubernetesJobMetricsParams struct {
 
 	// StepSeconds Requested step. The server may increase it to keep the response below 1440 points per series.
 	StepSeconds KubernetesMetricsStepSecondsQuery `form:"stepSeconds,omitempty" json:"stepSeconds,omitempty"`
+}
+
+// RerunKubernetesJobParams defines parameters for RerunKubernetesJob.
+type RerunKubernetesJobParams struct {
+	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
+	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
 }
 
 // GetKubernetesJobYamlParams defines parameters for GetKubernetesJobYaml.
@@ -49455,6 +51464,30 @@ type ListDeliveryBatchesParams struct {
 	WorkflowID string `form:"workflowId,omitempty" json:"workflowId,omitempty"`
 }
 
+// TraceDeliveryArtifactByDigestParams defines parameters for TraceDeliveryArtifactByDigest.
+type TraceDeliveryArtifactByDigestParams struct {
+	Sha256        string `form:"sha256" json:"sha256"`
+	ApplicationID string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
+}
+
+// UploadExecutionArtifactByTicketParams defines parameters for UploadExecutionArtifactByTicket.
+type UploadExecutionArtifactByTicketParams struct {
+	// XSohaUploadToken Short-lived upload ticket token (alternatively provided via Authorization Bearer token).
+	XSohaUploadToken string `json:"X-Soha-Upload-Token,omitempty"`
+}
+
+// CompleteChunkedExecutionArtifactUploadParams defines parameters for CompleteChunkedExecutionArtifactUpload.
+type CompleteChunkedExecutionArtifactUploadParams struct {
+	// XSohaUploadToken Short-lived upload ticket token (alternatively provided via Authorization Bearer token).
+	XSohaUploadToken string `json:"X-Soha-Upload-Token,omitempty"`
+}
+
+// UploadExecutionArtifactPartParams defines parameters for UploadExecutionArtifactPart.
+type UploadExecutionArtifactPartParams struct {
+	// XSohaUploadToken Short-lived upload ticket token (alternatively provided via Authorization Bearer token).
+	XSohaUploadToken string `json:"X-Soha-Upload-Token,omitempty"`
+}
+
 // ListDeliveryArtifactsParams defines parameters for ListDeliveryArtifacts.
 type ListDeliveryArtifactsParams struct {
 	ApplicationID            string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
@@ -49466,6 +51499,37 @@ type ListDeliveryArtifactsParams struct {
 	Kind                     string `form:"kind,omitempty" json:"kind,omitempty"`
 	Status                   string `form:"status,omitempty" json:"status,omitempty"`
 	Limit                    int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListDeliveryChannelPublicationsParams defines parameters for ListDeliveryChannelPublications.
+type ListDeliveryChannelPublicationsParams struct {
+	ApplicationID            string                                                     `form:"applicationId,omitempty" json:"applicationId,omitempty"`
+	ApplicationEnvironmentID string                                                     `form:"applicationEnvironmentId,omitempty" json:"applicationEnvironmentId,omitempty"`
+	ServiceID                string                                                     `form:"serviceId,omitempty" json:"serviceId,omitempty"`
+	ReleaseBundleID          string                                                     `form:"releaseBundleId,omitempty" json:"releaseBundleId,omitempty"`
+	ChannelKind              ListDeliveryChannelPublicationsParamsChannelKind           `form:"channelKind,omitempty" json:"channelKind,omitempty"`
+	ChannelKey               string                                                     `form:"channelKey,omitempty" json:"channelKey,omitempty"`
+	TargetEffectiveStatus    ListDeliveryChannelPublicationsParamsTargetEffectiveStatus `form:"targetEffectiveStatus,omitempty" json:"targetEffectiveStatus,omitempty"`
+	Limit                    int                                                        `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset                   int                                                        `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListDeliveryChannelPublicationsParamsChannelKind defines parameters for ListDeliveryChannelPublications.
+type ListDeliveryChannelPublicationsParamsChannelKind string
+
+// ListDeliveryChannelPublicationsParamsTargetEffectiveStatus defines parameters for ListDeliveryChannelPublications.
+type ListDeliveryChannelPublicationsParamsTargetEffectiveStatus string
+
+// AcknowledgeDeliveryChannelPublicationParams defines parameters for AcknowledgeDeliveryChannelPublication.
+type AcknowledgeDeliveryChannelPublicationParams struct {
+	// XSohaChannelAckToken One-time publication acknowledgment token (alternatively provided via Authorization Bearer token).
+	XSohaChannelAckToken string `json:"X-Soha-Channel-Ack-Token,omitempty"`
+
+	// XSohaTimestamp Unix timestamp in seconds within +/-15 minutes bound into the HMAC-SHA256 signature (alternatively supplied as t=<unix>,sha256=<hex> in X-Soha-Signature-256).
+	XSohaTimestamp string `json:"X-Soha-Timestamp,omitempty"`
+
+	// XSohaSignature256 HMAC-SHA256 signature over "<timestamp>\ndelivery.channel.ack\n<publicationID>\n<rawBody>" using the publication webhook secret.
+	XSohaSignature256 string `json:"X-Soha-Signature-256"`
 }
 
 // ExportDeliveryDocumentParams defines parameters for ExportDeliveryDocument.
@@ -49508,6 +51572,12 @@ type ListDeliveryExecutionTasksParams struct {
 	ProviderKind             string `form:"providerKind,omitempty" json:"providerKind,omitempty"`
 	Offset                   int    `form:"offset,omitempty" json:"offset,omitempty"`
 	Limit                    int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// CreateExecutionArtifactUploadTicketParams defines parameters for CreateExecutionArtifactUploadTicket.
+type CreateExecutionArtifactUploadTicketParams struct {
+	// XSohaCallbackToken Per-attempt task callback token (alternatively provided via Authorization Bearer token).
+	XSohaCallbackToken string `json:"X-Soha-Callback-Token,omitempty"`
 }
 
 // ListExecutionTaskLogsParams defines parameters for ListExecutionTaskLogs.
@@ -49579,6 +51649,11 @@ type ListReleaseBundlesParams struct {
 	Limit                    int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListDeliverySigningKeysParams defines parameters for ListDeliverySigningKeys.
+type ListDeliverySigningKeysParams struct {
+	ApplicationID string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
+}
+
 // ListDeliveryTemplateSourcesParams defines parameters for ListDeliveryTemplateSources.
 type ListDeliveryTemplateSourcesParams struct {
 	Offset int `form:"offset,omitempty" json:"offset,omitempty"`
@@ -49615,6 +51690,37 @@ type ListTemplateUpdateTargetsParams struct {
 	ApplicationEnvironmentID string             `form:"applicationEnvironmentId,omitempty" json:"applicationEnvironmentId,omitempty"`
 }
 
+// ListDeliveryTestGovernanceParams defines parameters for ListDeliveryTestGovernance.
+type ListDeliveryTestGovernanceParams struct {
+	ApplicationID            string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
+	ApplicationEnvironmentID string `form:"applicationEnvironmentId,omitempty" json:"applicationEnvironmentId,omitempty"`
+	ReleaseBundleID          string `form:"releaseBundleId,omitempty" json:"releaseBundleId,omitempty"`
+	Limit                    int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListDeliveryTestPlansParams defines parameters for ListDeliveryTestPlans.
+type ListDeliveryTestPlansParams struct {
+	ApplicationID string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
+	ServiceID     string `form:"serviceId,omitempty" json:"serviceId,omitempty"`
+	TestKind      string `form:"testKind,omitempty" json:"testKind,omitempty"`
+	Enabled       bool   `form:"enabled,omitempty" json:"enabled,omitempty"`
+	Limit         int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset        int    `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListDeliveryTestRunsParams defines parameters for ListDeliveryTestRuns.
+type ListDeliveryTestRunsParams struct {
+	ApplicationID            string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
+	ApplicationEnvironmentID string `form:"applicationEnvironmentId,omitempty" json:"applicationEnvironmentId,omitempty"`
+	ServiceID                string `form:"serviceId,omitempty" json:"serviceId,omitempty"`
+	TestPlanID               string `form:"testPlanId,omitempty" json:"testPlanId,omitempty"`
+	ReleaseBundleID          string `form:"releaseBundleId,omitempty" json:"releaseBundleId,omitempty"`
+	VerdictScope             string `form:"verdictScope,omitempty" json:"verdictScope,omitempty"`
+	Status                   string `form:"status,omitempty" json:"status,omitempty"`
+	Limit                    int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset                   int    `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
 // ListDeliveryTriggersParams defines parameters for ListDeliveryTriggers.
 type ListDeliveryTriggersParams struct {
 	TargetKind ListDeliveryTriggersParamsTargetKind `form:"targetKind,omitempty" json:"targetKind,omitempty"`
@@ -49638,6 +51744,19 @@ type ReceiveDeliveryTriggerWebhookParams struct {
 	WebhookTimestamp string `json:"webhook-timestamp"`
 	WebhookSignature string `json:"webhook-signature"`
 }
+
+// ListDeliveryVMDeploymentsParams defines parameters for ListDeliveryVMDeployments.
+type ListDeliveryVMDeploymentsParams struct {
+	ApplicationID            string                                `form:"applicationId,omitempty" json:"applicationId,omitempty"`
+	ApplicationEnvironmentID string                                `form:"applicationEnvironmentId,omitempty" json:"applicationEnvironmentId,omitempty"`
+	ServiceID                string                                `form:"serviceId,omitempty" json:"serviceId,omitempty"`
+	Status                   ListDeliveryVMDeploymentsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	Limit                    int                                   `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset                   int                                   `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// ListDeliveryVMDeploymentsParamsStatus defines parameters for ListDeliveryVMDeployments.
+type ListDeliveryVMDeploymentsParamsStatus string
 
 // ListWorkflowCatalogParams defines parameters for ListWorkflowCatalog.
 type ListWorkflowCatalogParams struct {
@@ -50978,6 +53097,9 @@ type DeleteEnvironmentServiceReferenceJSONRequestBody = EnvironmentServiceRefere
 // PutEnvironmentServiceReferenceJSONRequestBody defines body for PutEnvironmentServiceReference for application/json ContentType.
 type PutEnvironmentServiceReferenceJSONRequestBody = EnvironmentServiceReferenceInput
 
+// UpdateApplicationEnvironmentTargetOwnershipJSONRequestBody defines body for UpdateApplicationEnvironmentTargetOwnership for application/json ContentType.
+type UpdateApplicationEnvironmentTargetOwnershipJSONRequestBody = ApplicationEnvironmentTargetOwnershipRequest
+
 // CreateApplicationJSONRequestBody defines body for CreateApplication for application/json ContentType.
 type CreateApplicationJSONRequestBody = ApplicationInput
 
@@ -51193,6 +53315,12 @@ type PreflightKubernetesResourceYamlConditionalJSONRequestBody = KubernetesCondi
 
 // SetKubernetesCronJobSuspendJSONRequestBody defines body for SetKubernetesCronJobSuspend for application/json ContentType.
 type SetKubernetesCronJobSuspendJSONRequestBody = KubernetesCronJobSuspendInput
+
+// TriggerKubernetesCronJobJSONRequestBody defines body for TriggerKubernetesCronJob for application/json ContentType.
+type TriggerKubernetesCronJobJSONRequestBody = KubernetesCronJobTriggerInput
+
+// RerunKubernetesJobJSONRequestBody defines body for RerunKubernetesJob for application/json ContentType.
+type RerunKubernetesJobJSONRequestBody = KubernetesJobRerunInput
 
 // ExecuteKubernetesPodArgvJSONRequestBody defines body for ExecuteKubernetesPodArgv for application/json ContentType.
 type ExecuteKubernetesPodArgvJSONRequestBody = KubernetesPodArgvInput
@@ -51416,6 +53544,15 @@ type CreateDeliveryBlueprintJSONRequestBody = DeliveryBlueprintInput
 // UpdateDeliveryBlueprintJSONRequestBody defines body for UpdateDeliveryBlueprint for application/json ContentType.
 type UpdateDeliveryBlueprintJSONRequestBody = DeliveryBlueprintInput
 
+// PublishDeliveryChannelArtifactJSONRequestBody defines body for PublishDeliveryChannelArtifact for application/json ContentType.
+type PublishDeliveryChannelArtifactJSONRequestBody = DeliveryChannelPublishRequest
+
+// AcknowledgeDeliveryChannelPublicationJSONRequestBody defines body for AcknowledgeDeliveryChannelPublication for application/json ContentType.
+type AcknowledgeDeliveryChannelPublicationJSONRequestBody = DeliveryChannelAckRequest
+
+// WithdrawDeliveryChannelPublicationJSONRequestBody defines body for WithdrawDeliveryChannelPublication for application/json ContentType.
+type WithdrawDeliveryChannelPublicationJSONRequestBody = DeliveryChannelWithdrawRequest
+
 // ApplyDeliveryDocumentImportJSONRequestBody defines body for ApplyDeliveryDocumentImport for application/json ContentType.
 type ApplyDeliveryDocumentImportJSONRequestBody = DeliveryDocumentApplyInput
 
@@ -51430,6 +53567,9 @@ type RecordExecutionCallbackJSONRequestBody = ExecutionCallbackRequest
 
 // ClaimExecutionTaskJSONRequestBody defines body for ClaimExecutionTask for application/json ContentType.
 type ClaimExecutionTaskJSONRequestBody = ExecutionTaskClaimRequest
+
+// CreateExecutionArtifactUploadTicketJSONRequestBody defines body for CreateExecutionArtifactUploadTicket for application/json ContentType.
+type CreateExecutionArtifactUploadTicketJSONRequestBody = DeliveryArtifactUploadTicketRequest
 
 // ControlExecutionTaskJSONRequestBody defines body for ControlExecutionTask for application/json ContentType.
 type ControlExecutionTaskJSONRequestBody = ExecutionTaskControlInput
@@ -51497,6 +53637,18 @@ type CreateDeliveryPlanJSONRequestBody = DeliveryPlanInput
 // DecideDeliveryPlanApprovalJSONRequestBody defines body for DecideDeliveryPlanApproval for application/json ContentType.
 type DecideDeliveryPlanApprovalJSONRequestBody = DeliveryPlanApprovalInput
 
+// PromoteDeliveryReleaseBundleJSONRequestBody defines body for PromoteDeliveryReleaseBundle for application/json ContentType.
+type PromoteDeliveryReleaseBundleJSONRequestBody = DeliveryReleaseBundlePromoteRequest
+
+// AttachReleaseBundleSignatureJSONRequestBody defines body for AttachReleaseBundleSignature for application/json ContentType.
+type AttachReleaseBundleSignatureJSONRequestBody = DeliveryReleaseBundleSignatureRequest
+
+// UpsertDeliveryRunnerIdentityJSONRequestBody defines body for UpsertDeliveryRunnerIdentity for application/json ContentType.
+type UpsertDeliveryRunnerIdentityJSONRequestBody = DeliveryRunnerIdentityInput
+
+// CreateDeliverySigningKeyJSONRequestBody defines body for CreateDeliverySigningKey for application/json ContentType.
+type CreateDeliverySigningKeyJSONRequestBody = DeliverySigningKeyInput
+
 // CreateDeliveryTemplateSourceJSONRequestBody defines body for CreateDeliveryTemplateSource for application/json ContentType.
 type CreateDeliveryTemplateSourceJSONRequestBody = DeliveryTemplateSourceInput
 
@@ -51524,6 +53676,24 @@ type CreateTemplateUpdatePreviewJSONRequestBody = TemplateUpdatePreviewInput
 // CreateTemplateUpdateBatchJSONRequestBody defines body for CreateTemplateUpdateBatch for application/json ContentType.
 type CreateTemplateUpdateBatchJSONRequestBody = TemplateUpdateBatchInput
 
+// CreateDeliveryTestPlanJSONRequestBody defines body for CreateDeliveryTestPlan for application/json ContentType.
+type CreateDeliveryTestPlanJSONRequestBody = DeliveryTestPlanInput
+
+// UpdateDeliveryTestPlanJSONRequestBody defines body for UpdateDeliveryTestPlan for application/json ContentType.
+type UpdateDeliveryTestPlanJSONRequestBody = DeliveryTestPlanInput
+
+// PreviewDeliveryTestPlanEndpointsJSONRequestBody defines body for PreviewDeliveryTestPlanEndpoints for application/json ContentType.
+type PreviewDeliveryTestPlanEndpointsJSONRequestBody = DeliveryTestEndpointPreviewRequest
+
+// TriggerDeliveryTestRunJSONRequestBody defines body for TriggerDeliveryTestRun for application/json ContentType.
+type TriggerDeliveryTestRunJSONRequestBody = DeliveryTestRunTriggerInput
+
+// SubmitDeliveryManualTestResultJSONRequestBody defines body for SubmitDeliveryManualTestResult for application/json ContentType.
+type SubmitDeliveryManualTestResultJSONRequestBody = DeliveryManualChecklistSubmission
+
+// IngestDeliveryTestReportJSONRequestBody defines body for IngestDeliveryTestReport for application/json ContentType.
+type IngestDeliveryTestReportJSONRequestBody = DeliveryTestReportIngestionInput
+
 // CreateDeliveryTriggerJSONRequestBody defines body for CreateDeliveryTrigger for application/json ContentType.
 type CreateDeliveryTriggerJSONRequestBody = DeliveryTriggerInput
 
@@ -51532,6 +53702,21 @@ type UpdateDeliveryTriggerJSONRequestBody = DeliveryTriggerInput
 
 // ReceiveDeliveryTriggerWebhookJSONRequestBody defines body for ReceiveDeliveryTriggerWebhook for application/json ContentType.
 type ReceiveDeliveryTriggerWebhookJSONRequestBody = DeliveryGitLabPushEvent
+
+// CreateDeliveryVMDeploymentJSONRequestBody defines body for CreateDeliveryVMDeployment for application/json ContentType.
+type CreateDeliveryVMDeploymentJSONRequestBody = DeliveryVMDeployRequest
+
+// CancelDeliveryVMDeploymentJSONRequestBody defines body for CancelDeliveryVMDeployment for application/json ContentType.
+type CancelDeliveryVMDeploymentJSONRequestBody = DeliveryVMCancelRequest
+
+// ReprobeDeliveryVMDeploymentJSONRequestBody defines body for ReprobeDeliveryVMDeployment for application/json ContentType.
+type ReprobeDeliveryVMDeploymentJSONRequestBody = DeliveryVMReprobeRequest
+
+// RetryFailedDeliveryVMDeploymentJSONRequestBody defines body for RetryFailedDeliveryVMDeployment for application/json ContentType.
+type RetryFailedDeliveryVMDeploymentJSONRequestBody = DeliveryVMRetryFailedRequest
+
+// RollbackDeliveryVMDeploymentJSONRequestBody defines body for RollbackDeliveryVMDeployment for application/json ContentType.
+type RollbackDeliveryVMDeploymentJSONRequestBody = DeliveryVMRollbackRequest
 
 // CreateServiceDeploymentTemplateJSONRequestBody defines body for CreateServiceDeploymentTemplate for application/json ContentType.
 type CreateServiceDeploymentTemplateJSONRequestBody = ServiceDeploymentTemplateInput

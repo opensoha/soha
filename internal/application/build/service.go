@@ -208,11 +208,14 @@ func (s *Service) prepareTrigger(ctx context.Context, principal domainidentity.P
 			effectiveImageTag = strings.TrimSpace(app.DefaultTag)
 		}
 	}
-	imageRef := resolveBuildImageRefForSource(app, buildSource, effectiveImageTag)
+	imageRef := resolveBuildArtifactRefForSource(app, buildSource, effectiveImageTag)
 	if err := s.authorize(ctx, principal, domainaccess.ActionTrigger, app.ID); err != nil {
 		return domainapp.App{}, domainbuild.Prepared{}, err
 	}
 	if err := s.validateServiceBuild(ctx, &input, buildSource, imageRef); err != nil {
+		return domainapp.App{}, domainbuild.Prepared{}, err
+	}
+	if err := validateBuildOutputSource(buildSource); err != nil {
 		return domainapp.App{}, domainbuild.Prepared{}, err
 	}
 	if err := s.validateExternalPipeline(ctx, principal, buildSource, imageRef); err != nil {
@@ -243,6 +246,10 @@ func (s *Service) triggerPrepared(ctx context.Context, principal domainidentity.
 	if err != nil {
 		return domainbuild.Record{}, err
 	}
+	runnerLabels, err := metadataRunnerLabels(metadata)
+	if err != nil {
+		return domainbuild.Record{}, err
+	}
 	record, err := s.repo.Create(ctx, input, metadata)
 	if err != nil {
 		return domainbuild.Record{}, err
@@ -256,6 +263,7 @@ func (s *Service) triggerPrepared(ctx context.Context, principal domainidentity.
 		ApplicationID: input.ApplicationID, ApplicationEnvironmentID: input.ApplicationEnvironmentID,
 		Version: prepared.ImageTag, SourceType: prepared.SourceType, ProviderKind: prepared.ProviderKind,
 		TargetKind: "k8s_workload", ArtifactRef: prepared.ImageRef, Metadata: metadata,
+		ArtifactKind: metadataString(metadata, "outputKind"), RequiredRunnerLabels: runnerLabels,
 		AssociateProjection: func(ctx context.Context, bundle domaindelivery.ReleaseBundle, task domaindelivery.ExecutionTask) error {
 			var err error
 			linked, err = s.linkBuildRecord(ctx, record.ID, bundle.ID, task)
@@ -324,13 +332,11 @@ func (s *Service) buildTriggerMetadata(ctx context.Context, app domainapp.App, b
 			{"level": "info", "message": fmt.Sprintf("Manual build requested for %s on %s:%s", app.Name, input.RefType, input.RefName), "timestamp": time.Now().UTC().Format(time.RFC3339)},
 			{"level": "info", "message": "Build execution task created; waiting for runner claim", "timestamp": time.Now().UTC().Format(time.RFC3339)},
 		},
-		"artifacts": []map[string]any{
-			{"kind": "image", "ref": imageRef, "status": "planned"},
-		},
-		"imageDigest": "pending",
-		"image":       imageRef,
 	}
 	if err := appendBuildSourceMetadata(ctx, s.templates, buildSource, metadata); err != nil {
+		return nil, err
+	}
+	if err := setBuildOutputMetadata(buildSource, metadata, imageRef); err != nil {
 		return nil, err
 	}
 	workspace, err := s.buildExecutionWorkspace(ctx, app, buildSource, input)
@@ -418,12 +424,10 @@ func resolveBuildProviderKind(source *domainapp.BuildSource) string {
 	if configured := configString(source, "providerKind"); configured != "" {
 		return configured
 	}
-	switch source.Type {
-	case domainapp.BuildSourceTypePlatformTemplate:
-		return "k8s_job_runner"
-	default:
-		return "k8s_job_runner"
+	if domainapp.IsNonOCIOutputKind(domainapp.EffectiveBuildSourceOutputKind(source)) {
+		return "ci_agent_runner"
 	}
+	return "k8s_job_runner"
 }
 
 func (s *Service) authorize(ctx context.Context, principal domainidentity.Principal, action domainaccess.Action, resourceName string) error {
@@ -522,7 +526,10 @@ func resolveBuildSource(app domainapp.App, sourceID string) *domainapp.BuildSour
 	return nil
 }
 
-func resolveBuildImageRefForSource(app domainapp.App, source *domainapp.BuildSource, imageTag string) string {
+func resolveBuildArtifactRefForSource(app domainapp.App, source *domainapp.BuildSource, imageTag string) string {
+	if outputKind := domainapp.EffectiveBuildSourceOutputKind(source); domainapp.IsNonOCIOutputKind(outputKind) {
+		return fmt.Sprintf("%s://%s/%s", outputKind, firstNonEmptyString(app.Key, app.ID), firstNonEmptyString(imageTag, "latest"))
+	}
 	base := strings.TrimSpace(app.BuildImage)
 	if source != nil && strings.TrimSpace(source.BuildImage) != "" {
 		base = strings.TrimSpace(source.BuildImage)
@@ -577,6 +584,9 @@ func buildExecutionCommands(source *domainapp.BuildSource, metadata map[string]a
 	if source == nil {
 		return nil, nil
 	}
+	if err := validateBuildOutputSource(source); err != nil {
+		return nil, err
+	}
 	switch source.Type {
 	case domainapp.BuildSourceTypeBuildpacks:
 		return nil, nil
@@ -586,6 +596,9 @@ func buildExecutionCommands(source *domainapp.BuildSource, metadata map[string]a
 		_, err := domainapp.ExternalPipelineConfiguration(source.Config)
 		return nil, err
 	default:
+		if domainapp.IsNonOCIOutputKind(domainapp.EffectiveBuildSourceOutputKind(source)) {
+			return configuredArtifactBuildCommands(source)
+		}
 		return containerBuildExecutionCommands(source, imageRef, metadataMap(metadata, "buildArgs")), nil
 	}
 }
@@ -674,7 +687,15 @@ func (s *Service) buildExecutionWorkspace(ctx context.Context, app domainapp.App
 	); len(artifactFiles) > 0 {
 		workspace["artifactFiles"] = artifactFiles
 	}
-	if source == nil || source.Type != domainapp.BuildSourceTypeExternalPipeline {
+	if outputKind := domainapp.EffectiveBuildSourceOutputKind(source); domainapp.IsNonOCIOutputKind(outputKind) {
+		if workspace["artifactFiles"] == nil {
+			spec, err := domainapp.ArtifactOutputConfiguration(source.Config, outputKind)
+			if err != nil {
+				return nil, err
+			}
+			workspace["artifactFiles"] = spec.OutputPaths
+		}
+	} else if source == nil || source.Type != domainapp.BuildSourceTypeExternalPipeline {
 		workspace["artifactFiles"] = appendUniqueString(valueStringSlice(workspace["artifactFiles"]), ".soha-image-digest")
 	}
 	checkoutEnabled := source != nil && source.Type != domainapp.BuildSourceTypeExternalPipeline
@@ -993,7 +1014,7 @@ func buildExecutionRuntime(source *domainapp.BuildSource, metadata map[string]an
 	switch resolveBuildProviderKind(source) {
 	case "k8s_job_runner":
 		if metadataString(runtime, "image") == "" {
-			runtime["image"] = "gcr.io/kaniko-project/executor:v1.23.2-debug"
+			runtime["image"] = defaultBuildJobImage(source)
 		}
 		if metadataString(runtime, "checkoutImage") == "" {
 			runtime["checkoutImage"] = "alpine/git:2.47.2"

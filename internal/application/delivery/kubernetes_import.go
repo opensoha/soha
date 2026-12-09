@@ -341,8 +341,13 @@ func validateKubernetesServiceImportInput(input domaindelivery.KubernetesService
 		if workload.WorkloadName == "" {
 			return fmt.Errorf("%w: workloadName is required", apperrors.ErrInvalidArgument)
 		}
-		if input.OwnershipMode == managedOwnershipMode && workload.WorkloadKind != "Deployment" {
-			return fmt.Errorf("%w: managed imports only support Deployment workloads", apperrors.ErrInvalidArgument)
+		if input.OwnershipMode == managedOwnershipMode {
+			if workload.WorkloadKind == "CustomResource" {
+				return fmt.Errorf("%w: publish CustomResource through its root CR target", apperrors.ErrInvalidArgument)
+			}
+			if workload.ExpectedUID == "" || workload.ExpectedSpecDigest == "" {
+				return fmt.Errorf("%w: managed imports require expectedUid and expectedSpecDigest", apperrors.ErrInvalidArgument)
+			}
 		}
 		if _, ok := seen[key]; ok {
 			return fmt.Errorf("%w: duplicate workload %s", apperrors.ErrInvalidArgument, key)
@@ -396,7 +401,7 @@ func (s *Service) recordKubernetesServiceImport(ctx context.Context, principal d
 		"applicationEnvironmentId": result.ApplicationEnvironmentID, "ownershipMode": result.OwnershipMode,
 		"workloadCount": len(input.Workloads),
 	}
-	s.recordServiceImport(ctx, principal, input.ClusterID, input.Namespace, result.ApplicationEnvironmentID, "kubernetes.import", "imported Kubernetes services in observe-only mode", metadata)
+	s.recordServiceImport(ctx, principal, input.ClusterID, input.Namespace, result.ApplicationEnvironmentID, "kubernetes.import", "imported Kubernetes services", metadata)
 }
 
 func (s *Service) recordHelmReleaseImport(ctx context.Context, principal domainidentity.Principal, input domaindelivery.HelmReleaseImportInput, result domaindelivery.HelmReleaseImportResult) {

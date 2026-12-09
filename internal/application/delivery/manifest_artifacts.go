@@ -15,6 +15,10 @@ import (
 )
 
 func (s *Service) manifestArtifacts(ctx context.Context, principal domainidentity.Principal, applicationID, serviceID, bundleID string) (domainmanifest.DeliveryArtifacts, error) {
+	return s.serviceBundleManifestArtifacts(ctx, principal, applicationID, serviceID, bundleID, false)
+}
+
+func (s *Service) serviceBundleManifestArtifacts(ctx context.Context, principal domainidentity.Principal, applicationID, serviceID, bundleID string, allowFileArtifact bool) (domainmanifest.DeliveryArtifacts, error) {
 	if bundleID == "" {
 		return domainmanifest.DeliveryArtifacts{}, nil
 	}
@@ -38,7 +42,7 @@ func (s *Service) manifestArtifacts(ctx context.Context, principal domainidentit
 	}
 	for _, service := range services {
 		if service.ID == serviceID && service.ApplicationID == applicationID {
-			return serviceBundleArtifacts(bundle, build, service)
+			return serviceBundleArtifactsWithOptions(bundle, build, service, allowFileArtifact)
 		}
 	}
 	return domainmanifest.DeliveryArtifacts{}, fmt.Errorf("%w: select a service associated with this build", apperrors.ErrInvalidArgument)
@@ -49,11 +53,11 @@ func (s *Service) bundleBuildTask(ctx context.Context, principal domainidentity.
 	if bundle.SourceType == "promotion" {
 		sourceID, _ := bundle.Metadata["sourceReleaseBundleId"].(string)
 		var err error
-		source, err = s.GetReleaseBundle(ctx, principal, sourceID)
+		source, err = s.scopedReleaseBundle(ctx, principal, sourceID)
 		if err != nil {
 			return domaindelivery.ExecutionTask{}, err
 		}
-		if source.ID == bundle.ID || source.SourceType == "promotion" || source.ApplicationID != bundle.ApplicationID || source.Status != "ready" || source.ArtifactRef != bundle.ArtifactRef || source.ArtifactDigest != bundle.ArtifactDigest {
+		if !matchesOriginalBuildBundle(source, bundle) {
 			return domaindelivery.ExecutionTask{}, fmt.Errorf("%w: promoted bundle disagrees with its original build bundle", apperrors.ErrInvalidArgument)
 		}
 	}
@@ -80,10 +84,27 @@ func (s *Service) bundleBuildTask(ctx context.Context, principal domainidentity.
 	return *build, nil
 }
 
+func matchesOriginalBuildBundle(source, promoted domaindelivery.ReleaseBundle) bool {
+	return source.ID != promoted.ID && source.SourceType != "promotion" && source.ApplicationID == promoted.ApplicationID &&
+		source.Status == "ready" && source.ArtifactRef == promoted.ArtifactRef && source.ArtifactDigest == promoted.ArtifactDigest &&
+		source.EffectiveArtifactKind() == promoted.EffectiveArtifactKind() && source.EffectiveManifestDigest() == promoted.EffectiveManifestDigest()
+}
+
 func serviceBundleArtifacts(bundle domaindelivery.ReleaseBundle, task domaindelivery.ExecutionTask, service domainapp.Service) (domainmanifest.DeliveryArtifacts, error) {
+	return serviceBundleArtifactsWithOptions(bundle, task, service, false)
+}
+
+func serviceBundleArtifactsWithOptions(bundle domaindelivery.ReleaseBundle, task domaindelivery.ExecutionTask, service domainapp.Service, allowFileArtifact bool) (domainmanifest.DeliveryArtifacts, error) {
 	result := domainmanifest.DeliveryArtifacts{ReleaseBundleID: bundle.ID, ServiceID: service.ID, ContainerImages: map[string]string{}}
 	if service.BuildSourceID == "" || task.Payload["buildSourceId"] != service.BuildSourceID {
 		return result, fmt.Errorf("%w: bundle build source is not bound to the selected service", apperrors.ErrInvalidArgument)
+	}
+	result.ArtifactKind, result.ManifestDigest = bundle.EffectiveArtifactKind(), bundle.EffectiveManifestDigest()
+	if result.ArtifactKind != domaindelivery.ArtifactKindOCIImage {
+		if allowFileArtifact && result.ArtifactKind == domaindelivery.ArtifactKindFileArtifact {
+			return result, validateBundlePackageManifest(bundle, task)
+		}
+		return result, fmt.Errorf("%w: this deployment requires an OCI image bundle", apperrors.ErrInvalidArgument)
 	}
 	image, err := domaindelivery.ImmutableImageReference(bundle.ArtifactRef, bundle.ArtifactDigest)
 	if err != nil {
@@ -108,6 +129,15 @@ func serviceBundleArtifacts(bundle domaindelivery.ReleaseBundle, task domaindeli
 		return result, fmt.Errorf("%w: bundle has no matching service container output", apperrors.ErrInvalidArgument)
 	}
 	return result, nil
+}
+
+func validateBundlePackageManifest(bundle domaindelivery.ReleaseBundle, task domaindelivery.ExecutionTask) error {
+	if len(bundle.PackageFiles) == 0 || bundle.ManifestDigest == "" || bundle.ArtifactDigest != bundle.ManifestDigest ||
+		domaindelivery.ComputeManifestDigest(bundle.PackageFiles) != bundle.ManifestDigest ||
+		fmt.Sprint(task.Result["manifestDigest"]) != bundle.ManifestDigest {
+		return fmt.Errorf("%w: bundle manifest disagrees with its completed build", apperrors.ErrInvalidArgument)
+	}
+	return nil
 }
 
 func (s *Service) validateManifestArtifacts(ctx context.Context, principal domainidentity.Principal, applicationID string, target domaincatalog.ReleaseTarget, snapshot domainmanifest.DeliverySnapshot) error {

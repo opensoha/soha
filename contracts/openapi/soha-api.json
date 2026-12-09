@@ -8353,6 +8353,47 @@
         ],
         "type": "object"
       },
+      "ApplicationEnvironmentTargetOwnershipRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "configRef": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "executorKind": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "expectedSpecDigest": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "expectedUid": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "expectedUpdatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "ownershipMode": {
+            "enum": [
+              "observe_only",
+              "managed"
+            ],
+            "type": "string"
+          },
+          "rootCRGeneration": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ownershipMode"
+        ],
+        "type": "object"
+      },
       "ApplicationInput": {
         "additionalProperties": false,
         "properties": {
@@ -8588,6 +8629,21 @@
           "namespace": {
             "type": "string"
           },
+          "observedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "observedDigest": {
+            "type": "string"
+          },
+          "observedVersionStatus": {
+            "enum": [
+              "verified",
+              "mixed",
+              "unavailable"
+            ],
+            "type": "string"
+          },
           "readyReplicas": {
             "type": "integer"
           },
@@ -8710,6 +8766,16 @@
               "helm_release",
               "external_service",
               "job"
+            ],
+            "type": "string"
+          },
+          "serviceRole": {
+            "description": "Optional orthogonal service role. Derived from serviceKind when omitted.",
+            "enum": [
+              "service",
+              "job",
+              "artifact_package",
+              "external"
             ],
             "type": "string"
           },
@@ -8991,6 +9057,16 @@
               "helm_release",
               "external_service",
               "job"
+            ],
+            "type": "string"
+          },
+          "serviceRole": {
+            "description": "Optional orthogonal service role. Derived from serviceKind when omitted.",
+            "enum": [
+              "service",
+              "job",
+              "artifact_package",
+              "external"
             ],
             "type": "string"
           }
@@ -9646,6 +9722,173 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "ArtifactChannelFileSelector": {
+        "additionalProperties": false,
+        "properties": {
+          "arch": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "pathPattern": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "platform": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ArtifactOutputSpec": {
+        "additionalProperties": false,
+        "description": "Non-OCI build artifact output declaration for file_artifact and app_package build sources.",
+        "properties": {
+          "maxTotalBytes": {
+            "format": "int64",
+            "maximum": 2147483648,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "outputPaths": {
+            "items": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "requiredMetadataKeys": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "runnerLabels": {
+            "additionalProperties": {
+              "maxLength": 128,
+              "type": "string"
+            },
+            "maxProperties": 32,
+            "type": "object"
+          },
+          "signingSecretRefs": {
+            "$ref": "#/components/schemas/SecretReferenceMap"
+          },
+          "storageIntegrationId": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ArtifactPublishConfiguration": {
+        "additionalProperties": false,
+        "description": "Controlled distribution channel target for executorKind artifact_publish.",
+        "properties": {
+          "allowedWebhookHosts": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "allowPrivateNetwork": {
+            "deprecated": true,
+            "description": "Reserved field; private, loopback, and link-local destinations remain blocked by server egress policy.",
+            "type": "boolean"
+          },
+          "appHostingAppId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "category": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "channelKey": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "channelKind": {
+            "enum": [
+              "soha_software_library",
+              "object_storage_or_apphosting",
+              "controlled_webhook"
+            ],
+            "type": "string"
+          },
+          "channelName": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "fileSelectors": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactChannelFileSelector"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "probeExpectedStatus": {
+            "maximum": 299,
+            "minimum": 200,
+            "type": "integer"
+          },
+          "probeUrl": {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "publicBaseUrl": {
+            "maxLength": 512,
+            "type": "string"
+          },
+          "publisher": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "requireChannelAck": {
+            "type": "boolean"
+          },
+          "softwareId": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "softwareName": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "storageIntegrationId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "storagePrefix": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "visibility": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "webhookSecretRef": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "webhookUrl": {
+            "maxLength": 2048,
+            "type": "string"
+          }
+        },
+        "required": [
+          "channelKind"
+        ],
         "type": "object"
       },
       "AssistantMeshActionEnvelope": {
@@ -12509,6 +12752,15 @@
           "name": {
             "type": "string"
           },
+          "outputKind": {
+            "description": "Optional immutable artifact output kind. Defaults to oci_image when omitted.",
+            "enum": [
+              "oci_image",
+              "file_artifact",
+              "app_package"
+            ],
+            "type": "string"
+          },
           "type": {
             "enum": [
               "repo_dockerfile",
@@ -12535,6 +12787,9 @@
       "BuildSourceConfig": {
         "additionalProperties": false,
         "properties": {
+          "artifactOutputSpec": {
+            "$ref": "#/components/schemas/ArtifactOutputSpec"
+          },
           "buildArgs": {
             "additionalProperties": {
               "oneOf": [
@@ -12550,6 +12805,15 @@
               ]
             },
             "type": "object"
+          },
+          "buildCommands": {
+            "items": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "builderKind": {
             "enum": [
@@ -12600,6 +12864,14 @@
           "repositoryId": {
             "type": "string"
           },
+          "runnerLabels": {
+            "additionalProperties": {
+              "maxLength": 128,
+              "type": "string"
+            },
+            "maxProperties": 32,
+            "type": "object"
+          },
           "secretRefs": {
             "$ref": "#/components/schemas/SecretReferenceMap"
           },
@@ -12644,6 +12916,15 @@
             "type": "boolean"
           },
           "name": {
+            "type": "string"
+          },
+          "outputKind": {
+            "description": "Optional immutable artifact output kind. Defaults to oci_image when omitted.",
+            "enum": [
+              "oci_image",
+              "file_artifact",
+              "app_package"
+            ],
             "type": "string"
           },
           "type": {
@@ -17652,6 +17933,325 @@
         ],
         "type": "object"
       },
+      "DeliveryArtifactTraceApprovalSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "applicationEnvironmentId": {
+            "type": "string"
+          },
+          "approvedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "approverId": {
+            "type": "string"
+          },
+          "planId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "planId",
+          "status"
+        ],
+        "type": "object"
+      },
+      "DeliveryArtifactTraceBuildSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "buildId": {
+            "type": "string"
+          },
+          "executionTaskId": {
+            "type": "string"
+          },
+          "finishedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "refName": {
+            "type": "string"
+          },
+          "resolvedCommit": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "DeliveryArtifactTraceEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DeliveryArtifactTraceResponse"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "DeliveryArtifactTraceMatch": {
+        "additionalProperties": false,
+        "properties": {
+          "approvals": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryArtifactTraceApprovalSummary"
+            },
+            "type": "array"
+          },
+          "artifact": {
+            "$ref": "#/components/schemas/ExecutionArtifact"
+          },
+          "build": {
+            "$ref": "#/components/schemas/DeliveryArtifactTraceBuildSummary"
+          },
+          "channelPublications": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryChannelPublication"
+            },
+            "type": "array"
+          },
+          "packageFile": {
+            "$ref": "#/components/schemas/DeliveryBundlePackageFile"
+          },
+          "releaseBundle": {
+            "$ref": "#/components/schemas/ReleaseBundle"
+          },
+          "testRuns": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryTestRun"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "releaseBundle"
+        ],
+        "type": "object"
+      },
+      "DeliveryArtifactTraceResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryArtifactTraceMatch"
+            },
+            "type": "array"
+          },
+          "sha256": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sha256",
+          "matches"
+        ],
+        "type": "object"
+      },
+      "DeliveryArtifactUploadPart": {
+        "additionalProperties": false,
+        "properties": {
+          "partNumber": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "storageKey": {
+            "type": "string"
+          },
+          "uploadedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "partNumber",
+          "sizeBytes",
+          "sha256"
+        ],
+        "type": "object"
+      },
+      "DeliveryArtifactUploadTicket": {
+        "additionalProperties": false,
+        "properties": {
+          "artifactId": {
+            "type": "string"
+          },
+          "artifactKind": {
+            "type": "string"
+          },
+          "completedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "executionAttempt": {
+            "type": "integer"
+          },
+          "executionTaskId": {
+            "type": "string"
+          },
+          "expectedPartCount": {
+            "type": "integer"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "fileMetadata": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "maxBytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "relativePath": {
+            "type": "string"
+          },
+          "releaseBundleId": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "storageIntegrationId": {
+            "type": "string"
+          },
+          "storageKey": {
+            "type": "string"
+          },
+          "uploadedParts": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryArtifactUploadPart"
+            },
+            "type": "array"
+          },
+          "uploadMode": {
+            "enum": [
+              "single",
+              "chunked"
+            ],
+            "type": "string"
+          },
+          "uploadToken": {
+            "type": "string"
+          },
+          "uploadUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "executionTaskId",
+          "artifactKind",
+          "relativePath",
+          "status",
+          "maxBytes",
+          "expiresAt",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "DeliveryArtifactUploadTicketEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DeliveryArtifactUploadTicket"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "DeliveryArtifactUploadTicketRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "artifactKind": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "callbackToken": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "contentType": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "expectedPartCount": {
+            "maximum": 1000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "fileMetadata": {
+            "additionalProperties": {
+              "maxLength": 256,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "maxBytes": {
+            "format": "int64",
+            "maximum": 2147483648,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "relativePath": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "storageIntegrationId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "uploadMode": {
+            "enum": [
+              "single",
+              "chunked"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "callbackToken",
+          "relativePath"
+        ],
+        "type": "object"
+      },
       "DeliveryBatch": {
         "additionalProperties": false,
         "properties": {
@@ -17977,7 +18577,7 @@
       },
       "DeliveryBatchTemplateDefinition": {
         "additionalProperties": false,
-        "description": "Versioned batch stage recipe. The server compiles these stages for each target and applies ordering and dependency policy.",
+        "description": "Versioned batch stage recipe. Schema version 1 uses build, plan, deploy, health; schema version 2 allows dynamic ordered stages constrained by target environment floor policies.",
         "properties": {
           "executionMode": {
             "enum": [
@@ -17999,23 +18599,30 @@
           },
           "schemaVersion": {
             "enum": [
-              1
+              1,
+              2
             ],
             "type": "integer"
           },
           "stages": {
-            "description": "Exactly build, plan, deploy, health in that order. Stages irrelevant to the target action are omitted; approval remains part of the final plan.",
+            "description": "Ordered batch stages. Schema v1 requires exactly build, plan, deploy, health; schema v2 supports dynamic subsets (such as build, deploy) while enforcing environment floor policies.",
             "items": {
               "enum": [
                 "build",
                 "plan",
+                "preflight",
+                "test_plan",
+                "manual_approval",
                 "deploy",
-                "health"
+                "publish",
+                "health",
+                "notify",
+                "rollback"
               ],
               "type": "string"
             },
-            "maxItems": 4,
-            "minItems": 4,
+            "maxItems": 8,
+            "minItems": 1,
             "type": "array"
           },
           "stopOnFailure": {
@@ -18377,6 +18984,610 @@
         },
         "required": [
           "type"
+        ],
+        "type": "object"
+      },
+      "DeliveryBundlePackageFile": {
+        "additionalProperties": false,
+        "properties": {
+          "appVersion": {
+            "type": "string"
+          },
+          "arch": {
+            "type": "string"
+          },
+          "artifactId": {
+            "type": "string"
+          },
+          "contentType": {
+            "type": "string"
+          },
+          "metadata": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/StructuredJSONValue"
+            },
+            "type": "object"
+          },
+          "path": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "storageKey": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "sha256",
+          "sizeBytes"
+        ],
+        "type": "object"
+      },
+      "DeliveryChannelAckRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "downloadUrl": {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "errorMessage": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "externalReferenceId": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "externalUrl": {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "previewUrl": {
+            "maxLength": 2048,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "published_visible",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "verificationStatus": {
+            "enum": [
+              "pending",
+              "passed",
+              "failed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "DeliveryChannelPublication": {
+        "additionalProperties": false,
+        "properties": {
+          "applicationEnvironmentId": {
+            "type": "string"
+          },
+          "applicationId": {
+            "type": "string"
+          },
+          "channelKey": {
+            "type": "string"
+          },
+          "channelKind": {
+            "enum": [
+              "soha_software_library",
+              "object_storage_or_apphosting",
+              "controlled_webhook"
+            ],
+            "type": "string"
+          },
+          "channelName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "deliveryPlanId": {
+            "type": "string"
+          },
+          "downloadUrl": {
+            "type": "string"
+          },
+          "errorMessage": {
+            "type": "string"
+          },
+          "executionStatus": {
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "failed",
+              "canceled"
+            ],
+            "type": "string"
+          },
+          "executionTaskId": {
+            "type": "string"
+          },
+          "externalReferenceId": {
+            "type": "string"
+          },
+          "externalUrl": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastProbeAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "manifestDigest": {
+            "type": "string"
+          },
+          "metadata": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/StructuredJSONValue"
+            },
+            "type": "object"
+          },
+          "previewUrl": {
+            "type": "string"
+          },
+          "probeUrl": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "releaseBundleId": {
+            "type": "string"
+          },
+          "selectedFileDigests": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryChannelSelectedFile"
+            },
+            "type": "array"
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "targetEffectiveStatus": {
+            "enum": [
+              "pending",
+              "pending_channel_ack",
+              "published_visible",
+              "withdrawn",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "verificationStatus": {
+            "enum": [
+              "pending",
+              "passed",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "withdrawnAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "applicationId",
+          "applicationEnvironmentId",
+          "releaseBundleId",
+          "channelKind",
+          "executionStatus",
+          "targetEffectiveStatus",
+          "verificationStatus",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "DeliveryChannelPublicationEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DeliveryChannelPublication"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "DeliveryChannelPublicationListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryChannelPublication"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "DeliveryChannelPublishRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "applicationEnvironmentId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "applicationId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "releaseBundleId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "releaseNotes": {
+            "maxLength": 4000,
+            "type": "string"
+          },
+          "selectedFilePaths": {
+            "items": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "serviceId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "targetId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "required": [
+          "applicationId",
+          "applicationEnvironmentId",
+          "releaseBundleId"
+        ],
+        "type": "object"
+      },
+      "DeliveryChannelSelectedFile": {
+        "additionalProperties": false,
+        "properties": {
+          "appVersion": {
+            "type": "string"
+          },
+          "arch": {
+            "type": "string"
+          },
+          "artifactId": {
+            "type": "string"
+          },
+          "downloadUrl": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "sha256",
+          "sizeBytes"
+        ],
+        "type": "object"
+      },
+      "DeliveryChannelWithdrawRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 1000,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "DeliveryChecklistItem": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "key": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title"
+        ],
+        "type": "object"
+      },
+      "DeliveryChecklistResult": {
+        "additionalProperties": false,
+        "properties": {
+          "attachments": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "key": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "passed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "passed"
+        ],
+        "type": "object"
+      },
+      "DeliveryComposeContainer": {
+        "additionalProperties": false,
+        "properties": {
+          "containerId": {
+            "type": "string"
+          },
+          "cpuPercent": {
+            "type": "number"
+          },
+          "healthStatus": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string"
+          },
+          "imageDigest": {
+            "type": "string"
+          },
+          "lastSeenAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "logsStreamUrl": {
+            "type": "string"
+          },
+          "memoryBytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "ports": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryComposeEndpoint"
+            },
+            "type": "array"
+          },
+          "restartCount": {
+            "type": "integer"
+          },
+          "serviceName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "terminalUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "serviceName",
+          "status",
+          "restartCount"
+        ],
+        "type": "object"
+      },
+      "DeliveryComposeEndpoint": {
+        "additionalProperties": false,
+        "properties": {
+          "containerPort": {
+            "type": "integer"
+          },
+          "domainName": {
+            "type": "string"
+          },
+          "hostIp": {
+            "type": "string"
+          },
+          "hostPort": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "internal",
+              "external"
+            ],
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "scope",
+          "url"
+        ],
+        "type": "object"
+      },
+      "DeliveryComposeRuntime": {
+        "additionalProperties": false,
+        "properties": {
+          "applicationEnvironmentId": {
+            "type": "string"
+          },
+          "applicationId": {
+            "type": "string"
+          },
+          "canDeploy": {
+            "type": "boolean"
+          },
+          "canOpenTerminal": {
+            "type": "boolean"
+          },
+          "canViewLogs": {
+            "type": "boolean"
+          },
+          "configFileMounts": {
+            "items": {
+              "$ref": "#/components/schemas/DockerConfigFileMount"
+            },
+            "type": "array"
+          },
+          "containers": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryComposeContainer"
+            },
+            "type": "array"
+          },
+          "endpoints": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryComposeEndpoint"
+            },
+            "type": "array"
+          },
+          "hostId": {
+            "type": "string"
+          },
+          "hostName": {
+            "type": "string"
+          },
+          "hostStatus": {
+            "type": "string"
+          },
+          "lastDeployedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "projectName": {
+            "type": "string"
+          },
+          "projectSlug": {
+            "type": "string"
+          },
+          "projectStatus": {
+            "type": "string"
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "applicationId",
+          "applicationEnvironmentId",
+          "serviceId",
+          "targetId",
+          "hostId",
+          "projectId",
+          "projectName",
+          "projectStatus",
+          "containers",
+          "endpoints"
+        ],
+        "type": "object"
+      },
+      "DeliveryComposeRuntimeEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DeliveryComposeRuntime"
+          }
+        },
+        "required": [
+          "data"
         ],
         "type": "object"
       },
@@ -19743,6 +20954,9 @@
           "enabled": {
             "type": "boolean"
           },
+          "floorPolicy": {
+            "$ref": "#/components/schemas/DeliveryFloorPolicy"
+          },
           "id": {
             "type": "string"
           },
@@ -19870,6 +21084,49 @@
         ],
         "type": "object"
       },
+      "DeliveryFloorPolicy": {
+        "additionalProperties": false,
+        "description": "Non-weakening minimum governance floor applied to an environment or distribution channel. Workflow templates may add stricter stages, never bypass required floor gates.",
+        "properties": {
+          "allowedTestSourceEnvIds": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 16,
+            "type": "array"
+          },
+          "requireApproval": {
+            "type": "boolean"
+          },
+          "requiredTestPlanIds": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "requiredTestPlanKeys": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "requirePreflight": {
+            "type": "boolean"
+          },
+          "requireSignedBundle": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "DeliveryGitLabPushEvent": {
         "additionalProperties": true,
         "description": "External GitLab push/tag push webhook payload. Provider extension fields are retained only for signature verification and are never persisted or interpreted as trigger configuration.",
@@ -19910,6 +21167,100 @@
           "after",
           "project"
         ],
+        "type": "object"
+      },
+      "DeliveryGovernanceTestPlanStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "invalidationReason": {
+            "type": "string"
+          },
+          "latestRunId": {
+            "type": "string"
+          },
+          "observedDigest": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "testPlanId": {
+            "type": "string"
+          },
+          "testPlanName": {
+            "type": "string"
+          },
+          "verdictScope": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "testPlanId",
+          "status"
+        ],
+        "type": "object"
+      },
+      "DeliveryManualChecklistSubmission": {
+        "additionalProperties": false,
+        "properties": {
+          "checklistResults": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryChecklistResult"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "summary": {
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "passed",
+          "checklistResults"
+        ],
+        "type": "object"
+      },
+      "DeliveryObservedTargetProof": {
+        "additionalProperties": false,
+        "properties": {
+          "canaryMixedTraffic": {
+            "type": "boolean"
+          },
+          "observedDigest": {
+            "type": "string"
+          },
+          "postRun": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryTargetProofSnapshot"
+            },
+            "type": "array"
+          },
+          "preRun": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryTargetProofSnapshot"
+            },
+            "type": "array"
+          },
+          "proofComplete": {
+            "type": "boolean"
+          },
+          "redeployDetected": {
+            "type": "boolean"
+          },
+          "referenceSwitched": {
+            "type": "boolean"
+          },
+          "selectedBundleDigest": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "DeliveryPlan": {
@@ -20291,6 +21642,327 @@
         ],
         "type": "object"
       },
+      "DeliveryReleaseBundlePromoteRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "targetApplicationEnvironmentId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "required": [
+          "targetApplicationEnvironmentId"
+        ],
+        "type": "object"
+      },
+      "DeliveryReleaseBundleSignatureRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "algorithm": {
+            "enum": [
+              "ed25519"
+            ],
+            "type": "string"
+          },
+          "keyId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "signatureBase64": {
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "keyId",
+          "signatureBase64"
+        ],
+        "type": "object"
+      },
+      "DeliveryResolvedEndpoint": {
+        "additionalProperties": false,
+        "properties": {
+          "fromEnvRef": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "serviceKey": {
+            "type": "string"
+          },
+          "sourceKind": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "purpose",
+          "scope",
+          "url"
+        ],
+        "type": "object"
+      },
+      "DeliveryRunnerIdentity": {
+        "additionalProperties": false,
+        "properties": {
+          "agentId": {
+            "type": "string"
+          },
+          "allowedSecretPurposes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "allowSecretLease": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "trustedLabels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "agentId",
+          "trustedLabels",
+          "allowSecretLease",
+          "enabled",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "DeliveryRunnerIdentityEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DeliveryRunnerIdentity"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "DeliveryRunnerIdentityInput": {
+        "additionalProperties": false,
+        "properties": {
+          "allowedSecretPurposes": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "allowSecretLease": {
+            "type": "boolean"
+          },
+          "displayName": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "notes": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "trustedLabels": {
+            "additionalProperties": {
+              "maxLength": 128,
+              "type": "string"
+            },
+            "maxProperties": 32,
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "DeliveryRunnerIdentityListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryRunnerIdentity"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "DeliverySigningKey": {
+        "additionalProperties": false,
+        "properties": {
+          "algorithm": {
+            "enum": [
+              "ed25519"
+            ],
+            "type": "string"
+          },
+          "applicationId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "keyId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "publicKeyPem": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "keyId",
+          "name",
+          "algorithm",
+          "publicKeyPem",
+          "enabled",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "DeliverySigningKeyEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DeliverySigningKey"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "DeliverySigningKeyInput": {
+        "additionalProperties": false,
+        "properties": {
+          "algorithm": {
+            "enum": [
+              "ed25519"
+            ],
+            "type": "string"
+          },
+          "applicationId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "keyId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "publicKeyPem": {
+            "maxLength": 4096,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "keyId",
+          "name",
+          "publicKeyPem"
+        ],
+        "type": "object"
+      },
+      "DeliverySigningKeyListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DeliverySigningKey"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
       "DeliverySourceCommit": {
         "additionalProperties": false,
         "description": "Replace only explicit matching repository refs in a versioned workflow with a verified event commit. Unmatched repository/ref pairs are rejected; no repository is inferred.",
@@ -20483,6 +22155,74 @@
           "serviceId",
           "action"
         ],
+        "type": "object"
+      },
+      "DeliveryTargetProofSnapshot": {
+        "additionalProperties": false,
+        "properties": {
+          "containerDigests": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object"
+          },
+          "generation": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "helmRevision": {
+            "type": "integer"
+          },
+          "observedAt": {
+            "type": "string"
+          },
+          "observedDigests": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "observedGeneration": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "readyPodCount": {
+            "type": "integer"
+          },
+          "referenceId": {
+            "type": "string"
+          },
+          "referenceRevision": {
+            "type": "integer"
+          },
+          "resourceUid": {
+            "type": "string"
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "slotBindingMode": {
+            "type": "string"
+          },
+          "sourceEnvironmentId": {
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string"
+          },
+          "targetKind": {
+            "type": "string"
+          },
+          "workloadKind": {
+            "type": "string"
+          },
+          "workloadName": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "DeliveryTargetSnapshot": {
@@ -21409,6 +23149,691 @@
         ],
         "type": "object"
       },
+      "DeliveryTestEndpointPreview": {
+        "additionalProperties": false,
+        "properties": {
+          "applicationEnvironmentId": {
+            "type": "string"
+          },
+          "endpoints": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryResolvedEndpoint"
+            },
+            "type": "array"
+          },
+          "environmentKey": {
+            "type": "string"
+          },
+          "hasExposedEndpoints": {
+            "type": "boolean"
+          },
+          "injectedEnv": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "requiresSelection": {
+            "type": "boolean"
+          },
+          "selectedEndpoint": {
+            "type": "string"
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "serviceKey": {
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "applicationEnvironmentId",
+          "hasExposedEndpoints",
+          "requiresSelection",
+          "endpoints",
+          "injectedEnv"
+        ],
+        "type": "object"
+      },
+      "DeliveryTestEndpointPreviewEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DeliveryTestEndpointPreview"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "DeliveryTestEndpointPreviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "applicationEnvironmentId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "endpointSelector": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "required": [
+          "applicationEnvironmentId"
+        ],
+        "type": "object"
+      },
+      "DeliveryTestFailureSample": {
+        "additionalProperties": false,
+        "properties": {
+          "durationMs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "stackTrace": {
+            "type": "string"
+          },
+          "suite": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "DeliveryTestGovernanceEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "applicationEnvironmentId": {
+            "type": "string"
+          },
+          "applicationId": {
+            "type": "string"
+          },
+          "artifactDigest": {
+            "type": "string"
+          },
+          "bundleVersion": {
+            "type": "string"
+          },
+          "decision": {
+            "type": "string"
+          },
+          "environmentKey": {
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "recentRuns": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryTestRun"
+            },
+            "type": "array"
+          },
+          "releaseBundleId": {
+            "type": "string"
+          },
+          "requiredPlans": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryGovernanceTestPlanStatus"
+            },
+            "type": "array"
+          },
+          "requirePreflight": {
+            "type": "boolean"
+          },
+          "requiresApproval": {
+            "type": "boolean"
+          },
+          "requireSignedBundle": {
+            "type": "boolean"
+          },
+          "signatureStatus": {
+            "type": "string"
+          },
+          "sourceEnvironmentIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "applicationId",
+          "applicationEnvironmentId",
+          "releaseBundleId",
+          "decision",
+          "requiredPlans"
+        ],
+        "type": "object"
+      },
+      "DeliveryTestGovernanceListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryTestGovernanceEntry"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "DeliveryTestPassThreshold": {
+        "additionalProperties": false,
+        "properties": {
+          "maxFailedCases": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "minPassRate": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "DeliveryTestPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "applicationId": {
+            "type": "string"
+          },
+          "checklistSchema": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryChecklistItem"
+            },
+            "type": "array"
+          },
+          "commands": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "defaultRefType": {
+            "type": "string"
+          },
+          "defaultRefValue": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "endpointSelector": {
+            "type": "string"
+          },
+          "envVars": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "executionMode": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "passThreshold": {
+            "$ref": "#/components/schemas/DeliveryTestPassThreshold"
+          },
+          "reportFormat": {
+            "type": "string"
+          },
+          "reportPaths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "repositoryId": {
+            "type": "string"
+          },
+          "runnerLabels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "secretRefs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "testKind": {
+            "type": "string"
+          },
+          "timeoutSeconds": {
+            "type": "integer"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "workingDir": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "applicationId",
+          "key",
+          "name",
+          "testKind",
+          "executionMode",
+          "reportFormat",
+          "timeoutSeconds",
+          "enabled",
+          "version",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "DeliveryTestPlanEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DeliveryTestPlan"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "DeliveryTestPlanInput": {
+        "additionalProperties": false,
+        "properties": {
+          "applicationId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "checklistSchema": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryChecklistItem"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "commands": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "defaultRefType": {
+            "type": "string"
+          },
+          "defaultRefValue": {
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "endpointSelector": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "envVars": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "executionMode": {
+            "type": "string"
+          },
+          "expectedVersion": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "key": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "passThreshold": {
+            "$ref": "#/components/schemas/DeliveryTestPassThreshold"
+          },
+          "reportFormat": {
+            "type": "string"
+          },
+          "reportPaths": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "repositoryId": {
+            "type": "string"
+          },
+          "runnerLabels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "secretRefs": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "testKind": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "timeoutSeconds": {
+            "maximum": 7200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "workingDir": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "applicationId",
+          "key",
+          "name",
+          "testKind"
+        ],
+        "type": "object"
+      },
+      "DeliveryTestPlanListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryTestPlan"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "DeliveryTestReportIngestionInput": {
+        "additionalProperties": false,
+        "properties": {
+          "artifactId": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "format": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "observedDigests": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "uploadTicketId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "format"
+        ],
+        "type": "object"
+      },
+      "DeliveryTestRun": {
+        "additionalProperties": false,
+        "properties": {
+          "applicationEnvironmentId": {
+            "type": "string"
+          },
+          "applicationId": {
+            "type": "string"
+          },
+          "bundleArtifactDigest": {
+            "type": "string"
+          },
+          "checklistResults": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryChecklistResult"
+            },
+            "type": "array"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "durationMs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "executionAttempt": {
+            "type": "integer"
+          },
+          "executionTaskId": {
+            "type": "string"
+          },
+          "failedCases": {
+            "type": "integer"
+          },
+          "failureSamples": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryTestFailureSample"
+            },
+            "type": "array"
+          },
+          "finishedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "injectedEndpointsSummary": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "invalidationReason": {
+            "type": "string"
+          },
+          "observedTargetProof": {
+            "$ref": "#/components/schemas/DeliveryObservedTargetProof"
+          },
+          "passedCases": {
+            "type": "integer"
+          },
+          "releaseBundleId": {
+            "type": "string"
+          },
+          "reportArtifactId": {
+            "type": "string"
+          },
+          "reportFormat": {
+            "type": "string"
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "skippedCases": {
+            "type": "integer"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "submittedBy": {
+            "type": "string"
+          },
+          "testPlanId": {
+            "type": "string"
+          },
+          "testPlanVersion": {
+            "type": "integer"
+          },
+          "totalCases": {
+            "type": "integer"
+          },
+          "triggerSource": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "verdictScope": {
+            "type": "string"
+          },
+          "workflowNodeId": {
+            "type": "string"
+          },
+          "workflowRunId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "testPlanId",
+          "testPlanVersion",
+          "applicationId",
+          "applicationEnvironmentId",
+          "triggerSource",
+          "status",
+          "verdictScope",
+          "totalCases",
+          "passedCases",
+          "failedCases",
+          "skippedCases",
+          "durationMs",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "DeliveryTestRunEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DeliveryTestRun"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "DeliveryTestRunListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryTestRun"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "DeliveryTestRunTriggerInput": {
+        "additionalProperties": false,
+        "properties": {
+          "applicationEnvironmentId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "endpointSelector": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "releaseBundleId": {
+            "type": "string"
+          },
+          "triggerSource": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "applicationEnvironmentId"
+        ],
+        "type": "object"
+      },
       "DeliveryTrigger": {
         "additionalProperties": false,
         "properties": {
@@ -21843,6 +24268,647 @@
         ],
         "type": "object"
       },
+      "DeliveryVMCancelRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "vmIds": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "DeliveryVMCommandDiffItem": {
+        "additionalProperties": false,
+        "properties": {
+          "currentHash": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "previousHash": {
+            "type": "string"
+          },
+          "sanitizedPreview": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "sanitizedPreview"
+        ],
+        "type": "object"
+      },
+      "DeliveryVMDeployment": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "deploy",
+              "rollback",
+              "retry_failed_hosts"
+            ],
+            "type": "string"
+          },
+          "allowedRecoveryActions": {
+            "items": {
+              "enum": [
+                "reprobe",
+                "retry_failed_hosts",
+                "create_rollback_plan",
+                "cancel"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "applicationEnvironmentId": {
+            "type": "string"
+          },
+          "applicationId": {
+            "type": "string"
+          },
+          "artifactPath": {
+            "type": "string"
+          },
+          "artifactSha256": {
+            "type": "string"
+          },
+          "commandRevision": {
+            "type": "integer"
+          },
+          "commandRevisionDigest": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "deliveryPlanId": {
+            "type": "string"
+          },
+          "deployDir": {
+            "type": "string"
+          },
+          "errorMessage": {
+            "type": "string"
+          },
+          "finishedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "hosts": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryVMHostExecution"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "manifestDigest": {
+            "type": "string"
+          },
+          "releaseBundleId": {
+            "type": "string"
+          },
+          "sanitizedCommandDiff": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryVMCommandDiffItem"
+            },
+            "type": "array"
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "sourceDeploymentId": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "partial_success",
+              "failed",
+              "cancel_requested",
+              "canceled",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "stopOnWaveFailure": {
+            "type": "boolean"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/DeliveryVMDeploymentSummary"
+          },
+          "targetId": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "waveSize": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "applicationId",
+          "applicationEnvironmentId",
+          "releaseBundleId",
+          "action",
+          "status",
+          "commandRevision",
+          "summary",
+          "hosts",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "DeliveryVMDeploymentEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DeliveryVMDeployment"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "DeliveryVMDeploymentListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryVMDeployment"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "DeliveryVMDeploymentSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "failedCount": {
+            "type": "integer"
+          },
+          "switchedCount": {
+            "type": "integer"
+          },
+          "totalHosts": {
+            "type": "integer"
+          },
+          "unchangedCount": {
+            "type": "integer"
+          },
+          "unknownCount": {
+            "type": "integer"
+          },
+          "verifiedCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "totalHosts",
+          "switchedCount",
+          "unchangedCount",
+          "unknownCount",
+          "failedCount",
+          "verifiedCount"
+        ],
+        "type": "object"
+      },
+      "DeliveryVMDeployRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "applicationEnvironmentId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "applicationId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "artifactFilePath": {
+            "type": "string"
+          },
+          "expectedCommandRevision": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "releaseBundleId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "stopOnWaveFailure": {
+            "type": "boolean"
+          },
+          "targetId": {
+            "type": "string"
+          },
+          "vmIds": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "waveSize": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "applicationId",
+          "applicationEnvironmentId",
+          "releaseBundleId"
+        ],
+        "type": "object"
+      },
+      "DeliveryVMHostExecution": {
+        "additionalProperties": false,
+        "properties": {
+          "agentId": {
+            "type": "string"
+          },
+          "allowedActions": {
+            "items": {
+              "enum": [
+                "reprobe",
+                "retry",
+                "rollback",
+                "cancel"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "applicationEnvironmentId": {
+            "type": "string"
+          },
+          "applicationId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deploymentId": {
+            "type": "string"
+          },
+          "errorMessage": {
+            "type": "string"
+          },
+          "executionStatus": {
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "failed",
+              "cancel_requested",
+              "canceled",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "executionTaskId": {
+            "type": "string"
+          },
+          "finishedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "frozenTransportMode": {
+            "enum": [
+              "ssh_relay",
+              "vm_agent"
+            ],
+            "type": "string"
+          },
+          "groupKey": {
+            "type": "string"
+          },
+          "hostAddress": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastProbeAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lockKey": {
+            "type": "string"
+          },
+          "logsSummary": {
+            "type": "string"
+          },
+          "observedReleaseDigest": {
+            "type": "string"
+          },
+          "previousReleaseDigest": {
+            "type": "string"
+          },
+          "releaseDir": {
+            "type": "string"
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "sshBindingRevision": {
+            "type": "integer"
+          },
+          "sshCommandId": {
+            "type": "string"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "targetEffectiveStatus": {
+            "enum": [
+              "switched",
+              "unchanged",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string"
+          },
+          "targetReleaseDigest": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "verificationStatus": {
+            "enum": [
+              "pending",
+              "passed",
+              "failed",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "vmId": {
+            "type": "string"
+          },
+          "vmName": {
+            "type": "string"
+          },
+          "waveIndex": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "deploymentId",
+          "vmId",
+          "waveIndex",
+          "frozenTransportMode",
+          "executionStatus",
+          "targetEffectiveStatus",
+          "verificationStatus",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "DeliveryVMReprobeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "vmIds": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "DeliveryVMRetryFailedRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expectedCommandRevision": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "vmIds": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "DeliveryVMRollbackRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "releaseBundleId": {
+            "type": "string"
+          },
+          "vmIds": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "DeliveryVMRuntime": {
+        "additionalProperties": false,
+        "properties": {
+          "applicationEnvironmentId": {
+            "type": "string"
+          },
+          "applicationId": {
+            "type": "string"
+          },
+          "canDeploy": {
+            "type": "boolean"
+          },
+          "canEditCommands": {
+            "type": "boolean"
+          },
+          "commandRevision": {
+            "type": "integer"
+          },
+          "commandRevisionDigest": {
+            "type": "string"
+          },
+          "deployDir": {
+            "type": "string"
+          },
+          "hosts": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryVMRuntimeHost"
+            },
+            "type": "array"
+          },
+          "latestDeployment": {
+            "$ref": "#/components/schemas/DeliveryVMDeployment"
+          },
+          "recentDeployments": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryVMDeployment"
+            },
+            "type": "array"
+          },
+          "sanitizedCommandPreview": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryVMCommandDiffItem"
+            },
+            "type": "array"
+          },
+          "serviceId": {
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string"
+          },
+          "transportMode": {
+            "enum": [
+              "ssh_relay",
+              "vm_agent",
+              "auto"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "applicationId",
+          "applicationEnvironmentId",
+          "serviceId",
+          "targetId",
+          "deployDir",
+          "transportMode",
+          "commandRevision",
+          "hosts"
+        ],
+        "type": "object"
+      },
+      "DeliveryVMRuntimeEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DeliveryVMRuntime"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "DeliveryVMRuntimeHost": {
+        "additionalProperties": false,
+        "properties": {
+          "activeLockKey": {
+            "type": "string"
+          },
+          "agentId": {
+            "type": "string"
+          },
+          "groupKey": {
+            "type": "string"
+          },
+          "hostAddress": {
+            "type": "string"
+          },
+          "lastDeployedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastProbeAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "observedReleaseDigest": {
+            "type": "string"
+          },
+          "resolvedTransportMode": {
+            "enum": [
+              "ssh_relay",
+              "vm_agent",
+              "unavailable"
+            ],
+            "type": "string"
+          },
+          "sshBindingRevision": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "targetEffectiveStatus": {
+            "enum": [
+              "switched",
+              "unchanged",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "verificationStatus": {
+            "enum": [
+              "pending",
+              "passed",
+              "failed",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "vmId": {
+            "type": "string"
+          },
+          "vmName": {
+            "type": "string"
+          },
+          "waveIndex": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "vmId",
+          "vmName",
+          "status",
+          "resolvedTransportMode"
+        ],
+        "type": "object"
+      },
       "DeliveryWorkflow": {
         "additionalProperties": false,
         "properties": {
@@ -21907,6 +24973,27 @@
             "maxLength": 160,
             "minLength": 1,
             "type": "string"
+          },
+          "stages": {
+            "description": "Optional dynamic delivery stages resolved from a v2 workflow template or explicit workflow definition. Defaults to standard build, plan, deploy, health when omitted; environment floor policies cannot be bypassed.",
+            "items": {
+              "enum": [
+                "build",
+                "plan",
+                "preflight",
+                "test_plan",
+                "manual_approval",
+                "deploy",
+                "publish",
+                "health",
+                "notify",
+                "rollback"
+              ],
+              "type": "string"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "type": "array"
           },
           "stopOnFailure": {
             "default": true,
@@ -23606,6 +26693,31 @@
         ],
         "type": "object"
       },
+      "DockerConfigFileMount": {
+        "additionalProperties": false,
+        "description": "Controlled config file artifact synced from a verified file_artifact release bundle into a bounded Compose config path.",
+        "properties": {
+          "mode": {
+            "pattern": "^0?[0-7]{3,4}$",
+            "type": "string"
+          },
+          "releaseBundleFilePath": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "targetRelativePath": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "releaseBundleFilePath",
+          "targetRelativePath"
+        ],
+        "type": "object"
+      },
       "DockerConfigurationChange": {
         "additionalProperties": false,
         "description": "Replace one explicit top-level configuration field using exactly one typed value. Unsupported target fields, duplicate fields, nulls and runtime/identity fields are rejected. Empty strings/objects clear supported fields; TTL zero clears expiry and zero host ports restore the documented defaults 20000/39999.",
@@ -24193,6 +27305,13 @@
         "additionalProperties": false,
         "description": "A host_service target with executorKind docker_compose. Uses an existing Docker project for both single-container and Compose deployments. clusterId and namespace must be empty. Images are supplied by a verified release bundle; unmapped services must already use immutable image digests.",
         "properties": {
+          "configFileMounts": {
+            "items": {
+              "$ref": "#/components/schemas/DockerConfigFileMount"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
           "hostId": {
             "minLength": 1,
             "type": "string"
@@ -24230,6 +27349,14 @@
           "applicationId": {
             "minLength": 1,
             "type": "string"
+          },
+          "configFileDigests": {
+            "additionalProperties": {
+              "pattern": "^sha256:[a-f0-9]{64}$",
+              "type": "string"
+            },
+            "maxProperties": 32,
+            "type": "object"
           },
           "deliveryPlanId": {
             "minLength": 1,
@@ -30877,6 +34004,13 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "runnerLabels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Optional capability labels reported by the runner for subset matching against task requiredRunnerLabels.",
+            "type": "object"
           },
           "runtimeEndpoint": {
             "type": "string"
@@ -40007,6 +43141,23 @@
         ],
         "type": "object"
       },
+      "KubernetesCronJobTriggerInput": {
+        "additionalProperties": false,
+        "description": "Optional preconditions and name override for triggering a one-off Job from a CronJob.",
+        "properties": {
+          "expectedUid": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "jobName": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "KubernetesCustomResource": {
         "additionalProperties": false,
         "properties": {
@@ -43518,6 +46669,23 @@
         ],
         "type": "object"
       },
+      "KubernetesJobRerunInput": {
+        "additionalProperties": false,
+        "description": "Optional preconditions and name override for rerunning a Job as a new Job instance.",
+        "properties": {
+          "expectedUid": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "jobName": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "KubernetesLease": {
         "additionalProperties": false,
         "properties": {
@@ -45071,6 +48239,14 @@
             "format": "int32",
             "type": "integer",
             "x-go-type-skip-optional-pointer": false
+          },
+          "image": {
+            "description": "Container image reported in kubelet ContainerStatus.",
+            "type": "string"
+          },
+          "imageId": {
+            "description": "Runtime imageID (including resolved sha256 digest when available) reported in kubelet ContainerStatus.",
+            "type": "string"
           },
           "kind": {
             "enum": [
@@ -80384,6 +83560,14 @@
           "artifactDigest": {
             "type": "string"
           },
+          "artifactKind": {
+            "enum": [
+              "oci_image",
+              "file_artifact",
+              "app_package"
+            ],
+            "type": "string"
+          },
           "artifactRef": {
             "type": "string"
           },
@@ -80400,11 +83584,34 @@
           "id": {
             "type": "string"
           },
+          "manifestDigest": {
+            "type": "string"
+          },
           "metadata": {
             "additionalProperties": {
               "$ref": "#/components/schemas/StructuredJSONValue"
             },
             "type": "object"
+          },
+          "packageFiles": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveryBundlePackageFile"
+            },
+            "type": "array"
+          },
+          "signatureKeyId": {
+            "type": "string"
+          },
+          "signaturePayload": {
+            "type": "string"
+          },
+          "signatureStatus": {
+            "enum": [
+              "unsigned",
+              "verified",
+              "invalid"
+            ],
+            "type": "string"
           },
           "sourceType": {
             "type": "string"
@@ -80472,6 +83679,9 @@
           },
           "autoRollback": {
             "type": "boolean"
+          },
+          "floorPolicy": {
+            "$ref": "#/components/schemas/DeliveryFloorPolicy"
           },
           "requiresApproval": {
             "type": "boolean"
@@ -80573,6 +83783,9 @@
           "applicationEnvironmentId": {
             "type": "string"
           },
+          "artifactPublish": {
+            "$ref": "#/components/schemas/ArtifactPublishConfiguration"
+          },
           "clusterId": {
             "type": "string"
           },
@@ -80628,6 +83841,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "vm": {
+            "$ref": "#/components/schemas/VMDeliveryConfiguration"
+          },
           "waveKey": {
             "type": "string"
           },
@@ -80652,6 +83868,9 @@
       "ReleaseTargetInput": {
         "additionalProperties": false,
         "properties": {
+          "artifactPublish": {
+            "$ref": "#/components/schemas/ArtifactPublishConfiguration"
+          },
           "clusterId": {
             "type": "string"
           },
@@ -80698,6 +83917,9 @@
           },
           "targetKind": {
             "type": "string"
+          },
+          "vm": {
+            "$ref": "#/components/schemas/VMDeliveryConfiguration"
           },
           "waveKey": {
             "type": "string"
@@ -91774,6 +94996,166 @@
           "section",
           "sortOrder",
           "enabled"
+        ],
+        "type": "object"
+      },
+      "VMDeliveryConfiguration": {
+        "additionalProperties": false,
+        "description": "Controlled Virtual Machine deployment specification for executorKind vm_package supporting ssh_relay and vm_agent dual transports.",
+        "properties": {
+          "artifactFilePath": {
+            "type": "string"
+          },
+          "commandRevision": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "deployDir": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "healthCheck": {
+            "$ref": "#/components/schemas/VMHealthCheckSpec"
+          },
+          "hostOverrides": {
+            "items": {
+              "$ref": "#/components/schemas/VMHostTransportOverride"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "keepReleases": {
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "preSwitchCommands": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "reloadCommand": {
+            "type": "string"
+          },
+          "stopOnWaveFailure": {
+            "type": "boolean"
+          },
+          "transportMode": {
+            "enum": [
+              "ssh_relay",
+              "vm_agent",
+              "auto"
+            ],
+            "type": "string"
+          },
+          "unpackCommand": {
+            "type": "string"
+          },
+          "vmIds": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          },
+          "waveSize": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "vmIds",
+          "transportMode",
+          "deployDir"
+        ],
+        "type": "object"
+      },
+      "VMHealthCheckSpec": {
+        "additionalProperties": false,
+        "description": "Bounded post-switch verification probe for a Virtual Machine deployment.",
+        "properties": {
+          "command": {
+            "type": "string"
+          },
+          "expectedStatus": {
+            "maximum": 399,
+            "minimum": 200,
+            "type": "integer"
+          },
+          "intervalSeconds": {
+            "maximum": 60,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "http",
+              "tcp",
+              "command"
+            ],
+            "type": "string"
+          },
+          "port": {
+            "maximum": 65535,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "retries": {
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "timeoutSeconds": {
+            "maximum": 300,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "VMHostTransportOverride": {
+        "additionalProperties": false,
+        "description": "Optional per-VM transport, agent, SSH binding revision, and wave/group assignment.",
+        "properties": {
+          "agentId": {
+            "type": "string"
+          },
+          "groupKey": {
+            "type": "string"
+          },
+          "sshBindingRevision": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "transportMode": {
+            "enum": [
+              "ssh_relay",
+              "vm_agent"
+            ],
+            "type": "string"
+          },
+          "vmId": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "waveIndex": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "vmId"
         ],
         "type": "object"
       },
@@ -113127,6 +116509,84 @@
         }
       }
     },
+    "/application-environments/{applicationEnvironmentID}/targets/{targetID}/ownership": {
+      "put": {
+        "description": "Explicitly transition an imported release target between observe_only and managed ownership with live UID, spec digest, external controller, and workload-kind authorization checks.",
+        "operationId": "updateApplicationEnvironmentTargetOwnership",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "applicationEnvironmentID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "targetID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationEnvironmentTargetOwnershipRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationEnvironmentEnvelope"
+                }
+              }
+            },
+            "description": "Target ownership updated with optimistic concurrency check.",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.application-environments.update"
+          ],
+          "mode": "all"
+        }
+      }
+    },
     "/application-environments/{applicationEnvironmentID}/targets/{targetID}/relations": {
       "get": {
         "description": "Read UID-verified metadata relationships for an imported root. Every source retains Kubernetes and Soha authorization. Rules are observational metadata, never permission grants. Partial coverage is explicit; no provider configuration values are returned.",
@@ -113830,6 +117290,54 @@
         }
       }
     },
+    "/applications/{applicationID}/application-environments/{applicationEnvironmentID}/services/{serviceID}/compose-runtime": {
+      "get": {
+        "operationId": "getApplicationServiceComposeRuntime",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ApplicationID"
+          },
+          {
+            "$ref": "#/components/parameters/ApplicationEnvironmentID"
+          },
+          {
+            "$ref": "#/components/parameters/ServiceID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryComposeRuntimeEnvelope"
+                }
+              }
+            },
+            "description": "Read-only Docker Compose runtime projection for a delivery service including containers, published ports, endpoints, and authorized log/terminal links."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Applications",
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.application-environments.view",
+            "docker.projects.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
     "/applications/{applicationID}/application-environments/{applicationEnvironmentID}/services/{serviceID}/pods": {
       "get": {
         "operationId": "getApplicationServicePods",
@@ -113872,6 +117380,54 @@
         "x-soha-permissions": {
           "keys": [
             "delivery.application-environments.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/applications/{applicationID}/application-environments/{applicationEnvironmentID}/services/{serviceID}/vm-runtime": {
+      "get": {
+        "operationId": "getApplicationServiceVMRuntime",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ApplicationID"
+          },
+          {
+            "$ref": "#/components/parameters/ApplicationEnvironmentID"
+          },
+          {
+            "$ref": "#/components/parameters/ServiceID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryVMRuntimeEnvelope"
+                }
+              }
+            },
+            "description": "Read-only Virtual Machine service runtime projection including bound hosts, frozen transports, observed release digests, latest deployment partial-success matrix, and recovery actions."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Applications",
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.application-environments.view",
+            "virtualization.vms.view"
           ],
           "mode": "all"
         }
@@ -125351,6 +128907,74 @@
         }
       }
     },
+    "/clusters/{clusterID}/workloads/cronjobs/{cronJobName}/trigger": {
+      "post": {
+        "operationId": "triggerKubernetesCronJob",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClusterID"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesCronJobName"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KubernetesCronJobTriggerInput"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesJobDetailEnvelope"
+                }
+              }
+            },
+            "description": "Created one-off Kubernetes Job detail."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Trigger a one-off Kubernetes Job from a CronJob",
+        "tags": [
+          "Platform"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.workloads.cron-jobs.view",
+            "platform.workloads.jobs.create"
+          ],
+          "mode": "all"
+        }
+      }
+    },
     "/clusters/{clusterID}/workloads/cronjobs/{cronJobName}/yaml": {
       "get": {
         "operationId": "getKubernetesCronJobYaml",
@@ -126199,6 +129823,74 @@
         "x-soha-implementation-status": "implemented",
         "x-soha-permissions": {
           "keys": [
+            "platform.workloads.jobs.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/clusters/{clusterID}/workloads/jobs/{jobName}/rerun": {
+      "post": {
+        "operationId": "rerunKubernetesJob",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClusterID"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesJobName"
+          },
+          {
+            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KubernetesJobRerunInput"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KubernetesJobDetailEnvelope"
+                }
+              }
+            },
+            "description": "Created rerun Kubernetes Job detail."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "501": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Create a new Kubernetes Job cloning an existing Job pod template",
+        "tags": [
+          "Platform"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.workloads.jobs.create",
             "platform.workloads.jobs.view"
           ],
           "mode": "all"
@@ -134900,6 +138592,240 @@
         }
       }
     },
+    "/delivery/artifact-traces": {
+      "get": {
+        "operationId": "traceDeliveryArtifactByDigest",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "sha256",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "applicationId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryArtifactTraceEnvelope"
+                }
+              }
+            },
+            "description": "Authorized reverse traceability matches from file or manifest sha256 to build, bundle, test runs, and approvals."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.release-bundles.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/artifact-uploads/{ticketID}": {
+      "put": {
+        "operationId": "uploadExecutionArtifactByTicket",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticketID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Short-lived upload ticket token (alternatively provided via Authorization Bearer token).",
+            "in": "header",
+            "name": "X-Soha-Upload-Token",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryArtifactUploadTicketEnvelope"
+                }
+              }
+            },
+            "description": "Uploaded artifact verified with authoritative server-side sha256."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [],
+        "tags": [
+          "Runner"
+        ]
+      }
+    },
+    "/delivery/artifact-uploads/{ticketID}/complete": {
+      "post": {
+        "operationId": "completeChunkedExecutionArtifactUpload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticketID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Short-lived upload ticket token (alternatively provided via Authorization Bearer token).",
+            "in": "header",
+            "name": "X-Soha-Upload-Token",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryArtifactUploadTicketEnvelope"
+                }
+              }
+            },
+            "description": "Assembled all uploaded parts in streaming mode, computed authoritative sha256, and committed the execution artifact."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [],
+        "tags": [
+          "Runner"
+        ]
+      }
+    },
+    "/delivery/artifact-uploads/{ticketID}/parts/{partNumber}": {
+      "put": {
+        "operationId": "uploadExecutionArtifactPart",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticketID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "partNumber",
+            "required": true,
+            "schema": {
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Short-lived upload ticket token (alternatively provided via Authorization Bearer token).",
+            "in": "header",
+            "name": "X-Soha-Upload-Token",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryArtifactUploadTicketEnvelope"
+                }
+              }
+            },
+            "description": "Stored one bounded upload part and recorded its server-side sha256."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [],
+        "tags": [
+          "Runner"
+        ]
+      }
+    },
     "/delivery/artifacts": {
       "get": {
         "operationId": "listDeliveryArtifacts",
@@ -134996,6 +138922,50 @@
         "x-soha-permissions": {
           "keys": [
             "delivery.execution-tasks.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/artifacts/{artifactID}/download": {
+      "get": {
+        "operationId": "downloadDeliveryArtifact",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "artifactID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Authorized binary artifact content streamed from object storage."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.release-bundles.view"
           ],
           "mode": "all"
         }
@@ -135265,6 +139235,381 @@
         "x-soha-permissions": {
           "keys": [
             "delivery.applications.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/channel-publications": {
+      "get": {
+        "operationId": "listDeliveryChannelPublications",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "applicationId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "applicationEnvironmentId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "serviceId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "releaseBundleId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channelKind",
+            "required": false,
+            "schema": {
+              "enum": [
+                "soha_software_library",
+                "object_storage_or_apphosting",
+                "controlled_webhook"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channelKey",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "targetEffectiveStatus",
+            "required": false,
+            "schema": {
+              "enum": [
+                "pending",
+                "pending_channel_ack",
+                "published_visible",
+                "withdrawn",
+                "failed"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryChannelPublicationListEnvelope"
+                }
+              }
+            },
+            "description": "Scoped artifact channel publication records with three-state status and selected file digests."
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.release-bundles.view"
+          ],
+          "mode": "all"
+        }
+      },
+      "post": {
+        "operationId": "publishDeliveryChannelArtifact",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryChannelPublishRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryChannelPublicationEnvelope"
+                }
+              }
+            },
+            "description": "Published verified artifact bundle to a controlled distribution channel after governance checks."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.trigger"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/channel-publications/{publicationID}": {
+      "get": {
+        "operationId": "getDeliveryChannelPublication",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "publicationID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryChannelPublicationEnvelope"
+                }
+              }
+            },
+            "description": "Single channel publication record."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.release-bundles.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/channel-publications/{publicationID}/ack": {
+      "post": {
+        "operationId": "acknowledgeDeliveryChannelPublication",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "publicationID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "One-time publication acknowledgment token (alternatively provided via Authorization Bearer token).",
+            "in": "header",
+            "name": "X-Soha-Channel-Ack-Token",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Unix timestamp in seconds within +/-15 minutes bound into the HMAC-SHA256 signature (alternatively supplied as t=<unix>,sha256=<hex> in X-Soha-Signature-256).",
+            "in": "header",
+            "name": "X-Soha-Timestamp",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "HMAC-SHA256 signature over \"<timestamp>\\ndelivery.channel.ack\\n<publicationID>\\n<rawBody>\" using the publication webhook secret.",
+            "in": "header",
+            "name": "X-Soha-Signature-256",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryChannelAckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryChannelPublicationEnvelope"
+                }
+              }
+            },
+            "description": "Verified external channel acknowledgment transitioning pending_channel_ack to published_visible or failed."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [],
+        "tags": [
+          "Delivery"
+        ]
+      }
+    },
+    "/delivery/channel-publications/{publicationID}/reprobe": {
+      "post": {
+        "operationId": "reprobeDeliveryChannelPublication",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "publicationID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryChannelPublicationEnvelope"
+                }
+              }
+            },
+            "description": "Re-probed channel visibility and updated publication status."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.trigger"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/channel-publications/{publicationID}/withdraw": {
+      "post": {
+        "operationId": "withdrawDeliveryChannelPublication",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "publicationID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryChannelWithdrawRequest"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryChannelPublicationEnvelope"
+                }
+              }
+            },
+            "description": "Withdrawn channel publication display."
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.trigger"
           ],
           "mode": "all"
         }
@@ -135959,6 +140304,61 @@
           ],
           "mode": "all"
         }
+      }
+    },
+    "/delivery/execution-tasks/{taskID}/artifact-upload-tickets": {
+      "post": {
+        "operationId": "createExecutionArtifactUploadTicket",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TaskID"
+          },
+          {
+            "description": "Per-attempt task callback token (alternatively provided via Authorization Bearer token).",
+            "in": "header",
+            "name": "X-Soha-Callback-Token",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryArtifactUploadTicketRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryArtifactUploadTicketEnvelope"
+                }
+              }
+            },
+            "description": "Issued short-lived artifact upload ticket shared by test reports and build artifacts."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [],
+        "tags": [
+          "Runner"
+        ]
       }
     },
     "/delivery/execution-tasks/{taskID}/artifacts": {
@@ -138212,6 +142612,227 @@
         }
       }
     },
+    "/delivery/release-bundles/{bundleID}/promote": {
+      "post": {
+        "operationId": "promoteDeliveryReleaseBundle",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BundleID"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryReleaseBundlePromoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseBundleEnvelope"
+                }
+              }
+            },
+            "description": "Promoted immutable release bundle preserving manifest digest and build provenance."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.trigger"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/release-bundles/{bundleID}/signature": {
+      "post": {
+        "operationId": "attachReleaseBundleSignature",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/BundleID"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryReleaseBundleSignatureRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseBundleEnvelope"
+                }
+              }
+            },
+            "description": "Cryptographically verified release bundle with persisted signature attestation."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.builds.trigger",
+            "delivery.application-environments.update"
+          ],
+          "mode": "any"
+        }
+      }
+    },
+    "/delivery/runner-identities": {
+      "get": {
+        "operationId": "listDeliveryRunnerIdentities",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryRunnerIdentityListEnvelope"
+                }
+              }
+            },
+            "description": "Administrator-registered runner identities with trusted capability labels and SecretLease authorization."
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "settings.system-integrations.view",
+            "delivery.application-environments.view",
+            "delivery.registries.view"
+          ],
+          "mode": "any"
+        }
+      }
+    },
+    "/delivery/runner-identities/{agentID}": {
+      "delete": {
+        "operationId": "deleteDeliveryRunnerIdentity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agentID",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted trusted runner identity."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "settings.system-integrations.delete"
+          ],
+          "mode": "all"
+        }
+      },
+      "put": {
+        "operationId": "upsertDeliveryRunnerIdentity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agentID",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryRunnerIdentityInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryRunnerIdentityEnvelope"
+                }
+              }
+            },
+            "description": "Saved trusted runner identity."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "settings.system-integrations.update"
+          ],
+          "mode": "all"
+        }
+      }
+    },
     "/delivery/runtime/builds/{buildID}": {
       "get": {
         "operationId": "getDeliveryRuntimeBuild",
@@ -138463,6 +143084,128 @@
             "delivery.workflows.view"
           ],
           "mode": "all"
+        }
+      }
+    },
+    "/delivery/signing-keys": {
+      "get": {
+        "operationId": "listDeliverySigningKeys",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "applicationId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliverySigningKeyListEnvelope"
+                }
+              }
+            },
+            "description": "Trusted Ed25519 bundle signature verification public keys."
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "settings.system-integrations.view",
+            "delivery.application-environments.view",
+            "delivery.registries.view",
+            "delivery.release-bundles.view"
+          ],
+          "mode": "any"
+        }
+      },
+      "post": {
+        "description": "Registers an Ed25519 verification public key. Global keys (empty applicationId) require settings.system-integrations.create; application-scoped keys require delivery.application-environments.create with application write scope.",
+        "operationId": "createDeliverySigningKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliverySigningKeyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliverySigningKeyEnvelope"
+                }
+              }
+            },
+            "description": "Registered trusted Ed25519 verification public key."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "settings.system-integrations.create",
+            "delivery.application-environments.create"
+          ],
+          "mode": "any"
+        }
+      }
+    },
+    "/delivery/signing-keys/{keyID}": {
+      "delete": {
+        "description": "Deletes an Ed25519 verification public key. Global keys require settings.system-integrations.delete; application-scoped keys require delivery.application-environments.delete with application write scope.",
+        "operationId": "deleteDeliverySigningKey",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "keyID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted trusted signing public key."
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "settings.system-integrations.delete",
+            "delivery.application-environments.delete"
+          ],
+          "mode": "any"
         }
       }
     },
@@ -139547,6 +144290,682 @@
         }
       }
     },
+    "/delivery/test-governance": {
+      "get": {
+        "operationId": "listDeliveryTestGovernance",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "applicationId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "applicationEnvironmentId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "releaseBundleId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryTestGovernanceListEnvelope"
+                }
+              }
+            },
+            "description": "Server-evaluated candidate bundle x environment promotion gate matrix."
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.release-bundles.view",
+            "delivery.execution-tasks.view",
+            "delivery.workflows.view",
+            "delivery.applications.view"
+          ],
+          "mode": "any"
+        }
+      }
+    },
+    "/delivery/test-plans": {
+      "get": {
+        "operationId": "listDeliveryTestPlans",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "applicationId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "serviceId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "testKind",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "enabled",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryTestPlanListEnvelope"
+                }
+              }
+            },
+            "description": "Delivery test plans list."
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.release-bundles.view",
+            "delivery.execution-tasks.view",
+            "delivery.workflows.view",
+            "delivery.applications.view"
+          ],
+          "mode": "any"
+        }
+      },
+      "post": {
+        "operationId": "createDeliveryTestPlan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryTestPlanInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryTestPlanEnvelope"
+                }
+              }
+            },
+            "description": "Created delivery test plan."
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.workflows.trigger"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/test-plans/{testPlanID}": {
+      "delete": {
+        "operationId": "deleteDeliveryTestPlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "testPlanID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted delivery test plan."
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.workflows.trigger"
+          ],
+          "mode": "all"
+        }
+      },
+      "get": {
+        "operationId": "getDeliveryTestPlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "testPlanID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryTestPlanEnvelope"
+                }
+              }
+            },
+            "description": "Delivery test plan detail."
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.release-bundles.view",
+            "delivery.execution-tasks.view",
+            "delivery.workflows.view",
+            "delivery.applications.view"
+          ],
+          "mode": "any"
+        }
+      },
+      "put": {
+        "operationId": "updateDeliveryTestPlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "testPlanID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryTestPlanInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryTestPlanEnvelope"
+                }
+              }
+            },
+            "description": "Updated delivery test plan."
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.workflows.trigger"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/test-plans/{testPlanID}/endpoint-preview": {
+      "post": {
+        "operationId": "previewDeliveryTestPlanEndpoints",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "testPlanID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryTestEndpointPreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryTestEndpointPreviewEnvelope"
+                }
+              }
+            },
+            "description": "Deterministic resolved endpoints that will be injected into the test run."
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.release-bundles.view",
+            "delivery.execution-tasks.view",
+            "delivery.workflows.view",
+            "delivery.applications.view"
+          ],
+          "mode": "any"
+        }
+      }
+    },
+    "/delivery/test-plans/{testPlanID}/runs": {
+      "post": {
+        "operationId": "triggerDeliveryTestRun",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "testPlanID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryTestRunTriggerInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryTestRunEnvelope"
+                }
+              }
+            },
+            "description": "Queued or started delivery test run with pre-run target proof snapshot."
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.workflows.trigger"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/test-runs": {
+      "get": {
+        "operationId": "listDeliveryTestRuns",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "applicationId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "applicationEnvironmentId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "serviceId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "testPlanId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "releaseBundleId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "verdictScope",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryTestRunListEnvelope"
+                }
+              }
+            },
+            "description": "Delivery test runs list."
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.release-bundles.view",
+            "delivery.execution-tasks.view",
+            "delivery.workflows.view",
+            "delivery.applications.view"
+          ],
+          "mode": "any"
+        }
+      }
+    },
+    "/delivery/test-runs/{testRunID}": {
+      "get": {
+        "operationId": "getDeliveryTestRun",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "testRunID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryTestRunEnvelope"
+                }
+              }
+            },
+            "description": "Delivery test run detail."
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.release-bundles.view",
+            "delivery.execution-tasks.view",
+            "delivery.workflows.view",
+            "delivery.applications.view"
+          ],
+          "mode": "any"
+        }
+      }
+    },
+    "/delivery/test-runs/{testRunID}/manual-result": {
+      "post": {
+        "operationId": "submitDeliveryManualTestResult",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "testRunID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryManualChecklistSubmission"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryTestRunEnvelope"
+                }
+              }
+            },
+            "description": "Finalized manual checklist test run with observed target proof evaluation."
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.workflows.trigger"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/test-runs/{testRunID}/report": {
+      "post": {
+        "operationId": "ingestDeliveryTestReport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "testRunID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryTestReportIngestionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryTestRunEnvelope"
+                }
+              }
+            },
+            "description": "Parsed test report and evaluated promotion eligibility."
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.workflows.trigger"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/test-runs/{testRunID}/report/preview": {
+      "get": {
+        "operationId": "previewDeliveryTestReport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "testRunID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Sandboxed HTML or JSON report preview served with strict CSP isolation headers."
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.release-bundles.view",
+            "delivery.execution-tasks.view",
+            "delivery.workflows.view",
+            "delivery.applications.view"
+          ],
+          "mode": "any"
+        }
+      }
+    },
     "/delivery/triggers": {
       "get": {
         "description": "List triggers within the caller's target permissions. Trigger configuration never executes its target.",
@@ -139936,6 +145355,445 @@
         "tags": [
           "Delivery"
         ]
+      }
+    },
+    "/delivery/vm-deployments": {
+      "get": {
+        "operationId": "listDeliveryVMDeployments",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "applicationId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "applicationEnvironmentId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "serviceId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "queued",
+                "running",
+                "completed",
+                "partial_success",
+                "failed",
+                "cancel_requested",
+                "canceled",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryVMDeploymentListEnvelope"
+                }
+              }
+            },
+            "description": "Authorized Virtual Machine deployment records with per-host three-state partial-success details."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.view"
+          ],
+          "mode": "all"
+        }
+      },
+      "post": {
+        "operationId": "createDeliveryVMDeployment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryVMDeployRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryVMDeploymentEnvelope"
+                }
+              }
+            },
+            "description": "Governed Virtual Machine deployment created with per-host frozen transport modes (ssh_relay or vm_agent), exclusive host locks, and sanitized remote command diff."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.trigger",
+            "virtualization.vms.connect"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/vm-deployments/{deploymentID}": {
+      "get": {
+        "operationId": "getDeliveryVMDeployment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deploymentID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryVMDeploymentEnvelope"
+                }
+              }
+            },
+            "description": "Single Virtual Machine deployment detail with per-host three-state records and recovery actions."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/vm-deployments/{deploymentID}/cancel": {
+      "post": {
+        "operationId": "cancelDeliveryVMDeployment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deploymentID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryVMCancelRequest"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryVMDeploymentEnvelope"
+                }
+              }
+            },
+            "description": "Requested cancellation transitioning running hosts to cancel_requested and settling unreachable hosts to unknown instead of hanging."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.trigger"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/vm-deployments/{deploymentID}/reprobe": {
+      "post": {
+        "operationId": "reprobeDeliveryVMDeployment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deploymentID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryVMReprobeRequest"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryVMDeploymentEnvelope"
+                }
+              }
+            },
+            "description": "Re-probed Virtual Machine deployment reconciling unknown hosts against observed symlink release digests."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.trigger",
+            "virtualization.vms.connect"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/vm-deployments/{deploymentID}/retry-failed": {
+      "post": {
+        "operationId": "retryFailedDeliveryVMDeployment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deploymentID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryVMRetryFailedRequest"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryVMDeploymentEnvelope"
+                }
+              }
+            },
+            "description": "New child VM deployment retrying only failed or unchanged hosts without re-touching already switched healthy hosts."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.trigger",
+            "virtualization.vms.connect"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/delivery/vm-deployments/{deploymentID}/rollback": {
+      "post": {
+        "operationId": "rollbackDeliveryVMDeployment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deploymentID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryVMRollbackRequest"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryVMDeploymentEnvelope"
+                }
+              }
+            },
+            "description": "Governed rollback VM deployment targeting only hosts that were switched in the source deployment."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.trigger",
+            "virtualization.vms.connect"
+          ],
+          "mode": "all"
+        }
       }
     },
     "/delivery/workflow-catalog": {

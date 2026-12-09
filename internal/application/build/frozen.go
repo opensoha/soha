@@ -103,12 +103,27 @@ func (s *Service) freezePrepared(ctx context.Context, prepared domainbuild.Prepa
 	if err := s.freezeExternalPipeline(ctx, &prepared); err != nil {
 		return prepared, err
 	}
+	return finalizeFrozenBuild(prepared)
+}
+
+func finalizeFrozenBuild(prepared domainbuild.Prepared) (domainbuild.Prepared, error) {
 	var err error
+	nonOCI := domainapp.IsNonOCIOutputKind(metadataString(prepared.Metadata, "outputKind"))
+	if nonOCI {
+		// Typed output specs become JSON maps in stored snapshots.
+		prepared, err = copyPrepared(prepared)
+		if err != nil {
+			return prepared, err
+		}
+	}
 	prepared.Fingerprint, err = buildFingerprint(prepared)
 	if err != nil {
 		return prepared, err
 	}
 	prepared.Metadata["buildFingerprint"] = prepared.Fingerprint
+	if nonOCI {
+		return prepared, nil
+	}
 	// Detach all nested configuration from the editable application and template.
 	return copyPrepared(prepared)
 }
@@ -156,7 +171,10 @@ func resolveFrozenBuildArgs(prepared *domainbuild.Prepared) error {
 		}
 	}
 	prepared.Input.BuildArgs, prepared.Metadata["buildArgs"] = args, args
-	source := &domainapp.BuildSource{Type: domainapp.BuildSourceType(metadataString(prepared.Metadata, "buildSourceType")), Config: config}
+	source := &domainapp.BuildSource{
+		Type: domainapp.BuildSourceType(metadataString(prepared.Metadata, "buildSourceType")), Config: config,
+		OutputKind: metadataString(prepared.Metadata, "outputKind"),
+	}
 	commands, err := buildExecutionCommands(source, prepared.Metadata, prepared.ImageRef)
 	if err != nil {
 		return err
@@ -180,8 +198,8 @@ func buildFingerprint(prepared domainbuild.Prepared) (string, error) {
 	for _, key := range []string{"workspace", "runtime", "commands", "buildArgs", "variables", "buildSourceConfig", "buildTemplateVersion", "buildTemplateContentDigest"} {
 		inputs[key] = prepared.Metadata[key]
 	}
-	// Keep legacy fingerprints stable when the optional CNB/secret inputs are absent.
-	for _, key := range []string{"buildpacks", "secretRefs", "externalPipeline"} {
+	// Keep legacy fingerprints stable when optional execution inputs are absent.
+	for _, key := range []string{"buildpacks", "secretRefs", "externalPipeline", "outputKind", "artifactOutputSpec", "artifactUploadPlan", "requiredRunnerLabels", "signingSecretAliases", "requireTrustedRunner"} {
 		if value, exists := prepared.Metadata[key]; exists {
 			inputs[key] = value
 		}

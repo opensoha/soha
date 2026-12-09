@@ -2,6 +2,7 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -61,7 +62,10 @@ func New(ctx context.Context) (*App, error) {
 			controlPlane.AgentRuntime.Labels[key] = value
 		}
 	}
-	runner := runnerpkg.New(controlPlane, logger)
+	runner := runnerpkg.NewWithConfig(runnerpkg.Config{
+		ControlPlaneConfig: controlPlane,
+		RunnerLabels:       controlPlane.AgentRuntime.Labels,
+	}, logger)
 	runner.SetSSHExecutor(cfg.Kubernetes.ID, slices.Contains(cfg.Security.AllowedActions, "runtime.vm_ssh.connect") && slices.Contains(cfg.Security.AllowedActions, "runtime.vm_ssh.execute"))
 	if client != nil {
 		runner.SetManifestExecutor(client, cfg.Kubernetes.ID, cfg.Auth.BearerToken)
@@ -87,13 +91,15 @@ func (a *App) Shutdown(ctx context.Context) error {
 	if a.cancel != nil {
 		a.cancel()
 	}
+	var serverErr, runnerErr error
 	if a.Server != nil {
-		if err := a.Server.Shutdown(ctx); err != nil {
-			return err
-		}
+		serverErr = a.Server.Shutdown(ctx)
+	}
+	if a.Runner != nil {
+		runnerErr = a.Runner.Wait(ctx)
 	}
 	if a.Logger != nil {
 		_ = a.Logger.Sync()
 	}
-	return nil
+	return errors.Join(serverErr, runnerErr)
 }

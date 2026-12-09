@@ -577,6 +577,9 @@ func validateInput(input domainapp.UpsertInput) error {
 }
 
 func validateServiceInput(input domainapp.ServiceInput) error {
+	if err := input.ValidateServiceRole(); err != nil {
+		return err
+	}
 	if strings.TrimSpace(input.Name) == "" {
 		return fmt.Errorf("%w: service name is required", apperrors.ErrInvalidArgument)
 	}

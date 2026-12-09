@@ -1197,6 +1197,11 @@
       "classification": "public"
     },
     {
+      "method": "POST",
+      "path": "/api/v1/clusters/:clusterID/workloads/cronjobs/:cronJobName/trigger",
+      "classification": "public"
+    },
+    {
       "method": "GET",
       "path": "/api/v1/clusters/:clusterID/workloads/cronjobs/:cronJobName/yaml",
       "classification": "public"
@@ -1324,6 +1329,11 @@
     {
       "method": "GET",
       "path": "/api/v1/clusters/:clusterID/workloads/jobs/:jobName/metrics",
+      "classification": "public"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/clusters/:clusterID/workloads/jobs/:jobName/rerun",
       "classification": "public"
     },
     {

@@ -155,6 +155,9 @@ func (w *Workloads) GetJobDetail(ctx context.Context, principal domainidentity.P
 		},
 		finalize: func(item *domainresource.JobDetailView, decision domainaccess.Decision, _ domaincluster.Connection) {
 			item.AllowedActions = stringifyActions(decision.AllowedActions)
+			if w.canCreateBatchJob(ctx, principal, clusterID, namespace) {
+				item.AllowedActions = append(item.AllowedActions, string(domainaccess.ActionCreate))
+			}
 		},
 	})
 }
@@ -192,6 +195,9 @@ func (w *Workloads) GetCronJobDetail(ctx context.Context, principal domainidenti
 		},
 		finalize: func(item *domainresource.CronJobDetailView, decision domainaccess.Decision, _ domaincluster.Connection) {
 			item.AllowedActions = stringifyActions(decision.AllowedActions)
+			if w.canCreateBatchJob(ctx, principal, clusterID, namespace) {
+				item.AllowedActions = append(item.AllowedActions, string(domainaccess.ActionCreate))
+			}
 		},
 	})
 }

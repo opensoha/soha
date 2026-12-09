@@ -973,16 +973,31 @@ describe('delivery runtime detail pages', () => {
 
   it.each([
     { workloadKind: 'CustomResource', sourceStatus: 'linked' as const },
-    { workloadKind: 'Deployment', sourceStatus: 'linked' as const },
     { workloadKind: 'Deployment', sourceStatus: 'replaced' as const },
-    { workloadKind: 'Job' },
-  ])('does not expose Deployment actions for an observation root: %j', async (source) => {
+  ])('does not query or expose actions for non-actionable observation root: %j', async (source) => {
     const container = await renderWithProviders(
       <ServiceRuntimeActions applicationId="app-1" workloads={[{ ...ref, ...source }]} />,
       base,
     )
     expect(container.querySelector('.soha-service-runtime-actions')).toBeNull()
     expect(testState.apiGet.mock.calls.some(([path]) => path.includes('/workloads/'))).toBe(false)
+  })
+
+  it.each([
+    { workloadKind: 'Deployment', sourceStatus: 'linked' as const },
+    { workloadKind: 'Job' },
+  ])('does not expose actions when server returns no permitted actions: %j', async (source) => {
+    testState.apiGet.mockResolvedValueOnce({
+      data: {
+        environment: { name: 'test', isProduction: false },
+        deployment: { allowedActions: [] },
+      },
+    } as never)
+    const container = await renderWithProviders(
+      <ServiceRuntimeActions applicationId="app-1" workloads={[{ ...ref, ...source }]} />,
+      base,
+    )
+    expect(container.querySelector('.soha-service-runtime-actions')).toBeNull()
   })
 
   it('renders compact Pods directly, without duplicating detail panels', async () => {

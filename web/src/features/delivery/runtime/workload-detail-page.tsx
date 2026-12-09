@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { ManagementState } from '@/components/management-list'
 import { deliveryQueries } from '../queries'
+import { normalizeServiceTabParam } from '../applications/service-workspace-model'
 import { applicationWorkspacePath } from '../applications/workspace-navigation'
 
 // Old workload links resolve into the application workspace instead of another navigation level.
@@ -28,12 +29,16 @@ export function ApplicationWorkloadDetailPage() {
     (service) => service.id === workload.serviceId || service.key === workload.serviceKey,
   )?.id
   const tab = search.get('tab') || 'pods'
-  const serviceTab = ['basic', 'build', 'resources', 'related-resources'].includes(tab)
-    ? tab
-    : 'pods'
+  const explicitServiceTab = search.get('serviceTab')
+  const serviceTab = explicitServiceTab
+    ? normalizeServiceTabParam(explicitServiceTab, 'pods')
+    : ['basic', 'build', 'resources', 'related-resources', 'configuration', 'tests', 'records', 'releases', 'status'].includes(tab)
+      ? normalizeServiceTabParam(tab, 'pods')
+      : 'pods'
   const next = new URLSearchParams({ tab: 'services', applicationEnvironmentId, serviceTab })
   if (serviceId) next.set('serviceId', serviceId)
   else next.set('workload', workloadName)
+  if (search.get('releaseBundleId')) next.set('releaseBundleId', search.get('releaseBundleId')!)
   const tool =
     search.get('tool') ||
     (['logs', 'terminal', 'metrics', 'events', 'yaml'].includes(tab) ? tab : '')

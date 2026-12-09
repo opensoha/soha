@@ -7,13 +7,16 @@ import (
 	"time"
 
 	domaincluster "github.com/opensoha/soha/internal/domain/cluster"
+	domainrelease "github.com/opensoha/soha/internal/domain/release"
 	k8sinfra "github.com/opensoha/soha/internal/infrastructure/kubernetes"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes/fake"
+	k8stesting "k8s.io/client-go/testing"
 )
 
 type fakeReleaseClusterManager struct {
@@ -61,6 +64,51 @@ func TestDirectRuntimeUpdateDeploymentImage(t *testing.T) {
 				if container.Name == test.wantName && container.Image != "release:v2" {
 					t.Fatalf("container image = %q, want release:v2", container.Image)
 				}
+			}
+		})
+	}
+}
+
+func TestDirectRuntimeUpdateDeploymentImageFencesIdentityAndVersion(t *testing.T) {
+	for _, tc := range []struct {
+		name, expectedUID string
+		concurrentUpdate  bool
+		wantWrites        int
+		wantErr           error
+	}{
+		{name: "matching UID", expectedUID: "live-uid", wantWrites: 1},
+		{name: "replaced deployment", expectedUID: "old-uid", wantErr: apperrors.ErrConflict},
+		{name: "concurrent write", expectedUID: "live-uid", concurrentUpdate: true, wantWrites: 1, wantErr: apperrors.ErrConflict},
+		{name: "legacy request without UID", wantWrites: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			deployment := testDeployment()
+			deployment.UID, deployment.ResourceVersion = "live-uid", "23"
+			client := fake.NewClientset(deployment)
+			writes := 0
+			client.PrependReactor("update", "deployments", func(action k8stesting.Action) (bool, runtime.Object, error) {
+				writes++
+				updateAction, ok := action.(k8stesting.UpdateAction)
+				if !ok {
+					t.Fatalf("unexpected action type: %T", action)
+				}
+				object, ok := updateAction.GetObject().(*appsv1.Deployment)
+				if !ok {
+					t.Fatalf("unexpected deployment object type: %T", updateAction.GetObject())
+				}
+				if object.ResourceVersion != deployment.ResourceVersion || object.UID != deployment.UID || object.Spec.Template.Spec.Containers[0].Image != "release:v2" {
+					t.Fatalf("unexpected deployment update: %v", object)
+				}
+				if tc.concurrentUpdate {
+					return true, nil, k8serrors.NewConflict(appsv1.Resource("deployments"), deployment.Name, errors.New("resourceVersion changed"))
+				}
+				return false, nil, nil
+			})
+			backend := NewDirectRuntime(fakeReleaseClusterManager{bundle: &k8sinfra.Bundle{Typed: client}})
+			ctx := domainrelease.WithExpectedResourceUID(t.Context(), tc.expectedUID)
+			_, _, err := backend.UpdateDeploymentImage(ctx, "cluster-a", "apps", "api", "app", "release:v2")
+			if !errors.Is(err, tc.wantErr) || writes != tc.wantWrites {
+				t.Fatalf("update error = %v, writes = %d; want %v, %d", err, writes, tc.wantErr, tc.wantWrites)
 			}
 		})
 	}

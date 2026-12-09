@@ -28,7 +28,7 @@
     },
     "DeliveryBatchTemplateDefinition": {
       "additionalProperties": false,
-      "description": "Versioned batch stage recipe. The server compiles these stages for each target and applies ordering and dependency policy.",
+      "description": "Versioned batch stage recipe. Schema version 1 uses build, plan, deploy, health; schema version 2 allows dynamic ordered stages constrained by target environment floor policies.",
       "properties": {
         "executionMode": {
           "enum": [
@@ -50,23 +50,30 @@
         },
         "schemaVersion": {
           "enum": [
-            1
+            1,
+            2
           ],
           "type": "integer"
         },
         "stages": {
-          "description": "Exactly build, plan, deploy, health in that order. Stages irrelevant to the target action are omitted; approval remains part of the final plan.",
+          "description": "Ordered batch stages. Schema v1 requires exactly build, plan, deploy, health; schema v2 supports dynamic subsets (such as build, deploy) while enforcing environment floor policies.",
           "items": {
             "enum": [
               "build",
               "plan",
+              "preflight",
+              "test_plan",
+              "manual_approval",
               "deploy",
-              "health"
+              "publish",
+              "health",
+              "notify",
+              "rollback"
             ],
             "type": "string"
           },
-          "maxItems": 4,
-          "minItems": 4,
+          "maxItems": 8,
+          "minItems": 1,
           "type": "array"
         },
         "stopOnFailure": {
@@ -995,6 +1002,27 @@
           "maxLength": 160,
           "minLength": 1,
           "type": "string"
+        },
+        "stages": {
+          "description": "Optional dynamic delivery stages resolved from a v2 workflow template or explicit workflow definition. Defaults to standard build, plan, deploy, health when omitted; environment floor policies cannot be bypassed.",
+          "items": {
+            "enum": [
+              "build",
+              "plan",
+              "preflight",
+              "test_plan",
+              "manual_approval",
+              "deploy",
+              "publish",
+              "health",
+              "notify",
+              "rollback"
+            ],
+            "type": "string"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "type": "array"
         },
         "stopOnFailure": {
           "default": true,

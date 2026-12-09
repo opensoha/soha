@@ -561,6 +561,8 @@ describe('access route authorization', () => {
   it('derives route workspace ownership for application, resource, and system routes', () => {
     expect(getRouteWorkspace(getRoute('applications'))).toBe('application')
     expect(getRouteWorkspace(getRoute('delivery-testing'))).toBe('application')
+    expect(getRouteWorkspace(getRoute('delivery-templates'))).toBe('application')
+    expect(getRouteWorkspace(getRoute('delivery-infrastructure'))).toBe('application')
     expect(getRouteWorkspace(getRoute('delivery-analysis'))).toBe('application')
     expect(getRouteWorkspace(getRoute('workloads-pods'))).toBe('resource')
     expect(getRouteWorkspace(getRoute('system-menus'))).toBe('system')
@@ -757,7 +759,7 @@ describe('access route authorization', () => {
     expect(findFirstAccessiblePathForWorkbench('delivery', snapshot)).toBe('/delivery/overview')
   })
 
-  it('groups delivery workbench menus by user task while accepting legacy backend sections', () => {
+  it('groups delivery workbench menus into eight hub entries and prunes legacy leaves', () => {
     const snapshot = buildSnapshot({
       permissionKeys: [
         'workspace.application.view',
@@ -776,30 +778,25 @@ describe('access route authorization', () => {
       visibleMenuIds: [
         'delivery-overview',
         'builds',
-        'delivery-onboarding',
-        'delivery-manifest-library',
-        'application-environments',
         'release-board',
         'delivery-testing',
-        'delivery-analysis',
+        'execution-history',
         'release-bundles',
-        'workflows',
-        'execution-tasks',
+        'delivery-templates',
+        'delivery-infrastructure',
+        'delivery-analysis',
         'releases',
         'delivery-blueprints',
         'build-templates',
         'deployment-templates',
         'workflow-templates',
+        'delivery-environment-directory',
         'registries',
+        'application-environments',
+        'delivery-manifest-library',
       ],
       visibleMenus: [
         { id: 'workflow-templates', path: '/workflow-templates', section: 'deliver', sortOrder: 1 },
-        {
-          id: 'execution-tasks',
-          path: '/delivery/execution-tasks',
-          section: 'deliver',
-          sortOrder: 2,
-        },
         { id: 'releases', path: '/releases', section: 'deliver', sortOrder: 3 },
         {
           id: 'release-bundles',
@@ -808,15 +805,8 @@ describe('access route authorization', () => {
           sortOrder: 4,
         },
         { id: 'release-board', path: '/release-board', section: 'deliver', sortOrder: 5 },
-        { id: 'workflows', path: '/workflows', section: 'deliver', sortOrder: 6 },
         { id: 'delivery-analysis', path: '/delivery/analysis', section: 'deliver', sortOrder: 7 },
         { id: 'delivery-testing', path: '/delivery/testing', section: 'deliver', sortOrder: 8 },
-        {
-          id: 'delivery-onboarding',
-          path: '/delivery/onboarding',
-          section: 'deliver',
-          sortOrder: 9,
-        },
         {
           id: 'delivery-manifest-library',
           path: '/delivery/manifests',
@@ -842,7 +832,13 @@ describe('access route authorization', () => {
           section: 'delivery-platform',
           sortOrder: 25,
         },
-        { id: 'registries', path: '/registries', section: 'deliver', sortOrder: 14 },
+        {
+          id: 'delivery-environment-directory',
+          path: '/delivery/environments',
+          section: 'deliver',
+          sortOrder: 14,
+        },
+        { id: 'registries', path: '/registries', section: 'deliver', sortOrder: 15 },
         {
           id: 'delivery-overview',
           path: '/delivery/overview',
@@ -850,6 +846,24 @@ describe('access route authorization', () => {
           sortOrder: 100,
         },
         { id: 'builds', path: '/applications', section: 'deliver', sortOrder: 99 },
+        {
+          id: 'execution-history',
+          path: '/execution-history',
+          section: 'deliver',
+          sortOrder: 16,
+        },
+        {
+          id: 'delivery-templates',
+          path: '/delivery/templates',
+          section: 'deliver',
+          sortOrder: 17,
+        },
+        {
+          id: 'delivery-infrastructure',
+          path: '/delivery/infrastructure',
+          section: 'deliver',
+          sortOrder: 18,
+        },
       ],
     })
 
@@ -863,14 +877,10 @@ describe('access route authorization', () => {
       'builds:delivery',
       'release-board:delivery',
       'delivery-testing:delivery',
-      'delivery-analysis:delivery',
+      'execution-history:delivery-records',
       'release-bundles:delivery-records',
-      'releases:delivery-records',
-      'delivery-blueprints:delivery-platform',
-      'build-templates:delivery-platform',
-      'deployment-templates:delivery-platform',
-      'workflow-templates:delivery-platform',
-      'registries:delivery-platform',
+      'delivery-templates:delivery-platform',
+      'delivery-infrastructure:delivery-platform',
     ])
   })
 
@@ -887,6 +897,7 @@ describe('access route authorization', () => {
       visibleMenuIds: [
         'builds',
         'delivery-testing',
+        'execution-history',
         'delivery-analysis',
         'release-bundles',
         'execution-tasks',
@@ -895,6 +906,12 @@ describe('access route authorization', () => {
         { id: 'builds', path: '/applications', section: 'delivery', sortOrder: 10 },
         { id: 'delivery-testing', path: '/delivery/testing', section: 'delivery', sortOrder: 40 },
         { id: 'delivery-analysis', path: '/delivery/analysis', section: 'delivery', sortOrder: 50 },
+        {
+          id: 'execution-history',
+          path: '/execution-history',
+          section: 'delivery-records',
+          sortOrder: 10,
+        },
         {
           id: 'release-bundles',
           path: '/delivery/release-bundles',
@@ -924,16 +941,25 @@ describe('access route authorization', () => {
       visibleMenuIds: [
         'builds',
         'delivery-testing',
+        'execution-history',
         'delivery-analysis',
         'release-bundles',
         'execution-tasks',
         'workflows',
         'releases',
+        'delivery-templates',
+        'delivery-infrastructure',
       ],
       visibleMenus: [
         { id: 'builds', path: '/applications', section: 'delivery', sortOrder: 10 },
         { id: 'delivery-testing', path: '/delivery/testing', section: 'delivery', sortOrder: 40 },
         { id: 'delivery-analysis', path: '/delivery/analysis', section: 'delivery', sortOrder: 50 },
+        {
+          id: 'execution-history',
+          path: '/execution-history',
+          section: 'delivery-records',
+          sortOrder: 10,
+        },
         {
           id: 'release-bundles',
           path: '/delivery/release-bundles',
@@ -948,6 +974,18 @@ describe('access route authorization', () => {
         },
         { id: 'workflows', path: '/workflows', section: 'delivery-records', sortOrder: 30 },
         { id: 'releases', path: '/releases', section: 'delivery-records', sortOrder: 40 },
+        {
+          id: 'delivery-templates',
+          path: '/delivery/templates',
+          section: 'delivery-platform',
+          sortOrder: 10,
+        },
+        {
+          id: 'delivery-infrastructure',
+          path: '/delivery/infrastructure',
+          section: 'delivery-platform',
+          sortOrder: 20,
+        },
       ],
     })
     const operatorSnapshot = buildSnapshot({
@@ -964,6 +1002,9 @@ describe('access route authorization', () => {
       visibleMenuIds: [
         'builds',
         'release-board',
+        'execution-history',
+        'delivery-templates',
+        'delivery-infrastructure',
         'application-environments',
         'build-templates',
         'workflow-templates',
@@ -972,6 +1013,24 @@ describe('access route authorization', () => {
       visibleMenus: [
         { id: 'builds', path: '/applications', section: 'delivery', sortOrder: 10 },
         { id: 'release-board', path: '/release-board', section: 'delivery', sortOrder: 30 },
+        {
+          id: 'execution-history',
+          path: '/execution-history',
+          section: 'delivery-records',
+          sortOrder: 10,
+        },
+        {
+          id: 'delivery-templates',
+          path: '/delivery/templates',
+          section: 'delivery-platform',
+          sortOrder: 10,
+        },
+        {
+          id: 'delivery-infrastructure',
+          path: '/delivery/infrastructure',
+          section: 'delivery-platform',
+          sortOrder: 20,
+        },
         {
           id: 'build-templates',
           path: '/build-templates',
@@ -1010,7 +1069,7 @@ describe('access route authorization', () => {
     expect(testerNav.map((item) => item.id)).toEqual([
       'builds',
       'delivery-testing',
-      'delivery-analysis',
+      'execution-history',
       'release-bundles',
     ])
     expect(canAccessRoute(getRoute('release-board'), testerSnapshot)).toBe(true)
@@ -1019,9 +1078,10 @@ describe('access route authorization', () => {
     expect(readonlyNav.map((item) => item.id)).toEqual([
       'builds',
       'delivery-testing',
-      'delivery-analysis',
+      'execution-history',
       'release-bundles',
-      'releases',
+      'delivery-templates',
+      'delivery-infrastructure',
     ])
     expect(canAccessRoute(getRoute('release-board'), readonlySnapshot)).toBe(true)
     expect(canAccessRoute(getRoute('application-environments'), readonlySnapshot)).toBe(true)
@@ -1030,12 +1090,44 @@ describe('access route authorization', () => {
     expect(operatorNav.map((item) => item.id)).toEqual([
       'builds',
       'release-board',
-      'build-templates',
-      'workflow-templates',
-      'registries',
+      'execution-history',
+      'delivery-templates',
+      'delivery-infrastructure',
     ])
     expect(canAccessRoute(getRoute('application-environments'), operatorSnapshot)).toBe(true)
     expect(canAccessRoute(getRoute('workflow-templates'), operatorSnapshot)).toBe(true)
+
+    const registryOnlySnapshot = buildSnapshot({
+      permissionKeys: ['workspace.application.view', 'delivery.registries.view'],
+      visibleMenuIds: ['delivery-infrastructure'],
+      visibleMenus: [
+        {
+          id: 'delivery-infrastructure',
+          path: '/delivery/infrastructure',
+          section: 'delivery-platform',
+          sortOrder: 20,
+        },
+      ],
+    })
+    expect(canAccessRoute(getRoute('registries'), registryOnlySnapshot)).toBe(true)
+    expect(canAccessRoute(getRoute('delivery-infrastructure'), registryOnlySnapshot)).toBe(true)
+    expect(canAccessRoute(getRoute('delivery-environments'), registryOnlySnapshot)).toBe(false)
+
+    const releaseOnlySnapshot = buildSnapshot({
+      permissionKeys: ['workspace.application.view', 'delivery.releases.view'],
+      visibleMenuIds: ['execution-history'],
+      visibleMenus: [
+        {
+          id: 'execution-history',
+          path: '/execution-history',
+          section: 'delivery-records',
+          sortOrder: 10,
+        },
+      ],
+    })
+    expect(canAccessRoute(getRoute('releases'), releaseOnlySnapshot)).toBe(true)
+    expect(canAccessRoute(getRoute('execution-history'), releaseOnlySnapshot)).toBe(true)
+    expect(canAccessRoute(getRoute('delivery-analysis'), releaseOnlySnapshot)).toBe(false)
   })
 
   it('preserves empty backend menu sections inside a workbench', () => {
@@ -1663,6 +1755,8 @@ describe('access route authorization', () => {
 
   it('derives passive and hidden scope modes for non-platform workspaces', () => {
     expect(getRouteScopeMode(getRoute('applications'))).toBe('passive')
+    expect(getRouteScopeMode(getRoute('delivery-templates'))).toBe('passive')
+    expect(getRouteScopeMode(getRoute('delivery-infrastructure'))).toBe('passive')
     expect(getRouteScopeMode(getRoute('system-menus'))).toBe('passive')
     expect(getRouteScopeMode(getRoute('login'))).toBe('hidden')
   })

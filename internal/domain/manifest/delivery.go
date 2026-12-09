@@ -63,7 +63,10 @@ type ServiceTemplateInputs struct {
 type DeliveryArtifacts struct {
 	ReleaseBundleID string
 	ServiceID       string
+	ArtifactKind    string
+	ManifestDigest  string
 	ContainerImages map[string]string
+	PackageFiles    []sohaapi.DeliveryBundlePackageFile
 }
 
 type GitOpsApplicationSpec struct {

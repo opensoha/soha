@@ -261,7 +261,7 @@ for (const [width, theme] of [
     )
     const { evidence, reads, failEvents } = await setup(context, page)
     await page.goto(`${target}&serviceTab=events`)
-    const state = page.getByRole('region', { name: '状态', exact: true })
+    const state = page.getByRole('region', { name: '交付记录与运行状态', exact: true })
     await expect(state).toContainText('资源已就绪')
     await expect(state).toContainText('voting-db')
     const stateBox = (await state.boundingBox())!
@@ -389,7 +389,8 @@ for (const width of [1200, 390]) {
     await expect(page.getByRole('button', { name: /发布清单$/ })).toHaveCount(0)
     const tabs = page.locator('.soha-service-summary [role="tab"]')
     await expect(tabs.first()).toContainText('Pods')
-    await expect(tabs.last()).toHaveText('资源关系')
+    await expect(tabs.last()).toHaveText('记录')
+    await expect(page.getByRole('tab', { name: '资源关系', exact: true })).toBeVisible()
     await page.screenshot({
       path: info.outputPath(`r12-pods-${width}.png`),
       fullPage: true,

@@ -336,6 +336,15 @@ function applyGoCompatibility(spec) {
   keepOptionalPropertyPointer(schemas, "KubernetesTopologyRule", "priority");
   // Named invocation scopes refine validation without changing the published map DTO.
   schemas.ApprovalRequest.properties.resourceScope["x-go-type-skip-optional-pointer"] = true;
+
+  // Preserve published Go enum constant names across oapi-codegen collision resolution.
+  schemas.PersonalEnvironmentActionRequest.properties.action["x-enum-varnames"] = [
+    "PersonalEnvironmentActionRequestActionWake",
+    "PersonalEnvironmentActionRequestActionSleep",
+    "PersonalEnvironmentActionRequestActionReconcile",
+  ];
+  schemas.TokenSet.properties.credentialKind["x-enum-varnames"] = ["Session"];
+  schemas.WorkbenchAgentRun.properties.executionOwner["x-enum-varnames"] = ["Native", "External"];
 }
 
 function anchorGoSdkSchemas(spec, schemaNames) {

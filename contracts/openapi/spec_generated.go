@@ -6,8 +6,8 @@ import _ "embed"
 
 const (
 	Version    = "0.2.6"
-	YAMLSHA256 = "398fa03b23d5806a1cad930db399fb5903ee03c13e5e021daaaab924ff0add5d"
-	JSONSHA256 = "62fe15435f8686d991717f28eba1f87252426823c4773e470e1b0ccc8bda50a1"
+	YAMLSHA256 = "ef0cedd7dc6997c3ccb06cbc68161a34fda23ac577a5ecc5fb526dd7a7e6c332"
+	JSONSHA256 = "d75b6020e1a75f96396fd9a2e6874b768d8b9ad5e8952710a790d62a1d919dc7"
 )
 
 //go:embed soha-api.yaml

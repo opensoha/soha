@@ -2,12 +2,35 @@ package runner
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 )
+
+func TestDockerComposePreflightRejectsUnmaterializedConfigFiles(t *testing.T) {
+	runner := &Runner{}
+	for _, test := range []struct {
+		name  string
+		field string
+		value any
+	}{
+		{"mounts", "configFileMounts", []any{map[string]any{"targetRelativePath": "config/site.ini"}}},
+		{"digests", "configFileDigests", map[string]string{"config/site.ini": "digest"}},
+		{"malformed digests", "configFileDigests", "digest"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			logs, err := runner.executeComposeAction(t.Context(), DockerOperation{
+				Payload: map[string]any{"action": "validate", test.field: test.value},
+			})
+			if !errors.Is(err, errDeliveryConfigFilesUnsupported) || len(logs) != 0 {
+				t.Fatalf("expected preflight to reject config files before executing Docker, got %v, %v", logs, err)
+			}
+		})
+	}
+}
 
 func TestDeliveryComposePreflightDoesNotTouchLiveWorkspace(t *testing.T) {
 	root := t.TempDir()

@@ -1,12 +1,21 @@
 package routes
 
 import (
+	"net/http"
+	"path"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	apiHandlers "github.com/opensoha/soha/internal/api/handlers"
 	apiMiddleware "github.com/opensoha/soha/internal/api/middleware"
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
+)
+
+const (
+	deliveryUploadTicketPath   = "/artifact-uploads/:ticketID"
+	deliveryUploadPartPath     = deliveryUploadTicketPath + "/parts/:partNumber"
+	deliveryUploadCompletePath = deliveryUploadTicketPath + "/complete"
+	deliveryChannelAckPath     = "/channel-publications/:publicationID/ack"
 )
 
 func registerPublicRoutes(v1 *gin.RouterGroup, cfg cfgpkg.Config, deps Dependencies) {
@@ -103,7 +112,11 @@ func registerPublicRoutes(v1 *gin.RouterGroup, cfg cfgpkg.Config, deps Dependenc
 		v1.GET("/delivery/execution-tasks/:taskID/runner-status", deps.Delivery.GetExecutionTaskRunnerStatus)
 		v1.POST("/delivery/execution-callbacks", deps.Delivery.RecordExecutionCallback)
 		v1.Group("", apiMiddleware.RequireModule(deps.ModuleState, "delivery")).POST("/delivery/execution-tasks/claim", deps.Delivery.ClaimExecutionTask)
+		v1.Group("", apiMiddleware.RequireModule(deps.ModuleState, "delivery")).POST("/delivery"+deliveryChannelAckPath,
+			limits.Middleware("delivery-channel-ack-ip", 300, time.Minute, nil),
+			limits.Middleware("delivery-channel-ack", 120, time.Minute, func(c *gin.Context) string { return c.Param("publicationID") }), deps.Delivery.AcknowledgeChannelPublication)
 	}
+	registerDeliveryUploadRoutes(v1, deps)
 	if deps.Docker != nil {
 		v1.GET("/docker/agent-installations/:installTicket/install.sh", deps.Docker.DownloadHostAgentInstaller)
 		v1.Group("", apiMiddleware.RequireModule(deps.ModuleState, "docker")).POST("/docker/agent-installations/:operationID/enroll", deps.Docker.ExchangeHostAgentEnrollment)
@@ -129,5 +142,34 @@ func registerPublicRoutes(v1 *gin.RouterGroup, cfg cfgpkg.Config, deps Dependenc
 	}
 	if deps.Platform != nil {
 		v1.Group("", apiMiddleware.RequireModule(deps.ModuleState, "aiGateway")).POST("/connectors/events", deps.Platform.IngestConnectorEvents)
+	}
+}
+
+func registerDeliveryUploadRoutes(v1 *gin.RouterGroup, deps Dependencies) {
+	if deps.DeliveryTesting == nil {
+		return
+	}
+	delivery := v1.Group("/delivery", apiMiddleware.RequireModule(deps.ModuleState, "delivery"))
+	delivery.POST("/execution-tasks/:taskID/artifact-upload-tickets", deps.DeliveryTesting.IssueUploadTicket)
+	delivery.PUT(deliveryUploadTicketPath, deps.DeliveryTesting.CompleteUploadTicket)
+	delivery.PUT(deliveryUploadPartPath, deps.DeliveryTesting.UploadTicketPart)
+	delivery.POST(deliveryUploadCompletePath, deps.DeliveryTesting.CompleteChunkedUploadTicket)
+}
+
+func deliveryUploadPrincipalMiddleware(basePath string, principal gin.HandlerFunc) gin.HandlerFunc {
+	delivery := path.Join(basePath, "delivery")
+	return func(c *gin.Context) {
+		// These handlers authenticate their own credentials, including the Bearer form.
+		switch c.FullPath() {
+		case delivery + deliveryUploadTicketPath, delivery + deliveryUploadPartPath:
+			if c.Request.Method == http.MethodPut {
+				return
+			}
+		case delivery + deliveryUploadCompletePath, delivery + deliveryChannelAckPath:
+			if c.Request.Method == http.MethodPost {
+				return
+			}
+		}
+		principal(c)
 	}
 }

@@ -1732,6 +1732,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/applications/{applicationID}/application-environments/{applicationEnvironmentID}/services/{serviceID}/compose-runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getApplicationServiceComposeRuntime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{applicationID}/application-environments/{applicationEnvironmentID}/services/{serviceID}/vm-runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getApplicationServiceVMRuntime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/applications/{applicationID}/application-environments/{applicationEnvironmentID}/workflow": {
         parameters: {
             query?: never;
@@ -1969,6 +2001,23 @@ export interface paths {
         /** @description Read UID-verified metadata relationships for an imported root. Every source retains Kubernetes and Soha authorization. Rules are observational metadata, never permission grants. Partial coverage is explicit; no provider configuration values are returned. */
         get: operations["getApplicationEnvironmentTargetRelations"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/application-environments/{applicationEnvironmentID}/targets/{targetID}/ownership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Explicitly transition an imported release target between observe_only and managed ownership with live UID, spec digest, external controller, and workload-kind authorization checks. */
+        put: operations["updateApplicationEnvironmentTargetOwnership"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3702,6 +3751,312 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/delivery/release-bundles/{bundleID}/promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["promoteDeliveryReleaseBundle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/release-bundles/{bundleID}/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["attachReleaseBundleSignature"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/artifact-traces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["traceDeliveryArtifactByDigest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/artifacts/{artifactID}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["downloadDeliveryArtifact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/signing-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDeliverySigningKeys"];
+        put?: never;
+        /** @description Registers an Ed25519 verification public key. Global keys (empty applicationId) require settings.system-integrations.create; application-scoped keys require delivery.application-environments.create with application write scope. */
+        post: operations["createDeliverySigningKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/signing-keys/{keyID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Deletes an Ed25519 verification public key. Global keys require settings.system-integrations.delete; application-scoped keys require delivery.application-environments.delete with application write scope. */
+        delete: operations["deleteDeliverySigningKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/runner-identities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDeliveryRunnerIdentities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/runner-identities/{agentID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["upsertDeliveryRunnerIdentity"];
+        post?: never;
+        delete: operations["deleteDeliveryRunnerIdentity"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/channel-publications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDeliveryChannelPublications"];
+        put?: never;
+        post: operations["publishDeliveryChannelArtifact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/channel-publications/{publicationID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDeliveryChannelPublication"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/channel-publications/{publicationID}/reprobe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reprobeDeliveryChannelPublication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/channel-publications/{publicationID}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["withdrawDeliveryChannelPublication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/channel-publications/{publicationID}/ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["acknowledgeDeliveryChannelPublication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/vm-deployments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDeliveryVMDeployments"];
+        put?: never;
+        post: operations["createDeliveryVMDeployment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/vm-deployments/{deploymentID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDeliveryVMDeployment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/vm-deployments/{deploymentID}/reprobe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reprobeDeliveryVMDeployment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/vm-deployments/{deploymentID}/retry-failed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retryFailedDeliveryVMDeployment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/vm-deployments/{deploymentID}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rollbackDeliveryVMDeployment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/vm-deployments/{deploymentID}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancelDeliveryVMDeployment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/delivery/execution-tasks": {
         parameters: {
             query?: never;
@@ -3860,6 +4215,230 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["recordExecutionCallback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/execution-tasks/{taskID}/artifact-upload-tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createExecutionArtifactUploadTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/artifact-uploads/{ticketID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["uploadExecutionArtifactByTicket"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/artifact-uploads/{ticketID}/parts/{partNumber}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["uploadExecutionArtifactPart"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/artifact-uploads/{ticketID}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["completeChunkedExecutionArtifactUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/test-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDeliveryTestPlans"];
+        put?: never;
+        post: operations["createDeliveryTestPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/test-plans/{testPlanID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDeliveryTestPlan"];
+        put: operations["updateDeliveryTestPlan"];
+        post?: never;
+        delete: operations["deleteDeliveryTestPlan"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/test-plans/{testPlanID}/endpoint-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewDeliveryTestPlanEndpoints"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/test-plans/{testPlanID}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["triggerDeliveryTestRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/test-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDeliveryTestRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/test-runs/{testRunID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getDeliveryTestRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/test-runs/{testRunID}/manual-result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["submitDeliveryManualTestResult"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/test-runs/{testRunID}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ingestDeliveryTestReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/test-runs/{testRunID}/report/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["previewDeliveryTestReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/test-governance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listDeliveryTestGovernance"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -14112,6 +14691,40 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["setKubernetesCronJobSuspend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clusters/{clusterID}/workloads/cronjobs/{cronJobName}/trigger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Trigger a one-off Kubernetes Job from a CronJob */
+        post: operations["triggerKubernetesCronJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clusters/{clusterID}/workloads/jobs/{jobName}/rerun": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a new Kubernetes Job cloning an existing Job pod template */
+        post: operations["rerunKubernetesJob"];
         delete?: never;
         options?: never;
         head?: never;
@@ -25888,6 +26501,11 @@ export interface components {
             name: string;
             /** @enum {string} */
             type: "repo_dockerfile" | "platform_build_template" | "external_pipeline" | "repo_buildpacks";
+            /**
+             * @description Optional immutable artifact output kind. Defaults to oci_image when omitted.
+             * @enum {string}
+             */
+            outputKind?: "oci_image" | "file_artifact" | "app_package";
             enabled: boolean;
             isDefault: boolean;
             buildImage?: string;
@@ -25903,6 +26521,11 @@ export interface components {
             name: string;
             /** @enum {string} */
             type: "repo_dockerfile" | "platform_build_template" | "external_pipeline" | "repo_buildpacks";
+            /**
+             * @description Optional immutable artifact output kind. Defaults to oci_image when omitted.
+             * @enum {string}
+             */
+            outputKind?: "oci_image" | "file_artifact" | "app_package";
             enabled: boolean;
             isDefault: boolean;
             buildImage?: string;
@@ -25971,10 +26594,27 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** @description Non-OCI build artifact output declaration for file_artifact and app_package build sources. */
+        ArtifactOutputSpec: {
+            outputPaths?: string[];
+            storageIntegrationId?: string;
+            /** Format: int64 */
+            maxTotalBytes?: number;
+            requiredMetadataKeys?: string[];
+            signingSecretRefs?: components["schemas"]["SecretReferenceMap"];
+            runnerLabels?: {
+                [key: string]: string;
+            };
+        };
         BuildSourceConfig: {
             externalPipeline?: components["schemas"]["ExternalPipelineConfiguration"];
             buildpacks?: components["schemas"]["BuildpacksConfiguration"];
+            artifactOutputSpec?: components["schemas"]["ArtifactOutputSpec"];
             secretRefs?: components["schemas"]["SecretReferenceMap"];
+            buildCommands?: string[];
+            runnerLabels?: {
+                [key: string]: string;
+            };
             /** @description Immutable published build template version, resolved and pinned on save when omitted. */
             buildTemplateVersion?: number;
             repositoryId?: string;
@@ -26173,6 +26813,11 @@ export interface components {
             description?: string;
             /** @enum {string} */
             serviceKind: "kubernetes_workload" | "helm_release" | "external_service" | "job";
+            /**
+             * @description Optional orthogonal service role. Derived from serviceKind when omitted.
+             * @enum {string}
+             */
+            serviceRole?: "service" | "job" | "artifact_package" | "external";
             ownerTeam?: string;
             repositoryId?: string;
             repositoryProvider?: string;
@@ -26200,6 +26845,11 @@ export interface components {
             description?: string;
             /** @enum {string} */
             serviceKind: "kubernetes_workload" | "helm_release" | "external_service" | "job";
+            /**
+             * @description Optional orthogonal service role. Derived from serviceKind when omitted.
+             * @enum {string}
+             */
+            serviceRole?: "service" | "job" | "artifact_package" | "external";
             ownerTeam?: string;
             repositoryId?: string;
             repositoryProvider?: string;
@@ -26231,6 +26881,27 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** @description Non-weakening minimum governance floor applied to an environment or distribution channel. Workflow templates may add stricter stages, never bypass required floor gates. */
+        DeliveryFloorPolicy: {
+            requirePreflight?: boolean;
+            requireApproval?: boolean;
+            requiredTestPlanKeys?: string[];
+            requiredTestPlanIds?: string[];
+            allowedTestSourceEnvIds?: string[];
+            requireSignedBundle?: boolean;
+        };
+        ApplicationEnvironmentTargetOwnershipRequest: {
+            /** @enum {string} */
+            ownershipMode: "observe_only" | "managed";
+            executorKind?: string;
+            configRef?: string;
+            /** Format: int64 */
+            rootCRGeneration?: number;
+            /** Format: date-time */
+            expectedUpdatedAt?: string;
+            expectedUid?: string;
+            expectedSpecDigest?: string;
+        };
         ReleasePolicy: {
             actionKind?: string;
             requiresApproval?: boolean;
@@ -26238,6 +26909,7 @@ export interface components {
             autoRollback?: boolean;
             rolloutTimeoutSeconds?: number;
             verificationMode?: string;
+            floorPolicy?: components["schemas"]["DeliveryFloorPolicy"];
         };
         DeliveryEnvironment: {
             id: string;
@@ -26248,6 +26920,7 @@ export interface components {
             sortOrder: number;
             isProduction: boolean;
             requiresApproval: boolean;
+            floorPolicy?: components["schemas"]["DeliveryFloorPolicy"];
             enabled: boolean;
             /** Format: date-time */
             createdAt: string;
@@ -26315,6 +26988,8 @@ export interface components {
             serviceId?: string;
             docker?: components["schemas"]["DockerDeliveryConfiguration"];
             helm?: components["schemas"]["HelmDeliveryConfiguration"];
+            artifactPublish?: components["schemas"]["ArtifactPublishConfiguration"];
+            vm?: components["schemas"]["VMDeliveryConfiguration"];
             id: string;
             applicationEnvironmentId: string;
             clusterId: string;
@@ -26343,6 +27018,8 @@ export interface components {
             serviceId?: string;
             docker?: components["schemas"]["DockerDeliveryConfiguration"];
             helm?: components["schemas"]["HelmDeliveryConfiguration"];
+            artifactPublish?: components["schemas"]["ArtifactPublishConfiguration"];
+            vm?: components["schemas"]["VMDeliveryConfiguration"];
             id?: string;
             clusterId: string;
             namespace: string;
@@ -26361,6 +27038,12 @@ export interface components {
             };
             enabled: boolean;
         };
+        /** @description Controlled config file artifact synced from a verified file_artifact release bundle into a bounded Compose config path. */
+        DockerConfigFileMount: {
+            releaseBundleFilePath: string;
+            targetRelativePath: string;
+            mode?: string;
+        };
         /** @description A host_service target with executorKind docker_compose. Uses an existing Docker project for both single-container and Compose deployments. clusterId and namespace must be empty. Images are supplied by a verified release bundle; unmapped services must already use immutable image digests. */
         DockerDeliveryConfiguration: {
             hostId: string;
@@ -26369,6 +27052,40 @@ export interface components {
             imageMappings: {
                 [key: string]: string;
             };
+            configFileMounts?: components["schemas"]["DockerConfigFileMount"][];
+        };
+        ArtifactChannelFileSelector: {
+            platform?: string;
+            arch?: string;
+            pathPattern?: string;
+        };
+        /** @description Controlled distribution channel target for executorKind artifact_publish. */
+        ArtifactPublishConfiguration: {
+            /** @enum {string} */
+            channelKind: "soha_software_library" | "object_storage_or_apphosting" | "controlled_webhook";
+            channelKey?: string;
+            channelName?: string;
+            fileSelectors?: components["schemas"]["ArtifactChannelFileSelector"][];
+            softwareId?: string;
+            softwareName?: string;
+            publisher?: string;
+            category?: string;
+            visibility?: string;
+            storageIntegrationId?: string;
+            storagePrefix?: string;
+            appHostingAppId?: string;
+            publicBaseUrl?: string;
+            webhookUrl?: string;
+            webhookSecretRef?: string;
+            allowedWebhookHosts?: string[];
+            /**
+             * @deprecated
+             * @description Reserved field; private, loopback, and link-local destinations remain blocked by server egress policy.
+             */
+            allowPrivateNetwork?: boolean;
+            requireChannelAck?: boolean;
+            probeUrl?: string;
+            probeExpectedStatus?: number;
         };
         /** @description Frozen deployment identities and digests. Compose content and environment values remain encrypted on the server. Preflight is an existing Docker operation and does not start containers. */
         DockerDeliverySnapshot: {
@@ -26386,6 +27103,9 @@ export interface components {
             deployOperationId: string;
             expectedServices: string[];
             images: {
+                [key: string]: string;
+            };
+            configFileDigests?: {
                 [key: string]: string;
             };
         };
@@ -27883,6 +28603,8 @@ export interface components {
             maxConcurrency?: number;
             workflowTemplateId?: string;
             workflowTemplateVersion?: number;
+            /** @description Optional dynamic delivery stages resolved from a v2 workflow template or explicit workflow definition. Defaults to standard build, plan, deploy, health when omitted; environment floor policies cannot be bypassed. */
+            stages?: ("build" | "plan" | "preflight" | "test_plan" | "manual_approval" | "deploy" | "publish" | "health" | "notify" | "rollback")[];
             targets: components["schemas"]["DeliveryTargetInput"][];
         };
         DeliveryWorkflowInput: {
@@ -27926,14 +28648,14 @@ export interface components {
             manifestBindingId?: string;
             manifestRevision?: number;
         };
-        /** @description Versioned batch stage recipe. The server compiles these stages for each target and applies ordering and dependency policy. */
+        /** @description Versioned batch stage recipe. Schema version 1 uses build, plan, deploy, health; schema version 2 allows dynamic ordered stages constrained by target environment floor policies. */
         DeliveryBatchTemplateDefinition: {
             /** @enum {string} */
             mode: "delivery_batch";
             /** @enum {integer} */
-            schemaVersion: 1;
-            /** @description Exactly build, plan, deploy, health in that order. Stages irrelevant to the target action are omitted; approval remains part of the final plan. */
-            stages: ("build" | "plan" | "deploy" | "health")[];
+            schemaVersion: 1 | 2;
+            /** @description Ordered batch stages. Schema v1 requires exactly build, plan, deploy, health; schema v2 supports dynamic subsets (such as build, deploy) while enforcing environment floor policies. */
+            stages: ("build" | "plan" | "preflight" | "test_plan" | "manual_approval" | "deploy" | "publish" | "health" | "notify" | "rollback")[];
             /** @enum {string} */
             executionMode: "service_serial" | "build_all_then_deploy";
             stopOnFailure: boolean;
@@ -28049,6 +28771,21 @@ export interface components {
             /** Format: date-time */
             modifiedAt?: string;
         };
+        DeliveryBundlePackageFile: {
+            artifactId?: string;
+            path: string;
+            platform?: string;
+            arch?: string;
+            appVersion?: string;
+            sha256: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            storageKey?: string;
+            contentType?: string;
+            metadata?: {
+                [key: string]: components["schemas"]["StructuredJSONValue"];
+            };
+        };
         ReleaseBundle: {
             id: string;
             applicationId: string;
@@ -28056,8 +28793,16 @@ export interface components {
             version: string;
             sourceType: string;
             status: string;
+            /** @enum {string} */
+            artifactKind?: "oci_image" | "file_artifact" | "app_package";
             artifactRef?: string;
             artifactDigest?: string;
+            manifestDigest?: string;
+            packageFiles?: components["schemas"]["DeliveryBundlePackageFile"][];
+            /** @enum {string} */
+            signatureStatus?: "unsigned" | "verified" | "invalid";
+            signatureKeyId?: string;
+            signaturePayload?: string;
             metadata?: {
                 [key: string]: components["schemas"]["StructuredJSONValue"];
             };
@@ -28171,6 +28916,11 @@ export interface components {
             latestBuild?: components["schemas"]["BuildRecord"];
             latestWorkflow?: components["schemas"]["WorkflowRun"];
             latestRelease?: components["schemas"]["ReleaseRecord"];
+            observedDigest?: string;
+            /** @enum {string} */
+            observedVersionStatus?: "verified" | "mixed" | "unavailable";
+            /** Format: date-time */
+            observedAt?: string;
         };
         ApplicationEnvironmentNavigation: {
             applicationEnvironmentId: string;
@@ -29510,6 +30260,775 @@ export interface components {
             agentId: string;
             providerKinds?: string[];
             runtimeEndpoint?: string;
+            /** @description Optional capability labels reported by the runner for subset matching against task requiredRunnerLabels. */
+            runnerLabels?: {
+                [key: string]: string;
+            };
+        };
+        DeliveryArtifactUploadPart: {
+            partNumber: number;
+            /** Format: int64 */
+            sizeBytes: number;
+            sha256: string;
+            storageKey?: string;
+            /** Format: date-time */
+            uploadedAt?: string;
+        };
+        DeliveryArtifactUploadTicketRequest: {
+            callbackToken: string;
+            artifactKind?: string;
+            relativePath: string;
+            contentType?: string;
+            /** Format: int64 */
+            maxBytes?: number;
+            storageIntegrationId?: string;
+            /** @enum {string} */
+            uploadMode?: "single" | "chunked";
+            expectedPartCount?: number;
+            fileMetadata?: {
+                [key: string]: string;
+            };
+        };
+        DeliveryArtifactUploadTicket: {
+            id: string;
+            executionTaskId: string;
+            executionAttempt?: number;
+            releaseBundleId?: string;
+            artifactKind: string;
+            relativePath: string;
+            contentType?: string;
+            /** Format: int64 */
+            maxBytes: number;
+            storageIntegrationId?: string;
+            /** @enum {string} */
+            uploadMode?: "single" | "chunked";
+            expectedPartCount?: number;
+            uploadedParts?: components["schemas"]["DeliveryArtifactUploadPart"][];
+            fileMetadata?: {
+                [key: string]: string;
+            };
+            uploadToken?: string;
+            uploadUrl?: string;
+            status: string;
+            storageKey?: string;
+            sha256?: string;
+            /** Format: int64 */
+            sizeBytes?: number;
+            artifactId?: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            completedAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        DeliveryArtifactUploadTicketEnvelope: {
+            data: components["schemas"]["DeliveryArtifactUploadTicket"];
+        };
+        DeliveryTestPassThreshold: {
+            minPassRate?: number;
+            maxFailedCases?: number;
+        };
+        DeliveryChecklistItem: {
+            key: string;
+            title: string;
+            description?: string;
+            required?: boolean;
+        };
+        DeliveryChecklistResult: {
+            key: string;
+            passed: boolean;
+            note?: string;
+            attachments?: string[];
+        };
+        DeliveryTestFailureSample: {
+            suite?: string;
+            name: string;
+            message?: string;
+            stackTrace?: string;
+            /** Format: int64 */
+            durationMs?: number;
+        };
+        DeliveryTargetProofSnapshot: {
+            targetId?: string;
+            serviceId?: string;
+            targetKind?: string;
+            workloadKind?: string;
+            workloadName?: string;
+            resourceUid?: string;
+            /** Format: int64 */
+            generation?: number;
+            /** Format: int64 */
+            observedGeneration?: number;
+            slotBindingMode?: string;
+            sourceEnvironmentId?: string;
+            referenceId?: string;
+            referenceRevision?: number;
+            observedDigests?: string[];
+            containerDigests?: {
+                [key: string]: string[];
+            };
+            readyPodCount?: number;
+            helmRevision?: number;
+            observedAt?: string;
+        };
+        DeliveryObservedTargetProof: {
+            selectedBundleDigest?: string;
+            observedDigest?: string;
+            preRun?: components["schemas"]["DeliveryTargetProofSnapshot"][];
+            postRun?: components["schemas"]["DeliveryTargetProofSnapshot"][];
+            redeployDetected?: boolean;
+            referenceSwitched?: boolean;
+            canaryMixedTraffic?: boolean;
+            proofComplete?: boolean;
+            summary?: string;
+        };
+        DeliveryTestPlan: {
+            id: string;
+            applicationId: string;
+            serviceId?: string;
+            key: string;
+            name: string;
+            description?: string;
+            testKind: string;
+            executionMode: string;
+            runnerLabels?: {
+                [key: string]: string;
+            };
+            repositoryId?: string;
+            defaultRefType?: string;
+            defaultRefValue?: string;
+            workingDir?: string;
+            commands?: string[];
+            timeoutSeconds: number;
+            envVars?: {
+                [key: string]: string;
+            };
+            secretRefs?: string[];
+            endpointSelector?: string;
+            reportFormat: string;
+            reportPaths?: string[];
+            passThreshold?: components["schemas"]["DeliveryTestPassThreshold"];
+            checklistSchema?: components["schemas"]["DeliveryChecklistItem"][];
+            enabled: boolean;
+            version: number;
+            createdBy?: string;
+            updatedBy?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        DeliveryTestPlanInput: {
+            applicationId: string;
+            serviceId?: string;
+            key: string;
+            name: string;
+            description?: string;
+            testKind: string;
+            executionMode?: string;
+            runnerLabels?: {
+                [key: string]: string;
+            };
+            repositoryId?: string;
+            defaultRefType?: string;
+            defaultRefValue?: string;
+            workingDir?: string;
+            commands?: string[];
+            timeoutSeconds?: number;
+            envVars?: {
+                [key: string]: string;
+            };
+            secretRefs?: string[];
+            endpointSelector?: string;
+            reportFormat?: string;
+            reportPaths?: string[];
+            passThreshold?: components["schemas"]["DeliveryTestPassThreshold"];
+            checklistSchema?: components["schemas"]["DeliveryChecklistItem"][];
+            enabled?: boolean;
+            expectedVersion?: number;
+        };
+        DeliveryTestPlanEnvelope: {
+            data: components["schemas"]["DeliveryTestPlan"];
+        };
+        DeliveryTestPlanListEnvelope: {
+            data: components["schemas"]["DeliveryTestPlan"][];
+        };
+        DeliveryTestEndpointPreviewRequest: {
+            applicationEnvironmentId: string;
+            endpointSelector?: string;
+        };
+        DeliveryResolvedEndpoint: {
+            name: string;
+            purpose: string;
+            scope: string;
+            url: string;
+            serviceKey?: string;
+            sourceKind?: string;
+            fromEnvRef?: boolean;
+        };
+        DeliveryTestEndpointPreview: {
+            applicationEnvironmentId: string;
+            environmentKey?: string;
+            serviceId?: string;
+            serviceKey?: string;
+            hasExposedEndpoints: boolean;
+            requiresSelection: boolean;
+            selectedEndpoint?: string;
+            endpoints: components["schemas"]["DeliveryResolvedEndpoint"][];
+            injectedEnv: {
+                [key: string]: string;
+            };
+            warnings?: string[];
+        };
+        DeliveryTestEndpointPreviewEnvelope: {
+            data: components["schemas"]["DeliveryTestEndpointPreview"];
+        };
+        DeliveryTestRunTriggerInput: {
+            applicationEnvironmentId: string;
+            releaseBundleId?: string;
+            endpointSelector?: string;
+            triggerSource?: string;
+        };
+        DeliveryManualChecklistSubmission: {
+            passed: boolean;
+            summary?: string;
+            checklistResults: components["schemas"]["DeliveryChecklistResult"][];
+        };
+        DeliveryTestReportIngestionInput: {
+            format: string;
+            content?: string;
+            artifactId?: string;
+            uploadTicketId?: string;
+            observedDigests?: string[];
+        };
+        DeliveryTestRun: {
+            id: string;
+            testPlanId: string;
+            testPlanVersion: number;
+            applicationId: string;
+            applicationEnvironmentId: string;
+            serviceId?: string;
+            releaseBundleId?: string;
+            bundleArtifactDigest?: string;
+            workflowRunId?: string;
+            workflowNodeId?: string;
+            executionTaskId?: string;
+            executionAttempt?: number;
+            triggerSource: string;
+            status: string;
+            verdictScope: string;
+            observedTargetProof?: components["schemas"]["DeliveryObservedTargetProof"];
+            invalidationReason?: string;
+            totalCases: number;
+            passedCases: number;
+            failedCases: number;
+            skippedCases: number;
+            /** Format: int64 */
+            durationMs: number;
+            failureSamples?: components["schemas"]["DeliveryTestFailureSample"][];
+            checklistResults?: components["schemas"]["DeliveryChecklistResult"][];
+            reportArtifactId?: string;
+            reportFormat?: string;
+            injectedEndpointsSummary?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            createdBy?: string;
+            submittedBy?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        DeliveryTestRunEnvelope: {
+            data: components["schemas"]["DeliveryTestRun"];
+        };
+        DeliveryTestRunListEnvelope: {
+            data: components["schemas"]["DeliveryTestRun"][];
+        };
+        DeliveryGovernanceTestPlanStatus: {
+            testPlanId: string;
+            testPlanName?: string;
+            status: string;
+            verdictScope?: string;
+            latestRunId?: string;
+            invalidationReason?: string;
+            observedDigest?: string;
+        };
+        DeliveryTestGovernanceEntry: {
+            applicationId: string;
+            applicationEnvironmentId: string;
+            environmentKey?: string;
+            releaseBundleId: string;
+            bundleVersion?: string;
+            artifactDigest?: string;
+            decision: string;
+            requiresApproval?: boolean;
+            requirePreflight?: boolean;
+            requireSignedBundle?: boolean;
+            signatureStatus?: string;
+            sourceEnvironmentIds?: string[];
+            reasons?: string[];
+            requiredPlans: components["schemas"]["DeliveryGovernanceTestPlanStatus"][];
+            recentRuns?: components["schemas"]["DeliveryTestRun"][];
+        };
+        DeliveryTestGovernanceListEnvelope: {
+            data: components["schemas"]["DeliveryTestGovernanceEntry"][];
+        };
+        DeliveryReleaseBundlePromoteRequest: {
+            targetApplicationEnvironmentId: string;
+            version?: string;
+            reason?: string;
+        };
+        DeliveryReleaseBundleSignatureRequest: {
+            keyId: string;
+            /** @enum {string} */
+            algorithm?: "ed25519";
+            signatureBase64: string;
+        };
+        DeliveryArtifactTraceBuildSummary: {
+            buildId?: string;
+            executionTaskId?: string;
+            resolvedCommit?: string;
+            refName?: string;
+            status?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+        };
+        DeliveryArtifactTraceApprovalSummary: {
+            planId: string;
+            applicationEnvironmentId?: string;
+            status: string;
+            approverId?: string;
+            /** Format: date-time */
+            approvedAt?: string;
+        };
+        DeliveryArtifactTraceMatch: {
+            artifact?: components["schemas"]["ExecutionArtifact"];
+            packageFile?: components["schemas"]["DeliveryBundlePackageFile"];
+            releaseBundle: components["schemas"]["ReleaseBundle"];
+            build?: components["schemas"]["DeliveryArtifactTraceBuildSummary"];
+            testRuns?: components["schemas"]["DeliveryTestRun"][];
+            approvals?: components["schemas"]["DeliveryArtifactTraceApprovalSummary"][];
+            channelPublications?: components["schemas"]["DeliveryChannelPublication"][];
+        };
+        DeliveryComposeEndpoint: {
+            name: string;
+            /** @enum {string} */
+            scope: "internal" | "external";
+            url: string;
+            protocol?: string;
+            hostIp?: string;
+            hostPort?: number;
+            containerPort?: number;
+            domainName?: string;
+        };
+        DeliveryComposeContainer: {
+            id: string;
+            serviceName: string;
+            containerId?: string;
+            image?: string;
+            imageDigest?: string;
+            status: string;
+            healthStatus?: string;
+            restartCount: number;
+            cpuPercent?: number;
+            /** Format: int64 */
+            memoryBytes?: number;
+            ports?: components["schemas"]["DeliveryComposeEndpoint"][];
+            /** Format: date-time */
+            lastSeenAt?: string;
+            logsStreamUrl?: string;
+            terminalUrl?: string;
+        };
+        DeliveryComposeRuntime: {
+            applicationId: string;
+            applicationEnvironmentId: string;
+            serviceId: string;
+            targetId: string;
+            hostId: string;
+            hostName?: string;
+            hostStatus?: string;
+            projectId: string;
+            projectName: string;
+            projectSlug?: string;
+            projectStatus: string;
+            /** Format: date-time */
+            lastDeployedAt?: string;
+            canViewLogs?: boolean;
+            canOpenTerminal?: boolean;
+            canDeploy?: boolean;
+            configFileMounts?: components["schemas"]["DockerConfigFileMount"][];
+            containers: components["schemas"]["DeliveryComposeContainer"][];
+            endpoints: components["schemas"]["DeliveryComposeEndpoint"][];
+        };
+        DeliveryComposeRuntimeEnvelope: {
+            data: components["schemas"]["DeliveryComposeRuntime"];
+        };
+        /** @description Bounded post-switch verification probe for a Virtual Machine deployment. */
+        VMHealthCheckSpec: {
+            /** @enum {string} */
+            kind: "http" | "tcp" | "command";
+            url?: string;
+            port?: number;
+            command?: string;
+            expectedStatus?: number;
+            timeoutSeconds?: number;
+            intervalSeconds?: number;
+            retries?: number;
+        };
+        /** @description Optional per-VM transport, agent, SSH binding revision, and wave/group assignment. */
+        VMHostTransportOverride: {
+            vmId: string;
+            /** @enum {string} */
+            transportMode?: "ssh_relay" | "vm_agent";
+            agentId?: string;
+            sshBindingRevision?: number;
+            waveIndex?: number;
+            groupKey?: string;
+        };
+        /** @description Controlled Virtual Machine deployment specification for executorKind vm_package supporting ssh_relay and vm_agent dual transports. */
+        VMDeliveryConfiguration: {
+            vmIds: string[];
+            /** @enum {string} */
+            transportMode: "ssh_relay" | "vm_agent" | "auto";
+            deployDir: string;
+            artifactFilePath?: string;
+            keepReleases?: number;
+            waveSize?: number;
+            stopOnWaveFailure?: boolean;
+            unpackCommand?: string;
+            preSwitchCommands?: string[];
+            reloadCommand?: string;
+            healthCheck?: components["schemas"]["VMHealthCheckSpec"];
+            hostOverrides?: components["schemas"]["VMHostTransportOverride"][];
+            commandRevision?: number;
+        };
+        DeliveryVMCommandDiffItem: {
+            field: string;
+            previousHash?: string;
+            currentHash?: string;
+            sanitizedPreview: string;
+        };
+        DeliveryVMHostExecution: {
+            id: string;
+            deploymentId: string;
+            applicationId?: string;
+            applicationEnvironmentId?: string;
+            serviceId?: string;
+            targetId?: string;
+            vmId: string;
+            vmName?: string;
+            hostAddress?: string;
+            waveIndex: number;
+            groupKey?: string;
+            /** @enum {string} */
+            frozenTransportMode: "ssh_relay" | "vm_agent";
+            agentId?: string;
+            sshBindingRevision?: number;
+            lockKey?: string;
+            executionTaskId?: string;
+            sshCommandId?: string;
+            /** @enum {string} */
+            executionStatus: "queued" | "running" | "completed" | "failed" | "cancel_requested" | "canceled" | "unknown";
+            /** @enum {string} */
+            targetEffectiveStatus: "switched" | "unchanged" | "unknown";
+            /** @enum {string} */
+            verificationStatus: "pending" | "passed" | "failed" | "unknown";
+            previousReleaseDigest?: string;
+            targetReleaseDigest?: string;
+            observedReleaseDigest?: string;
+            releaseDir?: string;
+            allowedActions?: ("reprobe" | "retry" | "rollback" | "cancel")[];
+            /** Format: date-time */
+            lastProbeAt?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            errorMessage?: string;
+            logsSummary?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        DeliveryVMDeploymentSummary: {
+            totalHosts: number;
+            switchedCount: number;
+            unchangedCount: number;
+            unknownCount: number;
+            failedCount: number;
+            verifiedCount: number;
+        };
+        DeliveryVMDeployment: {
+            id: string;
+            applicationId: string;
+            applicationEnvironmentId: string;
+            serviceId?: string;
+            targetId?: string;
+            releaseBundleId: string;
+            deliveryPlanId?: string;
+            /** @enum {string} */
+            action: "deploy" | "rollback" | "retry_failed_hosts";
+            sourceDeploymentId?: string;
+            manifestDigest?: string;
+            artifactPath?: string;
+            artifactSha256?: string;
+            deployDir?: string;
+            commandRevision: number;
+            commandRevisionDigest?: string;
+            sanitizedCommandDiff?: components["schemas"]["DeliveryVMCommandDiffItem"][];
+            /** @enum {string} */
+            status: "queued" | "running" | "completed" | "partial_success" | "failed" | "cancel_requested" | "canceled" | "unknown";
+            waveSize?: number;
+            stopOnWaveFailure?: boolean;
+            summary: components["schemas"]["DeliveryVMDeploymentSummary"];
+            hosts: components["schemas"]["DeliveryVMHostExecution"][];
+            allowedRecoveryActions?: ("reprobe" | "retry_failed_hosts" | "create_rollback_plan" | "cancel")[];
+            errorMessage?: string;
+            createdBy?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            finishedAt?: string;
+        };
+        DeliveryVMDeploymentEnvelope: {
+            data: components["schemas"]["DeliveryVMDeployment"];
+        };
+        DeliveryVMDeploymentListEnvelope: {
+            data: components["schemas"]["DeliveryVMDeployment"][];
+        };
+        DeliveryVMRuntimeHost: {
+            vmId: string;
+            vmName: string;
+            hostAddress?: string;
+            status: string;
+            /** @enum {string} */
+            resolvedTransportMode: "ssh_relay" | "vm_agent" | "unavailable";
+            agentId?: string;
+            sshBindingRevision?: number;
+            waveIndex?: number;
+            groupKey?: string;
+            observedReleaseDigest?: string;
+            /** @enum {string} */
+            targetEffectiveStatus?: "switched" | "unchanged" | "unknown";
+            /** @enum {string} */
+            verificationStatus?: "pending" | "passed" | "failed" | "unknown";
+            /** Format: date-time */
+            lastDeployedAt?: string;
+            /** Format: date-time */
+            lastProbeAt?: string;
+            activeLockKey?: string;
+        };
+        DeliveryVMRuntime: {
+            applicationId: string;
+            applicationEnvironmentId: string;
+            serviceId: string;
+            targetId: string;
+            deployDir: string;
+            /** @enum {string} */
+            transportMode: "ssh_relay" | "vm_agent" | "auto";
+            commandRevision: number;
+            commandRevisionDigest?: string;
+            sanitizedCommandPreview?: components["schemas"]["DeliveryVMCommandDiffItem"][];
+            canDeploy?: boolean;
+            canEditCommands?: boolean;
+            hosts: components["schemas"]["DeliveryVMRuntimeHost"][];
+            latestDeployment?: components["schemas"]["DeliveryVMDeployment"];
+            recentDeployments?: components["schemas"]["DeliveryVMDeployment"][];
+        };
+        DeliveryVMRuntimeEnvelope: {
+            data: components["schemas"]["DeliveryVMRuntime"];
+        };
+        DeliveryVMDeployRequest: {
+            applicationId: string;
+            applicationEnvironmentId: string;
+            serviceId?: string;
+            targetId?: string;
+            releaseBundleId: string;
+            artifactFilePath?: string;
+            expectedCommandRevision?: number;
+            vmIds?: string[];
+            waveSize?: number;
+            stopOnWaveFailure?: boolean;
+        };
+        DeliveryVMReprobeRequest: {
+            vmIds?: string[];
+        };
+        DeliveryVMRetryFailedRequest: {
+            vmIds?: string[];
+            expectedCommandRevision?: number;
+        };
+        DeliveryVMRollbackRequest: {
+            releaseBundleId?: string;
+            vmIds?: string[];
+            reason?: string;
+        };
+        DeliveryVMCancelRequest: {
+            vmIds?: string[];
+            reason?: string;
+        };
+        DeliveryChannelSelectedFile: {
+            artifactId?: string;
+            path: string;
+            platform?: string;
+            arch?: string;
+            appVersion?: string;
+            sha256: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            downloadUrl?: string;
+        };
+        DeliveryChannelPublication: {
+            id: string;
+            applicationId: string;
+            applicationEnvironmentId: string;
+            serviceId?: string;
+            targetId?: string;
+            releaseBundleId: string;
+            deliveryPlanId?: string;
+            executionTaskId?: string;
+            /** @enum {string} */
+            channelKind: "soha_software_library" | "object_storage_or_apphosting" | "controlled_webhook";
+            channelKey?: string;
+            channelName?: string;
+            version?: string;
+            manifestDigest?: string;
+            selectedFileDigests?: components["schemas"]["DeliveryChannelSelectedFile"][];
+            /** @enum {string} */
+            executionStatus: "queued" | "running" | "completed" | "failed" | "canceled";
+            /** @enum {string} */
+            targetEffectiveStatus: "pending" | "pending_channel_ack" | "published_visible" | "withdrawn" | "failed";
+            /** @enum {string} */
+            verificationStatus: "pending" | "passed" | "failed";
+            externalReferenceId?: string;
+            externalUrl?: string;
+            downloadUrl?: string;
+            previewUrl?: string;
+            probeUrl?: string;
+            /** Format: date-time */
+            lastProbeAt?: string;
+            /** Format: date-time */
+            publishedAt?: string;
+            /** Format: date-time */
+            withdrawnAt?: string;
+            errorMessage?: string;
+            metadata?: {
+                [key: string]: components["schemas"]["StructuredJSONValue"];
+            };
+            createdBy?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        DeliveryChannelPublicationEnvelope: {
+            data: components["schemas"]["DeliveryChannelPublication"];
+        };
+        DeliveryChannelPublicationListEnvelope: {
+            data: components["schemas"]["DeliveryChannelPublication"][];
+        };
+        DeliveryChannelPublishRequest: {
+            applicationId: string;
+            applicationEnvironmentId: string;
+            serviceId?: string;
+            targetId?: string;
+            releaseBundleId: string;
+            version?: string;
+            releaseNotes?: string;
+            selectedFilePaths?: string[];
+        };
+        DeliveryChannelWithdrawRequest: {
+            reason?: string;
+        };
+        DeliveryChannelAckRequest: {
+            /** @enum {string} */
+            status: "published_visible" | "failed";
+            /** @enum {string} */
+            verificationStatus?: "pending" | "passed" | "failed";
+            externalReferenceId?: string;
+            externalUrl?: string;
+            downloadUrl?: string;
+            previewUrl?: string;
+            errorMessage?: string;
+        };
+        DeliveryArtifactTraceResponse: {
+            sha256: string;
+            matches: components["schemas"]["DeliveryArtifactTraceMatch"][];
+        };
+        DeliveryArtifactTraceEnvelope: {
+            data: components["schemas"]["DeliveryArtifactTraceResponse"];
+        };
+        DeliverySigningKey: {
+            id: string;
+            keyId: string;
+            name: string;
+            /** @enum {string} */
+            algorithm: "ed25519";
+            publicKeyPem: string;
+            applicationId?: string;
+            enabled: boolean;
+            createdBy?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        DeliverySigningKeyInput: {
+            keyId: string;
+            name: string;
+            /** @enum {string} */
+            algorithm?: "ed25519";
+            publicKeyPem: string;
+            applicationId?: string;
+            enabled?: boolean;
+        };
+        DeliverySigningKeyEnvelope: {
+            data: components["schemas"]["DeliverySigningKey"];
+        };
+        DeliverySigningKeyListEnvelope: {
+            data: components["schemas"]["DeliverySigningKey"][];
+        };
+        DeliveryRunnerIdentity: {
+            id: string;
+            agentId: string;
+            displayName?: string;
+            trustedLabels: {
+                [key: string]: string;
+            };
+            allowSecretLease: boolean;
+            allowedSecretPurposes?: string[];
+            enabled: boolean;
+            notes?: string;
+            createdBy?: string;
+            updatedBy?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        DeliveryRunnerIdentityInput: {
+            displayName?: string;
+            trustedLabels?: {
+                [key: string]: string;
+            };
+            allowSecretLease?: boolean;
+            allowedSecretPurposes?: string[];
+            enabled?: boolean;
+            notes?: string;
+        };
+        DeliveryRunnerIdentityEnvelope: {
+            data: components["schemas"]["DeliveryRunnerIdentity"];
+        };
+        DeliveryRunnerIdentityListEnvelope: {
+            data: components["schemas"]["DeliveryRunnerIdentity"][];
         };
         ExecutionCallbackRequest: {
             callbackToken: string;
@@ -32242,6 +33761,16 @@ export interface components {
         };
         KubernetesCronJobSuspendInput: {
             suspend: boolean;
+        };
+        /** @description Optional preconditions and name override for triggering a one-off Job from a CronJob. */
+        KubernetesCronJobTriggerInput: {
+            expectedUid?: string;
+            jobName?: string;
+        };
+        /** @description Optional preconditions and name override for rerunning a Job as a new Job instance. */
+        KubernetesJobRerunInput: {
+            expectedUid?: string;
+            jobName?: string;
         };
         KubernetesSecretDetail: {
             name: string;
@@ -40242,6 +41771,10 @@ export interface components {
              * @description Exit code of the previous terminated container instance, including zero.
              */
             lastTerminationExitCode?: number;
+            /** @description Container image reported in kubelet ContainerStatus. */
+            image?: string;
+            /** @description Runtime imageID (including resolved sha256 digest when available) reported in kubelet ContainerStatus. */
+            imageId?: string;
         };
         KubernetesObservedResourceYamlInput: {
             content: string;
@@ -43991,6 +45524,7 @@ export type BuildpacksConfiguration = components['schemas']['BuildpacksConfigura
 export type BuildpacksCapability = components['schemas']['BuildpacksCapability'];
 export type BuildpacksCapabilityEnvelope = components['schemas']['BuildpacksCapabilityEnvelope'];
 export type BuildpacksExecutionSpec = components['schemas']['BuildpacksExecutionSpec'];
+export type ArtifactOutputSpec = components['schemas']['ArtifactOutputSpec'];
 export type BuildSourceConfig = components['schemas']['BuildSourceConfig'];
 export type ExternalPipelineConfiguration = components['schemas']['ExternalPipelineConfiguration'];
 export type ExternalPipelineExecutionSpec = components['schemas']['ExternalPipelineExecutionSpec'];
@@ -44006,6 +45540,8 @@ export type ApplicationService = components['schemas']['ApplicationService'];
 export type ApplicationServiceInput = components['schemas']['ApplicationServiceInput'];
 export type BuildPolicy = components['schemas']['BuildPolicy'];
 export type ResourceSelector = components['schemas']['ResourceSelector'];
+export type DeliveryFloorPolicy = components['schemas']['DeliveryFloorPolicy'];
+export type ApplicationEnvironmentTargetOwnershipRequest = components['schemas']['ApplicationEnvironmentTargetOwnershipRequest'];
 export type ReleasePolicy = components['schemas']['ReleasePolicy'];
 export type DeliveryEnvironment = components['schemas']['DeliveryEnvironment'];
 export type ResourceRelationSource = components['schemas']['ResourceRelationSource'];
@@ -44018,7 +45554,10 @@ export type ResourceRelationsView = components['schemas']['ResourceRelationsView
 export type ResourceRelationsEnvelope = components['schemas']['ResourceRelationsEnvelope'];
 export type ReleaseTarget = components['schemas']['ReleaseTarget'];
 export type ReleaseTargetInput = components['schemas']['ReleaseTargetInput'];
+export type DockerConfigFileMount = components['schemas']['DockerConfigFileMount'];
 export type DockerDeliveryConfiguration = components['schemas']['DockerDeliveryConfiguration'];
+export type ArtifactChannelFileSelector = components['schemas']['ArtifactChannelFileSelector'];
+export type ArtifactPublishConfiguration = components['schemas']['ArtifactPublishConfiguration'];
 export type DockerDeliverySnapshot = components['schemas']['DockerDeliverySnapshot'];
 export type RegistryConnectionMetadata = components['schemas']['RegistryConnectionMetadata'];
 export type RegistryConnection = components['schemas']['RegistryConnection'];
@@ -44185,6 +45724,7 @@ export type DeliveryBatchListEnvelope = components['schemas']['DeliveryBatchList
 export type WorkflowNodeRun = components['schemas']['WorkflowNodeRun'];
 export type WorkflowRun = components['schemas']['WorkflowRun'];
 export type ExecutionArtifact = components['schemas']['ExecutionArtifact'];
+export type DeliveryBundlePackageFile = components['schemas']['DeliveryBundlePackageFile'];
 export type ReleaseBundle = components['schemas']['ReleaseBundle'];
 export type OperationState = components['schemas']['OperationState'];
 export type ApplicationBindingSummary = components['schemas']['ApplicationBindingSummary'];
@@ -44341,6 +45881,76 @@ export type ExecutionLog = components['schemas']['ExecutionLog'];
 export type ExecutionLogListEnvelope = components['schemas']['ExecutionLogListEnvelope'];
 export type ExecutionTask = components['schemas']['ExecutionTask'];
 export type ExecutionTaskClaimRequest = components['schemas']['ExecutionTaskClaimRequest'];
+export type DeliveryArtifactUploadPart = components['schemas']['DeliveryArtifactUploadPart'];
+export type DeliveryArtifactUploadTicketRequest = components['schemas']['DeliveryArtifactUploadTicketRequest'];
+export type DeliveryArtifactUploadTicket = components['schemas']['DeliveryArtifactUploadTicket'];
+export type DeliveryArtifactUploadTicketEnvelope = components['schemas']['DeliveryArtifactUploadTicketEnvelope'];
+export type DeliveryTestPassThreshold = components['schemas']['DeliveryTestPassThreshold'];
+export type DeliveryChecklistItem = components['schemas']['DeliveryChecklistItem'];
+export type DeliveryChecklistResult = components['schemas']['DeliveryChecklistResult'];
+export type DeliveryTestFailureSample = components['schemas']['DeliveryTestFailureSample'];
+export type DeliveryTargetProofSnapshot = components['schemas']['DeliveryTargetProofSnapshot'];
+export type DeliveryObservedTargetProof = components['schemas']['DeliveryObservedTargetProof'];
+export type DeliveryTestPlan = components['schemas']['DeliveryTestPlan'];
+export type DeliveryTestPlanInput = components['schemas']['DeliveryTestPlanInput'];
+export type DeliveryTestPlanEnvelope = components['schemas']['DeliveryTestPlanEnvelope'];
+export type DeliveryTestPlanListEnvelope = components['schemas']['DeliveryTestPlanListEnvelope'];
+export type DeliveryTestEndpointPreviewRequest = components['schemas']['DeliveryTestEndpointPreviewRequest'];
+export type DeliveryResolvedEndpoint = components['schemas']['DeliveryResolvedEndpoint'];
+export type DeliveryTestEndpointPreview = components['schemas']['DeliveryTestEndpointPreview'];
+export type DeliveryTestEndpointPreviewEnvelope = components['schemas']['DeliveryTestEndpointPreviewEnvelope'];
+export type DeliveryTestRunTriggerInput = components['schemas']['DeliveryTestRunTriggerInput'];
+export type DeliveryManualChecklistSubmission = components['schemas']['DeliveryManualChecklistSubmission'];
+export type DeliveryTestReportIngestionInput = components['schemas']['DeliveryTestReportIngestionInput'];
+export type DeliveryTestRun = components['schemas']['DeliveryTestRun'];
+export type DeliveryTestRunEnvelope = components['schemas']['DeliveryTestRunEnvelope'];
+export type DeliveryTestRunListEnvelope = components['schemas']['DeliveryTestRunListEnvelope'];
+export type DeliveryGovernanceTestPlanStatus = components['schemas']['DeliveryGovernanceTestPlanStatus'];
+export type DeliveryTestGovernanceEntry = components['schemas']['DeliveryTestGovernanceEntry'];
+export type DeliveryTestGovernanceListEnvelope = components['schemas']['DeliveryTestGovernanceListEnvelope'];
+export type DeliveryReleaseBundlePromoteRequest = components['schemas']['DeliveryReleaseBundlePromoteRequest'];
+export type DeliveryReleaseBundleSignatureRequest = components['schemas']['DeliveryReleaseBundleSignatureRequest'];
+export type DeliveryArtifactTraceBuildSummary = components['schemas']['DeliveryArtifactTraceBuildSummary'];
+export type DeliveryArtifactTraceApprovalSummary = components['schemas']['DeliveryArtifactTraceApprovalSummary'];
+export type DeliveryArtifactTraceMatch = components['schemas']['DeliveryArtifactTraceMatch'];
+export type DeliveryComposeEndpoint = components['schemas']['DeliveryComposeEndpoint'];
+export type DeliveryComposeContainer = components['schemas']['DeliveryComposeContainer'];
+export type DeliveryComposeRuntime = components['schemas']['DeliveryComposeRuntime'];
+export type DeliveryComposeRuntimeEnvelope = components['schemas']['DeliveryComposeRuntimeEnvelope'];
+export type VMHealthCheckSpec = components['schemas']['VMHealthCheckSpec'];
+export type VMHostTransportOverride = components['schemas']['VMHostTransportOverride'];
+export type VMDeliveryConfiguration = components['schemas']['VMDeliveryConfiguration'];
+export type DeliveryVMCommandDiffItem = components['schemas']['DeliveryVMCommandDiffItem'];
+export type DeliveryVMHostExecution = components['schemas']['DeliveryVMHostExecution'];
+export type DeliveryVMDeploymentSummary = components['schemas']['DeliveryVMDeploymentSummary'];
+export type DeliveryVMDeployment = components['schemas']['DeliveryVMDeployment'];
+export type DeliveryVMDeploymentEnvelope = components['schemas']['DeliveryVMDeploymentEnvelope'];
+export type DeliveryVMDeploymentListEnvelope = components['schemas']['DeliveryVMDeploymentListEnvelope'];
+export type DeliveryVMRuntimeHost = components['schemas']['DeliveryVMRuntimeHost'];
+export type DeliveryVMRuntime = components['schemas']['DeliveryVMRuntime'];
+export type DeliveryVMRuntimeEnvelope = components['schemas']['DeliveryVMRuntimeEnvelope'];
+export type DeliveryVMDeployRequest = components['schemas']['DeliveryVMDeployRequest'];
+export type DeliveryVMReprobeRequest = components['schemas']['DeliveryVMReprobeRequest'];
+export type DeliveryVMRetryFailedRequest = components['schemas']['DeliveryVMRetryFailedRequest'];
+export type DeliveryVMRollbackRequest = components['schemas']['DeliveryVMRollbackRequest'];
+export type DeliveryVMCancelRequest = components['schemas']['DeliveryVMCancelRequest'];
+export type DeliveryChannelSelectedFile = components['schemas']['DeliveryChannelSelectedFile'];
+export type DeliveryChannelPublication = components['schemas']['DeliveryChannelPublication'];
+export type DeliveryChannelPublicationEnvelope = components['schemas']['DeliveryChannelPublicationEnvelope'];
+export type DeliveryChannelPublicationListEnvelope = components['schemas']['DeliveryChannelPublicationListEnvelope'];
+export type DeliveryChannelPublishRequest = components['schemas']['DeliveryChannelPublishRequest'];
+export type DeliveryChannelWithdrawRequest = components['schemas']['DeliveryChannelWithdrawRequest'];
+export type DeliveryChannelAckRequest = components['schemas']['DeliveryChannelAckRequest'];
+export type DeliveryArtifactTraceResponse = components['schemas']['DeliveryArtifactTraceResponse'];
+export type DeliveryArtifactTraceEnvelope = components['schemas']['DeliveryArtifactTraceEnvelope'];
+export type DeliverySigningKey = components['schemas']['DeliverySigningKey'];
+export type DeliverySigningKeyInput = components['schemas']['DeliverySigningKeyInput'];
+export type DeliverySigningKeyEnvelope = components['schemas']['DeliverySigningKeyEnvelope'];
+export type DeliverySigningKeyListEnvelope = components['schemas']['DeliverySigningKeyListEnvelope'];
+export type DeliveryRunnerIdentity = components['schemas']['DeliveryRunnerIdentity'];
+export type DeliveryRunnerIdentityInput = components['schemas']['DeliveryRunnerIdentityInput'];
+export type DeliveryRunnerIdentityEnvelope = components['schemas']['DeliveryRunnerIdentityEnvelope'];
+export type DeliveryRunnerIdentityListEnvelope = components['schemas']['DeliveryRunnerIdentityListEnvelope'];
 export type ExecutionCallbackRequest = components['schemas']['ExecutionCallbackRequest'];
 export type OperationalPlanChange = components['schemas']['OperationalPlanChange'];
 export type OperationalPlan = components['schemas']['OperationalPlan'];
@@ -44626,6 +46236,8 @@ export type KubernetesResourceYamlInput = components['schemas']['KubernetesResou
 export type KubernetesConfigMapDataInput = components['schemas']['KubernetesConfigMapDataInput'];
 export type KubernetesSecretDataInput = components['schemas']['KubernetesSecretDataInput'];
 export type KubernetesCronJobSuspendInput = components['schemas']['KubernetesCronJobSuspendInput'];
+export type KubernetesCronJobTriggerInput = components['schemas']['KubernetesCronJobTriggerInput'];
+export type KubernetesJobRerunInput = components['schemas']['KubernetesJobRerunInput'];
 export type KubernetesSecretDetail = components['schemas']['KubernetesSecretDetail'];
 export type KubernetesSecretDetailEnvelope = components['schemas']['KubernetesSecretDetailEnvelope'];
 export type KubernetesConfigMapDetail = components['schemas']['KubernetesConfigMapDetail'];
@@ -49799,6 +51411,60 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
+    getApplicationServiceComposeRuntime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationID: components["parameters"]["ApplicationID"];
+                applicationEnvironmentID: components["parameters"]["ApplicationEnvironmentID"];
+                serviceID: components["parameters"]["ServiceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read-only Docker Compose runtime projection for a delivery service including containers, published ports, endpoints, and authorized log/terminal links. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryComposeRuntimeEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getApplicationServiceVMRuntime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationID: components["parameters"]["ApplicationID"];
+                applicationEnvironmentID: components["parameters"]["ApplicationEnvironmentID"];
+                serviceID: components["parameters"]["ServiceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read-only Virtual Machine service runtime projection including bound hosts, frozen transports, observed release digests, latest deployment partial-success matrix, and recovery actions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryVMRuntimeEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
     saveApplicationEnvironmentWorkflow: {
         parameters: {
             query?: never;
@@ -50362,6 +52028,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ResourceRelationsEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    updateApplicationEnvironmentTargetOwnership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationEnvironmentID: string;
+                targetID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplicationEnvironmentTargetOwnershipRequest"];
+            };
+        };
+        responses: {
+            /** @description Target ownership updated with optimistic concurrency check. */
+            200: {
+                headers: {
+                    "Cache-Control": "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationEnvironmentEnvelope"];
                 };
             };
             400: components["responses"]["Error"];
@@ -54183,6 +55881,628 @@ export interface operations {
             };
         };
     };
+    promoteDeliveryReleaseBundle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bundleID: components["parameters"]["BundleID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryReleaseBundlePromoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Promoted immutable release bundle preserving manifest digest and build provenance. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseBundleEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    attachReleaseBundleSignature: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bundleID: components["parameters"]["BundleID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryReleaseBundleSignatureRequest"];
+            };
+        };
+        responses: {
+            /** @description Cryptographically verified release bundle with persisted signature attestation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseBundleEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    traceDeliveryArtifactByDigest: {
+        parameters: {
+            query: {
+                sha256: string;
+                applicationId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized reverse traceability matches from file or manifest sha256 to build, bundle, test runs, and approvals. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryArtifactTraceEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+        };
+    };
+    downloadDeliveryArtifact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifactID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized binary artifact content streamed from object storage. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listDeliverySigningKeys: {
+        parameters: {
+            query?: {
+                applicationId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trusted Ed25519 bundle signature verification public keys. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliverySigningKeyListEnvelope"];
+                };
+            };
+        };
+    };
+    createDeliverySigningKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliverySigningKeyInput"];
+            };
+        };
+        responses: {
+            /** @description Registered trusted Ed25519 verification public key. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliverySigningKeyEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteDeliverySigningKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                keyID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted trusted signing public key. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listDeliveryRunnerIdentities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Administrator-registered runner identities with trusted capability labels and SecretLease authorization. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryRunnerIdentityListEnvelope"];
+                };
+            };
+        };
+    };
+    upsertDeliveryRunnerIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryRunnerIdentityInput"];
+            };
+        };
+        responses: {
+            /** @description Saved trusted runner identity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryRunnerIdentityEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    deleteDeliveryRunnerIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted trusted runner identity. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listDeliveryChannelPublications: {
+        parameters: {
+            query?: {
+                applicationId?: string;
+                applicationEnvironmentId?: string;
+                serviceId?: string;
+                releaseBundleId?: string;
+                channelKind?: "soha_software_library" | "object_storage_or_apphosting" | "controlled_webhook";
+                channelKey?: string;
+                targetEffectiveStatus?: "pending" | "pending_channel_ack" | "published_visible" | "withdrawn" | "failed";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Scoped artifact channel publication records with three-state status and selected file digests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryChannelPublicationListEnvelope"];
+                };
+            };
+        };
+    };
+    publishDeliveryChannelArtifact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryChannelPublishRequest"];
+            };
+        };
+        responses: {
+            /** @description Published verified artifact bundle to a controlled distribution channel after governance checks. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryChannelPublicationEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getDeliveryChannelPublication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicationID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Single channel publication record. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryChannelPublicationEnvelope"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    reprobeDeliveryChannelPublication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicationID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Re-probed channel visibility and updated publication status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryChannelPublicationEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    withdrawDeliveryChannelPublication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                publicationID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeliveryChannelWithdrawRequest"];
+            };
+        };
+        responses: {
+            /** @description Withdrawn channel publication display. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryChannelPublicationEnvelope"];
+                };
+            };
+            404: components["responses"]["Error"];
+        };
+    };
+    acknowledgeDeliveryChannelPublication: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description One-time publication acknowledgment token (alternatively provided via Authorization Bearer token). */
+                "X-Soha-Channel-Ack-Token"?: string;
+                /** @description Unix timestamp in seconds within +/-15 minutes bound into the HMAC-SHA256 signature (alternatively supplied as t=<unix>,sha256=<hex> in X-Soha-Signature-256). */
+                "X-Soha-Timestamp"?: string;
+                /** @description HMAC-SHA256 signature over "<timestamp>\ndelivery.channel.ack\n<publicationID>\n<rawBody>" using the publication webhook secret. */
+                "X-Soha-Signature-256": string;
+            };
+            path: {
+                publicationID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryChannelAckRequest"];
+            };
+        };
+        responses: {
+            /** @description Verified external channel acknowledgment transitioning pending_channel_ack to published_visible or failed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryChannelPublicationEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            429: components["responses"]["Error"];
+        };
+    };
+    listDeliveryVMDeployments: {
+        parameters: {
+            query?: {
+                applicationId?: string;
+                applicationEnvironmentId?: string;
+                serviceId?: string;
+                status?: "queued" | "running" | "completed" | "partial_success" | "failed" | "cancel_requested" | "canceled" | "unknown";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized Virtual Machine deployment records with per-host three-state partial-success details. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryVMDeploymentListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createDeliveryVMDeployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryVMDeployRequest"];
+            };
+        };
+        responses: {
+            /** @description Governed Virtual Machine deployment created with per-host frozen transport modes (ssh_relay or vm_agent), exclusive host locks, and sanitized remote command diff. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryVMDeploymentEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    getDeliveryVMDeployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deploymentID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Single Virtual Machine deployment detail with per-host three-state records and recovery actions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryVMDeploymentEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    reprobeDeliveryVMDeployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deploymentID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeliveryVMReprobeRequest"];
+            };
+        };
+        responses: {
+            /** @description Re-probed Virtual Machine deployment reconciling unknown hosts against observed symlink release digests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryVMDeploymentEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    retryFailedDeliveryVMDeployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deploymentID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeliveryVMRetryFailedRequest"];
+            };
+        };
+        responses: {
+            /** @description New child VM deployment retrying only failed or unchanged hosts without re-touching already switched healthy hosts. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryVMDeploymentEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    rollbackDeliveryVMDeployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deploymentID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeliveryVMRollbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Governed rollback VM deployment targeting only hosts that were switched in the source deployment. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryVMDeploymentEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    cancelDeliveryVMDeployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deploymentID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DeliveryVMCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description Requested cancellation transitioning running hosts to cancel_requested and settling unreachable hosts to unknown instead of hanging. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryVMDeploymentEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
     listDeliveryExecutionTasks: {
         parameters: {
             query?: {
@@ -54484,6 +56804,454 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExecutionTaskEnvelope"];
+                };
+            };
+        };
+    };
+    createExecutionArtifactUploadTicket: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Per-attempt task callback token (alternatively provided via Authorization Bearer token). */
+                "X-Soha-Callback-Token"?: string;
+            };
+            path: {
+                taskID: components["parameters"]["TaskID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryArtifactUploadTicketRequest"];
+            };
+        };
+        responses: {
+            /** @description Issued short-lived artifact upload ticket shared by test reports and build artifacts. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryArtifactUploadTicketEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    uploadExecutionArtifactByTicket: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Short-lived upload ticket token (alternatively provided via Authorization Bearer token). */
+                "X-Soha-Upload-Token"?: string;
+            };
+            path: {
+                ticketID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Uploaded artifact verified with authoritative server-side sha256. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryArtifactUploadTicketEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    uploadExecutionArtifactPart: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Short-lived upload ticket token (alternatively provided via Authorization Bearer token). */
+                "X-Soha-Upload-Token"?: string;
+            };
+            path: {
+                ticketID: string;
+                partNumber: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Stored one bounded upload part and recorded its server-side sha256. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryArtifactUploadTicketEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    completeChunkedExecutionArtifactUpload: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Short-lived upload ticket token (alternatively provided via Authorization Bearer token). */
+                "X-Soha-Upload-Token"?: string;
+            };
+            path: {
+                ticketID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Assembled all uploaded parts in streaming mode, computed authoritative sha256, and committed the execution artifact. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryArtifactUploadTicketEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listDeliveryTestPlans: {
+        parameters: {
+            query?: {
+                applicationId?: string;
+                serviceId?: string;
+                testKind?: string;
+                enabled?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delivery test plans list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTestPlanListEnvelope"];
+                };
+            };
+        };
+    };
+    createDeliveryTestPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryTestPlanInput"];
+            };
+        };
+        responses: {
+            /** @description Created delivery test plan. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTestPlanEnvelope"];
+                };
+            };
+        };
+    };
+    getDeliveryTestPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testPlanID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delivery test plan detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTestPlanEnvelope"];
+                };
+            };
+        };
+    };
+    updateDeliveryTestPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testPlanID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryTestPlanInput"];
+            };
+        };
+        responses: {
+            /** @description Updated delivery test plan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTestPlanEnvelope"];
+                };
+            };
+        };
+    };
+    deleteDeliveryTestPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testPlanID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted delivery test plan. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    previewDeliveryTestPlanEndpoints: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testPlanID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryTestEndpointPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Deterministic resolved endpoints that will be injected into the test run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTestEndpointPreviewEnvelope"];
+                };
+            };
+        };
+    };
+    triggerDeliveryTestRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testPlanID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryTestRunTriggerInput"];
+            };
+        };
+        responses: {
+            /** @description Queued or started delivery test run with pre-run target proof snapshot. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTestRunEnvelope"];
+                };
+            };
+        };
+    };
+    listDeliveryTestRuns: {
+        parameters: {
+            query?: {
+                applicationId?: string;
+                applicationEnvironmentId?: string;
+                serviceId?: string;
+                testPlanId?: string;
+                releaseBundleId?: string;
+                verdictScope?: string;
+                status?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delivery test runs list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTestRunListEnvelope"];
+                };
+            };
+        };
+    };
+    getDeliveryTestRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Delivery test run detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTestRunEnvelope"];
+                };
+            };
+        };
+    };
+    submitDeliveryManualTestResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryManualChecklistSubmission"];
+            };
+        };
+        responses: {
+            /** @description Finalized manual checklist test run with observed target proof evaluation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTestRunEnvelope"];
+                };
+            };
+        };
+    };
+    ingestDeliveryTestReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryTestReportIngestionInput"];
+            };
+        };
+        responses: {
+            /** @description Parsed test report and evaluated promotion eligibility. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTestRunEnvelope"];
+                };
+            };
+        };
+    };
+    previewDeliveryTestReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testRunID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sandboxed HTML or JSON report preview served with strict CSP isolation headers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                    "application/json": string;
+                };
+            };
+        };
+    };
+    listDeliveryTestGovernance: {
+        parameters: {
+            query?: {
+                applicationId?: string;
+                applicationEnvironmentId?: string;
+                releaseBundleId?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Server-evaluated candidate bundle x environment promotion gate matrix. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTestGovernanceListEnvelope"];
                 };
             };
         };
@@ -75778,6 +78546,78 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    triggerKubernetesCronJob: {
+        parameters: {
+            query?: {
+                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
+                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+            };
+            header?: never;
+            path: {
+                clusterID: components["parameters"]["ClusterID"];
+                cronJobName: components["parameters"]["KubernetesCronJobName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["KubernetesCronJobTriggerInput"];
+            };
+        };
+        responses: {
+            /** @description Created one-off Kubernetes Job detail. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesJobDetailEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            501: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    rerunKubernetesJob: {
+        parameters: {
+            query?: {
+                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
+                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+            };
+            header?: never;
+            path: {
+                clusterID: components["parameters"]["ClusterID"];
+                jobName: components["parameters"]["KubernetesJobName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["KubernetesJobRerunInput"];
+            };
+        };
+        responses: {
+            /** @description Created rerun Kubernetes Job detail. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KubernetesJobDetailEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            501: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

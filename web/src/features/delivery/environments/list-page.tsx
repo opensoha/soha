@@ -1,5 +1,5 @@
-import { useMemo } from 'react'
-import { ArrowRightOutlined } from '@ant-design/icons'
+import { useMemo, useState } from 'react'
+import { ArrowRightOutlined, LockOutlined } from '@ant-design/icons'
 import { Button } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { useQuery } from '@tanstack/react-query'
@@ -10,7 +10,9 @@ import { tableColumnPresets } from '@/utils/table-columns'
 import { DeliveryTable } from '../delivery-table'
 import { deliveryQueries } from '../queries'
 import { summarizeReleaseTargets } from '../release-targets'
+import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import type { ApplicationEnvironment, WorkflowTemplate } from '../types'
+import { EnvironmentFloorPolicyModal, EnvironmentFloorPolicyTags } from './floor-policy'
 
 type ColumnProps<T> = TableColumnsType<T>[number]
 
@@ -22,11 +24,19 @@ function applicationEnvironmentLabel(
 
 export function ApplicationEnvironmentsPage() {
   const navigate = useNavigate()
+  const permissions = usePermissionSnapshot().data?.data
+  const canUpdate = hasPermission(permissions, 'delivery.application-environments.update')
+  const [floorBinding, setFloorBinding] = useState<ApplicationEnvironment>()
   const bindingsQuery = useQuery(deliveryQueries.environments.list())
+  const catalogQuery = useQuery(deliveryQueries.environmentCatalog.list())
   const appsQuery = useQuery(deliveryQueries.applications.list())
   const appNameMap = useMemo(
     () => Object.fromEntries((appsQuery.data ?? []).map((item) => [item.id, item.name])),
     [appsQuery.data],
+  )
+  const envMap = useMemo(
+    () => Object.fromEntries((catalogQuery.data ?? []).map((item) => [item.id, item])),
+    [catalogQuery.data],
   )
   const enterEnvironment = (record: ApplicationEnvironment) =>
     navigate(
@@ -70,6 +80,16 @@ export function ApplicationEnvironmentsPage() {
         record.workflowTemplate?.name || record.workflowTemplateId || '-',
     },
     {
+      title: '安全下限',
+      dataIndex: 'releasePolicy',
+      render: (value: ApplicationEnvironment['releasePolicy'], record: ApplicationEnvironment) => (
+        <EnvironmentFloorPolicyTags
+          bindingPolicy={value}
+          environment={envMap[record.environmentId]}
+        />
+      ),
+    },
+    {
       title: '目标数',
       dataIndex: 'targets',
       render: (targets: ApplicationEnvironment['targets']) => (
@@ -98,6 +118,16 @@ export function ApplicationEnvironmentsPage() {
               icon: <ArrowRightOutlined />,
               onClick: () => enterEnvironment(record),
             },
+            ...(canUpdate
+              ? [
+                  {
+                    key: 'floor',
+                    label: '配置最低安全下限',
+                    icon: <LockOutlined />,
+                    onClick: () => setFloorBinding(record),
+                  },
+                ]
+              : []),
           ]}
         />
       ),
@@ -120,6 +150,12 @@ export function ApplicationEnvironmentsPage() {
         rowKey="id"
         loading={bindingsQuery.isLoading}
       />
+      {floorBinding ? (
+        <EnvironmentFloorPolicyModal
+          binding={floorBinding}
+          onClose={() => setFloorBinding(undefined)}
+        />
+      ) : null}
     </div>
   )
 }

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -23,10 +24,13 @@ import (
 )
 
 type frozenDeliveryProject struct {
-	Project        domaindocker.Project          `json:"project"`
-	ProjectDigest  string                        `json:"projectDigest"`
-	RuntimeBinding *dockerruntime.ProjectBinding `json:"runtimeBinding,omitempty"`
+	Project           domaindocker.Project          `json:"project"`
+	ProjectDigest     string                        `json:"projectDigest"`
+	RuntimeBinding    *dockerruntime.ProjectBinding `json:"runtimeBinding,omitempty"`
+	ConfigFileDigests map[string]string             `json:"configFileDigests,omitempty"`
 }
+
+var errDeliveryConfigFilesUnsupported = fmt.Errorf("%w: docker compose configFileMounts agent materialization is not yet enabled", apperrors.ErrUnsupportedOperation)
 
 func dockerDeliveryDigest(value any) (string, error) {
 	encoded, err := json.Marshal(value)
@@ -97,6 +101,17 @@ func (s *Service) openDeliveryProject(ciphertext string) (frozenDeliveryProject,
 }
 
 func (s *Service) PrepareDeliveryProject(ctx context.Context, principal domainidentity.Principal, ciphertext string, mappings, artifacts map[string]string) (domaindocker.PreparedDeliveryProject, error) {
+	return s.prepareDeliveryProject(ctx, principal, ciphertext, mappings, artifacts, nil)
+}
+
+func (s *Service) PrepareDeliveryProjectWithConfigFiles(ctx context.Context, principal domainidentity.Principal, ciphertext string, mappings, artifacts, configFileDigests map[string]string) (domaindocker.PreparedDeliveryProject, error) {
+	if len(configFileDigests) == 0 {
+		return domaindocker.PreparedDeliveryProject{}, apperrors.ErrInvalidArgument
+	}
+	return s.prepareDeliveryProject(ctx, principal, ciphertext, mappings, artifacts, configFileDigests)
+}
+
+func (s *Service) prepareDeliveryProject(ctx context.Context, principal domainidentity.Principal, ciphertext string, mappings, artifacts, configFileDigests map[string]string) (domaindocker.PreparedDeliveryProject, error) {
 	frozen, err := s.openDeliveryProject(ciphertext)
 	if err != nil {
 		return domaindocker.PreparedDeliveryProject{}, err
@@ -107,11 +122,16 @@ func (s *Service) PrepareDeliveryProject(ctx context.Context, principal domainid
 	if hasComposeInterpolation(frozen.Project.EnvContent) {
 		return domaindocker.PreparedDeliveryProject{}, fmt.Errorf("%w: provide resolved Docker environment values before freezing delivery", apperrors.ErrInvalidArgument)
 	}
-	compose, images, err := mapDeliveryComposeImages(frozen.Project.ComposeContent, frozen.Project.Slug, mappings, artifacts)
+	if len(frozen.ConfigFileDigests) > 0 && !maps.Equal(frozen.ConfigFileDigests, configFileDigests) {
+		return domaindocker.PreparedDeliveryProject{}, apperrors.ErrConflict
+	}
+	usePinnedImages := len(configFileDigests) > 0 && artifacts == nil
+	compose, images, err := renderDeliveryComposeImages(frozen.Project.ComposeContent, frozen.Project.Slug, mappings, artifacts, usePinnedImages)
 	if err != nil {
 		return domaindocker.PreparedDeliveryProject{}, err
 	}
 	frozen.Project.ComposeContent = compose
+	frozen.ConfigFileDigests = configFileDigests
 	return s.sealDeliveryProject(frozen, images)
 }
 
@@ -146,7 +166,11 @@ func (s *Service) validateDeliveryProject(ctx context.Context, principal domaini
 // The domain queue owns execution. Deterministic IDs also allow a batch to
 // recover or cancel an operation after losing its enqueue response.
 func deliveryProjectClaim(principal domainidentity.Principal, snapshot sohaapi.DockerDeliverySnapshot, action string) (operationClaim, error) {
-	return operationClaimFor("docker.delivery:"+snapshot.ProjectID, principal, "delivery:"+snapshot.DeliveryPlanID+":"+snapshot.TargetID+":"+action, struct{ PlanID, TargetID, Digest, Action string }{snapshot.DeliveryPlanID, snapshot.TargetID, snapshot.RenderedDigest, action})
+	input := struct {
+		PlanID, TargetID, Digest, Action string
+		ConfigFileDigests                map[string]string `json:",omitempty"`
+	}{snapshot.DeliveryPlanID, snapshot.TargetID, snapshot.RenderedDigest, action, snapshot.ConfigFileDigests}
+	return operationClaimFor("docker.delivery:"+snapshot.ProjectID, principal, "delivery:"+snapshot.DeliveryPlanID+":"+snapshot.TargetID+":"+action, input)
 }
 
 func DeliveryProjectOperationID(principal domainidentity.Principal, snapshot sohaapi.DockerDeliverySnapshot, action string) (string, error) {
@@ -159,11 +183,18 @@ func (s *Service) ValidateDeliveryProject(ctx context.Context, principal domaini
 	if err != nil {
 		return err
 	}
+	return s.validateDeliveryProjectSnapshot(ctx, principal, snapshot, frozen)
+}
+
+func (s *Service) validateDeliveryProjectSnapshot(ctx context.Context, principal domainidentity.Principal, snapshot sohaapi.DockerDeliverySnapshot, frozen frozenDeliveryProject) error {
 	rendered, err := dockerDeliveryDigest(struct{ Compose, Env string }{frozen.Project.ComposeContent, frozen.Project.EnvContent})
 	if err != nil {
 		return err
 	}
 	if frozen.Project.ID != snapshot.ProjectID || frozen.Project.HostID != snapshot.HostID || frozen.ProjectDigest != snapshot.ProjectDigest || rendered != snapshot.RenderedDigest {
+		return apperrors.ErrConflict
+	}
+	if len(frozen.ConfigFileDigests) > 0 && !maps.Equal(frozen.ConfigFileDigests, snapshot.ConfigFileDigests) {
 		return apperrors.ErrConflict
 	}
 	return s.validateDeliveryProject(ctx, principal, frozen)
@@ -173,7 +204,17 @@ func (s *Service) QueueDeliveryProject(ctx context.Context, principal domainiden
 	if !slices.Contains([]string{"validate", "delivery_deploy"}, action) {
 		return domaindocker.Operation{}, apperrors.ErrInvalidArgument
 	}
-	if err := s.ValidateDeliveryProject(ctx, principal, snapshot, ciphertext); err != nil {
+	if len(snapshot.ConfigFileDigests) > 0 {
+		return domaindocker.Operation{}, errDeliveryConfigFilesUnsupported
+	}
+	frozen, err := s.openDeliveryProject(ciphertext)
+	if err != nil {
+		return domaindocker.Operation{}, err
+	}
+	if len(frozen.ConfigFileDigests) > 0 {
+		return domaindocker.Operation{}, errDeliveryConfigFilesUnsupported
+	}
+	if err := s.validateDeliveryProjectSnapshot(ctx, principal, snapshot, frozen); err != nil {
 		return domaindocker.Operation{}, err
 	}
 	claim, err := deliveryProjectClaim(principal, snapshot, action)
@@ -188,10 +229,6 @@ func (s *Service) QueueDeliveryProject(ctx context.Context, principal domainiden
 		return domaindocker.Operation{}, apperrors.ErrConflict
 	}
 	payload := node.Metadata(map[string]any{"action": action, "applicationId": snapshot.ApplicationID, "applicationEnvironmentId": snapshot.ApplicationEnvironmentID, "deliveryPlanId": snapshot.DeliveryPlanID, "releaseTargetId": snapshot.TargetID, "renderedDigest": snapshot.RenderedDigest, "deliveryCiphertext": ciphertext})
-	frozen, err := s.openDeliveryProject(ciphertext)
-	if err != nil {
-		return domaindocker.Operation{}, err
-	}
 	if frozen.RuntimeBinding != nil {
 		payload["runtimeBinding"] = *frozen.RuntimeBinding
 	}
@@ -225,6 +262,9 @@ func (s *Service) hydrateDeliveryOperation(item domaindocker.Operation) (domaind
 	if err != nil {
 		return item, err
 	}
+	if len(frozen.ConfigFileDigests) > 0 {
+		return item, errDeliveryConfigFilesUnsupported
+	}
 	if frozen.Project.ID != item.ProjectID || frozen.Project.HostID != item.HostID {
 		return item, apperrors.ErrConflict
 	}
@@ -234,6 +274,10 @@ func (s *Service) hydrateDeliveryOperation(item domaindocker.Operation) (domaind
 }
 
 func mapDeliveryComposeImages(content, slug string, mappings, artifacts map[string]string) (string, map[string]string, error) {
+	return renderDeliveryComposeImages(content, slug, mappings, artifacts, false)
+}
+
+func renderDeliveryComposeImages(content, slug string, mappings, artifacts map[string]string, usePinnedImages bool) (string, map[string]string, error) {
 	invalid := func(message string) (string, map[string]string, error) {
 		return "", nil, fmt.Errorf("%w: %s", apperrors.ErrInvalidArgument, message)
 	}
@@ -272,7 +316,7 @@ func mapDeliveryComposeImages(content, slug string, mappings, artifacts map[stri
 			}
 		}
 		image, _ := service["image"].(string)
-		if container, mapped := mappings[name]; mapped {
+		if container, mapped := mappings[name]; mapped && !usePinnedImages {
 			image = artifacts[container]
 		}
 		_, digest, pinned := strings.Cut(image, "@")

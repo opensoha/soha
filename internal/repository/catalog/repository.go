@@ -27,7 +27,7 @@ func New(db *gorm.DB) *Repository {
 	return &Repository{db: db}
 }
 
-const environmentSelect = `SELECT id, environment_key, name, tier, stage_level, sort_order, is_production, requires_approval, enabled, created_at, updated_at
+const environmentSelect = `SELECT id, environment_key, name, tier, stage_level, sort_order, is_production, requires_approval, enabled, created_at, updated_at, floor_policy
 	FROM delivery_environments`
 
 func (r *Repository) ListEnvironments(ctx context.Context) ([]domaincatalog.Environment, error) {
@@ -64,7 +64,7 @@ func (r *Repository) ListEnvironmentNavigation(ctx context.Context, applicationI
 		SELECT ae.id, ae.application_id, COALESCE(a.business_line_id, ''), COALESCE(a.app_group, ''), ae.environment_id,
 			COALESCE(e.environment_key, ae.environment_id), COALESCE(e.name, ae.environment_id),
 			COALESCE(e.is_production, false), COALESCE(e.requires_approval, false),
-			COALESCE(ae.cluster_id, ''), COALESCE(ae.namespace, ''), ae.release_policy
+			COALESCE(ae.cluster_id, ''), COALESCE(ae.namespace, ''), ae.release_policy, e.floor_policy
 		FROM application_environments ae
 		JOIN applications a ON a.id = ae.application_id
 		LEFT JOIN delivery_environments e ON e.id = ae.environment_id
@@ -78,14 +78,17 @@ func (r *Repository) ListEnvironmentNavigation(ctx context.Context, applicationI
 	items := make([]domaincatalog.EnvironmentNavigationRow, 0)
 	for rows.Next() {
 		var item domaincatalog.EnvironmentNavigationRow
-		var policy []byte
+		var policy, floor []byte
 		b, e := &item.Binding, &item.Environment
 		if err := rows.Scan(&b.ID, &b.ApplicationID, &b.BusinessLineID, &b.ApplicationGroup,
 			&b.EnvironmentID, &b.EnvironmentKey, &e.Name, &e.IsProduction, &e.RequiresApproval,
-			&b.ClusterID, &b.Namespace, &policy); err != nil {
+			&b.ClusterID, &b.Namespace, &policy, &floor); err != nil {
 			return nil, fmt.Errorf("scan environment navigation: %w", err)
 		}
 		e.ID, e.Key = b.EnvironmentID, b.EnvironmentKey
+		if err := decodeEnvironmentFloor(e, floor); err != nil {
+			return nil, err
+		}
 		if len(policy) > 0 {
 			if err := json.Unmarshal(policy, &b.ReleasePolicy); err != nil {
 				return nil, fmt.Errorf("decode environment release policy: %w", err)
@@ -158,7 +161,7 @@ func (r *Repository) GetApplicationEnvironment(ctx context.Context, id string) (
 		WHERE ae.id = ?
 		LIMIT 1
 	`, strings.TrimSpace(id)).Row()
-	item, err := scanApplicationEnvironmentRow(row)
+	item, err := scanApplicationEnvironment(row)
 	if err != nil {
 		return domaincatalog.ApplicationEnvironment{}, err
 	}
@@ -419,7 +422,7 @@ func (r *Repository) listReleaseTargets(ctx context.Context, applicationEnvironm
 
 func (r *Repository) queryReleaseTargets(ctx context.Context, predicate string, arg any) ([]domaincatalog.ReleaseTarget, error) {
 	query := `
-		SELECT id, application_environment_id, COALESCE(cluster_id, ''), namespace, target_kind, executor_kind, group_key, wave_key, region_key, config_ref, workload_kind, workload_name, container_name, metadata, enabled, created_at, updated_at, helm_configuration, docker_configuration
+		SELECT id, application_environment_id, COALESCE(cluster_id, ''), namespace, target_kind, executor_kind, group_key, wave_key, region_key, config_ref, workload_kind, workload_name, container_name, metadata, enabled, created_at, updated_at, helm_configuration, docker_configuration, artifact_publish_config, vm_config
 		FROM release_targets
 		WHERE ` + predicate + " ORDER BY created_at ASC"
 	rows, err := dbtx.DB(ctx, r.db).Raw(query, arg).Rows()
@@ -463,22 +466,31 @@ func replaceReleaseTargetsTx(tx *gorm.DB, applicationEnvironmentID string, input
 		if err != nil {
 			return fmt.Errorf("marshal Helm target configuration: %w", err)
 		}
+		artifactPublish, err := json.Marshal(item.ArtifactPublish)
+		if err != nil {
+			return fmt.Errorf("marshal artifact publication target configuration: %w", err)
+		}
+		vmConfig, err := json.Marshal(item.VM)
+		if err != nil {
+			return fmt.Errorf("marshal VM target configuration: %w", err)
+		}
 		if seen[item.ID] {
 			return fmt.Errorf("%w: duplicate release target identity", apperrors.ErrInvalidArgument)
 		}
 		seen[item.ID] = true
 		ids = append(ids, item.ID)
 		result := tx.Exec(`
-			INSERT INTO release_targets (id, application_environment_id, cluster_id, namespace, target_kind, executor_kind, group_key, wave_key, region_key, config_ref, workload_kind, workload_name, container_name, metadata, enabled, created_at, updated_at, helm_configuration, docker_configuration)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb)
+			INSERT INTO release_targets (id, application_environment_id, cluster_id, namespace, target_kind, executor_kind, group_key, wave_key, region_key, config_ref, workload_kind, workload_name, container_name, metadata, enabled, created_at, updated_at, helm_configuration, docker_configuration, artifact_publish_config, vm_config)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb)
             ON CONFLICT(id) DO UPDATE SET cluster_id=EXCLUDED.cluster_id, namespace=EXCLUDED.namespace,
             target_kind=EXCLUDED.target_kind, executor_kind=EXCLUDED.executor_kind, group_key=EXCLUDED.group_key,
             wave_key=EXCLUDED.wave_key, region_key=EXCLUDED.region_key, config_ref=EXCLUDED.config_ref,
             workload_kind=EXCLUDED.workload_kind, workload_name=EXCLUDED.workload_name, container_name=EXCLUDED.container_name,
             metadata=EXCLUDED.metadata, enabled=EXCLUDED.enabled, updated_at=EXCLUDED.updated_at,
-            helm_configuration=EXCLUDED.helm_configuration, docker_configuration=EXCLUDED.docker_configuration
+            helm_configuration=EXCLUDED.helm_configuration, docker_configuration=EXCLUDED.docker_configuration,
+            artifact_publish_config=EXCLUDED.artifact_publish_config, vm_config=EXCLUDED.vm_config
             WHERE release_targets.application_environment_id=EXCLUDED.application_environment_id
-		`, item.ID, item.ApplicationEnvironmentID, nullableString(item.ClusterID), item.Namespace, item.TargetKind, item.ExecutorKind, nullableString(item.GroupKey), nullableString(item.WaveKey), nullableString(item.RegionKey), nullableString(item.ConfigRef), item.WorkloadKind, item.WorkloadName, nullableString(item.ContainerName), string(metadata), item.Enabled, item.CreatedAt, item.UpdatedAt, string(helm), string(docker))
+		`, item.ID, item.ApplicationEnvironmentID, nullableString(item.ClusterID), item.Namespace, item.TargetKind, item.ExecutorKind, nullableString(item.GroupKey), nullableString(item.WaveKey), nullableString(item.RegionKey), nullableString(item.ConfigRef), item.WorkloadKind, item.WorkloadName, nullableString(item.ContainerName), string(metadata), item.Enabled, item.CreatedAt, item.UpdatedAt, string(helm), string(docker), string(artifactPublish), string(vmConfig))
 		if result.Error != nil {
 			return referenceLifecycleError(result.Error)
 		}
@@ -501,50 +513,28 @@ func replaceReleaseTargetsTx(tx *gorm.DB, applicationEnvironmentID string, input
 func scanEnvironment(row interface{ Scan(...any) error }) (domaincatalog.Environment, error) {
 	var item domaincatalog.Environment
 	var tier sql.NullString
-	if err := row.Scan(&item.ID, &item.Key, &item.Name, &tier, &item.StageLevel, &item.SortOrder, &item.IsProduction, &item.RequiresApproval, &item.Enabled, &item.CreatedAt, &item.UpdatedAt); err != nil {
+	var floor []byte
+	if err := row.Scan(&item.ID, &item.Key, &item.Name, &tier, &item.StageLevel, &item.SortOrder, &item.IsProduction, &item.RequiresApproval, &item.Enabled, &item.CreatedAt, &item.UpdatedAt, &floor); err != nil {
 		return domaincatalog.Environment{}, fmt.Errorf("scan environment: %w", err)
 	}
 	item.Tier = tier.String
-	return item, nil
-}
-
-func scanApplicationEnvironment(rows *sql.Rows) (domaincatalog.ApplicationEnvironment, error) {
-	var item domaincatalog.ApplicationEnvironment
-	var businessLineID sql.NullString
-	var applicationGroup sql.NullString
-	var environmentKey sql.NullString
-	var alias sql.NullString
-	var clusterID sql.NullString
-	var namespace sql.NullString
-	var registryID sql.NullString
-	var strategyProfileID sql.NullString
-	var promotionPolicyID sql.NullString
-	var artifactPolicyID sql.NullString
-	var workflowTemplateID sql.NullString
-	var buildPolicy []byte
-	var releasePolicy []byte
-	var resourceSelector []byte
-	if err := rows.Scan(&item.ID, &item.ApplicationID, &businessLineID, &applicationGroup, &item.EnvironmentID, &environmentKey, &alias, &clusterID, &namespace, &registryID, &strategyProfileID, &promotionPolicyID, &artifactPolicyID, &workflowTemplateID, &item.WorkflowTemplateVersion, &buildPolicy, &releasePolicy, &resourceSelector, &item.CreatedAt, &item.UpdatedAt); err != nil {
-		return domaincatalog.ApplicationEnvironment{}, fmt.Errorf("scan application environment: %w", err)
+	if err := decodeEnvironmentFloor(&item, floor); err != nil {
+		return domaincatalog.Environment{}, err
 	}
-	item.BusinessLineID = businessLineID.String
-	item.ApplicationGroup = applicationGroup.String
-	item.EnvironmentKey = environmentKey.String
-	item.Alias = alias.String
-	item.ClusterID = clusterID.String
-	item.Namespace = namespace.String
-	item.RegistryID = registryID.String
-	item.StrategyProfileID = strategyProfileID.String
-	item.PromotionPolicyID = promotionPolicyID.String
-	item.ArtifactPolicyID = artifactPolicyID.String
-	item.WorkflowTemplateID = workflowTemplateID.String
-	_ = json.Unmarshal(buildPolicy, &item.BuildPolicy)
-	_ = json.Unmarshal(releasePolicy, &item.ReleasePolicy)
-	_ = json.Unmarshal(resourceSelector, &item.ResourceSelector)
 	return item, nil
 }
 
-func scanApplicationEnvironmentRow(row *sql.Row) (domaincatalog.ApplicationEnvironment, error) {
+func decodeEnvironmentFloor(item *domaincatalog.Environment, floor []byte) error {
+	if len(floor) == 0 || string(floor) == "{}" {
+		return nil
+	}
+	if err := json.Unmarshal(floor, &item.FloorPolicy); err != nil {
+		return fmt.Errorf("decode environment floor policy: %w", err)
+	}
+	return nil
+}
+
+func scanApplicationEnvironment(row interface{ Scan(...any) error }) (domaincatalog.ApplicationEnvironment, error) {
 	var item domaincatalog.ApplicationEnvironment
 	var businessLineID sql.NullString
 	var applicationGroup sql.NullString
@@ -578,7 +568,9 @@ func scanApplicationEnvironmentRow(row *sql.Row) (domaincatalog.ApplicationEnvir
 	item.ArtifactPolicyID = artifactPolicyID.String
 	item.WorkflowTemplateID = workflowTemplateID.String
 	_ = json.Unmarshal(buildPolicy, &item.BuildPolicy)
-	_ = json.Unmarshal(releasePolicy, &item.ReleasePolicy)
+	if err := json.Unmarshal(releasePolicy, &item.ReleasePolicy); err != nil {
+		return domaincatalog.ApplicationEnvironment{}, fmt.Errorf("decode environment release policy: %w", err)
+	}
 	_ = json.Unmarshal(resourceSelector, &item.ResourceSelector)
 	return item, nil
 }
@@ -595,7 +587,9 @@ func scanReleaseTarget(rows *sql.Rows) (domaincatalog.ReleaseTarget, error) {
 	var metadata []byte
 	var docker []byte
 	var helm []byte
-	if err := rows.Scan(&item.ID, &item.ApplicationEnvironmentID, &item.ClusterID, &item.Namespace, &targetKind, &executorKind, &groupKey, &waveKey, &regionKey, &configRef, &item.WorkloadKind, &item.WorkloadName, &containerName, &metadata, &item.Enabled, &item.CreatedAt, &item.UpdatedAt, &helm, &docker); err != nil {
+	var artifactPublish []byte
+	var vmConfig []byte
+	if err := rows.Scan(&item.ID, &item.ApplicationEnvironmentID, &item.ClusterID, &item.Namespace, &targetKind, &executorKind, &groupKey, &waveKey, &regionKey, &configRef, &item.WorkloadKind, &item.WorkloadName, &containerName, &metadata, &item.Enabled, &item.CreatedAt, &item.UpdatedAt, &helm, &docker, &artifactPublish, &vmConfig); err != nil {
 		return domaincatalog.ReleaseTarget{}, fmt.Errorf("scan release target: %w", err)
 	}
 	item.TargetKind = targetKind.String
@@ -613,6 +607,16 @@ func scanReleaseTarget(rows *sql.Rows) (domaincatalog.ReleaseTarget, error) {
 	if len(helm) > 0 {
 		if err := json.Unmarshal(helm, &item.Helm); err != nil {
 			return domaincatalog.ReleaseTarget{}, fmt.Errorf("decode Helm target configuration: %w", err)
+		}
+	}
+	if len(artifactPublish) > 0 {
+		if err := json.Unmarshal(artifactPublish, &item.ArtifactPublish); err != nil {
+			return domaincatalog.ReleaseTarget{}, fmt.Errorf("decode artifact publication target configuration: %w", err)
+		}
+	}
+	if len(vmConfig) > 0 {
+		if err := json.Unmarshal(vmConfig, &item.VM); err != nil {
+			return domaincatalog.ReleaseTarget{}, fmt.Errorf("decode VM target configuration: %w", err)
 		}
 	}
 	_ = json.Unmarshal(metadata, &item.Metadata)
@@ -832,6 +836,8 @@ func normalizeReleaseTargetInput(applicationEnvironmentID string, input domainca
 		ServiceID:                input.ResolvedServiceID(),
 		Helm:                     input.Helm,
 		Docker:                   input.Docker,
+		ArtifactPublish:          input.ArtifactPublish,
+		VM:                       input.VM,
 		ID:                       id,
 		ApplicationEnvironmentID: applicationEnvironmentID,
 		ClusterID:                strings.TrimSpace(input.ClusterID),

@@ -2,10 +2,17 @@ package runner
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
+	"io"
+	"net"
 	"net/http"
+	"net/http/httptest"
+	"os"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -292,4 +299,215 @@ func newClaimTestRunner() *Runner {
 		Enabled: true, BaseURL: "http://core", AgentID: "agent", BearerToken: "general-token",
 		CallbackRetry: cfgpkg.CallbackRetryConfig{MaxAttempts: 1},
 	}, nil)
+}
+
+func TestExecutionClaimSendsRunnerLabels(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		manifest bool
+	}{
+		{"general", false},
+		{"manifest", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := newClaimTestRunner().cfg
+			cfg.ProviderKinds = []string{"test_runner"}
+			labels := map[string]string{"browser": "chromium"}
+			r := NewWithConfig(Config{ControlPlaneConfig: cfg, RunnerLabels: labels}, nil)
+			labels["browser"] = "modified after construction"
+			if tc.manifest {
+				r.SetManifestExecutor(&recordingManifestExecutor{}, "cluster", "cluster-token")
+			}
+			r.httpClient = &http.Client{Transport: artifactUploadTestTransport(func(req *http.Request) (*http.Response, error) {
+				var input claimRequest
+				if err := json.NewDecoder(req.Body).Decode(&input); err != nil {
+					t.Fatal(err)
+				}
+				if input.RunnerLabels["browser"] != "chromium" {
+					t.Fatalf("wire runner labels = %v", input.RunnerLabels)
+				}
+				task := ExecutionTask{ID: "task", ProviderKind: input.ProviderKinds[0], TaskKind: "test_plan"}
+				raw, err := json.Marshal(map[string]any{"data": task})
+				if err != nil {
+					t.Fatal(err)
+				}
+				return &http.Response{StatusCode: http.StatusAccepted, Body: io.NopCloser(strings.NewReader(string(raw)))}, nil
+			})}
+			if task, ok := r.claim(t.Context()); !ok || task.ID != "task" {
+				t.Fatalf("claim = %+v, ok = %v", task, ok)
+			}
+		})
+	}
+}
+
+func TestTestPlanClaimCommandReportCallback(t *testing.T) {
+	for _, status := range []string{"completed", "failed"} {
+		t.Run(status, func(t *testing.T) {
+			const (
+				report     = `<testsuite tests="1"><testcase name="smoke"/></testsuite>`
+				ticketID   = "ticket-1"
+				reportPath = "suite/report.xml"
+			)
+			digest := fmt.Sprintf("%x", sha256.Sum256([]byte(report)))
+			command := `test "$SOHA_TARGET_ENDPOINT_URL" = "https://target.invalid" &&
+				test "$TEST_REGION" = "local" && test "$PATH" != "blocked" &&
+				test "${LD_PRELOAD-}" != "blocked" &&
+				printf '%s' '<testsuite tests="1"><testcase name="smoke"/></testsuite>' > report.xml`
+			if status == "failed" {
+				command += " && exit 7"
+			}
+			task := ExecutionTask{
+				ID: "test-1", TaskKind: "test_plan", ProviderKind: "ci_agent_runner",
+				Status: "dispatching", CallbackToken: "attempt-1",
+				Payload: map[string]any{
+					"commands": []string{command}, "workingDir": "suite",
+					"reportFormat": "junit_xml", "reportPaths": []string{"missing.xml", reportPath},
+					"envVars":           map[string]string{"TEST_REGION": "local", "PATH": "blocked"},
+					"injectedEndpoints": map[string]string{"SOHA_TARGET_ENDPOINT_URL": "https://target.invalid", "LD_PRELOAD": "blocked"},
+				},
+			}
+			finalCallbacks := make(chan callbackRequest, 2)
+			var uploaded atomic.Bool
+			server, transport := newTestPlanHTTPServer(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				var result any
+				switch req.Method + " " + req.URL.Path {
+				case "POST /api/v1/delivery/execution-tasks/claim":
+					var input claimRequest
+					if err := json.NewDecoder(req.Body).Decode(&input); err != nil ||
+						input.RunnerLabels["browser"] != "chromium" || !slices.Equal(input.ProviderKinds, []string{task.ProviderKind}) ||
+						req.Header.Get("Authorization") != "Bearer runner-token" {
+						t.Errorf("claim = %+v, err = %v", input, err)
+						w.WriteHeader(http.StatusForbidden)
+						return
+					}
+					result = task
+				case "POST /api/v1/delivery/execution-tasks/test-1/artifact-upload-tickets":
+					var input sohaapi.DeliveryArtifactUploadTicketRequest
+					if err := json.NewDecoder(req.Body).Decode(&input); err != nil || input.CallbackToken != task.CallbackToken ||
+						input.RelativePath != reportPath || input.ArtifactKind != "test_report" || input.ContentType != "application/xml" ||
+						input.MaxBytes != int64(len(report)) {
+						t.Errorf("ticket issue = %+v, err = %v", input, err)
+						w.WriteHeader(http.StatusBadRequest)
+						return
+					}
+					result = sohaapi.DeliveryArtifactUploadTicket{
+						ID: ticketID, ExecutionTaskID: task.ID, RelativePath: reportPath, MaxBytes: input.MaxBytes,
+						Status: "issued", UploadToken: "upload-token", UploadURL: artifactUploadPath + ticketID,
+					}
+				case "PUT " + artifactUploadPath + ticketID:
+					content, err := io.ReadAll(http.MaxBytesReader(w, req.Body, 1024))
+					if err != nil || string(content) != report || req.Header.Get("Authorization") != "Bearer upload-token" {
+						t.Errorf("upload body = %q, err = %v", content, err)
+						w.WriteHeader(http.StatusBadRequest)
+						return
+					}
+					uploaded.Store(true)
+					result = sohaapi.DeliveryArtifactUploadTicket{
+						ID: ticketID, Status: "completed", ArtifactID: "report-1", Sha256: digest, SizeBytes: int64(len(report)),
+					}
+				case "POST /api/v1/delivery/execution-callbacks":
+					var input callbackRequest
+					if err := json.NewDecoder(req.Body).Decode(&input); err != nil || input.CallbackToken != task.CallbackToken {
+						t.Errorf("callback = %+v, err = %v", input, err)
+						w.WriteHeader(http.StatusBadRequest)
+						return
+					}
+					if input.Status != "running" {
+						if !uploaded.Load() {
+							t.Error("terminal callback preceded report upload")
+						}
+						finalCallbacks <- input
+					}
+					next := task
+					next.Status = input.Status
+					result = next
+				default:
+					t.Errorf("unexpected request %s %s", req.Method, req.URL.Path)
+					w.WriteHeader(http.StatusNotFound)
+					return
+				}
+				if err := json.NewEncoder(w).Encode(map[string]any{"data": result}); err != nil {
+					t.Error(err)
+				}
+			}))
+			base := t.TempDir()
+			r := New(cfgpkg.ControlPlaneConfig{
+				Enabled: true, BaseURL: server.URL, BearerToken: "runner-token", AgentID: "runner",
+				ProviderKinds: []string{task.ProviderKind}, WorkspaceRoot: base,
+				AgentRuntime: cfgpkg.AgentRuntimeConfig{Labels: map[string]string{"browser": "chromium"}},
+			}, nil)
+			r.httpClient.Transport = transport
+			claimed, ok := r.claim(t.Context())
+			if !ok || claimed.ID != task.ID {
+				t.Fatalf("runner failed to claim the test: %+v", claimed)
+			}
+			r.executeClaimedTask(t.Context(), claimed)
+			select {
+			case final := <-finalCallbacks:
+				reports := mapSliceValue(final.Payload["uploadedReports"])
+				if final.Status != status || final.Payload["reportUploadTicketId"] != ticketID || final.Payload["reportArtifactId"] != "report-1" ||
+					final.Payload["uploadTicketId"] != ticketID ||
+					len(reports) != 1 || reports[0]["uploadTicketId"] != ticketID || reports[0]["artifactId"] != "report-1" ||
+					reports[0]["sha256"] != digest || reports[0]["sizeBytes"] != float64(len(report)) {
+					t.Fatalf("terminal payload = %+v", final)
+				}
+			default:
+				t.Fatal("no terminal test plan callback")
+			}
+			entries, err := os.ReadDir(base)
+			if err != nil || len(entries) != 0 {
+				t.Fatalf("test workspace remained: %v, %v", entries, err)
+			}
+		})
+	}
+}
+
+func newTestPlanHTTPServer(t *testing.T, handler http.Handler) (*httptest.Server, *http.Transport) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
+	listener := &testPlanHTTPListener{ctx: ctx, cancel: cancel, connections: make(chan net.Conn)}
+	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second}}
+	server.Start()
+	t.Cleanup(server.Close)
+	transport := &http.Transport{DialContext: listener.dialContext}
+	t.Cleanup(transport.CloseIdleConnections)
+	return server, transport
+}
+
+type testPlanHTTPListener struct {
+	ctx         context.Context
+	cancel      context.CancelFunc
+	connections chan net.Conn
+}
+
+func (l *testPlanHTTPListener) Accept() (net.Conn, error) {
+	select {
+	case conn := <-l.connections:
+		return conn, nil
+	case <-l.ctx.Done():
+		return nil, net.ErrClosed
+	}
+}
+
+func (l *testPlanHTTPListener) Close() error {
+	l.cancel()
+	return nil
+}
+
+func (*testPlanHTTPListener) Addr() net.Addr {
+	return &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 80}
+}
+
+func (l *testPlanHTTPListener) dialContext(ctx context.Context, _, _ string) (net.Conn, error) {
+	client, server := net.Pipe()
+	select {
+	case l.connections <- server:
+		return client, nil
+	case <-ctx.Done():
+	case <-l.ctx.Done():
+	}
+	_ = client.Close()
+	_ = server.Close()
+	return nil, net.ErrClosed
 }

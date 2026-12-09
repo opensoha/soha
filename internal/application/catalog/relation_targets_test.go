@@ -1,10 +1,16 @@
 package catalog
 
 import (
-	cr "github.com/opensoha/soha/contracts/resource"
-	dc "github.com/opensoha/soha/internal/domain/catalog"
+	"errors"
+	"maps"
 	"testing"
 	"time"
+
+	cr "github.com/opensoha/soha/contracts/resource"
+	appaccess "github.com/opensoha/soha/internal/application/access"
+	dc "github.com/opensoha/soha/internal/domain/catalog"
+	domainidentity "github.com/opensoha/soha/internal/domain/identity"
+	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
 func TestRelationTargetsValidatePersistedDeclarativeRules(t *testing.T) {
@@ -55,5 +61,100 @@ func TestImportedRootIdentityCannotBeSilentlyReplaced(t *testing.T) {
 	input.Targets = nil
 	if err := validateImportedRootIdentity(input, current); err != nil {
 		t.Fatal("explicit unlink must retain its existing path", err)
+	}
+}
+
+func TestUpdateApplicationEnvironmentProtectsImportedTargets(t *testing.T) {
+	for _, kind := range []string{"Deployment", "StatefulSet"} {
+		t.Run(kind, func(t *testing.T) {
+			target := dc.ReleaseTarget{
+				ID: "root", ClusterID: "cluster", Namespace: "team", WorkloadKind: kind, WorkloadName: "db", ExecutorKind: "observe_only",
+				Metadata: map[string]any{"importSource": "kubernetes", "resourceSource": "original", "ownershipMode": "observe_only"},
+			}
+			current := dc.ApplicationEnvironment{ID: "binding", ApplicationID: "app", EnvironmentID: "dev", Targets: []dc.ReleaseTarget{target}}
+			repo := &stubCatalogRepository{applicationEnvironments: map[string]dc.ApplicationEnvironment{"binding": current}}
+			service := New(repo, nil, nil, catalogPermissions(appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, "update")), nil, nil)
+			for _, tc := range []struct {
+				name string
+				edit func(*dc.ReleaseTargetInput)
+			}{
+				{"write executor", func(next *dc.ReleaseTargetInput) { next.ExecutorKind = "k8s_job_runner"; next.ID = " root " }},
+				{"default write executor", func(next *dc.ReleaseTargetInput) { next.ExecutorKind = "" }},
+				{"managed ownership", func(next *dc.ReleaseTargetInput) { next.Metadata["ownershipMode"] = "managed" }},
+				{"enabled observe-only target", func(next *dc.ReleaseTargetInput) { next.Enabled = true }},
+				{"new managed target", func(next *dc.ReleaseTargetInput) { next.ID = "new"; next.Metadata["ownershipMode"] = "managed" }},
+				{"replaced source", func(next *dc.ReleaseTargetInput) { next.Metadata["resourceSource"] = "replacement" }},
+				{"removed import source", func(next *dc.ReleaseTargetInput) { delete(next.Metadata, "importSource") }},
+				{"changed cluster", func(next *dc.ReleaseTargetInput) { next.ClusterID = "replacement" }},
+				{"changed namespace", func(next *dc.ReleaseTargetInput) { next.Namespace = "replacement" }},
+				{"changed workload kind", func(next *dc.ReleaseTargetInput) { next.WorkloadKind = "Job" }},
+				{"changed workload name", func(next *dc.ReleaseTargetInput) { next.WorkloadName = "replacement" }},
+			} {
+				t.Run(tc.name, func(t *testing.T) {
+					next := target.Input()
+					next.Metadata = maps.Clone(next.Metadata)
+					tc.edit(&next)
+					input := dc.ApplicationEnvironmentInput{ApplicationID: "app", EnvironmentID: "dev", Targets: []dc.ReleaseTargetInput{next}}
+					principal := domainidentity.Principal{Roles: []string{"admin"}}
+					if _, err := service.UpdateApplicationEnvironment(t.Context(), principal, current.ID, input); !errors.Is(err, apperrors.ErrConflict) {
+						t.Fatalf("update error = %v, want ErrConflict", err)
+					}
+				})
+			}
+		})
+	}
+	t.Run("default write executor accepts omitted executorKind on unchanged imported target", func(t *testing.T) {
+		old := dc.ReleaseTarget{
+			ID: "root", ClusterID: "cluster", Namespace: "team", WorkloadKind: "CustomResource", WorkloadName: "widget",
+			ExecutorKind: "k8s_job_runner", Enabled: true,
+			Metadata: map[string]any{"importSource": "kubernetes", "resourceSource": `{"resource":{"uid":"root"}}`},
+		}
+		next := old.Input()
+		next.ExecutorKind = ""
+		if changesImportedTarget(old, next) {
+			t.Fatal("omitted executorKind should match normalized k8s_job_runner default")
+		}
+	})
+}
+
+func TestAuthorizedTargetOwnershipTransitionFencesIdentityAndRevision(t *testing.T) {
+	target := dc.ReleaseTarget{
+		ID: "root", ClusterID: "cluster", Namespace: "team", WorkloadKind: "CustomResource", WorkloadName: "db", ExecutorKind: "observe_only",
+		Metadata: map[string]any{"importSource": "kubernetes", "resourceSource": "original", "ownershipMode": "observe_only"},
+	}
+	now := time.Now()
+	current := dc.ApplicationEnvironment{ID: "binding", ApplicationID: "app", EnvironmentID: "dev", UpdatedAt: now, Targets: []dc.ReleaseTarget{target}}
+	repo := &stubCatalogRepository{applicationEnvironments: map[string]dc.ApplicationEnvironment{"binding": current}}
+	service := New(repo, nil, nil, catalogPermissions(appaccess.ManagedActionPermission(appaccess.PermDeliveryApplicationEnvManage, "update")), nil, nil)
+	for _, tc := range []struct {
+		name, authorizedTargetID string
+		expectedTime             time.Time
+		edit                     func(*dc.ReleaseTargetInput)
+		want                     error
+	}{
+		{name: "validated transition", authorizedTargetID: "root", expectedTime: now},
+		{name: "no server authorization", expectedTime: now, want: apperrors.ErrAccessDenied},
+		{name: "different target authorized", authorizedTargetID: "other", expectedTime: now, want: apperrors.ErrAccessDenied},
+		{name: "stale binding", authorizedTargetID: "root", expectedTime: now.Add(-time.Second), want: apperrors.ErrConflict},
+		{name: "identity changed", authorizedTargetID: "root", expectedTime: now, edit: func(next *dc.ReleaseTargetInput) { next.Metadata["resourceSource"] = "different" }, want: apperrors.ErrConflict},
+		{name: "namespace changed", authorizedTargetID: "root", expectedTime: now, edit: func(next *dc.ReleaseTargetInput) { next.Namespace = "different" }, want: apperrors.ErrConflict},
+		{name: "unrelated config changed", authorizedTargetID: "root", expectedTime: now, edit: func(next *dc.ReleaseTargetInput) { next.ContainerName = "different" }, want: apperrors.ErrConflict},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			next := target.Input()
+			next.ExecutorKind, next.ConfigRef, next.Enabled = "manifest_ssa", "manifest", true
+			next.Metadata["ownershipMode"], next.Metadata["rootCRGeneration"] = "managed", int64(3)
+			if tc.edit != nil {
+				tc.edit(&next)
+			}
+			ctx := t.Context()
+			if tc.authorizedTargetID != "" {
+				ctx = WithAuthorizedTargetOwnershipTransition(ctx, tc.authorizedTargetID)
+			}
+			principal := domainidentity.Principal{Roles: []string{"admin"}}
+			if _, err := service.UpdateAuthorizedTargetOwnership(ctx, principal, current.ID, tc.expectedTime, next); !errors.Is(err, tc.want) {
+				t.Fatalf("update error = %v, want %v", err, tc.want)
+			}
+		})
 	}
 }

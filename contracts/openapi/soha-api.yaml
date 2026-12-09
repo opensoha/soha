@@ -3929,6 +3929,54 @@ paths:
           $ref: "#/components/responses/Error"
         "404":
           $ref: "#/components/responses/Error"
+  /applications/{applicationID}/application-environments/{applicationEnvironmentID}/services/{serviceID}/compose-runtime:
+    get:
+      tags: [ Applications, Delivery ]
+      operationId: getApplicationServiceComposeRuntime
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.application-environments.view, docker.projects.view ]
+      parameters:
+        - $ref: "#/components/parameters/ApplicationID"
+        - $ref: "#/components/parameters/ApplicationEnvironmentID"
+        - $ref: "#/components/parameters/ServiceID"
+      responses:
+        "200":
+          description: Read-only Docker Compose runtime projection for a delivery service including containers, published ports, endpoints, and authorized log/terminal links.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryComposeRuntimeEnvelope"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /applications/{applicationID}/application-environments/{applicationEnvironmentID}/services/{serviceID}/vm-runtime:
+    get:
+      tags: [ Applications, Delivery ]
+      operationId: getApplicationServiceVMRuntime
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.application-environments.view, virtualization.vms.view ]
+      parameters:
+        - $ref: "#/components/parameters/ApplicationID"
+        - $ref: "#/components/parameters/ApplicationEnvironmentID"
+        - $ref: "#/components/parameters/ServiceID"
+      responses:
+        "200":
+          description: Read-only Virtual Machine service runtime projection including bound hosts, frozen transports, observed release digests, latest deployment partial-success matrix, and recovery actions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryVMRuntimeEnvelope"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
   /applications/{applicationID}/application-environments/{applicationEnvironmentID}/workflow:
     put:
       tags: [ Applications, Delivery ]
@@ -4503,6 +4551,44 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ResourceRelationsEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /application-environments/{applicationEnvironmentID}/targets/{targetID}/ownership:
+    put:
+      tags: [ Delivery ]
+      operationId: updateApplicationEnvironmentTargetOwnership
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.application-environments.update ]
+      description: Explicitly transition an imported release target between observe_only and managed ownership with live UID, spec digest, external controller, and workload-kind authorization checks.
+      parameters:
+        - name: applicationEnvironmentID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+        - name: targetID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplicationEnvironmentTargetOwnershipRequest"
+      responses:
+        "200":
+          description: Target ownership updated with optimistic concurrency check.
+          headers:
+            Cache-Control:
+              required: true
+              schema: { type: string, const: no-store }
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApplicationEnvironmentEnvelope"
         "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
@@ -7920,6 +8006,669 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ExecutionArtifactListEnvelope"
+  /delivery/release-bundles/{bundleID}/promote:
+    post:
+      tags: [ Delivery ]
+      operationId: promoteDeliveryReleaseBundle
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.releases.trigger ]
+      parameters:
+        - $ref: "#/components/parameters/BundleID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryReleaseBundlePromoteRequest"
+      responses:
+        "201":
+          description: Promoted immutable release bundle preserving manifest digest and build provenance.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReleaseBundleEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /delivery/release-bundles/{bundleID}/signature:
+    post:
+      tags: [ Delivery ]
+      operationId: attachReleaseBundleSignature
+      x-soha-permissions:
+        mode: any
+        keys: [ delivery.builds.trigger, delivery.application-environments.update ]
+      parameters:
+        - $ref: "#/components/parameters/BundleID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryReleaseBundleSignatureRequest"
+      responses:
+        "200":
+          description: Cryptographically verified release bundle with persisted signature attestation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReleaseBundleEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /delivery/artifact-traces:
+    get:
+      tags: [ Delivery ]
+      operationId: traceDeliveryArtifactByDigest
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.release-bundles.view ]
+      parameters:
+        - name: sha256
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+        - name: applicationId
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        "200":
+          description: Authorized reverse traceability matches from file or manifest sha256 to build, bundle, test runs, and approvals.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryArtifactTraceEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+  /delivery/artifacts/{artifactID}/download:
+    get:
+      tags: [ Delivery ]
+      operationId: downloadDeliveryArtifact
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.release-bundles.view ]
+      parameters:
+        - name: artifactID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: Authorized binary artifact content streamed from object storage.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /delivery/signing-keys:
+    get:
+      tags: [ Delivery ]
+      operationId: listDeliverySigningKeys
+      x-soha-permissions:
+        mode: any
+        keys: [ settings.system-integrations.view, delivery.application-environments.view, delivery.registries.view, delivery.release-bundles.view ]
+      parameters:
+        - name: applicationId
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        "200":
+          description: Trusted Ed25519 bundle signature verification public keys.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliverySigningKeyListEnvelope"
+    post:
+      tags: [ Delivery ]
+      operationId: createDeliverySigningKey
+      description: Registers an Ed25519 verification public key. Global keys (empty applicationId) require settings.system-integrations.create; application-scoped keys require delivery.application-environments.create with application write scope.
+      x-soha-permissions:
+        mode: any
+        keys: [ settings.system-integrations.create, delivery.application-environments.create ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliverySigningKeyInput"
+      responses:
+        "201":
+          description: Registered trusted Ed25519 verification public key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliverySigningKeyEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /delivery/signing-keys/{keyID}:
+    delete:
+      tags: [ Delivery ]
+      operationId: deleteDeliverySigningKey
+      description: Deletes an Ed25519 verification public key. Global keys require settings.system-integrations.delete; application-scoped keys require delivery.application-environments.delete with application write scope.
+      x-soha-permissions:
+        mode: any
+        keys: [ settings.system-integrations.delete, delivery.application-environments.delete ]
+      parameters:
+        - name: keyID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        "204":
+          description: Deleted trusted signing public key.
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /delivery/runner-identities:
+    get:
+      tags: [ Delivery ]
+      operationId: listDeliveryRunnerIdentities
+      x-soha-permissions:
+        mode: any
+        keys: [ settings.system-integrations.view, delivery.application-environments.view, delivery.registries.view ]
+      responses:
+        "200":
+          description: Administrator-registered runner identities with trusted capability labels and SecretLease authorization.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryRunnerIdentityListEnvelope"
+  /delivery/runner-identities/{agentID}:
+    put:
+      tags: [ Delivery ]
+      operationId: upsertDeliveryRunnerIdentity
+      x-soha-permissions:
+        mode: all
+        keys: [ settings.system-integrations.update ]
+      parameters:
+        - name: agentID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryRunnerIdentityInput"
+      responses:
+        "200":
+          description: Saved trusted runner identity.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryRunnerIdentityEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+    delete:
+      tags: [ Delivery ]
+      operationId: deleteDeliveryRunnerIdentity
+      x-soha-permissions:
+        mode: all
+        keys: [ settings.system-integrations.delete ]
+      parameters:
+        - name: agentID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "204":
+          description: Deleted trusted runner identity.
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /delivery/channel-publications:
+    get:
+      tags: [ Delivery ]
+      operationId: listDeliveryChannelPublications
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.release-bundles.view ]
+      parameters:
+        - name: applicationId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: applicationEnvironmentId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: serviceId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: releaseBundleId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: channelKind
+          in: query
+          required: false
+          schema: { type: string, enum: [ soha_software_library, object_storage_or_apphosting, controlled_webhook ] }
+        - name: channelKey
+          in: query
+          required: false
+          schema: { type: string }
+        - name: targetEffectiveStatus
+          in: query
+          required: false
+          schema: { type: string, enum: [ pending, pending_channel_ack, published_visible, withdrawn, failed ] }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200 }
+        - name: offset
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0 }
+      responses:
+        "200":
+          description: Scoped artifact channel publication records with three-state status and selected file digests.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChannelPublicationListEnvelope"
+    post:
+      tags: [ Delivery ]
+      operationId: publishDeliveryChannelArtifact
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.releases.trigger ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryChannelPublishRequest"
+      responses:
+        "201":
+          description: Published verified artifact bundle to a controlled distribution channel after governance checks.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChannelPublicationEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /delivery/channel-publications/{publicationID}:
+    get:
+      tags: [ Delivery ]
+      operationId: getDeliveryChannelPublication
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.release-bundles.view ]
+      parameters:
+        - name: publicationID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: Single channel publication record.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChannelPublicationEnvelope"
+        "404":
+          $ref: "#/components/responses/Error"
+  /delivery/channel-publications/{publicationID}/reprobe:
+    post:
+      tags: [ Delivery ]
+      operationId: reprobeDeliveryChannelPublication
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.releases.trigger ]
+      parameters:
+        - name: publicationID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: Re-probed channel visibility and updated publication status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChannelPublicationEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /delivery/channel-publications/{publicationID}/withdraw:
+    post:
+      tags: [ Delivery ]
+      operationId: withdrawDeliveryChannelPublication
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.releases.trigger ]
+      parameters:
+        - name: publicationID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryChannelWithdrawRequest"
+      responses:
+        "200":
+          description: Withdrawn channel publication display.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChannelPublicationEnvelope"
+        "404":
+          $ref: "#/components/responses/Error"
+  /delivery/channel-publications/{publicationID}/ack:
+    post:
+      tags: [ Delivery ]
+      operationId: acknowledgeDeliveryChannelPublication
+      security: []
+      parameters:
+        - name: publicationID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+        - name: X-Soha-Channel-Ack-Token
+          in: header
+          required: false
+          description: One-time publication acknowledgment token (alternatively provided via Authorization Bearer token).
+          schema: { type: string, minLength: 1 }
+        - name: X-Soha-Timestamp
+          in: header
+          required: false
+          description: Unix timestamp in seconds within +/-15 minutes bound into the HMAC-SHA256 signature (alternatively supplied as t=<unix>,sha256=<hex> in X-Soha-Signature-256).
+          schema: { type: string, minLength: 1 }
+        - name: X-Soha-Signature-256
+          in: header
+          required: true
+          description: HMAC-SHA256 signature over "<timestamp>\ndelivery.channel.ack\n<publicationID>\n<rawBody>" using the publication webhook secret.
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryChannelAckRequest"
+      responses:
+        "200":
+          description: Verified external channel acknowledgment transitioning pending_channel_ack to published_visible or failed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryChannelPublicationEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "429":
+          $ref: "#/components/responses/Error"
+  /delivery/vm-deployments:
+    get:
+      tags: [ Delivery ]
+      operationId: listDeliveryVMDeployments
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.releases.view ]
+      parameters:
+        - name: applicationId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: applicationEnvironmentId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: serviceId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [ queued, running, completed, partial_success, failed, cancel_requested, canceled, unknown ]
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200 }
+        - name: offset
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0 }
+      responses:
+        "200":
+          description: Authorized Virtual Machine deployment records with per-host three-state partial-success details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryVMDeploymentListEnvelope"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+    post:
+      tags: [ Delivery ]
+      operationId: createDeliveryVMDeployment
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.releases.trigger, virtualization.vms.connect ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryVMDeployRequest"
+      responses:
+        "201":
+          description: Governed Virtual Machine deployment created with per-host frozen transport modes (ssh_relay or vm_agent), exclusive host locks, and sanitized remote command diff.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryVMDeploymentEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /delivery/vm-deployments/{deploymentID}:
+    get:
+      tags: [ Delivery ]
+      operationId: getDeliveryVMDeployment
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.releases.view ]
+      parameters:
+        - name: deploymentID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: Single Virtual Machine deployment detail with per-host three-state records and recovery actions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryVMDeploymentEnvelope"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /delivery/vm-deployments/{deploymentID}/reprobe:
+    post:
+      tags: [ Delivery ]
+      operationId: reprobeDeliveryVMDeployment
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.releases.trigger, virtualization.vms.connect ]
+      parameters:
+        - name: deploymentID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryVMReprobeRequest"
+      responses:
+        "200":
+          description: Re-probed Virtual Machine deployment reconciling unknown hosts against observed symlink release digests.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryVMDeploymentEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /delivery/vm-deployments/{deploymentID}/retry-failed:
+    post:
+      tags: [ Delivery ]
+      operationId: retryFailedDeliveryVMDeployment
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.releases.trigger, virtualization.vms.connect ]
+      parameters:
+        - name: deploymentID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryVMRetryFailedRequest"
+      responses:
+        "201":
+          description: New child VM deployment retrying only failed or unchanged hosts without re-touching already switched healthy hosts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryVMDeploymentEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /delivery/vm-deployments/{deploymentID}/rollback:
+    post:
+      tags: [ Delivery ]
+      operationId: rollbackDeliveryVMDeployment
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.releases.trigger, virtualization.vms.connect ]
+      parameters:
+        - name: deploymentID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryVMRollbackRequest"
+      responses:
+        "201":
+          description: Governed rollback VM deployment targeting only hosts that were switched in the source deployment.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryVMDeploymentEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /delivery/vm-deployments/{deploymentID}/cancel:
+    post:
+      tags: [ Delivery ]
+      operationId: cancelDeliveryVMDeployment
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.releases.trigger ]
+      parameters:
+        - name: deploymentID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryVMCancelRequest"
+      responses:
+        "200":
+          description: Requested cancellation transitioning running hosts to cancel_requested and settling unreachable hosts to unknown instead of hanging.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryVMDeploymentEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
   /delivery/execution-tasks:
     get:
       tags: [ Delivery ]
@@ -8234,6 +8983,486 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ExecutionTaskEnvelope"
+  /delivery/execution-tasks/{taskID}/artifact-upload-tickets:
+    post:
+      tags: [ Runner ]
+      operationId: createExecutionArtifactUploadTicket
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/TaskID"
+        - name: X-Soha-Callback-Token
+          in: header
+          required: false
+          description: Per-attempt task callback token (alternatively provided via Authorization Bearer token).
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryArtifactUploadTicketRequest"
+      responses:
+        "201":
+          description: Issued short-lived artifact upload ticket shared by test reports and build artifacts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryArtifactUploadTicketEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /delivery/artifact-uploads/{ticketID}:
+    put:
+      tags: [ Runner ]
+      operationId: uploadExecutionArtifactByTicket
+      security: []
+      parameters:
+        - name: ticketID
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - name: X-Soha-Upload-Token
+          in: header
+          required: false
+          description: Short-lived upload ticket token (alternatively provided via Authorization Bearer token).
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Uploaded artifact verified with authoritative server-side sha256.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryArtifactUploadTicketEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /delivery/artifact-uploads/{ticketID}/parts/{partNumber}:
+    put:
+      tags: [ Runner ]
+      operationId: uploadExecutionArtifactPart
+      security: []
+      parameters:
+        - name: ticketID
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - name: partNumber
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+        - name: X-Soha-Upload-Token
+          in: header
+          required: false
+          description: Short-lived upload ticket token (alternatively provided via Authorization Bearer token).
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "200":
+          description: Stored one bounded upload part and recorded its server-side sha256.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryArtifactUploadTicketEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /delivery/artifact-uploads/{ticketID}/complete:
+    post:
+      tags: [ Runner ]
+      operationId: completeChunkedExecutionArtifactUpload
+      security: []
+      parameters:
+        - name: ticketID
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+        - name: X-Soha-Upload-Token
+          in: header
+          required: false
+          description: Short-lived upload ticket token (alternatively provided via Authorization Bearer token).
+          schema: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: Assembled all uploaded parts in streaming mode, computed authoritative sha256, and committed the execution artifact.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryArtifactUploadTicketEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /delivery/test-plans:
+    get:
+      tags: [ Delivery ]
+      operationId: listDeliveryTestPlans
+      x-soha-permissions:
+        mode: any
+        keys: [ delivery.release-bundles.view, delivery.execution-tasks.view, delivery.workflows.view, delivery.applications.view ]
+      parameters:
+        - name: applicationId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: serviceId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: testKind
+          in: query
+          required: false
+          schema: { type: string }
+        - name: enabled
+          in: query
+          required: false
+          schema: { type: boolean }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200 }
+        - name: offset
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0 }
+      responses:
+        "200":
+          description: Delivery test plans list.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryTestPlanListEnvelope"
+    post:
+      tags: [ Delivery ]
+      operationId: createDeliveryTestPlan
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.workflows.trigger ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryTestPlanInput"
+      responses:
+        "201":
+          description: Created delivery test plan.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryTestPlanEnvelope"
+  /delivery/test-plans/{testPlanID}:
+    get:
+      tags: [ Delivery ]
+      operationId: getDeliveryTestPlan
+      x-soha-permissions:
+        mode: any
+        keys: [ delivery.release-bundles.view, delivery.execution-tasks.view, delivery.workflows.view, delivery.applications.view ]
+      parameters:
+        - name: testPlanID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: Delivery test plan detail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryTestPlanEnvelope"
+    put:
+      tags: [ Delivery ]
+      operationId: updateDeliveryTestPlan
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.workflows.trigger ]
+      parameters:
+        - name: testPlanID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryTestPlanInput"
+      responses:
+        "200":
+          description: Updated delivery test plan.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryTestPlanEnvelope"
+    delete:
+      tags: [ Delivery ]
+      operationId: deleteDeliveryTestPlan
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.workflows.trigger ]
+      parameters:
+        - name: testPlanID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        "204":
+          description: Deleted delivery test plan.
+  /delivery/test-plans/{testPlanID}/endpoint-preview:
+    post:
+      tags: [ Delivery ]
+      operationId: previewDeliveryTestPlanEndpoints
+      x-soha-permissions:
+        mode: any
+        keys: [ delivery.release-bundles.view, delivery.execution-tasks.view, delivery.workflows.view, delivery.applications.view ]
+      parameters:
+        - name: testPlanID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryTestEndpointPreviewRequest"
+      responses:
+        "200":
+          description: Deterministic resolved endpoints that will be injected into the test run.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryTestEndpointPreviewEnvelope"
+  /delivery/test-plans/{testPlanID}/runs:
+    post:
+      tags: [ Delivery ]
+      operationId: triggerDeliveryTestRun
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.workflows.trigger ]
+      parameters:
+        - name: testPlanID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryTestRunTriggerInput"
+      responses:
+        "201":
+          description: Queued or started delivery test run with pre-run target proof snapshot.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryTestRunEnvelope"
+  /delivery/test-runs:
+    get:
+      tags: [ Delivery ]
+      operationId: listDeliveryTestRuns
+      x-soha-permissions:
+        mode: any
+        keys: [ delivery.release-bundles.view, delivery.execution-tasks.view, delivery.workflows.view, delivery.applications.view ]
+      parameters:
+        - name: applicationId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: applicationEnvironmentId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: serviceId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: testPlanId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: releaseBundleId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: verdictScope
+          in: query
+          required: false
+          schema: { type: string }
+        - name: status
+          in: query
+          required: false
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 200 }
+        - name: offset
+          in: query
+          required: false
+          schema: { type: integer, minimum: 0 }
+      responses:
+        "200":
+          description: Delivery test runs list.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryTestRunListEnvelope"
+  /delivery/test-runs/{testRunID}:
+    get:
+      tags: [ Delivery ]
+      operationId: getDeliveryTestRun
+      x-soha-permissions:
+        mode: any
+        keys: [ delivery.release-bundles.view, delivery.execution-tasks.view, delivery.workflows.view, delivery.applications.view ]
+      parameters:
+        - name: testRunID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: Delivery test run detail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryTestRunEnvelope"
+  /delivery/test-runs/{testRunID}/manual-result:
+    post:
+      tags: [ Delivery ]
+      operationId: submitDeliveryManualTestResult
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.workflows.trigger ]
+      parameters:
+        - name: testRunID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryManualChecklistSubmission"
+      responses:
+        "200":
+          description: Finalized manual checklist test run with observed target proof evaluation.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryTestRunEnvelope"
+  /delivery/test-runs/{testRunID}/report:
+    post:
+      tags: [ Delivery ]
+      operationId: ingestDeliveryTestReport
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.workflows.trigger ]
+      parameters:
+        - name: testRunID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryTestReportIngestionInput"
+      responses:
+        "200":
+          description: Parsed test report and evaluated promotion eligibility.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryTestRunEnvelope"
+  /delivery/test-runs/{testRunID}/report/preview:
+    get:
+      tags: [ Delivery ]
+      operationId: previewDeliveryTestReport
+      x-soha-permissions:
+        mode: any
+        keys: [ delivery.release-bundles.view, delivery.execution-tasks.view, delivery.workflows.view, delivery.applications.view ]
+      parameters:
+        - name: testRunID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: Sandboxed HTML or JSON report preview served with strict CSP isolation headers.
+          content:
+            text/html:
+              schema:
+                type: string
+            application/json:
+              schema:
+                type: string
+  /delivery/test-governance:
+    get:
+      tags: [ Delivery ]
+      operationId: listDeliveryTestGovernance
+      x-soha-permissions:
+        mode: any
+        keys: [ delivery.release-bundles.view, delivery.execution-tasks.view, delivery.workflows.view, delivery.applications.view ]
+      parameters:
+        - name: applicationId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: applicationEnvironmentId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: releaseBundleId
+          in: query
+          required: false
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        "200":
+          description: Server-evaluated candidate bundle x environment promotion gate matrix.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryTestGovernanceListEnvelope"
   /virtualization/clusters/{connectionID}/capacity-policy:
     get:
       tags: [ Virtualization ]
@@ -26986,6 +28215,88 @@ paths:
         "404":
           $ref: "#/components/responses/Error"
         "409":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /clusters/{clusterID}/workloads/cronjobs/{cronJobName}/trigger:
+    post:
+      tags:
+        - Platform
+      operationId: triggerKubernetesCronJob
+      summary: Trigger a one-off Kubernetes Job from a CronJob
+      x-soha-permissions:
+        mode: all
+        keys:
+          - platform.workloads.cron-jobs.view
+          - platform.workloads.jobs.create
+      x-soha-implementation-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/ClusterID"
+        - $ref: "#/components/parameters/KubernetesCronJobName"
+        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KubernetesCronJobTriggerInput"
+      responses:
+        "201":
+          description: Created one-off Kubernetes Job detail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KubernetesJobDetailEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "501":
+          $ref: "#/components/responses/Error"
+        "503":
+          $ref: "#/components/responses/Error"
+  /clusters/{clusterID}/workloads/jobs/{jobName}/rerun:
+    post:
+      tags:
+        - Platform
+      operationId: rerunKubernetesJob
+      summary: Create a new Kubernetes Job cloning an existing Job pod template
+      x-soha-permissions:
+        mode: all
+        keys:
+          - platform.workloads.jobs.create
+          - platform.workloads.jobs.view
+      x-soha-implementation-status: implemented
+      parameters:
+        - $ref: "#/components/parameters/ClusterID"
+        - $ref: "#/components/parameters/KubernetesJobName"
+        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KubernetesJobRerunInput"
+      responses:
+        "201":
+          description: Created rerun Kubernetes Job detail.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KubernetesJobDetailEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+        "501":
           $ref: "#/components/responses/Error"
         "503":
           $ref: "#/components/responses/Error"
@@ -53157,6 +54468,10 @@ components:
         type:
           type: string
           enum: [ repo_dockerfile, platform_build_template, external_pipeline, repo_buildpacks ]
+        outputKind:
+          type: string
+          enum: [ oci_image, file_artifact, app_package ]
+          description: Optional immutable artifact output kind. Defaults to oci_image when omitted.
         enabled:
           type: boolean
         isDefault:
@@ -53185,6 +54500,10 @@ components:
         type:
           type: string
           enum: [ repo_dockerfile, platform_build_template, external_pipeline, repo_buildpacks ]
+        outputKind:
+          type: string
+          enum: [ oci_image, file_artifact, app_package ]
+          description: Optional immutable artifact output kind. Defaults to oci_image when omitted.
         enabled:
           type: boolean
         isDefault:
@@ -53301,6 +54620,27 @@ components:
           propertyNames: { pattern: '^[A-Za-z_][A-Za-z0-9_]*$' }
           additionalProperties: { type: string, maxLength: 16384 }
       additionalProperties: false
+    ArtifactOutputSpec:
+      type: object
+      description: Non-OCI build artifact output declaration for file_artifact and app_package build sources.
+      properties:
+        outputPaths:
+          type: array
+          maxItems: 50
+          items: { type: string, minLength: 1, maxLength: 256 }
+        storageIntegrationId: { type: string, maxLength: 128 }
+        maxTotalBytes: { type: integer, format: int64, minimum: 1, maximum: 2147483648 }
+        requiredMetadataKeys:
+          type: array
+          maxItems: 20
+          items: { type: string, minLength: 1, maxLength: 64 }
+        signingSecretRefs:
+          $ref: "#/components/schemas/SecretReferenceMap"
+        runnerLabels:
+          type: object
+          maxProperties: 32
+          additionalProperties: { type: string, maxLength: 128 }
+      additionalProperties: false
     BuildSourceConfig:
       type: object
       properties:
@@ -53308,8 +54648,18 @@ components:
           $ref: "#/components/schemas/ExternalPipelineConfiguration"
         buildpacks:
           $ref: "#/components/schemas/BuildpacksConfiguration"
+        artifactOutputSpec:
+          $ref: "#/components/schemas/ArtifactOutputSpec"
         secretRefs:
           $ref: "#/components/schemas/SecretReferenceMap"
+        buildCommands:
+          type: array
+          maxItems: 64
+          items: { type: string, minLength: 1, maxLength: 4096 }
+        runnerLabels:
+          type: object
+          maxProperties: 32
+          additionalProperties: { type: string, maxLength: 128 }
         buildTemplateVersion:
           type: integer
           minimum: 1
@@ -53651,6 +55001,10 @@ components:
         serviceKind:
           type: string
           enum: [ kubernetes_workload, helm_release, external_service, job ]
+        serviceRole:
+          type: string
+          enum: [ service, job, artifact_package, external ]
+          description: Optional orthogonal service role. Derived from serviceKind when omitted.
         ownerTeam:
           type: string
         repositoryId:
@@ -53698,6 +55052,10 @@ components:
         serviceKind:
           type: string
           enum: [ kubernetes_workload, helm_release, external_service, job ]
+        serviceRole:
+          type: string
+          enum: [ service, job, artifact_package, external ]
+          description: Optional orthogonal service role. Derived from serviceKind when omitted.
         ownerTeam:
           type: string
         repositoryId:
@@ -53750,6 +55108,65 @@ components:
           additionalProperties:
             type: string
       additionalProperties: false
+    DeliveryFloorPolicy:
+      type: object
+      description: Non-weakening minimum governance floor applied to an environment or distribution channel. Workflow templates may add stricter stages, never bypass required floor gates.
+      properties:
+        requirePreflight:
+          type: boolean
+        requireApproval:
+          type: boolean
+        requiredTestPlanKeys:
+          type: array
+          maxItems: 32
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+        requiredTestPlanIds:
+          type: array
+          maxItems: 32
+          items:
+            type: string
+            minLength: 1
+            maxLength: 128
+        allowedTestSourceEnvIds:
+          type: array
+          maxItems: 16
+          items:
+            type: string
+            minLength: 1
+            maxLength: 128
+        requireSignedBundle:
+          type: boolean
+      additionalProperties: false
+    ApplicationEnvironmentTargetOwnershipRequest:
+      type: object
+      required: [ ownershipMode ]
+      properties:
+        ownershipMode:
+          type: string
+          enum: [ observe_only, managed ]
+        executorKind:
+          type: string
+          maxLength: 64
+        configRef:
+          type: string
+          maxLength: 128
+        rootCRGeneration:
+          type: integer
+          format: int64
+          minimum: 1
+        expectedUpdatedAt:
+          type: string
+          format: date-time
+        expectedUid:
+          type: string
+          maxLength: 128
+        expectedSpecDigest:
+          type: string
+          maxLength: 128
+      additionalProperties: false
     ReleasePolicy:
       type: object
       properties:
@@ -53767,6 +55184,8 @@ components:
           type: integer
         verificationMode:
           type: string
+        floorPolicy:
+          $ref: "#/components/schemas/DeliveryFloorPolicy"
       additionalProperties: false
     DeliveryEnvironment:
       type: object
@@ -53788,6 +55207,8 @@ components:
           type: boolean
         requiresApproval:
           type: boolean
+        floorPolicy:
+          $ref: "#/components/schemas/DeliveryFloorPolicy"
         enabled:
           type: boolean
         createdAt:
@@ -53814,6 +55235,8 @@ components:
           description: Logical application service identity. Must belong to this application; retained in the canonical serviceId metadata projection for older clients. Empty or omitted preserves legacy mapping.
         docker: { $ref: "#/components/schemas/DockerDeliveryConfiguration" }
         helm: { $ref: "#/components/schemas/HelmDeliveryConfiguration" }
+        artifactPublish: { $ref: "#/components/schemas/ArtifactPublishConfiguration" }
+        vm: { $ref: "#/components/schemas/VMDeliveryConfiguration" }
         id:
           type: string
         applicationEnvironmentId:
@@ -53862,6 +55285,8 @@ components:
           description: Logical application service identity. Must belong to this application; retained in the canonical serviceId metadata projection for older clients. Empty or omitted preserves legacy mapping.
         docker: { $ref: "#/components/schemas/DockerDeliveryConfiguration" }
         helm: { $ref: "#/components/schemas/HelmDeliveryConfiguration" }
+        artifactPublish: { $ref: "#/components/schemas/ArtifactPublishConfiguration" }
+        vm: { $ref: "#/components/schemas/VMDeliveryConfiguration" }
         id:
           type: string
         clusterId:
@@ -53893,6 +55318,15 @@ components:
         enabled:
           type: boolean
       additionalProperties: false
+    DockerConfigFileMount:
+      type: object
+      description: Controlled config file artifact synced from a verified file_artifact release bundle into a bounded Compose config path.
+      required: [ releaseBundleFilePath, targetRelativePath ]
+      properties:
+        releaseBundleFilePath: { type: string, minLength: 1, maxLength: 256 }
+        targetRelativePath: { type: string, minLength: 1, maxLength: 256 }
+        mode: { type: string, pattern: '^0?[0-7]{3,4}$' }
+      additionalProperties: false
     DockerDeliveryConfiguration:
       type: object
       description: A host_service target with executorKind docker_compose. Uses an existing Docker project for both single-container and Compose deployments. clusterId and namespace must be empty. Images are supplied by a verified release bundle; unmapped services must already use immutable image digests.
@@ -53906,6 +55340,54 @@ components:
           maxProperties: 100
           description: Compose service name to application container name in the release bundle.
           additionalProperties: { type: string, minLength: 1 }
+        configFileMounts:
+          type: array
+          maxItems: 32
+          items: { $ref: "#/components/schemas/DockerConfigFileMount" }
+      additionalProperties: false
+    ArtifactChannelFileSelector:
+      type: object
+      properties:
+        platform: { type: string, maxLength: 64 }
+        arch: { type: string, maxLength: 64 }
+        pathPattern: { type: string, maxLength: 256 }
+      additionalProperties: false
+    ArtifactPublishConfiguration:
+      type: object
+      description: Controlled distribution channel target for executorKind artifact_publish.
+      required: [ channelKind ]
+      properties:
+        channelKind:
+          type: string
+          enum: [ soha_software_library, object_storage_or_apphosting, controlled_webhook ]
+        channelKey: { type: string, maxLength: 64 }
+        channelName: { type: string, maxLength: 128 }
+        fileSelectors:
+          type: array
+          maxItems: 32
+          items: { $ref: "#/components/schemas/ArtifactChannelFileSelector" }
+        softwareId: { type: string, maxLength: 64 }
+        softwareName: { type: string, maxLength: 128 }
+        publisher: { type: string, maxLength: 128 }
+        category: { type: string, maxLength: 64 }
+        visibility: { type: string, maxLength: 32 }
+        storageIntegrationId: { type: string, maxLength: 128 }
+        storagePrefix: { type: string, maxLength: 256 }
+        appHostingAppId: { type: string, maxLength: 128 }
+        publicBaseUrl: { type: string, maxLength: 512 }
+        webhookUrl: { type: string, maxLength: 2048 }
+        webhookSecretRef: { type: string, maxLength: 256 }
+        allowedWebhookHosts:
+          type: array
+          maxItems: 32
+          items: { type: string, minLength: 1, maxLength: 255 }
+        allowPrivateNetwork:
+          type: boolean
+          deprecated: true
+          description: Reserved field; private, loopback, and link-local destinations remain blocked by server egress policy.
+        requireChannelAck: { type: boolean }
+        probeUrl: { type: string, maxLength: 2048 }
+        probeExpectedStatus: { type: integer, minimum: 200, maximum: 299 }
       additionalProperties: false
     DockerDeliverySnapshot:
       type: object
@@ -53934,6 +55416,10 @@ components:
           minProperties: 1
           maxProperties: 100
           additionalProperties: { type: string, minLength: 1 }
+        configFileDigests:
+          type: object
+          maxProperties: 32
+          additionalProperties: { type: string, pattern: '^sha256:[a-f0-9]{64}$' }
       additionalProperties: false
     RegistryConnectionMetadata:
       type: object
@@ -56377,6 +57863,12 @@ components:
         maxConcurrency: { type: integer, minimum: 1, maximum: 32, default: 4 }
         workflowTemplateId: { type: string }
         workflowTemplateVersion: { type: integer, minimum: 1 }
+        stages:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items: { type: string, enum: [ build, plan, preflight, test_plan, manual_approval, deploy, publish, health, notify, rollback ] }
+          description: Optional dynamic delivery stages resolved from a v2 workflow template or explicit workflow definition. Defaults to standard build, plan, deploy, health when omitted; environment floor policies cannot be bypassed.
         targets:
           type: array
           minItems: 1
@@ -56449,17 +57941,17 @@ components:
       additionalProperties: false
     DeliveryBatchTemplateDefinition:
       type: object
-      description: Versioned batch stage recipe. The server compiles these stages for each target and applies ordering and dependency policy.
+      description: Versioned batch stage recipe. Schema version 1 uses build, plan, deploy, health; schema version 2 allows dynamic ordered stages constrained by target environment floor policies.
       required: [ mode, schemaVersion, stages, executionMode, stopOnFailure, maxConcurrency ]
       properties:
         mode: { type: string, enum: [ delivery_batch ] }
-        schemaVersion: { type: integer, enum: [ 1 ] }
+        schemaVersion: { type: integer, enum: [ 1, 2 ] }
         stages:
           type: array
-          minItems: 4
-          maxItems: 4
-          items: { type: string, enum: [ build, plan, deploy, health ] }
-          description: Exactly build, plan, deploy, health in that order. Stages irrelevant to the target action are omitted; approval remains part of the final plan.
+          minItems: 1
+          maxItems: 8
+          items: { type: string, enum: [ build, plan, preflight, test_plan, manual_approval, deploy, publish, health, notify, rollback ] }
+          description: Ordered batch stages. Schema v1 requires exactly build, plan, deploy, health; schema v2 supports dynamic subsets (such as build, deploy) while enforcing environment floor policies.
         executionMode: { type: string, enum: [ service_serial, build_all_then_deploy ] }
         stopOnFailure: { type: boolean, x-go-pointer: true }
         maxConcurrency: { type: integer, minimum: 1, maximum: 32 }
@@ -56644,6 +58136,23 @@ components:
           type: string
           format: date-time
       additionalProperties: false
+    DeliveryBundlePackageFile:
+      type: object
+      required: [ path, sha256, sizeBytes ]
+      properties:
+        artifactId: { type: string }
+        path: { type: string }
+        platform: { type: string }
+        arch: { type: string }
+        appVersion: { type: string }
+        sha256: { type: string }
+        sizeBytes: { type: integer, format: int64 }
+        storageKey: { type: string }
+        contentType: { type: string }
+        metadata:
+          type: object
+          additionalProperties: { $ref: "#/components/schemas/StructuredJSONValue" }
+      additionalProperties: false
     ReleaseBundle:
       type: object
       required: [ id, applicationId, version, sourceType, status, createdAt, updatedAt ]
@@ -56660,9 +58169,25 @@ components:
           type: string
         status:
           type: string
+        artifactKind:
+          type: string
+          enum: [ oci_image, file_artifact, app_package ]
         artifactRef:
           type: string
         artifactDigest:
+          type: string
+        manifestDigest:
+          type: string
+        packageFiles:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeliveryBundlePackageFile"
+        signatureStatus:
+          type: string
+          enum: [ unsigned, verified, invalid ]
+        signatureKeyId:
+          type: string
+        signaturePayload:
           type: string
         metadata:
           type: object
@@ -56886,6 +58411,14 @@ components:
           $ref: "#/components/schemas/WorkflowRun"
         latestRelease:
           $ref: "#/components/schemas/ReleaseRecord"
+        observedDigest:
+          type: string
+        observedVersionStatus:
+          type: string
+          enum: [ verified, mixed, unavailable ]
+        observedAt:
+          type: string
+          format: date-time
       additionalProperties: false
     ApplicationEnvironmentNavigation:
       type: object
@@ -59099,6 +60632,1083 @@ components:
             type: string
         runtimeEndpoint:
           type: string
+        runnerLabels:
+          type: object
+          description: Optional capability labels reported by the runner for subset matching against task requiredRunnerLabels.
+          additionalProperties:
+            type: string
+      additionalProperties: false
+    DeliveryArtifactUploadPart:
+      type: object
+      required: [ partNumber, sizeBytes, sha256 ]
+      properties:
+        partNumber: { type: integer, minimum: 1 }
+        sizeBytes: { type: integer, format: int64, minimum: 0 }
+        sha256: { type: string }
+        storageKey: { type: string }
+        uploadedAt: { type: string, format: date-time }
+      additionalProperties: false
+    DeliveryArtifactUploadTicketRequest:
+      type: object
+      required: [ callbackToken, relativePath ]
+      properties:
+        callbackToken: { type: string, minLength: 1 }
+        artifactKind: { type: string, maxLength: 64 }
+        relativePath: { type: string, minLength: 1, maxLength: 256 }
+        contentType: { type: string, maxLength: 128 }
+        maxBytes: { type: integer, format: int64, minimum: 1, maximum: 2147483648 }
+        storageIntegrationId: { type: string, maxLength: 128 }
+        uploadMode:
+          type: string
+          enum: [ single, chunked ]
+        expectedPartCount: { type: integer, minimum: 0, maximum: 1000 }
+        fileMetadata:
+          type: object
+          additionalProperties: { type: string, maxLength: 256 }
+      additionalProperties: false
+    DeliveryArtifactUploadTicket:
+      type: object
+      required: [ id, executionTaskId, artifactKind, relativePath, status, maxBytes, expiresAt, createdAt ]
+      properties:
+        id: { type: string }
+        executionTaskId: { type: string }
+        executionAttempt: { type: integer }
+        releaseBundleId: { type: string }
+        artifactKind: { type: string }
+        relativePath: { type: string }
+        contentType: { type: string }
+        maxBytes: { type: integer, format: int64 }
+        storageIntegrationId: { type: string }
+        uploadMode: { type: string, enum: [ single, chunked ] }
+        expectedPartCount: { type: integer }
+        uploadedParts:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryArtifactUploadPart" }
+        fileMetadata:
+          type: object
+          additionalProperties: { type: string }
+        uploadToken: { type: string }
+        uploadUrl: { type: string }
+        status: { type: string }
+        storageKey: { type: string }
+        sha256: { type: string }
+        sizeBytes: { type: integer, format: int64 }
+        artifactId: { type: string }
+        expiresAt: { type: string, format: date-time }
+        completedAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+      additionalProperties: false
+    DeliveryArtifactUploadTicketEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/DeliveryArtifactUploadTicket" }
+      additionalProperties: false
+    DeliveryTestPassThreshold:
+      type: object
+      properties:
+        minPassRate: { type: number, minimum: 0, maximum: 100 }
+        maxFailedCases: { type: integer, minimum: 0 }
+      additionalProperties: false
+    DeliveryChecklistItem:
+      type: object
+      required: [ key, title ]
+      properties:
+        key: { type: string, minLength: 1, maxLength: 64 }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 1000 }
+        required: { type: boolean }
+      additionalProperties: false
+    DeliveryChecklistResult:
+      type: object
+      required: [ key, passed ]
+      properties:
+        key: { type: string, minLength: 1, maxLength: 64 }
+        passed: { type: boolean }
+        note: { type: string, maxLength: 2000 }
+        attachments:
+          type: array
+          maxItems: 20
+          items: { type: string }
+      additionalProperties: false
+    DeliveryTestFailureSample:
+      type: object
+      required: [ name ]
+      properties:
+        suite: { type: string }
+        name: { type: string }
+        message: { type: string }
+        stackTrace: { type: string }
+        durationMs: { type: integer, format: int64 }
+      additionalProperties: false
+    DeliveryTargetProofSnapshot:
+      type: object
+      properties:
+        targetId: { type: string }
+        serviceId: { type: string }
+        targetKind: { type: string }
+        workloadKind: { type: string }
+        workloadName: { type: string }
+        resourceUid: { type: string }
+        generation: { type: integer, format: int64 }
+        observedGeneration: { type: integer, format: int64 }
+        slotBindingMode: { type: string }
+        sourceEnvironmentId: { type: string }
+        referenceId: { type: string }
+        referenceRevision: { type: integer }
+        observedDigests:
+          type: array
+          items: { type: string }
+        containerDigests:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+        readyPodCount: { type: integer }
+        helmRevision: { type: integer }
+        observedAt: { type: string }
+      additionalProperties: false
+    DeliveryObservedTargetProof:
+      type: object
+      properties:
+        selectedBundleDigest: { type: string }
+        observedDigest: { type: string }
+        preRun:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryTargetProofSnapshot" }
+        postRun:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryTargetProofSnapshot" }
+        redeployDetected: { type: boolean }
+        referenceSwitched: { type: boolean }
+        canaryMixedTraffic: { type: boolean }
+        proofComplete: { type: boolean }
+        summary: { type: string }
+      additionalProperties: false
+    DeliveryTestPlan:
+      type: object
+      required: [ id, applicationId, key, name, testKind, executionMode, reportFormat, timeoutSeconds, enabled, version, createdAt, updatedAt ]
+      properties:
+        id: { type: string }
+        applicationId: { type: string }
+        serviceId: { type: string }
+        key: { type: string }
+        name: { type: string }
+        description: { type: string }
+        testKind: { type: string }
+        executionMode: { type: string }
+        runnerLabels:
+          type: object
+          additionalProperties: { type: string }
+        repositoryId: { type: string }
+        defaultRefType: { type: string }
+        defaultRefValue: { type: string }
+        workingDir: { type: string }
+        commands:
+          type: array
+          items: { type: string }
+        timeoutSeconds: { type: integer }
+        envVars:
+          type: object
+          additionalProperties: { type: string }
+        secretRefs:
+          type: array
+          items: { type: string }
+        endpointSelector: { type: string }
+        reportFormat: { type: string }
+        reportPaths:
+          type: array
+          items: { type: string }
+        passThreshold: { $ref: "#/components/schemas/DeliveryTestPassThreshold" }
+        checklistSchema:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryChecklistItem" }
+        enabled: { type: boolean }
+        version: { type: integer }
+        createdBy: { type: string }
+        updatedBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      additionalProperties: false
+    DeliveryTestPlanInput:
+      type: object
+      required: [ applicationId, key, name, testKind ]
+      properties:
+        applicationId: { type: string, minLength: 1 }
+        serviceId: { type: string }
+        key: { type: string, minLength: 1, maxLength: 64 }
+        name: { type: string, minLength: 1, maxLength: 128 }
+        description: { type: string, maxLength: 2000 }
+        testKind: { type: string, minLength: 1 }
+        executionMode: { type: string }
+        runnerLabels:
+          type: object
+          additionalProperties: { type: string }
+        repositoryId: { type: string }
+        defaultRefType: { type: string }
+        defaultRefValue: { type: string }
+        workingDir: { type: string }
+        commands:
+          type: array
+          maxItems: 50
+          items: { type: string }
+        timeoutSeconds: { type: integer, minimum: 1, maximum: 7200 }
+        envVars:
+          type: object
+          additionalProperties: { type: string }
+        secretRefs:
+          type: array
+          maxItems: 32
+          items: { type: string }
+        endpointSelector: { type: string, maxLength: 128 }
+        reportFormat: { type: string }
+        reportPaths:
+          type: array
+          maxItems: 20
+          items: { type: string }
+        passThreshold: { $ref: "#/components/schemas/DeliveryTestPassThreshold" }
+        checklistSchema:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/DeliveryChecklistItem" }
+        enabled: { type: boolean }
+        expectedVersion: { type: integer, minimum: 1 }
+      additionalProperties: false
+    DeliveryTestPlanEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/DeliveryTestPlan" }
+      additionalProperties: false
+    DeliveryTestPlanListEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryTestPlan" }
+      additionalProperties: false
+    DeliveryTestEndpointPreviewRequest:
+      type: object
+      required: [ applicationEnvironmentId ]
+      properties:
+        applicationEnvironmentId: { type: string, minLength: 1 }
+        endpointSelector: { type: string, maxLength: 128 }
+      additionalProperties: false
+    DeliveryResolvedEndpoint:
+      type: object
+      required: [ name, purpose, scope, url ]
+      properties:
+        name: { type: string }
+        purpose: { type: string }
+        scope: { type: string }
+        url: { type: string }
+        serviceKey: { type: string }
+        sourceKind: { type: string }
+        fromEnvRef: { type: boolean }
+      additionalProperties: false
+    DeliveryTestEndpointPreview:
+      type: object
+      required: [ applicationEnvironmentId, hasExposedEndpoints, requiresSelection, endpoints, injectedEnv ]
+      properties:
+        applicationEnvironmentId: { type: string }
+        environmentKey: { type: string }
+        serviceId: { type: string }
+        serviceKey: { type: string }
+        hasExposedEndpoints: { type: boolean }
+        requiresSelection: { type: boolean }
+        selectedEndpoint: { type: string }
+        endpoints:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryResolvedEndpoint" }
+        injectedEnv:
+          type: object
+          additionalProperties: { type: string }
+        warnings:
+          type: array
+          items: { type: string }
+      additionalProperties: false
+    DeliveryTestEndpointPreviewEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/DeliveryTestEndpointPreview" }
+      additionalProperties: false
+    DeliveryTestRunTriggerInput:
+      type: object
+      required: [ applicationEnvironmentId ]
+      properties:
+        applicationEnvironmentId: { type: string, minLength: 1 }
+        releaseBundleId: { type: string }
+        endpointSelector: { type: string, maxLength: 128 }
+        triggerSource: { type: string }
+      additionalProperties: false
+    DeliveryManualChecklistSubmission:
+      type: object
+      required: [ passed, checklistResults ]
+      properties:
+        passed: { type: boolean }
+        summary: { type: string, maxLength: 2000 }
+        checklistResults:
+          type: array
+          maxItems: 50
+          items: { $ref: "#/components/schemas/DeliveryChecklistResult" }
+      additionalProperties: false
+    DeliveryTestReportIngestionInput:
+      type: object
+      required: [ format ]
+      properties:
+        format: { type: string, minLength: 1 }
+        content: { type: string }
+        artifactId: { type: string }
+        uploadTicketId: { type: string }
+        observedDigests:
+          type: array
+          items: { type: string }
+      additionalProperties: false
+    DeliveryTestRun:
+      type: object
+      required: [ id, testPlanId, testPlanVersion, applicationId, applicationEnvironmentId, triggerSource, status, verdictScope, totalCases, passedCases, failedCases, skippedCases, durationMs, createdAt, updatedAt ]
+      properties:
+        id: { type: string }
+        testPlanId: { type: string }
+        testPlanVersion: { type: integer }
+        applicationId: { type: string }
+        applicationEnvironmentId: { type: string }
+        serviceId: { type: string }
+        releaseBundleId: { type: string }
+        bundleArtifactDigest: { type: string }
+        workflowRunId: { type: string }
+        workflowNodeId: { type: string }
+        executionTaskId: { type: string }
+        executionAttempt: { type: integer }
+        triggerSource: { type: string }
+        status: { type: string }
+        verdictScope: { type: string }
+        observedTargetProof: { $ref: "#/components/schemas/DeliveryObservedTargetProof" }
+        invalidationReason: { type: string }
+        totalCases: { type: integer }
+        passedCases: { type: integer }
+        failedCases: { type: integer }
+        skippedCases: { type: integer }
+        durationMs: { type: integer, format: int64 }
+        failureSamples:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryTestFailureSample" }
+        checklistResults:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryChecklistResult" }
+        reportArtifactId: { type: string }
+        reportFormat: { type: string }
+        injectedEndpointsSummary:
+          type: object
+          additionalProperties: { type: string }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time }
+        createdBy: { type: string }
+        submittedBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      additionalProperties: false
+    DeliveryTestRunEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/DeliveryTestRun" }
+      additionalProperties: false
+    DeliveryTestRunListEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryTestRun" }
+      additionalProperties: false
+    DeliveryGovernanceTestPlanStatus:
+      type: object
+      required: [ testPlanId, status ]
+      properties:
+        testPlanId: { type: string }
+        testPlanName: { type: string }
+        status: { type: string }
+        verdictScope: { type: string }
+        latestRunId: { type: string }
+        invalidationReason: { type: string }
+        observedDigest: { type: string }
+      additionalProperties: false
+    DeliveryTestGovernanceEntry:
+      type: object
+      required: [ applicationId, applicationEnvironmentId, releaseBundleId, decision, requiredPlans ]
+      properties:
+        applicationId: { type: string }
+        applicationEnvironmentId: { type: string }
+        environmentKey: { type: string }
+        releaseBundleId: { type: string }
+        bundleVersion: { type: string }
+        artifactDigest: { type: string }
+        decision: { type: string }
+        requiresApproval: { type: boolean }
+        requirePreflight: { type: boolean }
+        requireSignedBundle: { type: boolean }
+        signatureStatus: { type: string }
+        sourceEnvironmentIds:
+          type: array
+          items: { type: string }
+        reasons:
+          type: array
+          items: { type: string }
+        requiredPlans:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryGovernanceTestPlanStatus" }
+        recentRuns:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryTestRun" }
+      additionalProperties: false
+    DeliveryTestGovernanceListEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryTestGovernanceEntry" }
+      additionalProperties: false
+    DeliveryReleaseBundlePromoteRequest:
+      type: object
+      required: [ targetApplicationEnvironmentId ]
+      properties:
+        targetApplicationEnvironmentId: { type: string, minLength: 1, maxLength: 128 }
+        version: { type: string, maxLength: 128 }
+        reason: { type: string, maxLength: 1000 }
+      additionalProperties: false
+    DeliveryReleaseBundleSignatureRequest:
+      type: object
+      required: [ keyId, signatureBase64 ]
+      properties:
+        keyId: { type: string, minLength: 1, maxLength: 128 }
+        algorithm:
+          type: string
+          enum: [ ed25519 ]
+        signatureBase64: { type: string, minLength: 1, maxLength: 512 }
+      additionalProperties: false
+    DeliveryArtifactTraceBuildSummary:
+      type: object
+      properties:
+        buildId: { type: string }
+        executionTaskId: { type: string }
+        resolvedCommit: { type: string }
+        refName: { type: string }
+        status: { type: string }
+        finishedAt: { type: string, format: date-time }
+      additionalProperties: false
+    DeliveryArtifactTraceApprovalSummary:
+      type: object
+      required: [ planId, status ]
+      properties:
+        planId: { type: string }
+        applicationEnvironmentId: { type: string }
+        status: { type: string }
+        approverId: { type: string }
+        approvedAt: { type: string, format: date-time }
+      additionalProperties: false
+    DeliveryArtifactTraceMatch:
+      type: object
+      required: [ releaseBundle ]
+      properties:
+        artifact: { $ref: "#/components/schemas/ExecutionArtifact" }
+        packageFile: { $ref: "#/components/schemas/DeliveryBundlePackageFile" }
+        releaseBundle: { $ref: "#/components/schemas/ReleaseBundle" }
+        build: { $ref: "#/components/schemas/DeliveryArtifactTraceBuildSummary" }
+        testRuns:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryTestRun" }
+        approvals:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryArtifactTraceApprovalSummary" }
+        channelPublications:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryChannelPublication" }
+      additionalProperties: false
+    DeliveryComposeEndpoint:
+      type: object
+      required: [ name, scope, url ]
+      properties:
+        name: { type: string }
+        scope: { type: string, enum: [ internal, external ] }
+        url: { type: string }
+        protocol: { type: string }
+        hostIp: { type: string }
+        hostPort: { type: integer }
+        containerPort: { type: integer }
+        domainName: { type: string }
+      additionalProperties: false
+    DeliveryComposeContainer:
+      type: object
+      required: [ id, serviceName, status, restartCount ]
+      properties:
+        id: { type: string }
+        serviceName: { type: string }
+        containerId: { type: string }
+        image: { type: string }
+        imageDigest: { type: string }
+        status: { type: string }
+        healthStatus: { type: string }
+        restartCount: { type: integer }
+        cpuPercent: { type: number }
+        memoryBytes: { type: integer, format: int64 }
+        ports:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryComposeEndpoint" }
+        lastSeenAt: { type: string, format: date-time }
+        logsStreamUrl: { type: string }
+        terminalUrl: { type: string }
+      additionalProperties: false
+    DeliveryComposeRuntime:
+      type: object
+      required: [ applicationId, applicationEnvironmentId, serviceId, targetId, hostId, projectId, projectName, projectStatus, containers, endpoints ]
+      properties:
+        applicationId: { type: string }
+        applicationEnvironmentId: { type: string }
+        serviceId: { type: string }
+        targetId: { type: string }
+        hostId: { type: string }
+        hostName: { type: string }
+        hostStatus: { type: string }
+        projectId: { type: string }
+        projectName: { type: string }
+        projectSlug: { type: string }
+        projectStatus: { type: string }
+        lastDeployedAt: { type: string, format: date-time }
+        canViewLogs: { type: boolean }
+        canOpenTerminal: { type: boolean }
+        canDeploy: { type: boolean }
+        configFileMounts:
+          type: array
+          items: { $ref: "#/components/schemas/DockerConfigFileMount" }
+        containers:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryComposeContainer" }
+        endpoints:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryComposeEndpoint" }
+      additionalProperties: false
+    DeliveryComposeRuntimeEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/DeliveryComposeRuntime" }
+      additionalProperties: false
+    VMHealthCheckSpec:
+      type: object
+      description: Bounded post-switch verification probe for a Virtual Machine deployment.
+      required: [ kind ]
+      properties:
+        kind:
+          type: string
+          enum: [ http, tcp, command ]
+        url: { type: string }
+        port: { type: integer, minimum: 1, maximum: 65535 }
+        command: { type: string }
+        expectedStatus: { type: integer, minimum: 200, maximum: 399 }
+        timeoutSeconds: { type: integer, minimum: 1, maximum: 300 }
+        intervalSeconds: { type: integer, minimum: 1, maximum: 60 }
+        retries: { type: integer, minimum: 1, maximum: 20 }
+      additionalProperties: false
+    VMHostTransportOverride:
+      type: object
+      description: Optional per-VM transport, agent, SSH binding revision, and wave/group assignment.
+      required: [ vmId ]
+      properties:
+        vmId: { type: string, minLength: 1 }
+        transportMode:
+          type: string
+          enum: [ ssh_relay, vm_agent ]
+        agentId: { type: string }
+        sshBindingRevision: { type: integer, minimum: 1 }
+        waveIndex: { type: integer, minimum: 0 }
+        groupKey: { type: string }
+      additionalProperties: false
+    VMDeliveryConfiguration:
+      type: object
+      description: Controlled Virtual Machine deployment specification for executorKind vm_package supporting ssh_relay and vm_agent dual transports.
+      required: [ vmIds, transportMode, deployDir ]
+      properties:
+        vmIds:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: { type: string, minLength: 1 }
+        transportMode:
+          type: string
+          enum: [ ssh_relay, vm_agent, auto ]
+        deployDir: { type: string, minLength: 1 }
+        artifactFilePath: { type: string }
+        keepReleases: { type: integer, minimum: 1, maximum: 50 }
+        waveSize: { type: integer, minimum: 0, maximum: 100 }
+        stopOnWaveFailure: { type: boolean }
+        unpackCommand: { type: string }
+        preSwitchCommands:
+          type: array
+          maxItems: 20
+          items: { type: string }
+        reloadCommand: { type: string }
+        healthCheck: { $ref: "#/components/schemas/VMHealthCheckSpec" }
+        hostOverrides:
+          type: array
+          maxItems: 200
+          items: { $ref: "#/components/schemas/VMHostTransportOverride" }
+        commandRevision: { type: integer, minimum: 1 }
+      additionalProperties: false
+    DeliveryVMCommandDiffItem:
+      type: object
+      required: [ field, sanitizedPreview ]
+      properties:
+        field: { type: string }
+        previousHash: { type: string }
+        currentHash: { type: string }
+        sanitizedPreview: { type: string }
+      additionalProperties: false
+    DeliveryVMHostExecution:
+      type: object
+      required: [ id, deploymentId, vmId, waveIndex, frozenTransportMode, executionStatus, targetEffectiveStatus, verificationStatus, createdAt, updatedAt ]
+      properties:
+        id: { type: string }
+        deploymentId: { type: string }
+        applicationId: { type: string }
+        applicationEnvironmentId: { type: string }
+        serviceId: { type: string }
+        targetId: { type: string }
+        vmId: { type: string }
+        vmName: { type: string }
+        hostAddress: { type: string }
+        waveIndex: { type: integer }
+        groupKey: { type: string }
+        frozenTransportMode:
+          type: string
+          enum: [ ssh_relay, vm_agent ]
+        agentId: { type: string }
+        sshBindingRevision: { type: integer }
+        lockKey: { type: string }
+        executionTaskId: { type: string }
+        sshCommandId: { type: string }
+        executionStatus:
+          type: string
+          enum: [ queued, running, completed, failed, cancel_requested, canceled, unknown ]
+        targetEffectiveStatus:
+          type: string
+          enum: [ switched, unchanged, unknown ]
+        verificationStatus:
+          type: string
+          enum: [ pending, passed, failed, unknown ]
+        previousReleaseDigest: { type: string }
+        targetReleaseDigest: { type: string }
+        observedReleaseDigest: { type: string }
+        releaseDir: { type: string }
+        allowedActions:
+          type: array
+          items:
+            type: string
+            enum: [ reprobe, retry, rollback, cancel ]
+        lastProbeAt: { type: string, format: date-time }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time }
+        errorMessage: { type: string }
+        logsSummary: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      additionalProperties: false
+    DeliveryVMDeploymentSummary:
+      type: object
+      required: [ totalHosts, switchedCount, unchangedCount, unknownCount, failedCount, verifiedCount ]
+      properties:
+        totalHosts: { type: integer }
+        switchedCount: { type: integer }
+        unchangedCount: { type: integer }
+        unknownCount: { type: integer }
+        failedCount: { type: integer }
+        verifiedCount: { type: integer }
+      additionalProperties: false
+    DeliveryVMDeployment:
+      type: object
+      required: [ id, applicationId, applicationEnvironmentId, releaseBundleId, action, status, commandRevision, summary, hosts, createdAt, updatedAt ]
+      properties:
+        id: { type: string }
+        applicationId: { type: string }
+        applicationEnvironmentId: { type: string }
+        serviceId: { type: string }
+        targetId: { type: string }
+        releaseBundleId: { type: string }
+        deliveryPlanId: { type: string }
+        action:
+          type: string
+          enum: [ deploy, rollback, retry_failed_hosts ]
+        sourceDeploymentId: { type: string }
+        manifestDigest: { type: string }
+        artifactPath: { type: string }
+        artifactSha256: { type: string }
+        deployDir: { type: string }
+        commandRevision: { type: integer }
+        commandRevisionDigest: { type: string }
+        sanitizedCommandDiff:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryVMCommandDiffItem" }
+        status:
+          type: string
+          enum: [ queued, running, completed, partial_success, failed, cancel_requested, canceled, unknown ]
+        waveSize: { type: integer }
+        stopOnWaveFailure: { type: boolean }
+        summary: { $ref: "#/components/schemas/DeliveryVMDeploymentSummary" }
+        hosts:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryVMHostExecution" }
+        allowedRecoveryActions:
+          type: array
+          items:
+            type: string
+            enum: [ reprobe, retry_failed_hosts, create_rollback_plan, cancel ]
+        errorMessage: { type: string }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        finishedAt: { type: string, format: date-time }
+      additionalProperties: false
+    DeliveryVMDeploymentEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/DeliveryVMDeployment" }
+      additionalProperties: false
+    DeliveryVMDeploymentListEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryVMDeployment" }
+      additionalProperties: false
+    DeliveryVMRuntimeHost:
+      type: object
+      required: [ vmId, vmName, status, resolvedTransportMode ]
+      properties:
+        vmId: { type: string }
+        vmName: { type: string }
+        hostAddress: { type: string }
+        status: { type: string }
+        resolvedTransportMode:
+          type: string
+          enum: [ ssh_relay, vm_agent, unavailable ]
+        agentId: { type: string }
+        sshBindingRevision: { type: integer }
+        waveIndex: { type: integer }
+        groupKey: { type: string }
+        observedReleaseDigest: { type: string }
+        targetEffectiveStatus:
+          type: string
+          enum: [ switched, unchanged, unknown ]
+        verificationStatus:
+          type: string
+          enum: [ pending, passed, failed, unknown ]
+        lastDeployedAt: { type: string, format: date-time }
+        lastProbeAt: { type: string, format: date-time }
+        activeLockKey: { type: string }
+      additionalProperties: false
+    DeliveryVMRuntime:
+      type: object
+      required: [ applicationId, applicationEnvironmentId, serviceId, targetId, deployDir, transportMode, commandRevision, hosts ]
+      properties:
+        applicationId: { type: string }
+        applicationEnvironmentId: { type: string }
+        serviceId: { type: string }
+        targetId: { type: string }
+        deployDir: { type: string }
+        transportMode:
+          type: string
+          enum: [ ssh_relay, vm_agent, auto ]
+        commandRevision: { type: integer }
+        commandRevisionDigest: { type: string }
+        sanitizedCommandPreview:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryVMCommandDiffItem" }
+        canDeploy: { type: boolean }
+        canEditCommands: { type: boolean }
+        hosts:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryVMRuntimeHost" }
+        latestDeployment: { $ref: "#/components/schemas/DeliveryVMDeployment" }
+        recentDeployments:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryVMDeployment" }
+      additionalProperties: false
+    DeliveryVMRuntimeEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/DeliveryVMRuntime" }
+      additionalProperties: false
+    DeliveryVMDeployRequest:
+      type: object
+      required: [ applicationId, applicationEnvironmentId, releaseBundleId ]
+      properties:
+        applicationId: { type: string, minLength: 1 }
+        applicationEnvironmentId: { type: string, minLength: 1 }
+        serviceId: { type: string }
+        targetId: { type: string }
+        releaseBundleId: { type: string, minLength: 1 }
+        artifactFilePath: { type: string }
+        expectedCommandRevision: { type: integer, minimum: 1 }
+        vmIds:
+          type: array
+          items: { type: string, minLength: 1 }
+        waveSize: { type: integer, minimum: 0, maximum: 100 }
+        stopOnWaveFailure: { type: boolean }
+      additionalProperties: false
+    DeliveryVMReprobeRequest:
+      type: object
+      properties:
+        vmIds:
+          type: array
+          items: { type: string, minLength: 1 }
+      additionalProperties: false
+    DeliveryVMRetryFailedRequest:
+      type: object
+      properties:
+        vmIds:
+          type: array
+          items: { type: string, minLength: 1 }
+        expectedCommandRevision: { type: integer, minimum: 1 }
+      additionalProperties: false
+    DeliveryVMRollbackRequest:
+      type: object
+      properties:
+        releaseBundleId: { type: string }
+        vmIds:
+          type: array
+          items: { type: string, minLength: 1 }
+        reason: { type: string }
+      additionalProperties: false
+    DeliveryVMCancelRequest:
+      type: object
+      properties:
+        vmIds:
+          type: array
+          items: { type: string, minLength: 1 }
+        reason: { type: string }
+      additionalProperties: false
+    DeliveryChannelSelectedFile:
+      type: object
+      required: [ path, sha256, sizeBytes ]
+      properties:
+        artifactId: { type: string }
+        path: { type: string }
+        platform: { type: string }
+        arch: { type: string }
+        appVersion: { type: string }
+        sha256: { type: string }
+        sizeBytes: { type: integer, format: int64 }
+        downloadUrl: { type: string }
+      additionalProperties: false
+    DeliveryChannelPublication:
+      type: object
+      required: [ id, applicationId, applicationEnvironmentId, releaseBundleId, channelKind, executionStatus, targetEffectiveStatus, verificationStatus, createdAt, updatedAt ]
+      properties:
+        id: { type: string }
+        applicationId: { type: string }
+        applicationEnvironmentId: { type: string }
+        serviceId: { type: string }
+        targetId: { type: string }
+        releaseBundleId: { type: string }
+        deliveryPlanId: { type: string }
+        executionTaskId: { type: string }
+        channelKind:
+          type: string
+          enum: [ soha_software_library, object_storage_or_apphosting, controlled_webhook ]
+        channelKey: { type: string }
+        channelName: { type: string }
+        version: { type: string }
+        manifestDigest: { type: string }
+        selectedFileDigests:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryChannelSelectedFile" }
+        executionStatus:
+          type: string
+          enum: [ queued, running, completed, failed, canceled ]
+        targetEffectiveStatus:
+          type: string
+          enum: [ pending, pending_channel_ack, published_visible, withdrawn, failed ]
+        verificationStatus:
+          type: string
+          enum: [ pending, passed, failed ]
+        externalReferenceId: { type: string }
+        externalUrl: { type: string }
+        downloadUrl: { type: string }
+        previewUrl: { type: string }
+        probeUrl: { type: string }
+        lastProbeAt: { type: string, format: date-time }
+        publishedAt: { type: string, format: date-time }
+        withdrawnAt: { type: string, format: date-time }
+        errorMessage: { type: string }
+        metadata:
+          type: object
+          additionalProperties: { $ref: "#/components/schemas/StructuredJSONValue" }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      additionalProperties: false
+    DeliveryChannelPublicationEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/DeliveryChannelPublication" }
+      additionalProperties: false
+    DeliveryChannelPublicationListEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryChannelPublication" }
+      additionalProperties: false
+    DeliveryChannelPublishRequest:
+      type: object
+      required: [ applicationId, applicationEnvironmentId, releaseBundleId ]
+      properties:
+        applicationId: { type: string, minLength: 1, maxLength: 128 }
+        applicationEnvironmentId: { type: string, minLength: 1, maxLength: 128 }
+        serviceId: { type: string, maxLength: 128 }
+        targetId: { type: string, maxLength: 128 }
+        releaseBundleId: { type: string, minLength: 1, maxLength: 128 }
+        version: { type: string, maxLength: 128 }
+        releaseNotes: { type: string, maxLength: 4000 }
+        selectedFilePaths:
+          type: array
+          maxItems: 50
+          items: { type: string, minLength: 1, maxLength: 256 }
+      additionalProperties: false
+    DeliveryChannelWithdrawRequest:
+      type: object
+      properties:
+        reason: { type: string, maxLength: 1000 }
+      additionalProperties: false
+    DeliveryChannelAckRequest:
+      type: object
+      required: [ status ]
+      properties:
+        status:
+          type: string
+          enum: [ published_visible, failed ]
+        verificationStatus:
+          type: string
+          enum: [ pending, passed, failed ]
+        externalReferenceId: { type: string, maxLength: 256 }
+        externalUrl: { type: string, maxLength: 2048 }
+        downloadUrl: { type: string, maxLength: 2048 }
+        previewUrl: { type: string, maxLength: 2048 }
+        errorMessage: { type: string, maxLength: 1000 }
+      additionalProperties: false
+    DeliveryArtifactTraceResponse:
+      type: object
+      required: [ sha256, matches ]
+      properties:
+        sha256: { type: string }
+        matches:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryArtifactTraceMatch" }
+      additionalProperties: false
+    DeliveryArtifactTraceEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/DeliveryArtifactTraceResponse" }
+      additionalProperties: false
+    DeliverySigningKey:
+      type: object
+      required: [ id, keyId, name, algorithm, publicKeyPem, enabled, createdAt, updatedAt ]
+      properties:
+        id: { type: string }
+        keyId: { type: string }
+        name: { type: string }
+        algorithm: { type: string, enum: [ ed25519 ] }
+        publicKeyPem: { type: string }
+        applicationId: { type: string }
+        enabled: { type: boolean }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      additionalProperties: false
+    DeliverySigningKeyInput:
+      type: object
+      required: [ keyId, name, publicKeyPem ]
+      properties:
+        keyId: { type: string, minLength: 1, maxLength: 128 }
+        name: { type: string, minLength: 1, maxLength: 128 }
+        algorithm: { type: string, enum: [ ed25519 ] }
+        publicKeyPem: { type: string, minLength: 1, maxLength: 4096 }
+        applicationId: { type: string, maxLength: 128 }
+        enabled: { type: boolean }
+      additionalProperties: false
+    DeliverySigningKeyEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/DeliverySigningKey" }
+      additionalProperties: false
+    DeliverySigningKeyListEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/DeliverySigningKey" }
+      additionalProperties: false
+    DeliveryRunnerIdentity:
+      type: object
+      required: [ id, agentId, trustedLabels, allowSecretLease, enabled, createdAt, updatedAt ]
+      properties:
+        id: { type: string }
+        agentId: { type: string }
+        displayName: { type: string }
+        trustedLabels:
+          type: object
+          additionalProperties: { type: string }
+        allowSecretLease: { type: boolean }
+        allowedSecretPurposes:
+          type: array
+          items: { type: string }
+        enabled: { type: boolean }
+        notes: { type: string }
+        createdBy: { type: string }
+        updatedBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      additionalProperties: false
+    DeliveryRunnerIdentityInput:
+      type: object
+      properties:
+        displayName: { type: string, maxLength: 128 }
+        trustedLabels:
+          type: object
+          maxProperties: 32
+          additionalProperties: { type: string, maxLength: 128 }
+        allowSecretLease: { type: boolean }
+        allowedSecretPurposes:
+          type: array
+          maxItems: 32
+          items: { type: string, minLength: 1, maxLength: 64 }
+        enabled: { type: boolean }
+        notes: { type: string, maxLength: 1000 }
+      additionalProperties: false
+    DeliveryRunnerIdentityEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/DeliveryRunnerIdentity" }
+      additionalProperties: false
+    DeliveryRunnerIdentityListEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/DeliveryRunnerIdentity" }
       additionalProperties: false
     ExecutionCallbackRequest:
       type: object
@@ -64006,6 +66616,32 @@ components:
       properties:
         suspend:
           type: boolean
+      additionalProperties: false
+    KubernetesCronJobTriggerInput:
+      type: object
+      description: Optional preconditions and name override for triggering a one-off Job from a CronJob.
+      properties:
+        expectedUid:
+          type: string
+          minLength: 1
+          maxLength: 128
+        jobName:
+          type: string
+          minLength: 1
+          maxLength: 63
+      additionalProperties: false
+    KubernetesJobRerunInput:
+      type: object
+      description: Optional preconditions and name override for rerunning a Job as a new Job instance.
+      properties:
+        expectedUid:
+          type: string
+          minLength: 1
+          maxLength: 128
+        jobName:
+          type: string
+          minLength: 1
+          maxLength: 63
       additionalProperties: false
     KubernetesSecretDetail:
       type: object
@@ -80660,6 +83296,12 @@ components:
           format: int32
           x-go-type-skip-optional-pointer: false
           description: Exit code of the previous terminated container instance, including zero.
+        image:
+          type: string
+          description: Container image reported in kubelet ContainerStatus.
+        imageId:
+          type: string
+          description: Runtime imageID (including resolved sha256 digest when available) reported in kubelet ContainerStatus.
       additionalProperties: false
     KubernetesObservedResourceYamlInput:
       type: object

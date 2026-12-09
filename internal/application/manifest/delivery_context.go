@@ -20,6 +20,10 @@ type deliveryContextReader interface {
 	CurrentManifestDeliveryContext(context.Context, domainidentity.Principal, string, string, string) (domainmanifest.DeliveryContext, error)
 }
 
+type deliveryExecutionContextReader interface {
+	CurrentManifestExecutionContext(context.Context, domainidentity.Principal, string, string, string) (domainmanifest.DeliveryContext, error)
+}
+
 // Observation plans retain current read authorization and approval without
 // requiring publication impact to remain current after unrelated service changes.
 type deliveryObservationPlanReader interface {
@@ -43,7 +47,15 @@ func (s *DeclarativeService) currentDeliveryContext(ctx context.Context, princip
 }
 
 func (s *DeclarativeService) freezeDeliveryContext(ctx context.Context, principal domainidentity.Principal, applicationID, environmentID, planID string, target domaincatalog.ReleaseTarget) (*domainmanifest.DeliveryContext, error) {
-	current, err := s.currentDeliveryContext(ctx, principal, applicationID, environmentID, target.ID)
+	reader, verifiesLive := s.delivery.(deliveryExecutionContextReader)
+	if !verifiesLive && target.Metadata["importSource"] == "kubernetes" && target.WorkloadKind != "CustomResource" {
+		return nil, apperrors.ErrUnsupportedOperation
+	}
+	read := s.currentDeliveryContext
+	if verifiesLive {
+		read = reader.CurrentManifestExecutionContext
+	}
+	current, err := read(ctx, principal, applicationID, environmentID, target.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -95,6 +107,10 @@ func (s *DeclarativeService) ValidateDeliveryControl(ctx context.Context, princi
 
 func (s *DeclarativeService) validateCurrentDeliveryContext(ctx context.Context, principal domainidentity.Principal, applicationID, environmentID string, expected domainmanifest.DeliveryContext) error {
 	current, err := s.currentDeliveryContext(ctx, principal, applicationID, environmentID, expected.TargetID)
+	return validateDeliveryContextRevision(current, expected, err)
+}
+
+func validateDeliveryContextRevision(current, expected domainmanifest.DeliveryContext, err error) error {
 	if err != nil {
 		return err
 	}
@@ -150,7 +166,7 @@ func (s *DeclarativeService) validateManifestTaskAdmission(ctx context.Context, 
 	if err := s.authorizePublicationTask(ctx, principal, task, payload); err != nil {
 		return task, err
 	}
-	if err := s.validateCurrentDeliveryContext(ctx, principal, task.ApplicationID, task.ApplicationEnvironmentID, *operation.DeliveryContext); err != nil {
+	if err := s.validateManifestExecutionContext(ctx, principal, task, *operation.DeliveryContext); err != nil {
 		return task, err
 	}
 	if payload.Action != domainmanifest.TaskActionObserve {
@@ -168,6 +184,14 @@ func (s *DeclarativeService) validateManifestTaskAdmission(ctx context.Context, 
 		err = s.validatePlannedManifestOperation(ctx, principal, task, payload, *operation.DeliveryContext)
 	}
 	return task, err
+}
+
+func (s *DeclarativeService) validateManifestExecutionContext(ctx context.Context, principal domainidentity.Principal, task domaindelivery.ExecutionTask, expected domainmanifest.DeliveryContext) error {
+	if reader, ok := s.delivery.(deliveryExecutionContextReader); ok {
+		current, err := reader.CurrentManifestExecutionContext(ctx, principal, task.ApplicationID, task.ApplicationEnvironmentID, expected.TargetID)
+		return validateDeliveryContextRevision(current, expected, err)
+	}
+	return s.validateCurrentDeliveryContext(ctx, principal, task.ApplicationID, task.ApplicationEnvironmentID, expected)
 }
 
 func (s *DeclarativeService) validateLegacyManifestTask(ctx context.Context, task domaindelivery.ExecutionTask, payload domainmanifest.TaskPayload) error {

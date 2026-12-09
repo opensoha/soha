@@ -1,0 +1,21 @@
+{
+  "apiVersion": "delivery.soha.io/v1alpha1",
+  "kind": "WorkflowTemplate",
+  "metadata": {
+    "name": "fast-dev-deploy",
+    "displayName": "开发极速流"
+  },
+  "spec": {
+    "definition": {
+      "mode": "delivery_batch",
+      "schemaVersion": 2,
+      "stages": [
+        "build",
+        "deploy"
+      ],
+      "executionMode": "service_serial",
+      "stopOnFailure": true,
+      "maxConcurrency": 4
+    }
+  }
+}

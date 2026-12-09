@@ -1,4 +1,9 @@
-import type { DeliveryBatch, DeliveryTargetInput, DeliveryWorkflowDefinition } from '../types'
+import type {
+  DeliveryBatch,
+  DeliveryBatchTemplateDefinition,
+  DeliveryTargetInput,
+  DeliveryWorkflowDefinition,
+} from '../types'
 
 export const deliveryActionLabels = {
   build_deploy: '构建并部署',
@@ -27,12 +32,51 @@ export const deliveryStatusLabels: Record<string, string> = {
   canceled: '已取消',
   skipped: '已跳过',
 }
-export const deliveryStageLabels = {
+export type DeliveryStage = DeliveryBatchTemplateDefinition['stages'][number]
+
+export const deliveryStageLabels: Record<string, string> = {
   build: '构建',
-  plan: '预检与审批',
+  plan: '计划',
+  preflight: '预检',
+  test_plan: '测试计划',
+  manual_approval: '人工审批',
   deploy: '部署',
+  publish: '分发',
   health: '就绪',
+  notify: '通知',
+  rollback: '回滚',
 }
+
+export const DELIVERY_STAGE_KEYS = [
+  'build',
+  'plan',
+  'preflight',
+  'test_plan',
+  'manual_approval',
+  'deploy',
+  'publish',
+  'health',
+  'notify',
+  'rollback',
+] as const satisfies readonly DeliveryStage[]
+
+export const DELIVERY_RECIPE_PRESETS: Array<{
+  name: string
+  schemaVersion: DeliveryBatchTemplateDefinition['schemaVersion']
+  stages: DeliveryStage[]
+}> = [
+  { name: '开发极速流', schemaVersion: 2, stages: ['build', 'deploy'] },
+  {
+    name: '标准交付流',
+    schemaVersion: 1,
+    stages: ['build', 'plan', 'deploy', 'health'],
+  },
+  {
+    name: '生产发布流',
+    schemaVersion: 2,
+    stages: ['build', 'preflight', 'test_plan', 'manual_approval', 'deploy', 'health'],
+  },
+]
 export const isBatchTerminal = (status: string) =>
   ['completed', 'partially_completed', 'failed', 'canceled'].includes(status)
 

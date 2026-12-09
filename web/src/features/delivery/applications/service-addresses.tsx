@@ -1,5 +1,6 @@
-import { Button, Typography } from 'antd'
+import { Button, Space, Typography } from 'antd'
 import { useQueries, useQuery } from '@tanstack/react-query'
+import { ContextFeedback } from '@/components/context-feedback'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import {
   gatewayAPIQueries,
@@ -60,18 +61,91 @@ function AddressField({
   )
 }
 
+const ADDRESSABLE_WORKLOAD_KINDS = new Set([
+  'Deployment',
+  'StatefulSet',
+  'DaemonSet',
+  'CronJob',
+  'Job',
+  'HelmRelease',
+  'CustomResource',
+])
+
+export function CrossEnvEndpointHints({
+  sourceEnvKey,
+  serviceKey,
+  hasExposedEndpoints = true,
+  multiEndpoint = false,
+}: {
+  sourceEnvKey?: string
+  serviceKey?: string
+  hasExposedEndpoints?: boolean
+  multiEndpoint?: boolean
+}) {
+  const envKey = sourceEnvKey?.trim()
+  const svcKey = serviceKey?.trim()
+  if (!envKey || !svcKey) return null
+  if (!hasExposedEndpoints) {
+    return (
+      <ContextFeedback
+        type="info"
+        showIcon
+        title="跨环境只读端点变量"
+        description="当前工作负载未暴露可引用端点，不适用端点变量引用。"
+      />
+    )
+  }
+  const prefix = `envRef.${envKey}.${svcKey}`
+  const items = [
+    { label: '默认端点', expr: `\${{ ${prefix}.endpoint }}` },
+    { label: '集群内 Service', expr: `\${{ ${prefix}.service }}` },
+    { label: 'Ingress 地址', expr: `\${{ ${prefix}.ingress }}` },
+    { label: 'Gateway 地址', expr: `\${{ ${prefix}.gateway }}` },
+  ]
+  return (
+    <ContextFeedback
+      type="info"
+      showIcon
+      title="跨环境只读端点变量"
+      description={
+        <Space orientation="vertical" size={4} style={{ width: '100%' }}>
+          <Text type="secondary">
+            仅用于当前环境配置模板与测试只读引用，不授予来源环境写入权限。
+          </Text>
+          {multiEndpoint ? (
+            <Text type="secondary">
+              检测到多个端点：存在多域名或多 Service 时请显式指定端点名（如{' '}
+              <Text code>{`\${{ ${prefix}.endpoints.<name> }}`}</Text>），避免隐式匹配。
+            </Text>
+          ) : null}
+          {items.map((item) => (
+            <div key={item.expr}>
+              <Text type="secondary">{item.label}：</Text>
+              <Text code copyable>
+                {item.expr}
+              </Text>
+            </div>
+          ))}
+        </Space>
+      }
+    />
+  )
+}
+
 export function ServiceAddresses({
   applicationId,
   workload,
+  envRefContext,
 }: {
   applicationId: string
   workload: ApplicationRuntimeWorkload
+  envRefContext?: { sourceEnvKey?: string; serviceKey?: string }
 }) {
   const permissionQuery = usePermissionSnapshot()
   const snapshot = permissionQuery.data?.data
   const runtimeEnabled =
     hasPermission(snapshot, 'delivery.applications.view') &&
-    workload.workloadKind === 'Deployment' &&
+    ADDRESSABLE_WORKLOAD_KINDS.has(workload.workloadKind) &&
     (!workload.sourceStatus || ['linked', 'changed'].includes(workload.sourceStatus))
   // ponytail: one cached runtime read per visible workload; use a batch endpoint for large environments.
   const query = useQuery(
@@ -143,24 +217,31 @@ export function ServiceAddresses({
   const ingresses = (query.data?.ingresses ?? []).filter((ingress) =>
     isRelated('Ingress', ingress.name, ingress.namespace),
   )
+  const serviceAddresses = services.flatMap((service) => {
+    const entries: string[] = []
+    if (service.clusterIp && service.clusterIp.toLowerCase() !== 'none') {
+      entries.push(service.clusterIp)
+    }
+    if (service.name && (service.namespace || workload.namespace)) {
+      entries.push(`${service.name}.${service.namespace || workload.namespace}.svc.cluster.local`)
+    }
+    return entries
+  })
   const unavailable = query.isError ? '地址读取失败' : query.isLoading ? '读取中' : undefined
   if (!runtimeEnabled) return null
   return (
-    <dl className="soha-service-addresses" aria-label="服务访问地址">
-      <AddressField
-        label="集群内 · Service"
-        values={services
-          .map((service) => service.clusterIp)
-          .filter((address): address is string =>
-            Boolean(address && address.toLowerCase() !== 'none'),
-          )}
-        empty={
-          unavailable ||
-          (!relations ? '未返回关联关系' : services.length ? '未返回 ClusterIP' : '未关联')
-        }
-        note={`ClusterIP · ${[...new Set(services.flatMap((service) => service.ports ?? []))].join(' · ') || '集群内'}`}
-        retry={query.isError ? () => void query.refetch() : undefined}
-      />
+    <Space orientation="vertical" size={8} style={{ width: '100%' }}>
+      <dl className="soha-service-addresses" aria-label="服务访问地址">
+        <AddressField
+          label="集群内 · Service"
+          values={serviceAddresses}
+          empty={
+            unavailable ||
+            (!relations ? '未返回关联关系' : services.length ? '未返回 ClusterIP' : '未关联')
+          }
+          note={`ClusterIP / DNS · ${[...new Set(services.flatMap((service) => service.ports ?? []))].join(' · ') || '集群内'}`}
+          retry={query.isError ? () => void query.refetch() : undefined}
+        />
       <AddressField
         label="Ingress 入口"
         values={ingresses.flatMap((ingress) => [
@@ -208,6 +289,22 @@ export function ServiceAddresses({
             : undefined
         }
       />
-    </dl>
+      </dl>
+      {envRefContext ? (
+        <CrossEnvEndpointHints
+          sourceEnvKey={envRefContext.sourceEnvKey}
+          serviceKey={envRefContext.serviceKey}
+          hasExposedEndpoints={
+            serviceAddresses.length > 0 || ingresses.length > 0 || routes.length > 0
+          }
+          multiEndpoint={
+            services.length > 1 ||
+            ingresses.length > 1 ||
+            routes.length > 1 ||
+            parents.length > 1
+          }
+        />
+      ) : null}
+    </Space>
   )
 }

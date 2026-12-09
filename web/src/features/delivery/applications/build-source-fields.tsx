@@ -8,6 +8,7 @@ import {
   Card,
   Form,
   Input,
+  Segmented,
   Select,
   Space,
   Switch,
@@ -22,9 +23,61 @@ import { RepositoryAnalysis } from './repository-analysis'
 import { ExternalPipelineFields } from '../external-pipeline-fields'
 import { BuildpacksFields } from './buildpacks-fields'
 import { ParameterField } from './deployment-template-fields'
-import type { BuildRepositoryBinding, DeliveryRepository, TemplateParameterSchema } from '../types'
+import type {
+  BuildRepositoryBinding,
+  BuildSource,
+  DeliveryRepository,
+  TemplateParameterSchema,
+} from '../types'
 
 const { Text } = Typography
+type BuildOutputKind = NonNullable<BuildSource['outputKind']>
+
+const OUTPUT_KIND_OPTIONS: Array<{ label: string; value: BuildOutputKind }> = [
+  { label: '容器镜像', value: 'oci_image' },
+  { label: '通用文件包', value: 'file_artifact' },
+  { label: 'App 安装包', value: 'app_package' },
+]
+
+function mapEntries(value?: Record<string, string>) {
+  return Object.entries(value ?? {}).map(([key, item]) => `${key}=${item}`)
+}
+
+function KeyValueTagSelect({
+  value,
+  onChange,
+  placeholder,
+  normalizeKey,
+}: {
+  value?: Record<string, string>
+  onChange?: (value?: Record<string, string>) => void
+  placeholder: string
+  normalizeKey?: (value: string) => string
+}) {
+  return (
+    <Select
+      mode="tags"
+      value={mapEntries(value)}
+      placeholder={placeholder}
+      tokenSeparators={[',', '，']}
+      onChange={(items: string[]) => {
+        const next = Object.fromEntries(
+          items.flatMap((item) => {
+            const separator = item.indexOf('=')
+            if (separator <= 0) return []
+            const rawKey = item.slice(0, separator).trim()
+            const itemValue = item.slice(separator + 1).trim()
+            const key = normalizeKey ? normalizeKey(rawKey) : rawKey
+            return key && itemValue ? [[key, itemValue]] : []
+          }),
+        )
+        onChange?.(Object.keys(next).length ? next : undefined)
+      }}
+      options={[]}
+    />
+  )
+}
+
 export function BuildSourceFields({
   applicationId,
   form,
@@ -47,6 +100,10 @@ export function BuildSourceFields({
     Form.useWatch(fieldName('type'), { form, preserve: true }) ??
     form.getFieldValue(fieldName('type')) ??
     'repo_dockerfile'
+  const outputKind = (Form.useWatch(fieldName('outputKind'), { form, preserve: true }) ??
+    form.getFieldValue(fieldName('outputKind')) ??
+    'oci_image') as BuildOutputKind
+  const containerOutput = outputKind === 'oci_image'
   const buildSourceRepositoryBindings = Form.useWatch(fieldName('config', 'repositoryBindings'), {
     form,
     preserve: true,
@@ -74,6 +131,11 @@ export function BuildSourceFields({
   const variablesPath = JSON.stringify([...prefix, 'config', 'variables'])
   const initializedTemplate = useRef('')
   const confirmDialog = useConfirmDialog()
+  useEffect(() => {
+    if (containerOutput || ['platform_build_template', 'repo_dockerfile'].includes(buildSourceType))
+      return
+    form.setFieldValue(fieldName('type'), 'repo_dockerfile')
+  }, [buildSourceType, containerOutput, form, prefix])
   useEffect(() => {
     if (!selectedBuildTemplate) return
     const selection = `${variablesPath}:${selectedBuildTemplate.id}:${selectedBuildTemplate.publishedVersion}`
@@ -137,24 +199,40 @@ export function BuildSourceFields({
                     form.setFieldValue(fieldName('config', 'externalPipeline'), undefined)
                   }
                 }}
-                options={[
-                  { value: 'repo_dockerfile', label: '仓库 Dockerfile' },
-                  { value: 'platform_build_template', label: '平台构建模板' },
-                  { value: 'repo_buildpacks', label: 'Buildpacks 自动构建' },
-                  {
-                    value: 'external_pipeline',
-                    label: 'GitLab CI',
-                  },
-                ]}
+                options={
+                  containerOutput
+                    ? [
+                        { value: 'repo_dockerfile', label: '仓库 Dockerfile' },
+                        { value: 'platform_build_template', label: '平台构建模板' },
+                        { value: 'repo_buildpacks', label: 'Buildpacks 自动构建' },
+                        {
+                          value: 'external_pipeline',
+                          label: 'GitLab CI',
+                        },
+                      ]
+                    : [
+                        { value: 'repo_dockerfile', label: '命令构建' },
+                        { value: 'platform_build_template', label: '平台构建模板' },
+                      ]
+                }
               />
             </Form.Item>
-            <Form.Item
-              name={fieldName('buildImage')}
-              label="产物镜像"
-              extra="构建完成后自动推送产物镜像"
-            >
-              <Input />
+            <Form.Item name={fieldName('outputKind')} label="输出产物类型" initialValue="oci_image">
+              <Segmented
+                block
+                name={fieldName('outputKind').map(String).join('.')}
+                options={OUTPUT_KIND_OPTIONS}
+              />
             </Form.Item>
+            {containerOutput ? (
+              <Form.Item
+                name={fieldName('buildImage')}
+                label="产物镜像"
+                extra="构建完成后自动推送产物镜像"
+              >
+                <Input />
+              </Form.Item>
+            ) : null}
             <Form.Item name={fieldName('defaultTag')} label="默认 Tag">
               <Input />
             </Form.Item>
@@ -319,10 +397,10 @@ export function BuildSourceFields({
             </span>
           </div>
           <div className="soha-application-service-form-grid">
-            {buildSourceType === 'repo_buildpacks' ? (
+            {containerOutput && buildSourceType === 'repo_buildpacks' ? (
               <BuildpacksFields applicationId={applicationId} form={form} prefix={prefix} />
             ) : null}
-            {buildSourceType === 'repo_dockerfile' ? (
+            {containerOutput && buildSourceType === 'repo_dockerfile' ? (
               <>
                 <Form.Item name={fieldName('config', 'dockerfilePath')} label="Dockerfile">
                   <Input placeholder="Dockerfile" />
@@ -423,7 +501,7 @@ export function BuildSourceFields({
                 </Form.Item>
               </>
             ) : null}
-            {buildSourceType === 'external_pipeline' ? (
+            {containerOutput && buildSourceType === 'external_pipeline' ? (
               <ExternalPipelineFields prefix={fieldName('config', 'externalPipeline')} />
             ) : null}
           </div>
@@ -446,6 +524,107 @@ export function BuildSourceFields({
                 </Text>
               )}
             </div>
+          ) : null}
+        </section>
+      ) : null}
+      {section !== 'repositories' && !containerOutput ? (
+        <section className="soha-application-service-editor-section">
+          <div className="soha-application-service-editor-section__head">
+            <span className="soha-application-service-editor-section__identity">
+              <Text strong>非容器制品输出配置</Text>
+              <Text type="secondary">声明文件路径、运行器能力与验签密钥范围</Text>
+            </span>
+          </div>
+          <div className="soha-application-service-form-grid">
+            <Form.Item
+              name={fieldName('config', 'artifactOutputSpec', 'outputPaths')}
+              label="输出文件路径"
+              rules={[{ required: true, message: '请至少声明一个输出路径' }]}
+            >
+              <Select
+                mode="tags"
+                tokenSeparators={[',', '，']}
+                placeholder="如 dist/*.apk, dist/app-linux-amd64.tar.gz"
+              />
+            </Form.Item>
+            <Form.Item
+              name={fieldName('config', 'artifactOutputSpec', 'storageIntegrationId')}
+              label="对象存储目标"
+              extra="留空使用平台默认对象存储"
+            >
+              <Input placeholder="系统软件存储集成 ID" />
+            </Form.Item>
+            <Form.Item
+              name={fieldName('config', 'artifactOutputSpec', 'runnerLabels')}
+              label="运行器能力标签"
+              extra="使用 key=value，例如 os=darwin、tool.xcode=true"
+            >
+              <KeyValueTagSelect placeholder="输入 key=value 后回车" />
+            </Form.Item>
+            <Form.Item
+              name={fieldName('config', 'artifactOutputSpec', 'requiredMetadataKeys')}
+              label="必需文件元数据"
+              extra={
+                outputKind === 'app_package'
+                  ? 'platform / arch / appVersion 默认必填；可补充签名、渠道等键。'
+                  : '声明清单文件必须携带的元数据键。'
+              }
+            >
+              <Select
+                mode="tags"
+                tokenSeparators={[',', '，']}
+                placeholder="如 channel, buildNumber"
+              />
+            </Form.Item>
+            <Form.Item
+              name={fieldName('config', 'artifactOutputSpec', 'signingSecretRefs')}
+              label="签名密钥引用"
+              extra="使用 ALIAS=soha://secrets/...；签名密钥只会签发给管理员登记且允许 SecretLease 的可信 Runner。"
+            >
+              <KeyValueTagSelect
+                placeholder="输入 ALIAS=soha://secrets/... 后回车"
+                normalizeKey={(key) => key.toUpperCase()}
+              />
+            </Form.Item>
+          </div>
+          {buildSourceType !== 'platform_build_template' ? (
+            <Form.List name={fieldName('config', 'buildCommands')}>
+              {(fields, { add, remove }) => (
+                <div className="soha-application-build-repository-editor">
+                  <div className="soha-application-service-editor-section__head">
+                    <span className="soha-application-service-editor-section__identity">
+                      <Text strong>非容器构建命令</Text>
+                      <Text type="secondary">按顺序执行 Gradle、Xcode、Go、pnpm 等命令</Text>
+                    </span>
+                    <Button size="small" icon={<PlusOutlined />} onClick={() => add('')}>
+                      添加命令
+                    </Button>
+                  </div>
+                  {fields.length ? (
+                    fields.map((field, index) => (
+                      <Space key={field.key} align="start" style={{ width: '100%' }}>
+                        <Form.Item
+                          name={field.name}
+                          rules={[{ required: true, message: '请输入构建命令' }]}
+                          style={{ flex: 1, marginBottom: 8 }}
+                        >
+                          <Input placeholder={index === 0 ? 'pnpm build' : 'go build ./...'} />
+                        </Form.Item>
+                        <ManagementIconButton
+                          aria-label={`移除构建命令 ${index + 1}`}
+                          danger
+                          icon={<MinusCircleOutlined />}
+                          tooltip="移除构建命令"
+                          onClick={() => remove(field.name)}
+                        />
+                      </Space>
+                    ))
+                  ) : (
+                    <Text type="secondary">尚未配置构建命令。</Text>
+                  )}
+                </div>
+              )}
+            </Form.List>
           ) : null}
         </section>
       ) : null}

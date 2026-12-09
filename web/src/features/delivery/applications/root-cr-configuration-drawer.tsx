@@ -14,7 +14,7 @@ import type { ManifestPackage } from '../manifests/types'
 import type { ApplicationEnvironment, ApplicationRuntimeWorkload } from '../types'
 import {
   rootCRConfiguration,
-  rootCRControlPayload,
+  rootCROwnershipPayload,
   rootCRPackageInput,
 } from './root-cr-configuration'
 
@@ -166,14 +166,17 @@ function RootCREditor({
       evidence: '尚未发布到集群。',
     }),
   })
-  const control = useOperationMutation(deliveryMutations.environments.update(client), {
-    label: ['确认发布控制权', 'Confirm publication control'],
-    target: () => workload.workloadName,
-    receipt: () => ({
-      message: '发布控制配置已保存',
-      evidence: '仅变更 Soha 记录；执行时再次校验源身份、权限和外部写入方。',
-    }),
-  })
+  const control = useOperationMutation(
+    deliveryMutations.environments.updateTargetOwnership(client),
+    {
+      label: ['确认发布控制权', 'Confirm publication control'],
+      target: () => workload.workloadName,
+      receipt: () => ({
+        message: '发布控制配置已保存',
+        evidence: '仅变更 Soha 记录；执行时再次校验源身份、权限和外部写入方。',
+      }),
+    },
+  )
   const busy = [create, update, revision, control].some((operation) => operation.blocked)
   const manifestBinding = item?.bindings.find(
     (entry) =>
@@ -201,9 +204,11 @@ function RootCREditor({
   }
   function setControl(managed: boolean) {
     try {
+      if (!workload.targetId) throw new Error('根 CR 关联已失效。')
       control.mutate({
-        id: binding.id,
-        payload: rootCRControlPayload(
+        bindingId: binding.id,
+        targetId: workload.targetId,
+        payload: rootCROwnershipPayload(
           binding,
           workload,
           manifestBinding?.id ?? '',

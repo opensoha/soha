@@ -33,6 +33,14 @@ vi.mock('@/services/api-client', () => ({ api: { get: apiGet } }))
 const roots: Array<ReturnType<typeof createRoot>> = []
 
 beforeAll(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  )
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
     value: vi.fn().mockImplementation(() => ({
@@ -57,7 +65,7 @@ afterEach(async () => {
   vi.clearAllMocks()
 })
 
-async function renderPage() {
+async function renderPage(initialEntry = '/delivery/testing') {
   apiGet.mockResolvedValue({ data: [] })
   const container = document.createElement('div')
   document.body.appendChild(container)
@@ -68,23 +76,26 @@ async function renderPage() {
     root.render(
       <AntdApp>
         <QueryClientProvider client={queryClient}>
-          <MemoryRouter>
+          <MemoryRouter initialEntries={[initialEntry]}>
             <DeliveryTestingPage />
           </MemoryRouter>
         </QueryClientProvider>
       </AntdApp>,
     )
-    await new Promise((resolve) => setTimeout(resolve, 0))
+    await new Promise((resolve) => setTimeout(resolve, 10))
   })
   return container
 }
 
 describe('DeliveryTestingPage bounded reads', () => {
-  it('bounds release bundle, execution task and release board list reads', async () => {
-    await renderPage()
+  it('bounds test-plan, test-run and governance list reads by active tab', async () => {
+    await renderPage('/delivery/testing?view=plans')
+    expect(apiGet).toHaveBeenCalledWith('/delivery/test-plans?limit=100', expect.anything())
 
-    expect(apiGet).toHaveBeenCalledWith('/delivery/release-bundles?limit=50', expect.anything())
-    expect(apiGet).toHaveBeenCalledWith('/delivery/execution-tasks?limit=100', expect.anything())
-    expect(apiGet).toHaveBeenCalledWith('/delivery/release-board?limit=100', expect.anything())
+    await renderPage('/delivery/testing?view=runs')
+    expect(apiGet).toHaveBeenCalledWith('/delivery/test-runs?limit=50', expect.anything())
+
+    await renderPage('/delivery/testing?view=gates')
+    expect(apiGet).toHaveBeenCalledWith('/delivery/test-governance?limit=50', expect.anything())
   })
 })

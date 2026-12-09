@@ -11,6 +11,7 @@ import (
 	domainbuild "github.com/opensoha/soha/internal/domain/build"
 	domaindelivery "github.com/opensoha/soha/internal/domain/delivery"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
+	domainsecret "github.com/opensoha/soha/internal/domain/secret"
 	domainworkflow "github.com/opensoha/soha/internal/domain/workflow"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
@@ -25,10 +26,14 @@ func (r *buildRefFake) ResolveRepositoryCommit(_ context.Context, id, kind, name
 	return r.commit, nil
 }
 
-type frozenExecutionFake struct{ plan appexecution.BuildPlan }
+type frozenExecutionFake struct {
+	plan    appexecution.BuildPlan
+	secrets domainsecret.ExecutionContext
+}
 
 func (e *frozenExecutionFake) StartBuildExecution(ctx context.Context, plan appexecution.BuildPlan) (domaindelivery.ReleaseBundle, domaindelivery.ExecutionTask, error) {
 	e.plan = plan
+	e.secrets, _ = domainsecret.ExecutionContextFrom(ctx)
 	return executionFake{}.StartBuildExecution(ctx, plan)
 }
 

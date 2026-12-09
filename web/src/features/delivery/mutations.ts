@@ -3,6 +3,13 @@ import type { ProgressiveRolloutControlInput } from '@opensoha/contracts/gen/ts/
 import { isApiError } from '@/services/api-error'
 import { deliveryApi } from './api'
 import { deliveryKeys, deliveryMutationKeys } from './keys'
+import {
+  deliveryArtifactKeys,
+  deliveryAuthorityKeys,
+  deliveryChannelPublicationKeys,
+  deliveryVMDeploymentKeys,
+} from './queries'
+import { invalidateDeliveryTesting } from './testing/api'
 import { saveServiceSetup } from './service-setup'
 import { manifestKeys } from './manifests/keys'
 import type {
@@ -28,7 +35,44 @@ import type {
   HelmReleaseImportInput,
   RegistryInput,
   WorkflowDecisionInput,
+  DeliveryReleaseBundlePromoteRequest,
+  DeliveryReleaseBundleSignatureRequest,
+  DeliveryChannelPublishRequest,
+  DeliveryChannelWithdrawRequest,
+  DeliveryVMCancelRequest,
+  DeliveryVMDeployRequest,
+  DeliveryVMReprobeRequest,
+  DeliveryVMRetryFailedRequest,
+  DeliveryVMRollbackRequest,
+  DeliveryRunnerIdentityInput,
+  DeliverySigningKeyInput,
 } from './types'
+
+const releaseBundleMutationKeys = {
+  promote: [...deliveryMutationKeys.all, 'release-bundles', 'promote'] as const,
+  sign: [...deliveryMutationKeys.all, 'release-bundles', 'signature'] as const,
+}
+
+const authorityMutationKeys = {
+  signingKeyCreate: [...deliveryMutationKeys.all, 'signing-keys', 'create'] as const,
+  signingKeyDelete: [...deliveryMutationKeys.all, 'signing-keys', 'delete'] as const,
+  runnerIdentityUpsert: [...deliveryMutationKeys.all, 'runner-identities', 'upsert'] as const,
+  runnerIdentityDelete: [...deliveryMutationKeys.all, 'runner-identities', 'delete'] as const,
+}
+
+const channelPublicationMutationKeys = {
+  publish: [...deliveryMutationKeys.all, 'channel-publications', 'publish'] as const,
+  reprobe: [...deliveryMutationKeys.all, 'channel-publications', 'reprobe'] as const,
+  withdraw: [...deliveryMutationKeys.all, 'channel-publications', 'withdraw'] as const,
+}
+
+const vmDeploymentMutationKeys = {
+  create: [...deliveryMutationKeys.all, 'vm-deployments', 'create'] as const,
+  reprobe: [...deliveryMutationKeys.all, 'vm-deployments', 'reprobe'] as const,
+  retryFailed: [...deliveryMutationKeys.all, 'vm-deployments', 'retry-failed'] as const,
+  rollback: [...deliveryMutationKeys.all, 'vm-deployments', 'rollback'] as const,
+  cancel: [...deliveryMutationKeys.all, 'vm-deployments', 'cancel'] as const,
+}
 
 function uniqueKeys(keys: QueryKey[]) {
   const seen = new Set<string>()
@@ -238,6 +282,20 @@ export const deliveryMutations = {
           deliveryApi.environments.update(id, payload),
         onSuccess: () => invalidateEnvironmentQueries(queryClient),
       }),
+    updateTargetOwnership: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: deliveryMutationKeys.environments('update-target-ownership'),
+        mutationFn: ({
+          bindingId,
+          targetId,
+          payload,
+        }: {
+          bindingId: string
+          targetId: string
+          payload: Parameters<typeof deliveryApi.environments.updateTargetOwnership>[2]
+        }) => deliveryApi.environments.updateTargetOwnership(bindingId, targetId, payload),
+        onSuccess: () => invalidateEnvironmentQueries(queryClient),
+      }),
     saveWorkflow: (queryClient: QueryClient) =>
       mutationOptions({
         mutationKey: deliveryMutationKeys.environments('save-workflow'),
@@ -424,6 +482,185 @@ export const deliveryMutations = {
         mutationKey: deliveryMutationKeys.registries('delete'),
         mutationFn: deliveryApi.registries.delete,
         onSuccess: () => queryClient.invalidateQueries({ queryKey: deliveryKeys.registries.all }),
+      }),
+  },
+  releaseBundles: {
+    promote: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: releaseBundleMutationKeys.promote,
+        mutationFn: ({ id, input }: { id: string; input: DeliveryReleaseBundlePromoteRequest }) =>
+          deliveryApi.releaseBundles.promote(id, input),
+        onSuccess: () =>
+          Promise.all([
+            invalidateDeliveryKeys(queryClient, [
+              deliveryKeys.releaseBundles.all,
+              deliveryArtifactKeys.all,
+              deliveryKeys.applications.all,
+              deliveryKeys.environments.all,
+              deliveryKeys.releaseBoard.all,
+            ]),
+            invalidateDeliveryTesting(queryClient),
+          ]),
+      }),
+    attachSignature: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: releaseBundleMutationKeys.sign,
+        mutationFn: ({ id, input }: { id: string; input: DeliveryReleaseBundleSignatureRequest }) =>
+          deliveryApi.releaseBundles.attachSignature(id, input),
+        onSuccess: () =>
+          invalidateDeliveryKeys(queryClient, [
+            deliveryKeys.releaseBundles.all,
+            deliveryArtifactKeys.all,
+          ]),
+      }),
+  },
+  signingKeys: {
+    create: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: authorityMutationKeys.signingKeyCreate,
+        mutationFn: (input: DeliverySigningKeyInput) => deliveryApi.signingKeys.create(input),
+        onSuccess: () =>
+          queryClient.invalidateQueries({ queryKey: deliveryAuthorityKeys.signingKeys.all }),
+      }),
+    delete: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: authorityMutationKeys.signingKeyDelete,
+        mutationFn: deliveryApi.signingKeys.delete,
+        onSuccess: () =>
+          queryClient.invalidateQueries({ queryKey: deliveryAuthorityKeys.signingKeys.all }),
+      }),
+  },
+  runnerIdentities: {
+    upsert: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: authorityMutationKeys.runnerIdentityUpsert,
+        mutationFn: ({ agentId, input }: { agentId: string; input: DeliveryRunnerIdentityInput }) =>
+          deliveryApi.runnerIdentities.upsert(agentId, input),
+        onSuccess: () =>
+          queryClient.invalidateQueries({ queryKey: deliveryAuthorityKeys.runnerIdentities.all }),
+      }),
+    delete: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: authorityMutationKeys.runnerIdentityDelete,
+        mutationFn: deliveryApi.runnerIdentities.delete,
+        onSuccess: () =>
+          queryClient.invalidateQueries({ queryKey: deliveryAuthorityKeys.runnerIdentities.all }),
+      }),
+  },
+  channelPublications: {
+    publish: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: channelPublicationMutationKeys.publish,
+        mutationFn: (input: DeliveryChannelPublishRequest) =>
+          deliveryApi.channelPublications.publish(input),
+        onSuccess: () =>
+          invalidateDeliveryKeys(queryClient, [
+            deliveryChannelPublicationKeys.all,
+            deliveryArtifactKeys.all,
+          ]),
+      }),
+    reprobe: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: channelPublicationMutationKeys.reprobe,
+        mutationFn: (publicationId: string) =>
+          deliveryApi.channelPublications.reprobe(publicationId),
+        onSuccess: () =>
+          invalidateDeliveryKeys(queryClient, [
+            deliveryChannelPublicationKeys.all,
+            deliveryArtifactKeys.all,
+          ]),
+      }),
+    withdraw: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: channelPublicationMutationKeys.withdraw,
+        mutationFn: ({
+          publicationId,
+          input,
+        }: {
+          publicationId: string
+          input?: DeliveryChannelWithdrawRequest
+        }) => deliveryApi.channelPublications.withdraw(publicationId, input),
+        onSuccess: () =>
+          invalidateDeliveryKeys(queryClient, [
+            deliveryChannelPublicationKeys.all,
+            deliveryArtifactKeys.all,
+          ]),
+      }),
+  },
+  vmDeployments: {
+    create: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: vmDeploymentMutationKeys.create,
+        mutationFn: (input: DeliveryVMDeployRequest) => deliveryApi.vmDeployments.create(input),
+        onSuccess: () =>
+          invalidateDeliveryKeys(queryClient, [
+            deliveryVMDeploymentKeys.all,
+            deliveryKeys.workloads.all,
+          ]),
+      }),
+    reprobe: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: vmDeploymentMutationKeys.reprobe,
+        mutationFn: ({
+          deploymentId,
+          input,
+        }: {
+          deploymentId: string
+          input?: DeliveryVMReprobeRequest
+        }) => deliveryApi.vmDeployments.reprobe(deploymentId, input),
+        onSuccess: () =>
+          invalidateDeliveryKeys(queryClient, [
+            deliveryVMDeploymentKeys.all,
+            deliveryKeys.workloads.all,
+          ]),
+      }),
+    retryFailed: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: vmDeploymentMutationKeys.retryFailed,
+        mutationFn: ({
+          deploymentId,
+          input,
+        }: {
+          deploymentId: string
+          input?: DeliveryVMRetryFailedRequest
+        }) => deliveryApi.vmDeployments.retryFailed(deploymentId, input),
+        onSuccess: () =>
+          invalidateDeliveryKeys(queryClient, [
+            deliveryVMDeploymentKeys.all,
+            deliveryKeys.workloads.all,
+          ]),
+      }),
+    rollback: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: vmDeploymentMutationKeys.rollback,
+        mutationFn: ({
+          deploymentId,
+          input,
+        }: {
+          deploymentId: string
+          input?: DeliveryVMRollbackRequest
+        }) => deliveryApi.vmDeployments.rollback(deploymentId, input),
+        onSuccess: () =>
+          invalidateDeliveryKeys(queryClient, [
+            deliveryVMDeploymentKeys.all,
+            deliveryKeys.workloads.all,
+          ]),
+      }),
+    cancel: (queryClient: QueryClient) =>
+      mutationOptions({
+        mutationKey: vmDeploymentMutationKeys.cancel,
+        mutationFn: ({
+          deploymentId,
+          input,
+        }: {
+          deploymentId: string
+          input?: DeliveryVMCancelRequest
+        }) => deliveryApi.vmDeployments.cancel(deploymentId, input),
+        onSuccess: () =>
+          invalidateDeliveryKeys(queryClient, [
+            deliveryVMDeploymentKeys.all,
+            deliveryKeys.workloads.all,
+          ]),
       }),
   },
   executionTasks: {

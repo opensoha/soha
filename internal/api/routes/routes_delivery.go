@@ -2,6 +2,7 @@ package routes
 
 import (
 	"github.com/gin-gonic/gin"
+	apiHandlers "github.com/opensoha/soha/internal/api/handlers"
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
 )
 
@@ -11,9 +12,59 @@ func registerDeliveryRoutes(protected gin.IRoutes, cfg cfgpkg.Config, deps Depen
 	registerDeliveryCatalogRoutes(protected, deps)
 	registerDeliveryApplicationRoutes(protected, deps)
 	registerDeliveryExecutionRoutes(protected, deps)
+	registerDeliveryArtifactRoutes(protected, deps.Delivery)
+	registerDeliveryVMRoutes(protected, deps.Delivery)
 	registerDeliveryBatchRoutes(protected, deps)
+	registerDeliveryTestingRoutes(protected, deps.DeliveryTesting)
 	registerDeliveryTriggerRoutes(protected, deps)
 	registerTemplateUpdateRoutes(protected, deps)
+}
+
+func registerDeliveryArtifactRoutes(protected gin.IRoutes, handler *apiHandlers.DeliveryHandler) {
+	protected.POST("/delivery/release-bundles/:bundleID/promote", handler.PromoteReleaseBundle)
+	protected.POST("/delivery/release-bundles/:bundleID/signature", handler.AttachReleaseBundleSignature)
+	protected.GET("/delivery/artifact-traces", handler.TraceArtifactByDigest)
+	protected.GET("/delivery/artifacts/:artifactID/download", handler.DownloadArtifact)
+	protected.GET("/delivery/signing-keys", handler.ListSigningKeys)
+	protected.POST("/delivery/signing-keys", handler.CreateSigningKey)
+	protected.DELETE("/delivery/signing-keys/:keyID", handler.DeleteSigningKey)
+	protected.GET("/delivery/runner-identities", handler.ListRunnerIdentities)
+	protected.PUT("/delivery/runner-identities/:agentID", handler.UpsertRunnerIdentity)
+	protected.DELETE("/delivery/runner-identities/:agentID", handler.DeleteRunnerIdentity)
+	protected.GET("/delivery/channel-publications", handler.ListChannelPublications)
+	protected.POST("/delivery/channel-publications", handler.PublishChannelArtifact)
+	protected.GET("/delivery/channel-publications/:publicationID", handler.GetChannelPublication)
+	protected.POST("/delivery/channel-publications/:publicationID/reprobe", handler.ReprobeChannelPublication)
+	protected.POST("/delivery/channel-publications/:publicationID/withdraw", handler.WithdrawChannelPublication)
+}
+
+func registerDeliveryVMRoutes(protected gin.IRoutes, handler *apiHandlers.DeliveryHandler) {
+	protected.GET("/delivery/vm-deployments", handler.ListVMDeployments)
+	protected.POST("/delivery/vm-deployments", handler.CreateVMDeployment)
+	protected.GET("/delivery/vm-deployments/:deploymentID", handler.GetVMDeployment)
+	protected.POST("/delivery/vm-deployments/:deploymentID/reprobe", handler.ReprobeVMDeployment)
+	protected.POST("/delivery/vm-deployments/:deploymentID/retry-failed", handler.RetryFailedVMDeployment)
+	protected.POST("/delivery/vm-deployments/:deploymentID/rollback", handler.CreateVMRollbackDeployment)
+	protected.POST("/delivery/vm-deployments/:deploymentID/cancel", handler.CancelVMDeployment)
+}
+
+func registerDeliveryTestingRoutes(protected gin.IRoutes, handler *apiHandlers.DeliveryTestingHandler) {
+	if handler == nil {
+		return
+	}
+	protected.GET("/delivery/test-plans", handler.ListTestPlans)
+	protected.POST("/delivery/test-plans", handler.CreateTestPlan)
+	protected.GET("/delivery/test-plans/:testPlanID", handler.GetTestPlan)
+	protected.PUT("/delivery/test-plans/:testPlanID", handler.UpdateTestPlan)
+	protected.DELETE("/delivery/test-plans/:testPlanID", handler.DeleteTestPlan)
+	protected.POST("/delivery/test-plans/:testPlanID/endpoint-preview", handler.PreviewEndpoints)
+	protected.POST("/delivery/test-plans/:testPlanID/runs", handler.TriggerTestRun)
+	protected.GET("/delivery/test-runs", handler.ListTestRuns)
+	protected.GET("/delivery/test-runs/:testRunID", handler.GetTestRun)
+	protected.POST("/delivery/test-runs/:testRunID/manual-result", handler.SubmitManualResult)
+	protected.POST("/delivery/test-runs/:testRunID/report", handler.IngestReport)
+	protected.GET("/delivery/test-runs/:testRunID/report/preview", handler.PreviewReport)
+	protected.GET("/delivery/test-governance", handler.ListGovernanceMatrix)
 }
 
 func registerDeliveryRuntimeRoutes(protected gin.IRoutes, deps Dependencies) {
@@ -109,6 +160,7 @@ func registerDeliveryCatalogRoutes(protected gin.IRoutes, deps Dependencies) {
 	protected.POST("/application-environments", deps.Catalog.CreateApplicationEnvironment)
 	protected.PUT("/application-environments/:applicationEnvironmentID", deps.Catalog.UpdateApplicationEnvironment)
 	protected.PUT("/application-environments/:applicationEnvironmentID/configuration", deps.Catalog.UpdateApplicationEnvironmentConfiguration)
+	protected.PUT("/application-environments/:applicationEnvironmentID/targets/:targetID/ownership", deps.Delivery.UpdateApplicationEnvironmentTargetOwnership)
 	protected.DELETE("/application-environments/:applicationEnvironmentID", deps.Catalog.DeleteApplicationEnvironment)
 	protected.GET("/deployment-templates", deps.DeploymentTemplates.List)
 	protected.POST("/deployment-templates", deps.DeploymentTemplates.Save)
@@ -167,6 +219,8 @@ func registerDeliveryApplicationRoutes(protected gin.IRoutes, deps Dependencies)
 	protected.GET("/applications/:applicationID/application-environments", deps.Delivery.ListApplicationEnvironmentNavigation)
 	protected.GET("/applications/:applicationID/application-environments/:applicationEnvironmentID/runtime-summary", deps.Delivery.GetApplicationEnvironmentRuntimeSummary)
 	protected.GET("/applications/:applicationID/application-environments/:applicationEnvironmentID/services/:serviceID/pods", deps.Delivery.GetApplicationServicePods)
+	protected.GET("/applications/:applicationID/application-environments/:applicationEnvironmentID/services/:serviceID/compose-runtime", deps.Delivery.GetApplicationServiceComposeRuntime)
+	protected.GET("/applications/:applicationID/application-environments/:applicationEnvironmentID/services/:serviceID/vm-runtime", deps.Delivery.GetApplicationServiceVMRuntime)
 	protected.PUT("/applications/:applicationID/application-environments/:applicationEnvironmentID/workflow", deps.Catalog.SaveApplicationWorkflow)
 	protected.POST("/applications/:applicationID/delivery-actions", deps.Delivery.TriggerApplicationDeliveryAction)
 	protected.GET("/applications/:applicationID/application-environments/:applicationEnvironmentID/workloads/:workloadName/runtime", deps.Delivery.GetApplicationWorkloadRuntimeDetail)

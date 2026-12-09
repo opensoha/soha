@@ -64,6 +64,7 @@ type Dependencies struct {
 	DeliveryTriggers           *apiHandlers.DeliveryTriggerHandler
 	TemplateVersions           *apiHandlers.TemplateVersionHandler
 	Delivery                   *apiHandlers.DeliveryHandler
+	DeliveryTesting            *apiHandlers.DeliveryTestingHandler
 	Manifests                  *apiHandlers.ManifestHandler
 	ManifestSources            *apiHandlers.ManifestSourceHandler
 	ManifestBindings           *apiHandlers.ManifestBindingHandler
@@ -139,7 +140,8 @@ func New(cfg cfgpkg.Config, logger *zap.Logger, deps Dependencies) *http.Server 
 	router.Use(apiMiddleware.RequestLogger(logger))
 	router.Use(apiMiddleware.CORS(cfg.HTTP.CORSAllowedOrigins))
 	router.Use(apiMiddleware.TrustedRequestTLS(cfg.HTTP.TrustedProxies))
-	router.Use(apiMiddleware.BuildPrincipalMiddleware(cfg.Auth, deps.Authn, cfg.HTTP.BasePath))
+	principal := apiMiddleware.BuildPrincipalMiddleware(cfg.Auth, deps.Authn, cfg.HTTP.BasePath)
+	router.Use(deliveryUploadPrincipalMiddleware(cfg.HTTP.BasePath, principal))
 
 	router.GET("/healthz", deps.System.Healthz)
 	router.GET("/readyz", deps.System.Readyz)

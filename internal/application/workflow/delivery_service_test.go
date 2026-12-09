@@ -238,6 +238,16 @@ func TestDeliveryBatchFreezesPublishedRecipeDefaults(t *testing.T) {
 	if err != nil || resolved.Mode != definition.Mode || resolved.MaxConcurrency != 7 || resolved.StopsOnFailure() {
 		t.Fatalf("explicit settings lost: %+v %v", resolved, err)
 	}
+	definition.Stages = []string{"build", "plan", "deploy"}
+	if _, _, err := service.resolveDeliveryRecipe(t.Context(), principal, definition); !errors.Is(err, apperrors.ErrInvalidArgument) ||
+		!strings.Contains(err.Error(), "inline stages conflict with workflow template") {
+		t.Fatalf("conflicting stages error = %v", err)
+	}
+	definition.Stages = []string{" build ", "plan", "deploy", "HEALTH"}
+	resolved, _, err = service.resolveDeliveryRecipe(t.Context(), principal, definition)
+	if err != nil || strings.Join(resolved.Stages, ",") != "build,plan,deploy,health" {
+		t.Fatalf("matching normalized stages = %v, err = %v", resolved.Stages, err)
+	}
 	definition.WorkflowTemplateVersion++
 	if _, _, err := service.resolveDeliveryRecipe(context.Background(), principal, definition); !errors.Is(err, apperrors.ErrNotFound) {
 		t.Fatalf("missing version accepted: %v", err)

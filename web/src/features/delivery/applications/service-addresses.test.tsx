@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { App } from 'antd'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ServiceAddresses } from './service-addresses'
+import { CrossEnvEndpointHints, ServiceAddresses } from './service-addresses'
 import type { ApplicationRuntimeWorkload } from '../types'
 
 const state = vi.hoisted(() => ({
@@ -123,7 +123,11 @@ async function renderAddresses(value: ApplicationRuntimeWorkload = workload) {
         <QueryClientProvider
           client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
         >
-          <ServiceAddresses applicationId="application" workload={value} />
+          <ServiceAddresses
+            key={`${value.workloadKind}:${value.sourceStatus ?? ''}`}
+            applicationId="application"
+            workload={value}
+          />
         </QueryClientProvider>
       </App>,
     ),
@@ -136,12 +140,49 @@ async function renderAddresses(value: ApplicationRuntimeWorkload = workload) {
 }
 
 describe('service addresses', () => {
-  it('does not use the Deployment endpoint for a custom resource or replaced source', async () => {
-    await renderAddresses({ ...workload, workloadKind: 'CustomResource', sourceStatus: 'linked' })
-    expect(state.get).not.toHaveBeenCalled()
-    expect(container.textContent).not.toContain('10.43.0.8')
+  it('blocks replaced sources while enabling non-Deployment addressable workloads', async () => {
     await renderAddresses({ ...workload, sourceStatus: 'replaced' })
     expect(state.get).not.toHaveBeenCalled()
+    expect(container.textContent).not.toContain('10.43.0.8')
+
+    await renderAddresses({ ...workload, workloadKind: 'StatefulSet', sourceStatus: 'linked' })
+    expect(container.textContent).toContain('10.43.0.8')
+    expect(container.textContent).toContain('api.app.svc.cluster.local')
+    expect(container.textContent).toContain('api.example.test')
+    expect(container.textContent).toContain('192.0.2.20')
+
+    state.get.mockClear()
+    await renderAddresses({ ...workload, workloadKind: 'CustomResource', sourceStatus: 'linked' })
+    expect(state.get).toHaveBeenCalled()
+    expect(container.textContent).toContain('api.app.svc.cluster.local')
+  })
+  it('renders read-only cross-environment endpoint variable hints', async () => {
+    await act(async () =>
+      root.render(
+        <App>
+          <CrossEnvEndpointHints sourceEnvKey="dev" serviceKey="orders" multiEndpoint />
+        </App>,
+      ),
+    )
+    expect(container.textContent).toContain('${{ envRef.dev.orders.endpoint }}')
+    expect(container.textContent).toContain('${{ envRef.dev.orders.service }}')
+    expect(container.textContent).toContain('${{ envRef.dev.orders.ingress }}')
+    expect(container.textContent).toContain('${{ envRef.dev.orders.gateway }}')
+    expect(container.textContent).toContain('${{ envRef.dev.orders.endpoints.<name> }}')
+
+    await act(async () =>
+      root.render(
+        <App>
+          <CrossEnvEndpointHints
+            sourceEnvKey="dev"
+            serviceKey="nightly-job"
+            hasExposedEndpoints={false}
+          />
+        </App>,
+      ),
+    )
+    expect(container.textContent).toContain('当前工作负载未暴露可引用端点')
+    expect(container.textContent).not.toContain('${{ envRef.dev.nightly-job.endpoint }}')
   })
   it('uses verified workload relations and resolves a shared cross-namespace Gateway once', async () => {
     await renderAddresses()

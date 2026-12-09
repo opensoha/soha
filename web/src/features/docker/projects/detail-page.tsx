@@ -5,7 +5,7 @@ import { ManagementRefreshButton, ManagementState } from '@/components/managemen
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Card, Descriptions, Input, Space, Tabs } from 'antd'
 import { useQuery } from '@tanstack/react-query'
-import { Navigate, useParams } from 'react-router-dom'
+import { Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { MetadataTag } from '@/components/status-tag'
 import { useAIPageContext } from '@/features/copilot'
 import { localeText, useI18n } from '@/i18n'
@@ -56,7 +56,10 @@ function ProjectDetailWorkspace() {
     canReadServiceFiles,
     canViewPorts,
   } = useDockerPermissions()
-  const [runtimeServiceName, setRuntimeServiceName] = useState('')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const requestedService = searchParams.get('service')?.trim() ?? ''
+  const requestedTab = searchParams.get('tab')?.trim() ?? ''
+  const [runtimeServiceName, setRuntimeServiceName] = useState(requestedService)
   const projectQuery = useQuery(dockerQueries.project(resolvedProjectId, dockerModuleEnabled))
   const detailServicesQuery = useQuery(
     dockerQueries.projectServices(resolvedProjectId, dockerModuleEnabled && canViewServices),
@@ -109,6 +112,13 @@ function ProjectDetailWorkspace() {
     },
   })
   useEffect(() => {
+    if (
+      requestedService &&
+      runtimeServiceOptions.some((option) => option.value === requestedService)
+    ) {
+      setRuntimeServiceName(requestedService)
+      return
+    }
     if (!defaultRuntimeServiceName) {
       setRuntimeServiceName('')
       return
@@ -119,7 +129,7 @@ function ProjectDetailWorkspace() {
     ) {
       setRuntimeServiceName(defaultRuntimeServiceName)
     }
-  }, [defaultRuntimeServiceName, runtimeServiceName, runtimeServiceOptions])
+  }, [defaultRuntimeServiceName, requestedService, runtimeServiceName, runtimeServiceOptions])
   if (!resolvedProjectId) {
     return <Navigate to="/compute/runtimes/projects" replace />
   }
@@ -430,6 +440,9 @@ function ProjectDetailWorkspace() {
     },
     runtimeConfigTab,
   ]
+  const activeTabKey = detailTabItems.some((item) => item.key === requestedTab)
+    ? requestedTab
+    : 'overview'
   return (
     <div className="soha-page soha-docker-page">
       <ReadFeedback query={projectQuery} label={localeText(localeCode, '项目', 'Project')} />
@@ -461,7 +474,17 @@ function ProjectDetailWorkspace() {
           title={localeText(localeCode, '未找到项目', 'Project not found')}
         />
       ) : (
-        <Tabs className="soha-resource-tabs soha-workload-detail-tabs" items={detailTabItems} />
+        <Tabs
+          activeKey={activeTabKey}
+          className="soha-resource-tabs soha-workload-detail-tabs"
+          items={detailTabItems}
+          onChange={(nextKey) => {
+            const next = new URLSearchParams(searchParams)
+            if (nextKey === 'overview') next.delete('tab')
+            else next.set('tab', nextKey)
+            setSearchParams(next, { replace: true })
+          }}
+        />
       )}
     </div>
   )
