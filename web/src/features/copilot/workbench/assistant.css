@@ -159,12 +159,12 @@
   border: 0;
   border-radius: 0;
 }
-.soha-ai-assistant.is-embedded .soha-ai-workbench__conversations.ant-conversations {
-  gap: 3px;
+.soha-ai-assistant.is-embedded .soha-ai-workbench__conversations.soha-chat-topics {
+  gap: 4px;
 }
-.soha-ai-assistant.is-embedded .soha-ai-workbench__conversations .ant-conversations-item {
+.soha-ai-assistant.is-embedded .soha-ai-workbench__conversations .soha-chat-topic-item {
   min-height: 44px;
-  padding: 4px 8px;
+  padding: 6px 8px;
 }
 .soha-ai-assistant .soha-ai-main-chat {
   display: flex;
@@ -337,10 +337,10 @@
   padding-inline: 0;
   text-align: center;
 }
-.soha-ai-assistant .soha-ai-workbench__hero-welcome .ant-welcome-icon {
+.soha-ai-assistant .soha-ai-workbench__hero-welcome .soha-chat-welcome-icon {
   height: auto;
 }
-.soha-ai-assistant .soha-ai-workbench__hero-welcome .ant-welcome-content-wrapper {
+.soha-ai-assistant .soha-ai-workbench__hero-welcome .soha-chat-welcome-content {
   flex: 0 1 auto;
   align-items: center;
   text-align: center;
@@ -348,7 +348,12 @@
 .soha-ai-assistant .soha-ai-workbench__hero-composer {
   width: 100%;
 }
-.soha-ai-assistant .soha-ai-workbench__hero-composer .ant-sender {
+.soha-ai-assistant .soha-ai-workbench__hero-composer .soha-ai-workbench__composer,
+.soha-ai-assistant .soha-ai-workbench__hero-composer .soha-chat-composer-dock {
+  width: 100%;
+  margin: 0;
+}
+.soha-ai-assistant .soha-ai-workbench__hero-composer .soha-chat-composer {
   background: color-mix(in srgb, var(--soha-bg-surface) 88%, transparent);
   backdrop-filter: blur(18px) saturate(1.25);
   -webkit-backdrop-filter: blur(18px) saturate(1.25);
@@ -360,13 +365,16 @@
     border-color 0.2s ease,
     box-shadow 0.2s ease;
 }
-.soha-ai-assistant .soha-ai-workbench__hero-composer .ant-sender:focus-within {
+.soha-ai-assistant .soha-ai-workbench__hero-composer .soha-chat-composer:focus-within {
   border-color: color-mix(in srgb, var(--soha-primary) 42%, var(--soha-border-color));
   box-shadow:
     0 0 0 3px color-mix(in srgb, var(--soha-primary) 11%, transparent),
     0 16px 40px -16px color-mix(in srgb, var(--soha-primary) 22%, rgba(15, 23, 42, 0.14));
 }
-:root[data-theme-mode='dark'] .soha-ai-assistant .soha-ai-workbench__hero-composer .ant-sender {
+:root[data-theme-mode='dark']
+  .soha-ai-assistant
+  .soha-ai-workbench__hero-composer
+  .soha-chat-composer {
   background: color-mix(in srgb, var(--soha-bg-surface) 82%, transparent);
   box-shadow:
     0 16px 40px -16px rgba(0, 0, 0, 0.55),
@@ -377,12 +385,16 @@
   padding: 2px 0;
 }
 .soha-ai-assistant .soha-ai-workbench__welcome.is-hero-empty .soha-ai-workbench__welcome-list {
+  width: 100%;
+  padding: 0;
   gap: 10px;
 }
 .soha-ai-assistant .soha-ai-workbench__welcome.is-hero-empty .soha-ai-workbench__welcome-item {
-  padding: 10px 14px;
-  border-radius: 14px;
-  align-items: center;
+  padding: 12px 14px;
+  border-radius: 12px;
+  align-items: flex-start;
+  justify-content: flex-start;
+  text-align: left;
   background: color-mix(in srgb, var(--soha-bg-surface) 78%, transparent);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
@@ -394,26 +406,27 @@
     background-color 0.18s ease,
     box-shadow 0.18s ease;
 }
-.soha-ai-assistant
-  .soha-ai-workbench__welcome.is-hero-empty
-  .soha-ai-workbench__welcome-item
-  .ant-prompts-content {
-  gap: 2px;
+.soha-ai-assistant .soha-ai-workbench__welcome.is-hero-empty .soha-ai-workbench__welcome-item-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 auto;
+  text-align: left;
 }
 .soha-ai-assistant
   .soha-ai-workbench__welcome.is-hero-empty
-  .soha-ai-workbench__welcome-item
-  .ant-prompts-label {
+  .soha-ai-workbench__welcome-item-title {
   font-size: 13px;
   font-weight: 500;
-  line-height: 1.35;
+  line-height: 1.4;
+  color: var(--soha-text-primary);
 }
-.soha-ai-assistant
-  .soha-ai-workbench__welcome.is-hero-empty
-  .soha-ai-workbench__welcome-item
-  .ant-prompts-desc {
+.soha-ai-assistant .soha-ai-workbench__welcome.is-hero-empty .soha-ai-workbench__welcome-item-desc {
   font-size: 12px;
-  line-height: 1.35;
+  line-height: 1.45;
+  color: var(--soha-text-secondary);
 }
 .soha-ai-assistant
   .soha-ai-workbench__welcome.is-hero-empty
@@ -1319,7 +1332,7 @@
   gap: 8px;
   padding: 8px 16px;
 }
-.soha-message-hit .ant-bubble-content {
+.soha-message-hit .soha-chat-message-content {
   outline: 2px solid var(--ant-color-primary, #1677ff);
   outline-offset: 5px;
 }

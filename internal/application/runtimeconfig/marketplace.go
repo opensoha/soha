@@ -10,7 +10,7 @@ import (
 
 func marketplaceThirdPartyURLsDefinition() Definition {
 	return Definition{
-		Key: KeyMarketplaceThirdPartyURLs, Category: "连接", Label: "第三方插件市场目录",
+		Key: KeyMarketplaceThirdPartyURLs, Category: "插件与伴侣", Label: "第三方插件市场目录",
 		Description: "添加公开 HTTPS 目录地址。移除目录后，已安装插件保留。",
 		ValueType:   sohaapi.RuntimeConfigValueTypeStringList, ApplyMode: sohaapi.RuntimeConfigApplyModeReconfigure,
 		DefaultValue: []string{}, BaselineValue: []string{}, Editable: true,

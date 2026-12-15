@@ -17,6 +17,7 @@ import (
 	domainaudit "github.com/opensoha/soha/internal/domain/audit"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainruntimeconfig "github.com/opensoha/soha/internal/domain/runtimeconfig"
+	"github.com/opensoha/soha/internal/platform/appconfig"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 	"github.com/opensoha/soha/internal/platform/redaction"
 	"github.com/opensoha/soha/internal/platform/requestctx"
@@ -77,10 +78,7 @@ func (s *Service) ModuleEnabled(id string) bool {
 }
 
 func (s *Service) FeatureEnabled(moduleID, feature string) bool {
-	if strings.TrimSpace(moduleID) != "ai" {
-		return false
-	}
-	return s.Current().Bool("modules.ai.features."+strings.TrimSpace(feature), false)
+	return s.Current().FeatureEnabled(moduleID, feature)
 }
 
 func (s *Service) Get(ctx context.Context, principal domainidentity.Principal) (sohaapi.RuntimeConfigSnapshot, error) {
@@ -227,9 +225,13 @@ func (s *Service) validate(request sohaapi.RuntimeConfigChangeRequest) sohaapi.R
 		result.Issues = append(result.Issues, issue("changes_required", "", "at least one change is required"))
 	}
 	seen := map[string]struct{}{}
+	proposedOverrides := cloneValues(current.Overrides)
 	proposedAIEnabled := current.Bool(KeyModuleAI, false)
 	proposedAssistantEnabled := current.Bool(KeyAssistantGlobal, false)
 	aiHierarchyTouched := false
+	enabledAIFeatures := []string{}
+	jwtTouched := false
+	cliTouched := false
 	for _, change := range request.Changes {
 		key := strings.TrimSpace(change.Key)
 		definition, ok := s.registry.Definition(key)
@@ -259,6 +261,9 @@ func (s *Service) validate(request sohaapi.RuntimeConfigChangeRequest) sohaapi.R
 				continue
 			}
 			proposed = value
+			proposedOverrides[key] = value
+		} else {
+			delete(proposedOverrides, key)
 		}
 		currentValue, _ := current.Value(key)
 		if key == KeyModuleAI || key == KeyAssistantGlobal {
@@ -270,6 +275,16 @@ func (s *Service) validate(request sohaapi.RuntimeConfigChangeRequest) sohaapi.R
 					proposedAssistantEnabled = enabled
 				}
 			}
+		} else if strings.HasPrefix(key, "modules.ai.features.") {
+			if enabled, ok := proposed.(bool); ok && enabled {
+				enabledAIFeatures = append(enabledAIFeatures, key)
+			}
+		}
+		if key == KeyAuthJWTAccessTTL || key == KeyAuthJWTRefreshTTL {
+			jwtTouched = true
+		}
+		if strings.HasPrefix(key, "auth.cli.") {
+			cliTouched = true
 		}
 		result.Changes = append(result.Changes, sohaapi.RuntimeConfigValidatedChange{
 			Key: key, CurrentValue: redacted(definition, currentValue), ProposedValue: redacted(definition, proposed), ApplyMode: definition.ApplyMode,
@@ -278,6 +293,24 @@ func (s *Service) validate(request sohaapi.RuntimeConfigChangeRequest) sohaapi.R
 	}
 	if aiHierarchyTouched && proposedAssistantEnabled && !proposedAIEnabled {
 		result.Issues = append(result.Issues, issue("dependency_required", KeyAssistantGlobal, "global AI assistant requires the AI workbench to be enabled"))
+	}
+	if !proposedAIEnabled {
+		for _, featureKey := range enabledAIFeatures {
+			result.Issues = append(result.Issues, issue("dependency_required", featureKey, "AI features require the AI workbench to be enabled"))
+		}
+	}
+	candidate := Snapshot{registry: s.registry, Overrides: proposedOverrides}
+	if jwtTouched {
+		accessTTL := candidate.Duration(KeyAuthJWTAccessTTL, 15*time.Minute)
+		refreshTTL := candidate.Duration(KeyAuthJWTRefreshTTL, 168*time.Hour)
+		if refreshTTL < accessTTL {
+			result.Issues = append(result.Issues, issue("invalid_value", KeyAuthJWTRefreshTTL, "JWT refresh TTL must be greater than or equal to access TTL"))
+		}
+	}
+	if cliTouched {
+		if err := candidate.CLIAuthConfig(appconfig.CLIAuth{}).Validate(); err != nil {
+			result.Issues = append(result.Issues, issue("invalid_value", KeyAuthCLIEnabled, err.Error()))
+		}
 	}
 	if err := current.validateMarketplaceChanges(result.Changes); err != nil {
 		result.Issues = append(result.Issues, issue("invalid_value", KeyMarketplaceThirdPartyURLs, err.Error()))

@@ -320,7 +320,7 @@ func (s *Service) LLMRelayMaxRequestBodyBytes() int64 {
 	if s == nil {
 		return defaultRelayMaxRequestBytes
 	}
-	return s.relayConfig.MaxRequestBodyBytes
+	return s.currentRelayConfig().MaxRequestBodyBytes
 }
 
 func relayOptionalTimeString(value *time.Time) string {
@@ -331,7 +331,7 @@ func relayOptionalTimeString(value *time.Time) string {
 }
 
 func (s *Service) RelayLLMHTTP(ctx context.Context, principal domainidentity.Principal, accessCtx domainidentity.AccessContext, req LLMRelayHTTPRequest, writer http.ResponseWriter) error {
-	if !s.relayConfig.Enabled {
+	if !s.currentRelayConfig().Enabled {
 		return fmt.Errorf("%w: AI Gateway LLM relay is disabled", apperrors.ErrNotFound)
 	}
 	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermAIGatewayRelayInvoke); err != nil {
@@ -597,10 +597,11 @@ func (s *Service) normalizeLLMUpstreamInput(ctx context.Context, principal domai
 		return domainaigateway.LLMUpstream{}, fmt.Errorf("%w: provider kind is required", apperrors.ErrInvalidArgument)
 	}
 	baseURL := strings.TrimSpace(input.BaseURL)
-	if err := s.requireRelayTransport(); err != nil {
+	transport := s.currentRelayTransport()
+	if err := validateRelayTransportValue(transport); err != nil {
 		return domainaigateway.LLMUpstream{}, err
 	}
-	if err := s.relayTransport.ValidateURL(baseURL); err != nil {
+	if err := transport.ValidateURL(baseURL); err != nil {
 		return domainaigateway.LLMUpstream{}, err
 	}
 	id := strings.TrimSpace(upstreamID)
@@ -618,13 +619,14 @@ func (s *Service) normalizeLLMUpstreamInput(ctx context.Context, principal domai
 	if weight <= 0 {
 		weight = 1
 	}
+	relayCfg := s.currentRelayConfig()
 	timeoutSeconds := input.TimeoutSeconds
 	if timeoutSeconds <= 0 {
-		timeoutSeconds = int(s.relayConfig.DefaultTimeout.Seconds())
+		timeoutSeconds = int(relayCfg.DefaultTimeout.Seconds())
 	}
 	streamTimeoutSeconds := input.StreamTimeoutSeconds
 	if streamTimeoutSeconds <= 0 {
-		streamTimeoutSeconds = int(s.relayConfig.StreamTimeout.Seconds())
+		streamTimeoutSeconds = int(relayCfg.StreamTimeout.Seconds())
 	}
 	apiKeyCiphertext, apiKeyPrefix, err := s.encryptRelayAPIKey(input.APIKey)
 	if err != nil {
@@ -743,10 +745,14 @@ func (c *relayCredentialCodec) decrypt(value string) (string, error) {
 }
 
 func (s *Service) relayCredentialCodec() *relayCredentialCodec {
-	if s.relayCredentials != nil {
-		return s.relayCredentials
+	s.relayMu.RLock()
+	codec := s.relayCredentials
+	cfg := s.relayConfig
+	s.relayMu.RUnlock()
+	if codec != nil {
+		return codec
 	}
-	return newRelayCredentialCodec(s.relayConfig)
+	return newRelayCredentialCodec(cfg)
 }
 
 func (s *Service) encryptCredential(value string) (string, error) {

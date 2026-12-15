@@ -4,6 +4,7 @@ packages:
   - connectors
   - cli/npm/cli
   - plugin-sdk/ui
+  - packages/chat-ui
 
 overrides:
   geojson-flatten>minimist: 1.2.8

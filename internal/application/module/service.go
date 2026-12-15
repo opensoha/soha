@@ -136,7 +136,9 @@ func (s *Service) List(context.Context) ([]domainmodule.Status, error) {
 				if features == nil {
 					features = map[string]bool{}
 				}
-				features["assistant.global"] = s.runtime.FeatureEnabled("ai", "assistant.global")
+				for _, feature := range appconfig.AIFeatureNames {
+					features[feature] = s.runtime.FeatureEnabled("ai", feature)
+				}
 			}
 		}
 		out = append(out, domainmodule.Status{

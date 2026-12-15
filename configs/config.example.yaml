@@ -185,6 +185,10 @@ mcp:
   enabled: true
 
 ai_gateway:
+  relay:
+    # Keep false in production to block private/reserved upstream IPs (SSRF protection).
+    # Set true only for trusted internal model gateways or local Fake-IP proxy development.
+    allow_private_upstream_hosts: false
   rate_limit:
     # postgres uses durable fixed-window/GCRA tables. Set to redis for a high-throughput shared limiter.
     backend: postgres

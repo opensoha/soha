@@ -49,6 +49,37 @@ type Monitoring struct {
 	GrafanaBaseURL                string       `mapstructure:"grafana_base_url"`
 }
 
+// AIFeatureNames is the canonical ordered list of modules.ai.features flags.
+var AIFeatureNames = []string{
+	"assistant.global",
+	"memory.long_term",
+	"knowledge.external_connectors",
+	"knowledge.async_ingestion",
+	"knowledge.gateway_embedding",
+	"knowledge.gateway_rerank",
+	"retrieval.agentic",
+	"retrieval.graphrag",
+	"agent.fleet_rollout",
+	"agent.environment_management",
+	"agent.conformance_suite",
+	"agent.multi_agent",
+	"evaluation.candidate_executor",
+	"evaluation.isolated_replay",
+	"evaluation.feedback_sampling",
+	"evaluation.release_gate",
+	"ai.production_operations",
+}
+
+// AIFeatureDefault returns the built-in default state for an AI workbench feature flag.
+func AIFeatureDefault(name string) bool {
+	switch strings.TrimSpace(name) {
+	case "memory.long_term", "retrieval.agentic", "retrieval.graphrag", "agent.multi_agent":
+		return false
+	default:
+		return true
+	}
+}
+
 type ModuleToggle struct {
 	Enabled  bool           `mapstructure:"enabled"`
 	Features map[string]any `mapstructure:"features"`

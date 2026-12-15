@@ -297,7 +297,8 @@ class PnpmSourceTest(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
         self.parts = {"contracts": "@opensoha/contracts", "web": "soha-web", "connectors": "@opensoha/connectors",
-                      "cli/npm/cli": "@opensoha/cli", "plugin-sdk/ui": "@opensoha/plugin-ui-sdk"}
+                      "cli/npm/cli": "@opensoha/cli", "plugin-sdk/ui": "@opensoha/plugin-ui-sdk",
+                      "packages/chat-ui": "@opensoha/chat-ui"}
         self.write_package(".", name="soha-source-workspace", private=True, packageManager="pnpm@10.33.2")
         self.write_package("contracts", name=self.parts["contracts"], exports={"./gen/ts/sohaapi": "./index.js"})
         self.write_package("web", name=self.parts["web"], dependencies={"@opensoha/contracts": "workspace:*"})
@@ -336,7 +337,7 @@ class PnpmSourceTest(unittest.TestCase):
                            original.replace("  - connectors\n", "")):
             with self.subTest(bad_config=bad_config):
                 self.config.write_text(bad_config)
-                with self.assertRaisesRegex(ValueError, "exactly the five"):
+                with self.assertRaisesRegex(ValueError, "exactly the six"):
                     workspace.check_workspace()
 
     def test_other_install_lock_fails(self):

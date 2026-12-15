@@ -28,7 +28,18 @@ type chatMemoryReader interface {
 	GetPolicy(context.Context, string, string) (appmemory.Policy, error)
 }
 
-func (s *Service) SetChatMemoryReader(reader chatMemoryReader) { s.chatMemory = reader }
+func (s *Service) SetChatMemoryReader(reader chatMemoryReader) {
+	s.chatMemoryMu.Lock()
+	s.chatMemory = reader
+	s.chatMemoryMu.Unlock()
+}
+
+func (s *Service) chatMemoryReader() chatMemoryReader {
+	s.chatMemoryMu.RLock()
+	defer s.chatMemoryMu.RUnlock()
+	return s.chatMemory
+}
+
 func (s *Service) appendChatMemory(ctx context.Context, principal domainidentity.Principal, envelope *domaincopilot.ContextEnvelope, ids []string) error {
 	if len(ids) == 0 {
 		return nil
@@ -37,13 +48,14 @@ func (s *Service) appendChatMemory(ctx context.Context, principal domainidentity
 	if len(ids) > 20 || len(normalizeStringList(ids)) != len(ids) {
 		return fmt.Errorf("%w: select at most 20 distinct memories", apperrors.ErrInvalidArgument)
 	}
-	if s.chatMemory == nil {
+	memoryReader := s.chatMemoryReader()
+	if memoryReader == nil {
 		return fmt.Errorf("%w: explicit memory is disabled", apperrors.ErrUnsupportedOperation)
 	}
 	if err := s.authorizePrincipal(ctx, principal, appaccess.PermAIMemoryView); err != nil {
 		return err
 	}
-	records, err := s.chatMemory.ListRecords(ctx, "user", principal.UserID)
+	records, err := memoryReader.ListRecords(ctx, "user", principal.UserID)
 	if err != nil {
 		return err
 	}
@@ -83,7 +95,11 @@ func boundedMemoryLineage(ctx context.Context) context.Context {
 }
 
 func (s *Service) authorizeChatMemoryRecord(ctx context.Context, principal domainidentity.Principal, record appmemory.Record) ([]domainknowledge.Citation, error) {
-	policy, err := s.chatMemory.GetPolicy(ctx, record.PolicyID, record.PolicyVer)
+	memoryReader := s.chatMemoryReader()
+	if memoryReader == nil {
+		return nil, apperrors.ErrAccessDenied
+	}
+	policy, err := memoryReader.GetPolicy(ctx, record.PolicyID, record.PolicyVer)
 	if err != nil {
 		return nil, err
 	}
@@ -152,7 +168,8 @@ func (s *Service) ValidateSource(ctx context.Context, record appmemory.Record) e
 	if record.Quarantined {
 		return apperrors.ErrAccessDenied
 	}
-	if s.chatMemory == nil || s.agentPrincipals == nil || s.permissions == nil {
+	memoryReader := s.chatMemoryReader()
+	if memoryReader == nil || s.agentPrincipals == nil || s.permissions == nil {
 		return apperrors.ErrServiceUnavailable
 	}
 	if record.OwnerType != "user" || len(record.SourceRefs) == 0 {
@@ -168,7 +185,7 @@ func (s *Service) ValidateSource(ctx context.Context, record appmemory.Record) e
 	if err = s.authorizePrincipal(ctx, principal, appaccess.PermAIMemoryView); err != nil {
 		return err
 	}
-	policy, err := s.chatMemory.GetPolicy(ctx, record.PolicyID, record.PolicyVer)
+	policy, err := memoryReader.GetPolicy(ctx, record.PolicyID, record.PolicyVer)
 	if err != nil {
 		return err
 	}
@@ -276,7 +293,7 @@ type chatMemoryAutomation interface {
 }
 
 func (s *Service) RecallChatMemory(ctx context.Context, principal domainidentity.Principal, envelope *domaincopilot.ContextEnvelope, mode, query string) error {
-	memory, ok := s.chatMemory.(chatMemoryAutomation)
+	memory, ok := s.chatMemoryReader().(chatMemoryAutomation)
 	if !ok {
 		return nil
 	}
@@ -333,7 +350,7 @@ func (s *Service) RememberChatUserMessage(ctx context.Context, principal domaini
 	if mode != "heya" {
 		return nil
 	}
-	memory, ok := s.chatMemory.(chatMemoryAutomation)
+	memory, ok := s.chatMemoryReader().(chatMemoryAutomation)
 	if !ok {
 		return nil
 	}
@@ -358,14 +375,15 @@ func (s *Service) ValidateChatMemoryScope(ctx context.Context, principal domaini
 	if mode != "heya" {
 		mode = "chat"
 	}
+	memoryReader := s.chatMemoryReader()
 	for _, c := range envelope.Citations {
 		if !strings.HasPrefix(c.URI, "memory:") {
 			continue
 		}
-		if s.chatMemory == nil {
+		if memoryReader == nil {
 			return apperrors.ErrAccessDenied
 		}
-		records, err := s.chatMemory.ListRecords(ctx, "user", principal.UserID)
+		records, err := memoryReader.ListRecords(ctx, "user", principal.UserID)
 		if err != nil {
 			return err
 		}
@@ -374,7 +392,7 @@ func (s *Service) ValidateChatMemoryScope(ctx context.Context, principal domaini
 			return apperrors.ErrAccessDenied
 		}
 		r := records[i]
-		p, err := s.chatMemory.GetPolicy(ctx, r.PolicyID, r.PolicyVer)
+		p, err := memoryReader.GetPolicy(ctx, r.PolicyID, r.PolicyVer)
 		if err != nil {
 			return err
 		}
@@ -442,13 +460,14 @@ func (s *Service) MemoryShareReceiptsForTurn(ctx context.Context, principal doma
 	if len(citations) == 0 {
 		return receipts, nil
 	}
-	if s.chatMemory == nil || len(historyIDs) > 200 {
+	memoryReader := s.chatMemoryReader()
+	if memoryReader == nil || len(historyIDs) > 200 {
 		return nil, apperrors.ErrAccessDenied
 	}
 	if err := s.authorizePrincipal(ctx, principal, appaccess.PermAIMemoryView); err != nil {
 		return nil, err
 	}
-	records, err := s.chatMemory.ListRecords(ctx, "user", principal.UserID)
+	records, err := memoryReader.ListRecords(ctx, "user", principal.UserID)
 	if err != nil {
 		return nil, err
 	}
@@ -498,7 +517,7 @@ func (s *Service) MemoryShareReceiptsForTurn(ctx context.Context, principal doma
 	return receipts, nil
 }
 func (s *Service) authorizeMemoryShareRecipient(ctx context.Context, owner, mode string) error {
-	reader, ok := s.chatMemory.(interface {
+	reader, ok := s.chatMemoryReader().(interface {
 		ListPolicies(context.Context) ([]appmemory.Policy, error)
 	})
 	if !ok {
@@ -550,7 +569,11 @@ func (s *Service) persistedMemoryShareReceipts(ctx context.Context, sessionID st
 }
 
 func (s *Service) authorizeChatMemorySourcePolicy(ctx context.Context, principal domainidentity.Principal, record appmemory.Record) error {
-	policy, err := s.chatMemory.GetPolicy(ctx, record.PolicyID, record.PolicyVer)
+	memoryReader := s.chatMemoryReader()
+	if memoryReader == nil {
+		return apperrors.ErrAccessDenied
+	}
+	policy, err := memoryReader.GetPolicy(ctx, record.PolicyID, record.PolicyVer)
 	if err != nil {
 		return err
 	}
@@ -637,7 +660,11 @@ func (s *Service) authorizedMemoryCitation(ctx context.Context, principal domain
 	if _, err := s.authorizeChatMemoryRecord(ctx, principal, r); err != nil {
 		return appmemory.Record{}, appmemory.Policy{}, err
 	}
-	policy, err := s.chatMemory.GetPolicy(ctx, r.PolicyID, r.PolicyVer)
+	memoryReader := s.chatMemoryReader()
+	if memoryReader == nil {
+		return appmemory.Record{}, appmemory.Policy{}, apperrors.ErrAccessDenied
+	}
+	policy, err := memoryReader.GetPolicy(ctx, r.PolicyID, r.PolicyVer)
 	if err != nil {
 		return appmemory.Record{}, appmemory.Policy{}, err
 	}

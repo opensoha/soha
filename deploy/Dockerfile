@@ -9,12 +9,14 @@ COPY contracts/package.json ./contracts/package.json
 COPY web/package.json ./web/package.json
 COPY connectors/package.json ./connectors/package.json
 COPY plugin-sdk/ui/package.json ./plugin-sdk/ui/package.json
+COPY packages/chat-ui/package.json ./packages/chat-ui/package.json
 COPY cli/npm/cli ./cli/npm/cli
 COPY web/scripts/apply-dependency-patches.mjs web/scripts/dependency-patches.json ./web/scripts/
 COPY web/scripts/patches ./web/scripts/patches
 RUN corepack enable && pnpm install --frozen-lockfile
 COPY contracts ./contracts
 COPY plugin-sdk/ui ./plugin-sdk/ui
+COPY packages/chat-ui ./packages/chat-ui
 COPY web ./web
 RUN pnpm --filter @opensoha/contracts run check:generated && \
     pnpm --filter @opensoha/contracts run generate && \

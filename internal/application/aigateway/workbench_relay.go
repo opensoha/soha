@@ -72,7 +72,7 @@ func (s *Service) InvokeWorkbenchModel(ctx context.Context, principal domainiden
 	if s == nil {
 		return WorkbenchRelayResponse{}, fmt.Errorf("%w: AI Gateway service is not configured", apperrors.ErrInvalidArgument)
 	}
-	if !s.relayConfig.Enabled {
+	if !s.currentRelayConfig().Enabled {
 		return WorkbenchRelayResponse{}, fmt.Errorf("%w: AI Gateway LLM relay is disabled", apperrors.ErrNotFound)
 	}
 	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermObserveAIChatUse); err != nil {
@@ -146,7 +146,7 @@ func (s *Service) InvokeWorkbenchModelStream(ctx context.Context, principal doma
 	if s == nil {
 		return WorkbenchRelayResponse{}, fmt.Errorf("%w: AI Gateway service is not configured", apperrors.ErrInvalidArgument)
 	}
-	if !s.relayConfig.Enabled {
+	if !s.currentRelayConfig().Enabled {
 		return WorkbenchRelayResponse{}, fmt.Errorf("%w: AI Gateway LLM relay is disabled", apperrors.ErrNotFound)
 	}
 	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermObserveAIChatUse); err != nil {
@@ -405,7 +405,7 @@ func (s *Service) ResolveWorkbenchModelOption(ctx context.Context, principal dom
 	if err := appaccess.AuthorizeAnyRuntimePermission(ctx, s.permissions, principal, appaccess.PermObserveAIChatUse, appaccess.PermSettingsAIView, appaccess.ManagedActionPermission(appaccess.PermSettingsAIManage, "update")); err != nil {
 		return WorkbenchModelOption{}, err
 	}
-	if !s.relayConfig.Enabled || s.llmRelayRepository() == nil {
+	if !s.currentRelayConfig().Enabled || s.llmRelayRepository() == nil {
 		return WorkbenchModelOption{}, apperrors.ErrServiceUnavailable
 	}
 	model, route, err := s.resolveWorkbenchRelayModel(ctx, input)
@@ -424,7 +424,7 @@ func (s *Service) ListWorkbenchModels(ctx context.Context, principal domainident
 	if err := appaccess.AuthorizeAnyRuntimePermission(ctx, s.permissions, principal, appaccess.PermObserveAIChatUse, appaccess.PermSettingsAIView); err != nil {
 		return nil, err
 	}
-	if !s.relayConfig.Enabled || s.llmRelayRepository() == nil {
+	if !s.currentRelayConfig().Enabled || s.llmRelayRepository() == nil {
 		return nil, fmt.Errorf("%w: relay is unavailable", apperrors.ErrNotFound)
 	}
 	routes, err := s.llmRelayRepository().ListLLMModelRoutes(ctx, domainaigateway.LLMModelRouteFilter{})

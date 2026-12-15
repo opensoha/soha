@@ -214,6 +214,7 @@ export default defineConfig(() => ({
     alias: {
       '@': path.resolve(__dirname, './src'),
     },
+    dedupe: ['react', 'react-dom'],
   },
   optimizeDeps: {
     include: ['@visactor/react-vchart', '@visactor/vchart', '@xterm/addon-fit', '@xterm/xterm'],

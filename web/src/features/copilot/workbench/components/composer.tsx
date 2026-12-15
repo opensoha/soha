@@ -1,42 +1,39 @@
-import { isDefaultRunProvider } from '../agent-selection'
+import { ExperimentOutlined, ToolOutlined } from '@ant-design/icons'
+import {
+  ChatComposer,
+  type ChatComposerExtraMenuItem,
+  type ChatComposerHandle,
+  type ChatSlashCommand,
+  type ChatSurfaceMode,
+} from '@opensoha/chat-ui'
+import type {
+  WorkbenchImageAttachment,
+  WorkbenchModelOption,
+  WorkbenchModelPreferences,
+} from '@opensoha/contracts/gen/ts/sohaapi'
+import { App, Select } from 'antd'
+import { useMemo, useState, type ReactNode, type RefObject } from 'react'
+import { agentUnavailableReason, isDefaultRunProvider } from '../agent-selection'
+import { prepareAssistantAvatar, prepareChatImage } from '../avatar-image'
+import {
+  CHAT_COMMANDS,
+  matchingSkillCommands,
+  replaceSlashToken,
+  slashToken,
+} from '../composer-commands'
 import type {
   AssistantChatTask,
   WorkbenchAgentProvider,
   WorkbenchMode,
   WorkbenchSkill,
 } from '../types'
-import { prepareAssistantAvatar, prepareChatImage } from '../avatar-image'
-import {
-  DownOutlined,
-  ExperimentOutlined,
-  PictureOutlined,
-  PlusOutlined,
-  ToolOutlined,
-} from '@ant-design/icons'
-import { agentUnavailableReason } from '../agent-selection'
-import { useMemo, useRef, useState, type RefObject, type ReactNode } from 'react'
-import { App, Button, Popover, Progress, Select, Segmented, Tabs } from 'antd'
-import type {
-  WorkbenchModelPreferences,
-  WorkbenchModelOption,
-  WorkbenchImageAttachment,
-} from '@opensoha/contracts/gen/ts/sohaapi'
-import { Attachments, Sender, Suggestion } from '@ant-design/x'
-import type { AttachmentsRef } from '@ant-design/x/es/attachments'
-import type { SenderRef } from '@ant-design/x/es/sender'
-import { ContextRows, ContextUsage } from './context-usage'
-import { modelContextSummary, formatTokens } from '../context-selection'
-import {
-  CHAT_COMMANDS,
-  matchingCommands,
-  matchingSkillCommands,
-  replaceSlashToken,
-} from '../composer-commands'
 
 function parseAssistantMention(value: string) {
   const match = value.match(/^\s*@([^\s@]{0,120})(?:\s+([\s\S]*))?$/)
   return match ? { query: match[1], question: match[2]?.trim() || '' } : null
 }
+
+const DISCOVERY_TARGET = [{ ownerId: 'assistant-discovery', name: '查找同事助手', intro: '@' }]
 
 export function WorkbenchComposer({
   heldValue,
@@ -48,6 +45,7 @@ export function WorkbenchComposer({
   agentProviders,
   agentProviderId,
   agentMode,
+  surfaceMode = 'chat',
   onAgentChange,
   preferences,
   profilePreferences,
@@ -61,11 +59,15 @@ export function WorkbenchComposer({
   contextSource,
   contextUsage,
   contextControls,
+  menuItems,
   selectedContext,
   value,
   onChange,
   onSubmit,
   onCancel,
+  onAttachFiles,
+  onAttachFolder,
+  fileAccept,
   disabled: unavailable,
   contextParsing = false,
   readOnly = false,
@@ -88,6 +90,7 @@ export function WorkbenchComposer({
   agentProviders: WorkbenchAgentProvider[]
   agentProviderId: string
   agentMode: WorkbenchMode
+  surfaceMode?: ChatSurfaceMode
   onAgentChange: (id: string) => void
   preferences: WorkbenchModelPreferences
   profilePreferences?: WorkbenchModelPreferences
@@ -101,16 +104,20 @@ export function WorkbenchComposer({
   contextSource?: ReactNode
   contextUsage?: unknown
   contextControls?: ReactNode
+  menuItems?: ChatComposerExtraMenuItem[]
   selectedContext?: ReactNode
   value: string
   onChange: (value: string) => void
   onSubmit: (value: string) => void
   onCancel: () => void
+  onAttachFiles?: (files: File[]) => void | Promise<void>
+  onAttachFolder?: (files: File[]) => void | Promise<void>
+  fileAccept?: string
   disabled: boolean
   contextParsing?: boolean
   readOnly?: boolean
   loading: boolean
-  senderRef: RefObject<SenderRef>
+  senderRef: RefObject<ChatComposerHandle>
   resetVersion: number
   onTools: () => void
   onSettings: () => void
@@ -121,11 +128,9 @@ export function WorkbenchComposer({
 }) {
   const { message } = App.useApp()
   const disabled = unavailable || contextParsing
-  const attachmentsRef = useRef<AttachmentsRef>(null)
-  const [addOpen, setAddOpen] = useState(false)
-  const [modelOpen, setModelOpen] = useState(false)
   const [contextOpen, setContextOpen] = useState(false)
   const [preparing, setPreparing] = useState(false)
+
   const attach = async (file: File) => {
     if (disabled || loading || preparing) return
     if (!isDefaultRunProvider(agentProviderId)) {
@@ -138,7 +143,9 @@ export function WorkbenchComposer({
         const image = await prepareAssistantAvatar(file)
         onAssistantTaskChange?.({ ...assistantTask, image })
         if (!value.trim() || value.trim() === '把虚拟形象改成') onChange('用这张图片作为你的头像')
-      } else onImagesChange?.([await prepareChatImage(file)])
+      } else {
+        onImagesChange?.([await prepareChatImage(file)])
+      }
       senderRef.current?.focus()
     } catch (cause) {
       void message.error(cause instanceof Error ? cause.message : '图片处理失败')
@@ -146,518 +153,174 @@ export function WorkbenchComposer({
       setPreparing(false)
     }
   }
-  const fallbackModel = profilePreferences?.publicModel || defaultPublicModel
-  const effectiveModel = preferences.publicModel || fallbackModel
-  const modelOption = modelOptions.find((item) => item.publicModel === effectiveModel)
-  const efforts = modelOption?.reasoningEfforts ?? []
-  const profileEffort = profilePreferences?.reasoningEffort
-  const effectiveEffort = preferences.reasoningEffort || profileEffort || 'auto'
-  const unsupportedEffort = effectiveEffort !== 'auto' && !efforts.includes(effectiveEffort)
-  const configuredCapacity = modelContextSummary(modelOption).capacity
-  const effortLabels = { auto: '自动', low: '轻度', medium: '标准', high: '深度' }
+
   const provider = agentProviders.find((item) => item.id === agentProviderId)
-  const modelLabel = modelSelectionEnabled
-    ? effectiveModel || '默认模型'
-    : provider?.name || '助手管理'
-  const effortLabel = effortLabels[effectiveEffort]
-  const context = modelContextSummary(contextUsage)
-  const controlsDisabled = disabled || loading || !modelSelectionEnabled
-  const [open, setOpen] = useState(false)
-  const matches = useMemo(() => matchingCommands(value), [value])
-  const skillMatches = useMemo(() => matchingSkillCommands(value, skills), [value, skills])
-  const items = useMemo(
+
+  const skillCommands = useMemo(() => matchingSkillCommands(value, skills), [skills, value])
+
+  const slashCommands = useMemo<ChatSlashCommand[]>(
     () => [
-      ...matches.map((item) => ({
-        value: item.value,
+      ...CHAT_COMMANDS.map((item) => ({
+        id: item.value,
+        command: `/${item.value}`,
         label: item.label,
         icon: item.icon,
-        extra: `/${item.value}`,
+        description: 'description' in item ? item.description : undefined,
+        prompt: 'prompt' in item ? item.prompt : undefined,
+        action: 'action' in item ? item.action : undefined,
       })),
-      ...skillMatches.map((item) => ({
-        value: item.value,
+      ...skillCommands.map((item) => ({
+        id: item.value,
+        command: item.extra,
         label: item.label,
+        description: item.description,
         icon: item.icon,
-        extra: item.extra,
+        prompt: item.prompt,
       })),
     ],
-    [matches, skillMatches],
+    [skillCommands],
   )
-  const mention = onAssistantMention ? parseAssistantMention(value) : null
-  const suggestions = mention
-    ? [{ value: 'assistant-discovery', label: '查找同事助手', extra: '@' }]
-    : items
-  const menuOpen = open && suggestions.length > 0 && !disabled && !loading && !readOnly
+
+  const extraMenuItems = useMemo<ChatComposerExtraMenuItem[]>(
+    () => [
+      ...(menuItems ?? []),
+      {
+        id: 'analysis',
+        label: '专业分析任务',
+        description: '发起带步骤与成果产出的深度任务',
+        icon: <ExperimentOutlined aria-hidden="true" />,
+        disabled: disabled || loading,
+        onSelect: onAnalysis,
+      },
+      {
+        id: 'tools',
+        label: '工具与技能',
+        description: '查看和启用当前可用工具与技能',
+        icon: <ToolOutlined aria-hidden="true" />,
+        disabled: disabled || loading,
+        onSelect: onTools,
+      },
+    ],
+    [disabled, loading, menuItems, onAnalysis, onTools],
+  )
+
+  const providerSlot = (
+    <div className="soha-ai-workbench__provider-slot">
+      <label className="soha-ai-workbench__menu-label">助手</label>
+      <Select
+        aria-label="选择助手"
+        disabled={disabled || loading}
+        onChange={onAgentChange}
+        options={agentProviders.map((item) => ({
+          value: item.id,
+          label: isDefaultRunProvider(item.id)
+            ? '模型直连（兼容）'
+            : item.name +
+              (agentUnavailableReason(item, agentMode)
+                ? ' · ' + agentUnavailableReason(item, agentMode)
+                : ''),
+          disabled: Boolean(agentUnavailableReason(item, agentMode)),
+        }))}
+        style={{ width: '100%' }}
+        value={agentProviderId}
+      />
+    </div>
+  )
 
   return (
     <div className="soha-ai-workbench__composer">
-      <Suggestion
-        block
-        open={menuOpen}
-        onOpenChange={setOpen}
-        items={suggestions}
-        onSelect={(key) => {
-          if (key === 'assistant-discovery' && mention) {
-            setOpen(false)
+      <ChatComposer
+        addContentAriaLabel="添加内容"
+        appearanceDraft={
+          assistantTask?.kind === 'avatar'
+            ? {
+                hasImage: Boolean(assistantTask.image),
+                imageUrl: assistantTask.image?.avatarPosterUrl || assistantTask.image?.avatarUrl,
+                continueExisting: Boolean(assistantTask.useCurrentAvatar),
+              }
+            : undefined
+        }
+        contextChips={selectedContext}
+        contextOpen={contextOpen}
+        contextSource={contextSource}
+        contextSummary={contextSummary}
+        contextUsage={contextUsage}
+        defaultPublicModel={defaultPublicModel}
+        disabled={disabled}
+        draft={value}
+        extraMenuContent={contextControls}
+        extraMenuItems={extraMenuItems}
+        fileAccept={fileAccept}
+        heldDraft={heldValue}
+        images={images}
+        key={resetVersion}
+        maxHeightPx={260}
+        mentionEnabled={Boolean(onAssistantMention)}
+        mentionMatcher={
+          onAssistantMention
+            ? (draftText) => (parseAssistantMention(draftText) !== null ? '' : null)
+            : undefined
+        }
+        mentionTargets={onAssistantMention ? DISCOVERY_TARGET : []}
+        mode={surfaceMode}
+        modelAriaLabel="选择模型"
+        modelError={modelError}
+        modelOptions={modelOptions}
+        modelSelectionEnabled={modelSelectionEnabled}
+        modelTriggerLabel={provider?.name || '助手管理'}
+        onAttachFiles={onAttachFiles}
+        onAttachFolder={onAttachFolder}
+        onAttachImage={onImagesChange ? attach : undefined}
+        onClearAppearanceDraft={() => onAssistantTaskChange?.(undefined)}
+        onContextOpenChange={setContextOpen}
+        onDraftChange={onChange}
+        onExecuteSlash={(command) => {
+          onChange(replaceSlashToken(value, command.prompt ?? ''))
+          if (command.action === 'session') onSession()
+          else if (command.action === 'tools') onTools()
+          else if (command.action === 'context') setContextOpen(true)
+          else if (command.action === 'analysis') onAnalysis()
+          else if (command.action === 'settings') onSettings()
+        }}
+        onPickMention={() => {
+          const mention = parseAssistantMention(value)
+          if (mention) onAssistantMention?.(mention.query, mention.question)
+        }}
+        onPreferencesChange={onPreferencesChange}
+        onRemoveImage={() => onImagesChange?.([])}
+        onRestoreHeldDraft={onRestoreDraft}
+        onStop={onCancel}
+        onSubmit={(text) => {
+          const mention = onAssistantMention ? parseAssistantMention(text) : null
+          if (mention) {
             onAssistantMention?.(mention.query, mention.question)
             return
           }
-
-          const skillCommand = skillMatches.find((item) => item.value === key)
-          if (skillCommand) {
-            onChange(replaceSlashToken(value, skillCommand.prompt))
-            setOpen(false)
-            senderRef.current?.focus()
-            return
+          const reference = text.trim().match(/^\/session\s+(\S+)(?:\s+([\s\S]*))?$/)
+          if (reference) {
+            onChange(reference[2] || '')
+            onSession(reference[1])
+          } else {
+            onSubmit(text)
           }
-
-          const command = CHAT_COMMANDS.find((item) => item.value === key)
-          if (!command) return
-          onChange(replaceSlashToken(value, 'prompt' in command ? command.prompt : ''))
-          setOpen(false)
-          if ('action' in command) {
-            if (command.action === 'session') onSession()
-            else if (command.action === 'tools') onTools()
-            else if (command.action === 'context') {
-              setContextOpen(true)
-              setModelOpen(false)
-              setAddOpen(false)
-            } else if (command.action === 'analysis') onAnalysis()
-            else onSettings()
-          } else senderRef.current?.focus()
         }}
-      >
-        {({ onKeyDown }) => (
-          <Sender
-            key={resetVersion}
-            ref={senderRef}
-            autoSize={{ minRows: 1, maxRows: 12 }}
-            placeholder="消息"
-            value={value}
-            disabled={disabled || preparing}
-            readOnly={readOnly}
-            loading={loading}
-            onPasteFile={(files) => {
-              if (files[0]) void attach(files[0])
-            }}
-            prefix={
-              <div onKeyDown={(event) => event.stopPropagation()}>
-                <Attachments
-                  ref={attachmentsRef}
-                  disabled={disabled || loading || preparing}
-                  accept="image/png,image/jpeg,image/gif,image/webp"
-                  maxCount={1}
-                  items={[]}
-                  getDropContainer={() => senderRef.current?.nativeElement}
-                  beforeUpload={(file) => {
-                    void attach(file)
-                    return false
-                  }}
-                >
-                  <span hidden />
-                </Attachments>
-                <Popover
-                  fresh
-                  trigger="click"
-                  placement="topLeft"
-                  arrow={false}
-                  open={addOpen && !unavailable && !loading}
-                  onOpenChange={setAddOpen}
-                  content={
-                    <div
-                      className="soha-ai-workbench__add-menu"
-                      onKeyDown={(event) => {
-                        if (event.key === 'Escape') {
-                          setAddOpen(false)
-                          senderRef.current?.focus()
-                        }
-                      }}
-                    >
-                      <Button
-                        type="text"
-                        icon={<PictureOutlined />}
-                        aria-label="添加图片"
-                        disabled={disabled || loading || preparing || !onImagesChange}
-                        onClick={() => {
-                          attachmentsRef.current?.select()
-                          setAddOpen(false)
-                        }}
-                      >
-                        添加图片
-                      </Button>
-                      {contextControls}
-                      <Button
-                        type="text"
-                        icon={<ExperimentOutlined aria-hidden />}
-                        disabled={disabled || loading}
-                        onClick={() => {
-                          setAddOpen(false)
-                          onAnalysis()
-                        }}
-                      >
-                        专业分析任务
-                      </Button>
-                      <Button
-                        type="text"
-                        icon={<ToolOutlined aria-hidden />}
-                        disabled={disabled || loading}
-                        onClick={() => {
-                          setAddOpen(false)
-                          onTools()
-                        }}
-                      >
-                        工具与技能
-                      </Button>
-                    </div>
-                  }
-                >
-                  <Button
-                    type="text"
-                    shape="circle"
-                    icon={<PlusOutlined />}
-                    aria-label="添加内容"
-                    aria-expanded={addOpen}
-                    loading={preparing}
-                    disabled={disabled || loading}
-                  />
-                </Popover>
-              </div>
-            }
-            header={
-              <>
-                {images.map((image) => (
-                  <div key={image.id} className="soha-ai-assistant-chat-task is-chat-image">
-                    <img src={image.dataUrl} alt={image.name} />
-                    <span>{image.name}</span>
-                    <Button
-                      type="text"
-                      size="small"
-                      disabled={loading}
-                      aria-label={`移除图片 ${image.name}`}
-                      onClick={() => onImagesChange?.([])}
-                    >
-                      ×
-                    </Button>
-                  </div>
-                ))}
-                {Boolean(heldValue) && (
-                  <div className="soha-ai-assistant-chat-task">
-                    <span>{heldValue ? '原草稿已保留' : '在聊天中定制助手'}</span>
-                    <Button type="text" size="small" disabled={loading} onClick={onRestoreDraft}>
-                      {heldValue ? '返回原草稿' : '退出定制'}
-                    </Button>
-                  </div>
-                )}
-                {assistantTask?.kind === 'avatar' && (
-                  <div className="soha-ai-assistant-chat-task">
-                    {assistantTask.image && (
-                      <img
-                        src={assistantTask.image.avatarPosterUrl || assistantTask.image.avatarUrl}
-                        alt="待发送的形象图片"
-                      />
-                    )}
-                    <span>
-                      {assistantTask.image
-                        ? '形象参考图'
-                        : assistantTask.useCurrentAvatar
-                          ? '继续调整当前形象'
-                          : '调整助手形象'}
-                    </span>
-                    <Button
-                      type="text"
-                      size="small"
-                      disabled={loading}
-                      aria-label="退出形象调整"
-                      onClick={() => onAssistantTaskChange?.(undefined)}
-                    >
-                      ×
-                    </Button>
-                  </div>
-                )}
-                {selectedContext && (
-                  <div className="soha-ai-workbench__composer-context">{selectedContext}</div>
-                )}
-              </>
-            }
-            onChange={(next) => {
-              onChange(next)
-              setOpen(true)
-            }}
-            onKeyDown={(event) => {
-              if (
-                event.nativeEvent.isComposing ||
-                (event.key === 'Enter' && event.keyCode === 229)
-              ) {
-                event.stopPropagation()
-                return false
-              }
-              onKeyDown(event)
-              if (menuOpen && event.key === 'Enter') return false
-            }}
-            onSubmit={(text) => {
-              if (mention) {
-                setOpen(false)
-                onAssistantMention?.(mention.query, mention.question)
-                return
-              }
-              if (menuOpen) return
-              const reference = text.trim().match(/^\/session\s+(\S+)(?:\s+([\s\S]*))?$/)
-              if (reference) {
-                onChange(reference[2] || '')
-                onSession(reference[1])
-              } else onSubmit(text)
-            }}
-            onCancel={onCancel}
-            suffix={(_, { components: { SendButton, LoadingButton } }) => (
-              <div
-                className="soha-ai-workbench__composer-actions"
-                onKeyDown={(event) => event.stopPropagation()}
-              >
-                <Popover
-                  trigger="click"
-                  placement="top"
-                  arrow={false}
-                  fresh
-                  open={contextOpen}
-                  onOpenChange={(next) => {
-                    setContextOpen(next)
-                    if (next) {
-                      setModelOpen(false)
-                      setAddOpen(false)
-                    }
-                  }}
-                  title="上下文用量"
-                  content={
-                    <div
-                      className="soha-ai-workbench__context-popover"
-                      onKeyDown={(event) => {
-                        if (event.key === 'Escape') {
-                          setContextOpen(false)
-                          senderRef.current?.focus()
-                        }
-                      }}
-                    >
-                      <ContextUsage value={contextUsage} />
-                      <strong>背景与来源</strong>
-                      <Tabs
-                        items={[
-                          {
-                            key: 'next',
-                            label: '下次发送',
-                            children: <ContextRows items={contextSummary} />,
-                          },
-                          {
-                            key: 'used',
-                            label: '最近实际使用',
-                            children: usedContextSummary.length ? (
-                              <ContextRows items={usedContextSummary} />
-                            ) : (
-                              <p>尚无背景快照。没有额外资料不代表没有系统提示与历史消息。</p>
-                            ),
-                          },
-                        ]}
-                      />
-                      {contextSource}
-                    </div>
-                  }
-                >
-                  <Button
-                    type="text"
-                    shape="circle"
-                    className={
-                      'soha-ai-workbench__context-trigger' +
-                      (context.percent === undefined ? ' is-unknown' : '')
-                    }
-                    title={context.label}
-                    aria-label="上下文用量与背景来源"
-                    aria-expanded={contextOpen}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Escape') {
-                        setContextOpen(false)
-                        senderRef.current?.focus()
-                      }
-                    }}
-                  >
-                    <Progress
-                      aria-hidden="true"
-                      type="circle"
-                      size={14}
-                      strokeWidth={12}
-                      status="normal"
-                      showInfo={false}
-                      percent={Math.min(100, context.percent ?? 0)}
-                      steps={context.percent === undefined ? { count: 8, gap: 8 } : undefined}
-                      strokeColor="currentColor"
-                      railColor={
-                        context.percent === undefined ? 'currentColor' : 'var(--soha-border-color)'
-                      }
-                    />
-                  </Button>
-                </Popover>
-                <Popover
-                  fresh
-                  trigger="click"
-                  placement="topRight"
-                  arrow={false}
-                  open={modelOpen && !disabled && !loading}
-                  onOpenChange={setModelOpen}
-                  content={
-                    <div
-                      className="soha-ai-workbench__model-menu"
-                      onKeyDown={(event) => {
-                        if (event.key === 'Escape') {
-                          setModelOpen(false)
-                          senderRef.current?.focus()
-                        }
-                      }}
-                    >
-                      <label className="soha-ai-workbench__menu-label">助手</label>
-                      <Select
-                        aria-label="选择助手"
-                        value={agentProviderId}
-                        disabled={disabled || loading}
-                        style={{ width: '100%' }}
-                        onChange={onAgentChange}
-                        options={agentProviders.map((item) => ({
-                          value: item.id,
-                          label: isDefaultRunProvider(item.id)
-                            ? '模型直连（兼容）'
-                            : item.name +
-                              (agentUnavailableReason(item, agentMode)
-                                ? ' · ' + agentUnavailableReason(item, agentMode)
-                                : ''),
-                          disabled: !!agentUnavailableReason(item, agentMode),
-                        }))}
-                      />
-                      {modelSelectionEnabled ? (
-                        <>
-                          <label className="soha-ai-workbench__menu-label">模型</label>
-                          <Select
-                            aria-label="选择模型"
-                            showSearch={{ optionFilterProp: 'label' }}
-                            value={preferences.publicModel || ''}
-                            disabled={controlsDisabled}
-                            style={{ width: '100%' }}
-                            onChange={(publicModel) =>
-                              onPreferencesChange(
-                                publicModel ? { publicModel, reasoningEffort: 'auto' } : {},
-                              )
-                            }
-                            options={[
-                              {
-                                value: '',
-                                label: fallbackModel
-                                  ? `${profilePreferences?.publicModel ? '配置' : '默认'} · ${fallbackModel}`
-                                  : '默认模型',
-                              },
-                              ...modelOptions.map((item) => ({
-                                value: item.publicModel,
-                                label: item.publicModel,
-                              })),
-                            ]}
-                          />
-                          <label className="soha-ai-workbench__menu-label">思考强度</label>
-                          <Segmented
-                            block
-                            aria-label="思考强度"
-                            value={
-                              profileEffort && !preferences.reasoningEffort
-                                ? 'inherit'
-                                : effectiveEffort
-                            }
-                            disabled={
-                              controlsDisabled ||
-                              (!efforts.length && !unsupportedEffort && !profileEffort)
-                            }
-                            options={[
-                              ...['auto' as const, ...efforts].map((effort) => ({
-                                value: effort,
-                                label: effortLabels[effort],
-                              })),
-                              ...(profileEffort
-                                ? [
-                                    {
-                                      value: 'inherit',
-                                      label: `配置 · ${effortLabels[profileEffort]}`,
-                                    },
-                                  ]
-                                : []),
-                              ...(unsupportedEffort && preferences.reasoningEffort
-                                ? [
-                                    {
-                                      value: effectiveEffort,
-                                      label: effortLabels[effectiveEffort],
-                                      disabled: true,
-                                    },
-                                  ]
-                                : []),
-                            ]}
-                            onChange={(reasoningEffort) =>
-                              onPreferencesChange({
-                                ...preferences,
-                                reasoningEffort:
-                                  reasoningEffort === 'inherit'
-                                    ? undefined
-                                    : (reasoningEffort as WorkbenchModelPreferences['reasoningEffort']),
-                              })
-                            }
-                          />
-                          {unsupportedEffort ? (
-                            <span className="soha-ai-workbench__menu-label" role="status">
-                              当前模型未确认支持此思考强度，请调整模型或强度。
-                            </span>
-                          ) : (
-                            !efforts.length && (
-                              <span className="soha-ai-workbench__menu-label">
-                                当前模型自动管理思考强度
-                              </span>
-                            )
-                          )}
-                          <span className="soha-ai-workbench__menu-label">
-                            配置窗口：
-                            {configuredCapacity
-                              ? formatTokens(configuredCapacity) + ' tokens'
-                              : '未配置'}
-                          </span>
-                          {modelError && <span role="alert">{modelError}</span>}
-                        </>
-                      ) : (
-                        <span className="soha-ai-workbench__menu-label">模型由助手管理</span>
-                      )}
-                    </div>
-                  }
-                >
-                  <Button
-                    type="text"
-                    className="soha-ai-workbench__model-trigger"
-                    aria-label="模型与思考强度"
-                    aria-expanded={modelOpen}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Escape') {
-                        setModelOpen(false)
-                        senderRef.current?.focus()
-                      }
-                    }}
-                    disabled={disabled || loading}
-                  >
-                    <span className="soha-ai-workbench__model-name" title={modelLabel}>
-                      {modelLabel}
-                    </span>
-                    {modelSelectionEnabled && (
-                      <span className="soha-ai-workbench__model-effort">{effortLabel}</span>
-                    )}
-                    <DownOutlined />
-                  </Button>
-                </Popover>
-                {loading ? (
-                  <LoadingButton aria-label="停止回复" />
-                ) : (
-                  <SendButton aria-label="发送消息" />
-                )}
-              </div>
-            )}
-          />
-        )}
-      </Suggestion>
+        pending={loading}
+        placeholder="消息"
+        preferences={preferences}
+        preparingFiles={contextParsing}
+        preparingImage={preparing}
+        preserveDraftOnMention
+        profilePreferences={profilePreferences}
+        providerSlot={providerSlot}
+        readOnly={readOnly}
+        ref={senderRef}
+        sendAriaLabel="发送消息"
+        showStop={loading}
+        slashCommands={slashCommands}
+        slashMatcher={(draftText) => slashToken(draftText)?.query ?? null}
+        stopAriaLabel="停止回复"
+        usedContextSummary={usedContextSummary}
+      />
     </div>
   )
 }

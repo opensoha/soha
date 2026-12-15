@@ -10,6 +10,7 @@ import (
 
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
 	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
 )
 
 func TestBuildConfigUsesCommonProductionSemantics(t *testing.T) {
@@ -95,6 +96,20 @@ func TestJSONLoggerWritesStableFieldsAndMilliseconds(t *testing.T) {
 	parsed, err := time.Parse(time.RFC3339Nano, timestamp)
 	if err != nil || parsed.Location() != time.UTC {
 		t.Fatalf("timestamp = %q, parsed = %v, error = %v", timestamp, parsed, err)
+	}
+}
+
+func TestAtomicLevelChangesDynamically(t *testing.T) {
+	logger, level, err := NewWithAtomicLevel(cfgpkg.LoggerConfig{Level: "info", Format: "json"})
+	if err != nil {
+		t.Fatalf("NewWithAtomicLevel() error = %v", err)
+	}
+	if level.Level() != zapcore.InfoLevel || logger.Core().Enabled(zapcore.DebugLevel) {
+		t.Fatalf("expected info initial level, got %s", level.Level())
+	}
+	level.SetLevel(zapcore.DebugLevel)
+	if !logger.Core().Enabled(zapcore.DebugLevel) {
+		t.Fatal("expected debug level to become active dynamically")
 	}
 }
 

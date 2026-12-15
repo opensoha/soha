@@ -1148,18 +1148,38 @@ function senderInput(container: HTMLElement) {
 async function selectWorkbenchOption(label: string, text: string) {
   const select = document.body.querySelector<HTMLElement>(`[aria-label="${label}"]`)!
   expect(select).toBeTruthy()
+  if (select.getAttribute('role') === 'listbox') {
+    const option = Array.from(select.querySelectorAll<HTMLElement>('[role="option"]')).find(
+      (item) => {
+        const optionLabel = item.querySelector('.soha-chat-model-option-label')?.textContent
+        return label === '选择模型'
+          ? optionLabel === text
+          : optionLabel === text || Boolean(item.textContent?.includes(text))
+      },
+    )!
+    expect(option).toBeTruthy()
+    await act(async () => {
+      option.click()
+      await flushAsyncWork()
+    })
+    return
+  }
   await act(async () => {
+    select.click()
     select.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
     select.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
     await flushAsyncWork()
   })
   const option = Array.from(
-    document.body.querySelectorAll<HTMLElement>('.ant-select-item-option'),
+    document.body.querySelectorAll<HTMLElement>(
+      '.soha-chat-select-item[role="option"], [role="option"], .ant-select-item-option',
+    ),
   ).find(
     (item) =>
       !item.closest('.ant-select-dropdown-hidden') &&
       (label === '选择模型'
-        ? item.querySelector('.ant-select-item-option-content')?.textContent === text
+        ? (item.querySelector('.soha-chat-model-option-label, .ant-select-item-option-content')
+            ?.textContent ?? item.textContent) === text
         : item.textContent?.includes(text)),
   )!
   expect(option).toBeTruthy()
@@ -1480,7 +1500,7 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
       trigger.click()
       await flushAsyncWork()
     })
-    const menu = document.body.querySelector('.soha-ai-workbench__model-menu')
+    const menu = document.body.querySelector('.soha-chat-model-menu')
     expect(menu?.textContent).toContain('配置 · profile-model')
     expect(menu?.textContent).toContain('配置 · 深度')
     expect(menu?.textContent).toContain('65.5K tokens')
@@ -1532,7 +1552,7 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
     testState.sessionMode = 'general'
     const container = await renderPage('/heya?session=session-1')
     await waitForWorkbenchText(container, '已连接')
-    const composer = container.querySelector<HTMLTextAreaElement>('.ant-sender textarea')!
+    const composer = container.querySelector<HTMLTextAreaElement>('.soha-chat-composer textarea')!
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
         composer,
@@ -1655,12 +1675,13 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
       })
       // The normal add-menu memory entry opens the same selector used by explicit remember.
       const memoryButton = document.body.querySelector<HTMLButtonElement>(
-        '.soha-ai-workbench__add-menu [aria-label="个人记忆"]',
+        '.soha-chat-add-menu [aria-label="个人记忆"]',
       )
       await act(async () => {
         memoryButton!.click()
         await flushAsyncWork()
       })
+      await waitForWorkbenchText(document.body, '偏好中文回复')
       const label = Array.from(document.body.querySelectorAll('label')).find((item) =>
         item.textContent?.includes('偏好中文回复'),
       )!
@@ -1740,12 +1761,13 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
         })
         // The normal add-menu memory entry opens the same selector used by explicit remember.
         const memoryButton = document.body.querySelector<HTMLButtonElement>(
-          '.soha-ai-workbench__add-menu [aria-label="个人记忆"]',
+          '.soha-chat-add-menu [aria-label="个人记忆"]',
         )
         await act(async () => {
           memoryButton!.click()
           await flushAsyncWork()
         })
+        await waitForWorkbenchText(document.body, '偏好中文回复')
         const label = Array.from(document.body.querySelectorAll('label')).find((item) =>
           item.textContent?.includes('偏好中文回复'),
         )!
@@ -2318,7 +2340,7 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
     const contextTrigger = container.querySelector<HTMLButtonElement>(
       '[aria-label="上下文用量与背景来源"]',
     )!
-    expect(contextTrigger.closest('.ant-sender')).toBeTruthy()
+    expect(contextTrigger.closest('.soha-chat-composer')).toBeTruthy()
     expect(contextTrigger.title).toBe('上下文 未知')
     expect(contextTrigger.textContent).toBe('')
     expect(contextTrigger.classList.contains('is-unknown')).toBe(true)
@@ -2329,32 +2351,26 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
     await selectWorkbenchOption('选择模型', 'reasoning-model')
     await act(async () => {
       Array.from(
-        document.body.querySelectorAll<HTMLLabelElement>(
-          '.soha-ai-workbench__model-menu label.ant-segmented-item',
-        ),
+        document.body.querySelectorAll<HTMLButtonElement>('.soha-chat-model-menu [role="radio"]'),
       )
         .find((item) => item.textContent === '深度')!
-        .querySelector('input')!
         .click()
       await flushAsyncWork()
     })
-    expect(container.querySelector('.soha-ai-workbench__model-effort')?.textContent).toBe('深度')
+    expect(container.querySelector('.soha-chat-model-effort')?.textContent).toBe('深度')
     await selectWorkbenchOption('选择模型', 'plain-model')
-    const automatic = document.body.querySelector<HTMLInputElement>(
-      '.soha-ai-workbench__model-menu input[type="radio"]',
+    const automatic = document.body.querySelector<HTMLButtonElement>(
+      '.soha-chat-model-menu [role="radio"]',
     )!
-    expect(automatic.checked).toBe(true)
+    expect(automatic.getAttribute('aria-checked')).toBe('true')
     expect(automatic.disabled).toBe(true)
-    expect(container.querySelector('.soha-ai-workbench__model-effort')?.textContent).toBe('自动')
+    expect(container.querySelector('.soha-chat-model-effort')?.textContent).toBe('自动')
     await selectWorkbenchOption('选择模型', 'reasoning-model')
     await act(async () => {
       Array.from(
-        document.body.querySelectorAll<HTMLLabelElement>(
-          '.soha-ai-workbench__model-menu label.ant-segmented-item',
-        ),
+        document.body.querySelectorAll<HTMLButtonElement>('.soha-chat-model-menu [role="radio"]'),
       )
         .find((item) => item.textContent === '深度')!
-        .querySelector('input')!
         .click()
       await flushAsyncWork()
       document.body.querySelector<HTMLButtonElement>('[aria-label="上下文用量与背景来源"]')!.click()
@@ -2378,12 +2394,13 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
       container.querySelector<HTMLButtonElement>('[aria-label="添加内容"]')!.click()
       await flushAsyncWork()
     })
-    const tools = document.body.querySelector('.soha-ai-workbench__add-menu')!
+    const tools = document.body.querySelector('.soha-chat-add-menu')!
     const memory = tools.querySelector<HTMLButtonElement>('[aria-label="个人记忆"]')!
-    const background = Array.from(tools.querySelectorAll('button')).find(
-      (button) => button.textContent === '添加背景',
-    )!
-    expect(memory.textContent).toBe('记忆')
+    const background = tools.querySelector<HTMLButtonElement>('[aria-label="知识库与参考资料"]')!
+    expect(tools.querySelector('[aria-label="上传图片"]')).toBeTruthy()
+    expect(tools.querySelector('[aria-label="上传文件"]')).toBeTruthy()
+    expect(tools.querySelector('[aria-label="上传文件夹"]')).toBeTruthy()
+    expect(memory.textContent).toContain('个人记忆')
     expect(background).toBeTruthy()
     expect(tools.textContent).not.toContain('查看上下文')
     await act(async () => {
@@ -2397,7 +2414,16 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
       Array.from(dialog.querySelectorAll<HTMLButtonElement>('button'))
         .find((button) => button.textContent?.replace(/\s/g, '') === '完成')!
         .click()
-      background.click()
+      await flushAsyncWork()
+    })
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[aria-label="添加内容"]')!.click()
+      await flushAsyncWork()
+    })
+    await act(async () => {
+      document.body
+        .querySelector<HTMLButtonElement>('.soha-chat-add-menu [aria-label="知识库与参考资料"]')!
+        .click()
       await flushAsyncWork()
     })
     const fileInput = document.body.querySelector<HTMLInputElement>('[aria-label="添加文本附件"]')!
@@ -2411,14 +2437,7 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
       fileInput.dispatchEvent(new Event('change', { bubbles: true }))
       await flushAsyncWork()
     })
-    const popup = tools.closest('.ant-popover')!
-    expect(popup.className).not.toMatch(/ant-popover-hidden|ant-zoom-big-leave/)
     expect(senderInput(container)?.disabled).toBe(true)
-    for (const button of tools.querySelectorAll<HTMLButtonElement>('button')) {
-      expect(button.disabled, button.textContent || button.getAttribute('aria-label') || '').toBe(
-        true,
-      )
-    }
     expect(fileInput.disabled).toBe(true)
     await act(async () => {
       finishParsing(new TextEncoder().encode('背景').buffer)
@@ -2426,10 +2445,52 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
     })
     expect(container.textContent).toContain('background.txt')
     expect(senderInput(container)?.disabled).toBe(false)
-    expect(popup.className).not.toMatch(/ant-popover-hidden|ant-zoom-big-leave/)
-    expect(background.disabled).toBe(false)
+    expect(fileInput.disabled).toBe(false)
     expect(senderInput(container)?.value).toBe('保留这份草稿')
     expect(streamWorkbenchMessageMock).not.toHaveBeenCalled()
+  })
+
+  it('attaches files and folders directly from composer add-menu inputs', async () => {
+    const container = await renderPage('/ai-workbench/chat?session=session-1')
+    const fileInput = container.querySelector<HTMLInputElement>(
+      '[aria-label="选择文本或代码文件"]',
+    )!
+    const folderInput = container.querySelector<HTMLInputElement>('[aria-label="选择文件夹"]')!
+    expect(fileInput).toBeTruthy()
+    expect(folderInput).toBeTruthy()
+
+    const codeFile = new File(['export const a = 1'], 'helper.ts', { type: 'text/plain' })
+    Object.defineProperty(codeFile, 'arrayBuffer', {
+      value: async () => new TextEncoder().encode('export const a = 1').buffer,
+    })
+    Object.defineProperty(fileInput, 'files', { configurable: true, value: [codeFile] })
+    await act(async () => {
+      fileInput.dispatchEvent(new Event('change', { bubbles: true }))
+      await flushAsyncWork()
+    })
+    expect(container.textContent).toContain('helper.ts')
+
+    const folderFile = new File(['package main'], 'main.go', { type: 'text/plain' })
+    Object.defineProperty(folderFile, 'arrayBuffer', {
+      value: async () => new TextEncoder().encode('package main').buffer,
+    })
+    Object.defineProperty(folderFile, 'webkitRelativePath', { value: 'demo/cmd/main.go' })
+    Object.defineProperty(folderInput, 'files', { configurable: true, value: [folderFile] })
+    await act(async () => {
+      folderInput.dispatchEvent(new Event('change', { bubbles: true }))
+      await flushAsyncWork()
+    })
+    expect(container.textContent).toContain('demo/cmd/main.go')
+
+    await submitSenderMessage(container, '请阅读这些代码文件')
+    expect(streamWorkbenchMessageMock.mock.calls[0]?.[1]).toMatchObject({
+      contextSelection: {
+        attachments: [
+          expect.objectContaining({ name: 'helper.ts', content: 'export const a = 1' }),
+          expect.objectContaining({ name: 'demo/cmd/main.go', content: 'package main' }),
+        ],
+      },
+    })
   })
 
   it('runs a professional task without changing the chat route or the next ordinary message', async () => {
@@ -2484,10 +2545,12 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
     })
     const modelSelect = document.body.querySelector('[aria-label="选择模型"]')
     expect(modelSelect).not.toBeNull()
-    expect(modelSelect?.getAttribute('disabled')).toBeNull()
-    expect(modelSelect?.closest('.ant-select')?.classList.contains('ant-select-disabled')).toBe(
-      false,
-    )
+    expect(modelSelect?.getAttribute('aria-disabled')).not.toBe('true')
+    expect(
+      Array.from(modelSelect?.querySelectorAll('button[role="option"]') ?? []).every(
+        (item) => !item.hasAttribute('disabled'),
+      ),
+    ).toBe(true)
     await act(async () => {
       container.querySelector<HTMLButtonElement>('[aria-label="模型与思考强度"]')!.click()
       await flushAsyncWork()
@@ -2810,7 +2873,7 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
     const container = await renderPage(
       '/ai-workbench/chat?session=session-1&clusterId=local-k3s&namespace=payments',
     )
-    expect(container.querySelector('.ant-conversations-creation')).toBeNull()
+    expect(container.querySelector('.soha-chat-topic-creation')).toBeNull()
     expect(container.querySelector('[aria-label="个人项目集合"]')).toBeNull()
     expect(container.querySelector('button[aria-label="新增旁聊"]')).toBeNull()
     expect(container.querySelector('.soha-ai-main-chat')).toBeNull()
@@ -2846,7 +2909,9 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
     expect(latestRoute).toBe('/ai-workbench/chat')
     expect(container.textContent).toContain('今天，想一起完成什么？')
     expect(container.querySelector('.soha-ai-workbench__canvas.is-hero-empty')).toBeTruthy()
-    expect(container.querySelector('.soha-ai-workbench__hero-composer .ant-sender')).toBeTruthy()
+    expect(
+      container.querySelector('.soha-ai-workbench__hero-composer .soha-chat-composer'),
+    ).toBeTruthy()
     expect(
       container.querySelector('.soha-ai-workbench__workspace')?.classList.contains('has-sidebar'),
     ).toBe(false)
@@ -3006,7 +3071,7 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
     expect(composer.querySelector('[aria-label="输入辅助功能"]')).toBeNull()
     expect(composer.querySelector('[aria-label="添加内容"]')).not.toBeNull()
     expect(composer.querySelector('[aria-label="模型与思考强度"]')).not.toBeNull()
-    expect(composer.querySelector('.ant-sender-footer')).toBeNull()
+    expect(composer.querySelector('.soha-chat-composer-footer')).toBeNull()
     expect(
       container.querySelector('.soha-ai-workbench__conversation-label-meta')?.textContent,
     ).not.toMatch(/根因分析|通用聊天/)
@@ -3357,7 +3422,7 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
     )
     expect(container.querySelector('.soha-ai-message-progress__dots')?.children).toHaveLength(3)
     expect(
-      container.querySelector('.ant-bubble:last-child button[aria-label="复制回复"]'),
+      container.querySelector('.soha-chat-message:last-of-type button[aria-label="复制回复"]'),
     ).toBeNull()
 
     await act(async () => {
@@ -3463,8 +3528,8 @@ describe('AIWorkbenchPage', { timeout: 15_000 }, () => {
       expect.any(AbortSignal),
     )
 
-    const cancelButton = Array.from(document.body.querySelectorAll('button')).find((button) =>
-      button.textContent?.includes('Stop loading'),
+    const cancelButton = document.body.querySelector<HTMLButtonElement>(
+      'button[aria-label="停止回复"]',
     )
     expect(cancelButton).toBeTruthy()
 

@@ -506,9 +506,7 @@ describe('GlobalAIAssistantProvider', () => {
       })
       if (cancel) {
         await waitForText(container, '助手正在处理当前请求。')
-        const button = Array.from(container.querySelectorAll('button')).find((item) =>
-          item.textContent?.includes('Stop loading'),
-        )
+        const button = container.querySelector<HTMLButtonElement>('button[aria-label="停止回复"]')
         expect(button).toBeTruthy()
         await act(async () => {
           button?.click()
@@ -582,7 +580,9 @@ describe('GlobalAIAssistantProvider', () => {
     }
     await click('ask')
     await waitForText(container, '助手正在处理当前请求。')
-    await click('Stoploading')
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('button[aria-label="停止回复"]')?.click()
+    })
     await waitForText(container, '取消回执丢失')
     expect(api.post).toHaveBeenCalledTimes(1)
     const submissions = vi.mocked(window.fetch).mock.calls.length
@@ -641,9 +641,7 @@ describe('GlobalAIAssistantProvider', () => {
     })
     await vi.waitFor(() => expect(window.fetch).toHaveBeenCalled())
     await act(async () => {
-      Array.from(container.querySelectorAll('button'))
-        .find((b) => b.textContent?.includes('Stop loading'))
-        ?.click()
+      container.querySelector<HTMLButtonElement>('button[aria-label="停止回复"]')?.click()
     })
     await waitForText(container, '尚未取得本次任务 ID')
     expect(api.get).toHaveBeenCalledWith('/copilot/agent-runs?sessionId=session-global')

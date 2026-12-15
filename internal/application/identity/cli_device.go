@@ -50,25 +50,26 @@ func (s *Service) CreateCLIDeviceAuthorization(ctx context.Context, input domain
 	if err != nil {
 		return domainidentity.CLIDeviceAuthorization{}, err
 	}
+	cfg := s.authConfig().CLI
 	now := s.cliNow().UTC()
-	grant := domainidentity.CLIGrant{ID: uuid.NewString(), DeviceHash: cliHash(device), HandleHash: cliHash(handle), CodeHash: codeHash, CodeKeyID: keys.Active().ID(), CodeChallenge: input.CodeChallenge, SourceHash: sourceHash, DeviceName: input.DeviceName, ClientVersion: input.ClientVersion, RequestedPermissions: input.PermissionKeys, AccessMode: input.AccessMode, GovernedAI: domainidentity.CloneGovernedAIBinding(input.GovernedAI), State: "pending", PollInterval: int(s.cfg.CLI.PollInterval / time.Second), ExpiresAt: now.Add(s.cfg.CLI.DeviceTTL)}
+	grant := domainidentity.CLIGrant{ID: uuid.NewString(), DeviceHash: cliHash(device), HandleHash: cliHash(handle), CodeHash: codeHash, CodeKeyID: keys.Active().ID(), CodeChallenge: input.CodeChallenge, SourceHash: sourceHash, DeviceName: input.DeviceName, ClientVersion: input.ClientVersion, RequestedPermissions: input.PermissionKeys, AccessMode: input.AccessMode, GovernedAI: domainidentity.CloneGovernedAIBinding(input.GovernedAI), State: "pending", PollInterval: int(cfg.PollInterval / time.Second), ExpiresAt: now.Add(cfg.DeviceTTL)}
 	var businessErr error
 	err = s.cliState.WithinCLITransaction(ctx, func(ctx context.Context) error {
 		// Check the source first so an already limited source cannot consume
 		// global slots. A saturated global bucket rolls back new source rows.
-		if e := s.cliBudget(ctx, "create:"+sourceHash, s.cfg.CLI.CreateLimit); e != nil {
+		if e := s.cliBudget(ctx, "create:"+sourceHash, cfg.CreateLimit); e != nil {
 			return e
 		}
-		if e := s.cliBudget(ctx, "create:global", s.cfg.CLI.ActiveGrantLimit); e != nil {
+		if e := s.cliBudget(ctx, "create:global", cfg.ActiveGrantLimit); e != nil {
 			return e
 		}
-		created, e := s.cliState.CreateCLIGrant(ctx, grant, s.cfg.CLI.SourcePendingLimit, s.cfg.CLI.ActiveGrantLimit)
+		created, e := s.cliState.CreateCLIGrant(ctx, grant, cfg.SourcePendingLimit, cfg.ActiveGrantLimit)
 		if e != nil {
 			return e
 		}
 		if !created {
 			// Capacity rejection still consumes admitted attempt budgets.
-			businessErr = &CLIPollError{Code: "device_capacity_limited", Seconds: int(s.cfg.CLI.DeviceTTL / time.Second)}
+			businessErr = &CLIPollError{Code: "device_capacity_limited", Seconds: int(cfg.DeviceTTL / time.Second)}
 		}
 		return nil
 	})
@@ -78,27 +79,28 @@ func (s *Service) CreateCLIDeviceAuthorization(ctx context.Context, input domain
 	if businessErr != nil {
 		return domainidentity.CLIDeviceAuthorization{}, businessErr
 	}
-	uri, err := url.Parse(strings.TrimRight(s.cfg.CLI.PublicURL, "/") + "/auth/device")
+	uri, err := url.Parse(strings.TrimRight(cfg.PublicURL, "/") + "/auth/device")
 	if err != nil {
 		return domainidentity.CLIDeviceAuthorization{}, err
 	}
 	uri.Fragment = "handle=" + handle
 	_ = s.recordAudit(ctx, domainidentity.Principal{}, "cli.device.create", "success", "CLI device authorization created", map[string]any{"grantId": grant.ID})
-	return domainidentity.CLIDeviceAuthorization{GrantID: grant.ID, DeviceCode: device, UserCode: code, VerificationURI: uri.String(), ExpiresIn: int(s.cfg.CLI.DeviceTTL / time.Second), ExpiresAt: grant.ExpiresAt, Interval: grant.PollInterval}, nil
+	return domainidentity.CLIDeviceAuthorization{GrantID: grant.ID, DeviceCode: device, UserCode: code, VerificationURI: uri.String(), ExpiresIn: int(cfg.DeviceTTL / time.Second), ExpiresAt: grant.ExpiresAt, Interval: grant.PollInterval}, nil
 }
 
 func (s *Service) cliInspectionBudget(ctx context.Context, userID, source, kind string) error {
+	cfg := s.authConfig().CLI
 	hash, err := s.cliSourceHash(source)
 	if err != nil {
 		return err
 	}
-	if err := s.cliBudget(ctx, kind+":source:"+hash, s.cfg.CLI.SourceAttemptLimit); err != nil {
+	if err := s.cliBudget(ctx, kind+":source:"+hash, cfg.SourceAttemptLimit); err != nil {
 		return err
 	}
-	if err := s.cliBudget(ctx, kind+":user:"+cliHash(userID), s.cfg.CLI.UserAttemptLimit); err != nil {
+	if err := s.cliBudget(ctx, kind+":user:"+cliHash(userID), cfg.UserAttemptLimit); err != nil {
 		return err
 	}
-	return s.cliBudget(ctx, kind+":global", min(s.cfg.CLI.ActiveGrantLimit*20, 10000))
+	return s.cliBudget(ctx, kind+":global", min(cfg.ActiveGrantLimit*20, 10000))
 }
 
 func (s *Service) validateCLIUserCode(grant *domainidentity.CLIGrant, handle, code string) error {
@@ -183,7 +185,7 @@ func (s *Service) InspectCLIDeviceAuthorization(ctx context.Context, principal d
 		if e := s.cliState.SaveCLIGrant(ctx, grant); e != nil {
 			return e
 		}
-		result = domainidentity.CLIDeviceConfirmation{GrantID: grant.ID, ConfirmationID: confirmation, DeviceName: grant.DeviceName, ClientVersion: grant.ClientVersion, User: current, PermissionKeys: permissions, ExpiresAt: grant.ExpiresAt, ConfirmationExpiresAt: grant.ConfirmationExpiresAt, SessionAbsoluteExpiresIn: int(s.cfg.CLI.AbsoluteTTL / time.Second), AccessMode: accessMode, GovernedAI: domainidentity.CloneGovernedAIBinding(governedAI)}
+		result = domainidentity.CLIDeviceConfirmation{GrantID: grant.ID, ConfirmationID: confirmation, DeviceName: grant.DeviceName, ClientVersion: grant.ClientVersion, User: current, PermissionKeys: permissions, ExpiresAt: grant.ExpiresAt, ConfirmationExpiresAt: grant.ConfirmationExpiresAt, SessionAbsoluteExpiresIn: int(s.authConfig().CLI.AbsoluteTTL / time.Second), AccessMode: accessMode, GovernedAI: domainidentity.CloneGovernedAIBinding(governedAI)}
 		return nil
 	})
 	if err != nil {

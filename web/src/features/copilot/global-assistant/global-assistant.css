@@ -427,10 +427,18 @@ body:has(.soha-ai-panel) .soha-companion-shell {
 }
 
 .soha-ai-panel__body {
+  display: flex;
+  flex-direction: column;
   min-height: 0;
   flex: 1;
   padding: 12px 14px;
   overflow: hidden;
+}
+
+.soha-ai-panel__stream {
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
 }
 
 .soha-ai-panel__empty {

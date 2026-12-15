@@ -129,6 +129,12 @@ type AuthHandler struct {
 	settings            AuthBootstrapSettingsService
 	loginOptions        dto.LoginOptionsResponse
 	refreshCookieMaxAge int
+	authCfgReader       func() cfgpkg.AuthConfig
+}
+
+func (h *AuthHandler) WithRuntimeAuthConfig(reader func() cfgpkg.AuthConfig) *AuthHandler {
+	h.authCfgReader = reader
+	return h
 }
 
 func NewAuthHandler(identity IdentityService, access AuthBootstrapAccessService, settings AuthBootstrapSettingsService, authCfg cfgpkg.AuthConfig) *AuthHandler {
@@ -176,7 +182,13 @@ func browserHandoffService(auth IdentityAuthService) IdentityBrowserHandoffServi
 }
 
 func (h *AuthHandler) setRefreshCookie(c *gin.Context, result domainidentity.AuthResult) {
-	apiMiddleware.SetRefreshCookie(c, result.Tokens.RefreshToken, h.refreshCookieMaxAge)
+	maxAge := h.refreshCookieMaxAge
+	if h.authCfgReader != nil {
+		if ttl := int(h.authCfgReader().JWT.RefreshTTL / time.Second); ttl > 0 {
+			maxAge = ttl
+		}
+	}
+	apiMiddleware.SetRefreshCookie(c, result.Tokens.RefreshToken, maxAge)
 }
 
 func (h *AuthHandler) setProtocolAccessCookie(c *gin.Context, result domainidentity.AuthResult) {
@@ -217,6 +229,9 @@ func (h *AuthHandler) ListProviders(c *gin.Context) {
 
 func (h *AuthHandler) LoginOptions(c *gin.Context) {
 	options := h.loginOptions
+	if h.authCfgReader != nil {
+		options.Verification.SliderEnabled = h.authCfgReader().LoginVerification.SliderEnabled
+	}
 	options.LocalPasswordLoginEnabled = slices.ContainsFunc(h.auth.ListProviders(c.Request.Context()), func(provider domainidentity.Provider) bool {
 		return provider.Type == "password" && provider.Enabled
 	})

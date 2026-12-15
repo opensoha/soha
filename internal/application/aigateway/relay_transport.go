@@ -147,7 +147,11 @@ func (s *Service) proxyRelayRequest(ctx context.Context, principal domainidentit
 	if err != nil {
 		return relayExecutionReceipt{}, false, false, err
 	}
-	result, err := s.relayTransport.Execute(ctx, prepared, opts)
+	transport := s.currentRelayTransport()
+	if err := validateRelayTransportValue(transport); err != nil {
+		return relayExecutionReceipt{}, false, false, err
+	}
+	result, err := transport.Execute(ctx, prepared, opts)
 	if err != nil {
 		if result.Response != nil {
 			item := relayCallLogFromResponse(req, result.Response, started, result.UpstreamStarted, result.FirstByteAt, result.Body, int64(len(body)), "failure", "relay_transform_failed", err.Error(), cacheStatus)
@@ -191,15 +195,16 @@ func completeRelayWorkbenchStream(ctx context.Context, endpoint string, writer h
 }
 
 func (s *Service) prepareRelayRequest(req LLMRelayHTTPRequest, selection relaySelection, stream bool) (relayport.PreparedRequest, error) {
-	if err := s.requireRelayTransport(); err != nil {
+	cfg, transport := s.currentRelayState()
+	if err := validateRelayTransportValue(transport); err != nil {
 		return relayport.PreparedRequest{}, err
 	}
 	plan, err := relayRequestTransformPlan(req, selection, stream)
 	if err != nil {
 		return relayport.PreparedRequest{}, err
 	}
-	return s.relayTransport.Prepare(relayProviderRequest(req), relayProviderTarget(selection.upstream, selection.route), relayport.RequestOptions{
-		Stream: stream, IncludeOpenAIUsage: s.relayConfig.IncludeUsageForOpenAIStream,
+	return transport.Prepare(relayProviderRequest(req), relayProviderTarget(selection.upstream, selection.route), relayport.RequestOptions{
+		Stream: stream, IncludeOpenAIUsage: cfg.IncludeUsageForOpenAIStream,
 		ConversionProvider: plan.upstreamProvider, ConversionEndpoint: plan.upstreamEndpoint,
 	})
 }
@@ -220,13 +225,14 @@ func (s *Service) relayHTTPOptions(req LLMRelayHTTPRequest, selection relaySelec
 	if err != nil {
 		return relayport.HTTPOptions{}, fmt.Errorf("%w: relay upstream API key decrypt failed", apperrors.ErrInvalidArgument)
 	}
+	cfg := s.currentRelayConfig()
 	opts := relayport.HTTPOptions{
-		APIKey: apiKey, Timeout: s.relayConfig.DefaultTimeout,
+		APIKey: apiKey, Timeout: cfg.DefaultTimeout,
 	}
 	if stream {
-		opts.Timeout = s.relayConfig.StreamTimeout
-		opts.FirstByteTimeout = s.relayConfig.FirstByteTimeout
-		opts.IdleTimeout = s.relayConfig.StreamIdleTimeout
+		opts.Timeout = cfg.StreamTimeout
+		opts.FirstByteTimeout = cfg.FirstByteTimeout
+		opts.IdleTimeout = cfg.StreamIdleTimeout
 		opts.StartStream = func(resp *http.Response) io.Writer {
 			relayport.CopyResponseHeaders(writer.Header(), resp.Header, relayport.ResponseContentType(req.Endpoint))
 			writeRelayRouteTraceHeaders(writer.Header(), req, selection, publicModel, true, resp.StatusCode, cacheStatus)
@@ -287,18 +293,19 @@ func relayHTTPFailureForResult(ctx context.Context, stream bool, result relaypor
 }
 
 func (s *Service) testRelayUpstream(ctx context.Context, upstream domainaigateway.LLMUpstream) (domainaigateway.LLMUpstreamTestResult, error) {
-	if err := s.requireRelayTransport(); err != nil {
+	cfg, transport := s.currentRelayState()
+	if err := validateRelayTransportValue(transport); err != nil {
 		return domainaigateway.LLMUpstreamTestResult{}, err
 	}
 	apiKey, err := s.decryptRelayAPIKey(upstream.APIKeyCiphertext)
 	if err != nil {
 		return domainaigateway.LLMUpstreamTestResult{}, err
 	}
-	timeout := s.relayConfig.DefaultTimeout
+	timeout := cfg.DefaultTimeout
 	if upstream.TimeoutSeconds > 0 {
 		timeout = time.Duration(upstream.TimeoutSeconds) * time.Second
 	}
-	return s.relayTransport.Probe(ctx, relayProviderTarget(upstream, domainaigateway.LLMModelRoute{}), apiKey, timeout)
+	return transport.Probe(ctx, relayProviderTarget(upstream, domainaigateway.LLMModelRoute{}), apiKey, timeout)
 }
 
 func relayFallbackMaxAttempts(selections []relaySelection) int {

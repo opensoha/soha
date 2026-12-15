@@ -12,11 +12,20 @@ import (
 )
 
 func New(cfg cfgpkg.LoggerConfig) (*zap.Logger, error) {
+	logger, _, err := NewWithAtomicLevel(cfg)
+	return logger, err
+}
+
+func NewWithAtomicLevel(cfg cfgpkg.LoggerConfig) (*zap.Logger, zap.AtomicLevel, error) {
 	zapConfig, err := buildConfig(cfg)
 	if err != nil {
-		return nil, err
+		return nil, zap.AtomicLevel{}, err
 	}
-	return buildLogger(zapConfig)
+	logger, err := buildLogger(zapConfig)
+	if err != nil {
+		return nil, zap.AtomicLevel{}, err
+	}
+	return logger, zapConfig.Level, nil
 }
 
 func buildLogger(config zap.Config) (*zap.Logger, error) {

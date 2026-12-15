@@ -7,6 +7,7 @@ import { AnimatedIcon } from '@/components/animated-icon'
 export function WorkbenchShell({
   personal = false,
   embedded = false,
+  srTitle,
   alerts,
   onSearch,
   onChat,
@@ -26,6 +27,7 @@ export function WorkbenchShell({
 }: {
   personal?: boolean
   embedded?: boolean
+  srTitle?: ReactNode
   alerts?: ReactNode
   onSearch: () => void
   onChat: () => void
@@ -63,7 +65,10 @@ export function WorkbenchShell({
   useEffect(() => setSessionsOpen(false), [location.pathname, location.search])
 
   return (
-    <div className={`soha-ai-workbench-page soha-ai-assistant${embedded ? ' is-embedded' : ''}`}>
+    <div
+      className={`soha-chat-root soha-ai-workbench-page soha-ai-assistant${embedded ? ' is-embedded' : ''}`}
+    >
+      {srTitle}
       {!embedded ? (
         <nav
           className="soha-ai-icon-rail"

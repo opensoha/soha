@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -147,6 +148,7 @@ type Service struct {
 	cliMFA              CLIMFAStore
 	cliReceiptKeys      keyring.Ring
 	cliNow              func() time.Time
+	cfgMu               sync.RWMutex
 	cfg                 appconfig.Auth
 	accounts            UserAccountStore
 	passwords           PasswordStore
@@ -1666,14 +1668,42 @@ func (s *Service) oidcRuntimeWithProvider(ctx context.Context, item domainsettin
 	return provider, verifier, oauthConfig, nil
 }
 
+func (s *Service) authConfig() appconfig.Auth {
+	s.cfgMu.RLock()
+	defer s.cfgMu.RUnlock()
+	return s.cfg
+}
+
+func (s *Service) RuntimeAuthConfig() appconfig.Auth {
+	return s.authConfig()
+}
+
+func (s *Service) UpdateRuntimeAuthConfig(sliderEnabled bool, jwtAccessTTL, jwtRefreshTTL time.Duration, cli appconfig.CLIAuth) error {
+	cli = cli.WithDefaults()
+	if err := cli.Validate(); err != nil {
+		return err
+	}
+	if jwtAccessTTL < time.Minute || jwtRefreshTTL < jwtAccessTTL {
+		return fmt.Errorf("jwt refresh TTL must be at least equal to access TTL")
+	}
+	s.cfgMu.Lock()
+	defer s.cfgMu.Unlock()
+	s.cfg.LoginVerification.SliderEnabled = sliderEnabled
+	s.cfg.JWT.AccessTTL = jwtAccessTTL
+	s.cfg.JWT.RefreshTTL = jwtRefreshTTL
+	s.cfg.CLI = cli
+	return nil
+}
+
 func (s *Service) signAccessToken(principal domainidentity.Principal, sessionID string, authzVersion int64) (string, *tokenClaims, error) {
-	return s.signSessionAccessToken(principal, sessionID, authzVersion, s.cfg.JWT.AccessTTL, "access")
+	return s.signSessionAccessToken(principal, sessionID, authzVersion, s.authConfig().JWT.AccessTTL, "access")
 }
 
 func (s *Service) signSessionAccessToken(principal domainidentity.Principal, sessionID string, authzVersion int64, ttl time.Duration, tokenType string) (string, *tokenClaims, error) {
 	if authzVersion < 1 {
 		return "", nil, fmt.Errorf("%w: invalid authorization version", apperrors.ErrUnauthorized)
 	}
+	cfg := s.authConfig()
 	now := time.Now().UTC()
 	claims := &tokenClaims{
 		AuthzVersion: &authzVersion,
@@ -1686,7 +1716,7 @@ func (s *Service) signSessionAccessToken(principal domainidentity.Principal, ses
 		Projects:     append([]string(nil), principal.Projects...),
 		Tags:         append([]string(nil), principal.Tags...),
 		RegisteredClaims: jwt.RegisteredClaims{
-			Issuer:    s.cfg.JWT.Issuer,
+			Issuer:    cfg.JWT.Issuer,
 			Subject:   principal.UserID,
 			ID:        uuid.NewString(),
 			IssuedAt:  jwt.NewNumericDate(now),
@@ -1709,17 +1739,18 @@ func (s *Service) signSessionAccessToken(principal domainidentity.Principal, ses
 }
 
 func (s *Service) signRefreshToken(userID, sessionID, refreshID string) (string, *tokenClaims, error) {
+	cfg := s.authConfig()
 	now := time.Now().UTC()
 	claims := &tokenClaims{
 		TokenType: "refresh",
 		SessionID: sessionID,
 		RegisteredClaims: jwt.RegisteredClaims{
-			Issuer:    s.cfg.JWT.Issuer,
+			Issuer:    cfg.JWT.Issuer,
 			Subject:   userID,
 			ID:        refreshID,
 			IssuedAt:  jwt.NewNumericDate(now),
 			NotBefore: jwt.NewNumericDate(now),
-			ExpiresAt: jwt.NewNumericDate(now.Add(s.cfg.JWT.RefreshTTL)),
+			ExpiresAt: jwt.NewNumericDate(now.Add(cfg.JWT.RefreshTTL)),
 		},
 	}
 	signingKeys, err := s.jwtKeyring()
@@ -1764,12 +1795,13 @@ func (s *Service) parseToken(tokenString, expectedType string) (*tokenClaims, er
 }
 
 func (s *Service) jwtKeyring() (keyring.Ring, error) {
-	if s.cfg.JWT.Keys.Active().ID() != "" {
-		return s.cfg.JWT.Keys, nil
+	cfg := s.authConfig()
+	if cfg.JWT.Keys.Active().ID() != "" {
+		return cfg.JWT.Keys, nil
 	}
 	legacy, err := keyring.NewKey(
 		"legacy-config-key",
-		s.cfg.JWT.Secret,
+		cfg.JWT.Secret,
 		time.Unix(0, 0).UTC(),
 		nil,
 	)

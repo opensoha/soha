@@ -221,10 +221,18 @@ func newRelayResponseCache(repository relayCacheRepository, credentials *relayCr
 }
 
 func (s *Service) relayCacheComponent() *relayResponseCache {
-	if s.relayCache != nil {
-		return s.relayCache
+	s.relayMu.RLock()
+	cache := s.relayCache
+	cfg := s.relayConfig
+	codec := s.relayCredentials
+	s.relayMu.RUnlock()
+	if cache != nil {
+		return cache
 	}
-	return newRelayResponseCache(s.llmRelayRepository(), s.relayCredentialCodec(), s.relayConfig)
+	if codec == nil {
+		codec = newRelayCredentialCodec(cfg)
+	}
+	return newRelayResponseCache(s.llmRelayRepository(), codec, cfg)
 }
 
 func (s *Service) relayResponseCacheAttempt(accessCtx domainidentity.AccessContext, req LLMRelayHTTPRequest, selection relaySelection, publicModel string, stream bool, body []byte, targetURL string) relayResponseCacheAttempt {

@@ -7,22 +7,11 @@ description: Design or review Soha Web page organization, hierarchy, density and
 
 Apply this skill to Root `web/`; source paths below are relative to that component.
 
-Read [product experience](./references/product-experience.md) for the affected scene and
-[theme ownership](../soha-frontend/references/theme-system.md) for tokens. Actual values live
-in `src/theme/app-theme.ts`; existing pages and screenshots are evidence, not approved samples.
+- [web/DESIGN.md](../../../web/DESIGN.md): single visual and shell-geometry truth (palette, hex/px tokens, six-pane floating-card grid, breakpoints, login/flow/fullscreen, Pane 1/2 active states, and icons).
+- [product-experience.md](./references/product-experience.md): task-led organization, truthful metrics/console states, and review discipline.
+- [interaction-feedback.md](./references/interaction-feedback.md): layout-independent state, operation feedback, and relationship exploration semantics.
+- [theme-system.md](../soha-frontend/references/theme-system.md): live runtime token ownership (`src/theme/app-theme.ts` stays runtime truth until migrated).
 
-For state changes, operations, metrics/session continuity or relationship exploration, also read
-[interaction feedback](./references/interaction-feedback.md); keep those semantics independent of
-the scene's layout.
+Identify the task, object, important state, main action, and supporting facts before composing controls. Retain `antd` 6 (`@ant-design/x` has been removed) and preserve API, permissions, query, and professional engine lifecycle. The current task sets scope—no fixed pilot pages.
 
-Identify the task, object, important state, main action and supporting facts before composing
-controls. Keep Ant Design and reuse mature capabilities while preserving API, permissions,
-query and professional engine lifecycle. The current task determines scope; no fixed pilot pages.
-
-Validate the actual themes, viewports, long values, states and interaction paths affected by the
-change. New or redesigned pages cover applicable light/dark, narrow views,
-loading/empty/error/permission states, and mouse/keyboard paths separately; local copy or style
-adjustments do not automatically rerun the entire matrix. Use soha-web-testing when executable
-browser acceptance is needed, not as an automatic full-E2E step for every visual adjustment. Produce
-candidate screenshots when approval is missing; never update accepted baselines or sign user
-approval to make a check green. Report design gaps separately from compilation and test results.
+Validate affected light/dark themes, narrow/wide viewports, long values, loading/empty/error/permission states, and mouse/keyboard paths. Use `soha-web-testing` when executable browser acceptance is needed, not automatically on every copy/style edit. Produce candidate screenshots when unapproved; never update accepted baselines or self-declare user approval. Report design gaps separately from build/test results.

@@ -217,6 +217,7 @@ type Service struct {
 	inspectionPlanner   InspectionCapabilityPlanner
 	inspectionExecutor  InspectionCapabilityExecutor
 
+	chatMemoryMu          sync.RWMutex
 	chatMemory            chatMemoryReader
 	personalEnvironment   *PersonalEnvironmentDependencies
 	sessions              SessionStore

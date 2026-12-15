@@ -31,6 +31,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Test the plugin UI bridge and its public types
         run: pnpm --filter @opensoha/plugin-ui-sdk run test
+      - name: Typecheck and test shared chat UI package
+        run: pnpm --filter @opensoha/chat-ui run typecheck && pnpm --filter @opensoha/chat-ui run test
       - name: Audit source workspace dependencies
         run: pnpm run check:dependencies
       - &generate-sdk

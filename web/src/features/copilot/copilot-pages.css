@@ -1,5 +1,29 @@
 /* Styles moved from web/src/styles/globals.css; keep scoped to this component or feature owner. */
 
+.soha-chat-root {
+  --soha-chat-canvas: var(--soha-bg-surface, #ffffff);
+  --soha-chat-elevated: var(--soha-bg-surface-soft, #fafafa);
+  --soha-chat-subtle: var(--soha-bg-surface-muted, #ebedf0);
+  --soha-chat-glass-bg: var(--soha-glass-bg, rgba(255, 255, 255, 0.86));
+  --soha-chat-glass-hover: var(--soha-glass-bg-strong, rgba(255, 255, 255, 0.95));
+  --soha-chat-text: var(--soha-text-primary, #1d1d1f);
+  --soha-chat-text-secondary: var(--soha-text-secondary, #515156);
+  --soha-chat-text-muted: var(--soha-text-tertiary, #76767d);
+  --soha-chat-border: var(--soha-border-color, #dfe2e7);
+  --soha-chat-border-strong: var(--soha-border-color-strong, #e8eaee);
+  --soha-chat-border-glass: var(--soha-glass-border, rgba(22, 32, 27, 0.085));
+  --soha-chat-primary-bg: var(--soha-text-primary, #1d1d1f);
+  --soha-chat-primary-text: var(--soha-bg-surface, #ffffff);
+  --soha-chat-info: var(--soha-primary, #364fc7);
+}
+
+:root[data-theme-mode='dark'] .soha-chat-root {
+  --soha-chat-glass-hover: color-mix(in srgb, var(--soha-bg-surface) 92%, transparent);
+  --soha-chat-primary-hover: color-mix(in srgb, var(--soha-text-primary) 86%, var(--soha-bg-surface) 14%);
+  --soha-chat-primary-muted: rgba(255, 255, 255, 0.08);
+  --soha-chat-overlay: rgba(0, 0, 0, 0.56);
+}
+
 .soha-workbench-hub {
   display: flex;
   flex-direction: column;
@@ -113,30 +137,31 @@
   overflow: auto;
 }
 
-.soha-ai-workbench__conversations.ant-conversations {
+.soha-ai-workbench__conversations.soha-chat-topics {
+  justify-content: flex-start;
   gap: 5px;
   padding: 0;
 }
 
-.soha-ai-workbench__conversations .ant-conversations-item {
-  min-height: 60px;
+.soha-ai-workbench__conversations .soha-chat-topic-item {
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 52px;
   align-items: center;
-  padding: 0 8px;
+  padding: 6px 8px;
   border-radius: var(--soha-radius-control);
   border: 1px solid transparent;
 }
 
-.soha-ai-workbench__conversations .ant-conversations-icon {
-  margin-top: 0;
-}
-
-.soha-ai-workbench__conversations .ant-conversations-item:hover,
-.soha-ai-workbench__conversations .ant-conversations-item-active {
+.soha-ai-workbench__conversations .soha-chat-topic-item:hover,
+.soha-ai-workbench__conversations .soha-chat-topic-item.is-selected {
   border-color: color-mix(in srgb, var(--soha-border-color) 65%, var(--soha-primary) 35%);
   background: color-mix(in srgb, var(--soha-fill-weak) 68%, var(--soha-bg-surface) 32%);
 }
 
-.soha-ai-workbench__conversations .ant-conversations-label {
+.soha-ai-workbench__conversations .soha-chat-topic-label {
+  flex: 1 1 auto;
+  display: flex;
   min-width: 0;
   white-space: nowrap;
 }
@@ -264,10 +289,10 @@
 }
 
 .soha-ai-workbench__conversations
-  .ant-conversations-item:hover
+  .soha-chat-topic-item:hover
   .soha-ai-workbench__conversation-label-actions,
 .soha-ai-workbench__conversations
-  .ant-conversations-item-active
+  .soha-chat-topic-item.is-selected
   .soha-ai-workbench__conversation-label-actions,
 .soha-ai-workbench__conversation-label:focus-within .soha-ai-workbench__conversation-label-actions {
   opacity: 1;
@@ -446,12 +471,12 @@
   padding: 18px 4px 12px 0;
 }
 
-.soha-ai-workbench__conversation-scroll .ant-bubble-list,
-.soha-ai-workbench__conversation-scroll .ant-welcome {
+.soha-ai-workbench__conversation-scroll .soha-chat-stream-wrap,
+.soha-ai-workbench__conversation-scroll .soha-chat-welcome {
   width: 100%;
 }
 
-.soha-ai-workbench__conversation-card .ant-sender {
+.soha-ai-workbench__conversation-card .soha-chat-composer-dock {
   margin-top: 12px;
 }
 
@@ -1075,20 +1100,28 @@
   }
 }
 
-.soha-ai-workbench__conversations .ant-conversations-icon {
-  font-size: 16px;
-}
-
 .soha-ai-workbench__welcome .soha-ai-workbench__welcome-list {
+  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
 }
 
 .soha-ai-workbench__welcome .soha-ai-workbench__welcome-item {
   min-width: 0;
+  justify-content: flex-start;
+  text-align: left;
 }
 
 .soha-ai-workbench__starter-icon {
-  font-size: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  font-size: 16px;
   color: var(--soha-primary);
 }
 
@@ -1116,28 +1149,23 @@
   gap: 12px;
 }
 
-/* The sender surface owns focus, so the nested textarea does not draw a second ring. */
-.soha-ai-workbench__composer .ant-sender textarea:focus,
-.soha-ai-workbench__composer .ant-sender textarea:focus-visible {
+/* The composer surface owns focus, so the nested textarea does not draw a second ring. */
+.soha-ai-workbench__composer .soha-chat-textarea:focus,
+.soha-ai-workbench__composer .soha-chat-textarea:focus-visible {
   outline: none;
   box-shadow: none;
 }
 
-.soha-ai-workbench__composer .ant-sender:focus-within {
+.soha-ai-workbench__composer .soha-chat-composer:focus-within {
   border-color: color-mix(in srgb, var(--soha-primary) 35%, var(--soha-border-color));
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--soha-primary) 10%, transparent);
 }
 
-.soha-ai-workbench__composer .ant-sender {
+.soha-ai-workbench__composer .soha-chat-composer {
   border-radius: calc(var(--soha-radius-lg, 12px) + 8px);
 }
-.soha-ai-workbench__composer .ant-sender-content {
-  padding: 8px;
-  align-items: flex-end;
-  gap: 8px;
-}
-.soha-ai-workbench__composer .ant-sender-input {
-  min-width: 0;
+.soha-ai-workbench__composer .soha-chat-composer-bar {
+  padding: 6px 8px 8px;
 }
 .soha-ai-workbench__composer-context:empty {
   display: none;
@@ -1216,11 +1244,12 @@
   font-size: 14px;
 }
 @media (max-width: 640px) {
-  .soha-ai-workbench__composer .ant-sender-content {
+  .soha-ai-workbench__composer .soha-chat-composer-bar {
     gap: 4px;
     padding: 6px;
   }
-  .soha-ai-workbench__composer .ant-sender-prefix .ant-btn,
+  .soha-ai-workbench__composer .soha-chat-tool-btn,
+  .soha-ai-workbench__composer .soha-chat-send-btn,
   .soha-ai-workbench__model-trigger,
   .soha-ai-workbench__composer-actions > .ant-btn {
     min-width: 44px;

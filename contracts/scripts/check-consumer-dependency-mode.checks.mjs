@@ -348,7 +348,7 @@ function internalFixture(t) {
   write("contracts/go.mod", "module github.com/opensoha/soha/contracts\n\ngo 1.27.4\n");
   write("contracts/go.sum", "");
   write("contracts/b2unpublished/probe.go", 'package b2unpublished\nconst SourceOnly = "B2_SOURCE_ONLY_FIXTURE"\n');
-  const workspacePaths = ["contracts", "web", "connectors", "cli/npm/cli", "plugin-sdk/ui"];
+  const workspacePaths = ["contracts", "web", "connectors", "cli/npm/cli", "plugin-sdk/ui", "packages/chat-ui"];
   writeJSON("package.json", { name: "soha-source-workspace", private: true, packageManager: "pnpm@10.33.2" });
   write("pnpm-workspace.yaml", "packages:\n" + workspacePaths.map((part) => `  - ${part}\n`).join(""));
   writeJSON("contracts/package.json", { name: "@opensoha/contracts", version: "0.1.29", type: "module", exports: {
@@ -361,6 +361,7 @@ function internalFixture(t) {
   writeJSON("connectors/package.json", { name: "@opensoha/connectors", version: "0.1.0" });
   writeJSON("cli/npm/cli/package.json", { name: "@opensoha/cli", version: "0.1.8" });
   writeJSON("plugin-sdk/ui/package.json", { name: "@opensoha/plugin-ui-sdk", version: "0.1.0" });
+  writeJSON("packages/chat-ui/package.json", { name: "@opensoha/chat-ui", version: "0.1.0" });
   // Link-only fixture with the same importer and installed symlink layout as pnpm.
   write("pnpm-lock.yaml", `lockfileVersion: '9.0'
 
@@ -370,6 +371,7 @@ importers:
   connectors: {}
   contracts: {}
   plugin-sdk/ui: {}
+  packages/chat-ui: {}
   web:
     dependencies:
       '@opensoha/contracts':
@@ -400,7 +402,7 @@ importers:
   return { root, write, writeJSON, checker: join(root, "contracts/scripts/check-consumers.mjs"), head: git("rev-parse", "HEAD"), test: t };
 }
 function frozenInputs(root) {
-  return Object.fromEntries(["package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml", "go.work", "go.mod", "go.sum", "contracts/package.json", "contracts/go.mod", "contracts/go.sum", "web/package.json", "cli/go.mod", "cli/go.sum", "agent/go.mod", "agent/go.sum", "connectors/package.json", "cli/npm/cli/package.json", "plugin-sdk/ui/package.json"].map((name) => [name,
+  return Object.fromEntries(["package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml", "go.work", "go.mod", "go.sum", "contracts/package.json", "contracts/go.mod", "contracts/go.sum", "web/package.json", "cli/go.mod", "cli/go.sum", "agent/go.mod", "agent/go.sum", "connectors/package.json", "cli/npm/cli/package.json", "plugin-sdk/ui/package.json", "packages/chat-ui/package.json"].map((name) => [name,
     existsSync(join(root, name)) ? readFileSync(join(root, name), "utf8") : null]));
 }
 function internalRun(f, args = []) {

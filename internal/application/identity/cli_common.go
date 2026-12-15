@@ -50,7 +50,7 @@ func (s *Service) cliAvailable(creation bool) error {
 	if isNilDependency(s.cliState) || isNilDependency(s.cliSessions) || s.cliReceiptKeys.Active().ID() == "" {
 		return cliError(apperrors.ErrServiceUnavailable, "cli_auth_unavailable", "CLI authentication is unavailable")
 	}
-	if creation && !s.cfg.CLI.Enabled {
+	if creation && !s.authConfig().CLI.Enabled {
 		return cliError(apperrors.ErrAccessDenied, "cli_auth_disabled", "CLI device and password login are disabled; use an existing Key or contact the administrator")
 	}
 	return nil
@@ -154,7 +154,7 @@ func (s *Service) cliPermissions(ctx context.Context, p domainidentity.Principal
 	return keys, nil
 }
 func (s *Service) requireCLIBrowser(ctx context.Context, p domainidentity.Principal, a domainidentity.AccessContext, origin string) error {
-	public, err := url.Parse(s.cfg.CLI.PublicURL)
+	public, err := url.Parse(s.authConfig().CLI.PublicURL)
 	if err != nil || canonicalCLIOrigin(origin) == "" || canonicalCLIOrigin(origin) != canonicalCLIOrigin(public.Scheme+"://"+public.Host) {
 		return cliError(apperrors.ErrAccessDenied, "invalid_origin", "Open the device link from the configured Soha site")
 	}
