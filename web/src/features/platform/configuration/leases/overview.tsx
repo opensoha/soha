@@ -1,7 +1,6 @@
 import { StatusTag } from '@/components/status-tag'
 import { useI18n } from '@/i18n'
 import { formatDateTime } from '@/utils/time'
-import { QuestionCircleOutlined } from '@ant-design/icons'
 import { Button, Card, Tooltip, Typography } from 'antd'
 import { useEffect, useState } from 'react'
 import {
@@ -10,6 +9,7 @@ import {
   WorkloadOverviewMetadata,
 } from '../../workloads/shared/workload-overview'
 import { leaseTiming, type LeaseDetail } from './lease-model'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 function HelpTitle({ title, help }: { title: string; help: string }) {
   return (
@@ -19,7 +19,7 @@ function HelpTitle({ title, help }: { title: string; help: string }) {
         <Button
           type="text"
           size="small"
-          icon={<QuestionCircleOutlined />}
+          icon={<AnimatedIcon name="circle-help" />}
           aria-label={title + ' info'}
         />
       </Tooltip>

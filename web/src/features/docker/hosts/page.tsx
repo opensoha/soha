@@ -5,7 +5,6 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { App, Button, Descriptions, Form, Input, Select, Space } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ManagementDataPage } from '@/components/management-data-page'
 import { MetadataTag } from '@/components/status-tag'
@@ -39,6 +38,7 @@ import {
   type DockerFilterState,
   useDockerPermissions,
 } from '../shared/ui'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 interface QuickCreateHostFormValues extends DockerQuickCreateHostInput {
   memoryGiB?: number
@@ -174,7 +174,7 @@ function HostsTable({ embedded = false }: { embedded?: boolean }) {
               ? [
                   {
                     key: 'edit',
-                    icon: <EditOutlined aria-hidden="true" />,
+                    icon: <AnimatedIcon name="pencil" />,
                     label: localeText(localeCode, '编辑主机', 'Edit host'),
                     onClick: () => {
                       setEditing(record)
@@ -188,7 +188,7 @@ function HostsTable({ embedded = false }: { embedded?: boolean }) {
               ? [
                   {
                     key: 'delete',
-                    icon: <DeleteOutlined aria-hidden="true" />,
+                    icon: <AnimatedIcon name="trash-2" />,
                     label: localeText(localeCode, '删除主机', 'Delete host'),
                     danger: true,
                     onClick: () =>
@@ -336,7 +336,7 @@ function HostsTable({ embedded = false }: { embedded?: boolean }) {
           canCreateHosts && !embedded ? (
             <Button
               type="primary"
-              icon={<PlusOutlined />}
+              icon={<AnimatedIcon name="plus" />}
               onClick={() => {
                 setEditing(null)
                 setEditorOpen(true)

@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { verifyGeometry } from '../fixtures/geometry'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { chooseRowAction, expectRowActionDisabled } from '../fixtures/row-actions'
+import { switchThemeMode } from '../fixtures/shell'
 
 const time = '2026-10-16T04:00:00Z'
 const event = {
@@ -662,7 +663,7 @@ test('dark narrow notification editor supports keyboard and reduced motion', asy
   const { evidence } = await mocks(context, page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/monitoring-workbench/notifications')
-  await page.getByRole('button', { name: '切换到深色模式' }).click()
+  await switchThemeMode(page, 'dark')
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: /新建策略/ }).focus()
   await page.keyboard.press('Enter')

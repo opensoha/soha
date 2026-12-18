@@ -75,8 +75,35 @@ vi.mock('@/features/auth', () => ({
   usePermissionSnapshot: () => ({ data: { data: {} } }),
 }))
 
+let cachedScopeKey = ''
+let cachedResourceNamespaces: Record<string, string[] | 'all'> = {}
+function getTestScope() {
+  const { clusterId, namespace } = testState.scope
+  const key = `${clusterId ?? ''}::${namespace ?? ''}`
+  if (key !== cachedScopeKey) {
+    cachedScopeKey = key
+    const val: string[] | 'all' = namespace ? [namespace] : 'all'
+    cachedResourceNamespaces = clusterId
+      ? {
+          [`${clusterId}::configuration:configmaps`]: val,
+          [`${clusterId}::configuration:secrets`]: val,
+          [`${clusterId}::configuration:hpas`]: val,
+          [`${clusterId}::configuration:poddisruptionbudgets`]: val,
+          [`${clusterId}::configuration:resourcequotas`]: val,
+          [`${clusterId}::configuration:limitranges`]: val,
+          [`${clusterId}::configuration:leases`]: val,
+        }
+      : {}
+  }
+  return {
+    ...testState.scope,
+    resourceNamespaces: cachedResourceNamespaces,
+    setResourceNamespaces: vi.fn(),
+  }
+}
+
 vi.mock('@/stores/platform-scope-store', () => ({
-  usePlatformScopeStore: () => testState.scope,
+  usePlatformScopeStore: () => getTestScope(),
 }))
 
 vi.mock('@/i18n', async (importOriginal) => ({
@@ -149,6 +176,7 @@ vi.mock('@/components/admin-table', async (importOriginal) => {
       headerExtra,
       onRow,
       paginationSummary,
+      title,
       ...rest
     }: {
       columns: Array<Record<string, any>>
@@ -157,12 +185,20 @@ vi.mock('@/components/admin-table', async (importOriginal) => {
       headerExtra?: ReactNode
       onRow?: (record: Record<string, any>) => Record<string, string>
       paginationSummary?: ReactNode
+      title?: ReactNode
       expandable?: unknown
     }) =>
       rest.expandable ? (
-        <actual.AdminTable columns={columns} dataSource={dataSource} rowKey="key" {...rest} />
+        <actual.AdminTable
+          columns={columns}
+          dataSource={dataSource}
+          rowKey="key"
+          title={title}
+          {...rest}
+        />
       ) : (
         <div data-testid="admin-table">
+          {title ? <div data-testid="table-title">{title}</div> : null}
           {headerExtra ? <div data-testid="header-extra">{headerExtra}</div> : null}
           {paginationSummary ? (
             <div data-testid="pagination-summary">{paginationSummary}</div>
@@ -372,7 +408,7 @@ describe('configuration leaf pages', () => {
     async (kind, Page, param) => {
       testState.responses[
         kind === 'secrets'
-          ? '/clusters/cluster-a/configuration/secrets?namespace=team-a'
+          ? '/clusters/cluster-a/configuration/secrets?namespaces=team-a'
           : `/clusters/cluster-a/configuration/${kind}/demo/detail?namespace=team-a`
       ] = Object.assign(new Error('Agent action or Kubernetes RBAC denied'), { status: 403 })
       const container = await renderPage(
@@ -421,7 +457,7 @@ describe('configuration leaf pages', () => {
         ageSeconds: 60,
       }
       if (kind === 'secrets') {
-        testState.responses['/clusters/cluster-a/configuration/secrets?namespace=team-a'] = [
+        testState.responses['/clusters/cluster-a/configuration/secrets?namespaces=team-a'] = [
           {
             name: 'demo',
             namespace: 'team-a',
@@ -448,7 +484,7 @@ describe('configuration leaf pages', () => {
 
   it('reads Secret metadata with base permission without requesting sensitive data or YAML', async () => {
     testState.permissions = ['platform.configuration.secrets.view']
-    const metadataPath = '/clusters/cluster-a/configuration/secrets?namespace=url-team'
+    const metadataPath = '/clusters/cluster-a/configuration/secrets?namespaces=url-team'
     testState.responses[metadataPath] = [
       {
         name: 'registry-secret',
@@ -497,7 +533,7 @@ describe('configuration leaf pages', () => {
   })
 
   it('keeps ConfigMaps and Secrets list wire paths and management controls', async () => {
-    testState.responses['/clusters/cluster-a/configuration/configmaps?namespace=team-a'] = [
+    testState.responses['/clusters/cluster-a/configuration/configmaps?namespaces=team-a'] = [
       {
         name: 'app-config',
         namespace: 'team-a',
@@ -507,7 +543,7 @@ describe('configuration leaf pages', () => {
         ageSeconds: 60,
       },
     ]
-    testState.responses['/clusters/cluster-a/configuration/secrets?namespace=team-a'] = [
+    testState.responses['/clusters/cluster-a/configuration/secrets?namespaces=team-a'] = [
       {
         name: 'registry-secret',
         namespace: 'team-a',
@@ -548,7 +584,7 @@ describe('configuration leaf pages', () => {
     })
     expect(JSON.stringify(secretContext)).not.toContain('must-not-enter-ai-context')
     expect(apiGetMock).toHaveBeenCalledWith(
-      '/clusters/cluster-a/configuration/secrets?namespace=team-a',
+      '/clusters/cluster-a/configuration/secrets?namespaces=team-a',
     )
   })
 
@@ -575,10 +611,13 @@ describe('configuration leaf pages', () => {
     )
     const requestedPaths = () => apiGetMock.mock.calls.map(([path]) => String(path))
 
-    expect(requestedPaths().sort()).toEqual([
-      '/clusters/cluster-a/configuration/configmaps?namespace=url-team',
-      '/clusters/cluster-a/configuration/configmaps/app-config/detail?namespace=url-team',
-    ].sort())
+    expect(container.querySelector('button[aria-label="更多操作：app-config"]')).toBeNull()
+    expect(requestedPaths().sort()).toEqual(
+      [
+        '/clusters/cluster-a/configuration/configmaps?namespaces=url-team',
+        '/clusters/cluster-a/configuration/configmaps/app-config/detail?namespace=url-team',
+      ].sort(),
+    )
     await clickTab(container, '关联资源')
     expect(requestedPaths()).toContain(configMapGraphPath('url-team'))
     expect(requestedPaths().some((path) => path.includes('/references'))).toBe(false)
@@ -599,7 +638,7 @@ describe('configuration leaf pages', () => {
     testState.responses[
       '/clusters/cluster-a/configuration/configmaps/app-config/detail?namespace=team-a'
     ] = detail
-    testState.responses['/clusters/cluster-a/configuration/configmaps?namespace=team-a'] = [
+    testState.responses['/clusters/cluster-a/configuration/configmaps?namespaces=team-a'] = [
       { name: detail.name, namespace: detail.namespace, allowedActions: ['update', 'delete'] },
     ]
     apiPutMock.mockImplementationOnce(async (_path, payload) => ({
@@ -634,7 +673,11 @@ describe('configuration leaf pages', () => {
   it('does not inherit ConfigMap write permissions from a different namespace', async () => {
     const endpoint = '/clusters/cluster-a/configuration/configmaps'
     testState.responses[endpoint + '/app-config/detail?namespace=team-a'] = {
-      name: 'app-config', namespace: 'team-a', data: {}, immutable: false, allowedActions: ['update', 'delete'],
+      name: 'app-config',
+      namespace: 'team-a',
+      data: {},
+      immutable: false,
+      allowedActions: ['update', 'delete'],
     }
     testState.responses[endpoint + '?namespace=team-a'] = [
       { name: 'app-config', namespace: 'other-team', allowedActions: ['update', 'delete'] },
@@ -691,7 +734,7 @@ describe('configuration leaf pages', () => {
     expect(apiPutMock).not.toHaveBeenCalled()
   })
 
-  it('preserves YAML drafts when entering from the header edit action', async () => {
+  it('preserves YAML drafts through the tab without a duplicate header action', async () => {
     testState.permissions.push('platform.configuration.resource-quotas.update')
     const target = '/clusters/cluster-a/configuration/resourcequotas/demo'
     testState.responses[target + '/detail?namespace=team-a'] = {
@@ -711,18 +754,17 @@ describe('configuration leaf pages', () => {
       '/configuration/resourcequotas/demo',
       '/configuration/resourcequotas/:name',
     )
-    const edit = [...container.querySelectorAll('button')].find(
-      (button) => button.textContent === '编辑配额',
-    )!
-    expect(edit).toBeDefined()
-    await act(async () => edit.click())
+    expect(container.querySelector('.soha-k8s-detail-actions')?.textContent).not.toContain(
+      '编辑配额',
+    )
+    await clickTab(container, 'YAML')
     await flushAsyncWork()
     const input = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="yaml-value"]')!
     expect(input).not.toBeNull()
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
         input,
-        input.value + '\n# local header draft',
+        input.value + '\n# local quota draft',
       )
       input.dispatchEvent(new Event('input', { bubbles: true }))
     })
@@ -730,7 +772,7 @@ describe('configuration leaf pages', () => {
     await clickTab(container, 'YAML')
     expect(
       container.querySelector<HTMLTextAreaElement>('textarea[aria-label="yaml-value"]')!.value,
-    ).toContain('# local header draft')
+    ).toContain('# local quota draft')
     expect(apiPutMock).not.toHaveBeenCalled()
   })
 
@@ -819,7 +861,7 @@ describe('configuration leaf pages', () => {
       immutable: false,
       ageSeconds: 60,
     }
-    testState.responses['/clusters/cluster-a/configuration/configmaps?namespace=team-a'] = [
+    testState.responses['/clusters/cluster-a/configuration/configmaps?namespaces=team-a'] = [
       { name: 'app-config', namespace: 'team-a', allowedActions: ['update'] },
     ]
     const container = await renderPage(
@@ -905,7 +947,7 @@ describe('configuration leaf pages', () => {
       ageSeconds: 60,
     }
 
-    testState.responses['/clusters/cluster-a/configuration/secrets?namespace=url-team'] = [
+    testState.responses['/clusters/cluster-a/configuration/secrets?namespaces=url-team'] = [
       {
         name: 'registry-secret',
         namespace: 'url-team',
@@ -954,7 +996,7 @@ describe('configuration leaf pages', () => {
     testState.responses[
       '/clusters/cluster-a/configuration/secrets/registry-secret/detail?namespace=team-a'
     ] = detail
-    testState.responses['/clusters/cluster-a/configuration/secrets?namespace=team-a'] = [
+    testState.responses['/clusters/cluster-a/configuration/secrets?namespaces=team-a'] = [
       { ...detail, dataEntries: 1, data: undefined },
     ]
     apiPutMock.mockImplementationOnce(async () => ({
@@ -1270,7 +1312,7 @@ describe('configuration leaf pages', () => {
   it.each([false, true])(
     'opens fresh Secret YAML without Data and respects immutable=%s',
     async (immutable) => {
-      testState.responses['/clusters/cluster-a/configuration/secrets?namespace=team-a'] = [
+      testState.responses['/clusters/cluster-a/configuration/secrets?namespaces=team-a'] = [
         {
           name: 'demo',
           namespace: 'team-a',
@@ -1285,7 +1327,12 @@ describe('configuration leaf pages', () => {
           content: JSON.stringify({
             apiVersion: 'v1',
             kind: 'Secret',
-            metadata: { name: 'demo', namespace: 'team-a', uid: 'secret-uid', resourceVersion: '123' },
+            metadata: {
+              name: 'demo',
+              namespace: 'team-a',
+              uid: 'secret-uid',
+              resourceVersion: '123',
+            },
             immutable,
             data: { token: 'ZGVtbw==' },
           }),
@@ -1304,22 +1351,32 @@ describe('configuration leaf pages', () => {
 
   it('shares pending and stale-write protection across Secret YAML and Data', async () => {
     const metadata = {
-      name: 'demo', namespace: 'team-a', type: 'Opaque', dataEntries: 1, ageSeconds: 60,
-      immutable: false, allowedActions: ['update'],
+      name: 'demo',
+      namespace: 'team-a',
+      type: 'Opaque',
+      dataEntries: 1,
+      ageSeconds: 60,
+      immutable: false,
+      allowedActions: ['update'],
     }
     const root = '/clusters/cluster-a/configuration/secrets'
     const dataPath = root + '/demo/detail?namespace=team-a'
     const yamlPath = root + '/demo/yaml?namespace=team-a'
-    const firstYAML = 'apiVersion: v1\nkind: Secret\nmetadata: {name: demo, namespace: team-a, uid: secret-uid, resourceVersion: "123"}\ndata: {token: ZGVtbw==}'
-    testState.responses[root + '?namespace=team-a'] = [metadata]
+    const firstYAML =
+      'apiVersion: v1\nkind: Secret\nmetadata: {name: demo, namespace: team-a, uid: secret-uid, resourceVersion: "123"}\ndata: {token: ZGVtbw==}'
+    testState.responses[root + '?namespaces=team-a'] = [metadata]
     testState.responses[dataPath] = { ...metadata, data: { token: 'ZGVtbw==' } }
     testState.responses[yamlPath] = { content: firstYAML }
     let finish!: () => void
     apiPutMock.mockImplementationOnce(async () => {
-      await new Promise<void>((resolve) => { finish = resolve })
+      await new Promise<void>((resolve) => {
+        finish = resolve
+      })
       const updated = { ...metadata, data: { renamed: 'ZGVtbw==' } }
       testState.responses[dataPath] = updated
-      testState.responses[yamlPath] = { content: firstYAML.replace('123', '124').replace('token', 'renamed') }
+      testState.responses[yamlPath] = {
+        content: firstYAML.replace('123', '124').replace('token', 'renamed'),
+      }
       return { data: updated }
     })
     const container = await renderPage(
@@ -1328,17 +1385,24 @@ describe('configuration leaf pages', () => {
       '/configuration/secrets/:secretName',
     )
     const setInput = (element: HTMLInputElement | HTMLTextAreaElement, value: string) => {
-      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), 'value')!.set!.call(element, value)
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), 'value')!.set!.call(
+        element,
+        value,
+      )
       element.dispatchEvent(new Event('input', { bubbles: true }))
     }
-    const yaml = () => container.querySelector<HTMLTextAreaElement>('textarea[aria-label="yaml-value"]')!
-    const applyYAML = () => container.querySelector<HTMLButtonElement>('button[aria-label="apply-yaml"]')!
+    const yaml = () =>
+      container.querySelector<HTMLTextAreaElement>('textarea[aria-label="yaml-value"]')!
+    const applyYAML = () =>
+      container.querySelector<HTMLButtonElement>('button[aria-label="apply-yaml"]')!
     const findButton = (label: string) =>
       [...container.querySelectorAll('button')].find((button) => button.textContent === label)!
     await act(async () => setInput(yaml(), firstYAML + '\n# local draft'))
     await clickTab(container, '数据')
     await act(async () => findButton('编辑数据').click())
-    await act(async () => setInput(container.querySelector<HTMLInputElement>('input[aria-label="数据键"]')!, 'renamed'))
+    await act(async () =>
+      setInput(container.querySelector<HTMLInputElement>('input[aria-label="数据键"]')!, 'renamed'),
+    )
     await act(async () => findButton('应用更改').click())
     expect(apiPutMock).toHaveBeenCalledTimes(1)
     await clickTab(container, 'YAML')
@@ -1357,20 +1421,37 @@ describe('configuration leaf pages', () => {
     const firstYAML =
       'apiVersion: v1\nkind: Secret\nmetadata: {name: demo, namespace: team-a, uid: secret-uid, resourceVersion: "123"}\ndata: {token: ZGVtbw==}'
     const latestYAML = firstYAML.replace('123', '124')
-    testState.responses[root + '?namespace=team-a'] = [
-      { name: 'demo', namespace: 'team-a', type: 'Opaque', ageSeconds: 60, dataEntries: 1, allowedActions: ['update'] },
+    testState.responses[root + '?namespaces=team-a'] = [
+      {
+        name: 'demo',
+        namespace: 'team-a',
+        type: 'Opaque',
+        ageSeconds: 60,
+        dataEntries: 1,
+        allowedActions: ['update'],
+      },
     ]
     testState.responses[yamlPath] = { content: firstYAML }
     let finish!: () => void
     apiPutMock.mockImplementationOnce(async () => {
-      await new Promise<void>((resolve) => { finish = resolve })
+      await new Promise<void>((resolve) => {
+        finish = resolve
+      })
       testState.responses[yamlPath] = { content: latestYAML }
       return { data: { content: firstYAML + '\n# delayed old response' } }
     })
-    const container = await renderPage(<SecretDetailPage />, route, '/configuration/secrets/:secretName')
-    const apply = () => container.querySelector<HTMLButtonElement>('button[aria-label="apply-yaml"]')!
+    const container = await renderPage(
+      <SecretDetailPage />,
+      route,
+      '/configuration/secrets/:secretName',
+    )
+    const apply = () =>
+      container.querySelector<HTMLButtonElement>('button[aria-label="apply-yaml"]')!
     await act(async () => apply().click())
-    expect(apiPutMock).toHaveBeenCalledWith(yamlPath, { content: firstYAML, requireObservedIdentity: true })
+    expect(apiPutMock).toHaveBeenCalledWith(yamlPath, {
+      content: firstYAML,
+      requireObservedIdentity: true,
+    })
     await act(async () => navigateInTest('/configuration/secrets/other?tab=yaml'))
     await flushAsyncWork()
     await act(async () => navigateInTest(route))
@@ -1380,7 +1461,9 @@ describe('configuration leaf pages', () => {
     expect(apiPutMock).toHaveBeenCalledTimes(1)
     await act(async () => finish())
     await flushAsyncWork()
-    expect(container.querySelector<HTMLTextAreaElement>('textarea[aria-label="yaml-value"]')!.value).toBe(latestYAML)
+    expect(
+      container.querySelector<HTMLTextAreaElement>('textarea[aria-label="yaml-value"]')!.value,
+    ).toBe(latestYAML)
     expect(apply().disabled).toBe(false)
   })
 
@@ -1393,7 +1476,7 @@ describe('configuration leaf pages', () => {
       ageSeconds: 60,
       allowedActions: ['update'],
     }
-    testState.responses['/clusters/cluster-a/configuration/secrets?namespace=team-a'] = [metadata]
+    testState.responses['/clusters/cluster-a/configuration/secrets?namespaces=team-a'] = [metadata]
     testState.responses['/clusters/cluster-a/configuration/secrets/demo/detail?namespace=team-a'] =
       { ...metadata, data: { token: 'ZGVtbw==' }, immutable: false }
     testState.responses['/clusters/cluster-a/configuration/secrets/demo/yaml?namespace=team-a'] = {

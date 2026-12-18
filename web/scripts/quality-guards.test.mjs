@@ -370,9 +370,6 @@ describe('soha-ui/restrained-explanatory-copy ESLint rule', () => {
           <>
             <div className="soha-page soha-resource-comparison-page">
               <h1 className="soha-resource-comparison-sr-only">资源差异对比</h1>
-              <header className="soha-monitoring-header">
-                <h1 className="soha-monitoring-sr-only">资源监控</h1>
-              </header>
             </div>
             <div className="soha-page">
               <header className="soha-k8s-detail-header">

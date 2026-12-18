@@ -1,4 +1,4 @@
-import { buildClusterScopedPath } from '@/features/platform/platform-scope-query'
+import { buildClusterListPath, buildClusterScopedPath } from '@/features/platform/platform-scope-query'
 import { api } from '@/services/api-client'
 import type { ApiResponse } from '@/types'
 import type {
@@ -25,7 +25,7 @@ export function getOverviewWorkload(clusterId: string) {
 
 export async function getOverviewEvents(clusterId: string, limit = 20) {
   const response = await api.get<ApiResponse<KubernetesClusterEvent[]>>(
-    buildClusterScopedPath(clusterId, 'events', null, { limit }),
+    buildClusterListPath(clusterId, 'events', null, { limit }),
   )
   return response.data ?? []
 }

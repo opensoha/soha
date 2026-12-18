@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from 'react'
 import { Button, Modal, Select, Space, Typography } from 'antd'
 import { useQuery } from '@tanstack/react-query'
-import { HistoryOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { ManagementIconButton, ManagementState } from '@/components/management-list'
 import { StatusTag } from '@/components/status-tag'
 import { useI18n } from '@/i18n'
@@ -9,6 +9,7 @@ import { deliveryApi } from './api'
 import { deliveryKeys } from './keys'
 import type { BuildTemplate, WorkflowTemplate, ServiceDeploymentTemplate } from './types'
 import { DocumentSourcePanel } from './template-sources/source-panel'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 type TemplateSnapshot = BuildTemplate | WorkflowTemplate | ServiceDeploymentTemplate
 const ExportView = lazy(() =>
@@ -78,7 +79,7 @@ export function TemplateVersionHistory({
         <ManagementIconButton
           aria-label={title}
           tooltip={title}
-          icon={<HistoryOutlined />}
+          icon={<AnimatedIcon name="history" />}
           size="small"
           disabled={!templateId}
           onClick={() => {
@@ -97,7 +98,7 @@ export function TemplateVersionHistory({
           {title}
         </Button>
       )}
-      <Modal title={title} open={open} footer={null} onCancel={() => setOpen(false)} width={800}>
+      <Modal title={title} open={open} footer={null} onCancel={() => setOpen(false)} width={800} style={viewportModalStyle} styles={operationModalStyles}>
         {query.isLoading ? (
           <ManagementState kind="loading" />
         ) : query.isError ? (

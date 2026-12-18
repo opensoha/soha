@@ -4,13 +4,17 @@ import { act } from 'react'
 import { App as AntdApp } from 'antd'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SplitCardDrawerHost, useSplitCardDrawerStore } from '@/components/split-card-drawer'
+import { usePreferencesStore } from '@/stores/preferences-store'
 import { DeliveryOverviewPage } from './overview-page'
 
 const apiGetMock = vi.hoisted(() => vi.fn())
 const permissionState = vi.hoisted(() => ({ keys: [] as string[] }))
 beforeEach(() => {
+  usePreferencesStore.setState({ drawerPresentation: 'split-card' })
+  useSplitCardDrawerStore.getState().resetSplitCard()
   permissionState.keys = [
     'delivery.applications.view',
     'delivery.application-environments.view',
@@ -64,11 +68,12 @@ afterEach(async () => {
   await act(async () => {
     roots.splice(0).forEach((root) => root.unmount())
   })
+  useSplitCardDrawerStore.getState().resetSplitCard()
   document.body.innerHTML = ''
   vi.clearAllMocks()
 })
 
-async function renderOverview() {
+async function renderOverview({ withHost = false } = {}) {
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root = createRoot(container)
@@ -81,8 +86,21 @@ async function renderOverview() {
     root.render(
       <AntdApp>
         <QueryClientProvider client={queryClient}>
-          <MemoryRouter>
-            <DeliveryOverviewPage />
+          <MemoryRouter initialEntries={['/delivery/overview']}>
+            {withHost ? (
+              <div className="soha-workspace-body">
+                <div className="soha-content">
+                  <Routes>
+                    <Route path="/delivery/overview" element={<DeliveryOverviewPage />} />
+                    <Route path="/delivery/batches/:batchId" element={<div data-testid="batch-full-route" />} />
+                    <Route path="/workflows/:workflowId" element={<div data-testid="workflow-full-route" />} />
+                  </Routes>
+                </div>
+                <SplitCardDrawerHost />
+              </div>
+            ) : (
+              <DeliveryOverviewPage />
+            )}
           </MemoryRouter>
         </QueryClientProvider>
       </AntdApp>,
@@ -214,11 +232,15 @@ describe('DeliveryOverviewPage', () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 10))
     })
-    const podTexts = [...container.querySelectorAll('.soha-overview-spatial-pod')].map(
-      (pod) =>
-        `${pod.querySelector('.soha-overview-spatial-pod__label')?.textContent ?? ''}${pod.querySelector('.soha-overview-spatial-pod__value')?.textContent ?? ''}`,
+    const statTexts = [...container.querySelectorAll('.soha-delivery-stat-tile')].map(
+      (tile) => tile.textContent ?? '',
     )
-    expect(podTexts.join('')).toBe('应用2服务3发布目标涉及集群2')
+    expect(statTexts.join('|')).toContain('应用2')
+    expect(statTexts.join('|')).toContain('服务3')
+    expect(statTexts.join('|')).toContain('发布目标涉及集群2')
+    expect(statTexts.join('|')).toContain('正在运行2')
+    expect(statTexts.join('|')).toContain('待处理2')
+    expect(container.querySelectorAll('.soha-delivery-pipe').length).toBeGreaterThan(0)
     expect(
       apiGetMock.mock.calls.some(([requestPath]) =>
         /^\/applications\/[^/]+\/services$/.test(requestPath),
@@ -263,5 +285,179 @@ describe('DeliveryOverviewPage', () => {
     expect(container.textContent).toContain('版本包0')
     expect(container.textContent).not.toContain('最近执行')
     expect(container.querySelector('a[href="/applications"]')).toBeNull()
+  })
+
+  it('shows each environment’s own release-board signal and filters the stream', async () => {
+    const releaseBoardRows = [
+      {
+        key: 'prod',
+        name: '生产',
+        expected: '可推广',
+        latestRelease: { status: 'deployed' },
+        latestExecutionTask: { status: 'failed', applicationEnvironmentId: 'ae-stage' },
+      },
+      {
+        key: 'stage',
+        name: '预发',
+        expected: '阻塞',
+        latestExecutionTask: { status: 'failed', applicationEnvironmentId: 'ae-stage' },
+      },
+      {
+        key: 'review',
+        name: '审批',
+        expected: '待审批',
+        requiresApproval: true,
+        latestWorkflow: { status: 'waiting_approval' },
+      },
+      {
+        key: 'test',
+        name: '测试',
+        expected: '执行中',
+        latestExecutionTask: { status: 'running', applicationEnvironmentId: 'ae-test' },
+      },
+      {
+        key: 'sandbox',
+        name: '沙盒',
+        expected: '缺少目标',
+        targets: [],
+      },
+      {
+        key: 'dev',
+        name: '开发',
+        expected: '待验证',
+        latestBuild: { status: 'running', metadata: { applicationEnvironmentId: 'ae-stage' } },
+        latestBundle: { status: 'ready' },
+      },
+      {
+        key: 'qa',
+        name: '验收',
+        expected: '待执行',
+        latestWorkflow: {
+          status: 'new_provider_status',
+          nodeRuns: [{ type: 'smoke_test' }],
+        },
+      },
+    ]
+    apiGetMock.mockImplementation((path: string) => {
+      if (path.startsWith('/delivery/execution-history?')) {
+        return Promise.resolve({ data: { items: [] } })
+      }
+      if (path === '/delivery/release-board') {
+        return Promise.resolve({
+          data: releaseBoardRows.map(({ key, name, expected: _expected, ...signal }) => ({
+            applicationEnvironmentId: `ae-${key}`,
+            applicationId: 'app-1',
+            applicationName: 'Payments',
+            environmentId: `env-${key}`,
+            environmentKey: key,
+            environmentName: name,
+            requiresApproval: false,
+            targets: [{ id: `target-${key}` }],
+            ...signal,
+          })),
+        })
+      }
+      return Promise.resolve({ data: [] })
+    })
+
+    const container = await renderOverview()
+    const streamTab = [...container.querySelectorAll('.ant-segmented-item-label')].find(
+      (el) => el.textContent === '流线预览',
+    ) as HTMLElement | undefined
+    expect(streamTab).toBeDefined()
+
+    await act(async () => {
+      streamTab?.click()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+
+    const stream = container.querySelector('.soha-delivery-stream')!
+    const nodeLabels = () =>
+      [...stream.querySelectorAll('.soha-delivery-stream__node-group')].map((node) =>
+        node.getAttribute('aria-label'),
+      )
+    expect(nodeLabels()).toEqual(
+      releaseBoardRows.map(({ name, expected }) => `Payments · ${name}，状态 ${expected}`),
+    )
+
+    const combo = container.querySelector('[role="combobox"]') as HTMLElement | null
+    expect(combo).not.toBeNull()
+    await act(async () => {
+      combo?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+      await Promise.resolve()
+    })
+    const stagingOpt = [...document.querySelectorAll('.ant-select-item-option')].find((el) =>
+      el.textContent?.includes('预发'),
+    ) as HTMLElement | undefined
+    await act(async () => {
+      stagingOpt?.click()
+      await Promise.resolve()
+    })
+    expect(nodeLabels()).toEqual(['Payments · 预发，状态 阻塞'])
+  })
+
+  it('shows empty state in DeliveryStreamView when release board has no entries', async () => {
+    apiGetMock.mockResolvedValue({ data: { items: [] } })
+    apiGetMock.mockImplementation((path: string) => {
+      if (path.startsWith('/delivery/execution-history?')) {
+        return Promise.resolve({ data: { items: [] } })
+      }
+      return Promise.resolve({ data: [] })
+    })
+
+    const container = await renderOverview()
+    const streamTab = [...container.querySelectorAll('.ant-segmented-item-label')].find(
+      (el) => el.textContent === '流线预览',
+    ) as HTMLElement | undefined
+    await act(async () => {
+      streamTab?.click()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+    expect(container.querySelector('.soha-delivery-stream')?.textContent).toContain(
+      '当前环境下暂无可展示的交付流线',
+    )
+  })
+
+  it('opens quick-inspect SplitInspector at 440px without unmounting overview', async () => {
+    const batch = {
+      kind: 'batch',
+      id: 'batch-live',
+      batch: {
+        id: 'batch-live',
+        status: 'running',
+        definition: { name: '多目标交付' },
+        targets: [{ target: { applicationId: 'app-1' } }],
+        serviceCount: 2,
+        nodes: [{ name: 'build-step', stage: 'build', status: 'running' }],
+      },
+    }
+    apiGetMock.mockImplementation((path: string) => {
+      if (path.startsWith('/delivery/execution-history?')) {
+        const status = new URLSearchParams(path.split('?')[1]).get('status')
+        return Promise.resolve({
+          data: { items: status === 'running' ? [batch] : status === 'approval' ? [] : [batch] },
+        })
+      }
+      return Promise.resolve({ data: [] })
+    })
+
+    const container = await renderOverview({ withHost: true })
+    const inspectBtn = container.querySelector(
+      'button[aria-label="速览 多目标交付"]',
+    ) as HTMLButtonElement | null
+    expect(inspectBtn).not.toBeNull()
+
+    await act(async () => {
+      inspectBtn?.click()
+      await Promise.resolve()
+    })
+
+    const aside = container.querySelector('aside.soha-split-card-drawer') as HTMLElement | null
+    expect(aside).not.toBeNull()
+    expect(aside?.hidden).toBe(false)
+    expect(aside?.style.flexBasis).toBe('440px')
+    expect(aside?.getAttribute('data-testid')).toBe('delivery-overview-inspector')
+    expect(container.querySelector('.soha-delivery-overview-bar')).not.toBeNull()
+    expect(aside?.querySelector('.soha-split-card-drawer__full-btn')).not.toBeNull()
   })
 })

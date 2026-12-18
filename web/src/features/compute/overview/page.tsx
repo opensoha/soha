@@ -1,14 +1,6 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { readableQueryData } from '@/utils/query-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
-import {
-  AppstoreOutlined,
-  ArrowRightOutlined,
-  ClockCircleOutlined,
-  ClusterOutlined,
-  DesktopOutlined,
-  QuestionCircleOutlined,
-} from '@ant-design/icons'
 import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card, Popover, Space, Typography } from 'antd'
@@ -37,6 +29,7 @@ import { computeQueries } from '../queries'
 import { ProviderInstancesPanel } from './provider-instances-panel'
 import type { SummaryChartProps } from './summary-chart'
 import '../compute.css'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 const SummaryChart = lazy(() => import('./summary-chart'))
@@ -263,7 +256,7 @@ export function ComputeOverviewPage() {
           },
         ],
       },
-      icon: <DesktopOutlined />,
+      icon: <AnimatedIcon name="desktop" />,
       path: '/compute/virtualization/vms',
     },
     {
@@ -302,7 +295,7 @@ export function ComputeOverviewPage() {
           },
         ],
       },
-      icon: <ClusterOutlined />,
+      icon: <AnimatedIcon name="network" />,
       path: '/compute/runtimes/hosts',
     },
     {
@@ -332,7 +325,7 @@ export function ComputeOverviewPage() {
           },
         ],
       },
-      icon: <AppstoreOutlined />,
+      icon: <AnimatedIcon name="layout-grid" />,
       path: '/compute/runtimes/projects',
     },
     {
@@ -372,7 +365,7 @@ export function ComputeOverviewPage() {
           },
         ],
       },
-      icon: <ClockCircleOutlined />,
+      icon: <AnimatedIcon name="clock" />,
       path: '/compute/tasks/operations',
     },
   ] satisfies (NavigableMetricItem & { className: string; visual: SummaryChartProps })[]
@@ -456,7 +449,7 @@ export function ComputeOverviewPage() {
               >
                 <Button
                   type="text"
-                  icon={<QuestionCircleOutlined />}
+                  icon={<AnimatedIcon name="circle-help" />}
                   aria-label={localeText(localeCode, '查看数据说明', 'About this data')}
                   aria-expanded={dataNotesOpen}
                   onKeyDown={(event) => {
@@ -552,7 +545,7 @@ export function ComputeOverviewPage() {
                     ) : null}
                     <span className="soha-compute-overview-row-action">
                       {localeText(localeCode, '查看详情', 'View details')}
-                      <ArrowRightOutlined />
+                      <AnimatedIcon name="arrow-right" />
                     </span>
                   </div>
                 </OverviewLink>
@@ -580,7 +573,7 @@ export function ComputeOverviewPage() {
                 <Button
                   type={(taskSummary?.failed ?? 0) > 0 ? 'primary' : 'default'}
                   size="small"
-                  icon={<ArrowRightOutlined />}
+                  icon={<AnimatedIcon name="arrow-right" />}
                   iconPlacement="end"
                   onClick={() =>
                     navigate(
@@ -661,7 +654,7 @@ export function ComputeOverviewPage() {
                       {provider.domain === 'container_runtime'
                         ? localeText(localeCode, '查看主机', 'View hosts')
                         : localeText(localeCode, '查看连接', 'View connections')}
-                      <ArrowRightOutlined />
+                      <AnimatedIcon name="arrow-right" />
                     </span>
                   </div>
                 </OverviewLink>

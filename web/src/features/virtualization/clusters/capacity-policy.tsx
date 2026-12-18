@@ -1,3 +1,4 @@
+import { SplitInspector } from '@/components/split-card-drawer'
 import { ContextFeedback } from '@/components/context-feedback'
 import { readableQueryData } from '@/utils/query-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
@@ -5,7 +6,6 @@ import { ComputeMutationFeedback } from '@/features/compute'
 import {
   App,
   Button,
-  Drawer,
   Form,
   Input,
   InputNumber,
@@ -171,13 +171,14 @@ export function CapacityPolicyDrawer({
     })),
   )
   return (
-    <Drawer
+    <SplitInspector
       open
       title={`${connection.name} · 容量与超分`}
       onClose={onClose}
-      size={760}
-      styles={{ wrapper: { maxWidth: '100vw' } }}
+      width={400}
+      defaultWide
       destroyOnHidden
+      dataTestId="virtualization-capacity-policy-inspector"
     >
       <Space orientation="vertical" size="large" style={{ width: '100%' }}>
         <ReadFeedback query={policy} label="容量策略" />
@@ -275,6 +276,6 @@ export function CapacityPolicyDrawer({
           />
         ) : null}
       </Space>
-    </Drawer>
+    </SplitInspector>
   )
 }

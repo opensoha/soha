@@ -27,6 +27,7 @@
 }
 
 .soha-signal-metric-chart {
+  contain: layout style;
   height: 260px;
 }
 
@@ -139,6 +140,10 @@
   padding-inline: 0;
 }
 
+.soha-trace-inspector-waterfall .soha-trace-waterfall-row {
+  grid-template-columns: minmax(100px, 160px) minmax(120px, 1fr) 68px;
+}
+
 @media (max-width: 960px) {
   .soha-signal-metric-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -163,5 +168,43 @@
 
   .soha-signal-scope-field .ant-select {
     width: 100% !important;
+  }
+}
+
+@container soha-stage (max-width: 810px) {
+  .soha-signal-metric-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .soha-trace-waterfall-row {
+    grid-template-columns: 120px minmax(180px, 1fr) 72px;
+  }
+}
+
+@container soha-stage (max-width: 540px) {
+  .soha-signal-scope-field {
+    align-items: stretch;
+  }
+
+  .soha-signal-scope-field > .soha-scopebar.is-embedded {
+    flex: 1 1 100%;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .soha-signal-scope-field .ant-select {
+    width: 100% !important;
+  }
+}
+
+@container soha-inspector (max-width: 480px) {
+  .soha-trace-inspector-waterfall .soha-trace-waterfall-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .soha-trace-inspector-waterfall .soha-trace-waterfall-track {
+    grid-column: 1 / -1;
+    order: 3;
   }
 }

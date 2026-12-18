@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { App, Button, Form, Input, Modal, Select, Space, Switch } from 'antd'
-import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type { TableColumnsType } from 'antd'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
@@ -13,6 +13,7 @@ import { DeliveryTable } from '../delivery-table'
 import { deliveryMutations } from '../mutations'
 import { deliveryQueries } from '../queries'
 import type { RegistryInput, RegistryRecord } from '../types'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 type ColumnProps<T> = TableColumnsType<T>[number]
 
@@ -116,7 +117,7 @@ export function RegistriesPage() {
               ? {
                   key: 'edit',
                   label: '编辑仓库',
-                  icon: <EditOutlined />,
+                  icon: <AnimatedIcon name="pencil" />,
                   onClick: () => {
                     setEditing(record)
                     setModalVisible(true)
@@ -128,7 +129,7 @@ export function RegistriesPage() {
               ? {
                   key: 'delete',
                   label: '删除仓库',
-                  icon: <DeleteOutlined />,
+                  icon: <AnimatedIcon name="trash-2" />,
                   danger: true,
                   disabled: locked,
                   onClick: () => {
@@ -170,7 +171,7 @@ export function RegistriesPage() {
         actions={
           canCreateRegistry ? (
             <Button
-              icon={<PlusOutlined />}
+              icon={<AnimatedIcon name="plus" />}
               type="primary"
               onClick={() => {
                 setEditing(null)
@@ -200,6 +201,8 @@ export function RegistriesPage() {
         onCancel={closeModal}
         footer={null}
         destroyOnHidden
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         <MutationFeedback
           operations={[

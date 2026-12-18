@@ -74,12 +74,12 @@
 }
 
 .soha-oncall-cell-empty {
-  color: var(--soha-text-tertiary);
+  color: var(--soha-muted);
   justify-content: center;
 }
 
 .soha-oncall-cell-override {
-  background: color-mix(in srgb, var(--soha-warning) 8%, transparent);
+  background: color-mix(in srgb, var(--soha-amber) 8%, transparent);
   border-radius: var(--soha-radius-2xs, 4px);
   padding-inline: 4px;
 }
@@ -145,6 +145,27 @@
   }
 }
 
+@container soha-stage (max-width: 650px) {
+  .soha-oncall-calendar-card.ant-card .ant-card-head-wrapper {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .soha-oncall-calendar-card.ant-card .ant-card-extra,
+  .soha-oncall-calendar-card.ant-card .ant-card-extra .ant-select {
+    width: 100% !important;
+  }
+
+  .soha-oncall-calendar-card .ant-picker-calendar-date-content {
+    min-height: 64px;
+  }
+
+  .soha-monitoring-operation-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .soha-monitoring-overview-page {
   gap: 12px;
 }
@@ -186,9 +207,9 @@
 .soha-alert-detail-header {
   padding: 5px;
   margin-bottom: 12px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: calc(var(--soha-radius-lg, 12px) + 5px);
-  background: color-mix(in srgb, var(--soha-bg-surface) 74%, var(--soha-bg-base));
+  background: color-mix(in srgb, var(--soha-paper) 74%, var(--soha-bg-wash));
 }
 
 .soha-alert-detail-header-inner {
@@ -199,8 +220,8 @@
   flex-wrap: wrap;
   padding: 14px 18px;
   border-radius: var(--soha-radius-lg, 12px);
-  background: var(--soha-bg-surface);
-  border: 1px solid color-mix(in srgb, var(--soha-border-color) 65%, transparent);
+  background: var(--soha-paper);
+  border: 1px solid color-mix(in srgb, var(--soha-border) 65%, transparent);
 }
 
 .soha-alert-detail-identity {
@@ -223,7 +244,7 @@
   font-size: 16px;
   font-weight: 600;
   line-height: 1.4;
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
 }
 
 .soha-alert-detail-meta {
@@ -232,7 +253,7 @@
   gap: 6px 14px;
   flex-wrap: wrap;
   font-size: 12px;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 
 .soha-alert-detail-grid {
@@ -260,11 +281,12 @@
 }
 
 .soha-page .soha-resource-tabs > .ant-tabs-nav {
-  padding: 0 18px;
-  min-height: 44px;
-  border: 1px solid var(--soha-border-color);
-  border-radius: var(--soha-radius-panel, var(--soha-radius-lg, 12px));
-  background: var(--soha-bg-surface);
+  padding: 0 var(--soha-band-px, 0px);
+  min-height: 42px;
+  border: 0;
+  border-bottom: 1px solid var(--soha-line);
+  border-radius: 0;
+  background: transparent;
   margin-bottom: 0;
 }
 
@@ -281,7 +303,7 @@
 }
 
 .soha-monitoring-overview-page .soha-overview-attention-row.is-active {
-  border-inline-start: 3px solid var(--soha-warning);
+  border-inline-start: 3px solid var(--soha-amber);
 }
 
 .soha-monitoring-overview-page .soha-overview-attention-meta {
@@ -323,6 +345,50 @@
   .soha-observability-form-grid {
     grid-template-columns: 1fr;
   }
+}
+
+@container soha-stage (max-width: 810px) {
+  .soha-monitoring-recent-grid,
+  .soha-alert-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@container soha-stage (max-width: 540px) {
+  .soha-monitoring-overview-page .soha-overview-chip-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .soha-observability-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@container soha-inspector (max-width: 480px) {
+  .soha-observability-form-grid,
+  .soha-monitoring-operation-grid,
+  .soha-alert-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.soha-alert-inspector-actions {
+  margin-bottom: 12px;
+}
+
+.soha-observability-json-pre {
+  margin: 0;
+  font-family:
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Monaco,
+    Consolas,
+    Liberation Mono,
+    monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .soha-observability-modal .soha-observability-modal-header {

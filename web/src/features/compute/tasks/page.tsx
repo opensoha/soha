@@ -1,3 +1,4 @@
+import { SplitInspector } from '@/components/split-card-drawer'
 import { ContextFeedback } from '@/components/context-feedback'
 import { readableQueryData } from '@/utils/query-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
@@ -5,7 +6,6 @@ import { useEffect, useMemo, useState } from 'react'
 import {
   App,
   Descriptions,
-  Drawer,
   Empty,
   Form,
   Input,
@@ -17,7 +17,6 @@ import {
 } from 'antd'
 import type { TableProps } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { FileTextOutlined, RedoOutlined, StopOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import type {
@@ -49,6 +48,7 @@ import { ComputeMutationFeedback } from '../feedback'
 import { ComputeStreamStatus } from '../stream-status'
 import { useComputeTaskStream } from './use-compute-task-stream'
 import '../compute.css'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 const DEFAULT_TASK_PAGE_SIZE = 15
@@ -444,7 +444,7 @@ export function ComputeTasksPage() {
               ? [
                   {
                     key: 'logs',
-                    icon: <FileTextOutlined aria-hidden="true" />,
+                    icon: <AnimatedIcon name="results" />,
                     label: localeText(localeCode, '查看任务日志', 'View task logs'),
                     onClick: () => openLogs(record),
                   },
@@ -454,7 +454,7 @@ export function ComputeTasksPage() {
               ? [
                   {
                     key: 'retry',
-                    icon: <RedoOutlined aria-hidden="true" />,
+                    icon: <AnimatedIcon name="rotate-cw" />,
                     label: localeText(localeCode, '重试任务', 'Retry task'),
                     disabled: cancelMutation.isPending || retryMutation.isPending,
                     onClick: () =>
@@ -471,7 +471,7 @@ export function ComputeTasksPage() {
               ? [
                   {
                     key: 'cancel',
-                    icon: <StopOutlined aria-hidden="true" />,
+                    icon: <AnimatedIcon name="circle-stop" />,
                     label: localeText(localeCode, '取消任务', 'Cancel task'),
                     danger: true,
                     disabled: cancelMutation.isPending || retryMutation.isPending,
@@ -680,12 +680,13 @@ export function ComputeTasksPage() {
           viewportScroll: true,
         }}
       />
-      <Drawer
+      <SplitInspector
         title={localeText(localeCode, '任务日志', 'Task logs')}
-        size="large"
+        width={400}
+        defaultWide
         open={Boolean(selectedTaskId)}
         destroyOnHidden
-        styles={{ wrapper: { maxWidth: 'calc(100vw - 24px)' } }}
+        dataTestId="compute-task-logs-inspector"
         extra={
           selectedTaskId ? (
             <ComputeStreamStatus
@@ -804,7 +805,7 @@ export function ComputeTasksPage() {
             )}
           />
         )}
-      </Drawer>
+      </SplitInspector>
     </>
   )
 }

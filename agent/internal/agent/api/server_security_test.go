@@ -779,7 +779,7 @@ func TestBasicResourceMutationRoutesDenyMissingActions(t *testing.T) {
 	server := New(cfgpkg.Config{HTTP: cfgpkg.HTTPConfig{BasePath: "/api/v1"}, Auth: cfgpkg.AuthConfig{BearerToken: "test-token"}}, zap.NewNop(), &k8sagent.Client{}, nil)
 	for _, route := range []struct{ method, path string }{
 		{"PUT", "/configuration/configmaps/demo/data?namespace=team"}, {"PUT", "/configuration/secrets/demo/data?namespace=team"},
-		{"POST", "/namespaces"}, {"PUT", "/namespaces/team"}, {"DELETE", "/namespaces/team"},
+		{"PUT", "/namespaces/team"}, {"DELETE", "/namespaces/team"},
 		{"PUT", "/infrastructure/nodes/node"}, {"PUT", "/infrastructure/nodes/node/schedulability"}, {"POST", "/infrastructure/nodes/node/drain"},
 		{"POST", "/workloads/cronjobs/job/suspend?namespace=team"},
 	} {

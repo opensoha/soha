@@ -115,3 +115,52 @@ func TestWriteErrorUsesLocalizedBusinessMessageWithoutLeakingCause(t *testing.T)
 		t.Fatal("public response contains internal error details")
 	}
 }
+
+func TestParseListNamespaces(t *testing.T) {
+	many32 := make([]string, 32)
+	for i := range many32 {
+		many32[i] = fmt.Sprintf("ns-%d", i)
+	}
+	cases := []struct {
+		name       string
+		target     string
+		wantScope  string
+		wantOK     bool
+		wantStatus int
+	}{
+		{name: "omitted returns empty", target: "/pods", wantScope: "", wantOK: true},
+		{name: "singular namespace rejected", target: "/pods?namespace=team-a", wantStatus: http.StatusBadRequest},
+		{name: "single namespaces param", target: "/pods?namespaces=default", wantScope: "default", wantOK: true},
+		{name: "comma list deduped", target: "/pods?namespaces=a,b,a", wantScope: "a,b", wantOK: true},
+		{name: "repeated namespaces params", target: "/pods?namespaces=a&namespaces=b", wantScope: "a,b", wantOK: true},
+		{name: "mixed scope rejected", target: "/pods?namespace=legacy&namespaces=a,b", wantStatus: http.StatusBadRequest},
+		{name: "empty scope rejected", target: "/pods?namespaces=", wantStatus: http.StatusBadRequest},
+		{name: "invalid encoding rejected", target: "/pods?namespaces=%XX", wantStatus: http.StatusBadRequest},
+		{name: "oversized scope rejected", target: "/pods?namespaces=" + strings.Repeat("a", 2049), wantStatus: http.StatusBadRequest},
+		{name: "comma only returns 400", target: "/pods?namespaces=,,,", wantOK: false, wantStatus: http.StatusBadRequest},
+		{name: "32 namespaces allowed", target: "/pods?namespaces=" + strings.Join(many32, ","), wantScope: strings.Join(many32, ","), wantOK: true},
+		{name: "33 namespaces returns 400", target: "/pods?namespaces=" + strings.Join(append(many32, "ns-33"), ","), wantOK: false, wantStatus: http.StatusBadRequest},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			ctx, _ := gin.CreateTestContext(recorder)
+			ctx.Request = httptest.NewRequest(http.MethodGet, tc.target, nil)
+
+			got, ok := parseListNamespaces(ctx)
+			if ok != tc.wantOK {
+				t.Fatalf("ok = %v, want %v (status=%d body=%s)", ok, tc.wantOK, recorder.Code, recorder.Body.String())
+			}
+			if !tc.wantOK {
+				if recorder.Code != tc.wantStatus {
+					t.Fatalf("status = %d, want %d", recorder.Code, tc.wantStatus)
+				}
+				return
+			}
+			if got != tc.wantScope {
+				t.Fatalf("scope = %q, want %q", got, tc.wantScope)
+			}
+		})
+	}
+}

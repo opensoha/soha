@@ -15,37 +15,41 @@ import {
   platformResourceTarget,
   usePlatformMutation,
 } from '@/features/platform/shared/use-platform-mutation'
-import {
-  buildWorkloadDetailPath,
-  includesSearch,
-  normalizeSearchKeyword,
-} from '@/features/platform/workloads-model'
+import { buildWorkloadDetailPath } from '@/features/platform/workloads-model'
 import {
   useWorkloadListAIContext,
   useWorkloadTableDensity,
-  WorkloadQueryPanel,
   workloadRowAIContext,
-  WorkloadSearchInput,
   WorkloadTableEmpty,
 } from '@/features/platform/workloads/shared/list-controls'
 import { WorkloadQuickEditModal } from '@/features/platform/workloads/shared/workload-quick-edit-modal'
 import '@/features/platform/workloads/styles.css'
+import { ResourceNamespaceSelect } from '@/features/platform/shared/resource-namespace-select'
+import { ResourceSearchInput } from '@/features/platform/shared/resource-search-input'
+import {
+  matchesCompiledSearch,
+  useResourceSearch,
+} from '@/features/platform/shared/resource-search'
+import {
+  ResourceNamespaceProvider,
+  useResourceNamespaces,
+} from '@/features/platform/shared/use-resource-namespaces'
 import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
 import { toScopeKey } from '@/types'
 import { readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatAgeSeconds } from '@/utils/time'
-import { DeleteOutlined, EditOutlined, FormOutlined, ReloadOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import { InputNumber, Modal, Typography } from 'antd'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { WorkloadCreateEntry } from '../shared/create-entry'
 import { statefulSetMutations } from './mutations'
 import { statefulSetQueries } from './queries'
 import type { ScaleStatefulSetVariables, StatefulSet, StatefulSetTarget } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 const { Text } = Typography
 function isTargetMutationPending<T extends StatefulSetTarget>(
@@ -66,7 +70,9 @@ export function WorkloadsStatefulSetsPage() {
   const { t, localeCode } = useI18n()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { clusterId, namespace } = usePlatformScopeStore()
+  const { clusterId } = usePlatformScopeStore()
+  const resourceNamespace = useResourceNamespaces('workloads:statefulsets')
+  const namespace = resourceNamespace.namespacesParam
   const listScope = toScopeKey(clusterId, namespace)
   const listRefresh = useWorkloadRefresh()
   const statefulSetsQuery = useQuery({
@@ -91,7 +97,7 @@ export function WorkloadsStatefulSetsPage() {
     restartMutation.blocked || scaleMutation.blocked || deleteMutation.blocked
   const [scaleTarget, setScaleTarget] = useState<ScaleStatefulSetVariables | null>(null)
   const [editTarget, setEditTarget] = useState<StatefulSet | null>(null)
-  const [searchKeyword, setSearchKeyword] = useState('')
+  const search = useResourceSearch()
   const { densityButton, tableSize } = useWorkloadTableDensity(localeCode)
   const workloadMutationCapability = useClusterCapability('workload.mutations', localeCode)
   const yamlApplyCapability = useClusterCapability('resource.yaml.apply', localeCode)
@@ -100,12 +106,9 @@ export function WorkloadsStatefulSetsPage() {
   const filteredStatefulSets = useMemo(
     () =>
       statefulSets.filter((item) =>
-        includesSearch(
-          [item.name, item.namespace, item.serviceName],
-          normalizeSearchKeyword(searchKeyword),
-        ),
+        matchesCompiledSearch([item.name, item.namespace, item.serviceName], search.compiled),
       ),
-    [searchKeyword, statefulSets],
+    [search.compiled, statefulSets],
   )
 
   useWorkloadListAIContext({
@@ -114,7 +117,7 @@ export function WorkloadsStatefulSetsPage() {
     kind: 'statefulsets',
     label: 'StatefulSets',
     namespace,
-    searchKeyword,
+    searchKeyword: search.keyword,
   })
 
   useEffect(() => {
@@ -142,7 +145,7 @@ export function WorkloadsStatefulSetsPage() {
               {
                 key: 'update',
                 label: localeCode === 'zh_CN' ? '编辑' : 'Edit',
-                icon: <FormOutlined aria-hidden />,
+                icon: <AnimatedIcon name="file-pen" />,
                 disabled: platformWriteBlocked || yamlApplyCapability.disabled,
                 reason: yamlApplyCapability.reason,
                 run: () => setEditTarget(record),
@@ -154,7 +157,7 @@ export function WorkloadsStatefulSetsPage() {
               {
                 key: 'restart',
                 label: localeCode === 'zh_CN' ? '重启' : 'Restart',
-                icon: <ReloadOutlined aria-hidden />,
+                icon: <AnimatedIcon name="refresh-cw" />,
                 disabled: platformWriteBlocked || workloadMutationCapability.disabled,
                 reason: workloadMutationCapability.reason,
                 loading: isTargetMutationPending(
@@ -172,7 +175,7 @@ export function WorkloadsStatefulSetsPage() {
               {
                 key: 'scale',
                 label: localeCode === 'zh_CN' ? '扩缩' : 'Scale',
-                icon: <EditOutlined aria-hidden />,
+                icon: <AnimatedIcon name="pencil" />,
                 disabled: platformWriteBlocked || workloadMutationCapability.disabled,
                 reason: workloadMutationCapability.reason,
                 run: () => setScaleTarget({ ...target, replicas: record.desiredReplicas }),
@@ -184,7 +187,7 @@ export function WorkloadsStatefulSetsPage() {
               {
                 key: 'delete',
                 label: localeCode === 'zh_CN' ? '删除' : 'Delete',
-                icon: <DeleteOutlined aria-hidden />,
+                icon: <AnimatedIcon name="trash-2" />,
                 danger: true,
                 disabled: platformWriteBlocked || workloadMutationCapability.disabled,
                 reason: workloadMutationCapability.reason,
@@ -240,13 +243,7 @@ export function WorkloadsStatefulSetsPage() {
         render: (name: string, record) => (
           <ResourceNameLink
             name={name}
-            to={buildWorkloadDetailPath(
-              'statefulsets',
-              name,
-              namespace,
-              record.namespace,
-              clusterId,
-            )}
+            to={buildWorkloadDetailPath('statefulsets', name, record.namespace, clusterId)}
             onNavigate={navigate}
           />
         ),
@@ -279,7 +276,7 @@ export function WorkloadsStatefulSetsPage() {
       },
       resourceActions.column,
     ],
-    [localeCode, t, namespace, clusterId, navigate, resourceActions.column],
+    [localeCode, t, clusterId, navigate, resourceActions.column],
   )
 
   const rowProps = useCallback(
@@ -306,129 +303,142 @@ export function WorkloadsStatefulSetsPage() {
   )
 
   return (
-    <div className="soha-page">
-      {restartMutation.feedback}
-      {scaleMutation.feedback}
-      {resourceActions.isConfirming ? null : deleteMutation.feedback}
-
-      {resourceActions.confirmation}
-      <WorkloadQueryPanel
-        hasActiveFilters={Boolean(searchKeyword.trim())}
-        localeCode={localeCode}
-        onReset={() => setSearchKeyword('')}
-      >
-        <WorkloadSearchInput
-          label={localeCode === 'zh_CN' ? '关键词' : 'Keyword'}
-          value={searchKeyword}
-          onChange={setSearchKeyword}
-          placeholder={
-            localeCode === 'zh_CN'
-              ? '搜索 StatefulSet / Namespace / Service'
-              : 'Search stateful set / namespace / service'
-          }
-        />
-      </WorkloadQueryPanel>
-      <KubernetesResourceTable
-        resourceKey={'statefulsets'}
-        resourceLabel={'StatefulSets'}
-        allRows={statefulSets}
-        filterKey={searchKeyword}
-        error={statefulSetsQuery.isEnabled === false ? null : statefulSetsQuery.error}
-        hasReadData={statefulSetsQuery.data !== undefined}
-        onRetry={
-          statefulSetsQuery.isEnabled === false ? undefined : () => statefulSetsQuery.refetch()
-        }
-        className="soha-statefulsets-table soha-platform-table"
-        columnSettingIconOnly
-        columnSettingPlacement="header"
-        shellClassName="soha-management-table-shell"
-        headerExtra={
-          <ManagementTableToolbar>
-            <WorkloadCreateEntry kind="StatefulSet" />
-            {densityButton}
-            <WorkloadRefresh
-              compact
-              settings={listRefresh}
-              queries={[statefulSetsQuery]}
-              resourceLabel="StatefulSets"
-              disabled={!clusterId}
-              label={t('common.refresh', 'Refresh')}
-              onRefresh={() => statefulSetsQuery.refetch()}
-            />
-          </ManagementTableToolbar>
-        }
-        columns={visibleColumns}
-        dataSource={filteredStatefulSets}
-        rowKey={getNamespacedResourceKey}
-        onRow={rowProps}
-        loading={statefulSetsQuery.isLoading}
-        localSorting
-        empty={tableEmpty}
-        tableSize={tableSize}
-        scroll={{ x: 'max-content' }}
-      />
-      <Modal
-        okButtonProps={{
-          disabled:
-            platformWriteBlocked ||
-            workloadMutationCapability.disabled ||
-            !statefulSets.some(
-              (item) =>
-                item.name === scaleTarget?.name &&
-                item.namespace === scaleTarget?.scope.namespace &&
-                hasAllowedAction(item.allowedActions, 'scale'),
-            ),
-        }}
-        title={localeCode === 'zh_CN' ? 'StatefulSet 扩缩容' : 'Scale StatefulSet'}
-        open={Boolean(scaleTarget)}
-        onOk={() => {
-          if (
-            !scaleTarget ||
-            scaleTarget.scope.clusterId !== clusterId ||
-            platformWriteBlocked ||
-            workloadMutationCapability.disabled ||
-            !statefulSets.some(
-              (item) =>
-                item.name === scaleTarget.name &&
-                item.namespace === scaleTarget.scope.namespace &&
-                hasAllowedAction(item.allowedActions, 'scale'),
-            )
-          )
-            return
-          scaleMutation.mutate(scaleTarget, {
-            onSuccess: () => {
-              setScaleTarget(null)
-            },
-          })
-        }}
-        onCancel={() => {
-          if (!platformWriteBlocked) (() => setScaleTarget(null))?.()
-        }}
-        confirmLoading={scaleMutation.isPending}
-      >
+    <ResourceNamespaceProvider value={resourceNamespace.contextValue}>
+      <div className="soha-page">
         {restartMutation.feedback}
         {scaleMutation.feedback}
-        {deleteMutation.feedback}
+        {resourceActions.isConfirming ? null : deleteMutation.feedback}
 
-        <div className="soha-inline-row">
-          <Text>{localeCode === 'zh_CN' ? '副本数:' : 'Replicas:'}</Text>
-          <InputNumber
-            value={scaleTarget?.replicas ?? 1}
-            min={0}
-            onChange={(value) =>
-              scaleTarget && setScaleTarget({ ...scaleTarget, replicas: Number(value) || 0 })
-            }
-          />
-        </div>
-      </Modal>
-      {editTarget ? (
-        <WorkloadQuickEditModal
-          kind="statefulsets"
-          name={editTarget.name}
-          namespace={editTarget.namespace}
-          onClose={() => setEditTarget(null)}
+        {resourceActions.confirmation}
+        <KubernetesResourceTable
+          resourceKey={'statefulsets'}
+          resourceLabel={'StatefulSets'}
+          allRows={statefulSets}
+          filterKey={search.filterKey}
+          toolbarLeading={
+            <>
+              <ResourceNamespaceSelect
+                bare
+                clusterId={clusterId}
+                selectedList={resourceNamespace.selectedList}
+                isAll={resourceNamespace.isAll}
+                namespaces={resourceNamespace.namespaces}
+                namespacesLoading={resourceNamespace.namespacesLoading}
+                onChange={resourceNamespace.setSelection}
+              />
+              <ResourceSearchInput
+                value={search.keyword}
+                onChange={search.setKeyword}
+                regexMode={search.regexMode}
+                onRegexModeChange={search.setRegexMode}
+                invalid={search.compiled.invalid}
+                invalidMessage={search.compiled.error}
+                placeholder={
+                  localeCode === 'zh_CN'
+                    ? '搜索 StatefulSet / Namespace / Service'
+                    : 'Search stateful set / namespace / service'
+                }
+              />
+            </>
+          }
+          error={statefulSetsQuery.isEnabled === false ? null : statefulSetsQuery.error}
+          hasReadData={statefulSetsQuery.data !== undefined}
+          onRetry={
+            statefulSetsQuery.isEnabled === false ? undefined : () => statefulSetsQuery.refetch()
+          }
+          className="soha-statefulsets-table soha-platform-table"
+          columnSettingIconOnly
+          columnSettingPlacement="header"
+          shellClassName="soha-management-table-shell"
+          headerExtra={
+            <ManagementTableToolbar>
+              {densityButton}
+              <WorkloadRefresh
+                compact
+                settings={listRefresh}
+                queries={[statefulSetsQuery]}
+                resourceLabel="StatefulSets"
+                disabled={!clusterId}
+                label={t('common.refresh', 'Refresh')}
+                onRefresh={() => statefulSetsQuery.refetch()}
+              />
+            </ManagementTableToolbar>
+          }
+          columns={visibleColumns}
+          dataSource={filteredStatefulSets}
+          rowKey={getNamespacedResourceKey}
+          onRow={rowProps}
+          loading={statefulSetsQuery.isLoading}
+          localSorting
+          empty={tableEmpty}
+          tableSize={tableSize}
+          scroll={{ x: 'max-content' }}
         />
-      ) : null}
-    </div>
+        <Modal
+          okButtonProps={{
+            disabled:
+              platformWriteBlocked ||
+              workloadMutationCapability.disabled ||
+              !statefulSets.some(
+                (item) =>
+                  item.name === scaleTarget?.name &&
+                  item.namespace === scaleTarget?.scope.namespace &&
+                  hasAllowedAction(item.allowedActions, 'scale'),
+              ),
+          }}
+          title={localeCode === 'zh_CN' ? 'StatefulSet 扩缩容' : 'Scale StatefulSet'}
+          open={Boolean(scaleTarget)}
+          onOk={() => {
+            if (
+              !scaleTarget ||
+              scaleTarget.scope.clusterId !== clusterId ||
+              platformWriteBlocked ||
+              workloadMutationCapability.disabled ||
+              !statefulSets.some(
+                (item) =>
+                  item.name === scaleTarget.name &&
+                  item.namespace === scaleTarget.scope.namespace &&
+                  hasAllowedAction(item.allowedActions, 'scale'),
+              )
+            )
+              return
+            scaleMutation.mutate(scaleTarget, {
+              onSuccess: () => {
+                setScaleTarget(null)
+              },
+            })
+          }}
+          onCancel={() => {
+            if (!platformWriteBlocked) (() => setScaleTarget(null))?.()
+          }}
+          confirmLoading={scaleMutation.isPending}
+          style={viewportModalStyle}
+          styles={operationModalStyles}
+        >
+          {restartMutation.feedback}
+          {scaleMutation.feedback}
+          {deleteMutation.feedback}
+
+          <div className="soha-inline-row">
+            <Text>{localeCode === 'zh_CN' ? '副本数:' : 'Replicas:'}</Text>
+            <InputNumber
+              value={scaleTarget?.replicas ?? 1}
+              min={0}
+              onChange={(value) =>
+                scaleTarget && setScaleTarget({ ...scaleTarget, replicas: Number(value) || 0 })
+              }
+            />
+          </div>
+        </Modal>
+        {editTarget ? (
+          <WorkloadQuickEditModal
+            kind="statefulsets"
+            name={editTarget.name}
+            namespace={editTarget.namespace}
+            onClose={() => setEditTarget(null)}
+          />
+        ) : null}
+      </div>
+    </ResourceNamespaceProvider>
   )
 }

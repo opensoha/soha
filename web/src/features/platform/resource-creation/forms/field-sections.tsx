@@ -1,6 +1,6 @@
-import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons'
 import { Button, Checkbox, Col, Form, Input, InputNumber, Row, Select, Space, Switch } from 'antd'
 import type { NamePath } from 'antd/es/form/interface'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 export function KeyValueFields({ label, name }: { label: string; name: NamePath }) {
   return (
@@ -18,12 +18,12 @@ export function KeyValueFields({ label, name }: { label: string; name: NamePath 
                 </Form.Item>
                 <Button
                   aria-label={`Remove ${label}`}
-                  icon={<MinusCircleOutlined />}
+                  icon={<AnimatedIcon name="minus-circle" />}
                   onClick={() => remove(field.name)}
                 />
               </Space.Compact>
             ))}
-            <Button icon={<PlusOutlined />} onClick={() => add({ key: '', value: '' })}>
+            <Button icon={<AnimatedIcon name="plus" />} onClick={() => add({ key: '', value: '' })}>
               添加{label}
             </Button>
           </Space>
@@ -33,72 +33,90 @@ export function KeyValueFields({ label, name }: { label: string; name: NamePath 
   )
 }
 
-export function MetadataFields({
-  identityDisabled = false,
-  namespaced = true,
-  namespaceLoading = false,
-  namespaceOptions = [],
-}: {
+interface ResourceIdentityFieldsProps {
   identityDisabled?: boolean
   namespaced?: boolean
   namespaceLoading?: boolean
   namespaceOptions?: readonly string[]
-}) {
+}
+
+export function ResourceIdentityFields({
+  identityDisabled = false,
+  namespaced = true,
+  namespaceLoading = false,
+  namespaceOptions = [],
+}: ResourceIdentityFieldsProps) {
   return (
-    <>
-      <Row gutter={16}>
-        <Col span={namespaced ? 12 : 24}>
+    <Row gutter={16}>
+      <Col span={namespaced ? 12 : 24}>
+        <Form.Item
+          label="名称"
+          name="name"
+          rules={[{ required: true, whitespace: true, message: '请输入资源名称' }]}
+        >
+          <Input disabled={identityDisabled} placeholder="example" />
+        </Form.Item>
+      </Col>
+      {namespaced ? (
+        <Col span={12}>
           <Form.Item
-            label="名称"
-            name="name"
-            rules={[{ required: true, message: '请输入资源名称' }]}
+            label="命名空间"
+            name="namespace"
+            rules={[{ required: true, message: '请选择命名空间' }]}
           >
-            <Input disabled={identityDisabled} placeholder="example" />
+            <Select
+              disabled={identityDisabled}
+              loading={namespaceLoading}
+              options={namespaceOptions.map((value) => ({ label: value, value }))}
+              placeholder="请选择命名空间"
+              showSearch={{ optionFilterProp: 'label' }}
+            />
           </Form.Item>
         </Col>
-        {namespaced ? (
-          <Col span={12}>
-            <Form.Item
-              label="命名空间"
-              name="namespace"
-              rules={[{ required: true, message: '请选择命名空间' }]}
-            >
-              <Select
-                disabled={identityDisabled}
-                loading={namespaceLoading}
-                options={namespaceOptions.map((value) => ({ label: value, value }))}
-                placeholder="请选择命名空间"
-                showSearch={{ optionFilterProp: 'label' }}
-              />
-            </Form.Item>
-          </Col>
-        ) : null}
-      </Row>
+      ) : null}
+    </Row>
+  )
+}
+
+export function MetadataFields(props: ResourceIdentityFieldsProps) {
+  return (
+    <>
+      <ResourceIdentityFields {...props} />
       <KeyValueFields label="标签" name="labels" />
       <KeyValueFields label="注解" name="annotations" />
     </>
   )
 }
 
-export function ContainerFields() {
+export function ContainerIdentityFields() {
+  return (
+    <Row gutter={16}>
+      <Col span={12}>
+        <Form.Item
+          label="容器名称"
+          name="containerName"
+          rules={[{ required: true, whitespace: true, message: '请输入容器名称' }]}
+        >
+          <Input placeholder="app" />
+        </Form.Item>
+      </Col>
+      <Col span={12}>
+        <Form.Item
+          label="镜像"
+          name="image"
+          rules={[{ required: true, whitespace: true, message: '请输入镜像' }]}
+        >
+          <Input placeholder="nginx:latest" />
+        </Form.Item>
+      </Col>
+    </Row>
+  )
+}
+
+function ContainerFields() {
   return (
     <>
-      <Row gutter={16}>
-        <Col span={12}>
-          <Form.Item
-            label="容器名称"
-            name="containerName"
-            rules={[{ required: true, message: '请输入容器名称' }]}
-          >
-            <Input placeholder="app" />
-          </Form.Item>
-        </Col>
-        <Col span={12}>
-          <Form.Item label="镜像" name="image" rules={[{ required: true, message: '请输入镜像' }]}>
-            <Input placeholder="nginx:latest" />
-          </Form.Item>
-        </Col>
-      </Row>
+      <ContainerIdentityFields />
       <Form.Item label="容器端口" name="containerPort">
         <InputNumber min={1} max={65535} style={{ width: '100%' }} />
       </Form.Item>

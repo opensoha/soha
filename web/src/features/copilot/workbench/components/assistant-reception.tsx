@@ -1,10 +1,11 @@
+import { SplitInspector } from '@/components/split-card-drawer'
 import { ContextFeedback } from '@/components/context-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { api } from '@/services/api-client'
 import { ApiError, claimApiErrorPresentation } from '@/services/api-error'
 import { queryAccessDenied, readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
-import { CommentOutlined, ReloadOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type {
   AssistantMeshDiscoveredAssistant,
   AssistantMeshInquiry,
@@ -19,11 +20,9 @@ import type {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Button,
-  Drawer,
   Empty,
   Flex,
   Input,
-  List,
   Space,
   Spin,
   Switch,
@@ -106,12 +105,16 @@ export function AssistantReception({
   inquiryId,
   onInquiryDismiss,
   onOpenSuggestedSkill,
+  dismissSignal = 0,
+  onOpenChange,
 }: {
   owner: string
   mention?: { request: number; query: string; question: string }
   inquiryId?: string
   onInquiryDismiss?: () => void
   onOpenSuggestedSkill?: (skill: AssistantMeshSkillReference) => void
+  dismissSignal?: number
+  onOpenChange?: (open: boolean) => void
 }) {
   const queryClient = useQueryClient()
   const profile = useReceptionProfile(owner)
@@ -139,6 +142,10 @@ export function AssistantReception({
   const receptionInstance = useId()
   const activeLink = linkedVisit?.id === inquiryId ? linkedVisit : undefined
   const appliedInquiryId = useRef('')
+  const lastDismissSignal = useRef(dismissSignal)
+  const wasOpen = useRef(false)
+  const onOpenChangeRef = useRef(onOpenChange)
+  onOpenChangeRef.current = onOpenChange
 
   const baseKey = useMemo(() => receptionBaseKey(owner), [owner])
   const searchKey = useMemo(() => [...baseKey, 'search', searchTerm], [baseKey, searchTerm])
@@ -252,6 +259,18 @@ export function AssistantReception({
   useEffect(() => {
     if (!available) setOpen(false)
   }, [available])
+
+  useEffect(() => {
+    if (dismissSignal === lastDismissSignal.current) return
+    lastDismissSignal.current = dismissSignal
+    setOpen(false)
+  }, [dismissSignal])
+
+  useEffect(() => {
+    if (open === wasOpen.current) return
+    wasOpen.current = open
+    onOpenChangeRef.current?.(open)
+  }, [open])
 
   useEffect(() => {
     if (!inquiryId) {
@@ -467,10 +486,9 @@ export function AssistantReception({
       ) : searched.length === 0 ? (
         <Empty description="没有匹配的同事助手" />
       ) : (
-        <List
-          dataSource={searched}
-          renderItem={(assistant) => (
-            <List.Item>
+        <ul className="soha-ai-reception-list is-compact">
+          {searched.map((assistant) => (
+            <li key={assistant.ownerId} className="soha-ai-reception-list__item">
               <Button
                 type="text"
                 block
@@ -491,9 +509,9 @@ export function AssistantReception({
                   </Space>
                 </Flex>
               </Button>
-            </List.Item>
-          )}
-        />
+            </li>
+          ))}
+        </ul>
       )}
 
       {selected ? (
@@ -573,7 +591,7 @@ export function AssistantReception({
     <Space orientation="vertical" size={12} style={{ width: '100%' }}>
       <Flex justify="flex-end">
         <Button
-          icon={<ReloadOutlined />}
+          icon={<AnimatedIcon name="refresh-cw" />}
           loading={query.isFetching || (Boolean(inquiryId) && linkedQuery.isFetching)}
           onClick={() => {
             void query.refetch()
@@ -595,11 +613,9 @@ export function AssistantReception({
           <Empty description={direction === 'sent' ? '还没有发出问询' : '暂无待办问询'} />
         )
       ) : (
-        <List
-          dataSource={items}
-          rowKey="id"
-          renderItem={(inquiry) => (
-            <List.Item style={{ display: 'block' }}>
+        <ul className="soha-ai-reception-list">
+          {items.map((inquiry) => (
+            <li key={inquiry.id} className="soha-ai-reception-list__item">
               <Space orientation="vertical" size={8} style={{ width: '100%' }}>
                 <Flex gap={8} align="center" wrap="wrap">
                   <Tag color={inquiry.status === 'pending' ? 'gold' : 'blue'}>
@@ -715,9 +731,9 @@ export function AssistantReception({
                 ) : null}
                 {replyTarget === inquiry.id && inquiry.status === 'pending' ? reply.feedback : null}
               </Space>
-            </List.Item>
-          )}
-        />
+            </li>
+          ))}
+        </ul>
       )}
     </Space>
   )
@@ -784,11 +800,20 @@ export function AssistantReception({
         <Button
           aria-label="助手问询"
           className="soha-ai-rail-action soha-icon-trigger"
-          icon={<CommentOutlined />}
+          icon={<AnimatedIcon name="chat" />}
           onClick={() => setOpen(true)}
         />
       </Tooltip>
-      <Drawer destroyOnHidden size={760} open={open} onClose={close} title="助手问询">
+      <SplitInspector
+        destroyOnHidden
+        width={400}
+        defaultWide
+        dataTestId="copilot-assistant-reception-inspector"
+        ariaLabel="助手问询"
+        open={open}
+        onClose={close}
+        title="助手问询"
+      >
         {send.isError && send.variables ? (
           <ContextFeedback
             type="error"
@@ -837,7 +862,7 @@ export function AssistantReception({
             },
           ]}
         />
-      </Drawer>
+      </SplitInspector>
     </>
   )
 }

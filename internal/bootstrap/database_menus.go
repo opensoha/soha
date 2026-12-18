@@ -24,13 +24,7 @@ type menuSeed struct {
 }
 
 var builtinMenuSeeds = []menuSeed{
-	{ID: "resource-monitoring", Path: "/resource-monitoring", LabelZH: "资源监控", LabelEN: "Resource Monitoring", IconKey: "gauge", SortOrder: 22, Enabled: true},
 	{ID: "resource-comparison", Path: "/resource-comparison", LabelZH: "差异对比", LabelEN: "Resource Comparison", IconKey: "panels-top-left", SortOrder: 23, Enabled: true},
-	{ID: "resource-monitoring-overview", ParentID: "resource-monitoring", Path: "/resource-monitoring/overview", LabelZH: "总览", LabelEN: "Overview", IconKey: "gauge", SortOrder: 1, Enabled: false},
-	{ID: "resource-monitoring-cpu", ParentID: "resource-monitoring", Path: "/resource-monitoring/cpu", LabelZH: "CPU", LabelEN: "Cpu", IconKey: "gauge", SortOrder: 2, Enabled: false},
-	{ID: "resource-monitoring-memory", ParentID: "resource-monitoring", Path: "/resource-monitoring/memory", LabelZH: "内存", LabelEN: "Memory", IconKey: "gauge", SortOrder: 3, Enabled: false},
-	{ID: "resource-monitoring-conntrack", ParentID: "resource-monitoring", Path: "/resource-monitoring/conntrack", LabelZH: "连接跟踪", LabelEN: "Conntrack", IconKey: "gauge", SortOrder: 4, Enabled: false},
-	{ID: "resource-monitoring-pods", ParentID: "resource-monitoring", Path: "/resource-monitoring/pods", LabelZH: "Pod 容量", LabelEN: "Pods", IconKey: "gauge", SortOrder: 5, Enabled: false},
 
 	{ID: "home-workbench", Path: "/portal", LabelZH: "首页", LabelEN: "Home", IconKey: "home", SortOrder: 1, Enabled: true},
 	{ID: "dashboard", Path: "/", LabelZH: "总览", LabelEN: "Dashboard", IconKey: "gauge", SortOrder: 10, Enabled: true},

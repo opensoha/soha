@@ -91,7 +91,7 @@ func (a tuiAPI) kubernetes(ctx context.Context, scope tuiScope, row *tuiRow) (an
 		return nil, err
 	}
 	if scope.section == "events" {
-		return a.read(ctx, kubernetesQuery(base+"/events", scope.namespace), &sohaapi.KubernetesClusterEventListEnvelope{})
+		return a.read(ctx, kubernetesNamespacesQuery(base+"/events", scope.namespace), &sohaapi.KubernetesClusterEventListEnvelope{})
 	}
 	action, name, namespace := "list", "", scope.namespace
 	if row != nil {

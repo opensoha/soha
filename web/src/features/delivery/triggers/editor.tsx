@@ -9,6 +9,7 @@ import type { DeliveryTrigger, DeliveryTriggerInput } from '../types'
 import { useUnsavedDocument } from '../documents/use-unsaved-document'
 import type { TriggerTarget } from './manager'
 import { calendarInput, calendarInstant } from './model'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 interface TriggerForm {
   name: string
@@ -137,6 +138,8 @@ export function TriggerEditor({
       okButtonProps={{ disabled: readOnly || save.blocked }}
       onOk={() => void submit()}
       onCancel={close}
+      style={viewportModalStyle}
+      styles={operationModalStyles}
     >
       {save.feedback}
       {error ? <ContextFeedback type="error" title="请修正触发器配置" description={error} /> : null}

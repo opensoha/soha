@@ -1,6 +1,7 @@
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ContextFeedback } from '@/components/context-feedback'
 import { useEffect, useRef, useState } from 'react'
-import { FolderOpenOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { Button, Input, Modal, Select, Space, Tag, Typography } from 'antd'
 import { useQuery } from '@tanstack/react-query'
 import type {
@@ -105,7 +106,7 @@ export function ChatContextSelection({
         <Button
           size="small"
           type="text"
-          icon={<FolderOpenOutlined />}
+          icon={<AnimatedIcon name="folder" />}
           aria-label="知识库与参考资料"
           disabled={disabled}
           onClick={() => setOpen(true)}
@@ -116,6 +117,9 @@ export function ChatContextSelection({
       <Modal
         open={open}
         title="知识库与参考资料"
+        destroyOnHidden
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         onCancel={() => setOpen(false)}
         footer={
           <Button type="primary" onClick={() => setOpen(false)}>

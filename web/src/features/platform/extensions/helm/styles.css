@@ -26,3 +26,31 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.soha-helm-chart-readme {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  --soha-chat-canvas: var(--soha-paper);
+  --soha-chat-elevated: var(--soha-paper);
+  --soha-chat-subtle: var(--soha-slot);
+  --soha-chat-text: var(--soha-text);
+  --soha-chat-text-secondary: var(--soha-muted);
+  --soha-chat-text-muted: var(--soha-muted);
+  --soha-chat-border: var(--soha-line);
+  --soha-chat-border-strong: var(--soha-border);
+  --soha-chat-primary-muted: color-mix(in srgb, var(--soha-primary) 10%, transparent);
+  --soha-chat-warning-bg: color-mix(in srgb, var(--soha-amber) 14%, transparent);
+  --soha-chat-info: var(--soha-primary);
+  --soha-chat-info-bg: color-mix(in srgb, var(--soha-primary) 10%, transparent);
+  --soha-chat-radius-control: var(--soha-radius-control);
+  --soha-chat-radius-card: var(--soha-radius-panel);
+  --soha-chat-radius-pill: 999px;
+  --soha-chat-font-mono: var(--soha-font-mono);
+  --soha-chat-size-meta: 12px;
+  --soha-chat-size-control: 13px;
+  --soha-chat-size-body: 14px;
+}
+
+:root[data-theme-mode='dark'] .soha-helm-chart-readme {
+  --soha-chat-primary-muted: color-mix(in srgb, var(--soha-primary) 18%, transparent);
+}

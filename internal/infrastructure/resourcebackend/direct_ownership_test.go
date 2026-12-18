@@ -194,7 +194,12 @@ func TestDirectInventoryCannotIntroduceExternalOwner(t *testing.T) {
 			case "Namespace":
 				_, err = direct.UpdateNamespace(context.Background(), "test", "app", domainresource.NamespaceUpsertInput{Labels: labels})
 			case "NamespaceCreate":
-				_, err = direct.CreateNamespace(context.Background(), "test", domainresource.NamespaceUpsertInput{Name: "app", Labels: labels})
+				manifest := domainresource.ResolvedCreateManifest{
+					Ref:     domainresource.ResourceCreateRef{Kind: "Namespace", Name: "app"},
+					Version: "v1", Resource: "namespaces",
+					Content: "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: app\n  labels:\n    kustomize.toolkit.fluxcd.io/name: external\n    kustomize.toolkit.fluxcd.io/namespace: flux-system\n",
+				}
+				err = direct.DryRunCreateManifest(t.Context(), "test", manifest, "")
 			}
 			if err == nil || writes.Load() != 0 {
 				t.Fatalf("owner introduction: %v, writes=%d", err, writes.Load())

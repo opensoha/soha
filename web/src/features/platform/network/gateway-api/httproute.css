@@ -53,7 +53,7 @@
   width: 100%;
   padding: 12px 14px;
   border-radius: var(--soha-radius-control);
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
 }
 .soha-httproute-match > div {
   display: flex;
@@ -61,7 +61,7 @@
 }
 .soha-httproute-and {
   flex: none;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: var(--soha-font-size-supporting);
 }
 .soha-httproute-match code,
@@ -77,6 +77,11 @@
   min-width: 0;
 }
 @media (max-width: 1000px) {
+  .soha-httproute-rule-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container soha-stage (max-width: 810px) {
   .soha-httproute-rule-grid {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -2,9 +2,9 @@
   max-width: 560px;
   margin: 0 auto 24px;
   padding: 10px 16px;
-  border: 1px solid var(--soha-hairline-strong);
-  border-radius: var(--soha-radius-panel, 12px);
-  background: color-mix(in srgb, var(--soha-bg-surface-muted) 76%, var(--soha-bg-surface));
+  border: 1px solid var(--soha-border);
+  border-radius: var(--soha-radius-panel, 10px);
+  background: var(--soha-slot);
 }
 
 .soha-step-form__steps .ant-steps-item-icon {
@@ -55,9 +55,9 @@
   max-width: none;
   margin-bottom: 18px;
   padding: 10px 16px;
-  border-radius: var(--soha-radius-panel, 12px);
-  background: color-mix(in srgb, var(--soha-bg-surface-muted) 84%, var(--soha-bg-surface));
-  backdrop-filter: blur(12px);
+  border-radius: var(--soha-radius-panel, 10px);
+  background: var(--soha-slot);
+  backdrop-filter: none;
 }
 
 @media (max-width: 640px) {

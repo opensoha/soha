@@ -3,6 +3,7 @@ import { parse } from 'yaml'
 import type { KubernetesResourceGraph } from '@opensoha/contracts/gen/ts/sohaapi'
 import { baselineResponse } from '../fixtures/baseline-data'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
+import { switchThemeMode } from '../fixtures/shell'
 
 const root = '/api/v1/clusters/cluster-a'
 const detailRoute = '/network/services/api?clusterId=cluster-a&namespace=monitoring'
@@ -121,8 +122,7 @@ spec:
   const evidence = await installMocks(context, page, (url, method) => {
     if (url.pathname.startsWith(root)) {
       if (method === 'GET') state.reads.push(url.pathname + url.search)
-      else if (!url.pathname.endsWith('/resource-creation/scope-decision'))
-        state.writes.push(method + ' ' + url.pathname)
+      else state.writes.push(method + ' ' + url.pathname)
     }
     if (url.pathname === '/api/v1/access/permission-snapshot') {
       const body = baselineResponse(url.pathname)!
@@ -147,30 +147,21 @@ spec:
       )
       return { body }
     }
-    if (url.pathname.endsWith('/resource-creation/scope-decision'))
-      return {
-        body: {
-          data: {
-            allowed: true,
-            scopeMode: 'namespace',
-            allowedNamespaces: ['monitoring', 'default'],
-          },
-        },
-      }
-    if (url.pathname === root + '/network/services' && method === 'GET')
+    if (url.pathname === root + '/namespaces') {
+      return { body: { data: [{ name: 'monitoring' }, { name: 'default' }] } }
+    }
+    if (url.pathname === root + '/network/services' && method === 'GET') {
+      const namespaces = url.searchParams.get('namespaces')?.split(',')
       return {
         body: {
           data: Array.from({ length: 35 }, (_, i) => ({
             ...service,
             name: i === 0 ? 'api' : `service-${String(i).padStart(2, '0')}`,
             namespace: i < 20 ? 'monitoring' : 'default',
-          })).filter(
-            (s) =>
-              !url.searchParams.get('namespace') ||
-              s.namespace === url.searchParams.get('namespace'),
-          ),
+          })).filter((item) => !namespaces || namespaces.includes(item.namespace)),
         },
       }
+    }
     if (url.pathname === root + '/network/services/api/detail')
       return state.fail
         ? {
@@ -285,6 +276,8 @@ test('continuous list, full port mappings, namespace switch and fixed action geo
 }) => {
   const { state, evidence } = await setup(context, page)
   await page.goto('/network/services?clusterId=cluster-a')
+  await page.getByRole('button', { name: '移除命名空间 default' }).click()
+  await expect(page.locator('.soha-resource-namespace-select')).toContainText('All（全部）')
   await expect(page.getByRole('status').filter({ hasText: '35 个 Service' })).toBeVisible()
   await expect(page.locator('.ant-pagination')).toHaveCount(0)
   await expect(
@@ -321,7 +314,10 @@ test('continuous list, full port mappings, namespace switch and fixed action geo
   await expect(page.locator('.ant-table-row').last()).toContainText('service-34')
   const before = await holder.evaluate((el) => el.scrollTop)
   await page.getByRole('button', { name: '刷新 Services', exact: true }).click()
-  await expect(page.getByRole('switch', { name: /自动刷新正常/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^自动刷新设置/ })).toHaveAttribute(
+    'data-refresh-state',
+    'live',
+  )
   expect(Math.abs((await holder.evaluate((el) => el.scrollTop)) - before)).toBeLessThan(3)
   await page.getByPlaceholder('搜索 Service / namespace / type / port / selector').fill('web-http')
   await expect(page.getByRole('status').filter({ hasText: '35 个 Service' })).toBeVisible()
@@ -335,7 +331,11 @@ test('continuous list, full port mappings, namespace switch and fixed action geo
   await expect(page.locator('.ant-table-row')).toHaveCount(1)
   await expect(page.locator('.ant-table-row')).toContainText('service-34')
   await page.getByRole('button', { name: '切换到命名空间 default' }).click()
-  await expect(page).toHaveURL(/namespace=default/)
+  await expect(page.locator('.soha-resource-namespace-select')).toContainText('default')
+  await expect
+    .poll(() => state.reads.some((path) => path.includes('/network/services?namespaces=default')))
+    .toBe(true)
+  await expect(page.locator('.ant-table-row')).toContainText('service-34')
   await expect(page.getByRole('columnheader', { name: '命名空间' })).toBeVisible()
   await expect
     .poll(() =>
@@ -521,11 +521,11 @@ test('related graph and list share data; header/card align at desktop, dark and 
       active(page).getByRole('application', { name: 'Kubernetes 资源关系图' }),
     ).toBeVisible()
   }
-  await page.getByRole('button', { name: '切换到深色模式' }).click()
+  await switchThemeMode(page, 'dark')
   await expect(
     active(page).locator('.soha-resource-graph-kind').filter({ hasText: 'Service' }),
   ).toBeVisible()
-  await page.getByRole('button', { name: '切换到浅色模式' }).click()
+  await switchThemeMode(page, 'light')
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.getByRole('tab', { name: '概览', exact: true }).click()
   await expect
@@ -558,7 +558,7 @@ test('related graph and list share data; header/card align at desktop, dark and 
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
       .toBe(true)
   }
-  await page.getByRole('button', { name: '切换到深色模式' }).click()
+  await switchThemeMode(page, 'dark')
   await expect(active(page)).toContainText('web-http')
   verifyBrowserEvidence(evidence)
 })
@@ -570,35 +570,55 @@ test('YAML draft survives tab changes, refresh and a conflict response', async (
   const { state, evidence } = await setup(context, page)
   await page.goto(detailRoute + '&tab=yaml')
   const editor = page.getByRole('textbox', { name: 'YAML 草稿编辑器', exact: true })
-  await expect(page.locator('.soha-k8s-yaml-editor .view-lines:visible').first()).toContainText(
-    'apiVersion',
-  )
+  await expect(
+    page
+      .locator(
+        '.soha-k8s-yaml-editor .monaco-editor:not(.original-in-monaco-diff-editor) .view-lines:visible',
+      )
+      .first(),
+  ).toContainText('apiVersion')
   await editor.press('ControlOrMeta+Home')
   await editor.pressSequentially('# task117-service-draft')
   await editor.press('Enter')
   await page.getByRole('tab', { name: '后端', exact: true }).click()
   await page.getByRole('tab', { name: 'YAML', exact: true }).click()
-  await expect(page.locator('.soha-k8s-yaml-editor .view-lines:visible').first()).toContainText(
-    'task117-service-draft',
-  )
+  await expect(
+    page
+      .locator(
+        '.soha-k8s-yaml-editor .monaco-editor:not(.original-in-monaco-diff-editor) .view-lines:visible',
+      )
+      .first(),
+  ).toContainText('task117-service-draft')
   const before = state.reads.filter((r) => r.includes('/yaml')).length
   await page.getByRole('button', { name: '刷新 Service', exact: true }).click()
   await expect
     .poll(() => state.reads.filter((r) => r.includes('/yaml')).length)
     .toBeGreaterThan(before)
-  await expect(page.locator('.soha-k8s-yaml-editor .view-lines:visible').first()).toContainText(
-    'task117-service-draft',
-  )
+  await expect(
+    page
+      .locator(
+        '.soha-k8s-yaml-editor .monaco-editor:not(.original-in-monaco-diff-editor) .view-lines:visible',
+      )
+      .first(),
+  ).toContainText('task117-service-draft')
   expect(state.writes).toEqual([])
   await active(page)
     .getByRole('button', { name: /应\s*用|Apply/ })
     .click()
+  await page
+    .getByRole('dialog', { name: '确认应用 YAML', exact: true })
+    .getByRole('button', { name: '确认应用', exact: true })
+    .click()
   await expect(page.locator('.soha-operation-feedback')).toContainText(
     'Service resourceVersion changed',
   )
-  await expect(page.locator('.soha-k8s-yaml-editor .view-lines:visible').first()).toContainText(
-    'task117-service-draft',
-  )
+  await expect(
+    page
+      .locator(
+        '.soha-k8s-yaml-editor .monaco-editor:not(.original-in-monaco-diff-editor) .view-lines:visible',
+      )
+      .first(),
+  ).toContainText('task117-service-draft')
   expect(state.writes).toEqual(['PUT ' + root + '/network/services/api/yaml'])
   verifyBrowserEvidence(evidence)
 })

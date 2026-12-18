@@ -1,10 +1,5 @@
 import '@opensoha/chat-ui/styles.css'
-import {
-  CloseOutlined,
-  ExpandAltOutlined,
-  FileSearchOutlined,
-  RobotOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import {
   ChatComposer,
   ChatHostProvider,
@@ -133,7 +128,7 @@ export function AIFloatingAssistantPanel({
       >
         <header className="soha-ai-panel__header">
           <div className="soha-ai-panel__title">
-            <RobotOutlined />
+            <AnimatedIcon name="bot" />
             <div>
               <Text strong>全局 AI 助手</Text>
               <div className="soha-ai-panel__subtitle">{contextDisplayName(context)}</div>
@@ -142,14 +137,14 @@ export function AIFloatingAssistantPanel({
           <Space size={4}>
             <Button
               aria-label="打开完整 AI Workbench"
-              icon={<ExpandAltOutlined />}
+              icon={<AnimatedIcon name="maximize-2" />}
               size="small"
               type="text"
               onClick={onOpenWorkbench}
             />
             <Button
               aria-label="关闭 AI 助手"
-              icon={<CloseOutlined />}
+              icon={<AnimatedIcon name="x" />}
               size="small"
               type="text"
               onClick={onClose}
@@ -176,7 +171,7 @@ export function AIFloatingAssistantPanel({
                     key={prompt}
                     block
                     disabled={disabled}
-                    icon={<FileSearchOutlined />}
+                    icon={<AnimatedIcon name="file-search" />}
                     size="small"
                     onClick={() => onQuickPrompt(prompt)}
                   >
@@ -205,7 +200,7 @@ export function AIFloatingAssistantPanel({
                       {normalizedRole === 'assistant' ? (
                         <div className="soha-chat-message-author">
                           <span className="soha-chat-message-author-label">
-                            <RobotOutlined aria-hidden="true" />
+                            <AnimatedIcon name="bot" />
                             <span>AI 助手</span>
                           </span>
                         </div>

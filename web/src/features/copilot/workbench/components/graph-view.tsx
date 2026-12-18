@@ -96,7 +96,7 @@ function graphEdges(graph: WorkbenchGraph, selectedNodeId: string | null): Workb
       opacity: selectedNodeId && ![item.source, item.target].includes(selectedNodeId) ? 0.25 : 1,
       strokeDasharray: item.relation === 'supports' ? '8 4' : undefined,
     },
-    labelStyle: { fontSize: 11, fill: 'var(--soha-text-secondary)' },
+    labelStyle: { fontSize: 12, fill: 'var(--soha-muted)' },
   }))
 }
 

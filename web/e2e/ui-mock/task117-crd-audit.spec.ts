@@ -1,5 +1,6 @@
 import { test, expect, definitions } from '../fixtures/crd-app'
 import { verifyGeometry } from '../fixtures/geometry'
+import { selectK8sCluster } from '../fixtures/shell'
 import type { Page } from '@playwright/test'
 
 const definition = definitions[0]
@@ -7,11 +8,7 @@ const groupPath = `/extensions/apis/${definition.group}`
 const listPath = `${groupPath}?clusterId=cluster-a&kind=${definition.name}&namespace=&tab=instances`
 
 async function selectOtherCluster(page: Page) {
-  await page.locator('.soha-platform-scope-select.is-cluster').click()
-  await page
-    .locator('.ant-select-item-option-content:visible')
-    .filter({ hasText: /^stage-cluster$/ })
-    .click()
+  await selectK8sCluster(page, 'stage-cluster')
 }
 
 async function expectSwitchedToCollection(page: Page) {
@@ -31,13 +28,19 @@ async function openDirtyEditor(page: Page) {
   await page.getByRole('button', { name: 'sample-widget', exact: true }).click()
   await page.getByRole('button', { name: '编辑 YAML', exact: true }).click()
   const editor = page.getByRole('textbox', { name: 'YAML 草稿编辑器', exact: true })
-  await expect(editor).toBeVisible()
+  await expect(page.locator('.soha-k8s-yaml-editor .editor.modified .view-lines')).toBeVisible()
+  await editor.focus()
+  await expect(editor).toBeFocused()
   await editor.press('ControlOrMeta+Home')
   await editor.pressSequentially('# audit-unsaved-browser-draft')
   await editor.press('Enter')
-  await expect(page.locator('.soha-k8s-yaml-editor .view-lines:visible').first()).toContainText(
-    'audit-unsaved-browser-draft',
-  )
+  await expect(
+    page
+      .locator(
+        '.soha-k8s-yaml-editor .monaco-editor:not(.original-in-monaco-diff-editor) .view-lines:visible',
+      )
+      .first(),
+  ).toContainText('audit-unsaved-browser-draft')
 }
 
 test('CRD instance return retains the all-namespace list and its search independently of object namespace', async ({
@@ -52,23 +55,25 @@ test('CRD instance return retains the all-namespace list and its search independ
   await page.getByRole('button', { name: 'sample-widget', exact: true }).click()
   await expect(page.locator('.soha-crd-resource-detail')).toContainText('资源摘要')
   let params = new URL(page.url()).searchParams
-  expect(params.get('namespace')).toBe('')
+  expect(params.has('namespace')).toBe(false)
   expect(params.get('resourceNamespace')).toBe('monitoring')
   expect(params.get('resource')).toBe('sample-widget')
   await page.getByRole('button', { name: /返回实例列表$/ }).click()
   await expect(search).toHaveValue('sample-widget')
   await expect(page.getByRole('button', { name: 'sample-widget', exact: true })).toBeVisible()
+  await expect(page.locator('.soha-resource-namespace-select').first()).toContainText('All（全部）')
   params = new URL(page.url()).searchParams
-  expect(params.get('namespace')).toBe('')
+  expect(params.has('namespace')).toBe(false)
   expect(params.has('resource')).toBe(false)
   expect(params.has('resourceNamespace')).toBe(false)
   const collectionReads = evidence.requests.filter((path) =>
     path.includes(`/${definition.name}/resources?`),
   )
-  expect(collectionReads.length).toBeGreaterThan(0)
-  expect(
-    collectionReads.every((path) => !new URL(path, 'http://fixture').searchParams.has('namespace')),
-  ).toBe(true)
+  const readScopes = collectionReads.map((path) => new URL(path, 'http://fixture').searchParams)
+  expect(new Set(readScopes.map((read) => read.get('namespaces')))).toEqual(
+    new Set([null, 'monitoring']),
+  )
+  expect(readScopes.every((read) => !read.has('namespace'))).toBe(true)
 })
 
 test('CRD instance with no view/update authorization never reads YAML, including a direct YAML link', async ({
@@ -103,7 +108,11 @@ test('the header cluster switch clears a clean CRD instance URL without opening 
   await expect(page.getByLabel('资源 YAML，只读', { exact: true })).toBeVisible()
   await selectOtherCluster(page)
   await expectSwitchedToCollection(page)
-  expect(evidence.requests.filter((path) => path.includes('cluster-b') && path.includes('/resources/sample-widget/'))).toEqual([])
+  expect(
+    evidence.requests.filter(
+      (path) => path.includes('cluster-b') && path.includes('/resources/sample-widget/'),
+    ),
+  ).toEqual([])
 })
 
 test('the header cluster switch honors the CRD draft confirmation and cancellation', async ({
@@ -121,10 +130,15 @@ test('the header cluster switch honors the CRD draft confirmation and cancellati
   await expect(page).toHaveURL(original)
   expect(evidence.requests.filter((path) => path.includes('cluster-b/extensions'))).toEqual([])
   await confirm.getByRole('button', { name: /^取\s*消$/ }).click()
+  await expect(confirm).toBeHidden()
   await expect(page).toHaveURL(original)
-  await expect(page.locator('.soha-k8s-yaml-editor .view-lines:visible').first()).toContainText(
-    'audit-unsaved-browser-draft',
-  )
+  await expect(
+    page
+      .locator(
+        '.soha-k8s-yaml-editor .monaco-editor:not(.original-in-monaco-diff-editor) .view-lines:visible',
+      )
+      .first(),
+  ).toContainText('audit-unsaved-browser-draft')
   await selectOtherCluster(page)
   await confirm.getByRole('button', { name: '放弃更改并切换', exact: true }).click()
   await expectSwitchedToCollection(page)
@@ -196,9 +210,13 @@ for (const variant of [
     await page.screenshot({ path: info.outputPath('crd-overview.png'), fullPage: true })
     await detail.getByRole('tab', { name: 'YAML', exact: true }).click()
     await expect(page.getByLabel('资源 YAML，只读', { exact: true })).toBeVisible()
-    await expect(page.locator('.soha-k8s-yaml-editor .view-lines:visible').first()).toContainText(
-      'apiVersion',
-    )
+    await expect(
+      page
+        .locator(
+          '.soha-k8s-yaml-editor .monaco-editor:not(.original-in-monaco-diff-editor) .view-lines:visible',
+        )
+        .first(),
+    ).toContainText('apiVersion')
     await expect(detail.getByRole('button', { name: '编辑 YAML', exact: true })).toHaveCount(0)
     await back.scrollIntoViewIfNeeded()
     await verifyGeometry(page, back)
@@ -226,9 +244,13 @@ test('BrowserRouter restores the exact history entry on dirty back, cancels safe
   await expect(confirm).toBeVisible()
   await expect(page).toHaveURL(original)
   expect(await page.evaluate(() => window.history.state.idx)).toBe(index)
-  await expect(page.locator('.soha-k8s-yaml-editor .view-lines:visible').first()).toContainText(
-    'audit-unsaved-browser-draft',
-  )
+  await expect(
+    page
+      .locator(
+        '.soha-k8s-yaml-editor .monaco-editor:not(.original-in-monaco-diff-editor) .view-lines:visible',
+      )
+      .first(),
+  ).toContainText('audit-unsaved-browser-draft')
   await confirm.getByRole('button', { name: /^取\s*消$/ }).click()
   await expect(confirm).toHaveCount(0)
   await expect(page).toHaveURL(original)
@@ -290,9 +312,17 @@ test('BrowserRouter pending apply blocks actual back and Group links without rem
     const original = page.url()
     const index = await page.evaluate(() => window.history.state.idx)
     await page.getByRole('button', { name: /^应\s*用$/ }).click()
+    await page
+      .getByRole('dialog', { name: '确认应用 YAML', exact: true })
+      .getByRole('button', { name: '确认应用', exact: true })
+      .click()
     await expect.poll(() => writes.length).toBe(1)
     expect(writes[0].content).toContain('audit-unsaved-browser-draft')
-    const visibleDraft = page.locator('.soha-k8s-yaml-editor .view-lines:visible').first()
+    const visibleDraft = page
+      .locator(
+        '.soha-k8s-yaml-editor .monaco-editor:not(.original-in-monaco-diff-editor) .view-lines:visible',
+      )
+      .first()
     await expect(visibleDraft).toContainText('audit-unsaved-browser-draft')
     await expect(page.getByRole('button', { name: /应\s*用$/ })).toBeDisabled()
     await selectOtherCluster(page)

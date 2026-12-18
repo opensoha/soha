@@ -1,25 +1,36 @@
-import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
-import {
-  AppstoreOutlined,
-  ArrowRightOutlined,
-  ClusterOutlined,
-  DeploymentUnitOutlined,
-  RocketOutlined,
-} from '@ant-design/icons'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
-import { Button, Card } from 'antd'
+import { Button, Card, Descriptions, Segmented, Space } from 'antd'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { ManagementState } from '@/components/management-list'
-import { OverviewHeroCard } from '@/components/overview-visuals'
+import { useInlineApiError } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { StatusTag } from '@/components/status-tag'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
 import { deliveryStageLabels, deliveryStatusLabels } from '../batches/model'
-import { isDeliveryReadyStatus, releaseBoardQualitySignal } from '../delivery-status'
+import {
+  isDeliveryFailureStatus,
+  isDeliveryReadyStatus,
+  releaseBoardQualitySignal,
+} from '../delivery-status'
 import { deliveryQueries } from '../queries'
-import type { DeliveryExecutionHistoryEntry, ExecutionTask } from '../domain-types'
+import type {
+  DeliveryExecutionHistoryEntry,
+  ExecutionTask,
+  ReleaseBoardEntry,
+} from '../domain-types'
+import type { DeliveryBatch } from '../types'
 import './overview.css'
+
+const DeliveryStreamView = lazy(() => import('./delivery-stream-view'))
+const RuntimeDetailContent = lazy(() =>
+  import('../runtime-detail/shared-page').then((module) => ({
+    default: module.RuntimeDetailContent,
+  })),
+)
 
 const ACTIVE_HISTORY_STATUSES = new Set([
   'pending',
@@ -38,6 +49,14 @@ const APPROVAL_HISTORY_STATUSES = new Set([
 ])
 const ACTIVE_TASK_STATUSES = new Set(['queued', 'dispatching', 'running'])
 
+type OverviewStepState = 'passed' | 'live' | 'failed' | 'pending'
+
+interface OverviewStep {
+  key: string
+  label: string
+  state: OverviewStepState
+}
+
 interface OverviewRecord {
   key: string
   title: string
@@ -46,6 +65,47 @@ interface OverviewRecord {
   status: string
   statusLabel?: string
   path?: string
+  runtimeKind?: 'build' | 'execution_task' | 'workflow'
+  runtimeId?: string
+  batchSummary?: DeliveryBatch
+  steps?: OverviewStep[]
+}
+
+type OverviewInspected =
+  | { kind: 'record'; record: OverviewRecord }
+  | { kind: 'board'; entry: ReleaseBoardEntry }
+  | null
+
+function resolveStepState(status?: string): OverviewStepState {
+  if (!status) return 'pending'
+  if (isDeliveryReadyStatus(status)) return 'passed'
+  if (isDeliveryFailureStatus(status)) return 'failed'
+  if (status !== 'pending' && status !== 'queued' && ACTIVE_HISTORY_STATUSES.has(status)) {
+    return 'live'
+  }
+  return 'pending'
+}
+
+function summarizeBatchSteps(batch: DeliveryBatch): OverviewStep[] {
+  const seen = new Map<string, OverviewStep>()
+  for (const node of batch.nodes) {
+    const label =
+      node.stage && node.stage !== 'barrier'
+        ? (deliveryStageLabels[node.stage] ?? node.name)
+        : node.name
+    if (!label) continue
+    const nextState = resolveStepState(node.status)
+    const prev = seen.get(label)
+    if (!prev) {
+      seen.set(label, { key: label, label, state: nextState })
+    } else if (nextState === 'failed' || (nextState === 'live' && prev.state !== 'failed')) {
+      seen.set(label, { key: label, label, state: nextState })
+    } else if (nextState === 'passed' && prev.state === 'pending') {
+      seen.set(label, { key: label, label, state: nextState })
+    }
+    if (seen.size >= 6) break
+  }
+  return [...seen.values()]
 }
 
 function historyRecord(
@@ -84,6 +144,8 @@ function historyRecord(
       ].join(' · '),
       status: batch.status,
       path: `/delivery/batches/${encodeURIComponent(batch.id)}`,
+      batchSummary: batch,
+      steps: summarizeBatchSteps(batch),
     }
   }
   if (entry.application) {
@@ -106,6 +168,13 @@ function historyRecord(
       path: run.deliveryBatchId
         ? `/delivery/batches/${encodeURIComponent(run.deliveryBatchId)}`
         : `/workflows/${encodeURIComponent(run.id)}`,
+      runtimeKind: 'workflow',
+      runtimeId: run.id,
+      steps: nodes.slice(0, 6).map((node, index) => ({
+        key: `${node.name}-${index}`,
+        label: node.name,
+        state: resolveStepState(node.status),
+      })),
     }
   }
   if (entry.build) {
@@ -116,6 +185,8 @@ function historyRecord(
       description: ['构建', build.sourceSystem].filter(Boolean).join(' · '),
       status: build.status,
       path: `/builds/${encodeURIComponent(build.id)}`,
+      runtimeKind: 'build',
+      runtimeId: build.id,
     }
   }
 }
@@ -127,22 +198,77 @@ function taskRecord(task: ExecutionTask): OverviewRecord {
     description: [task.providerKind, task.targetKind].filter(Boolean).join(' · '),
     status: task.status,
     path: `/delivery/execution-tasks/${encodeURIComponent(task.id)}`,
+    runtimeKind: 'execution_task',
+    runtimeId: task.id,
   }
+}
+
+function recordStatusTagProps(status: string, statusLabel?: string) {
+  const waitingForRunner = status === 'waiting_execution'
+  return {
+    value: waitingForRunner
+      ? 'checking'
+      : APPROVAL_HISTORY_STATUSES.has(status)
+        ? 'warning'
+        : status,
+    label:
+      statusLabel ??
+      (waitingForRunner
+        ? deliveryStatusLabels.waiting_execution
+        : APPROVAL_HISTORY_STATUSES.has(status)
+          ? '待审批'
+          : undefined),
+  }
+}
+
+function InlinePipelineSteps({ steps }: { steps?: OverviewStep[] }) {
+  if (!steps?.length) return null
+  return (
+    <div className="soha-delivery-pipe" aria-label="阶段进度">
+      {steps.map((step, index) => (
+        <span key={step.key} className="soha-delivery-pipe__segment">
+          <span className={`soha-delivery-pipe__step is-${step.state}`}>
+            <i className="soha-delivery-pipe__dot" aria-hidden="true">
+              {step.state === 'passed'
+                ? '✓'
+                : step.state === 'failed'
+                  ? '!'
+                  : step.state === 'live'
+                    ? '●'
+                    : ''}
+            </i>
+            <span>{step.label}</span>
+          </span>
+          {index < steps.length - 1 ? (
+            <span className="soha-delivery-pipe__conn" aria-hidden="true" />
+          ) : null}
+        </span>
+      ))}
+    </div>
+  )
 }
 
 function OverviewRecords({
   records,
   active = false,
+  actionVariant = 'inspect',
+  inspectedKey,
+  onInspect,
 }: {
   records: OverviewRecord[]
   active?: boolean
+  actionVariant?: 'inspect' | 'waiting' | 'recent'
+  inspectedKey?: string
+  onInspect: (record: OverviewRecord) => void
 }) {
   return (
     <div className="soha-delivery-overview-records" data-active={active}>
-      {records.map(({ key, title, description, stage, status, statusLabel, path }) => {
+      {records.map((record) => {
+        const { key, title, description, stage, status, statusLabel, path, steps } = record
         const context = [description, active ? undefined : stage].filter(Boolean).join(' · ')
-        const waitingForRunner = status === 'waiting_execution'
-        const content = (
+        const tagProps = recordStatusTagProps(status, statusLabel)
+        const isChosen = inspectedKey === `record:${key}`
+        const mainContent = (
           <>
             <span className="soha-delivery-overview-record-main">
               <strong title={active ? title : undefined}>{title}</strong>
@@ -153,33 +279,45 @@ function OverviewRecords({
                 </small>
               ) : null}
             </span>
-            <StatusTag
-              value={
-                waitingForRunner
-                  ? 'checking'
-                  : APPROVAL_HISTORY_STATUSES.has(status)
-                    ? 'warning'
-                    : status
-              }
-              label={
-                statusLabel ??
-                (waitingForRunner
-                  ? deliveryStatusLabels.waiting_execution
-                  : APPROVAL_HISTORY_STATUSES.has(status)
-                    ? '待审批'
-                    : undefined)
-              }
-            />
+            <span className="soha-delivery-overview-record__meta">
+              <StatusTag value={tagProps.value} label={tagProps.label} />
+              {actionVariant === 'waiting' ? (
+                <span className="soha-delivery-line__cta">
+                  {statusLabel === '阻塞' ? '查看排查' : '去审批'}
+                </span>
+              ) : null}
+            </span>
           </>
         )
-        return path ? (
-          <Link className="soha-delivery-overview-record" key={key} to={path}>
-            {content}
-          </Link>
-        ) : (
-          <div className="soha-delivery-overview-record" key={key}>
-            {content}
-          </div>
+
+        return (
+          <article
+            key={key}
+            className={
+              active
+                ? `soha-delivery-run-card${isChosen ? ' is-chosen' : ''}`
+                : `soha-delivery-line-row${isChosen ? ' is-chosen' : ''}`
+            }
+          >
+            <div className="soha-delivery-overview-row">
+              {path ? (
+                <Link className="soha-delivery-overview-record" to={path}>
+                  {mainContent}
+                </Link>
+              ) : (
+                <div className="soha-delivery-overview-record">{mainContent}</div>
+              )}
+              <Button
+                type="text"
+                size="small"
+                className="soha-delivery-overview-row__inspect soha-icon-trigger"
+                icon={<AnimatedIcon name="panel-right" />}
+                aria-label={`速览 ${title}`}
+                onClick={() => onInspect(record)}
+              />
+            </div>
+            {active ? <InlinePipelineSteps steps={steps} /> : null}
+          </article>
         )
       })}
     </div>
@@ -214,13 +352,26 @@ function QueryState({
 
 function SectionLink({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <Link to={to}>
-      {children} <ArrowRightOutlined aria-hidden="true" />
+    <Link className="soha-delivery-section-link soha-icon-trigger" to={to}>
+      {children} <AnimatedIcon name="arrow-right" />
     </Link>
   )
 }
 
+interface StatTile {
+  key: string
+  label: string
+  value: number | string
+  helper?: ReactNode
+  tone?: 'default' | 'link' | 'warning' | 'success'
+  to?: string
+}
+
 export function DeliveryOverviewPage() {
+  const navigate = useNavigate()
+  const [viewMode, setViewMode] = useState<'business' | 'stream'>('business')
+  const [inspected, setInspected] = useState<OverviewInspected>(null)
+
   const permissionQuery = usePermissionSnapshot()
   const snapshot = permissionQuery.data?.data
   const canViewApplications = hasPermission(snapshot, 'delivery.applications.view')
@@ -252,6 +403,19 @@ export function DeliveryOverviewPage() {
   const recent = useQuery(
     deliveryQueries.executionHistory({ status: 'all', limit: 24 }, canViewHistory),
   )
+
+  useInlineApiError(
+    applications.isError ? applications.error : (applications.failureReason ?? null),
+  )
+  useInlineApiError(
+    environments.isError ? environments.error : (environments.failureReason ?? null),
+  )
+  useInlineApiError(board.isError ? board.error : (board.failureReason ?? null))
+  useInlineApiError(bundles.isError ? bundles.error : (bundles.failureReason ?? null))
+  useInlineApiError(tasks.isError ? tasks.error : (tasks.failureReason ?? null))
+  useInlineApiError(active.isError ? active.error : (active.failureReason ?? null))
+  useInlineApiError(approval.isError ? approval.error : (approval.failureReason ?? null))
+  useInlineApiError(recent.isError ? recent.error : (recent.failureReason ?? null))
 
   const names = new Map(visibleApps.map(({ id, name }) => [id, name]))
   const visibleTasks = useTaskHistory ? (readableQueryData(tasks) ?? []) : []
@@ -308,42 +472,86 @@ export function DeliveryOverviewPage() {
         .sort((a, b) => (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt))
         .slice(0, 6)
         .map(taskRecord)
-  const metrics: Array<{ label: string; value: number | undefined }> = []
-  const metricQueries = []
+
+  const metricQueries: Array<Pick<UseQueryResult, 'isLoading' | 'isError' | 'refetch'>> = []
+  const statTiles: StatTile[] = []
+
   if (canViewApplications) {
-    metrics.push({ label: '应用', value: applications.isSuccess ? visibleApps.length : undefined })
     metricQueries.push(applications)
-    if (canViewServices) {
-      const serviceCounts = visibleApps.map((app) => app.serviceCount)
-      metrics.push({
-        label: '服务',
-        value:
-          applications.isSuccess && serviceCounts.every((count) => typeof count === 'number')
-            ? serviceCounts.reduce((total, count) => total + (count ?? 0), 0)
-            : undefined,
-      })
-    }
+    const serviceCounts = visibleApps.map((app) => app.serviceCount)
+    const totalServices =
+      canViewServices &&
+      applications.isSuccess &&
+      serviceCounts.every((count) => typeof count === 'number')
+        ? serviceCounts.reduce((total, count) => total + (count ?? 0), 0)
+        : undefined
+    statTiles.push({
+      key: 'apps',
+      label: '应用',
+      value: applications.isSuccess ? visibleApps.length : '—',
+      helper: canViewServices ? (
+        <span className="soha-delivery-stat-sub">
+          服务<span>{totalServices ?? '—'}</span>
+        </span>
+      ) : (
+        '当前可见受管应用'
+      ),
+      to: '/applications',
+    })
   }
   if (canViewBoard) {
+    metricQueries.push(board)
     const clusters = (board.data ?? []).flatMap((entry) =>
       (entry.targets ?? []).map((target) => target.clusterId).filter(Boolean),
     )
-    metrics.push({
+    statTiles.push({
+      key: 'clusters',
       label: '发布目标涉及集群',
-      value: board.isSuccess ? new Set(clusters).size : undefined,
+      value: board.isSuccess ? new Set(clusters).size : '—',
+      helper: '发布目标集群分布',
+      to: '/release-board',
     })
-    metricQueries.push(board)
   }
   if (canViewEnvironments && !canViewBoard) {
-    metrics.push({
-      label: '环境绑定',
-      value: environments.isSuccess ? environments.data.length : undefined,
-    })
     metricQueries.push(environments)
+    statTiles.push({
+      key: 'environments',
+      label: '环境绑定',
+      value: environments.isSuccess ? environments.data.length : '—',
+      helper: '已配置交付环境',
+    })
   }
   if (canViewBundles && !canViewApplications) {
-    metrics.push({ label: '版本包', value: bundles.isSuccess ? bundles.data.length : undefined })
     metricQueries.push(bundles)
+    statTiles.push({
+      key: 'bundles',
+      label: '版本包',
+      value: bundles.isSuccess ? bundles.data.length : '—',
+      helper: '不可变交付制品',
+    })
+  }
+
+  const showExecutions = canViewHistory || useTaskHistory
+  const showWaiting = canViewWorkflows || canViewBoard
+  if (showExecutions) {
+    statTiles.push({
+      key: 'running',
+      label: '正在运行',
+      value: activeRecords.length,
+      helper: '流水线与批次活动',
+      tone: 'link',
+      to: canViewHistory ? '/release-board?view=active' : '/delivery/execution-tasks',
+    })
+  }
+  if (showWaiting) {
+    statTiles.push({
+      key: 'waiting',
+      label: '待处理',
+      value: waitingRecords.length,
+      helper: waitingRecords.length > 0 ? '需审批放行或排查阻塞' : '暂无审批阻塞项',
+      tone: waitingRecords.length > 0 ? 'warning' : 'success',
+      to: canViewBoard ? '/delivery/analysis' : undefined,
+    })
   }
 
   const state = permissionQuery.isError ? (
@@ -354,17 +562,69 @@ export function DeliveryOverviewPage() {
   ) : permissionQuery.isLoading ? (
     <ManagementState kind="loading" />
   ) : null
-  const showExecutions = canViewHistory || useTaskHistory
-  const showWaiting = canViewWorkflows || canViewBoard
   const waitingQueries = [...(canViewWorkflows ? [approval] : []), ...(canViewBoard ? [board] : [])]
   const activeQuery = canViewHistory ? active : tasks
   const recentQuery = canViewHistory ? recent : tasks
 
+  const boardEntries = canViewBoard ? (readableQueryData(board) ?? []) : []
+
+  const inspectedKey =
+    inspected?.kind === 'record'
+      ? `record:${inspected.record.key}`
+      : inspected?.kind === 'board'
+        ? `board:${inspected.entry.applicationEnvironmentId}`
+        : undefined
+
+  const inspectedTitle =
+    inspected?.kind === 'record'
+      ? inspected.record.title
+      : inspected?.kind === 'board'
+        ? `${inspected.entry.applicationName} · ${inspected.entry.environmentName || inspected.entry.environmentKey || inspected.entry.environmentId}`
+        : undefined
+
+  const inspectedFullPath =
+    inspected?.kind === 'record'
+      ? inspected.record.path
+      : inspected?.kind === 'board'
+        ? `/applications/${encodeURIComponent(inspected.entry.applicationId)}?applicationEnvironmentId=${encodeURIComponent(inspected.entry.applicationEnvironmentId)}`
+        : undefined
+
   return (
-    <div className="soha-page soha-overview-page soha-delivery-overview-page">
+    <div className="soha-page soha-delivery-overview-page">
       <h1 className="soha-delivery-overview-heading">持续交付总览</h1>
+      <div className="soha-delivery-overview-bar">
+        <div className="soha-delivery-overview-bar__left">
+          <Segmented
+            value={viewMode}
+            onChange={(value) => setViewMode(value === 'stream' ? 'stream' : 'business')}
+            options={[
+              { value: 'business', label: '业务概览' },
+              { value: 'stream', label: '流线预览' },
+            ]}
+          />
+        </div>
+        <Space size={8} wrap>
+          {canViewBoard ? (
+            <Link to="/release-board">
+              <Button>发布看板</Button>
+            </Link>
+          ) : canViewTasks ? (
+            <Link to="/delivery/execution-tasks">
+              <Button>查看执行任务</Button>
+            </Link>
+          ) : null}
+          {canViewApplications ? (
+            <Link to="/applications">
+              <Button type="primary" icon={<AnimatedIcon name="layout-grid" />}>
+                应用中心
+              </Button>
+            </Link>
+          ) : null}
+        </Space>
+      </div>
+
       {state ??
-        (!showExecutions && !showWaiting && !metrics.length ? (
+        (!showExecutions && !showWaiting && !statTiles.length ? (
           <ManagementState kind="no-permission" />
         ) : (
           <>
@@ -372,341 +632,262 @@ export function DeliveryOverviewPage() {
             {waitingQueries.some((q) => q.isError) ? (
               <QueryState queries={waitingQueries} label="待处理记录" />
             ) : null}
-            <div className="soha-overview-bento-top">
-              <OverviewHeroCard
-                variant="delivery"
-                eyebrowIcon={<RocketOutlined />}
-                eyebrowLabel="持续交付流水线脉冲"
-                value={activeRecords.length + recentRecords.length}
-                valueSuffix="条近期流水线与批次活动"
-                kpis={metrics.slice(0, 2).map((m) => ({
-                  key: m.label,
-                  label: m.label,
-                  value: m.value ?? '—',
-                }))}
-                telemetryNodes={[
-                  {
-                    id: 'git-source',
-                    label: `APPS · ${visibleApps.length}`,
-                    title: '受管应用与仓库触发',
-                    metric: `${visibleApps.length} 个应用接入流水线`,
-                    status: 'primary',
-                    path: canViewApplications ? '/applications' : undefined,
-                  },
-                  {
-                    id: 'ci-build',
-                    label: `RUNNING · ${activeRecords.length}`,
-                    title: '正在执行的流水线与批次',
-                    metric: activeRecords[0]?.title || `${activeRecords.length} 条运行记录`,
-                    status: activeRecords.length > 0 ? 'primary' : 'healthy',
-                    path: canViewBoard ? '/release-board?view=active' : '/delivery/execution-tasks',
-                  },
-                  {
-                    id: 'canary-gate',
-                    label:
-                      waitingRecords.length > 0
-                        ? `APPROVAL · ${waitingRecords.length}`
-                        : 'CANARY · OK',
-                    title: '审批与灰度放量门禁',
-                    metric:
-                      waitingRecords.length > 0
-                        ? `${waitingRecords.length} 项待审批或受阻`
-                        : '暂无阻塞审批项',
-                    status: waitingRecords.length > 0 ? 'warning' : 'healthy',
-                    path: canViewBoard ? '/release-board' : undefined,
-                  },
-                  {
-                    id: 'prod-live',
-                    label: `RECENT · ${recentRecords.length}`,
-                    title: '近期已完成生产交付',
-                    metric: `${recentRecords.length} 条近期执行记录已收敛`,
-                    status: 'healthy',
-                    path: canViewBoard ? '/release-board?view=recent' : '/delivery/execution-tasks',
-                  },
-                ]}
-                embeddedPods={(metrics.length
-                  ? metrics
-                  : [
-                      { label: '正在运行', value: activeRecords.length },
-                      { label: '待处理', value: waitingRecords.length },
-                      { label: '最近执行', value: recentRecords.length },
-                    ]
-                )
-                  .slice(0, 3)
-                  .map(({ label, value }, idx) => ({
-                    key: label,
-                    label,
-                    value: value ?? '—',
-                    helper:
-                      idx === 0
-                        ? '当前可见交付范围'
-                        : idx === 1
-                          ? '关联受管服务拓扑'
-                          : '多环境目标覆盖',
-                    icon:
-                      idx === 0 ? (
-                        <AppstoreOutlined />
-                      ) : idx === 1 ? (
-                        <DeploymentUnitOutlined />
-                      ) : (
-                        <ClusterOutlined />
-                      ),
-                    to:
-                      idx === 0 && canViewApplications
-                        ? '/applications'
-                        : canViewBoard
-                          ? '/release-board'
-                          : undefined,
-                  }))}
-                segments={[
-                  {
-                    key: 'running',
-                    label: '正在运行',
-                    value: activeRecords.length,
-                    tone: 'primary',
-                  },
-                  {
-                    key: 'waiting',
-                    label: '待审批 / 阻塞',
-                    value: waitingRecords.length,
-                    tone: 'warning',
-                  },
-                  {
-                    key: 'recent',
-                    label: '近期已结束',
-                    value: recentRecords.length,
-                    tone: 'success',
-                  },
-                ]}
-                ctaLabel={canViewBoard ? '进入发布看板' : '查看执行任务'}
-                ctaTo={canViewBoard ? '/release-board' : '/delivery/execution-tasks'}
-                detailDrawerTitle="持续交付流水线与批次明细"
-                graphicDeck={[
-                  {
-                    key: 'delivery-pass-rings',
-                    kind: 'rings',
-                    title: '交付批次通行光谱环',
-                    subtitle: '构建 · 门禁 · 生产切流',
-                    actionLabel: '发布看板',
-                    actionTo: canViewBoard ? '/release-board' : '/delivery/execution-tasks',
-                    centerValue: `${activeRecords.length + recentRecords.length}`,
-                    centerLabel: '活跃与完成',
-                    rings: [
-                      {
-                        key: 'recent',
-                        label: '近期已收敛',
-                        value: recentRecords.length,
-                        ratio:
-                          recentRecords.length /
-                          Math.max(
-                            1,
-                            activeRecords.length + waitingRecords.length + recentRecords.length,
-                          ),
-                        tone: 'success',
-                        to: canViewBoard ? '/release-board?view=recent' : undefined,
-                      },
-                      {
-                        key: 'running',
-                        label: '执行中流水线',
-                        value: activeRecords.length,
-                        ratio:
-                          activeRecords.length /
-                          Math.max(
-                            1,
-                            activeRecords.length + waitingRecords.length + recentRecords.length,
-                          ),
-                        tone: 'primary',
-                        to: canViewBoard ? '/release-board?view=active' : undefined,
-                      },
-                      {
-                        key: 'waiting',
-                        label: '待审批与阻塞',
-                        value: waitingRecords.length,
-                        ratio:
-                          waitingRecords.length /
-                          Math.max(
-                            1,
-                            activeRecords.length + waitingRecords.length + recentRecords.length,
-                          ),
-                        tone: waitingRecords.length > 0 ? 'warning' : 'neutral',
-                        to: canViewBoard ? '/release-board' : undefined,
-                      },
-                    ],
-                  },
-                  {
-                    key: 'delivery-stage-spectrum',
-                    kind: 'spectrum',
-                    title: '应用拓扑与阶段吞吐频谱',
-                    subtitle: '全链路交付漏斗脉冲',
-                    actionLabel: '应用列表',
-                    actionTo: canViewApplications ? '/applications' : undefined,
-                    bars: [
-                      {
-                        key: 'apps',
-                        label: '受管应用',
-                        value: visibleApps.length,
-                        tone: 'primary',
-                        to: canViewApplications ? '/applications' : undefined,
-                      },
-                      {
-                        key: 'services',
-                        label: '微服务',
-                        value: metrics.find((m) => m.label === '服务')?.value ?? 0,
-                        tone: 'primary',
-                      },
-                      {
-                        key: 'active',
-                        label: '运行中',
-                        value: activeRecords.length,
-                        tone: 'primary',
-                      },
-                      {
-                        key: 'waiting',
-                        label: '灰度审批',
-                        value: waitingRecords.length,
-                        tone: waitingRecords.length > 0 ? 'warning' : 'neutral',
-                      },
-                      {
-                        key: 'done',
-                        label: '近期完成',
-                        value: recentRecords.length,
-                        tone: 'success',
-                      },
-                    ],
-                  },
-                  {
-                    key: 'delivery-gate-radar',
-                    kind: 'radar',
-                    title: '灰度审批与运行批次雷达',
-                    subtitle:
-                      waitingRecords.length > 0
-                        ? `${waitingRecords.length} 项待放行`
-                        : '流水线顺畅',
-                    actionLabel: '任务流',
-                    actionTo: canViewTasks ? '/delivery/execution-tasks' : undefined,
-                    emptyLabel: '暂无正在运行的记录',
-                    blips: [
-                      ...waitingRecords.slice(0, 2).map((rec) => ({
-                        key: `wait-${rec.key}`,
-                        label: rec.title,
-                        badge: rec.statusLabel || '待审批',
-                        tone:
-                          rec.status === 'failed'
-                            ? ('danger' as const)
-                            : ('warning' as const),
-                      })),
-                      ...activeRecords.slice(0, 2).map((rec) => ({
-                        key: `act-${rec.key}`,
-                        label: rec.title,
-                        badge:
-                          [
-                            rec.status === 'waiting_execution'
-                              ? deliveryStatusLabels.waiting_execution
-                              : rec.statusLabel,
-                            rec.stage ? `当前阶段 ${rec.stage}` : undefined,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ') || '执行中',
-                        tone: 'primary' as const,
-                      })),
-                      ...recentRecords.slice(0, 1).map((rec) => ({
-                        key: `rec-${rec.key}`,
-                        label: rec.title,
-                        badge: '已收敛',
-                        tone: 'success' as const,
-                      })),
-                    ].slice(0, 5),
-                  },
-                ]}
-              />
-              {showExecutions || showWaiting ? (
-                <div
-                  className="soha-delivery-overview-panels"
-                  data-paired={showExecutions && showWaiting}
-                >
-                  {showExecutions ? (
-                    <Card
-                      size="small"
-                      className="soha-overview-panel-card"
-                      title={<h2 className="soha-delivery-overview-panel-heading">正在运行</h2>}
-                      extra={
-                        <SectionLink
-                          to={
-                            canViewHistory
-                              ? '/release-board?view=active'
-                              : '/delivery/execution-tasks'
-                          }
+            {metricQueries.some((query) => query.isError) ? (
+              <QueryState queries={metricQueries} label="部分统计" />
+            ) : null}
+
+            {viewMode === 'stream' ? (
+              <Suspense
+                fallback={<ManagementState compact kind="loading" title="正在加载流线视图" />}
+              >
+                <DeliveryStreamView
+                  board={boardEntries}
+                  canViewBoard={canViewBoard}
+                  onInspectBoardEntry={(entry) => setInspected({ kind: 'board', entry })}
+                />
+              </Suspense>
+            ) : (
+              <div className="soha-delivery-overview-stack">
+                {statTiles.length ? (
+                  <div className="soha-delivery-overview-stats" role="list">
+                    {statTiles.map((tile) => {
+                      const inner = (
+                        <>
+                          <span className="soha-delivery-stat-tile__label">{tile.label}</span>
+                          <strong
+                            className={`soha-delivery-stat-tile__value is-${tile.tone ?? 'default'}`}
+                          >
+                            {tile.value}
+                          </strong>
+                          {tile.helper ? (
+                            <span className="soha-delivery-stat-tile__helper">{tile.helper}</span>
+                          ) : null}
+                        </>
+                      )
+                      return tile.to ? (
+                        <Link
+                          key={tile.key}
+                          role="listitem"
+                          className="soha-delivery-stat-tile is-link"
+                          to={tile.to}
                         >
-                          查看进行中
-                        </SectionLink>
-                      }
-                    >
-                      <QueryState queries={[activeQuery]} label="运行记录" />
-                      {activeRecords.length ? (
-                        <OverviewRecords records={activeRecords} active />
-                      ) : activeQuery.isSuccess ? (
-                        <ManagementState
-                          bordered={false}
-                          compact
-                          kind="empty"
-                          title="暂无正在运行的记录"
-                        />
-                      ) : null}
-                    </Card>
-                  ) : null}
-                  {showWaiting ? (
-                    <Card
-                      size="small"
-                      className="soha-overview-panel-card"
-                      title={<h2 className="soha-delivery-overview-panel-heading">待处理</h2>}
-                    >
-                      <QueryState queries={waitingQueries} label="待处理记录" />
-                      {waitingRecords.length ? (
-                        <OverviewRecords records={waitingRecords} />
-                      ) : waitingQueries.every((query) => query.isSuccess) ? (
-                        <ManagementState
-                          bordered={false}
-                          compact
-                          kind="empty"
-                          title="暂无审批或阻塞待处理"
-                        />
-                      ) : null}
-                    </Card>
-                  ) : null}
-                </div>
-              ) : null}
-              {showExecutions ? (
-                <Card
-                  size="small"
-                  className="soha-overview-panel-card"
-                  title={<h2 className="soha-delivery-overview-panel-heading">最近执行</h2>}
-                  extra={
-                    <SectionLink
-                      to={canViewHistory ? '/release-board?view=recent' : '/delivery/execution-tasks'}
-                    >
-                      查看执行记录
-                    </SectionLink>
-                  }
-                >
-                  <QueryState queries={[recentQuery]} label="执行记录" />
-                  {recentRecords.length ? (
-                    <OverviewRecords records={recentRecords} />
-                  ) : recentQuery.isSuccess ? (
-                    <ManagementState
-                      bordered={false}
-                      compact
-                      kind="empty"
-                      title="近期记录中暂无已结束的执行"
-                    />
-                  ) : null}
-                </Card>
-              ) : null}
-              {metricQueries.some((query) => query.isError) ? (
-                <QueryState queries={metricQueries} label="部分统计" />
-              ) : null}
-            </div>
+                          {inner}
+                        </Link>
+                      ) : (
+                        <div key={tile.key} role="listitem" className="soha-delivery-stat-tile">
+                          {inner}
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : null}
+
+                {showExecutions || showWaiting ? (
+                  <div
+                    className="soha-delivery-overview-panels"
+                    data-paired={showExecutions && showWaiting}
+                  >
+                    {showExecutions ? (
+                      <Card
+                        size="small"
+                        className="soha-overview-panel-card"
+                        title={<h2 className="soha-delivery-overview-panel-heading">正在运行</h2>}
+                        extra={
+                          <SectionLink
+                            to={
+                              canViewHistory
+                                ? '/release-board?view=active'
+                                : '/delivery/execution-tasks'
+                            }
+                          >
+                            查看进行中
+                          </SectionLink>
+                        }
+                      >
+                        <QueryState queries={[activeQuery]} label="运行记录" />
+                        {activeRecords.length ? (
+                          <OverviewRecords
+                            records={activeRecords}
+                            active
+                            inspectedKey={inspectedKey}
+                            onInspect={(record) => setInspected({ kind: 'record', record })}
+                          />
+                        ) : activeQuery.isSuccess ? (
+                          <ManagementState
+                            bordered={false}
+                            compact
+                            kind="empty"
+                            title="暂无正在运行的记录"
+                          />
+                        ) : null}
+                      </Card>
+                    ) : null}
+                    {showWaiting ? (
+                      <Card
+                        size="small"
+                        className="soha-overview-panel-card"
+                        title={<h2 className="soha-delivery-overview-panel-heading">待处理</h2>}
+                        extra={<span className="soha-delivery-overview-scope">审批与阻塞门禁</span>}
+                      >
+                        <QueryState queries={waitingQueries} label="待处理记录" />
+                        {waitingRecords.length ? (
+                          <OverviewRecords
+                            records={waitingRecords}
+                            actionVariant="waiting"
+                            inspectedKey={inspectedKey}
+                            onInspect={(record) => setInspected({ kind: 'record', record })}
+                          />
+                        ) : waitingQueries.every((query) => query.isSuccess) ? (
+                          <ManagementState
+                            bordered={false}
+                            compact
+                            kind="empty"
+                            title="暂无审批或阻塞待处理"
+                          />
+                        ) : null}
+                      </Card>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {showExecutions ? (
+                  <Card
+                    size="small"
+                    className="soha-overview-panel-card"
+                    title={<h2 className="soha-delivery-overview-panel-heading">最近执行</h2>}
+                    extra={
+                      <SectionLink
+                        to={
+                          canViewHistory
+                            ? '/release-board?view=recent'
+                            : '/delivery/execution-tasks'
+                        }
+                      >
+                        查看执行记录
+                      </SectionLink>
+                    }
+                  >
+                    <QueryState queries={[recentQuery]} label="执行记录" />
+                    {recentRecords.length ? (
+                      <OverviewRecords
+                        records={recentRecords}
+                        actionVariant="recent"
+                        inspectedKey={inspectedKey}
+                        onInspect={(record) => setInspected({ kind: 'record', record })}
+                      />
+                    ) : recentQuery.isSuccess ? (
+                      <ManagementState
+                        bordered={false}
+                        compact
+                        kind="empty"
+                        title="近期记录中暂无已结束的执行"
+                      />
+                    ) : null}
+                  </Card>
+                ) : null}
+              </div>
+            )}
           </>
         ))}
+
+      <SplitInspector
+        open={Boolean(inspected)}
+        width={440}
+        destroyOnHidden
+        title={inspectedTitle}
+        onOpenFull={inspectedFullPath ? () => navigate(inspectedFullPath) : undefined}
+        onClose={() => setInspected(null)}
+        dataTestId="delivery-overview-inspector"
+      >
+        {inspected?.kind === 'record' ? (
+          inspected.record.runtimeKind && inspected.record.runtimeId ? (
+            <Suspense fallback={<ManagementState compact kind="loading" />}>
+              <RuntimeDetailContent
+                kind={inspected.record.runtimeKind}
+                recordId={inspected.record.runtimeId}
+                embedded
+              />
+            </Suspense>
+          ) : inspected.record.batchSummary ? (
+            <Space orientation="vertical" size={14} style={{ width: '100%' }}>
+              <Descriptions size="small" column={1} bordered>
+                <Descriptions.Item label="交付批次">
+                  {inspected.record.batchSummary.definition.name}
+                </Descriptions.Item>
+                <Descriptions.Item label="当前状态">
+                  <StatusTag
+                    value={
+                      recordStatusTagProps(inspected.record.status, inspected.record.statusLabel)
+                        .value
+                    }
+                    label={
+                      recordStatusTagProps(inspected.record.status, inspected.record.statusLabel)
+                        .label
+                    }
+                  />
+                </Descriptions.Item>
+                <Descriptions.Item label="摘要">
+                  {inspected.record.description || '—'}
+                </Descriptions.Item>
+                <Descriptions.Item label="节点数">
+                  {inspected.record.batchSummary.nodes.length}
+                </Descriptions.Item>
+              </Descriptions>
+              <InlinePipelineSteps steps={inspected.record.steps} />
+            </Space>
+          ) : (
+            <Descriptions size="small" column={1} bordered>
+              <Descriptions.Item label="名称">{inspected.record.title}</Descriptions.Item>
+              <Descriptions.Item label="状态">
+                <StatusTag
+                  value={
+                    recordStatusTagProps(inspected.record.status, inspected.record.statusLabel)
+                      .value
+                  }
+                  label={
+                    recordStatusTagProps(inspected.record.status, inspected.record.statusLabel)
+                      .label
+                  }
+                />
+              </Descriptions.Item>
+              <Descriptions.Item label="详情">
+                {inspected.record.description || '—'}
+              </Descriptions.Item>
+            </Descriptions>
+          )
+        ) : inspected?.kind === 'board' ? (
+          <Space orientation="vertical" size={14} style={{ width: '100%' }}>
+            <Descriptions size="small" column={1} bordered>
+              <Descriptions.Item label="应用">{inspected.entry.applicationName}</Descriptions.Item>
+              <Descriptions.Item label="环境">
+                {inspected.entry.environmentName ||
+                  inspected.entry.environmentKey ||
+                  inspected.entry.environmentId}
+              </Descriptions.Item>
+              <Descriptions.Item label="质量信号">
+                <StatusTag
+                  value={releaseBoardQualitySignal(inspected.entry).value ?? 'default'}
+                  label={releaseBoardQualitySignal(inspected.entry).label}
+                />
+              </Descriptions.Item>
+              <Descriptions.Item label="受管目标数">
+                {inspected.entry.targets?.length ?? 0}
+              </Descriptions.Item>
+              <Descriptions.Item label="最新工作流">
+                {inspected.entry.latestWorkflow?.status ?? '—'}
+              </Descriptions.Item>
+              <Descriptions.Item label="最新执行任务">
+                {inspected.entry.latestExecutionTask?.status ?? '—'}
+              </Descriptions.Item>
+            </Descriptions>
+            <Link
+              to={`/delivery/analysis?applicationEnvironmentId=${encodeURIComponent(inspected.entry.applicationEnvironmentId)}`}
+            >
+              <Button block>前往阻塞分析工作台</Button>
+            </Link>
+          </Space>
+        ) : null}
+      </SplitInspector>
     </div>
   )
 }

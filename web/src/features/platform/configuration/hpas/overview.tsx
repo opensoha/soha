@@ -4,7 +4,6 @@ import { TableCellText } from '@/components/table-cell-content'
 import { useI18n } from '@/i18n'
 import type { WorkloadCondition } from '@/types'
 import { formatDateTime } from '@/utils/time'
-import { QuestionCircleOutlined } from '@ant-design/icons'
 import { Button, Card, Tooltip, type TableColumnsType } from 'antd'
 import {
   WorkloadOverview,
@@ -23,6 +22,7 @@ import {
 } from './hpa-model'
 import { HPATargetLink } from './target-link'
 import type { HorizontalPodAutoscalerResource } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 function HelpTitle({ title, help }: { title: string; help: string }) {
   return (
     <span className="soha-hpa-card-title">
@@ -31,7 +31,7 @@ function HelpTitle({ title, help }: { title: string; help: string }) {
         <Button
           size="small"
           type="text"
-          icon={<QuestionCircleOutlined />}
+          icon={<AnimatedIcon name="circle-help" />}
           aria-label={title + ' info'}
         />
       </Tooltip>

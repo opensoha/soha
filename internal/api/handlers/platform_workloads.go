@@ -22,7 +22,10 @@ import (
 
 func (h *podResourceHandler) ListPods(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.reader.ListPods(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)
@@ -32,7 +35,10 @@ func (h *podResourceHandler) ListPods(c *gin.Context) {
 }
 func (h *podResourceHandler) GetWorkloadOverview(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	item, err := h.reader.GetWorkloadOverview(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)
@@ -166,7 +172,10 @@ func (h *podResourceHandler) ExecPod(c *gin.Context) {
 }
 func (h *deploymentResourceHandler) ListDeployments(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.reader.ListDeployments(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)
@@ -242,7 +251,10 @@ func (h *deploymentResourceHandler) ListDeploymentRollouts(c *gin.Context) {
 }
 func (h *statefulSetResourceHandler) ListStatefulSets(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.reader.ListStatefulSets(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)
@@ -298,7 +310,10 @@ func (h *statefulSetResourceHandler) GetStatefulSetMetrics(c *gin.Context) {
 }
 func (h *daemonSetResourceHandler) ListDaemonSets(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.reader.ListDaemonSets(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)
@@ -354,7 +369,10 @@ func (h *daemonSetResourceHandler) GetDaemonSetMetrics(c *gin.Context) {
 }
 func (h *jobResourceHandler) ListJobs(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.service.ListJobs(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)
@@ -464,7 +482,10 @@ func (h *jobResourceHandler) RerunJob(c *gin.Context) {
 }
 func (h *cronJobResourceHandler) ListCronJobs(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.service.ListCronJobs(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)
@@ -545,7 +566,10 @@ func (h *cronJobResourceHandler) TriggerCronJob(c *gin.Context) {
 }
 func (h *workloadInventoryResourceHandler) ListReplicaSets(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.service.ListReplicaSets(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)
@@ -588,7 +612,10 @@ func (h *workloadInventoryResourceHandler) GetReplicationControllerMetrics(c *gi
 
 func (h *workloadInventoryResourceHandler) ListReplicationControllers(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.service.ListReplicationControllers(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)
@@ -657,7 +684,10 @@ func (h *workloadInventoryResourceHandler) ApplyReplicaSetYAML(c *gin.Context) {
 }
 func (h *workloadInventoryResourceHandler) ListHorizontalPodAutoscalers(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.service.ListHorizontalPodAutoscalers(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)
@@ -676,7 +706,10 @@ func (h *workloadInventoryResourceHandler) GetHorizontalPodAutoscalerDetail(c *g
 }
 func (h *workloadInventoryResourceHandler) ListPodDisruptionBudgets(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.service.ListPodDisruptionBudgets(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)

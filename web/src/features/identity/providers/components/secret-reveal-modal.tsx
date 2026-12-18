@@ -1,7 +1,8 @@
 import { ContextFeedback } from '@/components/context-feedback'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { App, Button, Input, Modal, Space, Typography } from 'antd'
-import { CopyOutlined } from '@ant-design/icons'
 import type { IdentityOIDCClientSecretReveal } from '../types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Paragraph, Text } = Typography
 
@@ -21,6 +22,8 @@ export function SecretRevealModal({ onClose, value }: SecretRevealModalProps) {
   return (
     <Modal
       okText="关闭"
+      style={viewportModalStyle}
+      styles={operationModalStyles}
       onCancel={onClose}
       onOk={onClose}
       open={Boolean(value)}
@@ -44,7 +47,7 @@ export function SecretRevealModal({ onClose, value }: SecretRevealModalProps) {
             <Input.Password readOnly value={value?.clientSecret ?? ''} />
             <Button
               aria-label="复制 client secret"
-              icon={<CopyOutlined />}
+              icon={<AnimatedIcon name="copy" />}
               onClick={() => {
                 const secret = value?.clientSecret
                 if (!secret || !navigator.clipboard) return

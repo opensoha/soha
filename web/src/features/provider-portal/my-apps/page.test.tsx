@@ -6,8 +6,10 @@ import { App as AntdApp } from 'antd'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SplitCardDrawerHost, useSplitCardDrawerStore } from '@/components/split-card-drawer'
 import { I18nProvider } from '@/i18n'
 import { useAuthStore } from '@/stores/auth-store'
+import { usePreferencesStore } from '@/stores/preferences-store'
 import { PortalMyHostedAppsPage } from './page'
 
 const apiMocks = vi.hoisted(() => ({
@@ -135,6 +137,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  usePreferencesStore.setState({ drawerPresentation: 'split-card' })
   permissionState.keys = [
     'workbench.home.view',
     'identity.portal.view',
@@ -158,6 +161,7 @@ afterEach(async () => {
   await act(async () => {
     for (const root of mountedRoots.splice(0)) root.unmount()
   })
+  useSplitCardDrawerStore.getState().resetSplitCard()
   useAuthStore.getState().clearAuth()
   document.body.innerHTML = ''
 })
@@ -169,7 +173,10 @@ async function flushAsync() {
   })
 }
 
-async function renderMyAppsPage(onClient?: (client: QueryClient) => void) {
+async function renderMyAppsPage(
+  onClient?: (client: QueryClient) => void,
+  withHost = false,
+) {
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root = createRoot(container)
@@ -184,7 +191,14 @@ async function renderMyAppsPage(onClient?: (client: QueryClient) => void) {
         <QueryClientProvider client={queryClient}>
           <MemoryRouter initialEntries={['/portal/my-apps']}>
             <I18nProvider>
-              <PortalMyHostedAppsPage />
+              {withHost ? (
+                <div className="soha-workspace-body">
+                  <PortalMyHostedAppsPage />
+                  <SplitCardDrawerHost />
+                </div>
+              ) : (
+                <PortalMyHostedAppsPage />
+              )}
             </I18nProvider>
           </MemoryRouter>
         </QueryClientProvider>
@@ -604,5 +618,51 @@ describe('Portal My Hosted Apps page', () => {
     const container = await renderMyAppsPage()
     expect(container.textContent).toContain('soha host deploy ./dist --name "季度看板"')
     expect(container.textContent).toContain('前往 Heya 个人助手一键发布')
+  })
+
+  it('docks HostedAppDetailDrawer inside Pane 4 with wide default, width toggle, and close', async () => {
+    apiMocks.get.mockImplementation(async (path: string) => {
+      if (path.includes('scope=mine')) {
+        return { data: { items: [ownerApp], total: 1 } }
+      }
+      if (path === '/app-hosting/apps/app-owned') {
+        return { data: ownerApp }
+      }
+      if (path.startsWith('/app-hosting/apps/app-owned/revisions')) {
+        return { data: { items: [], total: 0 } }
+      }
+      if (path.startsWith('/app-hosting/approvals/mine')) {
+        return { data: { items: [], total: 0 } }
+      }
+      return { data: { items: [], total: 0 } }
+    })
+
+    const container = await renderMyAppsPage(undefined, true)
+    const manageButton = Array.from(container.querySelectorAll('button')).find(
+      (b) => b.textContent?.trim() === '管理 / 详情',
+    )
+    expect(manageButton).toBeDefined()
+    await act(async () => manageButton?.click())
+    await flushAsync()
+
+    const inspector = container.querySelector<HTMLElement>(
+      '[data-testid="hosted-app-detail-inspector"]',
+    )
+    expect(inspector).not.toBeNull()
+    expect(inspector?.hidden).toBe(false)
+    expect(inspector?.classList.contains('is-wide')).toBe(true)
+    expect(inspector?.textContent).toContain('季度经营看板')
+
+    const widthToggle = inspector?.querySelector<HTMLButtonElement>('.soha-split-card-drawer__mode-btn')
+    expect(widthToggle).not.toBeNull()
+    await act(async () => widthToggle?.click())
+    await flushAsync()
+    expect(inspector?.classList.contains('is-wide')).toBe(false)
+
+    const closeBtn = inspector?.querySelector<HTMLButtonElement>('.soha-split-card-drawer__close-btn')
+    expect(closeBtn).not.toBeNull()
+    await act(async () => closeBtn?.click())
+    await flushAsync()
+    expect(inspector?.hidden).toBe(true)
   })
 })

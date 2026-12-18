@@ -10,14 +10,15 @@ import {
 } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
 import { StatusTag } from '@/components/status-tag'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
-import { PlusOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { App, Button, Card, Drawer, Input, Select, Space, Typography } from 'antd'
+import { App, Button, Card, Input, Select, Space, Typography } from 'antd'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { CapabilityTask, CapabilityTaskInput, CapabilityTaskRevisionInput } from './api'
@@ -126,7 +127,7 @@ export function CapabilityTasksPage({ scopeControl }: { scopeControl?: ReactNode
             <ManagementTableToolbar>
               <Button
                 type="primary"
-                icon={<PlusOutlined />}
+                icon={<AnimatedIcon name="plus" />}
                 disabled={cancel.blocked || denied}
                 onClick={() => openEditor()}
               >
@@ -210,9 +211,13 @@ export function CapabilityTasksPage({ scopeControl }: { scopeControl?: ReactNode
           ),
         }}
       />
-      <Drawer
+      <SplitInspector
         title="目标任务"
-        size="min(960px, 100vw)"
+        width={400}
+        defaultWide
+        destroyOnHidden
+        dataTestId="copilot-capability-task-inspector"
+        ariaLabel="目标任务"
         open={Boolean(id) && !editor}
         onClose={() => selectTask('')}
         extra={
@@ -341,7 +346,7 @@ export function CapabilityTasksPage({ scopeControl }: { scopeControl?: ReactNode
             </details>
           </Space>
         ) : null}
-      </Drawer>
+      </SplitInspector>
       {editor ? (
         <CapabilityPlanEditor
           initial={editor}
@@ -428,13 +433,15 @@ function CapabilityPlanEditor({
     })
   }
   return (
-    <Drawer
+    <SplitInspector
       title={initial.task ? '修订目标计划' : '提交目标计划'}
-      size="min(800px, 100vw)"
+      width={400}
+      defaultWide
+      destroyOnHidden
+      dataTestId="copilot-capability-plan-editor-inspector"
+      ariaLabel={initial.task ? '修订目标计划' : '提交目标计划'}
       open
-      closable={!blocked}
-      keyboard={!blocked}
-      mask={{ closable: false }}
+      canClose={() => !blocked}
       onClose={() => {
         if (!blocked) onClose()
       }}
@@ -489,6 +496,6 @@ function CapabilityPlanEditor({
           />
         ) : null}
       </Space>
-    </Drawer>
+    </SplitInspector>
   )
 }

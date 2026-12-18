@@ -12,7 +12,7 @@
 }
 .soha-runtime-card-title .ant-btn,
 .soha-runtime-muted {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-runtime-muted {
   margin-inline-start: 6px;

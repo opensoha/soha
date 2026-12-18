@@ -66,7 +66,7 @@ export function tlsRetryObservationQuery(
           {
             sourceKind: source.kind,
             sourceName: source.name,
-            namespace: source.namespace,
+            namespaces: source.namespace,
             limit: 100,
             cursor,
           },

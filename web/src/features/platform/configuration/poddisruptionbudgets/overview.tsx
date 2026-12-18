@@ -8,7 +8,6 @@ import { useI18n } from '@/i18n'
 import type { ScopeKey } from '@/types'
 import { readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
-import { QuestionCircleOutlined } from '@ant-design/icons'
 import { Button, Card, Tooltip, type TableColumnsType } from 'antd'
 import { Link } from 'react-router-dom'
 import {
@@ -21,6 +20,7 @@ import { WorkloadConditions } from '../../workloads/shared/workload-conditions'
 import { WorkloadPodsTable } from '../../workloads/shared/workload-pods-table'
 import type { PDBConfiguration } from './pdb-model'
 import type { PodDisruptionBudgetResource } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 function Help({ title, help }: { title: string; help: string }) {
   return (
     <span className="soha-pdb-card-title">
@@ -29,7 +29,7 @@ function Help({ title, help }: { title: string; help: string }) {
         <Button
           type="text"
           size="small"
-          icon={<QuestionCircleOutlined />}
+          icon={<AnimatedIcon name="circle-help" />}
           aria-label={title + ' info'}
         />
       </Tooltip>

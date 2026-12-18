@@ -12,7 +12,7 @@
 }
 .soha-lease-card-title .ant-btn,
 .soha-lease-muted {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-lease-holder {
   overflow-wrap: anywhere;
@@ -29,10 +29,10 @@
   gap: 6px;
   padding: 12px 14px;
   border-radius: var(--soha-radius-control);
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
 }
 .soha-lease-summary span {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-lease-summary strong {
   font-size: 24px;
@@ -43,6 +43,11 @@
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 480px) {
+  .soha-lease-summary {
+    grid-template-columns: 1fr;
+  }
+}
+@container soha-stage (max-width: 440px) {
   .soha-lease-summary {
     grid-template-columns: 1fr;
   }

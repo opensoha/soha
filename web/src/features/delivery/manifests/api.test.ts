@@ -20,12 +20,12 @@ describe('manifestApi', () => {
       applicationId: 'app/a',
       serviceId: 'service/a',
       clusterId: 'dev cluster',
-      namespace: 'team-a',
+      namespaces: 'team-a,team-b',
     })
     await manifestApi.revisions('package/a')
 
     expect(apiMocks.get.mock.calls.map(([path]) => path)).toEqual([
-      '/delivery/manifest-packages?applicationId=app%2Fa&serviceId=service%2Fa&clusterId=dev+cluster&namespace=team-a',
+      '/delivery/manifest-packages?applicationId=app%2Fa&serviceId=service%2Fa&clusterId=dev+cluster&namespaces=team-a%2Cteam-b',
       '/delivery/manifest-packages/package%2Fa/revisions',
     ])
   })

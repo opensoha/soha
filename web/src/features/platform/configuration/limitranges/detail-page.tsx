@@ -21,7 +21,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from 'antd'
 import { useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useIsCurrentDetailTarget, useWorkloadDetailScope } from '../../workloads/shared/detail-scope'
+import {
+  useIsCurrentDetailTarget,
+  useWorkloadDetailScope,
+} from '../../workloads/shared/detail-scope'
 import { WorkloadRefresh, useWorkloadRefresh } from '../../workloads/shared/workload-refresh'
 import { ConfigurationDetailShell } from '../shared/detail-shell'
 import { configurationMutations } from '../shared/mutations'
@@ -185,13 +188,6 @@ function LimitRangeDetailContent({
                   queries={[query, ...(active === 'yaml' ? [{ ...yaml, isEnabled: true }] : [])]}
                   resourceLabel="LimitRange"
                   onRefresh={() => client.invalidateQueries({ queryKey: options.queryKey })}
-                  beforeRefresh={
-                    canEdit ? (
-                      <Button disabled={blocked} onClick={() => setTab('yaml')}>
-                        {zh ? '编辑限制' : 'Edit limits'}
-                      </Button>
-                    ) : undefined
-                  }
                 />
                 {canDelete ? (
                   <Button

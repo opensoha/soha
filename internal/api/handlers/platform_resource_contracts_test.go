@@ -42,7 +42,7 @@ func TestNewPlatformHandlerWithResourcesAcceptsCapabilityDependency(t *testing.T
 	}
 	ctx, recorder := newPlatformTestContext(
 		http.MethodGet,
-		"/clusters/c-1/workloads/pods?namespace=default",
+		"/clusters/c-1/workloads/pods?namespaces=default",
 		"",
 		nil,
 	)

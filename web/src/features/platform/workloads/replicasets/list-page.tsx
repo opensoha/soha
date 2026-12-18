@@ -26,7 +26,7 @@ export function WorkloadsReplicaSetsPage() {
       render: (name: string, record) => (
         <ResourceNameLink
           name={name}
-          to={buildWorkloadDetailPath('replicasets', name, null, record.namespace, clusterId)}
+          to={buildWorkloadDetailPath('replicasets', name, record.namespace, clusterId)}
           onNavigate={navigate}
         />
       ),

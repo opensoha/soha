@@ -7,7 +7,6 @@ import { useI18n } from '@/i18n'
 import { useAuthStore } from '@/stores/auth-store'
 import type { ScopeKey } from '@/types'
 import { readableQueryData } from '@/utils/query-feedback'
-import { CloseOutlined } from '@ant-design/icons'
 import type { KubernetesResourceGraph } from '@opensoha/contracts/gen/ts/sohaapi'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -31,6 +30,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { resourceInsightQueries } from './queries'
 import './resource-graph-panel.css'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const NODE_WIDTH = 240
 const NODE_HEIGHT = 112
@@ -217,7 +217,7 @@ export function ResourceGraphCanvas({
             <Typography.Text type="secondary">{zh ? '已选中' : 'Selected'}</Typography.Text>
             <Button
               type="text"
-              icon={<CloseOutlined />}
+              icon={<AnimatedIcon name="x" />}
               aria-label={zh ? '关闭资源信息' : 'Close resource information'}
               onClick={() => {
                 canvasRef.current?.querySelector<HTMLElement>('.react-flow__node.selected')?.focus()

@@ -1,7 +1,7 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { useEffect, useState } from 'react'
 import { Button, Modal, Typography } from 'antd'
-import { RollbackOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type {
   NetworkProxyInstance,
@@ -10,7 +10,7 @@ import type {
 import { AdminTable } from '@/components/admin-table'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
-import { operationModalStyles } from '@/components/modal-styles'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { readableQueryData, queryAccessDenied } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
@@ -70,6 +70,7 @@ export function ProxyConfigurationHistoryModal({
       open={Boolean(instance) && open && !disabled}
       footer={null}
       width={760}
+      style={viewportModalStyle}
       styles={operationModalStyles}
       destroyOnHidden
       onCancel={() => {
@@ -117,7 +118,7 @@ export function ProxyConfigurationHistoryModal({
                     ? [
                         {
                           key: 'restore',
-                          icon: <RollbackOutlined />,
+                          icon: <AnimatedIcon name="rotate-ccw" />,
                           label: text('恢复', 'Restore'),
                           disabled: blocked,
                           onClick: () => setSelected(row),
@@ -133,7 +134,9 @@ export function ProxyConfigurationHistoryModal({
       <Modal
         title={text('恢复历史内容', 'Restore source revision')}
         open={Boolean(selected) && canUpdate && !disabled && !queryAccessDenied(history)}
+        style={viewportModalStyle}
         styles={operationModalStyles}
+        destroyOnHidden
         confirmLoading={restore.isPending}
         onCancel={() => {
           if (!restore.isPending) setSelected(undefined)

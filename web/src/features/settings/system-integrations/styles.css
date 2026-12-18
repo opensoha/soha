@@ -1,6 +1,6 @@
 .soha-system-integration-category__icon {
   align-items: center;
-  color: var(--ant-color-primary);
+  color: var(--soha-primary);
   display: inline-flex;
   font-size: 18px;
   justify-content: center;
@@ -39,6 +39,18 @@
 }
 
 @media (max-width: 767px) {
+  .soha-system-integration-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container soha-stage (max-width: 767px) {
+  .soha-system-integration-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container soha-inspector (max-width: 480px) {
   .soha-system-integration-form-grid {
     grid-template-columns: minmax(0, 1fr);
   }

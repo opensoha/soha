@@ -7,10 +7,13 @@ import (
 )
 
 func TestNodeListLabelsAreCopied(t *testing.T) {
-	node := corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: "worker", Labels: map[string]string{"pool": "gpu"}}}
+	node := corev1.Node{ObjectMeta: metav1.ObjectMeta{Name: "worker", UID: "worker-uid", Labels: map[string]string{"pool": "gpu"}}}
 	view := buildNodeView(node, nodeAggregate{})
 	if view.Labels["pool"] != "gpu" {
 		t.Fatal("node list lost labels")
+	}
+	if view.UID != string(node.UID) || buildNodeDetail(node, nil).UID != string(node.UID) {
+		t.Fatal("node UID missing from list or detail")
 	}
 	view.Labels["pool"] = "changed"
 	if node.Labels["pool"] != "gpu" {

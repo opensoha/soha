@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Drawer } from 'antd'
+import { SplitInspector } from '@/components/split-card-drawer'
 import {
   DeliveryGatewayReadinessPanel,
   type DeliveryGatewayReadinessProps,
@@ -35,9 +35,16 @@ export function DeliveryAssistDrawer({
   onClose: () => void
 }) {
   return (
-    <Drawer title={props.title} open={open} onClose={onClose} size="large" destroyOnHidden>
+    <SplitInspector
+      width={440}
+      destroyOnHidden
+      open={open}
+      onClose={onClose}
+      title={props.title}
+      dataTestId="delivery-assist-inspector"
+    >
       <DeliveryGatewayReadinessPanel {...props} />
-    </Drawer>
+    </SplitInspector>
   )
 }
 

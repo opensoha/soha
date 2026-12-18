@@ -14,9 +14,9 @@
 .soha-workload-refresh:not(.has-actions):not(.is-compact) {
   gap: 0;
   height: 32px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-control, 8px);
-  background: var(--soha-bg-surface);
+  background: var(--soha-paper);
   overflow: hidden;
 }
 
@@ -25,7 +25,7 @@
   min-width: 30px;
   height: 30px;
   border: 0;
-  border-right: 1px solid var(--soha-hairline);
+  border-right: 1px solid var(--soha-line);
   border-radius: 0;
 }
 
@@ -38,7 +38,7 @@
 }
 
 .soha-workload-refresh:not(.has-actions):not(.is-compact) > .ant-btn:last-child:hover {
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
 }
 
 .soha-workload-refresh.has-actions {
@@ -51,7 +51,7 @@
   width: 32px;
   min-width: 32px;
   height: 32px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-control, 8px);
-  background: var(--soha-bg-surface);
+  background: var(--soha-paper);
 }

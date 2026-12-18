@@ -15,7 +15,7 @@
   border: 0;
   border-radius: 3px;
   padding: 0;
-  background: var(--soha-text-tertiary);
+  background: var(--soha-muted);
   flex-shrink: 0;
 }
 .soha-pod-detail-square {
@@ -23,15 +23,15 @@
 }
 .soha-pod-detail-square.is-success,
 .soha-pod-detail-static-square.is-success {
-  background: var(--soha-success);
+  background: var(--soha-green);
 }
 .soha-pod-detail-square.is-warning,
 .soha-pod-detail-static-square.is-warning {
-  background: var(--soha-warning);
+  background: var(--soha-amber);
 }
 .soha-pod-detail-square.is-danger,
 .soha-pod-detail-static-square.is-danger {
-  background: var(--soha-danger);
+  background: var(--soha-red);
 }
 .soha-pod-detail-square:focus-visible,
 .soha-pod-detail-text-link:focus-visible {
@@ -67,23 +67,23 @@
 .soha-pod-detail-health.is-healthy {
   background: linear-gradient(
     90deg,
-    color-mix(in srgb, var(--soha-success) 7%, transparent),
+    color-mix(in srgb, var(--soha-green) 7%, transparent),
     transparent 55%
   );
 }
 .soha-pod-detail-health.is-attention {
   background: linear-gradient(
     90deg,
-    color-mix(in srgb, var(--soha-warning) 8%, transparent),
+    color-mix(in srgb, var(--soha-amber) 8%, transparent),
     transparent 55%
   );
 }
 .soha-pod-detail-health > .anticon {
   font-size: 19px;
-  color: var(--soha-success);
+  color: var(--soha-green);
 }
 .soha-pod-detail-health.is-attention > .anticon {
-  color: var(--soha-warning);
+  color: var(--soha-amber);
 }
 .soha-pod-detail-health > div {
   flex: 1;
@@ -94,7 +94,7 @@
 }
 .soha-pod-detail-health p {
   font-size: 12px;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   margin: 3px 0 0;
   overflow-wrap: anywhere;
 }
@@ -142,10 +142,10 @@
   font-size: 12px;
 }
 .soha-pod-detail-condition-summary .is-success > .anticon {
-  color: var(--soha-success);
+  color: var(--soha-green);
 }
 .soha-pod-detail-condition-summary .is-warning > .anticon {
-  color: var(--soha-warning);
+  color: var(--soha-amber);
 }
 .soha-pod-detail-usage-note {
   display: block;
@@ -164,7 +164,7 @@
   min-width: 0;
   padding: 12px 14px;
   border-radius: var(--soha-radius-control);
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
 }
 .soha-pod-detail-usage.is-compact {
   gap: 10px;
@@ -181,7 +181,7 @@
   white-space: nowrap;
   font-size: 12.5px;
   font-weight: 500;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-pod-detail-usage.is-compact .soha-pod-resource-limit-cell {
   width: auto;
@@ -192,7 +192,7 @@
   margin-bottom: 8px;
   border: 0 !important;
   border-radius: var(--soha-radius-control) !important;
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
 }
 .soha-pod-container-collapse > .ant-collapse-item:last-child {
   margin-bottom: 0;
@@ -284,7 +284,7 @@
 .soha-pod-container-runtime-grid {
   padding-top: 16px;
   margin-top: 16px;
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-border);
 }
 .soha-pod-container-runtime-grid,
 .soha-pod-container-resource-grid {
@@ -299,7 +299,7 @@
   margin: 8px 0;
 }
 .soha-pod-container-runtime.is-failed {
-  border-inline-start: 3px solid var(--soha-danger);
+  border-inline-start: 3px solid var(--soha-red);
   padding-inline-start: 12px;
 }
 .soha-pod-container-quantities {
@@ -311,7 +311,7 @@
   flex-wrap: wrap;
 }
 .soha-pod-container-quantities dt {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-pod-container-quantities dd {
   margin: 0;
@@ -324,7 +324,7 @@
   overflow: auto;
   padding: 10px 12px;
   border-radius: var(--soha-radius-control);
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
 }
@@ -352,5 +352,16 @@
   .soha-pod-container-runtime-grid,
   .soha-pod-container-resource-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container soha-stage (max-width: 650px) {
+  .soha-pod-container-runtime-grid,
+  .soha-pod-container-resource-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .soha-pod-detail-selector {
+    flex-wrap: wrap;
   }
 }

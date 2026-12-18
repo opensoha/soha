@@ -1,15 +1,18 @@
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { ContextFeedback } from '@/components/context-feedback'
 import { readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
 import { ComputeOperationFeedback, ComputeMutationFeedback } from '@/features/compute'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   App,
   AutoComplete,
   Button,
   Collapse,
+  Descriptions,
   Form,
   Input,
   InputNumber,
@@ -21,15 +24,6 @@ import {
   Typography,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import {
-  DeleteOutlined,
-  CopyOutlined,
-  PlayCircleOutlined,
-  PlusOutlined,
-  PoweroffOutlined,
-  ReloadOutlined,
-  SettingOutlined,
-} from '@ant-design/icons'
 import { hasAllowedAction, hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { useAIPageContext } from '@/features/copilot'
 import { useWorkbenchModuleEnabled } from '@/features/modules'
@@ -87,6 +81,7 @@ import type {
   VirtualizationOperation,
   VirtualizationPage,
 } from '@/features/virtualization/virtualization-types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 
@@ -259,11 +254,14 @@ export function VirtualizationVmsPage() {
   const [cloneSource, setCloneSource] = useState<VirtualMachine | null>(null)
   const [resizeStep, setResizeStep] = useState(0)
   const [resizeForm] = Form.useForm<VirtualMachineResizeFormValues>()
+  const navigate = useNavigate()
+  const [inspectedVmId, setInspectedVmId] = useState<string | null>(null)
+  const handleInspectVm = useCallback((vmId: string) => setInspectedVmId(vmId), [])
   // New initialValues must reach the retained form before resetting a fresh create/clone session.
   useLayoutEffect(() => {
     if (createFormVersion > 0) form.resetFields()
   }, [createFormVersion, form])
-  const { virtualizationModuleEnabled, canCreateVMs, canViewVMOperations } =
+  const { virtualizationModuleEnabled, canCreateVMs, canViewVMOperations, canAccessConsole } =
     useVirtualizationPermissions()
   const permissionSnapshotQuery = usePermissionSnapshot()
   const { moduleEnabled: dockerModuleEnabled } = useWorkbenchModuleEnabled('docker')
@@ -663,6 +661,10 @@ export function VirtualizationVmsPage() {
     filters.page ?? 1,
     filters.pageSize ?? 15,
   )
+  const inspectedVm = useMemo(
+    () => vmPage.items.find((item) => item.id === inspectedVmId) ?? null,
+    [inspectedVmId, vmPage.items],
+  )
   const selectedFlavor = compatibleFlavors.find((item) => item.id === selectedFlavorId)
   useAIPageContext({
     sourceWorkbench: 'compute',
@@ -692,7 +694,18 @@ export function VirtualizationVmsPage() {
       dataIndex: 'name',
       fixed: 'left',
       width: 200,
-      render: (_value, record) => vmIdentity(record),
+      render: (_value, record) => (
+        <Space size={4}>
+          {vmIdentity(record)}
+          <Button
+            type="text"
+            size="small"
+            icon={<AnimatedIcon name="eye" />}
+            aria-label={localeText(localeCode, `速览 ${record.name}`, `Inspect ${record.name}`)}
+            onClick={() => handleInspectVm(record.id)}
+          />
+        </Space>
+      ),
     },
     {
       key: 'power',
@@ -788,7 +801,7 @@ export function VirtualizationVmsPage() {
             ? [
                 {
                   key: 'start',
-                  icon: <PlayCircleOutlined aria-hidden="true" />,
+                  icon: <AnimatedIcon name="play-circle" />,
                   label: localeText(localeCode, '启动虚拟机', 'Start virtual machine'),
                   disabled: powerBusy,
                   onClick: () => powerMutation.mutate({ id: record.id, action: 'start' }),
@@ -799,7 +812,7 @@ export function VirtualizationVmsPage() {
             ? [
                 {
                   key: 'restart',
-                  icon: <ReloadOutlined aria-hidden="true" />,
+                  icon: <AnimatedIcon name="refresh-cw" />,
                   label: localeText(localeCode, '重启虚拟机', 'Restart virtual machine'),
                   disabled: powerBusy,
                   onClick: () =>
@@ -815,7 +828,7 @@ export function VirtualizationVmsPage() {
             ? [
                 {
                   key: 'stop',
-                  icon: <PoweroffOutlined aria-hidden="true" />,
+                  icon: <AnimatedIcon name="power" />,
                   label: localeText(localeCode, '停止虚拟机', 'Stop virtual machine'),
                   danger: true,
                   disabled: powerBusy,
@@ -833,7 +846,7 @@ export function VirtualizationVmsPage() {
             ? [
                 {
                   key: 'clone',
-                  icon: <CopyOutlined aria-hidden="true" />,
+                  icon: <AnimatedIcon name="copy" />,
                   label: localeText(localeCode, '克隆虚拟机', 'Clone virtual machine'),
                   onClick: () => openCloneModal(record),
                 },
@@ -843,7 +856,7 @@ export function VirtualizationVmsPage() {
             ? [
                 {
                   key: 'resize',
-                  icon: <SettingOutlined aria-hidden="true" />,
+                  icon: <AnimatedIcon name="settings" />,
                   label: localeText(localeCode, '调整虚拟机规格', 'Resize virtual machine'),
                   onClick: () => {
                     if (resizeMutation.isPending) return
@@ -859,7 +872,7 @@ export function VirtualizationVmsPage() {
             ? [
                 {
                   key: 'delete',
-                  icon: <DeleteOutlined aria-hidden="true" />,
+                  icon: <AnimatedIcon name="trash-2" />,
                   label: localeText(localeCode, '删除虚拟机', 'Delete virtual machine'),
                   danger: true,
                   onClick: () => setDeleteTarget(record),
@@ -1117,7 +1130,7 @@ export function VirtualizationVmsPage() {
                 <Button
                   type="primary"
                   aria-label={localeText(localeCode, '创建虚拟机', 'Create virtual machine')}
-                  icon={<PlusOutlined />}
+                  icon={<AnimatedIcon name="plus" />}
                   onClick={() => {
                     if (createPlanMutation.isPending || runtimePlanMutation.isPending) return
                     createPlanMutation.reset()
@@ -1154,7 +1167,7 @@ export function VirtualizationVmsPage() {
             feedback={
               <>
                 <div className="soha-vm-form-context">
-                  <CopyOutlined aria-hidden="true" />
+                  <AnimatedIcon name="copy" />
                   <div>
                     <strong>
                       {cloneSource
@@ -1739,13 +1752,13 @@ export function VirtualizationVmsPage() {
                                   'Remove additional disk',
                                 )}
                                 tooltip={localeText(localeCode, '移除', 'Remove')}
-                                icon={<DeleteOutlined />}
+                                icon={<AnimatedIcon name="trash-2" />}
                                 onClick={() => remove(name)}
                               />
                             </div>
                           ))}
                           <Button
-                            icon={<PlusOutlined />}
+                            icon={<AnimatedIcon name="plus" />}
                             onClick={() => add({ add: true })}
                             disabled={
                               !selectedCluster?.capabilities?.includes(VM_CAPABILITIES.diskAdd)
@@ -1798,13 +1811,13 @@ export function VirtualizationVmsPage() {
                                   'Remove additional interface',
                                 )}
                                 tooltip={localeText(localeCode, '移除', 'Remove')}
-                                icon={<DeleteOutlined />}
+                                icon={<AnimatedIcon name="trash-2" />}
                                 onClick={() => remove(name)}
                               />
                             </div>
                           ))}
                           <Button
-                            icon={<PlusOutlined />}
+                            icon={<AnimatedIcon name="plus" />}
                             onClick={() => add({ add: true, model: 'virtio' })}
                             disabled={
                               !selectedCluster?.capabilities?.includes(VM_CAPABILITIES.networkAdd)
@@ -2159,6 +2172,8 @@ export function VirtualizationVmsPage() {
         cancelText={localeText(localeCode, '取消', 'Cancel')}
         okButtonProps={{ danger: true, loading: powerMutation.isPending }}
         onCancel={() => setDeleteTarget(null)}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         onOk={() => {
           if (!deleteTarget) return
           powerMutation.mutate(
@@ -2225,7 +2240,7 @@ export function VirtualizationVmsPage() {
         feedback={
           <>
             <div className="soha-vm-form-context">
-              <SettingOutlined aria-hidden="true" />
+              <AnimatedIcon name="settings" />
               <div>
                 <strong>{resizeTarget?.name}</strong>
                 <p>
@@ -2504,13 +2519,13 @@ export function VirtualizationVmsPage() {
                               'Remove disk change',
                             )}
                             tooltip={localeText(localeCode, '移除', 'Remove')}
-                            icon={<DeleteOutlined />}
+                            icon={<AnimatedIcon name="trash-2" />}
                             onClick={() => remove(name)}
                           />
                         </div>
                       ))}
                       <Button
-                        icon={<PlusOutlined />}
+                        icon={<AnimatedIcon name="plus" />}
                         onClick={() => add({ add: true })}
                         disabled={
                           !resizeTarget?.capabilities?.includes(VM_CAPABILITIES.diskAdd) &&
@@ -2564,13 +2579,13 @@ export function VirtualizationVmsPage() {
                             'Remove network interface change',
                           )}
                           tooltip={localeText(localeCode, '移除', 'Remove')}
-                          icon={<DeleteOutlined />}
+                          icon={<AnimatedIcon name="trash-2" />}
                           onClick={() => remove(name)}
                         />
                       </div>
                     ))}
                     <Button
-                      icon={<PlusOutlined />}
+                      icon={<AnimatedIcon name="plus" />}
                       onClick={() => add({ add: true, model: 'virtio' })}
                       disabled={!resizeTarget?.capabilities?.includes(VM_CAPABILITIES.networkAdd)}
                     >
@@ -2602,6 +2617,91 @@ export function VirtualizationVmsPage() {
           },
         ]}
       />
+      <SplitInspector
+        title={inspectedVm?.name}
+        width={400}
+        destroyOnHidden
+        open={Boolean(inspectedVm)}
+        onOpenFull={
+          inspectedVm
+            ? () => navigate(`/compute/virtualization/vms/${encodeURIComponent(inspectedVm.id)}`)
+            : undefined
+        }
+        onClose={() => setInspectedVmId(null)}
+        dataTestId="virtualization-vm-inspector"
+      >
+        {inspectedVm ? (
+          <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+            <Descriptions
+              size="small"
+              column={1}
+              items={[
+                {
+                  key: 'connection',
+                  label: localeText(localeCode, '集群 / 连接', 'Cluster / Connection'),
+                  children:
+                    inspectedVm.connectionName ||
+                    clusters.find((item) => item.id === inspectedVm.connectionId)?.name ||
+                    inspectedVm.connectionId ||
+                    '-',
+                },
+                {
+                  key: 'node',
+                  label: localeText(localeCode, '节点 / 命名空间', 'Node / Namespace'),
+                  children: inspectedVm.node || inspectedVm.namespace || '-',
+                },
+                {
+                  key: 'powerState',
+                  label: localeText(localeCode, '电源状态', 'Power state'),
+                  children: statusTag(virtualMachineDisplayStatus(inspectedVm)),
+                },
+                {
+                  key: 'consoleState',
+                  label: localeText(localeCode, '控制台会话', 'Console session'),
+                  children:
+                    inspectedVm.powerState === 'running'
+                      ? localeText(
+                          localeCode,
+                          '未打开（需在详情页建立会话）',
+                          'Not opened (establish session in details)',
+                        )
+                      : localeText(localeCode, '需先开机', 'Start VM first'),
+                },
+                {
+                  key: 'resources',
+                  label: localeText(localeCode, '规格', 'Resources'),
+                  children: `${inspectedVm.cpu != null ? `${inspectedVm.cpu} vCPU` : '-'} / ${memoryLabel(inspectedVm.memoryMiB) || '-'}`,
+                },
+                {
+                  key: 'addresses',
+                  label: localeText(localeCode, 'IP 地址', 'Addresses'),
+                  children: inspectedVm.ipAddresses?.join(' · ') || '-',
+                },
+              ]}
+            />
+            <Space wrap>
+              <Button
+                icon={<AnimatedIcon name="file-search" />}
+                onClick={() =>
+                  navigate(`/compute/virtualization/vms/${encodeURIComponent(inspectedVm.id)}`)
+                }
+              >
+                {localeText(localeCode, '查看详情', 'View details')}
+              </Button>
+              {canAccessConsole && inspectedVm.powerState === 'running' ? (
+                <Button
+                  icon={<AnimatedIcon name="desktop" />}
+                  onClick={() =>
+                    navigate(`/compute/virtualization/vms/${encodeURIComponent(inspectedVm.id)}`)
+                  }
+                >
+                  {localeText(localeCode, '打开控制台', 'Open console')}
+                </Button>
+              ) : null}
+            </Space>
+          </Space>
+        ) : null}
+      </SplitInspector>
     </>
   )
 }

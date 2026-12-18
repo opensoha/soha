@@ -14,7 +14,6 @@ const metadataSchema: JSONSchema = {
       additionalProperties: { type: 'string' },
     },
   },
-  required: ['name'],
 }
 
 const containerSchema: JSONSchema = {
@@ -48,7 +47,7 @@ const containerSchema: JSONSchema = {
       },
     },
   },
-  required: ['name', 'image'],
+  required: ['name'],
 }
 
 const podTemplateSchema: JSONSchema = {
@@ -86,7 +85,7 @@ function workloadSchema(kind: string, apiVersion: string): JSONSchema {
       spec: {
         type: 'object',
         properties: {
-          replicas: { type: 'number' },
+          replicas: { type: 'integer', minimum: 0 },
           selector: {
             type: 'object',
             properties: {
@@ -128,16 +127,48 @@ const podSchema: JSONSchema = {
   required: ['apiVersion', 'kind', 'metadata', 'spec'],
 }
 
+const stringMap: JSONSchema = { type: 'object', additionalProperties: { type: 'string' } }
+const knownResources: JSONSchema[] = [
+  podSchema,
+  workloadSchema('Deployment', 'apps/v1'),
+  workloadSchema('StatefulSet', 'apps/v1'),
+  workloadSchema('DaemonSet', 'apps/v1'),
+  workloadSchema('Job', 'batch/v1'),
+  workloadSchema('CronJob', 'batch/v1'),
+  {
+    properties: {
+      apiVersion: { const: 'v1' },
+      kind: { const: 'ConfigMap' },
+      data: stringMap,
+      binaryData: stringMap,
+      immutable: { type: 'boolean' },
+    },
+  },
+  {
+    properties: {
+      apiVersion: { const: 'v1' },
+      kind: { const: 'Secret' },
+      data: stringMap,
+      stringData: stringMap,
+      immutable: { type: 'boolean' },
+    },
+  },
+]
+
 export const k8sYamlSchema: JSONSchema = {
   $schema: 'http://json-schema.org/draft-07/schema#',
   title: 'Kubernetes Resource',
-  description: 'Minimal Kubernetes schema hints for common workload resources.',
-  oneOf: [
-    podSchema,
-    workloadSchema('Deployment', 'apps/v1'),
-    workloadSchema('StatefulSet', 'apps/v1'),
-    workloadSchema('DaemonSet', 'apps/v1'),
-    workloadSchema('Job', 'batch/v1'),
-    workloadSchema('CronJob', 'batch/v1'),
-  ],
+  type: 'object',
+  properties: {
+    apiVersion: { type: 'string' },
+    kind: { type: 'string' },
+    metadata: metadataSchema,
+  },
+  allOf: knownResources.map((schema) => ({
+    if: {
+      properties: { apiVersion: schema.properties!.apiVersion, kind: schema.properties!.kind },
+      required: ['apiVersion', 'kind'],
+    },
+    then: schema,
+  })),
 }

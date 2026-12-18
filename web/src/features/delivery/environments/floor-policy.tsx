@@ -1,6 +1,6 @@
 import { App, Form, Modal, Select, Switch } from 'antd'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { LockOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { MutationFeedback } from '@/components/request-feedback'
 import { deliveryMutations } from '../mutations'
 import type {
@@ -9,6 +9,7 @@ import type {
   DeliveryFloorPolicy,
   ReleasePolicy,
 } from '../types'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 export type FloorPolicyFormValues = {
   requirePreflight?: boolean
@@ -221,7 +222,7 @@ export function EnvironmentFloorPolicyModal({
       open
       title={
         <span>
-          <LockOutlined /> 最低安全下限（Floor Policy）
+          <AnimatedIcon name="lock" /> 最低安全下限（Floor Policy）
         </span>
       }
       width={560}
@@ -233,6 +234,8 @@ export function EnvironmentFloorPolicyModal({
         if (!update.isPending) onClose()
       }}
       destroyOnHidden
+      style={viewportModalStyle}
+      styles={operationModalStyles}
     >
       <MutationFeedback
         operations={[
@@ -278,7 +281,7 @@ export function EnvironmentFloorPolicyTags({
   if (!gates.length) return <span>-</span>
   return (
     <span aria-label="环境安全下限">
-      <LockOutlined style={{ marginRight: 4 }} /> {gates.join('、')}
+      <AnimatedIcon name="lock" style={{ marginRight: 4 }} /> {gates.join('、')}
     </span>
   )
 }

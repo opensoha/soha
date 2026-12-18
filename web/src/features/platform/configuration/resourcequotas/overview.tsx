@@ -3,7 +3,6 @@ import { MetadataTag } from '@/components/status-tag'
 import { TableCellText } from '@/components/table-cell-content'
 import { useI18n } from '@/i18n'
 import { formatDateTime } from '@/utils/time'
-import { QuestionCircleOutlined } from '@ant-design/icons'
 import type { TableColumnsType } from 'antd'
 import { Button, Card, Tooltip } from 'antd'
 import {
@@ -15,13 +14,14 @@ import type { quotaConfiguration } from './configuration'
 import { formatQuotaAmount, quotaQuantity, quotaRows, type QuotaRow } from './quota-model'
 import { QuotaUsageBar } from './quota-usage'
 import type { ResourceQuotaResource } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 function QuotaCardTitle({ label, help }: { label: string; help: string }) {
   return (
     <span className="soha-quota-card-title">
       {label}
       <Tooltip title={help} trigger={['hover', 'focus', 'click']}>
-        <Button type="text" size="small" icon={<QuestionCircleOutlined />} aria-label={help} />
+        <Button type="text" size="small" icon={<AnimatedIcon name="circle-help" />} aria-label={help} />
       </Tooltip>
     </span>
   )

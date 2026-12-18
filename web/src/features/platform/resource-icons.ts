@@ -1,0 +1,73 @@
+import type { AnimatedIconName } from '@/components/animated-icon'
+
+const resourceIcons: readonly (readonly [
+  menuId: string,
+  icon: AnimatedIconName,
+  tableKey?: string,
+])[] = [
+  ['dashboard', 'gauge'],
+  ['platform-manifests', 'book'],
+  ['cluster-resources-nodes', 'server', 'nodes'],
+  ['cluster-resources-namespaces', 'panels-top-left', 'namespaces'],
+  ['extensions', 'puzzle', 'crds'],
+  ['workloads-overview', 'activity'],
+  ['workloads-deployments', 'layers', 'deployments'],
+  ['workloads-pods', 'box', 'pods'],
+  ['workloads-statefulsets', 'database', 'statefulsets'],
+  ['workloads-daemonsets', 'workflow', 'daemonsets'],
+  ['workloads-jobs', 'clipboard-list', 'jobs'],
+  ['workloads-cronjobs', 'calendar-clock', 'cronjobs'],
+  ['workloads-replicasets', 'copy', 'replicasets'],
+  ['workloads-replicationcontrollers', 'repeat', 'replicationcontrollers'],
+  ['configuration-configmaps', 'file-pen', 'configuration:configmaps'],
+  ['configuration-secrets', 'lock', 'configuration:secrets'],
+  ['configuration-resourcequotas', 'chart-pie', 'configuration:resourcequotas'],
+  ['configuration-limitranges', 'arrow-left-right', 'configuration:limitranges'],
+  ['configuration-hpas', 'line-chart', 'configuration:hpas'],
+  ['configuration-poddisruptionbudgets', 'shield-alert', 'configuration:poddisruptionbudgets'],
+  ['configuration-priorityclasses', 'list-ordered', 'configuration:priorityclasses'],
+  ['configuration-runtimeclasses', 'cog', 'configuration:runtimeclasses'],
+  ['configuration-leases', 'clock', 'configuration:leases'],
+  [
+    'configuration-mutatingwebhookconfigurations',
+    'git-branch',
+    'configuration:mutatingwebhookconfigurations',
+  ],
+  [
+    'configuration-validatingwebhookconfigurations',
+    'check-circle',
+    'configuration:validatingwebhookconfigurations',
+  ],
+  ['network-topology', 'network'],
+  ['network-services', 'plug', 'network:services'],
+  ['network-ingresses', 'arrow-right-to-line', 'network:ingresses'],
+  ['network-ingressclasses', 'filter', 'network:ingressclasses'],
+  ['network-tls-certificates', 'file-check'],
+  ['network-networkpolicies', 'shield', 'network:networkpolicies'],
+  ['network-endpointslices', 'share-2', 'network:endpointslices'],
+  ['network-port-forward', 'external-link', 'port-forwards'],
+  ['network-gateway-api-gatewayclasses', 'layout-grid', 'network:gatewayclasses'],
+  ['network-gateway-api-gateways', 'door-open', 'network:gateways'],
+  ['network-gateway-api-httproutes', 'route', 'network:httproutes'],
+  ['network-gateway-api-grpcroutes', 'radio-tower', 'network:grpcroutes'],
+  ['network-gateway-api-backendtlspolicies', 'shield-check', 'network:backendtlspolicies'],
+  ['network-gateway-api-referencegrants', 'key', 'network:referencegrants'],
+  ['storage-pvc', 'file-box', 'storage:persistentvolumeclaims'],
+  ['storage-pv', 'hard-drive', 'storage:persistentvolumes'],
+  ['storage-classes', 'storage', 'storage:storageclasses'],
+  ['platform-access-control-serviceaccounts', 'user-cog', 'rbac:serviceaccounts'],
+  ['platform-access-control-roles', 'user', 'rbac:roles'],
+  ['platform-access-control-rolebindings', 'link', 'rbac:rolebindings'],
+  ['platform-access-control-clusterroles', 'users', 'rbac:clusterroles'],
+  ['platform-access-control-clusterrolebindings', 'unlink', 'rbac:clusterrolebindings'],
+  ['helm-releases', 'rocket', 'helm-releases'],
+  ['helm-charts', 'package'],
+]
+
+export const kubernetesNavIcons: ReadonlyMap<string, AnimatedIconName> = new Map(
+  resourceIcons.map(([menuId, icon]) => [menuId, icon]),
+)
+
+export const kubernetesTableIcons: ReadonlyMap<string, AnimatedIconName> = new Map(
+  resourceIcons.flatMap(([, icon, tableKey]) => (tableKey ? [[tableKey, icon]] : [])),
+)

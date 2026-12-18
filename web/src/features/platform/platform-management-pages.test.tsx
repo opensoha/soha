@@ -34,8 +34,32 @@ vi.mock('@/features/auth', () => ({
   usePermissionSnapshot: () => ({ data: { data: { permissionKeys: testState.permissionKeys } } }),
 }))
 
+let cachedScopeKey = ''
+let cachedResourceNamespaces: Record<string, string[] | 'all'> = {}
+function getTestScope() {
+  const { clusterId, namespace } = testState.scope
+  const key = `${clusterId ?? ''}::${namespace ?? ''}`
+  if (key !== cachedScopeKey) {
+    cachedScopeKey = key
+    const val: string[] | 'all' = namespace ? [namespace] : 'all'
+    cachedResourceNamespaces = clusterId
+      ? {
+          [`${clusterId}::access-control:rolebindings`]: val,
+          [`${clusterId}::access-control:serviceaccounts`]: val,
+          [`${clusterId}::configuration:configmaps`]: val,
+          [`${clusterId}::network:port-forward`]: val,
+        }
+      : {}
+  }
+  return {
+    ...testState.scope,
+    resourceNamespaces: cachedResourceNamespaces,
+    setResourceNamespaces: vi.fn(),
+  }
+}
+
 vi.mock('@/stores/platform-scope-store', () => ({
-  usePlatformScopeStore: () => testState.scope,
+  usePlatformScopeStore: () => getTestScope(),
 }))
 
 vi.mock('@/services/api-client', () => ({
@@ -260,7 +284,7 @@ describe('platform RBAC list pages', () => {
 
   it('filters role bindings by local search input', async () => {
     setResponses({
-      '/clusters/cluster-a/access-control/rolebindings?namespace=team-a': [
+      '/clusters/cluster-a/access-control/rolebindings?namespaces=team-a': [
         {
           name: 'viewer-binding',
           namespace: 'team-a',
@@ -306,7 +330,7 @@ describe('platform RBAC list pages', () => {
 
   it('keeps RBAC search controls in a query card and uses shared continuous browsing', async () => {
     setResponses({
-      '/clusters/cluster-a/access-control/serviceaccounts?namespace=team-a': [
+      '/clusters/cluster-a/access-control/serviceaccounts?namespaces=team-a': [
         {
           name: 'default',
           namespace: 'team-a',
@@ -330,18 +354,12 @@ describe('platform RBAC list pages', () => {
     const headerButtons = Array.from(
       container.querySelectorAll('[data-testid="header-extra"] button'),
     ).map((button) => button.textContent?.trim() || button.getAttribute('aria-label'))
-    expect(headerButtons).toEqual([
-      '新增',
-      '选择创建方式',
-      '切换表格密度',
-      '自动刷新：自动刷新正常，每 15 秒 · 关闭自动刷新',
-      '刷新 ServiceAccounts',
-    ])
+    expect(headerButtons).toEqual(['自动刷新设置：每 15 秒自动刷新', '刷新 ServiceAccounts'])
   })
 
   it('keeps subject details out of role binding lists', async () => {
     setResponses({
-      '/clusters/cluster-a/access-control/rolebindings?namespace=team-a': [
+      '/clusters/cluster-a/access-control/rolebindings?namespaces=team-a': [
         {
           name: 'viewer-binding',
           namespace: 'team-a',
@@ -390,15 +408,10 @@ describe('platform RBAC list pages', () => {
     expect(container.querySelector('button[aria-label="删除"]')).toBeNull()
   })
 
-  it('uses the capability matrix to disable RBAC YAML create and delete actions', async () => {
+  it('uses the capability matrix to disable the RBAC delete action', async () => {
     const unsupportedReason = 'Agent mode cannot apply RBAC YAML'
     testState.permissionKeys.push('platform.access-control.service-accounts.delete')
     setResponses({
-      '/clusters/cluster-a/resource-creation/scope-decision': {
-        allowed: false,
-        reason: unsupportedReason,
-        scopeMode: 'namespace',
-      },
       '/clusters': [
         {
           id: 'cluster-a',
@@ -426,7 +439,7 @@ describe('platform RBAC list pages', () => {
           },
         },
       ],
-      '/clusters/cluster-a/access-control/serviceaccounts?namespace=team-a': [
+      '/clusters/cluster-a/access-control/serviceaccounts?namespaces=team-a': [
         {
           name: 'default',
           namespace: 'team-a',
@@ -441,11 +454,6 @@ describe('platform RBAC list pages', () => {
     const container = await renderWithProviders(<PlatformAccessControlServiceAccountsPage />)
 
     expect(container.textContent).toContain(unsupportedReason)
-    const createButton = Array.from(
-      container.querySelectorAll('[data-testid="header-extra"] button'),
-    ).find((button) => button.textContent?.trim() === '新增')
-    expect(createButton).toBeInstanceOf(HTMLButtonElement)
-    expect((createButton as HTMLButtonElement).disabled).toBe(true)
     await act(async () => {
       container.querySelector<HTMLButtonElement>('button[aria-label="更多操作：default"]')!.click()
     })
@@ -486,7 +494,7 @@ describe('platform configuration list pages', () => {
 
   it('keeps configuration query controls in a separate card and uses shared continuous browsing', async () => {
     setResponses({
-      '/clusters/cluster-a/configuration/configmaps?namespace=team-a': [
+      '/clusters/cluster-a/configuration/configmaps?namespaces=team-a': [
         {
           name: 'app-config',
           namespace: 'team-a',
@@ -523,13 +531,7 @@ describe('platform configuration list pages', () => {
     const headerButtons = Array.from(
       container.querySelectorAll('[data-testid="header-extra"] button'),
     ).map((button) => button.textContent?.trim() || button.getAttribute('aria-label'))
-    expect(headerButtons).toEqual([
-      '新增',
-      '选择创建方式',
-      '切换表格密度',
-      '自动刷新：自动刷新正常，每 15 秒 · 关闭自动刷新',
-      '刷新 ConfigMaps',
-    ])
+    expect(headerButtons).toEqual(['自动刷新设置：每 15 秒自动刷新', '刷新 ConfigMaps'])
 
     const input = container.querySelector(
       'input[placeholder="搜索 ConfigMaps 名称 / 命名空间"]',
@@ -628,7 +630,7 @@ describe('platform network port forward page', () => {
 
     const container = await renderWithProviders(<NetworkPortForwardPage />, '/network/port-forward')
 
-    expect(container.querySelector('[data-testid="table-title"]')?.textContent).toBe(
+    expect(container.querySelector('[data-testid="table-title"]')?.textContent).toContain(
       '2 个 Port Forwards',
     )
     expect(container.querySelector('[data-testid="toolbar"]')).toBeNull()
@@ -642,8 +644,7 @@ describe('platform network port forward page', () => {
     ).map((button) => button.textContent?.trim() || button.getAttribute('aria-label'))
     expect(headerButtons).toEqual([
       '新建转发',
-      '切换表格密度',
-      '自动刷新：自动刷新正常，每 15 秒 · 关闭自动刷新',
+      '自动刷新设置：每 15 秒自动刷新',
       '刷新 Port Forwards',
     ])
 

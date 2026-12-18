@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"sort"
 	"strings"
 
 	domainaccess "github.com/opensoha/soha/internal/domain/access"
@@ -16,6 +17,28 @@ import (
 const podLogMaxTailLines = int64(clusterLogMaxEntries)
 
 func (w *Workloads) ListPods(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string) ([]domainresource.PodView, error) {
+	scope, err := parseNamespaceScope(namespace)
+	if err != nil {
+		return nil, err
+	}
+	items, err := listInNamespaces(ctx, namespace, func(ns string) ([]domainresource.PodView, error) {
+		return w.listPodsInNamespace(ctx, principal, clusterID, ns)
+	})
+	if err != nil {
+		return nil, err
+	}
+	if scope.isMulti() {
+		sort.SliceStable(items, func(i, j int) bool {
+			if items[i].Name != items[j].Name {
+				return items[i].Name < items[j].Name
+			}
+			return items[i].Namespace < items[j].Namespace
+		})
+	}
+	return items, nil
+}
+
+func (w *Workloads) listPodsInNamespace(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string) ([]domainresource.PodView, error) {
 	s := w
 	connection, decision, err := s.authorize(ctx, principal, clusterID, namespace, "Pod", domainaccess.ActionList)
 	if err != nil {
@@ -35,6 +58,42 @@ func (w *Workloads) ListPods(ctx context.Context, principal domainidentity.Princ
 }
 
 func (w *Workloads) GetWorkloadOverview(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string) (domainresource.WorkloadOverviewView, error) {
+	scope, err := parseNamespaceScope(namespace)
+	if err != nil {
+		return domainresource.WorkloadOverviewView{}, err
+	}
+	if !scope.isMulti() {
+		return w.getWorkloadOverviewInNamespace(ctx, principal, clusterID, scope.single())
+	}
+	var (
+		merged            []domainresource.PodView
+		source            string
+		resolvedClusterID = clusterID
+	)
+	for _, ns := range scope.items {
+		if err := ctx.Err(); err != nil {
+			return domainresource.WorkloadOverviewView{}, err
+		}
+		connection, decision, err := w.authorize(ctx, principal, clusterID, ns, "Pod", domainaccess.ActionList)
+		if err != nil {
+			return domainresource.WorkloadOverviewView{}, err
+		}
+		resolvedClusterID = connection.Summary.ID
+		items, nsSource, err := w.listPodViews(ctx, clusterID, ns, connection, decision, false)
+		if err != nil {
+			return domainresource.WorkloadOverviewView{}, err
+		}
+		if source == "" {
+			source = nsSource
+		}
+		merged = append(merged, items...)
+	}
+	view := buildWorkloadOverview(clusterID, namespace, source, merged)
+	_ = w.recordAudit(ctx, principal, resolvedClusterID, namespace, "Pod", "", string(domainaccess.ActionList), "success", fmt.Sprintf("summarized pod runtime via %s in namespace %s", source, displayNamespace(namespace)))
+	return view, nil
+}
+
+func (w *Workloads) getWorkloadOverviewInNamespace(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string) (domainresource.WorkloadOverviewView, error) {
 	s := w
 	connection, decision, err := s.authorize(ctx, principal, clusterID, namespace, "Pod", domainaccess.ActionList)
 	if err != nil {

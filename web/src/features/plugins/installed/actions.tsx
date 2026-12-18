@@ -1,5 +1,5 @@
 import { ContextFeedback } from '@/components/context-feedback'
-import { operationModalStyles } from '@/components/modal-styles'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { ApiError } from '@/services/api-error'
 import { useQueryClient } from '@tanstack/react-query'
@@ -84,8 +84,9 @@ export function useInstalledPluginActions(canRollback: boolean, current?: Instal
         <Modal
           open={Boolean(removing)}
           title={removing ? `移除 ${removing.name}` : '移除插件'}
+          destroyOnHidden
           styles={operationModalStyles}
-          style={{ top: 32 }}
+          style={viewportModalStyle}
           okText="移除"
           cancelText="取消"
           confirmLoading={removeMutation.isPending}
@@ -121,8 +122,9 @@ export function useInstalledPluginActions(canRollback: boolean, current?: Instal
         <Modal
           open={Boolean(rollingBack)}
           title={rollingBack ? `回退 ${rollingBack.name}` : '回退插件'}
+          destroyOnHidden
           styles={operationModalStyles}
-          style={{ top: 32 }}
+          style={viewportModalStyle}
           okText="确认回退"
           cancelText="取消"
           confirmLoading={rollbackMutation.isPending}

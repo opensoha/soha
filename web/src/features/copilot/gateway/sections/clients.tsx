@@ -1,4 +1,4 @@
-import { PlusOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type { TableColumnsType } from 'antd'
 import { Button, Space } from 'antd'
 import { AdminTable } from '@/components/admin-table'
@@ -69,7 +69,7 @@ export function GatewayClientsSection({
           <ManagementTableToolbar>
             <Button
               type="primary"
-              icon={<PlusOutlined />}
+              icon={<AnimatedIcon name="plus" />}
               disabled={!canCreate}
               onClick={onCreate}
             >

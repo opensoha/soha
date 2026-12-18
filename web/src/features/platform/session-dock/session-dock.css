@@ -1,72 +1,136 @@
-.soha-realtime-session-dock {
+.soha-dock-area {
   position: fixed;
   z-index: 900;
-  right: 12px;
-  bottom: 0;
-  left: 12px;
-  display: flex;
-  height: var(--soha-realtime-session-height, clamp(340px, 54vh, 580px));
-  max-height: calc(100dvh - 64px);
-  min-height: min(240px, calc(100dvh - 64px));
-  flex-direction: column;
-  border: 1px solid var(--soha-border-color-strong);
-  border-bottom: none;
-  border-radius: calc(var(--soha-radius-lg) + 4px) calc(var(--soha-radius-lg) + 4px) 0 0;
-  background: color-mix(in srgb, var(--soha-bg-surface-elevated) 94%, transparent);
-  backdrop-filter: blur(22px) saturate(150%);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
-  box-shadow:
-    0 -18px 48px -12px rgba(15, 23, 42, 0.2),
-    0 -2px 10px rgba(15, 23, 42, 0.06);
-  overflow: hidden;
+  inset: 8px calc(8px + var(--soha-right-rail-width, 0px)) 8px
+    var(--soha-session-dock-left-offset, 8px);
+  pointer-events: none;
 }
-
-.soha-realtime-session-dock[hidden] {
+.soha-dock-area:not(.is-platform).is-maximized {
+  inset: 0;
+}
+.soha-dock-card {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid var(--soha-border);
+  border-radius: var(--soha-radius-lg, 12px);
+  background: var(--soha-panel-surface, var(--soha-paper));
+  pointer-events: auto;
+}
+.soha-dock-card:has(> [data-edge='right'])
+  :is(.soha-resource-create-card__body, .soha-realtime-session-dock__body) {
+  margin-right: 9px;
+}
+.soha-dock-card:has(> [data-edge='bottom']) {
+  padding-bottom: 9px;
+}
+.soha-dock-card[hidden] {
   display: none;
 }
-
-.soha-realtime-session-dock.is-maximized {
-  right: 0;
-  left: 0;
-  max-height: none;
-  min-height: 0;
-  height: 100dvh;
+.soha-dock-card.is-maximized {
+  inset: 0;
+}
+.soha-dock-area:not(.is-platform) .soha-dock-card.is-maximized {
+  border: none;
   border-radius: 0;
 }
 
-body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion-shell {
+body:has(.soha-dock-card.is-maximized:not([hidden])) .soha-companion-shell {
   display: none !important;
+}
+.soha-dock-grip {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--soha-radius-sm, 6px);
+  color: var(--soha-muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.soha-dock-grip::before {
+  content: '';
+  width: 10px;
+  height: 15px;
+  background: radial-gradient(circle, currentColor 1px, transparent 1.4px) 0 0 / 5px 5px;
+}
+.soha-dock-grip:hover {
+  background: var(--soha-border);
+  color: var(--soha-ink);
+}
+.soha-dock-grip:active {
+  cursor: grabbing;
+}
+.soha-dock-drop {
+  position: absolute;
+  z-index: 4;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--soha-primary);
+  border-radius: var(--soha-radius-lg, 12px);
+  background: color-mix(in srgb, var(--soha-primary) 12%, transparent);
+}
+.soha-dock-drop span {
+  padding: 6px 12px;
+  background: var(--soha-paper);
+  color: var(--soha-primary);
+  border-radius: var(--soha-radius-md, 8px);
+  font-weight: 600;
 }
 
 .soha-realtime-session-dock__resize-handle {
   position: absolute;
-  z-index: 2;
-  top: -4px;
-  right: 0;
-  left: 0;
-  height: 10px;
+  z-index: 3;
   outline: none;
-  cursor: ns-resize;
   touch-action: none;
   user-select: none;
+  display: grid;
+  place-items: center;
 }
-
-.soha-realtime-session-dock__resize-handle::after {
-  position: absolute;
-  top: 4px;
+.soha-realtime-session-dock__resize-handle[aria-orientation='horizontal'] {
   left: 50%;
+  transform: translateX(-50%);
+  width: 72px;
+  height: 9px;
+  cursor: ns-resize;
+}
+.soha-realtime-session-dock__resize-handle[aria-orientation='vertical'] {
+  top: 50%;
+  transform: translateY(-50%);
+  height: 72px;
+  width: 9px;
+  cursor: ew-resize;
+}
+.soha-realtime-session-dock__resize-handle[data-edge='left'] {
+  left: 0;
+}
+.soha-realtime-session-dock__resize-handle[data-edge='right'] {
+  right: 0;
+}
+.soha-realtime-session-dock__resize-handle[data-edge='top'] {
+  top: 0;
+}
+.soha-realtime-session-dock__resize-handle[data-edge='bottom'] {
+  bottom: 0;
+}
+.soha-realtime-session-dock__resize-handle::after {
   width: 48px;
   height: 3.5px;
   border-radius: 999px;
-  background: var(--soha-border-color-strong);
+  background: var(--soha-border);
   content: '';
-  transform: translateX(-50%);
-  transition: background 0.16s ease, width 0.16s ease;
+  transition: background var(--soha-motion-duration-fast, 0.1s) var(--soha-motion-ease, ease);
 }
-
-.soha-realtime-session-dock__resize-handle:hover::after,
-.soha-realtime-session-dock__resize-handle:focus-visible::after {
-  width: 64px;
+.soha-realtime-session-dock__resize-handle[aria-orientation='vertical']::after {
+  width: 3.5px;
+  height: 48px;
+}
+.soha-realtime-session-dock__resize-handle:is(:hover, :focus-visible, :active)::after {
   background: var(--soha-primary);
 }
 
@@ -78,8 +142,8 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
   justify-content: space-between;
   gap: 12px;
   padding: 0 12px 0 16px;
-  border-bottom: 1px solid var(--soha-border-color);
-  background: color-mix(in srgb, var(--soha-bg-surface-elevated) 88%, transparent);
+  border-bottom: 1px solid var(--soha-line);
+  background: var(--soha-slot);
 }
 
 .soha-realtime-session-dock__identity,
@@ -94,20 +158,19 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
   font-size: 13px;
 }
 
-.soha-realtime-session-dock__identity > .anticon {
-  color: var(--soha-primary);
-}
-
-.soha-realtime-session-dock__scope {
-  max-width: min(36vw, 320px);
-  overflow: hidden;
-  color: var(--soha-text-tertiary);
-  font-size: 12px;
-  text-overflow: ellipsis;
+.soha-realtime-session-dock__identity > strong {
   white-space: nowrap;
 }
 
+@container (max-width: 510px) {
+  .soha-realtime-session-dock__identity {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+
 .soha-realtime-session-dock__actions {
+  flex: none;
   gap: 4px;
 }
 
@@ -120,14 +183,14 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
   margin-left: 6px;
   padding: 2px 3px 2px 7px;
   border-radius: 999px;
-  border: 1px solid var(--soha-border-color);
-  background: var(--soha-bg-surface-muted);
+  border: 1px solid var(--soha-border);
+  background: var(--soha-slot);
 }
 
 .soha-session-grid-switcher__icon {
   margin-right: 3px;
-  font-size: 11px;
-  color: var(--soha-text-tertiary);
+  font-size: 12px;
+  color: var(--soha-muted);
 }
 
 .soha-session-grid-btn {
@@ -136,22 +199,22 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
   border: none;
   border-radius: 999px;
   background: transparent;
-  color: var(--soha-text-secondary);
-  font-size: 11.5px;
+  color: var(--soha-muted);
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.14s ease;
 }
 
 .soha-session-grid-btn:hover:not(:disabled) {
-  color: var(--soha-text-primary);
-  background: color-mix(in srgb, var(--soha-bg-surface-elevated) 72%, transparent);
+  color: var(--soha-text);
+  background: color-mix(in srgb, var(--soha-paper) 72%, transparent);
 }
 
 .soha-session-grid-btn.is-active {
   background: var(--soha-primary);
-  color: #ffffff;
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--soha-primary) 34%, transparent);
+  color: var(--soha-inverse);
+  box-shadow: none;
 }
 
 .soha-session-grid-btn:disabled {
@@ -169,8 +232,8 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
   justify-content: space-between;
   gap: 8px 14px;
   padding: 6px 12px;
-  border-bottom: 1px solid var(--soha-border-color);
-  background: color-mix(in srgb, var(--soha-bg-surface-muted) 72%, transparent);
+  border-bottom: 1px solid var(--soha-border);
+  background: color-mix(in srgb, var(--soha-slot) 72%, transparent);
 }
 
 .soha-session-workspace-tags {
@@ -187,9 +250,9 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
   height: 27px;
   padding: 0 10px;
   border-radius: 999px;
-  border: 1px solid var(--soha-border-color);
-  background: var(--soha-bg-surface-elevated);
-  color: var(--soha-text-secondary);
+  border: 1px solid var(--soha-border);
+  background: var(--soha-paper);
+  color: var(--soha-muted);
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
@@ -197,13 +260,13 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
 }
 
 .soha-session-workspace-tag:hover {
-  border-color: color-mix(in srgb, var(--soha-primary) 42%, var(--soha-border-color));
-  color: var(--soha-text-primary);
+  border-color: color-mix(in srgb, var(--soha-primary) 42%, var(--soha-border));
+  color: var(--soha-text);
 }
 
 .soha-session-workspace-tag.is-active {
   border-color: color-mix(in srgb, var(--soha-primary) 55%, transparent);
-  background: color-mix(in srgb, var(--soha-primary) 12%, var(--soha-bg-surface-elevated));
+  background: color-mix(in srgb, var(--soha-primary) 12%, var(--soha-paper));
   color: var(--soha-primary);
   font-weight: 600;
 }
@@ -215,14 +278,14 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
   padding: 0 6px;
   border-radius: 999px;
   background: color-mix(in srgb, currentColor 14%, transparent);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
 }
 
 .soha-session-workspace-tag.is-add {
   border-style: dashed;
   background: transparent;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .soha-session-window-selector {
@@ -233,8 +296,8 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
 }
 
 .soha-session-window-selector__label {
-  font-size: 11px;
-  color: var(--soha-text-tertiary);
+  font-size: 12px;
+  color: var(--soha-muted);
   margin-right: 2px;
 }
 
@@ -245,23 +308,23 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
   height: 23px;
   padding: 0 8px;
   border-radius: 7px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   background: transparent;
-  color: var(--soha-text-tertiary);
-  font-size: 11px;
+  color: var(--soha-muted);
+  font-size: 12px;
   cursor: pointer;
   transition: all 0.14s ease;
 }
 
 .soha-session-mount-chip:hover {
-  color: var(--soha-text-primary);
-  border-color: var(--soha-border-color-strong);
+  color: var(--soha-text);
+  border-color: var(--soha-border);
 }
 
 .soha-session-mount-chip.is-mounted {
   border-color: color-mix(in srgb, var(--soha-primary) 42%, transparent);
-  background: color-mix(in srgb, var(--soha-primary) 10%, var(--soha-bg-surface-elevated));
-  color: var(--soha-text-primary);
+  background: color-mix(in srgb, var(--soha-primary) 10%, var(--soha-paper));
+  color: var(--soha-text);
   font-weight: 500;
 }
 
@@ -301,15 +364,17 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
   flex-direction: column;
 }
 
-.soha-realtime-session-cluster > .ant-tabs > .ant-tabs-nav {
-  min-height: 34px;
+.soha-realtime-session-cluster > .ant-tabs > .soha-realtime-session-tab-strip {
+  min-height: 30px;
   margin: 0;
-  padding: 0 10px;
+  padding-inline: 4px;
   flex: 0 0 auto;
-  background: var(--soha-bg-surface-muted);
+  background: var(--soha-slot);
 }
 
-.soha-realtime-session-cluster:not([data-card-count='1']) > .ant-tabs > .ant-tabs-nav {
+.soha-realtime-session-cluster:not([data-card-count='1'])
+  > .ant-tabs
+  > .soha-realtime-session-tab-strip {
   display: none !important;
 }
 
@@ -333,7 +398,7 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
   height: 100%;
   min-height: 0;
   box-sizing: border-box;
-  background: color-mix(in srgb, var(--soha-bg-surface-muted) 45%, transparent);
+  background: color-mix(in srgb, var(--soha-slot) 45%, transparent);
 }
 
 .soha-realtime-session-cluster[data-card-count='2'] .soha-realtime-session-tabs-body {
@@ -382,9 +447,9 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
 
 .soha-session-window-card.is-card-framed {
   border-radius: var(--soha-radius-panel);
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  background: #0d131f;
-  box-shadow: 0 8px 24px -10px rgba(2, 6, 23, 0.36);
+  border: 1px solid color-mix(in srgb, var(--soha-terminal-muted) 26%, transparent);
+  background: var(--soha-terminal-bg);
+  box-shadow: none;
   overflow: hidden;
 }
 
@@ -396,9 +461,9 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
   justify-content: space-between;
   gap: 8px;
   padding: 0 10px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
-  background: linear-gradient(180deg, #161f30 0%, #111827 100%);
-  color: #e2e8f0;
+  border-bottom: 1px solid var(--soha-terminal-row-divider);
+  background: var(--soha-terminal-overlay-bg);
+  color: var(--soha-terminal-fg);
 }
 
 .soha-session-window-card__meta {
@@ -406,7 +471,7 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
   min-width: 0;
   align-items: center;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .soha-session-kind-pill {
@@ -417,29 +482,29 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
   height: 19px;
   padding: 0 6px;
   border-radius: 5px;
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
 }
 
 .soha-session-kind-pill.is-logs {
-  background: rgba(56, 189, 248, 0.16);
-  color: #38bdf8;
-  border: 1px solid rgba(56, 189, 248, 0.3);
+  background: color-mix(in srgb, var(--soha-accent-cyan) 16%, transparent);
+  color: var(--soha-accent-cyan);
+  border: 1px solid color-mix(in srgb, var(--soha-accent-cyan) 32%, transparent);
 }
 
 .soha-session-kind-pill.is-terminal {
-  background: rgba(52, 211, 153, 0.16);
-  color: #34d399;
-  border: 1px solid rgba(52, 211, 153, 0.3);
+  background: color-mix(in srgb, var(--soha-terminal-cursor) 16%, transparent);
+  color: var(--soha-terminal-cursor);
+  border: 1px solid color-mix(in srgb, var(--soha-terminal-cursor) 32%, transparent);
 }
 
 .soha-session-window-card__pod {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #f8fafc;
+  color: var(--soha-terminal-fg);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .soha-session-window-card__container {
@@ -447,17 +512,17 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #94a3b8;
-  font-size: 11px;
+  color: var(--soha-terminal-muted);
+  font-size: 12px;
 }
 
 .soha-session-window-card__ns {
   flex: 0 0 auto;
   padding: 1px 6px;
   border-radius: 999px;
-  background: rgba(148, 163, 184, 0.14);
-  color: #cbd5e1;
-  font-size: 10px;
+  background: color-mix(in srgb, var(--soha-terminal-muted) 16%, transparent);
+  color: var(--soha-terminal-fg);
+  font-size: 12px;
 }
 
 .soha-session-window-card__tools {
@@ -472,8 +537,8 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
   height: 7px;
   margin-right: 3px;
   border-radius: 999px;
-  background: #22c55e;
-  box-shadow: 0 0 8px rgba(34, 197, 94, 0.75);
+  background: var(--soha-green);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--soha-green) 24%, transparent);
 }
 
 .soha-session-card-tool-btn {
@@ -485,20 +550,20 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
   border: none;
   border-radius: 6px;
   background: transparent;
-  color: #94a3b8;
-  font-size: 11px;
+  color: var(--soha-terminal-muted);
+  font-size: 12px;
   cursor: pointer;
   transition: all 0.14s ease;
 }
 
 .soha-session-card-tool-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #f8fafc;
+  background: color-mix(in srgb, var(--soha-terminal-fg) 10%, transparent);
+  color: var(--soha-terminal-fg);
 }
 
 .soha-session-card-tool-btn.is-close:hover {
-  background: rgba(239, 68, 68, 0.22);
-  color: #fca5a5;
+  background: color-mix(in srgb, var(--soha-red) 22%, transparent);
+  color: var(--soha-red);
 }
 
 .soha-session-window-card__body {
@@ -518,8 +583,8 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
   width: 100%;
   height: 100%;
   min-height: 0;
-  background: #0b101b;
-  color: #e2e8f0;
+  background: var(--soha-terminal-bg);
+  color: var(--soha-terminal-fg);
   border-radius: var(--soha-radius-control);
   overflow: hidden;
 }
@@ -536,34 +601,34 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
   justify-content: space-between;
   gap: 8px;
   padding: 5px 10px;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
-  background: #111827;
+  border-bottom: 1px solid var(--soha-terminal-row-divider);
+  background: var(--soha-terminal-overlay-bg);
 }
 
 .soha-demo-session-toolbar .ant-input-affix-wrapper {
-  background: rgba(15, 23, 42, 0.85) !important;
-  border-color: rgba(148, 163, 184, 0.22) !important;
-  color: #e2e8f0 !important;
+  background: var(--soha-terminal-bg) !important;
+  border-color: color-mix(in srgb, var(--soha-terminal-muted) 26%, transparent) !important;
+  color: var(--soha-terminal-fg) !important;
 }
 
 .soha-demo-session-toolbar .ant-input {
   background: transparent !important;
-  color: #f1f5f9 !important;
-  font-size: 11.5px;
+  color: var(--soha-terminal-fg) !important;
+  font-size: 12px;
 }
 
 .soha-demo-session-toolbar .ant-input::placeholder {
-  color: #64748b !important;
+  color: var(--soha-terminal-muted) !important;
 }
 
 .soha-demo-session-toolbar .ant-btn-text {
-  color: #cbd5e1 !important;
-  font-size: 11.5px;
+  color: var(--soha-terminal-fg) !important;
+  font-size: 12px;
 }
 
 .soha-demo-session-toolbar .ant-btn-text:hover {
-  background: rgba(255, 255, 255, 0.08) !important;
-  color: #ffffff !important;
+  background: color-mix(in srgb, var(--soha-terminal-fg) 8%, transparent) !important;
+  color: var(--soha-terminal-fg) !important;
 }
 
 .soha-demo-log-viewport,
@@ -573,7 +638,7 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
   overflow: auto;
   padding: 8px 10px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.58;
 }
 
@@ -587,44 +652,44 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
 }
 
 .soha-demo-log-line:hover {
-  background: rgba(148, 163, 184, 0.08);
+  background: var(--soha-terminal-row-divider);
 }
 
 .soha-demo-log-ln {
   text-align: right;
-  color: #475569;
+  color: var(--soha-terminal-muted);
   user-select: none;
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .soha-demo-log-ts {
-  color: #64748b;
-  font-size: 10.5px;
+  color: var(--soha-terminal-muted);
+  font-size: 12px;
 }
 
 .soha-demo-log-lvl {
   font-weight: 700;
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .soha-demo-log-lvl.is-info {
-  color: #38bdf8;
+  color: var(--soha-accent-cyan);
 }
 
 .soha-demo-log-lvl.is-step {
-  color: #a78bfa;
+  color: var(--soha-accent-violet);
 }
 
 .soha-demo-log-lvl.is-warn {
-  color: #fbbf24;
+  color: var(--soha-amber);
 }
 
 .soha-demo-log-lvl.is-error {
-  color: #fb7185;
+  color: var(--soha-red);
 }
 
 .soha-demo-log-msg {
-  color: #e2e8f0;
+  color: var(--soha-terminal-fg);
   word-break: break-word;
 }
 
@@ -633,12 +698,12 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
   height: 100%;
   align-items: center;
   justify-content: center;
-  color: #64748b;
+  color: var(--soha-terminal-muted);
   font-size: 12px;
 }
 
 .soha-demo-terminal-shell {
-  background: #070b13;
+  background: var(--soha-terminal-bg);
   cursor: text;
 }
 
@@ -646,26 +711,26 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #94a3b8;
-  font-size: 11px;
+  color: var(--soha-terminal-muted);
+  font-size: 12px;
 }
 
 .soha-demo-term-meta code {
   padding: 1px 5px;
   border-radius: 4px;
-  background: rgba(52, 211, 153, 0.14);
-  color: #34d399;
-  font-size: 10.5px;
+  background: color-mix(in srgb, var(--soha-terminal-cursor) 14%, transparent);
+  color: var(--soha-terminal-cursor);
+  font-size: 12px;
 }
 
 .soha-demo-term-line {
-  color: #cbd5e1;
+  color: var(--soha-terminal-fg);
   white-space: pre-wrap;
   word-break: break-all;
 }
 
 .soha-demo-term-line.is-cmd {
-  color: #6ee7b7;
+  color: var(--soha-terminal-cursor);
   font-weight: 600;
   margin-top: 3px;
 }
@@ -679,7 +744,7 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
 
 .soha-demo-term-prompt {
   flex: 0 0 auto;
-  color: #34d399;
+  color: var(--soha-terminal-cursor);
   font-weight: 700;
 }
 
@@ -689,24 +754,29 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
   border: none;
   outline: none;
   background: transparent;
-  color: #f8fafc;
+  color: var(--soha-terminal-fg);
   font-family: inherit;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .soha-demo-term-input::placeholder {
-  color: #475569;
+  color: var(--soha-terminal-muted);
 }
 
 /* ================= EXISTING TAB & PANE STYLES ================= */
 
 .soha-realtime-session-tab-label {
   display: inline-flex;
-  max-width: 280px;
+  max-width: min(240px, 70cqi);
   min-width: 0;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   font-size: 12px;
+}
+
+.soha-realtime-session-tab-label__kind {
+  flex: none;
+  white-space: nowrap;
 }
 
 .soha-realtime-session-tab-label__pod,
@@ -717,11 +787,11 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
 }
 
 .soha-realtime-session-tab-label__pod {
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
 }
 
 .soha-realtime-session-tab-label__container {
-  color: var(--soha-text-tertiary);
+  color: var(--soha-muted);
 }
 
 .soha-realtime-session-pane > .soha-detail-card.ant-card {
@@ -764,45 +834,36 @@ body:has(.soha-realtime-session-dock.is-maximized:not([hidden])) .soha-companion
 .soha-realtime-session-empty {
   flex-direction: column;
   gap: 10px;
-  color: var(--soha-text-tertiary);
+  color: var(--soha-muted);
   font-size: 13px;
 }
 
 .soha-realtime-session-empty > .anticon {
-  color: var(--soha-text-quaternary);
+  color: var(--soha-muted);
   font-size: 24px;
 }
 
-@media (max-width: 960px) {
+@container (max-width: 760px) {
   .soha-realtime-session-cluster[data-card-count='3'] .soha-realtime-session-tabs-body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 768px) {
-  .soha-realtime-session-dock {
-    right: 0;
-    left: 0;
-    border-radius: 14px 14px 0 0;
-    height: var(--soha-realtime-session-height, 56dvh);
+@container (max-width: 560px) {
+  .soha-realtime-session-cluster:not([data-card-count='1']) .soha-realtime-session-tabs-body {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-auto-rows: minmax(180px, 1fr);
+    overflow-y: auto;
   }
+}
 
+@media (max-width: 479px) {
   .soha-realtime-session-dock__header {
     padding-inline: 10px 6px;
   }
 
   .soha-realtime-session-tab-content {
     padding: 8px 6px 6px;
-  }
-
-  .soha-realtime-session-tab-label {
-    max-width: 220px;
-  }
-
-  .soha-realtime-session-cluster:not([data-card-count='1']) .soha-realtime-session-tabs-body {
-    grid-template-columns: minmax(0, 1fr) !important;
-    grid-auto-rows: minmax(180px, 1fr);
-    overflow-y: auto;
   }
 }

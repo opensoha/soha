@@ -21,7 +21,7 @@
 .soha-workload-finops-section {
   min-width: 0;
   padding: 12px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-lg);
 }
 
@@ -51,7 +51,7 @@
 
 .soha-workload-finops-metrics dt,
 .soha-workload-finops-reasons {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 
 .soha-workload-finops-metrics dd {
@@ -65,6 +65,11 @@
 }
 
 @media (max-width: 640px) {
+  .soha-workload-finops-signals {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container soha-stage (max-width: 540px) {
   .soha-workload-finops-signals {
     grid-template-columns: minmax(0, 1fr);
   }

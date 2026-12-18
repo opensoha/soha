@@ -10,7 +10,10 @@ import (
 
 func (h *configMapResourceHandler) ListConfigMaps(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.service.ListConfigMaps(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)
@@ -132,7 +135,10 @@ func createResourceFromYAML(c *gin.Context, service ResourceCreator, kind string
 }
 func (h *secretResourceHandler) ListSecrets(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.service.ListSecrets(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)
@@ -196,7 +202,10 @@ func (h *configurationInventoryResourceHandler) GetValidatingWebhookConfiguratio
 }
 func (h *configurationInventoryResourceHandler) ListResourceQuotas(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.service.ListResourceQuotas(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)
@@ -215,7 +224,10 @@ func (h *configurationInventoryResourceHandler) GetResourceQuotaDetail(c *gin.Co
 }
 func (h *configurationInventoryResourceHandler) ListLimitRanges(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.service.ListLimitRanges(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)
@@ -234,7 +246,10 @@ func (h *configurationInventoryResourceHandler) GetLimitRangeDetail(c *gin.Conte
 }
 func (h *configurationInventoryResourceHandler) ListLeases(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.service.ListLeases(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)

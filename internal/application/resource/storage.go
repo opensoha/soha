@@ -12,14 +12,16 @@ import (
 )
 
 func (s *Storage) ListPersistentVolumeClaims(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string) ([]domainresource.PersistentVolumeClaimView, error) {
-	request := namespacedListRequest(clusterID, namespace, "PersistentVolumeClaim", "pvc")
-	return listRoutedModeResources(ctx, s.resourceAccess, principal, request, s.storageAgentClient, s.directStorage,
-		bindNamespacedAgentList(ctx, namespace, StorageAgent.ListPersistentVolumeClaims),
-		bindNamespacedDirectList(ctx, clusterID, namespace, DirectStorageReader.ListPersistentVolumeClaims),
-		func(item domainresource.PersistentVolumeClaimView) string { return item.Namespace },
-		func(item domainresource.PersistentVolumeClaimView) []string { return item.AllowedActions },
-		func(item *domainresource.PersistentVolumeClaimView, actions []string) { item.AllowedActions = actions },
-	)
+	return listInNamespaces(ctx, namespace, func(ns string) ([]domainresource.PersistentVolumeClaimView, error) {
+		request := namespacedListRequest(clusterID, ns, "PersistentVolumeClaim", "pvc")
+		return listRoutedModeResources(ctx, s.resourceAccess, principal, request, s.storageAgentClient, s.directStorage,
+			bindNamespacedAgentList(ctx, ns, StorageAgent.ListPersistentVolumeClaims),
+			bindNamespacedDirectList(ctx, clusterID, ns, DirectStorageReader.ListPersistentVolumeClaims),
+			func(item domainresource.PersistentVolumeClaimView) string { return item.Namespace },
+			func(item domainresource.PersistentVolumeClaimView) []string { return item.AllowedActions },
+			func(item *domainresource.PersistentVolumeClaimView, actions []string) { item.AllowedActions = actions },
+		)
+	})
 }
 
 func (s *Storage) GetPersistentVolumeClaimDetail(ctx context.Context, principal domainidentity.Principal, clusterID, namespace, name string) (domainresource.PersistentVolumeClaimDetailView, error) {

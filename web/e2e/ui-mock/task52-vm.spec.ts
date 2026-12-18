@@ -1,6 +1,7 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { verifyGeometry } from '../fixtures/geometry'
+import { switchThemeMode } from '../fixtures/shell'
 
 const pagePath = '/compute/virtualization/vms/vm-task52-demo'
 const apiPath = '/api/v1/virtualization/vms/vm-task52-demo'
@@ -656,12 +657,12 @@ test('metric refresh retains range and cached series, then displays a real empty
   )
   const canvas = await page.locator('.soha-vm-metric-grid canvas').first().elementHandle()
   const readsBeforeTheme = state.metricsReads.length
-  await page.getByRole('button', { name: '切换到浅色模式', exact: true }).click()
+  await switchThemeMode(page, 'light')
   await expect.poll(canvasMatchesSurface).toBe(true)
   expect(await canvas!.evaluate((element) => element.isConnected)).toBe(true)
   await expect(page.locator('.soha-vm-metrics-source')).toContainText('最近 360 分钟')
   expect(state.metricsReads.length).toBe(readsBeforeTheme)
-  await page.getByRole('button', { name: '切换到深色模式', exact: true }).click()
+  await switchThemeMode(page, 'dark')
   await expect.poll(canvasMatchesSurface).toBe(true)
   state.metricsFails = true
   await page.getByRole('button', { name: '刷新指标', exact: true }).click()

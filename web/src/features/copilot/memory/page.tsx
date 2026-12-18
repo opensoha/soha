@@ -1,7 +1,8 @@
 import { ContextFeedback } from '@/components/context-feedback'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
-import { PlusOutlined, DeleteOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { App, Button, Checkbox, Form, Input, InputNumber, Modal, Select } from 'antd'
 import { useEffect, useState } from 'react'
@@ -90,7 +91,7 @@ function MemoryPoliciesPageContent({
           disabled={blocked}
           size="small"
           type="primary"
-          icon={<PlusOutlined />}
+          icon={<AnimatedIcon name="plus" />}
           onClick={() => {
             if (!blocked) {
               form.resetFields()
@@ -161,7 +162,7 @@ function MemoryPoliciesPageContent({
                   {
                     key: 'delete',
                     label: '删除并传播',
-                    icon: <DeleteOutlined />,
+                    icon: <AnimatedIcon name="trash-2" />,
                     danger: true,
                     disabled: blocked,
                     onClick: () =>
@@ -194,6 +195,8 @@ function MemoryPoliciesPageContent({
         onOk={() => void submit().catch(() => undefined)}
         confirmLoading={create.isPending}
         destroyOnHidden
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         <> {create.feedback} </>
         <Form

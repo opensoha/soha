@@ -6,11 +6,11 @@ import { useI18n } from '@/i18n'
 import { api } from '@/services/api-client'
 import type { ApiResponse } from '@/types'
 import { readableQueryData } from '@/utils/query-feedback'
-import { DeploymentUnitOutlined, RightOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Space, Typography } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import { platformSharedKeys } from './keys'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 interface ManagedResource {
   kind: string
@@ -151,7 +151,7 @@ export function ResourceGitOpsStatus({
       <ReadFeedback canRead={query.isEnabled} query={query} label="资源记录" />
       <ContextFeedback
         showIcon
-        icon={<DeploymentUnitOutlined />}
+        icon={<AnimatedIcon name="blocks" />}
         type={status.drifted ? 'warning' : 'info'}
         title={
           <Space size={8} wrap>
@@ -174,7 +174,7 @@ export function ResourceGitOpsStatus({
               </Typography.Text>
             ) : null}
             <Button
-              icon={<RightOutlined />}
+              icon={<AnimatedIcon name="chevron-right" />}
               iconPlacement="end"
               size="small"
               type="link"

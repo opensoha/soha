@@ -22,7 +22,8 @@ import { usePodObservations } from '../shared/use-pod-observations'
 import { buildDeploymentFacts } from './deployment-detail-model'
 import { DeploymentDetailOverview, deploymentDetailState } from './deployment-detail-overview'
 import { DeploymentDetailPods } from './deployment-detail-pods'
-import { DeploymentDetailHistory } from './deployment-detail-history'
+import { WorkloadRevisionHistory } from '../shared/workload-revision-history'
+import { useWorkloadPodSessions, WorkloadPodSessionButtons } from '../shared/pod-session-actions'
 import { useDeploymentDetailActions } from './use-deployment-detail-actions'
 import './deployment-detail.css'
 
@@ -90,10 +91,15 @@ export function DeploymentDetailPage() {
   const detail =
     rawDetail?.name === deploymentName && rawDetail.namespace === namespace ? rawDetail : undefined
   const canReadPods = canRead && hasPermission(permissionData, 'platform.pods.view')
-  const { query: podListQuery, pods: completePods } = usePodObservations(
+  const sessions = useWorkloadPodSessions(canReadPods ? clusterId : null)
+  const {
+    query: podListQuery,
+    pods: completePods,
+    sessionPods,
+  } = usePodObservations(
     scope,
     detail?.pods || [],
-    Boolean(detail && canReadPods && active === 'pods'),
+    Boolean(detail && canReadPods && (active === 'pods' || sessions.canLogs || sessions.canExec)),
   )
   const statusOptions = deploymentQueries.rolloutStatus(scope, deploymentName)
   const statusQuery = useQuery({
@@ -238,10 +244,8 @@ export function DeploymentDetailPage() {
         detailRefetchOnMount={false}
         hideMetadataOverview
         hideRelationshipsTab
-        yamlLast
         header={
           <WorkloadDetailHeader
-            clusterId={scope.clusterId}
             kind="Deployment"
             name={detail.name}
             namespace={detail.namespace}
@@ -249,15 +253,16 @@ export function DeploymentDetailPage() {
             backTo={`/workloads/deployments?clusterId=${encodeURIComponent(clusterId || '')}&namespace=${encodeURIComponent(namespace || '')}`}
             actions={
               <>
+                {canReadPods && <WorkloadPodSessionButtons actions={sessions} pods={sessionPods} />}
                 <WorkloadRefresh
-                  beforeRefresh={actions.buttons}
                   resourceLabel="Deployment"
                   settings={detailRefresh}
                   queries={[
                     detailQuery,
                     statusQuery,
                     historyQuery,
-                    ...(active === 'pods' ? [podListQuery, graphQuery] : []),
+                    ...(podListQuery.isEnabled ? [podListQuery] : []),
+                    ...(graphQuery.isEnabled ? [graphQuery] : []),
                     ...(active === 'metrics' ? [metricsQuery] : []),
                     ...(active === 'events' ? [eventsQuery] : []),
                   ]}
@@ -330,9 +335,9 @@ export function DeploymentDetailPage() {
             label: zh ? '版本历史' : 'Revision history',
             children:
               active === 'revisions' ? (
-                <DeploymentDetailHistory
+                <WorkloadRevisionHistory
+                  sourceLabel="ReplicaSet"
                   key={identity}
-                  scope={scope}
                   records={history || []}
                   currentRevision={status?.revision}
                   loading={historyQuery.isLoading}
@@ -368,6 +373,18 @@ export function DeploymentDetailPage() {
                 <Suspense fallback={<Spin />}>
                   <Metrics
                     mode="workload"
+                    finOps={
+                      scope.clusterId && detail.namespace
+                        ? {
+                            kind: 'deployments',
+                            target: {
+                              clusterId: scope.clusterId,
+                              namespace: detail.namespace,
+                              name: detail.name,
+                            },
+                          }
+                        : undefined
+                    }
                     scopeDescription={
                       zh
                         ? `Deployment 所属 Pods 聚合 · ${detail.namespace} / ${detail.name}`

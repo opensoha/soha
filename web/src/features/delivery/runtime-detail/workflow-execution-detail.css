@@ -20,12 +20,10 @@
   align-items: flex-start;
   flex-wrap: wrap;
   padding: 16px 20px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: calc(var(--soha-radius-lg, 12px) + 5px);
-  background: var(--soha-bg-surface);
-  box-shadow:
-    inset 0 0 0 4px var(--soha-bg-surface-muted),
-    0 1px 2px rgba(15, 23, 42, 0.03);
+  background: var(--soha-paper);
+  box-shadow: inset 0 0 0 4px var(--soha-slot);
 }
 
 .soha-workflow-execution .soha-execution-identity-main {
@@ -58,24 +56,24 @@
 }
 
 .soha-workflow-execution .soha-execution-feedback {
-  --execution-color: var(--soha-text-secondary);
+  --execution-color: var(--soha-muted);
   flex-wrap: wrap;
   padding: 20px;
-  border: 1px solid color-mix(in srgb, var(--execution-color) 22%, var(--soha-border-color));
+  border: 1px solid color-mix(in srgb, var(--execution-color) 22%, var(--soha-border));
   border-radius: var(--soha-radius-panel);
-  background: color-mix(in srgb, var(--execution-color) 5%, var(--soha-bg-surface));
+  background: color-mix(in srgb, var(--execution-color) 5%, var(--soha-paper));
 }
 .soha-workflow-execution .is-running {
   --execution-color: var(--soha-primary);
 }
 .soha-workflow-execution .is-success {
-  --execution-color: var(--soha-success);
+  --execution-color: var(--soha-green);
 }
 .soha-workflow-execution .is-error {
-  --execution-color: var(--soha-danger);
+  --execution-color: var(--soha-red);
 }
 .soha-workflow-execution .is-waiting {
-  --execution-color: var(--soha-warning);
+  --execution-color: var(--soha-amber);
 }
 .soha-workflow-execution .soha-execution-feedback-main {
   flex: 1 1 320px;
@@ -86,7 +84,7 @@
 }
 .soha-workflow-execution .soha-execution-feedback-main p {
   margin: 4px 0 0;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   overflow-wrap: anywhere;
 }
 .soha-workflow-execution .soha-execution-state-mark {
@@ -96,30 +94,30 @@
   height: 40px;
   border-radius: 50%;
   color: var(--execution-color);
-  background: color-mix(in srgb, var(--execution-color) 10%, var(--soha-bg-surface));
+  background: color-mix(in srgb, var(--execution-color) 10%, var(--soha-paper));
   font-size: 18px;
 }
 .soha-workflow-execution .soha-execution-counts {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-workflow-execution .soha-execution-counts b {
   font-size: 24px;
   font-weight: 600;
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
   font-variant-numeric: tabular-nums;
 }
 .soha-workflow-execution .soha-execution-counts small {
-  color: var(--soha-text-tertiary);
+  color: var(--soha-muted);
 }
 .soha-workflow-execution .soha-execution-failures {
-  color: var(--soha-danger);
+  color: var(--soha-red);
 }
 
 .soha-workflow-execution .soha-execution-stages-panel.ant-card {
-  border-color: var(--soha-border-color);
+  border-color: var(--soha-border);
   border-radius: var(--soha-radius-panel);
   box-shadow: none;
 }
@@ -140,7 +138,7 @@
   min-width: 0;
 }
 .soha-workflow-execution .soha-execution-node {
-  --execution-color: var(--soha-text-tertiary);
+  --execution-color: var(--soha-muted);
   display: flex;
   align-items: center;
   gap: 12px;
@@ -152,25 +150,25 @@
   white-space: normal;
   border: 1px solid transparent;
   border-radius: var(--soha-radius-control);
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
 }
 .soha-workflow-execution .soha-execution-node.is-running {
   --execution-color: var(--soha-primary);
 }
 .soha-workflow-execution .soha-execution-node.is-success {
-  --execution-color: var(--soha-success);
+  --execution-color: var(--soha-green);
 }
 .soha-workflow-execution .soha-execution-node.is-error {
-  --execution-color: var(--soha-danger);
+  --execution-color: var(--soha-red);
 }
 .soha-workflow-execution .soha-execution-node.is-waiting {
-  --execution-color: var(--soha-warning);
+  --execution-color: var(--soha-amber);
 }
 .soha-workflow-execution .soha-execution-node.is-selected,
 .soha-workflow-execution button.soha-execution-node.is-selected:hover,
 .soha-workflow-execution button.soha-execution-node.is-selected:active {
-  background: color-mix(in srgb, var(--execution-color) 7%, var(--soha-bg-surface));
-  border-color: color-mix(in srgb, var(--execution-color) 28%, var(--soha-border-color));
+  background: color-mix(in srgb, var(--execution-color) 7%, var(--soha-paper));
+  border-color: color-mix(in srgb, var(--execution-color) 28%, var(--soha-border));
 }
 .soha-workflow-execution .soha-execution-node:focus-visible {
   outline: 2px solid var(--soha-primary);
@@ -181,11 +179,11 @@
   place-items: center;
   flex: 0 0 28px;
   height: 28px;
-  border: 1px solid color-mix(in srgb, var(--execution-color) 35%, var(--soha-border-color));
+  border: 1px solid color-mix(in srgb, var(--execution-color) 35%, var(--soha-border));
   border-radius: 50%;
   color: var(--execution-color);
   font-variant-numeric: tabular-nums;
-  background: var(--soha-bg-surface);
+  background: var(--soha-paper);
 }
 .soha-workflow-execution .soha-execution-node-copy {
   display: flex;
@@ -199,7 +197,7 @@
   overflow-wrap: anywhere;
 }
 .soha-workflow-execution .soha-execution-node-copy small {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-workflow-execution .soha-execution-live-dot {
   flex: 0 0 6px;
@@ -210,7 +208,7 @@
 .soha-workflow-execution .soha-execution-inspection {
   min-width: 0;
   padding: 20px;
-  background: var(--soha-bg-surface-muted);
+  background: var(--soha-slot);
   border-radius: var(--soha-radius-panel);
 }
 .soha-workflow-execution .soha-execution-inspection-heading {
@@ -221,13 +219,13 @@
   min-height: 44px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-workflow-execution .soha-execution-evidence-actions {
   margin-top: 20px;
 }
 .soha-workflow-execution .soha-execution-support {
-  background: var(--soha-bg-surface);
+  background: var(--soha-paper);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -279,5 +277,23 @@
   }
   .soha-workflow-execution .soha-execution-inspection {
     padding: 16px;
+  }
+}
+
+@container soha-stage (max-width: 810px) {
+  .soha-workflow-execution .soha-execution-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+
+@container soha-inspector (max-width: 650px) {
+  .soha-workflow-execution .soha-execution-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .soha-workflow-execution .soha-execution-feedback,
+  .soha-workflow-execution .soha-execution-inspection {
+    padding: 12px;
   }
 }

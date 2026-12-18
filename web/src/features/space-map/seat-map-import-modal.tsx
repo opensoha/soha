@@ -6,6 +6,7 @@ import type { UploadProps } from 'antd'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ContextFeedback } from '@/components/context-feedback'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { localeText, useI18n } from '@/i18n'
 import { ApiError } from '@/services/api-client'
 import { spaceMapApi } from './api'
@@ -124,6 +125,8 @@ export function SeatMapImportModal({
         </Space>
       }
       width={680}
+      style={viewportModalStyle}
+      styles={operationModalStyles}
       onCancel={onClose}
       destroyOnHidden
       footer={
@@ -249,7 +252,7 @@ export function SeatMapImportModal({
             }
             description={
               isServiceUnavailable ? (
-                <Space direction="vertical" size={4}>
+                <Space orientation="vertical" size={4}>
                   <span>
                     {text(
                       '请先在 AI 工作台配置支持图像理解（Vision）的默认模型路由后再重试。',

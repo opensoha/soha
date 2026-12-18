@@ -10,7 +10,6 @@ import type { TableColumnsType } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import { AccessControlResourceListPage } from '../shared/list-page'
 import { splitAccessControlRoleRef } from '../shared/relationships'
-import { CLUSTER_ROLE_BINDING_DEFAULT_TEMPLATE } from '../shared/templates'
 import type { ClusterRoleBindingResource } from './types'
 
 export function PlatformAccessControlClusterRoleBindingsPage() {
@@ -68,7 +67,6 @@ export function PlatformAccessControlClusterRoleBindingsPage() {
       permissionKey="platform.access-control.cluster-role-bindings"
       onEdit={(record) => navigate(path(record, true))}
       columns={columns}
-      defaultTemplate={CLUSTER_ROLE_BINDING_DEFAULT_TEMPLATE}
       emptyDescription={{
         zh_CN: '当前集群没有 ClusterRoleBinding',
         en_US: 'No cluster role bindings in this cluster',

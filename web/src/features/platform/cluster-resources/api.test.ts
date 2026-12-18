@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   applyNodeYAML,
-  createNamespace,
   deleteNamespace,
   deleteNode,
   drainNode,
@@ -104,19 +103,16 @@ describe('cluster resources api', () => {
     )
   })
 
-  it('unwraps namespace CRUD while preserving the wire body', async () => {
+  it('preserves namespace list, update and delete wires', async () => {
     const input = { name: 'team/a', labels: { team: 'a' }, annotations: { owner: 'ops' } }
     apiMocks.get.mockResolvedValueOnce({ data: [input] })
-    apiMocks.post.mockResolvedValueOnce({ data: input })
     apiMocks.put.mockResolvedValueOnce({ data: input })
     apiMocks.delete.mockResolvedValueOnce(undefined)
 
     await expect(listNamespaces(scope)).resolves.toEqual([input])
-    await expect(createNamespace({ scope, input })).resolves.toEqual(input)
     await expect(updateNamespace({ scope, name: 'team/a', input })).resolves.toEqual(input)
     await expect(deleteNamespace({ scope, name: 'team/a' })).resolves.toBeUndefined()
 
-    expect(apiMocks.post).toHaveBeenCalledWith('/clusters/cluster%2Fa/namespaces', input)
     expect(apiMocks.put).toHaveBeenCalledWith('/clusters/cluster%2Fa/namespaces/team%2Fa', input)
     expect(apiMocks.delete).toHaveBeenCalledWith('/clusters/cluster%2Fa/namespaces/team%2Fa')
   })

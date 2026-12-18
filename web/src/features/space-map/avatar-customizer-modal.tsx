@@ -12,6 +12,7 @@ import { useRef, useState } from 'react'
 import { ACESFilmicToneMapping } from 'three'
 import type { Group } from 'three'
 import { ContextFeedback } from '@/components/context-feedback'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { localeText, useI18n } from '@/i18n'
 import { ApiError } from '@/services/api-client'
 import { spaceMapApi } from './api'
@@ -161,6 +162,8 @@ export function AvatarCustomizerModal({
         </Space>
       }
       width={820}
+      style={viewportModalStyle}
+      styles={operationModalStyles}
       onCancel={onClose}
       destroyOnHidden
       footer={

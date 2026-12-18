@@ -1,9 +1,9 @@
 import { ManagementIconButton } from '@/components/management-list'
-import { DownOutlined, MoreOutlined } from '@ant-design/icons'
 import type { MenuProps } from 'antd'
 import { Button, Dropdown } from 'antd'
 import { useEffect, useId, useRef, useState } from 'react'
 import '../platform-shared.css'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 export function KubernetesResourceActionsMenu({
   name,
@@ -70,7 +70,7 @@ export function KubernetesResourceActionsMenu({
         }
       }}
     >
-      {triggerLabel} <DownOutlined aria-hidden />
+      {triggerLabel} <AnimatedIcon name="chevron-down" />
     </Button>
   ) : (
     <ManagementIconButton
@@ -83,7 +83,7 @@ export function KubernetesResourceActionsMenu({
       aria-haspopup="menu"
       aria-expanded={open}
       tooltip={localeCode === 'zh_CN' ? '更多操作' : 'More actions'}
-      icon={<MoreOutlined aria-hidden />}
+      icon={<AnimatedIcon name="more-vertical" />}
       onClick={!activated ? openMenu : undefined}
       onKeyDown={(event) => {
         if (event.key === 'ArrowDown') {

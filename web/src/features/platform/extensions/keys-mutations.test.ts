@@ -30,7 +30,6 @@ describe('extensions cache invalidation', () => {
   it('invalidates the exact CRD resource scope after row deletion', async () => {
     apiMocks.deleteCustomResource.mockResolvedValueOnce(undefined)
     const queryClient = new QueryClient()
-    const invalidate = vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue()
     const crd = {
       name: 'widgets.example.io',
       group: 'example.io',
@@ -45,14 +44,21 @@ describe('extensions cache invalidation', () => {
       namespace: 'row-ns',
       resourceName: 'widget-a',
     }
+    const affected = [
+      crdKeys.resources('cluster-a', crd, 'row-ns'),
+      crdKeys.resources('cluster-a', crd, null),
+      crdKeys.resources('cluster-a', crd, 'other,row-ns'),
+      crdKeys.yaml(target),
+    ]
+    const unaffected = [
+      crdKeys.resources('cluster-a', crd, 'other,row-ns-2'),
+      crdKeys.resources('cluster-b', crd, 'row-ns'),
+      crdKeys.yaml({ ...target, resourceName: 'widget-b' }),
+    ]
+    for (const key of [...affected, ...unaffected]) queryClient.setQueryData(key, {})
     await new MutationObserver(queryClient, crdMutations.remove(queryClient)).mutate(target)
-    expect(invalidate).toHaveBeenCalledWith({
-      queryKey: crdKeys.resources('cluster-a', crd, 'row-ns'),
-    })
-    expect(invalidate).toHaveBeenCalledWith({
-      queryKey: crdKeys.resources('cluster-a', crd, null),
-    })
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: crdKeys.yaml(target) })
+    for (const key of affected) expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true)
+    for (const key of unaffected) expect(queryClient.getQueryState(key)?.isInvalidated).toBe(false)
   })
 
   it('invalidates all cluster release views after Helm deletion', async () => {

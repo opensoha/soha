@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Breadcrumb, Button, Input, Popover, Select } from 'antd'
-import { ArrowLeftOutlined, CheckOutlined, PlusOutlined, SwapOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { ManagementState } from '@/components/management-list'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom'
@@ -154,9 +154,8 @@ export function ApplicationIdentity() {
                           <small>{app.ownerTeam || app.group || app.key}</small>
                         </span>
                         {app.id === applicationId ? (
-                          <CheckOutlined
-                            aria-label={english ? 'Current application' : '当前应用'}
-                          />
+                          <AnimatedIcon name="check"
+                            aria-label={english ? 'Current application' : '当前应用'} />
                         ) : null}
                       </button>
                     ))}
@@ -175,7 +174,7 @@ export function ApplicationIdentity() {
               ref={trigger}
               aria-label={english ? 'Switch application' : '切换应用'}
               type="text"
-              icon={<SwapOutlined />}
+              icon={<AnimatedIcon name="arrow-left-right" />}
               aria-expanded={switching}
             >
               {english ? 'Switch' : '切换应用'}
@@ -289,7 +288,7 @@ export function ApplicationEnvironmentNavigation({
           )
         })}
         {onCreate ? (
-          <Button type="text" icon={<PlusOutlined />} onClick={onCreate}>
+          <Button type="text" icon={<AnimatedIcon name="plus" />} onClick={onCreate}>
             {english ? 'Add environment' : '添加环境'}
           </Button>
         ) : null}
@@ -310,7 +309,7 @@ export function ApplicationNavigation() {
   return (
     <nav aria-label={localeCode === 'en_US' ? 'Application navigation' : '应用导航'}>
       <Link className="soha-application-back" to="/applications">
-        <ArrowLeftOutlined />
+        <AnimatedIcon name="arrow-left" />
         {localeCode === 'en_US' ? 'Applications' : '应用中心'}
       </Link>
     </nav>

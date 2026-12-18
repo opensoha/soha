@@ -1,7 +1,11 @@
 import { AdminTable } from '@/components/admin-table'
-import { scrollableModalBodyStyle, viewportModalStyle } from '@/components/modal-styles'
+import {
+  operationModalStyles,
+  scrollableModalBodyStyle,
+  viewportModalStyle,
+} from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
-import { useSplitCardDrawerStore } from '@/components/split-card-drawer'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
@@ -23,15 +27,6 @@ import {
 import { localeText, useI18n } from '@/i18n'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
-import {
-  DeleteOutlined,
-  EditOutlined,
-  HddOutlined,
-  LayoutOutlined,
-  PlusOutlined,
-  QuestionCircleOutlined,
-  ThunderboltOutlined,
-} from '@ant-design/icons'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   App,
@@ -39,7 +34,6 @@ import {
   Button,
   Card,
   Descriptions,
-  Drawer,
   Form,
   Input,
   Modal,
@@ -50,9 +44,10 @@ import {
   Tooltip,
   Typography,
 } from 'antd'
-import { Suspense, useEffect, useId, useRef, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { softwarePackageQueries } from '../queries'
 import type { SoftwareStorage } from '../types'
+import { AnimatedIcon } from '@/components/animated-icon'
 const { Text } = Typography
 type StorageHealthStatus = 'unknown' | 'healthy' | 'degraded' | 'unhealthy'
 const presetOptions: Array<{
@@ -85,17 +80,26 @@ const cloudStorageHints = {
     bucket: '填写包含 APPID 的完整桶名，例如 my-bucket-1250000000。',
   },
 }
-export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) {
+export function ObjectStorageConfig({
+  onOpenChange,
+  open: controlledOpen,
+  storage,
+}: {
+  onOpenChange?: (open: boolean) => void
+  open?: boolean
+  storage?: SoftwareStorage
+}) {
   const { modal } = App.useApp()
   const queryClient = useQueryClient()
   const { localeCode } = useI18n()
-  const drawerOwnerKey = useId()
-  const hostMounted = useSplitCardDrawerStore((state) => state.hostMounted)
-  const openSplitCard = useSplitCardDrawerStore((state) => state.openSplitCard)
-  const resetSplitCard = useSplitCardDrawerStore((state) => state.resetSplitCard)
   const [form] = Form.useForm<S3StorageFormValues>()
-  const [drawerOpen, setDrawerOpen] = useState(false)
-  const [floatingMode, setFloatingMode] = useState(false)
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false)
+  const drawerOpen = controlledOpen ?? uncontrolledOpen
+  const setDrawerOpen = (next: boolean | ((current: boolean) => boolean)) => {
+    const resolved = typeof next === 'function' ? next(drawerOpen) : next
+    if (controlledOpen === undefined) setUncontrolledOpen(resolved)
+    onOpenChange?.(resolved)
+  }
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<SystemIntegration | null>(null)
   const [testingAfterSave, setTestingAfterSave] = useState(false)
@@ -218,17 +222,6 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
     canView &&
     drawerOpen &&
     !(integrationsQuery.isEnabled !== false && queryAccessDenied(integrationsQuery))
-  const useSplitCard = hostMounted && !floatingMode
-  const closeDrawerRef = useRef(() => {})
-  closeDrawerRef.current = () => {
-    if (!operationBlocked) setDrawerOpen(false)
-  }
-  const operationBlockedRef = useRef(operationBlocked)
-  operationBlockedRef.current = operationBlocked
-
-  useEffect(() => {
-    if (!drawerOpen) setFloatingMode(false)
-  }, [drawerOpen])
 
   const drawerTitle = (
     <Space size={8}>
@@ -262,7 +255,7 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
               type="primary"
               size="small"
               disabled={operationBlocked || !canCreate || integrationsQuery.isError}
-              icon={<PlusOutlined />}
+              icon={<AnimatedIcon name="plus" />}
               onClick={() => {
                 setEditing(null)
                 setModalOpen(true)
@@ -376,14 +369,14 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
                     items={[
                       {
                         key: 'test',
-                        icon: <ThunderboltOutlined />,
+                        icon: <AnimatedIcon name="zap" />,
                         label: `测试 ${item.name} 连接`,
                         disabled: operationBlocked || !canTest || !item.enabled,
                         onClick: () => testConnection(item),
                       },
                       {
                         key: 'edit',
-                        icon: <EditOutlined />,
+                        icon: <AnimatedIcon name="pencil" />,
                         label: `编辑 ${item.name}`,
                         disabled: operationBlocked || !canUpdate,
                         onClick: () => {
@@ -394,7 +387,7 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
                       { type: 'divider' },
                       {
                         key: 'delete',
-                        icon: <DeleteOutlined />,
+                        icon: <AnimatedIcon name="trash-2" />,
                         label: `删除 ${item.name}`,
                         danger: true,
                         disabled: operationBlocked || !canDelete,
@@ -440,33 +433,6 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
     </Space>
   )
 
-  useEffect(() => {
-    if (!isDrawerVisible || !useSplitCard) {
-      if (useSplitCardDrawerStore.getState().payload?.ownerKey === drawerOwnerKey) {
-        resetSplitCard()
-      }
-      return
-    }
-    openSplitCard({
-      ownerKey: drawerOwnerKey,
-      title: drawerTitle,
-      body: drawerBody,
-      width: 560,
-      onSwitchToFloating: () => setFloatingMode(true),
-      onClose: () => closeDrawerRef.current(),
-      canClose: () => !operationBlockedRef.current,
-    })
-  })
-
-  useEffect(
-    () => () => {
-      if (useSplitCardDrawerStore.getState().payload?.ownerKey === drawerOwnerKey) {
-        resetSplitCard()
-      }
-    },
-    [drawerOwnerKey, resetSplitCard],
-  )
-
   if (!canView) return null
   return (
     <>
@@ -495,42 +461,27 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
 
       <Button
         autoInsertSpace={false}
-        icon={<HddOutlined />}
+        icon={<AnimatedIcon name="hard-drive" />}
         loading={integrationsQuery.isLoading}
         onClick={() => setDrawerOpen((current) => !current)}
         disabled={operationBlocked}
       >
         对象存储
       </Button>
-      {!useSplitCard && (
-        <Drawer
-          destroyOnHidden
-          loading={integrationsQuery.isLoading}
-          open={isDrawerVisible}
-          size="min(760px, calc(100vw - 32px))"
-          title={drawerTitle}
-          extra={
-            hostMounted ? (
-              <Tooltip title={localeText(localeCode, '切换为右侧独立卡片', 'Dock as right card panel')}>
-                <Button
-                  type="text"
-                  size="small"
-                  icon={<LayoutOutlined />}
-                  aria-label={localeText(
-                    localeCode,
-                    '切换为右侧独立卡片',
-                    'Dock as right card panel',
-                  )}
-                  onClick={() => setFloatingMode(false)}
-                />
-              </Tooltip>
-            ) : undefined
-          }
-          onClose={() => closeDrawerRef.current()}
-        >
-          {drawerBody}
-        </Drawer>
-      )}
+      <SplitInspector
+        canClose={() => !operationBlocked}
+        dataTestId="identity-object-storage-inspector"
+        defaultWide
+        destroyOnHidden
+        onClose={() => {
+          if (!operationBlocked) setDrawerOpen(false)
+        }}
+        open={isDrawerVisible}
+        title={drawerTitle}
+        width={400}
+      >
+        {drawerBody}
+      </SplitInspector>
 
       <Modal
         closable={!operationBlocked}
@@ -542,7 +493,7 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
           !(integrationsQuery.isEnabled !== false && queryAccessDenied(integrationsQuery))
         }
         style={viewportModalStyle}
-        styles={{ body: scrollableModalBodyStyle }}
+        styles={{ ...operationModalStyles, body: scrollableModalBodyStyle }}
         width={760}
         zIndex={1100}
         title={
@@ -556,7 +507,14 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
               }
               trigger={['hover', 'focus']}
             >
-              <QuestionCircleOutlined aria-label="对象存储配置说明" tabIndex={0} />
+              <span
+                className="soha-icon-trigger"
+                aria-label="对象存储配置说明"
+                tabIndex={0}
+                style={{ display: 'inline-flex', alignItems: 'center' }}
+              >
+                <AnimatedIcon name="circle-help" />
+              </span>
             </Tooltip>
           </Space>
         }
@@ -567,7 +525,7 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
             </Button>
             <Button
               disabled={operationBlocked || !canTest || saving}
-              icon={<ThunderboltOutlined />}
+              icon={<AnimatedIcon name="zap" />}
               loading={testingAfterSave || testMutation.isPending}
               onClick={() => {
                 setTestingAfterSave(true)
@@ -651,7 +609,14 @@ export function ObjectStorageConfig({ storage }: { storage?: SoftwareStorage }) 
                 <Space size={4}>
                   Endpoint
                   <Tooltip title="填写与 Region 匹配的 S3 兼容端点。使用已绑定到桶的自定义域名时，填写该 HTTPS 地址并开启桶专属域名。Amazon S3 可留空。">
-                    <QuestionCircleOutlined aria-label="Endpoint 配置说明" tabIndex={0} />
+                    <span
+                      className="soha-icon-trigger"
+                      aria-label="Endpoint 配置说明"
+                      tabIndex={0}
+                      style={{ display: 'inline-flex', alignItems: 'center' }}
+                    >
+                      <AnimatedIcon name="circle-help" />
+                    </span>
                   </Tooltip>
                 </Space>
               }

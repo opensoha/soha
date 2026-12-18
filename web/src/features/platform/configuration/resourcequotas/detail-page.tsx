@@ -205,13 +205,6 @@ function QuotaDetailContent({
                   ]}
                   resourceLabel="ResourceQuota"
                   onRefresh={() => client.invalidateQueries({ queryKey: options.queryKey })}
-                  beforeRefresh={
-                    canEdit ? (
-                      <Button disabled={blocked} onClick={() => setTab('yaml')}>
-                        {zh ? '编辑配额' : 'Edit quota'}
-                      </Button>
-                    ) : undefined
-                  }
                 />
                 {canDelete ? (
                   <Button

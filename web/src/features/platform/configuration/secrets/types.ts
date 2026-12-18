@@ -20,12 +20,3 @@ export interface SecretDetail extends ConfigurationDetailBase {
 export interface UpdateSecretDataPayload {
   readonly data: Record<string, string>
 }
-
-export const SECRET_DEFAULT_TEMPLATE = `apiVersion: v1
-kind: Secret
-metadata:
-  name: example-secret
-type: Opaque
-stringData:
-  key: value
-`

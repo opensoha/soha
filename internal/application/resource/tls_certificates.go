@@ -49,9 +49,17 @@ type TLSCertificateQuery struct {
 }
 
 func (q TLSCertificateQuery) validate() error {
-	if q.Namespace != "" && !validTLSNamespace(q.Namespace) ||
-		(q.SourceKind != "" && q.SourceKind != "Ingress" && q.SourceKind != "Gateway") ||
-		(q.SourceName != "" && (q.SourceKind == "" || q.Namespace == "" || !validTLSName(q.SourceName))) ||
+	scope, err := parseNamespaceScope(q.Namespace)
+	if err != nil {
+		return fmt.Errorf("%w: invalid TLS certificate scope, state, window or page", apperrors.ErrInvalidArgument)
+	}
+	for _, ns := range scope.items {
+		if !validTLSNamespace(ns) {
+			return fmt.Errorf("%w: invalid TLS certificate scope, state, window or page", apperrors.ErrInvalidArgument)
+		}
+	}
+	if (q.SourceKind != "" && q.SourceKind != "Ingress" && q.SourceKind != "Gateway") ||
+		(q.SourceName != "" && (q.SourceKind == "" || len(scope.items) != 1 || !validTLSName(q.SourceName))) ||
 		!slices.Contains([]string{"", "failed", "expiring", "unknown", "healthy", "issuing", "issued"}, q.State) ||
 		(q.WindowDays != 7 && q.WindowDays != 30) || q.Limit < 1 || q.Limit > 100 || len(q.Cursor) > 1024 {
 		return fmt.Errorf("%w: invalid TLS certificate scope, state, window or page", apperrors.ErrInvalidArgument)

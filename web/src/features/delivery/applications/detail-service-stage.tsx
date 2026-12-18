@@ -1,14 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { App, Button, Dropdown, Popconfirm, Space, Tabs, Tooltip, Typography } from 'antd'
-import {
-  ArrowLeftOutlined,
-  ArrowRightOutlined,
-  DeleteOutlined,
-  DeploymentUnitOutlined,
-  DownOutlined,
-  MoreOutlined,
-  PlayCircleOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ManagementRefreshButton, ManagementState } from '@/components/management-list'
@@ -458,7 +450,7 @@ export function ApplicationServiceStage({
                   <Button
                     type="text"
                     size="small"
-                    icon={<ArrowLeftOutlined />}
+                    icon={<AnimatedIcon name="arrow-left" />}
                     aria-label="返回服务总览"
                     title="返回服务总览"
                     onClick={() => selectService('all')}
@@ -577,7 +569,7 @@ export function ApplicationServiceStage({
                   <Space.Compact>
                     <Button
                       type="primary"
-                      icon={<PlayCircleOutlined />}
+                      icon={<AnimatedIcon name="play-circle" />}
                       onClick={handleOpenWorkflowRelease}
                     >
                       发布
@@ -590,14 +582,14 @@ export function ApplicationServiceStage({
                           onClick: () => handleOpenManifestRelease(),
                         }}
                       >
-                        <Button type="primary" icon={<DownOutlined />} aria-label="更多发布方式" />
+                        <Button type="primary" icon={<AnimatedIcon name="chevron-down" />} aria-label="更多发布方式" />
                       </Dropdown>
                     ) : null}
                   </Space.Compact>
                 ) : canOpenManifestRelease ? (
                   <Button
                     type="primary"
-                    icon={<DeploymentUnitOutlined />}
+                    icon={<AnimatedIcon name="blocks" />}
                     onClick={() => handleOpenManifestRelease()}
                   >
                     发布清单
@@ -613,7 +605,7 @@ export function ApplicationServiceStage({
                     onClick: ({ key }) => openServiceTab(key),
                   }}
                 >
-                  <Button type="text" icon={<MoreOutlined />} aria-label="更多服务操作" />
+                  <Button type="text" icon={<AnimatedIcon name="more-vertical" />} aria-label="更多服务操作" />
                 </Dropdown>
               </Space>
             </div>
@@ -827,7 +819,7 @@ export function ApplicationServiceStage({
                       })
                     }}
                   >
-                    <Button danger icon={<DeleteOutlined />}>
+                    <Button danger icon={<AnimatedIcon name="trash-2" />}>
                       删除
                     </Button>
                   </Popconfirm>
@@ -1053,7 +1045,7 @@ export function ApplicationServiceStage({
                             currentServiceCard?.kind}
                         </Text>
                       </div>
-                      <ArrowRightOutlined aria-hidden="true" />
+                      <AnimatedIcon name="arrow-right" />
                       {verifiedService || selectedPodWorkloads.length ? (
                         <button type="button" onClick={() => openServiceTab('pods')}>
                           <Text type="secondary">运行实例</Text>

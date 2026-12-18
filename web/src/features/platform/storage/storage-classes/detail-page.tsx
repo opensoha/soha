@@ -22,7 +22,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Card, Spin } from 'antd'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useIsCurrentDetailTarget, useWorkloadDetailScope } from '../../workloads/shared/detail-scope'
+import {
+  useIsCurrentDetailTarget,
+  useWorkloadDetailScope,
+} from '../../workloads/shared/detail-scope'
 import { WorkloadRefresh, useWorkloadRefresh } from '../../workloads/shared/workload-refresh'
 import { StorageDetailShell, StorageDetailTabs } from '../shared/detail-layout'
 import { scConfiguration } from './detail-model'
@@ -237,13 +240,6 @@ function ScDetailContent({ clusterId, name }: { clusterId: string; name: string 
                   queries={[detailQuery, yamlQuery]}
                   resourceLabel="StorageClass"
                   onRefresh={() => client.invalidateQueries({ queryKey: options.queryKey })}
-                  beforeRefresh={
-                    canUpdate ? (
-                      <Button disabled={blocked} onClick={() => setTab('yaml')}>
-                        {zh ? '编辑 YAML' : 'Edit YAML'}
-                      </Button>
-                    ) : undefined
-                  }
                 />
                 {canDelete ? (
                   <Button

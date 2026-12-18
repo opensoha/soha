@@ -2,16 +2,6 @@ import { ContextFeedback } from '@/components/context-feedback'
 import { ManagementState } from '@/components/management-list'
 import { useI18n } from '@/i18n'
 import { isApiError } from '@/services/api-error'
-import {
-  CopyOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  EyeInvisibleOutlined,
-  EyeOutlined,
-  FileTextOutlined,
-  PlusOutlined,
-  UndoOutlined,
-} from '@ant-design/icons'
 import { App, Button, Card, Input, Segmented, Spin } from 'antd'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
@@ -20,6 +10,7 @@ import {
   copyConfigurationValue,
 } from './data-primitives'
 import './data-workspace.css'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const ConfigurationValueEditor = lazy(() => import('./value-editor'))
 
@@ -216,7 +207,7 @@ export function ConfigurationDataWorkspace({
       ) : (
         <Button
           type="primary"
-          icon={<EditOutlined />}
+          icon={<AnimatedIcon name="pencil" />}
           disabled={!permitted || busy}
           onClick={() => {
             setEdit({
@@ -263,7 +254,7 @@ export function ConfigurationDataWorkspace({
               <Button
                 aria-label={zh ? '新增数据键' : 'Add data key'}
                 type="text"
-                icon={<PlusOutlined />}
+                icon={<AnimatedIcon name="plus" />}
                 disabled={!permitted || busy}
                 onClick={() => {
                   const entry = { id: `new/${++nextId.current}`, key: '', value: '' }
@@ -301,7 +292,7 @@ export function ConfigurationDataWorkspace({
                   if (entry.binary) setView('edit')
                 }}
               >
-                <FileTextOutlined />
+                <AnimatedIcon name="results" />
                 <span className="soha-configuration-data-key-content">
                   <span title={entry.key}>{entry.key || (zh ? '未命名 Key' : 'Unnamed key')}</span>
                   <small>
@@ -427,7 +418,7 @@ export function ConfigurationDataWorkspace({
                             ? '显示内容'
                             : 'Show content'
                       }
-                      icon={visible ? <EyeInvisibleOutlined /> : <EyeOutlined />}
+                      icon={visible ? <AnimatedIcon name="eye-off" /> : <AnimatedIcon name="eye" />}
                       onClick={() => setRevealedKey(visible ? undefined : selected.id)}
                     />
                   ) : null}
@@ -445,7 +436,7 @@ export function ConfigurationDataWorkspace({
                   <Button
                     aria-label={zh ? '复制内容' : 'Copy content'}
                     type="text"
-                    icon={<CopyOutlined />}
+                    icon={<AnimatedIcon name="copy" />}
                     onClick={() => copyConfigurationValue(displayedValue, localeCode, message)}
                   />
                   {edit && !selected.binary ? (
@@ -462,7 +453,7 @@ export function ConfigurationDataWorkspace({
                             : 'Delete data key'
                       }
                       type="text"
-                      icon={selected.deleted ? <UndoOutlined /> : <DeleteOutlined />}
+                      icon={selected.deleted ? <AnimatedIcon name="undo-2" /> : <AnimatedIcon name="trash-2" />}
                       onClick={() =>
                         setEdit((current) =>
                           current

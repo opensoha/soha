@@ -7,7 +7,7 @@ import {
 } from '@/features/app-hosting'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { useAuthStore } from '@/stores/auth-store'
-import { CopyOutlined, ExportOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type { WorkbenchSource } from '@opensoha/contracts/gen/ts/sohaapi'
 import { App, Button, Card, Space, Tabs, Typography } from 'antd'
 import { lazy, Suspense, useState } from 'react'
@@ -118,7 +118,7 @@ export function StaticArtifactView({
                 <Button
                   size="small"
                   type="primary"
-                  icon={<ExportOutlined />}
+                  icon={<AnimatedIcon name="external-link" />}
                   href={safePublishedUrl}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -128,7 +128,7 @@ export function StaticArtifactView({
               ) : null}
               <Button
                 size="small"
-                icon={<CopyOutlined />}
+                icon={<AnimatedIcon name="copy" />}
                 onClick={async () => {
                   try {
                     await navigator.clipboard.writeText(lastPublishedResult.app.url)

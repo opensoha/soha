@@ -1,8 +1,9 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { AdminTable } from '@/components/admin-table'
 import { ManagementDataPage } from '@/components/management-data-page'
-import { operationModalStyles } from '@/components/modal-styles'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
@@ -11,20 +12,14 @@ import { useI18n } from '@/i18n'
 import { isApiError } from '@/services/api-error'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
-import {
-  CloudUploadOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  HistoryOutlined,
-  RollbackOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type {
   NetworkVPNProfile,
   NetworkVPNProfileConfig,
   NetworkVPNSelectionPolicyConfig,
 } from '@opensoha/contracts/gen/ts/sohaapi'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { App, Button, Drawer, Form, Modal, Typography } from 'antd'
+import { App, Button, Form, Modal, Typography } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
@@ -300,7 +295,7 @@ export default function VPNDocumentsPage() {
                       ? [
                           {
                             key: 'edit',
-                            icon: <EditOutlined />,
+                            icon: <AnimatedIcon name="pencil" />,
                             label: text('编辑', 'Edit'),
                             disabled: operationBlocked,
                             onClick: () => edit(d),
@@ -309,7 +304,7 @@ export default function VPNDocumentsPage() {
                       : []),
                     {
                       key: 'revisions',
-                      icon: <HistoryOutlined />,
+                      icon: <AnimatedIcon name="history" />,
                       label: text('修订与回滚', 'Revisions'),
                       onClick: () => setHistory(d),
                     },
@@ -317,7 +312,7 @@ export default function VPNDocumentsPage() {
                       ? [
                           {
                             key: 'publish',
-                            icon: <CloudUploadOutlined />,
+                            icon: <AnimatedIcon name="cloud-upload" />,
                             label: text('发布', 'Publish'),
                             disabled:
                               operationBlocked ||
@@ -347,7 +342,7 @@ export default function VPNDocumentsPage() {
                       ? [
                           {
                             key: 'delete',
-                            icon: <DeleteOutlined />,
+                            icon: <AnimatedIcon name="trash-2" />,
                             label: text('删除', 'Delete'),
                             danger: true,
                             disabled: operationBlocked || mutation.isPending,
@@ -397,7 +392,7 @@ export default function VPNDocumentsPage() {
       ) : null}
       <Modal
         styles={operationModalStyles}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         title={title}
         open={editing !== undefined && !(query.isEnabled !== false && queryAccessDenied(query))}
         onCancel={() => {
@@ -431,13 +426,15 @@ export default function VPNDocumentsPage() {
           {kind === 'profiles' ? <VPNProfileFields can={can} /> : <VPNPolicyFields />}
         </Form>
       </Modal>
-      <Drawer
+      <SplitInspector
         open={!!history && !(query.isEnabled !== false && queryAccessDenied(query))}
-        onClose={() => {
-          if (!operationBlocked) (() => setHistory(null))()
-        }}
+        canClose={() => !operationBlocked}
+        onClose={() => setHistory(null)}
         title={text('修订记录', 'Revision history')}
-        size={760}
+        width={400}
+        defaultWide
+        dataTestId="network-access-vpn-history-inspector"
+        destroyOnHidden
       >
         {mutation.feedback}
 
@@ -461,7 +458,7 @@ export default function VPNDocumentsPage() {
                   items={[
                     {
                       key: 'rollback',
-                      icon: <RollbackOutlined />,
+                      icon: <AnimatedIcon name="rotate-ccw" />,
                       label: text('回滚为新修订', 'Restore as new revision'),
                       disabled:
                         operationBlocked ||
@@ -487,7 +484,7 @@ export default function VPNDocumentsPage() {
             ),
           }}
         />
-      </Drawer>
+      </SplitInspector>
     </ManagementDataPage>
   )
 }

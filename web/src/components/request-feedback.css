@@ -39,8 +39,24 @@
 }
 .soha-read-notice-content {
   width: 100%;
-  max-height: min(50vh, 320px);
+  max-height: min(40vh, 220px);
   overflow-y: auto;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.soha-read-notice-items {
+  font-size: 12px;
+  line-height: 1.4;
+  max-height: 54px;
+  overflow-y: auto;
+  color: var(--soha-text-secondary);
+}
+.soha-operation-feedback-details {
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+.soha-operation-feedback-details div {
+  margin-top: 4px;
   overflow-wrap: anywhere;
 }
 .soha-operation-feedback-details summary {

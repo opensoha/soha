@@ -780,6 +780,17 @@
           "type": "string"
         }
       },
+      "KubernetesNamespacesQuery": {
+        "description": "Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.",
+        "in": "query",
+        "name": "namespaces",
+        "required": false,
+        "schema": {
+          "maxLength": 2048,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
       "KubernetesNativeExecutionID": {
         "in": "path",
         "name": "executionID",
@@ -46961,26 +46972,6 @@
         ],
         "type": "object"
       },
-      "KubernetesNamespaceCreateInput": {
-        "additionalProperties": false,
-        "properties": {
-          "annotations": {
-            "$ref": "#/components/schemas/KubernetesStringMap"
-          },
-          "labels": {
-            "$ref": "#/components/schemas/KubernetesStringMap"
-          },
-          "name": {
-            "minLength": 1,
-            "pattern": "\\S",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "type": "object"
-      },
       "KubernetesNamespaceEnvelope": {
         "additionalProperties": false,
         "properties": {
@@ -47457,6 +47448,10 @@
             "nullable": true,
             "type": "array"
           },
+          "uid": {
+            "minLength": 1,
+            "type": "string"
+          },
           "unschedulable": {
             "type": "boolean"
           },
@@ -47538,6 +47533,10 @@
               "$ref": "#/components/schemas/KubernetesNodeTaint"
             },
             "type": "array"
+          },
+          "uid": {
+            "minLength": 1,
+            "type": "string"
           },
           "unschedulable": {
             "type": "boolean"
@@ -73822,6 +73821,87 @@
         ],
         "type": "object"
       },
+      "NodeMetricsEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/NodeMetricsView"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "NodeMetricsView": {
+        "additionalProperties": false,
+        "properties": {
+          "clusterId": {
+            "type": "string"
+          },
+          "from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "generatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "node": {
+            "type": "string"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/ResourceMonitoringNode"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "panels": {
+            "items": {
+              "$ref": "#/components/schemas/ResourceMonitoringPanel"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "snapshotObservedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "snapshotQuality": {
+            "$ref": "#/components/schemas/ResourceMonitoringQuality"
+          },
+          "stepSeconds": {
+            "maximum": 3600,
+            "minimum": 15,
+            "type": "integer"
+          },
+          "to": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "unscheduledPendingPods": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          }
+        },
+        "required": [
+          "clusterId",
+          "from",
+          "to",
+          "stepSeconds",
+          "generatedAt",
+          "snapshotQuality",
+          "unscheduledPendingPods",
+          "nodes",
+          "panels"
+        ],
+        "type": "object"
+      },
       "NotificationChannel": {
         "additionalProperties": false,
         "properties": {
@@ -84543,18 +84623,6 @@
         ],
         "type": "object"
       },
-      "ResourceMonitoringEnvelope": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/ResourceMonitoringView"
-          }
-        },
-        "required": [
-          "data"
-        ],
-        "type": "object"
-      },
       "ResourceMonitoringNode": {
         "additionalProperties": false,
         "properties": {
@@ -84834,103 +84902,6 @@
           "points"
         ],
         "type": "object"
-      },
-      "ResourceMonitoringView": {
-        "additionalProperties": false,
-        "properties": {
-          "clusterId": {
-            "type": "string"
-          },
-          "from": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "generatedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "node": {
-            "type": "string"
-          },
-          "nodeOptions": {
-            "items": {
-              "$ref": "#/components/schemas/KubernetesResourceRef"
-            },
-            "maxItems": 500,
-            "type": "array"
-          },
-          "nodes": {
-            "items": {
-              "$ref": "#/components/schemas/ResourceMonitoringNode"
-            },
-            "maxItems": 500,
-            "type": "array"
-          },
-          "panels": {
-            "items": {
-              "$ref": "#/components/schemas/ResourceMonitoringPanel"
-            },
-            "maxItems": 32,
-            "type": "array"
-          },
-          "snapshotObservedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "snapshotQuality": {
-            "$ref": "#/components/schemas/ResourceMonitoringQuality"
-          },
-          "stepSeconds": {
-            "maximum": 3600,
-            "minimum": 15,
-            "type": "integer"
-          },
-          "to": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "truncated": {
-            "type": "boolean"
-          },
-          "unscheduledPendingPods": {
-            "format": "double",
-            "nullable": true,
-            "type": "number"
-          },
-          "view": {
-            "$ref": "#/components/schemas/ResourceMonitoringViewName"
-          }
-        },
-        "required": [
-          "clusterId",
-          "view",
-          "from",
-          "to",
-          "stepSeconds",
-          "generatedAt",
-          "snapshotQuality",
-          "unscheduledPendingPods",
-          "nodes",
-          "panels"
-        ],
-        "type": "object"
-      },
-      "ResourceMonitoringViewName": {
-        "enum": [
-          "overview",
-          "cpu",
-          "memory",
-          "conntrack",
-          "pods"
-        ],
-        "type": "string",
-        "x-enum-varnames": [
-          "ResourceMonitoringViewOverview",
-          "ResourceMonitoringViewCPU",
-          "ResourceMonitoringViewMemory",
-          "ResourceMonitoringViewConntrack",
-          "ResourceMonitoringViewPods"
-        ]
       },
       "ResourceReadRequest": {
         "additionalProperties": false,
@@ -121009,7 +120980,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           },
           {
             "$ref": "#/components/parameters/KubernetesSubjectKindQuery"
@@ -121168,7 +121139,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -121181,6 +121152,9 @@
               }
             },
             "description": "Namespaced Kubernetes Roles visible in the selected scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -121315,7 +121289,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -121328,6 +121302,9 @@
               }
             },
             "description": "ServiceAccounts visible in the selected scope. Secret values are never returned."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -121607,7 +121584,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -121620,6 +121597,9 @@
               }
             },
             "description": "Kubernetes ConfigMaps visible in the selected cluster and namespace scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -121864,7 +121844,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -121877,6 +121857,9 @@
               }
             },
             "description": "HorizontalPodAutoscalers visible in the selected scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -122115,7 +122098,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -122128,6 +122111,9 @@
               }
             },
             "description": "Kubernetes Lease metadata visible in the selected scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -122159,7 +122145,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -122172,6 +122158,9 @@
               }
             },
             "description": "LimitRanges visible in the selected scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -122335,7 +122324,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -122348,6 +122337,9 @@
               }
             },
             "description": "PodDisruptionBudgets visible in the selected scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -122627,7 +122619,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -122640,6 +122632,9 @@
               }
             },
             "description": "ResourceQuotas visible in the selected scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -122759,7 +122754,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -122772,6 +122767,9 @@
               }
             },
             "description": "Kubernetes Secret metadata only. Secret values are never returned by this operation."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -123276,7 +123274,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           },
           {
             "$ref": "#/components/parameters/KubernetesEventLimitQuery"
@@ -123292,6 +123290,9 @@
               }
             },
             "description": "Bounded Kubernetes event history visible in the selected scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -123479,7 +123480,7 @@
             "$ref": "#/components/parameters/KubernetesCRDName"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -123492,6 +123493,9 @@
               }
             },
             "description": "Custom resource metadata only. Raw YAML is not returned."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -123686,7 +123690,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -123699,6 +123703,9 @@
               }
             },
             "description": "Helm release metadata visible in the selected scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -124065,6 +124072,96 @@
         "x-soha-permissions": {
           "keys": [
             "platform.helm.releases.update"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/clusters/{clusterID}/infrastructure/node-metrics": {
+      "get": {
+        "description": "Bounded node series include CPU, memory, Pod, conntrack and TCP established socket counts (tcp.established from node_netstat_Tcp_CurrEstab). Both permissions must cover the cluster. Snapshots and historical series have separate observation times.",
+        "operationId": "getKubernetesNodeMetrics",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ClusterID"
+          },
+          {
+            "in": "query",
+            "name": "node",
+            "schema": {
+              "maxLength": 253,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rangeMinutes",
+            "schema": {
+              "default": 60,
+              "maximum": 1440,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "stepSeconds",
+            "schema": {
+              "default": 60,
+              "maximum": 3600,
+              "minimum": 15,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NodeMetricsEnvelope"
+                }
+              }
+            },
+            "description": "Per-panel quality and bounded node series."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Platform"
+        ],
+        "x-soha-implementation-status": "implemented",
+        "x-soha-permissions": {
+          "keys": [
+            "platform.nodes.metrics.view",
+            "platform.nodes.view"
           ],
           "mode": "all"
         }
@@ -124632,61 +124729,6 @@
           ],
           "mode": "all"
         }
-      },
-      "post": {
-        "operationId": "createKubernetesNamespace",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/ClusterID"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/KubernetesNamespaceCreateInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/KubernetesNamespaceEnvelope"
-                }
-              }
-            },
-            "description": "Kubernetes operation result."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          },
-          "503": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Platform"
-        ],
-        "x-soha-implementation-status": "implemented",
-        "x-soha-permissions": {
-          "keys": [
-            "platform.namespaces.create"
-          ],
-          "mode": "all"
-        }
       }
     },
     "/clusters/{clusterID}/namespaces/{namespaceName}": {
@@ -124810,7 +124852,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -124823,6 +124865,9 @@
               }
             },
             "description": "BackendTLSPolicies visible in the selected scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -125063,7 +125108,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -125076,6 +125121,9 @@
               }
             },
             "description": "EndpointSlices visible in the selected scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -125243,7 +125291,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -125256,6 +125304,9 @@
               }
             },
             "description": "Gateway API Gateways visible in the selected scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -125336,7 +125387,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -125349,6 +125400,9 @@
               }
             },
             "description": "GRPCRoutes visible in the selected scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -125589,7 +125643,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -125602,6 +125656,9 @@
               }
             },
             "description": "HTTPRoutes visible in the selected scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -125927,7 +125984,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -125940,6 +125997,9 @@
               }
             },
             "description": "Kubernetes Ingress resources visible in the selected scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -126144,7 +126204,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -126157,6 +126217,9 @@
               }
             },
             "description": "NetworkPolicies visible in the selected scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -126237,7 +126300,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -126250,6 +126313,9 @@
               }
             },
             "description": "ReferenceGrants visible in the selected scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -126488,7 +126554,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -126501,6 +126567,9 @@
               }
             },
             "description": "Kubernetes Services visible in the selected scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -126771,7 +126840,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           },
           {
             "in": "query",
@@ -126961,7 +127030,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -126974,6 +127043,9 @@
               }
             },
             "description": "Bounded permission-filtered Kubernetes, Gateway API, Traefik and APISIX topology, with per-source coverage and explicit unresolved relationships."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -127410,112 +127482,6 @@
         },
         "x-soha-permissions": {
           "mode": "resource"
-        }
-      }
-    },
-    "/clusters/{clusterID}/resource-monitoring": {
-      "get": {
-        "description": "Fixed bounded monitoring templates. The selected view requires its exact permission plus cluster-wide nodes.view. Raw PromQL is never accepted. Current snapshots and historical series have separate observation times.",
-        "operationId": "getKubernetesResourceMonitoring",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/ClusterID"
-          },
-          {
-            "in": "query",
-            "name": "view",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/ResourceMonitoringViewName"
-            }
-          },
-          {
-            "in": "query",
-            "name": "node",
-            "schema": {
-              "maxLength": 253,
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "from",
-            "schema": {
-              "format": "date-time",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "to",
-            "schema": {
-              "format": "date-time",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "rangeMinutes",
-            "schema": {
-              "default": 60,
-              "maximum": 1440,
-              "minimum": 1,
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "stepSeconds",
-            "schema": {
-              "default": 60,
-              "maximum": 3600,
-              "minimum": 15,
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResourceMonitoringEnvelope"
-                }
-              }
-            },
-            "description": "Per-panel quality and bounded node series."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "503": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Platform"
-        ],
-        "x-soha-implementation-status": "implemented",
-        "x-soha-permissions": {
-          "byQuery": {
-            "view": {
-              "conntrack": "platform.resource-monitoring.conntrack.view",
-              "cpu": "platform.resource-monitoring.cpu.view",
-              "memory": "platform.resource-monitoring.memory.view",
-              "overview": "platform.resource-monitoring.overview.view",
-              "pods": "platform.resource-monitoring.pods.view"
-            }
-          },
-          "keys": [
-            "platform.nodes.view"
-          ],
-          "mode": "all"
         }
       }
     },
@@ -128098,7 +128064,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           },
           {
             "explode": false,
@@ -128260,7 +128226,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -128273,6 +128239,9 @@
               }
             },
             "description": "PersistentVolumeClaims visible in the selected scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -128761,7 +128730,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -128774,6 +128743,9 @@
               }
             },
             "description": "Kubernetes CronJobs visible in the selected cluster and namespace scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -129030,7 +129002,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -129043,6 +129015,9 @@
               }
             },
             "description": "Kubernetes DaemonSets visible in the selected cluster and namespace scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -129329,7 +129304,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -129342,6 +129317,9 @@
               }
             },
             "description": "Kubernetes Deployments visible in the selected cluster and namespace scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -129690,7 +129668,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -129703,6 +129681,9 @@
               }
             },
             "description": "Kubernetes Jobs visible in the selected cluster and namespace scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -129952,7 +129933,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -129965,6 +129946,9 @@
               }
             },
             "description": "Cluster or namespace-scoped Pod health summary and bounded problem context."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -129996,7 +129980,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -130009,6 +129993,9 @@
               }
             },
             "description": "Kubernetes Pods visible in the selected cluster and namespace scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -130946,7 +130933,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -130959,6 +130946,9 @@
               }
             },
             "description": "Kubernetes ReplicaSets visible in the selected cluster and namespace scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -131140,7 +131130,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -131153,6 +131143,9 @@
               }
             },
             "description": "Kubernetes ReplicationControllers visible in the selected cluster and namespace scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -131380,7 +131373,7 @@
             "$ref": "#/components/parameters/ClusterID"
           },
           {
-            "$ref": "#/components/parameters/KubernetesNamespaceQuery"
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           }
         ],
         "responses": {
@@ -131393,6 +131386,9 @@
               }
             },
             "description": "Kubernetes StatefulSets visible in the selected cluster and namespace scope."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"
@@ -141298,12 +141294,7 @@
             }
           },
           {
-            "in": "query",
-            "name": "namespace",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
+            "$ref": "#/components/parameters/KubernetesNamespacesQuery"
           },
           {
             "in": "query",
@@ -141353,6 +141344,9 @@
               }
             },
             "description": "Manifest packages visible to the current principal."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "403": {
             "$ref": "#/components/responses/Error"

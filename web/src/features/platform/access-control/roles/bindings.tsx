@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card, Tooltip, type TableColumnsType } from 'antd'
-import { QuestionCircleOutlined } from '@ant-design/icons'
 import { Link } from 'react-router-dom'
 import { AdminTable } from '@/components/admin-table'
 import {
@@ -18,6 +17,7 @@ import { accessControlQueries } from '../shared/queries'
 import { accessControlScopeFromSelection } from '../shared/scope'
 import { splitAccessControlRoleRef } from '../shared/relationships'
 import type { AccessControlBindingRecord } from '../shared/types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 export function RoleBindings({
   name,
@@ -116,7 +116,7 @@ export function RoleBindings({
             <Button
               type="text"
               size="small"
-              icon={<QuestionCircleOutlined />}
+              icon={<AnimatedIcon name="circle-help" />}
               aria-label={zh ? '绑定范围说明' : 'Binding scope information'}
             />
           </Tooltip>

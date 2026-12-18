@@ -1,3 +1,4 @@
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ContextFeedback } from '@/components/context-feedback'
 import { canonicalAgentProviderId } from './agent-selection'
 import { RuntimeAssemblySummary, RuntimeProfileControl } from './components/runtime-profile'
@@ -12,17 +13,6 @@ import { systemKeys } from '@/features/system'
 import { useAuthStore } from '@/stores/auth-store'
 import { downloadBlob } from '@/utils/download'
 import { queryAccessDenied, readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
-import {
-  BookOutlined,
-  CommentOutlined,
-  CopyOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  FolderOpenOutlined,
-  LinkOutlined,
-  PlusOutlined,
-  ReloadOutlined,
-} from '@ant-design/icons'
 import {
   ChatHostProvider,
   ExecutionTimeline,
@@ -428,6 +418,14 @@ export function AIWorkbenchController() {
     (AssistantMeshSkillReference & { nonce: number }) | undefined
   >()
   const skillOpenRequestId = useRef(0)
+  const [inspectorDismiss, setInspectorDismiss] = useState({ mesh: 0, reception: 0, workspace: 0 })
+  const dismissOtherRailInspectors = useCallback((active: 'mesh' | 'reception' | 'workspace') => {
+    setInspectorDismiss((current) => ({
+      mesh: active === 'mesh' ? current.mesh : current.mesh + 1,
+      reception: active === 'reception' ? current.reception : current.reception + 1,
+      workspace: active === 'workspace' ? current.workspace : current.workspace + 1,
+    }))
+  }, [])
   const [contextParsing, setContextParsing] = useState(false)
   const [contextModalOpen, setContextModalOpen] = useState(false)
   const [selectedArtifactKey, setSelectedArtifactKey] = useState<string>()
@@ -1743,7 +1741,7 @@ export function AIWorkbenchController() {
         deleteSessionMutation.isPending && deleteSessionMutation.variables === item.id
       return {
         key: item.id,
-        icon: <CommentOutlined />,
+        icon: <AnimatedIcon name="chat" />,
         label: (
           <div
             className="soha-ai-workbench__conversation-label"
@@ -1769,7 +1767,7 @@ export function AIWorkbenchController() {
               <Button
                 aria-label={`重命名 ${title}`}
                 className="soha-ai-workbench__conversation-action"
-                icon={<EditOutlined />}
+                icon={<AnimatedIcon name="pencil" />}
                 size="small"
                 type="text"
                 onClick={(event) => {
@@ -1795,7 +1793,7 @@ export function AIWorkbenchController() {
                     className="soha-ai-workbench__conversation-action soha-ai-workbench__conversation-action--danger"
                     danger
                     disabled={deleteSessionMutation.blocked}
-                    icon={<DeleteOutlined />}
+                    icon={<AnimatedIcon name="trash-2" />}
                     loading={isArchiving}
                     size="small"
                     type="text"
@@ -2223,7 +2221,7 @@ export function AIWorkbenchController() {
                           }}
                           type="button"
                         >
-                          <LinkOutlined />
+                          <AnimatedIcon name="link" />
                           <span>{src.title}</span>
                           {src.description ? <Text type="secondary">{src.description}</Text> : null}
                         </button>
@@ -2537,7 +2535,7 @@ export function AIWorkbenchController() {
                   knowledgeBaseIds.length + (contextSelection.references?.length ?? 0) > 0
                     ? String(knowledgeBaseIds.length + (contextSelection.references?.length ?? 0))
                     : undefined,
-                icon: <FolderOpenOutlined aria-hidden="true" />,
+                icon: <AnimatedIcon name="folder" />,
                 disabled:
                   !canUseChat ||
                   contextParsing ||
@@ -2555,7 +2553,7 @@ export function AIWorkbenchController() {
                       badge: contextSelection.memoryIds?.length
                         ? String(contextSelection.memoryIds.length)
                         : undefined,
-                      icon: <BookOutlined aria-hidden="true" />,
+                      icon: <AnimatedIcon name="book" />,
                       disabled: contextParsing,
                       onSelect: () => setMemoryDraft({}),
                     },
@@ -2734,6 +2732,8 @@ export function AIWorkbenchController() {
                 sessions={visibleSessions}
                 sessionId={requestedSessionId}
                 openRequest={skillOpenRequest}
+                dismissSignal={inspectorDismiss.mesh}
+                onOpenChange={(next) => next && dismissOtherRailInspectors('mesh')}
               />
               <AssistantReception
                 key={receptionOwner}
@@ -2741,9 +2741,12 @@ export function AIWorkbenchController() {
                 inquiryId={personal ? inquiryId : undefined}
                 onInquiryDismiss={() => updateSearchParams({ inquiry: undefined })}
                 onOpenSuggestedSkill={(skill) => {
+                  dismissOtherRailInspectors('mesh')
                   skillOpenRequestId.current += 1
                   setSkillOpenRequest({ ...skill, nonce: skillOpenRequestId.current })
                 }}
+                dismissSignal={inspectorDismiss.reception}
+                onOpenChange={(next) => next && dismissOtherRailInspectors('reception')}
                 mention={
                   assistantMention?.sessionId === requestedSessionId ? assistantMention : undefined
                 }
@@ -2832,7 +2835,7 @@ export function AIWorkbenchController() {
                     type="text"
                     size="small"
                     aria-label="新增旁聊"
-                    icon={<PlusOutlined />}
+                    icon={<AnimatedIcon name="plus" />}
                     disabled={!canUseChat || createSessionMutation.blocked}
                     onClick={() => setSideOpen(true)}
                   />
@@ -2845,7 +2848,7 @@ export function AIWorkbenchController() {
                   block
                   aria-label="新建对话"
                   className="soha-ai-new-chat-btn"
-                  icon={<PlusOutlined />}
+                  icon={<AnimatedIcon name="plus" />}
                   disabled={!canUseChat || creatingDraft}
                   onClick={startNewChat}
                 >
@@ -3001,7 +3004,7 @@ export function AIWorkbenchController() {
                     <Button
                       type="primary"
                       size="small"
-                      icon={<ReloadOutlined />}
+                      icon={<AnimatedIcon name="refresh-cw" />}
                       onClick={() => submitWorkbenchStream(lastRetryableInput)}
                       disabled={currentStreamPending}
                     >
@@ -3536,6 +3539,8 @@ export function AIWorkbenchController() {
               })
               setPanel('history')
             }}
+            workspaceDismissSignal={inspectorDismiss.workspace}
+            onWorkspaceOpenChange={(next) => next && dismissOtherRailInspectors('workspace')}
             tasksError={
               personalTasksQuery.isError || agentRunsQuery.isError || runEventPages.isError
             }
@@ -3646,7 +3651,7 @@ export function AIWorkbenchController() {
                 <Button
                   size="small"
                   aria-label="复制会话 ID"
-                  icon={<CopyOutlined />}
+                  icon={<AnimatedIcon name="copy" />}
                   onClick={async () => {
                     try {
                       await navigator.clipboard.writeText(currentSession.id)
@@ -3794,7 +3799,7 @@ export function AIWorkbenchController() {
                         key={link.key}
                         size="small"
                         type="text"
-                        icon={<LinkOutlined />}
+                        icon={<AnimatedIcon name="link" />}
                         onClick={() => openArtifactLink(link)}
                       >
                         {`${link.label}: ${link.value}`}
@@ -4427,7 +4432,9 @@ export function AIWorkbenchController() {
       <Modal
         title="专业分析任务"
         centered
-        styles={{ body: { maxHeight: 'calc(100dvh - 220px)', overflowY: 'auto' } }}
+        destroyOnHidden
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         open={analysisOpen}
         onCancel={() => {
           if (currentStreamPending) {
@@ -4739,6 +4746,9 @@ export function AIWorkbenchController() {
       <Modal
         title="开启旁聊"
         open={sideOpen}
+        destroyOnHidden
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         onCancel={() => {
           if (!createSessionMutation.blocked) setSideOpen(false)
         }}
@@ -4778,6 +4788,9 @@ export function AIWorkbenchController() {
       <Modal
         title="重命名会话"
         open={renameOpen}
+        destroyOnHidden
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         onCancel={() => {
           if (!patchSessionMutation.blocked) setRenameOpen(false)
         }}

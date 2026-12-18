@@ -7,14 +7,7 @@ import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { systemIntegrationQueries } from '@/features/settings'
 import { isApiError } from '@/services/api-error'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
-import {
-  DeleteOutlined,
-  PauseCircleOutlined,
-  PlayCircleOutlined,
-  ReloadOutlined,
-  RollbackOutlined,
-  SettingOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Card, Descriptions, Select, Space } from 'antd'
 import { useEffect, useMemo, useState } from 'react'
@@ -168,7 +161,7 @@ export function InstalledPluginDetailPage() {
             </Button>
             <Button
               aria-label="刷新插件记录"
-              icon={<ReloadOutlined />}
+              icon={<AnimatedIcon name="refresh-cw" />}
               loading={
                 detailQuery.isFetching ||
                 manifestQuery.isFetching ||
@@ -189,7 +182,7 @@ export function InstalledPluginDetailPage() {
             {plugin.status === 'enabled' ? (
               <Button
                 disabled={blocked || hasReferences || !canChangePluginLifecycle(snapshot)}
-                icon={<PauseCircleOutlined />}
+                icon={<AnimatedIcon name="pause-circle" />}
                 onClick={() => actions.disable(plugin.id)}
               >
                 停用
@@ -197,7 +190,7 @@ export function InstalledPluginDetailPage() {
             ) : (
               <Button
                 disabled={blocked || !canChangePluginLifecycle(snapshot)}
-                icon={<PlayCircleOutlined />}
+                icon={<AnimatedIcon name="play-circle" />}
                 onClick={() => actions.enable(plugin.id)}
               >
                 启用
@@ -205,7 +198,7 @@ export function InstalledPluginDetailPage() {
             )}
             <Button
               disabled={blocked || !canConfigurePlugins(snapshot)}
-              icon={<SettingOutlined />}
+              icon={<AnimatedIcon name="settings" />}
               onClick={() => {
                 if (!blocked) {
                   configMutation.reset()
@@ -229,7 +222,7 @@ export function InstalledPluginDetailPage() {
                   !canInstallPlugin(snapshot) ||
                   (!directRepository && !update)
                 }
-                icon={<ReloadOutlined />}
+                icon={<AnimatedIcon name="refresh-cw" />}
                 onClick={() => repositoryUpgrade.open(plugin, update)}
               >
                 升级
@@ -237,7 +230,7 @@ export function InstalledPluginDetailPage() {
             ) : (
               <Button
                 disabled={blocked || !canUpgradePlugins(snapshot)}
-                icon={<ReloadOutlined />}
+                icon={<AnimatedIcon name="refresh-cw" />}
                 onClick={() => actions.upgrade(plugin.id)}
               >
                 升级
@@ -246,7 +239,7 @@ export function InstalledPluginDetailPage() {
             {plugin.rollbackVersion ? (
               <Button
                 disabled={blocked || !canRollback}
-                icon={<RollbackOutlined />}
+                icon={<AnimatedIcon name="rotate-ccw" />}
                 onClick={() => actions.confirmRollback(plugin)}
               >
                 回退版本
@@ -255,7 +248,7 @@ export function InstalledPluginDetailPage() {
             <Button
               danger
               disabled={blocked || hasReferences || !canRemovePlugins(snapshot)}
-              icon={<DeleteOutlined />}
+              icon={<AnimatedIcon name="trash-2" />}
               onClick={() => actions.confirmRemove(plugin)}
             >
               移除

@@ -17,7 +17,7 @@
 
 .soha-software-object-storage-summary {
   padding: 12px 16px;
-  border-bottom: 1px solid var(--soha-hairline);
+  border-bottom: 1px solid var(--soha-line);
 }
 
 .soha-software-modal-footer {
@@ -77,7 +77,7 @@
   align-items: end;
   gap: 12px;
   padding: 12px 0;
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-border);
 }
 
 .soha-software-package-row .ant-form-item {
@@ -86,7 +86,7 @@
 
 .soha-software-batch-package {
   padding: 16px 0 4px;
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-border);
 }
 
 .soha-software-batch-package-head,
@@ -163,5 +163,41 @@
   .soha-software-batch-field-double,
   .soha-software-batch-description {
     grid-column: auto;
+  }
+}
+
+@container soha-stage (max-width: 810px) {
+  .soha-software-batch-package-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container soha-stage (max-width: 650px) {
+  .soha-software-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .soha-software-switch-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .soha-software-package-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .soha-software-batch-package-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .soha-software-batch-field-double,
+  .soha-software-batch-description {
+    grid-column: auto;
+  }
+}
+
+@container soha-inspector (max-width: 480px) {
+  .soha-software-form-grid,
+  .soha-software-switch-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

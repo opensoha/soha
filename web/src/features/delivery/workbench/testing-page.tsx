@@ -1,4 +1,4 @@
-import { ArrowLeftOutlined, ExperimentOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { Button, Empty, Space, Spin, Tabs, Typography } from 'antd'
 import { Link, useSearchParams } from 'react-router-dom'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
@@ -78,11 +78,11 @@ export function DeliveryTestingPage() {
         <Space align="center">
           {returnTo ? (
             <Link to={returnTo}>
-              <Button icon={<ArrowLeftOutlined />}>返回原服务</Button>
+              <Button icon={<AnimatedIcon name="arrow-left" />}>返回原服务</Button>
             </Link>
           ) : null}
           <Title level={4} style={{ margin: 0 }}>
-            <ExperimentOutlined style={{ marginRight: 8 }} />
+            <AnimatedIcon name="flask-conical" style={{ marginRight: 8 }} />
             测试中心
           </Title>
         </Space>

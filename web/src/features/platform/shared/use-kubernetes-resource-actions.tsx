@@ -3,10 +3,11 @@ import { TABLE_ACTIONS_COLUMN_CLASS_NAME } from '@/components/resource-actions'
 import { OperationFeedback } from '@/components/request-feedback'
 import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
-import { LoadingOutlined } from '@ant-design/icons'
 import { Modal, type MenuProps, type TableColumnsType } from 'antd'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { KubernetesResourceActionsMenu } from './kubernetes-resource-actions-menu'
+import { AnimatedIcon } from '@/components/animated-icon'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 export function kubernetesDeleteConfirmation(
   target: { name: string; namespace?: string | null },
@@ -153,7 +154,7 @@ export function useKubernetesResourceActions<T>({
             danger: entry.danger,
             disabled: entry.disabled,
             icon: entry.loading ? (
-              <LoadingOutlined aria-hidden />
+              <AnimatedIcon name="loader" spin />
             ) : entry.icon ? (
               <span aria-hidden>{entry.icon}</span>
             ) : undefined,
@@ -222,6 +223,8 @@ export function useKubernetesResourceActions<T>({
           setPending(false)
         }
       }}
+      style={viewportModalStyle}
+      styles={operationModalStyles}
     >
       {displayAction?.confirm?.description}
       {target && !liveAction ? (

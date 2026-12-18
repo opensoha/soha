@@ -3,7 +3,6 @@ import { readableQueryData } from '@/utils/query-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
 import { useEffect, useMemo, useState } from 'react'
 import { Button, Empty, Input, Space, Typography } from 'antd'
-import { ArrowRightOutlined } from '@ant-design/icons'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import type {
@@ -20,6 +19,7 @@ import { formatDateTime } from '@/utils/time'
 import { computeQueries } from './queries'
 
 import './compute.css'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 const RELATION_LABELS: Record<string, [string, string]> = {
@@ -239,7 +239,7 @@ function RelationsExplorer({ domain, kind, resourceId }: RelationsProps) {
                   <div className="soha-compute-relation-chain">
                     <ResourceLink resource={relation.from} />
                     <Space size={6}>
-                      <ArrowRightOutlined aria-hidden />
+                      <AnimatedIcon name="arrow-right" />
                       <MetadataTag
                         label={
                           RELATION_LABELS[relation.type]?.[localeCode === 'zh_CN' ? 0 : 1] ??
@@ -247,7 +247,7 @@ function RelationsExplorer({ domain, kind, resourceId }: RelationsProps) {
                         }
                         tone="blue"
                       />
-                      <ArrowRightOutlined aria-hidden />
+                      <AnimatedIcon name="arrow-right" />
                     </Space>
                     <ResourceLink resource={relation.to} />
                   </div>

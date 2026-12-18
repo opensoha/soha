@@ -16,7 +16,7 @@ import { loginProviderLabel, loginProviderTagColor } from '@/utils/login-provide
 import { queryAccessDenied, readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime, formatRelativeTime } from '@/utils/time'
-import { DeleteOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import { App, Button, Select } from 'antd'
@@ -187,7 +187,7 @@ export function OnlineUsersPage() {
                   {
                     key: 'revoke',
                     label: '下线用户',
-                    icon: <DeleteOutlined />,
+                    icon: <AnimatedIcon name="trash-2" />,
                     danger: true,
                     disabled: blocked,
                     onClick: () => {

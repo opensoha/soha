@@ -8,9 +8,6 @@ import {
 import { KubernetesResourceTable } from '@/features/platform/shared/kubernetes-resource-table'
 import { ManagementDataPage } from '@/components/management-data-page'
 import {
-  ManagementDensityButton,
-  ManagementKeywordField,
-  ManagementQueryActions,
   ManagementRefreshButton,
   ManagementState,
   ManagementTableToolbar,
@@ -18,24 +15,32 @@ import {
 import { hasAllowedAction } from '@/features/auth'
 import type { AIPageContext } from '@/features/copilot'
 import { encodeAIContextForElement, useAIPageContext } from '@/features/copilot'
-import { CreateEntry } from '@/features/platform/resource-creation/components/create-entry'
-import { getResourceCreateTemplate } from '@/features/platform/resource-creation/templates'
 import {
   platformResourceTarget,
   usePlatformMutation,
 } from '@/features/platform/shared/use-platform-mutation'
 import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
+import { ResourceNamespaceSelect } from '@/features/platform/shared/resource-namespace-select'
+import { ResourceSearchInput } from '@/features/platform/shared/resource-search-input'
+import {
+  matchesCompiledSearch,
+  useResourceSearch,
+} from '@/features/platform/shared/resource-search'
+import {
+  ResourceNamespaceProvider,
+  useResourceNamespaces,
+} from '@/features/platform/shared/use-resource-namespaces'
 import { readableQueryData } from '@/utils/query-feedback'
-import { DeleteOutlined, EditOutlined } from '@ant-design/icons'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import { useCallback, useDeferredValue, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import '../styles.css'
 import { networkMutations } from './mutations'
 import { networkTargetFromRecord } from './scope'
 import type { NetworkKind, NetworkResourceRecord } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const EMPTY_ITEMS: never[] = []
 const TABLE_SCROLL = { x: 'max-content' } as const
@@ -56,10 +61,6 @@ const NETWORK_ENTITY_KINDS: Record<NetworkKind, string> = {
 
 function defaultRowKey(record: NetworkResourceRecord) {
   return `${record.namespace}/${record.name}`
-}
-
-function normalizeKeyword(value: string) {
-  return value.trim().toLowerCase()
 }
 
 export function NetworkResourceListPage<T extends NetworkResourceRecord>({
@@ -92,51 +93,29 @@ export function NetworkResourceListPage<T extends NetworkResourceRecord>({
   refreshControl?: import('react').ReactNode
 }) {
   const { localeCode } = useI18n()
-  const { clusterId, namespace } = usePlatformScopeStore()
+  const { clusterId } = usePlatformScopeStore()
+  const scopeMode = ['gatewayclasses', 'ingressclasses'].includes(kind) ? 'cluster' : 'namespace'
+  const resourceNamespace = useResourceNamespaces(`network:${kind}`, {
+    enabled: scopeMode === 'namespace',
+  })
   const queryClient = useQueryClient()
-  const [searchKeyword, setSearchKeyword] = useState('')
-  const [tableSize, setTableSize] = useState<'small' | 'middle'>('small')
-  const deferredSearchKeyword = useDeferredValue(searchKeyword)
-  const normalizedKeyword = normalizeKeyword(deferredSearchKeyword)
+  const search = useResourceSearch()
   const rawItems = readableQueryData(query) ?? EMPTY_ITEMS
   const filteredItems = useMemo(
-    () =>
-      rawItems.filter((record) =>
-        searchValues(record).some((value) =>
-          (value ?? '').toLowerCase().includes(normalizedKeyword),
-        ),
-      ),
-    [normalizedKeyword, rawItems, searchValues],
+    () => rawItems.filter((record) => matchesCompiledSearch(searchValues(record), search.compiled)),
+    [rawItems, search.compiled, searchValues],
   )
-  useAIPageContext(buildAIPageContext(rawItems, searchKeyword))
+  useAIPageContext(buildAIPageContext(rawItems, search.keyword))
   const removeMutation = usePlatformMutation(networkMutations.remove(kind, queryClient), {
     label: ['删除资源', 'Delete resource'],
     target: platformResourceTarget,
   })
   const platformWriteBlocked = removeMutation.blocked
-  const densityLabel = localeCode === 'zh_CN' ? '切换表格密度' : 'Toggle table density'
-  const createKind = [
-    'services',
-    'ingresses',
-    'gatewayclasses',
-    'gateways',
-    'httproutes',
-    'grpcroutes',
-  ].includes(kind)
-    ? NETWORK_ENTITY_KINDS[kind]
-    : null
-  const createAPIVersion =
-    kind === 'services'
-      ? 'v1'
-      : kind === 'ingresses'
-        ? 'networking.k8s.io/v1'
-        : 'gateway.networking.k8s.io/v1'
-  const createScope = kind === 'gatewayclasses' ? 'cluster' : 'namespace'
   const effectiveEmpty = !clusterId
     ? localeCode === 'zh_CN'
       ? '请选择集群'
       : 'Select a cluster'
-    : normalizedKeyword && rawItems.length > 0
+    : search.compiled.query && !search.compiled.invalid && rawItems.length > 0
       ? noMatchDescription[localeCode]
       : emptyDescription[localeCode]
   const rowProps = useCallback(
@@ -175,7 +154,7 @@ export function NetworkResourceListPage<T extends NetworkResourceRecord>({
               {
                 key: 'edit',
                 label: localeCode === 'zh_CN' ? '编辑' : 'Edit',
-                icon: <EditOutlined />,
+                icon: <AnimatedIcon name="pencil" />,
                 disabled: platformWriteBlocked,
                 run: () => onEdit(record),
               },
@@ -186,7 +165,7 @@ export function NetworkResourceListPage<T extends NetworkResourceRecord>({
               {
                 key: 'delete',
                 label: localeCode === 'zh_CN' ? '删除' : 'Delete',
-                icon: <DeleteOutlined />,
+                icon: <AnimatedIcon name="trash-2" />,
                 danger: true,
                 disabled: platformWriteBlocked,
                 loading:
@@ -243,42 +222,41 @@ export function NetworkResourceListPage<T extends NetworkResourceRecord>({
   )
 
   return (
-    <>
+    <ResourceNamespaceProvider value={resourceNamespace.contextValue}>
       {resourceActions.confirmation}
       {!resourceActions.isConfirming && removeMutation.feedback}
       <ManagementDataPage
-        query={{
-          onFinish: () => undefined,
-          actions: (
-            <ManagementQueryActions
-              disabledReset={!searchKeyword.trim()}
-              onReset={() => setSearchKeyword('')}
-              resetLabel={localeCode === 'zh_CN' ? '重置' : 'Reset'}
-              submitLabel={localeCode === 'zh_CN' ? '查询' : 'Search'}
-            />
-          ),
-          children: (
-            <ManagementKeywordField
-              label={localeCode === 'zh_CN' ? '关键词' : 'Keyword'}
-              value={searchKeyword}
-              onChange={setSearchKeyword}
-              placeholder={searchPlaceholder[localeCode]}
-              inputProps={{
-                className: 'soha-platform-compact-field soha-workload-search-input',
-                size: 'small',
-              }}
-            />
-          ),
-        }}
         tableNode={
           <KubernetesResourceTable
             resourceKey={`network:${kind}`}
             resourceLabel={NETWORK_ENTITY_KINDS[kind]}
             allRows={rawItems}
-            filterKey={normalizedKeyword}
-            scopeMode={
-              ['gatewayclasses', 'ingressclasses'].includes(kind) ? 'cluster' : 'namespace'
+            filterKey={search.filterKey}
+            toolbarLeading={
+              <>
+                {scopeMode === 'namespace' ? (
+                  <ResourceNamespaceSelect
+                    bare
+                    clusterId={clusterId}
+                    selectedList={resourceNamespace.selectedList}
+                    isAll={resourceNamespace.isAll}
+                    namespaces={resourceNamespace.namespaces}
+                    namespacesLoading={resourceNamespace.namespacesLoading}
+                    onChange={resourceNamespace.setSelection}
+                  />
+                ) : null}
+                <ResourceSearchInput
+                  value={search.keyword}
+                  onChange={search.setKeyword}
+                  regexMode={search.regexMode}
+                  onRegexModeChange={search.setRegexMode}
+                  invalid={search.compiled.invalid}
+                  invalidMessage={search.compiled.error}
+                  placeholder={searchPlaceholder[localeCode]}
+                />
+              </>
             }
+            scopeMode={scopeMode}
             error={query.isEnabled === false ? null : query.error}
             hasReadData={query.data !== undefined}
             onRetry={query.isEnabled === false ? undefined : () => query.refetch()}
@@ -291,34 +269,10 @@ export function NetworkResourceListPage<T extends NetworkResourceRecord>({
             onRow={rowProps}
             loading={query.isLoading}
             localSorting={true}
-            tableSize={tableSize}
+            tableSize="small"
             scroll={TABLE_SCROLL}
             headerExtra={
               <ManagementTableToolbar>
-                {createKind ? (
-                  <CreateEntry
-                    context={{
-                      clusterId: clusterId || '',
-                      defaultNamespace:
-                        createScope === 'namespace' ? namespace || undefined : undefined,
-                      expectedApiVersion: createAPIVersion,
-                      expectedKind: createKind,
-                      resourceGroup: 'network',
-                      scopeMode: createScope,
-                      source: 'list',
-                    }}
-                    defaultTemplate={getResourceCreateTemplate(createKind)}
-                    label={createKind}
-                  />
-                ) : null}
-                <ManagementDensityButton
-                  aria-label={densityLabel}
-                  title={densityLabel}
-                  tooltip={densityLabel}
-                  onClick={() =>
-                    setTableSize((current) => (current === 'middle' ? 'small' : 'middle'))
-                  }
-                />
                 {refreshControl ?? (
                   <ManagementRefreshButton
                     aria-label={localeCode === 'zh_CN' ? '刷新' : 'Refresh'}
@@ -336,6 +290,6 @@ export function NetworkResourceListPage<T extends NetworkResourceRecord>({
           />
         }
       />
-    </>
+    </ResourceNamespaceProvider>
   )
 }

@@ -1,5 +1,6 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { ReadFeedback, requestErrorMessage } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { localeText, useI18n } from '@/i18n'
@@ -8,7 +9,7 @@ import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
 import { InboxOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Drawer, Grid, Input, Segmented, Spin } from 'antd'
+import { Button, Grid, Input, Segmented, Spin } from 'antd'
 import { useState, type KeyboardEvent } from 'react'
 import { providerPortalKeys } from '../keys'
 import { providerPortalMutations } from '../mutations'
@@ -348,16 +349,18 @@ export function PortalInboxPage() {
                   )}
                 </div>
               ) : (
-                <Drawer
+                <SplitInspector
+                  ariaLabel={text('事项详情', 'Inbox item details')}
+                  dataTestId="inbox-item-inspector"
                   destroyOnHidden
                   open={Boolean(selected)}
-                  size="min(100vw, 540px)"
                   title={text('事项详情', 'Inbox item details')}
+                  width={400}
                   onClose={() => setSelectedId(undefined)}
                 >
                   {feedback}
                   {detail}
-                </Drawer>
+                </SplitInspector>
               )}
             </div>
           ) : null}

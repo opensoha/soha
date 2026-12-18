@@ -33,5 +33,6 @@ export const runtimeConfigurationQueries = {
         const status = query.state.data?.status
         return status === 'pending' || status === 'applying' ? 1_000 : false
       },
+      refetchIntervalInBackground: false,
     }),
 }

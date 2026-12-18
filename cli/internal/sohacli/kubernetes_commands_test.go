@@ -10,9 +10,43 @@ import (
 	"testing"
 )
 
+func TestKubernetesEventsUseNamespaceList(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/api/v1/clusters/cluster-a/events" {
+			t.Errorf("request = %s %s", r.Method, r.URL.Path)
+		}
+		query := r.URL.Query()
+		if query.Get("namespaces") != "team-a,team-b" || query.Has("namespace") || query.Get("limit") != "7" {
+			t.Errorf("query = %s, want namespaces=team-a,team-b and limit=7", r.URL.RawQuery)
+		}
+		_, _ = fmt.Fprint(w, `{"items":[]}`)
+	}))
+	defer server.Close()
+
+	var out, errOut bytes.Buffer
+	args := []string{"k8s", "events", "list", "--cluster-id", "cluster-a", "--namespace", "team-a,team-b", "--limit", "7", "--profile", "dev"}
+	code := Run(t.Context(), args, Runtime{
+		Out: &out, Err: &errOut, ConfigPath: writeTestConfig(t, server.URL),
+	})
+	if code != 0 {
+		t.Fatalf("exit code = %d, stderr = %s", code, &errOut)
+	}
+}
+
 func TestKubernetesCommandsUseNativeTypedRoutesAndExplicitIdentity(t *testing.T) {
-	for _, action := range []string{"list", "identity", "get", "yaml", "apply", "delete"} {
-		t.Run(action, func(t *testing.T) {
+	for _, test := range []struct {
+		name, action, namespaceKey, namespaceValue string
+	}{
+		{"list", "list", "namespaces", "team-a"},
+		{"list-all-namespaces", "list", "namespaces", ""},
+		{"identity", "identity", "namespace", "team-a"},
+		{"get", "get", "namespace", "team-a"},
+		{"yaml", "yaml", "namespace", "team-a"},
+		{"apply", "apply", "namespace", "team-a"},
+		{"delete", "delete", "namespace", "team-a"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			action := test.action
 			calls := 0
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				calls++
@@ -20,8 +54,15 @@ func TestKubernetesCommandsUseNativeTypedRoutesAndExplicitIdentity(t *testing.T)
 				if r.Header.Get("Authorization") == "" {
 					t.Error("native request did not authenticate")
 				}
-				if r.URL.Query().Get("namespace") != "team-a" {
-					t.Errorf("namespace changed: %s", r.URL.RawQuery)
+				query := r.URL.Query()
+				if test.namespaceValue != "" {
+					if got := query[test.namespaceKey]; len(got) != 1 || got[0] != test.namespaceValue {
+						t.Errorf("want %s=%s, got %s", test.namespaceKey, test.namespaceValue, r.URL.RawQuery)
+					}
+					query.Del(test.namespaceKey)
+				}
+				if query.Has("namespace") || query.Has("namespaces") {
+					t.Errorf("unexpected namespace query: %s", r.URL.RawQuery)
 				}
 				base := "/api/v1/clusters/cluster-a/"
 				switch action {
@@ -77,7 +118,12 @@ func TestKubernetesCommandsUseNativeTypedRoutesAndExplicitIdentity(t *testing.T)
 			if action != "list" {
 				args = append(args, "app")
 			}
-			args = append(args, "--cluster-id", "cluster-a", "--namespace", "team-a", "--profile", "dev")
+			args = append(args, "--cluster-id", "cluster-a", "--profile", "dev")
+			if test.namespaceValue == "" {
+				args = append(args, "--all-namespaces")
+			} else {
+				args = append(args, "--namespace", test.namespaceValue)
+			}
 			if action == "apply" || action == "delete" {
 				args = append(args, "--expected-uid", "uid", "--expected-resource-version", "opaque/rv+1", "--yes")
 			}

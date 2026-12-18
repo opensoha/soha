@@ -12,6 +12,7 @@ const capture = async (page: Page, name: string) => {
 }
 import { baselineResponse } from '../fixtures/baseline-data'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
+import { switchThemeMode } from '../fixtures/shell'
 import {
   matchesTLSQuery,
   tlsItem,
@@ -173,8 +174,7 @@ async function setup(
   const evidence = await installMocks(context, page, (url, method) => {
     if (url.pathname.startsWith(root)) {
       if (method === 'GET') state.reads.push(url.pathname + url.search)
-      else if (!url.pathname.endsWith('/resource-creation/scope-decision'))
-        state.writes.push(method + ' ' + url.pathname)
+      else state.writes.push(method + ' ' + url.pathname)
     }
     const failure = (status: number) => ({
       status,
@@ -231,30 +231,18 @@ async function setup(
       if (state.tlsFail) return failure(state.tlsFail)
       return { body: tlsPage(state.tlsEmpty ? [] : state.tlsItems, state.tlsOverrides) }
     }
-    if (url.pathname.endsWith('/resource-creation/scope-decision'))
-      return {
-        body: {
-          data: {
-            allowed: true,
-            scopeMode: 'namespace',
-            allowedNamespaces: ['monitoring', 'default'],
-          },
-        },
-      }
-    if (url.pathname === root + '/network/ingresses' && method === 'GET')
+    if (url.pathname === root + '/network/ingresses' && method === 'GET') {
+      const namespaces = url.searchParams.get('namespaces')?.split(',')
       return {
         body: {
           data: Array.from({ length: 35 }, (_, i) => ({
             ...ingress,
             name: i === 0 ? 'web' : `ingress-${String(i).padStart(2, '0')}`,
             namespace: i < 20 ? 'monitoring' : 'default',
-          })).filter(
-            (i) =>
-              !url.searchParams.get('namespace') ||
-              i.namespace === url.searchParams.get('namespace'),
-          ),
+          })).filter((item) => !namespaces || namespaces.includes(item.namespace)),
         },
       }
+    }
     if (url.pathname === root + '/network/ingresses/web/detail')
       return state.fail ? failure(state.fail) : { body: { data: ingress } }
     if (url.pathname === root + '/network/ingresses/web/yaml' && method === 'GET')
@@ -465,8 +453,8 @@ test('Ingress list uses continuous rows, handles omitted hosts, keeps scope and 
     .poll(() =>
       state.reads.some(
         (path) =>
-          path === root.replace('/api/v1', '') + '/network/ingresses?namespace=monitoring' ||
-          path === root + '/network/ingresses?namespace=monitoring',
+          path === root.replace('/api/v1', '') + '/network/ingresses?namespaces=monitoring' ||
+          path === root + '/network/ingresses?namespaces=monitoring',
       ),
     )
     .toBe(true)
@@ -487,7 +475,7 @@ test('five Ingress tabs expose complete YAML-backed rules and TLS with scoped ba
   await expect(active(page)).toContainText('tls-a')
   await expect(active(page)).toContainText('tls-b')
   expect(state.tlsReads).toEqual([
-    '/api/v1/clusters/cluster-a/network/tls-certificates?namespace=monitoring&sourceKind=Ingress&sourceName=web&limit=25',
+    '/api/v1/clusters/cluster-a/network/tls-certificates?namespaces=monitoring&sourceKind=Ingress&sourceName=web&limit=25',
   ])
   await expect(active(page)).toContainText('默认后端')
   await expect(active(page)).toContainText('Bucket / files')
@@ -564,7 +552,7 @@ test('TLS certificates show public validity metadata without Secret data permiss
   await expect(tls).toContainText('2027/02/01')
   await expect(tls).toContainText('已过期')
   expect(state.tlsReads).toEqual([
-    '/api/v1/clusters/cluster-a/network/tls-certificates?namespace=monitoring&sourceKind=Ingress&sourceName=web&limit=25',
+    '/api/v1/clusters/cluster-a/network/tls-certificates?namespaces=monitoring&sourceKind=Ingress&sourceName=web&limit=25',
   ])
   expect(
     state.reads.some((p) => /\/configuration\/secrets\/[^/]+\/(certificate|detail|yaml)/.test(p)),
@@ -600,7 +588,7 @@ test('TLS invalid states and dark narrow cards stay readable', async ({ context,
   await page.setViewportSize({ width: 900, height: 750 })
   await page.goto(route)
   await expect(active(page).locator('.soha-tls-results')).toContainText('证书无法解析')
-  await page.getByRole('button', { name: '切换到深色模式', exact: true }).click()
+  await switchThemeMode(page, 'dark')
   await page.setViewportSize({ width: 375, height: 750 })
   const certificate = page.locator('.soha-tls-details').first()
   await expect(certificate).toContainText('证书无法解析')
@@ -651,7 +639,7 @@ test('TLS metadata reads deduplicate references and keep a bounded request budge
   await expect(results).toContainText('本页 17 / 共 17 个 Secret')
   await expect(results).toContainText('共 18 条引用')
   expect(state.tlsReads).toEqual([
-    '/api/v1/clusters/cluster-a/network/tls-certificates?namespace=monitoring&sourceKind=Ingress&sourceName=web&limit=25',
+    '/api/v1/clusters/cluster-a/network/tls-certificates?namespaces=monitoring&sourceKind=Ingress&sourceName=web&limit=25',
   ])
   expect(state.reads.filter((p) => p.includes('/certificate'))).toEqual([])
   const card = page.locator('.soha-tls-details').first()
@@ -697,7 +685,7 @@ test('Ingress relationships share graph and list, retain zoom and respect dark n
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
       .toBe(true)
   }
-  await page.getByRole('button', { name: '切换到深色模式' }).click()
+  await switchThemeMode(page, 'dark')
   await expect(
     active(page).locator('.soha-resource-graph-kind').filter({ hasText: 'Ingress' }),
   ).toBeVisible()
@@ -804,9 +792,9 @@ test('view-only Ingress keeps references readable but cannot navigate denied tar
   await expect(page.getByRole('button', { name: '编辑 Ingress', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '删除 Ingress', exact: true })).toHaveCount(0)
   await expect(active(page)).toContainText('monitoring/tls-a')
-  await expect(active(page).getByRole('link', { name: 'monitoring/tls-a', exact: true })).toHaveCount(
-    0,
-  )
+  await expect(
+    active(page).getByRole('link', { name: 'monitoring/tls-a', exact: true }),
+  ).toHaveCount(0)
   await expect(active(page)).toContainText('无 Service 查看权限')
   await expect(active(page)).toContainText('无 Secret 摘要权限')
   expect(state.tlsReads).toHaveLength(1)
@@ -850,18 +838,26 @@ test('Ingress YAML draft and scope survive tabs and refresh; deletion confirms t
   const { state, evidence } = await setup(context, page)
   await page.goto(route + '&tab=yaml')
   const editor = page.getByRole('textbox', { name: 'YAML 草稿编辑器', exact: true })
-  await expect(page.locator('.soha-k8s-yaml-editor .view-lines:visible').first()).toContainText(
-    'Ingress',
-  )
+  await expect(
+    page
+      .locator(
+        '.soha-k8s-yaml-editor .monaco-editor:not(.original-in-monaco-diff-editor) .view-lines:visible',
+      )
+      .first(),
+  ).toContainText('Ingress')
   await editor.press('ControlOrMeta+Home')
   await editor.pressSequentially('# retained draft')
   await editor.press('Enter')
   await page.getByRole('tab', { name: '规则与后端', exact: true }).click()
   await page.getByRole('button', { name: '刷新 Ingress', exact: true }).click()
   await page.getByRole('tab', { name: 'YAML', exact: true }).click()
-  await expect(page.locator('.soha-k8s-yaml-editor .view-lines:visible').first()).toContainText(
-    'retained draft',
-  )
+  await expect(
+    page
+      .locator(
+        '.soha-k8s-yaml-editor .monaco-editor:not(.original-in-monaco-diff-editor) .view-lines:visible',
+      )
+      .first(),
+  ).toContainText('retained draft')
   await page.getByRole('button', { name: '删除 Ingress', exact: true }).click()
   const confirm = page.getByRole('dialog')
   await expect(confirm).toContainText('monitoring / web')

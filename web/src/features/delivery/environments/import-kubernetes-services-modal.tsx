@@ -31,6 +31,7 @@ import type {
   KubernetesServiceImportResult,
   KubernetesImportKind,
 } from '../types'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 type ImportSource = 'kubernetes' | 'helm'
 type OwnershipMode = 'observe_only' | 'managed'
@@ -419,6 +420,8 @@ export function ImportKubernetesServicesModal({
           </Space>
         )
       }
+      style={viewportModalStyle}
+      styles={operationModalStyles}
     >
       {result ? (
         <Result

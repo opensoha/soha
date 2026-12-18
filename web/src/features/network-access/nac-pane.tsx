@@ -1,5 +1,5 @@
 import { ContextFeedback } from '@/components/context-feedback'
-import { operationModalStyles } from '@/components/modal-styles'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { BooleanTag, StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
@@ -8,13 +8,7 @@ import { useSpaceMapLocateAction } from '@/features/space-map'
 import { useI18n } from '@/i18n'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
-import {
-  DeleteOutlined,
-  EditOutlined,
-  EnvironmentOutlined,
-  PlusOutlined,
-  SafetyCertificateOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type {
   NetworkAccessDeviceType,
   NetworkAccessMedium,
@@ -332,7 +326,7 @@ export function NetworkNASBindingsPane({
                 items={[
                   {
                     key: 'edit',
-                    icon: <EditOutlined />,
+                    icon: <AnimatedIcon name="pencil" />,
                     label: editLabel,
                     disabled: operationBlocked,
                     onClick: () => openEditor(record),
@@ -341,7 +335,7 @@ export function NetworkNASBindingsPane({
                     ? [
                         {
                           key: 'locate',
-                          icon: <EnvironmentOutlined />,
+                          icon: <AnimatedIcon name="map-pin" />,
                           label: text('在地图中定位', 'Locate on map'),
                           onClick: () => void locate('nas_binding', record.id),
                         },
@@ -350,7 +344,7 @@ export function NetworkNASBindingsPane({
                     : [{ type: 'divider' as const }]),
                   {
                     key: 'delete',
-                    icon: <DeleteOutlined />,
+                    icon: <AnimatedIcon name="trash-2" />,
                     label: deleteLabel,
                     danger: true,
                     disabled: operationBlocked,
@@ -423,7 +417,7 @@ export function NetworkNASBindingsPane({
             <Button
               size="small"
               type="primary"
-              icon={<PlusOutlined />}
+              icon={<AnimatedIcon name="plus" />}
               onClick={() => openEditor(null)}
               disabled={operationBlocked}
             >
@@ -434,7 +428,7 @@ export function NetworkNASBindingsPane({
       />
       <Modal
         styles={operationModalStyles}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         centered
         destroyOnHidden
         mask={{ closable: false }}
@@ -762,7 +756,7 @@ export function NetworkSiteProfileBindingsPane({ canManage }: { canManage: boole
                 items={[
                   {
                     key: 'edit',
-                    icon: <EditOutlined />,
+                    icon: <AnimatedIcon name="pencil" />,
                     label: t('networkAccess.edit.siteProfile', '编辑接入等级'),
                     disabled: operationBlocked,
                     onClick: () => openEditor(record),
@@ -770,7 +764,7 @@ export function NetworkSiteProfileBindingsPane({ canManage }: { canManage: boole
                   { type: 'divider' as const },
                   {
                     key: 'delete',
-                    icon: <DeleteOutlined />,
+                    icon: <AnimatedIcon name="trash-2" />,
                     label: t('networkAccess.delete.siteProfile', '删除接入等级'),
                     danger: true,
                     disabled: operationBlocked,
@@ -814,7 +808,7 @@ export function NetworkSiteProfileBindingsPane({ canManage }: { canManage: boole
             <Button
               size="small"
               type="primary"
-              icon={<PlusOutlined />}
+              icon={<AnimatedIcon name="plus" />}
               onClick={() => openEditor(null)}
               disabled={operationBlocked}
             >
@@ -825,7 +819,7 @@ export function NetworkSiteProfileBindingsPane({ canManage }: { canManage: boole
       />
       <Modal
         styles={operationModalStyles}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         centered
         destroyOnHidden
         mask={{ closable: false }}
@@ -1046,7 +1040,7 @@ export function NetworkSessionsPane({ canManage }: { canManage: boolean }) {
                 items={[
                   {
                     key: 'session-action',
-                    icon: <SafetyCertificateOutlined />,
+                    icon: <AnimatedIcon name="shield-check" />,
                     label: t('networkAccess.sessionAction', '调整会话访问'),
                     disabled: record.status !== 'active',
                     onClick: () => openAction(record),
@@ -1089,7 +1083,7 @@ export function NetworkSessionsPane({ canManage }: { canManage: boolean }) {
       />
       <Modal
         styles={operationModalStyles}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         centered
         destroyOnHidden
         mask={{ closable: false }}

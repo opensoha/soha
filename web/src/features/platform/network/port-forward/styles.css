@@ -28,3 +28,9 @@
     gap: 0;
   }
 }
+@container soha-stage (max-width: 540px) {
+  .soha-forward-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}

@@ -6,7 +6,6 @@ import {
   platformResourceTarget,
   usePlatformMutation,
 } from '@/features/platform/shared/use-platform-mutation'
-import { resolveWorkloadNamespace } from '@/features/platform/workloads-model'
 import '@/features/platform/workloads/styles.css'
 import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
@@ -40,7 +39,7 @@ export function WorkloadYAMLOnlyDetailPage({
   const [searchParams] = useSearchParams()
   const name = params[paramKey] as string
   const { clusterId, namespace } = usePlatformScopeStore()
-  const detailNamespace = resolveWorkloadNamespace(namespace, searchParams.get('namespace'))
+  const detailNamespace = searchParams.get('namespace') || namespace
   const scope = toScopeKey(clusterId, detailNamespace)
   const yamlQueryOptions = workloadQueries.yaml(resource, scope, name)
   const yamlQuery = useQuery(yamlQueryOptions)

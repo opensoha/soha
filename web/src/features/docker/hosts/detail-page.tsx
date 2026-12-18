@@ -3,7 +3,6 @@ import { ReadFeedback } from '@/components/request-feedback'
 
 import { useState } from 'react'
 import { Button, Card, Descriptions, Space, Tabs } from 'antd'
-import { EditOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { ManagementRefreshButton, ManagementState } from '@/components/management-list'
@@ -26,6 +25,7 @@ import {
   useDockerPermissions,
 } from '../shared/ui'
 import { RuntimeHostModal } from './create-page'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 export function DockerHostDetailPage() {
   const { id = '' } = useParams()
@@ -90,7 +90,7 @@ export function DockerHostDetailPage() {
               onClick={() => void hostQuery.refetch()}
             />
             {canUpdateHosts && host ? (
-              <Button icon={<EditOutlined />} onClick={() => setEditing(true)}>
+              <Button icon={<AnimatedIcon name="pencil" />} onClick={() => setEditing(true)}>
                 {localeText(localeCode, '编辑', 'Edit')}
               </Button>
             ) : null}

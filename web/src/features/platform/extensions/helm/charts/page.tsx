@@ -4,7 +4,6 @@ import { AdminTable } from '@/components/admin-table'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableCellLink, TableCellText } from '@/components/table-cell-content'
 import {
-  ManagementDensityButton,
   ManagementRefreshButton,
   ManagementState,
   ManagementTableToolbar,
@@ -16,21 +15,16 @@ import { K8S_TABLE_PAGE_SIZE } from '@/features/platform/shared/table-config'
 import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
 import { readableQueryData } from '@/utils/query-feedback'
-import {
-  CloudDownloadOutlined,
-  LinkOutlined,
-  QuestionCircleOutlined,
-  RocketOutlined,
-} from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import { Button, Space, Spin, Tooltip, Typography } from 'antd'
 import { lazy, Suspense, useDeferredValue, useEffect, useState } from 'react'
-import { ResourceQueryPanel } from '../../shared/resource-query-panel'
+import { ResourceSearchInput } from '@/features/platform/shared/resource-search-input'
 import { normalizeSearchKeyword } from '../../shared/search'
 import { helmQueries } from '../queries'
 import type { HelmChart, HelmChartCatalogInput } from '../types'
 import { formatHelmChartCount, getHelmChartBadges, hasHelmChartSecuritySummary } from './utils'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 const MAX_PAGE_SIZE = 60
@@ -52,7 +46,6 @@ export function HelmChartsPage() {
   const [searchKeyword, setSearchKeyword] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(K8S_TABLE_PAGE_SIZE)
-  const [tableSize, setTableSize] = useState<'small' | 'middle'>('small')
   const [selection, setSelection] = useState<{
     chart: HelmChart
     clusterId: string
@@ -79,7 +72,6 @@ export function HelmChartsPage() {
   const formattedTotal = formatHelmChartCount(total, localeCode)
   const mutationsDisabled = capability.status !== 'available'
   const capabilityReason = mutationsDisabled ? capability.reason : ''
-  const densityLabel = localeCode === 'zh_CN' ? '切换表格密度' : 'Toggle table density'
 
   useEffect(() => setPage(1), [clusterId, normalizedKeyword])
   useEffect(() => setSelection(null), [clusterId])
@@ -226,7 +218,7 @@ export function HelmChartsPage() {
             {
               key: 'view',
               label: localeCode === 'zh_CN' ? '查看详情' : 'View details',
-              icon: <RocketOutlined aria-hidden />,
+              icon: <AnimatedIcon name="rocket" />,
             },
             ...(record.artifactHubUrl
               ? [
@@ -237,7 +229,7 @@ export function HelmChartsPage() {
                         Artifact Hub
                       </a>
                     ),
-                    icon: <LinkOutlined aria-hidden />,
+                    icon: <AnimatedIcon name="link" />,
                   },
                 ]
               : []),
@@ -258,7 +250,7 @@ export function HelmChartsPage() {
                       'Install Chart'
                     ),
                     disabled: mutationsDisabled,
-                    icon: <CloudDownloadOutlined aria-hidden />,
+                    icon: <AnimatedIcon name="cloud-download" />,
                   },
                 ]
               : []),
@@ -295,18 +287,6 @@ export function HelmChartsPage() {
 
   return (
     <div className="soha-page">
-      <ResourceQueryPanel
-        placeholder={
-          localeCode === 'zh_CN'
-            ? '搜索 Chart / 版本 / 描述 / 关键词 / 维护者'
-            : 'Search chart / version / description / keyword / maintainer'
-        }
-        searchKeyword={searchKeyword}
-        setSearchKeyword={(value) => {
-          setSearchKeyword(value)
-          setPage(1)
-        }}
-      />
       {capabilityReason ? (
         <ContextFeedback
           showIcon
@@ -321,23 +301,39 @@ export function HelmChartsPage() {
         hasReadData={chartsQuery.data !== undefined}
         onRetry={chartsQuery.isEnabled === false ? undefined : () => chartsQuery.refetch()}
         title={
-          <span className="soha-kubernetes-resource-count" role="status">
-            {!clusterId
-              ? localeCode === 'zh_CN'
-                ? '请选择集群'
-                : 'Select a cluster'
-              : catalog === undefined
-                ? chartsQuery.isLoading
-                  ? localeCode === 'zh_CN'
-                    ? '正在加载 Charts'
-                    : 'Loading Charts'
+          <>
+            <ResourceSearchInput
+              allowRegex={false}
+              placeholder={
+                localeCode === 'zh_CN'
+                  ? '搜索 Chart / 版本 / 描述 / 关键词 / 维护者'
+                  : 'Search chart / version / description / keyword / maintainer'
+              }
+              value={searchKeyword}
+              onChange={(value) => {
+                setSearchKeyword(value)
+                setPage(1)
+              }}
+            />
+            <span className="soha-kubernetes-resource-count" role="status">
+              <AnimatedIcon name="package" />
+              {!clusterId
+                ? localeCode === 'zh_CN'
+                  ? '请选择集群'
+                  : 'Select a cluster'
+                : catalog === undefined
+                  ? chartsQuery.isLoading
+                    ? localeCode === 'zh_CN'
+                      ? '正在加载 Charts'
+                      : 'Loading Charts'
+                    : localeCode === 'zh_CN'
+                      ? 'Charts 未加载'
+                      : 'Charts not loaded'
                   : localeCode === 'zh_CN'
-                    ? 'Charts 未加载'
-                    : 'Charts not loaded'
-                : localeCode === 'zh_CN'
-                  ? `${formattedTotal} 个 Charts`
-                  : `${formattedTotal} Charts`}
-          </span>
+                    ? `${formattedTotal} 个 Charts`
+                    : `${formattedTotal} Charts`}
+            </span>
+          </>
         }
         className="soha-platform-table"
         columnSettingIconOnly
@@ -371,7 +367,7 @@ export function HelmChartsPage() {
               : `${rangeStart}-${rangeEnd} / ${formattedTotal} total`}
           </Text>
         }
-        tableSize={tableSize}
+        tableSize="small"
         scroll={{ x: 'max-content' }}
         viewportScroll
         headerExtra={
@@ -391,18 +387,12 @@ export function HelmChartsPage() {
             >
               <Button
                 type="text"
-                icon={<QuestionCircleOutlined />}
+                icon={<AnimatedIcon name="circle-help" />}
                 aria-label={
                   localeCode === 'zh_CN' ? 'Chart 目录来源与范围' : 'Chart catalog source and scope'
                 }
               />
             </Tooltip>
-            <ManagementDensityButton
-              aria-label={densityLabel}
-              title={densityLabel}
-              tooltip={densityLabel}
-              onClick={() => setTableSize((current) => (current === 'middle' ? 'small' : 'middle'))}
-            />
             <ManagementRefreshButton
               aria-label={t('common.refresh', 'Refresh')}
               disabled={!clusterId}

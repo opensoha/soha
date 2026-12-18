@@ -7,7 +7,9 @@ import {
   ManagementState,
   ManagementTableToolbar,
 } from '@/components/management-list'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
@@ -16,15 +18,7 @@ import { localeText, useI18n } from '@/i18n'
 import { readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
 import { tableColumnPresets } from '@/utils/table-columns'
-import {
-  CloudUploadOutlined,
-  ExperimentOutlined,
-  PlusOutlined,
-  SafetyCertificateOutlined,
-  SaveOutlined,
-  SettingOutlined,
-  ThunderboltOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type {
   ControlPlaneBackupConfig,
   ControlPlaneBackupConfigInput,
@@ -37,7 +31,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import {
   Button,
-  Drawer,
   Form,
   Input,
   InputNumber,
@@ -285,7 +278,7 @@ export function ControlPlaneBackupSettingsPage() {
         width: 190,
         render: (_value, record) => (
           <div className="soha-backup-cell-stack">
-            <Tag icon={<SafetyCertificateOutlined />}>{record.encryptionAlgorithm}</Tag>
+            <Tag icon={<AnimatedIcon name="shield-check" />}>{record.encryptionAlgorithm}</Tag>
             <Text type="secondary" ellipsis={{ tooltip: record.keyFingerprint }}>
               {record.keyFingerprint || '-'}
             </Text>
@@ -360,13 +353,13 @@ export function ControlPlaneBackupSettingsPage() {
               {
                 key: 'dryRun',
                 label: localeText(localeCode, '恢复演练', 'Dry Run'),
-                icon: <ExperimentOutlined />,
+                icon: <AnimatedIcon name="flask-conical" />,
                 onClick: () => openRestore(record, 'dryRun'),
               },
               {
                 key: 'restore',
                 label: localeText(localeCode, '执行恢复', 'Restore'),
-                icon: <CloudUploadOutlined />,
+                icon: <AnimatedIcon name="cloud-upload" />,
                 danger: true,
                 onClick: () => openRestore(record, 'execute'),
               },
@@ -564,7 +557,7 @@ export function ControlPlaneBackupSettingsPage() {
           headerExtra={
             <ManagementTableToolbar>
               <Button
-                icon={<SettingOutlined />}
+                icon={<AnimatedIcon name="settings" />}
                 data-testid="backup-config-open"
                 onClick={() => setConfigOpen(true)}
               >
@@ -572,7 +565,7 @@ export function ControlPlaneBackupSettingsPage() {
               </Button>
               <Button
                 type="primary"
-                icon={<PlusOutlined />}
+                icon={<AnimatedIcon name="plus" />}
                 disabled={!canManage}
                 data-testid="backup-create-open"
                 onClick={() => setCreateOpen(true)}
@@ -605,14 +598,18 @@ export function ControlPlaneBackupSettingsPage() {
       }
       afterTable={
         <>
-          <Drawer
+          <SplitInspector
+            destroyOnHidden
+            width={400}
+            defaultWide
+            dataTestId="settings-backup-config-inspector"
+            ariaLabel={localeText(localeCode, '备份目标与计划', 'Backup destination & schedule')}
             title={localeText(localeCode, '备份目标与计划', 'Backup destination & schedule')}
-            size="min(680px, 100vw)"
             open={configOpen}
             onClose={() => setConfigOpen(false)}
             extra={
               <Space>
-                <Tag color="processing" icon={<SafetyCertificateOutlined />}>
+                <Tag color="processing" icon={<AnimatedIcon name="shield-check" />}>
                   AES-256-GCM
                 </Tag>
                 {config?.hasEncryptionKey ? (
@@ -629,7 +626,7 @@ export function ControlPlaneBackupSettingsPage() {
             footer={
               <div className="soha-backup-config-actions">
                 <Button
-                  icon={<ThunderboltOutlined />}
+                  icon={<AnimatedIcon name="zap" />}
                   onClick={submitConnectionTest}
                   loading={testMutation.isPending}
                   disabled={!canManage || Boolean(configError)}
@@ -638,7 +635,7 @@ export function ControlPlaneBackupSettingsPage() {
                 </Button>
                 <Button
                   type="primary"
-                  icon={<SaveOutlined />}
+                  icon={<AnimatedIcon name="save" />}
                   onClick={submitConfig}
                   loading={saveMutation.isPending}
                   disabled={!canManage || Boolean(configError)}
@@ -826,10 +823,13 @@ export function ControlPlaneBackupSettingsPage() {
                 />
               ) : null}
             </Space>
-          </Drawer>
+          </SplitInspector>
 
           <Modal
             open={createOpen}
+            destroyOnHidden
+            style={viewportModalStyle}
+            styles={operationModalStyles}
             title={localeText(localeCode, '立即创建加密备份', 'Create encrypted backup now')}
             okText={localeText(localeCode, '创建备份', 'Create backup')}
             cancelText={localeText(localeCode, '取消', 'Cancel')}
@@ -856,6 +856,9 @@ export function ControlPlaneBackupSettingsPage() {
 
           <Modal
             open={Boolean(restoreTarget)}
+            destroyOnHidden
+            style={viewportModalStyle}
+            styles={operationModalStyles}
             title={
               restoreMode === 'dryRun'
                 ? localeText(localeCode, '恢复演练 (Dry Run)', 'Restore dry run')

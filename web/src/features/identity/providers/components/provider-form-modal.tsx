@@ -1,5 +1,5 @@
 import { ContextFeedback } from '@/components/context-feedback'
-import { operationModalStyles } from '@/components/modal-styles'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { useI18n } from '@/i18n'
 import { App, Button, Collapse, Form, Input, Modal, Select, Switch } from 'antd'
 import type { ReactNode } from 'react'
@@ -242,7 +242,7 @@ export function ProviderFormModal({
         (editing ? (zh ? '编辑 Provider' : 'Edit Provider') : zh ? '新建 Provider' : 'New Provider')
       }
       width={860}
-      style={{ top: 32 }}
+      style={viewportModalStyle}
       styles={operationModalStyles}
       closable={!blocked}
       okButtonProps={{ disabled: blocked }}

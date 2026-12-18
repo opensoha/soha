@@ -48,6 +48,7 @@ import type {
   TemplateParameterSchema,
   TemplateParameterValues,
 } from '../types'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 const DiffEditor = lazy(() =>
   import('@/components/yaml-draft-diff-editor').then((module) => ({
@@ -739,6 +740,8 @@ export function DeploymentTemplateFields({ state }: { state: DeploymentState }) 
             }}
             okText="确认采用此版本"
             destroyOnHidden
+            style={viewportModalStyle}
+            styles={operationModalStyles}
           >
             {diffOpen ? (
               <Suspense fallback={<Text>加载差异…</Text>}>

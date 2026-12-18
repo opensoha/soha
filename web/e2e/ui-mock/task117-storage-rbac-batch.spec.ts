@@ -181,7 +181,7 @@ async function setup(
   options: { missingActions?: boolean; fail?: string } = {},
 ) {
   const state = { reads: [] as string[], writes: [] as string[], fail: options.fail }
-  const evidence = await installMocks(context, page, (url, method, request) => {
+  const evidence = await installMocks(context, page, (url, method) => {
     if (url.pathname === '/api/v1/access/permission-snapshot') {
       const body = baselineResponse(url.pathname)!
       if (!body.data || !('permissionKeys' in body.data) || !body.data.permissionKeys)
@@ -195,38 +195,6 @@ async function setup(
       )
       return { body }
     }
-    if (
-      url.pathname === '/api/v1/clusters/cluster-a/resource-creation/scope-decision' &&
-      method === 'POST'
-    ) {
-      const input = request.postDataJSON() as {
-        kind: string
-        resourceGroup: string
-        action: string
-        namespace?: string
-      }
-      const owner = owners.find(
-        (item) => item.native === input.kind && item.group === input.resourceGroup,
-      )
-      if (!owner || input.action !== 'create') return undefined
-      expect(owner.namespaced ? [undefined, namespace] : [undefined]).toContain(input.namespace)
-      return {
-        body: {
-          data: {
-            allowed: false,
-            reason: 'Synthetic readonly create scope',
-            allowedActions: [],
-            resourceScope: {
-              clusterIds: ['cluster-a'],
-              namespaces: owner.namespaced ? [namespace] : [],
-              resourceGroups: [owner.group],
-              resourceKinds: [owner.native],
-            },
-            capability: { key: 'resource.create', status: 'available', mode: 'agent' },
-          },
-        },
-      }
-    }
     const match =
       /^\/api\/v1\/clusters\/cluster-a\/(storage|access-control)\/([^/]+)(?:\/([^/]+)\/(detail|yaml))?$/.exec(
         url.pathname,
@@ -238,11 +206,9 @@ async function setup(
       state.writes.push(method + ' ' + url.pathname)
       return undefined
     }
-    if (
-      owner.namespaced
-        ? url.searchParams.has('namespace') && url.searchParams.get('namespace') !== namespace
-        : url.searchParams.has('namespace')
-    )
+    const namespaceParam = match[3] ? 'namespace' : 'namespaces'
+    const requestedNamespace = url.searchParams.get(namespaceParam)
+    if (requestedNamespace !== null && (!owner.namespaced || requestedNamespace !== namespace))
       return undefined
     state.reads.push(url.pathname + url.search)
     if (state.fail === owner.kind)
@@ -307,7 +273,10 @@ for (const owner of owners) {
     for (const path of state.reads) {
       const params = new URL(path, 'http://localhost').searchParams
       for (const key of ['page', 'pageSize', 'keyword']) expect(params.has(key)).toBe(false)
-      if (!owner.namespaced) expect(params.has('namespace')).toBe(false)
+      if (!owner.namespaced) {
+        expect(params.has('namespace')).toBe(false)
+        expect(params.has('namespaces')).toBe(false)
+      }
     }
     expect(state.writes).toEqual([])
     verifyBrowserEvidence(evidence)
@@ -460,6 +429,40 @@ for (const theme of ['light', 'dark'] as const) {
       await expectContainedLayout(page)
       await page.getByText(name, { exact: true }).click()
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
+      const header = page.locator('.soha-k8s-detail-header')
+      await expect(header).not.toContainText('编辑 YAML')
+      await expect(page.getByRole('tab', { name: 'YAML', exact: true })).toHaveCount(1)
+      // Antd inserts spacing into the accessible name of two-character Chinese buttons.
+      // The actual detail headers have no delete aria-label; the snapshot is “删 除”.
+      const actions = [
+        { label: `刷新 ${owner.label}`, name: `刷新 ${owner.label}` },
+        { label: '删除', name: /^删\s*除$/ },
+      ]
+      for (const { label, name: actionName } of actions) {
+        const action = header.getByRole('button', { name: actionName, exact: true })
+        await expect(action).toBeVisible()
+        await expect(action).toBeInViewport()
+        await expect
+          .poll(
+            () =>
+              action.evaluate((element) => {
+                const rect = element.getBoundingClientRect()
+                const hit = document.elementFromPoint(
+                  rect.left + rect.width / 2,
+                  rect.top + rect.height / 2,
+                )
+                return (
+                  rect.left >= 0 &&
+                  rect.right <= window.innerWidth &&
+                  rect.top >= 0 &&
+                  rect.bottom <= window.innerHeight &&
+                  Boolean(hit && element.contains(hit))
+                )
+              }),
+            { message: `${owner.label} ${label} is fully visible and unobscured` },
+          )
+          .toBe(true)
+      }
       // Exercise embedded relationship tables as well as the collection viewport.
       const tab =
         owner.kind === 'storageclasses' ? 'PVs' : owner.kind === 'serviceaccounts' ? '绑定' : '概览'
@@ -470,34 +473,6 @@ for (const theme of ['light', 'dark'] as const) {
       if (owner.kind === 'serviceaccounts')
         await expect(page.getByRole('textbox', { name: '搜索当前返回的绑定' })).toHaveCount(2)
       await expectContainedLayout(page)
-      const header = page.locator('.soha-k8s-detail-header')
-      // Antd inserts spacing into the accessible name of two-character Chinese buttons.
-      // The actual detail headers have no delete aria-label; the snapshot is “删 除”.
-      const actions = [
-        { label: `刷新 ${owner.label}`, name: `刷新 ${owner.label}` },
-        { label: '编辑 YAML', name: '编辑 YAML' },
-        { label: '删除', name: /^删\s*除$/ },
-      ]
-      for (const { label, name: actionName } of actions) {
-        const action = header.getByRole('button', { name: actionName, exact: true })
-        await expect(action).toBeVisible()
-        await expect(action).toBeInViewport()
-        const unobscured = await action.evaluate((element) => {
-          const rect = element.getBoundingClientRect()
-          const hit = document.elementFromPoint(
-            rect.left + rect.width / 2,
-            rect.top + rect.height / 2,
-          )
-          return (
-            rect.left >= 0 &&
-            rect.right <= window.innerWidth &&
-            rect.top >= 0 &&
-            rect.bottom <= window.innerHeight &&
-            Boolean(hit && element.contains(hit))
-          )
-        })
-        expect(unobscured, `${owner.label} ${label} is fully visible and unobscured`).toBe(true)
-      }
     }
     expect(state.writes).toEqual([])
     verifyBrowserEvidence(evidence)

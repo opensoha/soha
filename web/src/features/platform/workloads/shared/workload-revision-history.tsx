@@ -1,9 +1,10 @@
 import { ManagementState } from '@/components/management-list'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag } from '@/components/status-tag'
 import { useI18n } from '@/i18n'
 import type { RolloutHistory } from '@/types'
 import { formatDateTime } from '@/utils/time'
-import { Button, Card, Drawer, Input, Typography } from 'antd'
+import { Button, Card, Input, Typography } from 'antd'
 import { useState, type ReactNode } from 'react'
 import './workload-revision-history.css'
 
@@ -36,7 +37,7 @@ export function WorkloadRevisionHistory({
   sourceLabel?: string
   countsKnown?: (record: RolloutHistory) => boolean
   currentLabel?: string
-  renderRevision: (record: RolloutHistory) => ReactNode
+  renderRevision?: (record: RolloutHistory) => ReactNode
 }) {
   const { localeCode } = useI18n()
   const zh = localeCode === 'zh_CN'
@@ -145,12 +146,14 @@ export function WorkloadRevisionHistory({
               <Typography.Text type="secondary">
                 {record.createdAt ? formatDateTime(record.createdAt) : '—'}
               </Typography.Text>
-              <Button
-                onClick={() => setSelected(record)}
-                aria-label={`${zh ? '查看版本' : 'View revision'} ${record.revision} ${zh ? '模板与差异' : 'template and differences'}`}
-              >
-                {zh ? '模板与差异' : 'Template and differences'}
-              </Button>
+              {renderRevision && (
+                <Button
+                  onClick={() => setSelected(record)}
+                  aria-label={`${zh ? '查看版本' : 'View revision'} ${record.revision} ${zh ? '模板与差异' : 'template and differences'}`}
+                >
+                  {zh ? '模板与差异' : 'Template and differences'}
+                </Button>
+              )}
               {canRollback && (
                 <Button
                   disabled={blocked || record.revision === currentRevision}
@@ -184,15 +187,19 @@ export function WorkloadRevisionHistory({
           </article>
         ))}
       </div>
-      <Drawer
-        title={`${zh ? '版本' : 'Revision'} ${selected?.revision || ''} · ${zh ? '模板与差异' : 'Template and differences'}`}
-        size="min(1100px, 100vw)"
-        open={Boolean(selected)}
-        onClose={() => setSelected(null)}
-        destroyOnHidden
-      >
-        {selected && renderRevision(selected)}
-      </Drawer>
+      {renderRevision && (
+        <SplitInspector
+          title={`${zh ? '版本' : 'Revision'} ${selected?.revision || ''} · ${zh ? '模板与差异' : 'Template and differences'}`}
+          width={400}
+          defaultWide
+          open={Boolean(selected)}
+          onClose={() => setSelected(null)}
+          destroyOnHidden
+          dataTestId="platform-workload-revision-inspector"
+        >
+          {selected && renderRevision(selected)}
+        </SplitInspector>
+      )}
     </Card>
   )
 }

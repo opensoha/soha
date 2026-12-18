@@ -19,7 +19,7 @@ export function selectConsumerRevision(revisions, consumer, mode = 'pinned') {
 }
 
 const EXTERNAL_CONSUMER_REPOSITORIES = {
-  'soha-app': 'opensoha/soha-app',
+  'soha-connect': 'opensoha/soha-connect',
 }
 
 export function selectConsumerRepository(consumer) {

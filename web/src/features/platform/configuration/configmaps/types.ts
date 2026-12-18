@@ -16,11 +16,3 @@ export interface UpdateConfigMapDataPayload {
   readonly data: Record<string, string>
   readonly binaryData: Record<string, string>
 }
-
-export const CONFIGMAP_DEFAULT_TEMPLATE = `apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: example-config
-data:
-  key: value
-`

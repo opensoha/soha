@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Button, Card, Tooltip, type TableColumnsType } from 'antd'
-import { QuestionCircleOutlined } from '@ant-design/icons'
 import { Link } from 'react-router-dom'
 import { AdminTable } from '@/components/admin-table'
 import { ManagementToolbarSearch } from '@/components/management-list'
@@ -16,6 +15,7 @@ import {
 } from '../../workloads/shared/workload-overview'
 import type { BindingConfiguration } from './detail-model'
 import type { ClusterRoleBindingDetail } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 type Subject = BindingConfiguration['subjects'][number]
 
@@ -157,7 +157,7 @@ export function ClusterRoleBindingOverview({
               <Button
                 type="text"
                 size="small"
-                icon={<QuestionCircleOutlined />}
+                icon={<AnimatedIcon name="circle-help" />}
                 aria-label={zh ? '授权主体说明' : 'About binding subjects'}
               />
             </Tooltip>

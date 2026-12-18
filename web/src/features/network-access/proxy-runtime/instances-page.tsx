@@ -8,7 +8,7 @@ import {
   ManagementQueryPanel,
   ManagementState,
 } from '@/components/management-list'
-import { operationModalStyles } from '@/components/modal-styles'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
@@ -17,13 +17,7 @@ import { ApiError } from '@/services/api-error'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
-import {
-  AppstoreOutlined,
-  HistoryOutlined,
-  KeyOutlined,
-  PlusOutlined,
-  SettingOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type {
   NetworkProxyConfigurationPatchInput,
   NetworkProxyEngine,
@@ -241,14 +235,14 @@ export default function ProxyInstancesPage() {
           items={[
             {
               key: 'workspace',
-              icon: <AppstoreOutlined />,
+              icon: <AnimatedIcon name="layout-grid" />,
               label: text('工作区', 'Workspace'),
               onClick: () =>
                 navigate(`/network-access/proxy-instances/${encodeURIComponent(item.id)}/workspace`),
             },
             {
               key: 'history',
-              icon: <HistoryOutlined />,
+              icon: <AnimatedIcon name="history" />,
               label: text('历史', 'History'),
               disabled: operationBlocked,
               onClick: () => setHistoryTarget(item),
@@ -257,7 +251,7 @@ export default function ProxyInstancesPage() {
               ? [
                   {
                     key: 'configure',
-                    icon: <SettingOutlined />,
+                    icon: <AnimatedIcon name="settings" />,
                     label: t('networkAccess.proxyRuntime.configure', '配置'),
                     disabled: operationBlocked,
                     onClick: () => {
@@ -277,7 +271,7 @@ export default function ProxyInstancesPage() {
               ? [
                   {
                     key: 'enroll',
-                    icon: <KeyOutlined />,
+                    icon: <AnimatedIcon name="key" />,
                     label: t('networkAccess.proxyRuntime.enroll', '登记令牌'),
                     disabled: operationBlocked,
                     onClick: () => enroll.mutate(item.id),
@@ -380,7 +374,7 @@ export default function ProxyInstancesPage() {
           canCreate ? (
             <Button
               type="primary"
-              icon={<PlusOutlined />}
+              icon={<AnimatedIcon name="plus" />}
               onClick={() => setCreateOpen(true)}
               disabled={operationBlocked}
             >
@@ -399,7 +393,7 @@ export default function ProxyInstancesPage() {
       />
       <Modal
         styles={operationModalStyles}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         title={t('networkAccess.proxyRuntime.add', '新增实例')}
         open={canCreate && createOpen && !readDenied}
         destroyOnHidden
@@ -490,7 +484,7 @@ export default function ProxyInstancesPage() {
       </Modal>
       <Modal
         styles={operationModalStyles}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         title={
           configurationTarget
             ? `${t('networkAccess.proxyRuntime.configure', '配置')} · ${configurationTarget.name}`
@@ -658,7 +652,7 @@ export default function ProxyInstancesPage() {
       </Modal>
       <Modal
         styles={operationModalStyles}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         title={t('networkAccess.proxyRuntime.enrollmentSecret', '一次性登记信息')}
         open={Boolean(secret) && !(instances.isEnabled !== false && queryAccessDenied(instances))}
         destroyOnHidden

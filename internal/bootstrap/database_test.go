@@ -358,6 +358,11 @@ func TestDefaultMenuSeedsCoverCanonicalRouteMenus(t *testing.T) {
 	}) {
 		t.Fatal("removed Explore route must not remain in default menu seeds")
 	}
+	if slices.ContainsFunc(items, func(item menuSeed) bool {
+		return item.Path == "/resource-monitoring" || strings.HasPrefix(item.Path, "/resource-monitoring/")
+	}) {
+		t.Fatal("removed resource-monitoring pages must not remain in default menu seeds")
+	}
 }
 
 func TestMonitoringWorkbenchLogMenuSeeds(t *testing.T) {

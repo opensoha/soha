@@ -1,13 +1,14 @@
-import { getNamespacedResourceKey } from '@/features/platform/shared/use-kubernetes-resource-actions'
 import { useCallback, useMemo } from 'react'
 import { ResourceNameLink } from '@/features/platform/shared/resource-table-cells'
 import { ReadFeedback } from '@/components/request-feedback'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
+import { useResourceNamespaceParam } from '@/features/platform/shared/use-resource-namespaces'
 import { toScopeKey } from '@/types'
 import { readableQueryData } from '@/utils/query-feedback'
 import { formatAgeSeconds } from '@/utils/time'
+import { getNamespacedResourceKey } from '@/features/platform/shared/use-kubernetes-resource-actions'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import type { TableColumnsType } from 'antd'
@@ -24,7 +25,8 @@ export function NetworkGatewaysPage() {
   const { localeCode } = useI18n(),
     zh = localeCode === 'zh_CN'
   const navigate = useNavigate(),
-    { clusterId, namespace } = usePlatformScopeStore()
+    { clusterId } = usePlatformScopeStore()
+  const namespace = useResourceNamespaceParam('network:gateways')
   const permissions = readableQueryData(usePermissionSnapshot())?.data
   const permitted = (action: string) =>
     hasPermission(permissions, `platform.network.gateways.${action}`)

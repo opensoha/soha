@@ -1,4 +1,7 @@
-import { buildClusterScopedPath } from '@/features/platform/platform-scope-query'
+import {
+  buildClusterListPath,
+  buildClusterScopedPath,
+} from '@/features/platform/platform-scope-query'
 import type { ScopeKey } from '@/types'
 import { requireStorageCluster } from './scope'
 import type { StorageKind } from './types'
@@ -14,6 +17,10 @@ function resourcePath(kind: StorageKind) {
 }
 
 export function buildStorageListPath(kind: StorageKind, scope: ScopeKey) {
+  return buildClusterListPath(requireStorageCluster(scope), resourcePath(kind), scope.namespace)
+}
+
+export function buildStorageCreatePath(kind: StorageKind, scope: ScopeKey) {
   return buildClusterScopedPath(requireStorageCluster(scope), resourcePath(kind), scope.namespace)
 }
 

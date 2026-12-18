@@ -5,11 +5,13 @@ import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
 import { Tooltip } from 'antd'
 import { useSearchParams } from 'react-router-dom'
+import { useOptionalResourceNamespaceContext } from './use-resource-namespaces'
 import './namespace-scope-tag.css'
 
 export function NamespaceScopeTag({ namespace }: { namespace?: string | null }) {
   const { localeCode } = useI18n()
   const { clusterId, setNamespace } = usePlatformScopeStore()
+  const resourceNamespaceContext = useOptionalResourceNamespaceContext()
   const [, setSearchParams] = useSearchParams()
   const value = namespace?.trim()
   const { triggerRef, activated, open, setOpen, activate } = useDeferredOverlay<HTMLButtonElement>()
@@ -28,6 +30,10 @@ export function NamespaceScopeTag({ namespace }: { namespace?: string | null }) 
       }
       onClick={(event) => {
         event.stopPropagation()
+        if (resourceNamespaceContext) {
+          resourceNamespaceContext.selectSingle(value)
+          return
+        }
         setNamespace(value)
         setSearchParams(
           (previous) => {

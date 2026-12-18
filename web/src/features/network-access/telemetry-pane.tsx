@@ -13,7 +13,7 @@ import { formatBytes } from '@/components/resource-metrics-format'
 import { useI18n } from '@/i18n'
 import { readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
-import { ApiOutlined, DownloadOutlined, ReloadOutlined, UploadOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type {
   NetworkProxyFlowSummary,
   NetworkTelemetryProducer,
@@ -63,23 +63,23 @@ export function NetworkTelemetryPane({ proxyOnly = false }: NetworkTelemetryPane
     : t('networkAccess.telemetry.lastHour', '最近 1 小时')
   const metrics = [
     {
-      icon: <ApiOutlined />,
+      icon: <AnimatedIcon name="plug" />,
       label: t('networkAccess.telemetry.events', '遥测事件'),
       value: summary?.eventCount ?? 0,
       helper: `${t('networkAccess.telemetry.heartbeats', '心跳')} ${summary?.heartbeatCount ?? 0} · RADIUS ${summary?.radiusAccountingCount ?? 0}`,
     },
     {
-      icon: <UploadOutlined />,
+      icon: <AnimatedIcon name="upload" />,
       label: t('networkAccess.telemetry.upload', '上传'),
       value: `${(summary?.uploadBytes ?? 0).toLocaleString()} B`,
     },
     {
-      icon: <DownloadOutlined />,
+      icon: <AnimatedIcon name="download" />,
       label: t('networkAccess.telemetry.download', '下载'),
       value: `${(summary?.downloadBytes ?? 0).toLocaleString()} B`,
     },
     {
-      icon: <ApiOutlined />,
+      icon: <AnimatedIcon name="plug" />,
       label: t('networkAccess.telemetry.connections', '活动连接'),
       value: summary?.activeConnections ?? 0,
       helper: `${t('networkAccess.telemetry.proxyFlows', '代理流量组')} ${summary?.proxyFlowCount ?? 0}`,
@@ -176,11 +176,11 @@ export function NetworkTelemetryPane({ proxyOnly = false }: NetworkTelemetryPane
               </div>
               <div className="soha-proxy-traffic-legend">
                 <span>
-                  <UploadOutlined /> {t('networkAccess.telemetry.upload', '上传')}{' '}
+                  <AnimatedIcon name="upload" /> {t('networkAccess.telemetry.upload', '上传')}{' '}
                   <b>{summary ? formatBytes(summary.uploadBytes) : '—'}</b>
                 </span>
                 <span>
-                  <DownloadOutlined /> {t('networkAccess.telemetry.download', '下载')}{' '}
+                  <AnimatedIcon name="download" /> {t('networkAccess.telemetry.download', '下载')}{' '}
                   <b>{summary ? formatBytes(summary.downloadBytes) : '—'}</b>
                 </span>
               </div>
@@ -237,7 +237,7 @@ export function NetworkTelemetryPane({ proxyOnly = false }: NetworkTelemetryPane
             </div>
             <ManagementIconButton
               aria-label={t('networkAccess.refresh', '刷新')}
-              icon={<ReloadOutlined />}
+              icon={<AnimatedIcon name="refresh-cw" />}
               loading={telemetry.isFetching}
               tooltip={t('networkAccess.refresh', '刷新')}
               onClick={() => void (telemetry.isEnabled === false ? undefined : telemetry.refetch())}
@@ -321,7 +321,7 @@ export function NetworkTelemetryPane({ proxyOnly = false }: NetworkTelemetryPane
         <Typography.Text type="secondary">{window}</Typography.Text>
         <ManagementIconButton
           aria-label={t('networkAccess.refresh', '刷新')}
-          icon={<ReloadOutlined />}
+          icon={<AnimatedIcon name="refresh-cw" />}
           loading={telemetry.isFetching}
           tooltip={t('networkAccess.refresh', '刷新')}
           onClick={() => void (telemetry.isEnabled === false ? undefined : telemetry.refetch())}
@@ -500,7 +500,7 @@ export function NetworkProxyConnectionsPane({
           </div>
           <ManagementIconButton
             aria-label={t('networkAccess.refresh', '刷新')}
-            icon={<ReloadOutlined />}
+            icon={<AnimatedIcon name="refresh-cw" />}
             loading={telemetry.isFetching || profiles.isFetching || devices.isFetching}
             tooltip={t('networkAccess.refresh', '刷新')}
             onClick={() => {

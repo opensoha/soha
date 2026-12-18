@@ -14,13 +14,7 @@ import {
   Tabs,
   Typography,
 } from 'antd'
-import {
-  DeleteOutlined,
-  EditOutlined,
-  EyeOutlined,
-  PlusOutlined,
-  SaveOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
@@ -45,6 +39,7 @@ import type { DeliveryBlueprint, RenderedDeliverySpec } from '../types'
 import { formatDateTime } from '@/utils/time'
 import { parseReleaseTargets } from '../release-targets'
 import { ExternalPipelineFields } from '../external-pipeline-fields'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 const { Text } = Typography
 
@@ -1111,7 +1106,7 @@ export function DeliveryBlueprintsPage() {
               <div className="soha-delivery-blueprint-repeat-list__toolbar">
                 <Text type="secondary">定义模板生成的多个独立构建和发布服务。</Text>
                 <Button
-                  icon={<PlusOutlined />}
+                  icon={<AnimatedIcon name="plus" />}
                   onClick={() => add(createDefaultService(fields.length))}
                 >
                   添加服务
@@ -1123,7 +1118,7 @@ export function DeliveryBlueprintsPage() {
                     <strong>{`服务 ${index + 1}`}</strong>
                     <Button
                       danger
-                      icon={<DeleteOutlined />}
+                      icon={<AnimatedIcon name="trash-2" />}
                       size="small"
                       onClick={() => remove(field.name)}
                     >
@@ -1199,7 +1194,7 @@ export function DeliveryBlueprintsPage() {
               <div className="soha-delivery-blueprint-repeat-list__toolbar">
                 <Text type="secondary">定义应用创建后默认可选的构建来源。</Text>
                 <Button
-                  icon={<PlusOutlined />}
+                  icon={<AnimatedIcon name="plus" />}
                   onClick={() => add(createDefaultBuildSource(fields.length))}
                 >
                   添加构建源
@@ -1220,7 +1215,7 @@ export function DeliveryBlueprintsPage() {
                     <strong>{`构建源 ${index + 1}`}</strong>
                     <Button
                       danger
-                      icon={<DeleteOutlined />}
+                      icon={<AnimatedIcon name="trash-2" />}
                       size="small"
                       onClick={() => remove(field.name)}
                     >
@@ -1346,7 +1341,7 @@ export function DeliveryBlueprintsPage() {
                   用环境、构建来源和发布流程组成可复用的发布计划；复杂策略放在高级配置中。
                 </Text>
                 <Button
-                  icon={<PlusOutlined />}
+                  icon={<AnimatedIcon name="plus" />}
                   onClick={() => add(createDefaultEnvironmentBinding(fields.length))}
                 >
                   添加发布计划
@@ -1367,7 +1362,7 @@ export function DeliveryBlueprintsPage() {
                     <strong>{`发布计划 ${index + 1}`}</strong>
                     <Button
                       danger
-                      icon={<DeleteOutlined />}
+                      icon={<AnimatedIcon name="trash-2" />}
                       size="small"
                       onClick={() => remove(field.name)}
                     >
@@ -1539,7 +1534,7 @@ export function DeliveryBlueprintsPage() {
                     onChange={(value: FileTemplatePreset) => setFilePreset(value)}
                   />
                   <Button
-                    icon={<PlusOutlined />}
+                    icon={<AnimatedIcon name="plus" />}
                     onClick={() => add(createDefaultFileTemplate(fields.length, filePreset))}
                   >
                     添加预设
@@ -1561,7 +1556,7 @@ export function DeliveryBlueprintsPage() {
                     <strong>{`文件模板 ${index + 1}`}</strong>
                     <Button
                       danger
-                      icon={<DeleteOutlined />}
+                      icon={<AnimatedIcon name="trash-2" />}
                       size="small"
                       onClick={() => remove(field.name)}
                     >
@@ -1648,7 +1643,7 @@ export function DeliveryBlueprintsPage() {
       ) : null}
       <Space wrap>
         <Button
-          icon={<SaveOutlined />}
+          icon={<AnimatedIcon name="save" />}
           type="primary"
           disabled={!hasSelection || !canManage}
           loading={createMutation.isPending || updateMutation.isPending}
@@ -1660,7 +1655,7 @@ export function DeliveryBlueprintsPage() {
           取消更改
         </Button>
         <Button
-          icon={<EyeOutlined />}
+          icon={<AnimatedIcon name="eye" />}
           disabled={!hasSelection}
           loading={renderMutation.isPending}
           onClick={handleRenderSpec}
@@ -1689,7 +1684,7 @@ export function DeliveryBlueprintsPage() {
           <ManagementIconButton
             aria-label="新建模板"
             tooltip="新建模板"
-            icon={<PlusOutlined />}
+            icon={<AnimatedIcon name="plus" />}
             color="primary"
             variant="solid"
             disabled={!canManage}
@@ -1721,7 +1716,7 @@ export function DeliveryBlueprintsPage() {
           />
           <ManagementIconButton
             aria-label="编辑模板"
-            icon={<EditOutlined />}
+            icon={<AnimatedIcon name="pencil" />}
             size="small"
             tooltip="编辑"
             onClick={() => {
@@ -1825,6 +1820,8 @@ export function DeliveryBlueprintsPage() {
         open={specModalVisible}
         onCancel={() => setSpecModalVisible(false)}
         footer={null}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         <pre className="soha-json-block">{JSON.stringify(renderedSpec ?? {}, null, 2)}</pre>
       </Modal>

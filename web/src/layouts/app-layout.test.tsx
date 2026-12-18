@@ -11,7 +11,26 @@ import { WORKBENCH_ENTRY_PERMISSION_KEYS } from '@/routes/meta'
 import { api } from '@/services/api-client'
 import type { PermissionSnapshot } from '@/types'
 
+function setViewportWidth(width: number) {
+  Object.defineProperty(window, 'innerWidth', {
+    configurable: true,
+    writable: true,
+    value: width,
+  })
+  window.dispatchEvent(new Event('resize'))
+}
+
 const workbenchEntryPermissions = Object.values(WORKBENCH_ENTRY_PERMISSION_KEYS)
+const manifestMenu = {
+  id: 'platform-manifests',
+  path: '/manifests',
+  labelZh: '应用清单',
+  labelEn: 'Application Manifests',
+  iconKey: 'code',
+  section: '',
+  sortOrder: 100,
+  enabled: true,
+}
 const environmentNavigationMock = vi.hoisted(() => vi.fn())
 vi.mock('@/features/delivery/api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/features/delivery/api')>()
@@ -34,16 +53,42 @@ const testState = vi.hoisted(() => ({
   },
   prefs: {
     currentWorkspace: 'resource' as string | null,
-    dualRailStage: 'expanded' as 'expanded' | 'rail-only',
+    dualRailStage: 'rail-only' as 'expanded' | 'rail-only',
     localeCode: 'zh_CN',
+    workbenchRailPinned: true,
+    k8sNavWidth: 192,
+    recentNavPaths: {} as Record<string, string[]>,
+    setK8sNavWidth: vi.fn((width: number) => {
+      testState.prefs.k8sNavWidth = width
+    }),
+    resetK8sNavWidth: vi.fn(() => {
+      testState.prefs.k8sNavWidth = 192
+    }),
     setCurrentWorkspace: vi.fn((workspace: string | null) => {
       testState.prefs.currentWorkspace = workspace
     }),
     setDualRailStage: vi.fn((stage: 'expanded' | 'rail-only') => {
       testState.prefs.dualRailStage = stage
     }),
+    setWorkbenchRailPinned: vi.fn((pinned: boolean) => {
+      testState.prefs.workbenchRailPinned = pinned
+    }),
+    toggleWorkbenchRailPinned: vi.fn(() => {
+      testState.prefs.workbenchRailPinned = !testState.prefs.workbenchRailPinned
+    }),
+    recordRecentNavPath: vi.fn((userId: string, path: string) => {
+      const current = testState.prefs.recentNavPaths[userId] ?? []
+      if (current[0] === path) return
+      testState.prefs.recentNavPaths = {
+        ...testState.prefs.recentNavPaths,
+        [userId]: [path, ...current.filter((item) => item !== path)].slice(0, 8),
+      }
+    }),
     setLocaleCode: vi.fn(),
     setThemeMode: vi.fn(),
+    setThemeColorOverride: vi.fn(),
+    clearThemeColorOverrides: vi.fn(),
+    themeColors: { light: {}, dark: {} },
     themeMode: 'light',
   },
   snapshot: {
@@ -121,15 +166,16 @@ vi.mock('@/components/header-action-button', async () => {
 })
 
 vi.mock('@/components/platform-scope-toolbar', () => ({
+  useAutoSelectPlatformCluster: vi.fn(),
   PlatformScopeTrigger: ({ scopeMode }: { scopeMode?: string }) => (
     <div data-testid="platform-scope-trigger">{scopeMode}</div>
   ),
 }))
 
-vi.mock('@/features/platform/resource-creation/components/global-create-modal', () => ({
-  GlobalResourceCreateModal: ({ onClose, open }: { onClose: () => void; open: boolean }) =>
-    open ? (
-      <div aria-label="创建资源" role="dialog">
+vi.mock('@/features/platform/resource-creation/components/resource-create-card', () => ({
+  ResourceCreateCard: ({ onClose, collapsed }: { onClose: () => void; collapsed: boolean }) =>
+    !collapsed ? (
+      <div aria-label="创建资源" role="region">
         <button type="button" onClick={onClose}>
           关闭
         </button>
@@ -175,16 +221,56 @@ vi.mock('@/stores/auth-store', () => ({
   },
 }))
 
+vi.mock('@/features/platform/clusters/queries', () => ({
+  clusterQueries: {
+    list: (enabled = true) => ({
+      queryKey: ['clusters', 'list'],
+      queryFn: async () => [
+        {
+          id: 'one-k3s',
+          name: 'one-k3s',
+          region: 'cn',
+          environment: 'dev',
+          labels: {},
+          connectionMode: 'direct_kubeconfig',
+          version: 'v1.31.1',
+          health: { status: 'healthy' },
+        },
+        {
+          id: 'study-k3s',
+          name: 'study-k3s',
+          region: 'cn',
+          environment: 'test',
+          labels: {},
+          connectionMode: 'agent',
+          version: 'v1.30.0',
+          health: { status: 'unhealthy' },
+        },
+      ],
+      enabled,
+      staleTime: Infinity,
+    }),
+  },
+}))
+
 vi.mock('@/stores/preferences-store', () => ({
   usePreferencesStore: (selector: (state: any) => unknown) =>
     selector({
       currentWorkspace: testState.prefs.currentWorkspace,
       dualRailStage: testState.prefs.dualRailStage,
       localeCode: testState.prefs.localeCode,
+      workbenchRailPinned: testState.prefs.workbenchRailPinned,
+      recentNavPaths: testState.prefs.recentNavPaths,
       setCurrentWorkspace: testState.prefs.setCurrentWorkspace,
       setDualRailStage: testState.prefs.setDualRailStage,
+      setWorkbenchRailPinned: testState.prefs.setWorkbenchRailPinned,
+      toggleWorkbenchRailPinned: testState.prefs.toggleWorkbenchRailPinned,
+      recordRecentNavPath: testState.prefs.recordRecentNavPath,
       setLocaleCode: testState.prefs.setLocaleCode,
       setThemeMode: testState.prefs.setThemeMode,
+      setThemeColorOverride: testState.prefs.setThemeColorOverride,
+      clearThemeColorOverrides: testState.prefs.clearThemeColorOverrides,
+      themeColors: testState.prefs.themeColors,
       themeMode: testState.prefs.themeMode,
     }),
 }))
@@ -290,9 +376,9 @@ describe('app layout workspace navigation', () => {
 
     Object.defineProperty(window, 'matchMedia', {
       writable: true,
-      value: vi.fn().mockImplementation(() => ({
+      value: vi.fn().mockImplementation((query: string) => ({
         matches: false,
-        media: '',
+        media: query,
         onchange: null,
         addListener: vi.fn(),
         removeListener: vi.fn(),
@@ -307,6 +393,11 @@ describe('app layout workspace navigation', () => {
   })
 
   beforeEach(() => {
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      writable: true,
+      value: 1024,
+    })
     testState.auth.clearAuth.mockClear()
     testState.auth.user = {
       userId: 'user-admin',
@@ -315,11 +406,19 @@ describe('app layout workspace navigation', () => {
       roles: ['ops'],
     }
     testState.prefs.currentWorkspace = 'resource'
-    testState.prefs.dualRailStage = 'expanded'
+    testState.prefs.dualRailStage = 'rail-only'
     testState.prefs.localeCode = 'zh_CN'
     testState.prefs.themeMode = 'light'
+    testState.prefs.workbenchRailPinned = true
+    testState.prefs.recentNavPaths = {}
     testState.prefs.setDualRailStage.mockClear()
     testState.prefs.setCurrentWorkspace.mockClear()
+    testState.prefs.setWorkbenchRailPinned.mockClear()
+    testState.prefs.toggleWorkbenchRailPinned.mockClear()
+    testState.prefs.recordRecentNavPath.mockClear()
+    testState.prefs.setThemeColorOverride.mockClear()
+    testState.prefs.clearThemeColorOverrides.mockClear()
+    testState.prefs.themeColors = { light: {}, dark: {} }
     testState.snapshot = {
       permissionKeys: [
         'workspace.resource.view',
@@ -428,66 +527,227 @@ describe('app layout workspace navigation', () => {
       ],
     })
 
-    expect(container.querySelector('.soha-dual-rail__subhead strong')?.textContent).toBe(
-      'k8s工作台',
-    )
-    expect(container.querySelector('.soha-header-main .ant-breadcrumb')?.textContent).toContain(
-      'k8s工作台/platform/概览',
-    )
-    expect(container.querySelector('[data-testid="platform-scope-trigger"]')?.textContent).toBe(
-      'cluster',
-    )
+    expect(
+      container
+        .querySelector('.soha-dual-rail__subnav.is-narrow')
+        ?.getAttribute('data-workbench-label'),
+    ).toBe('k8s工作台')
+    expect(container.querySelector('.soha-header')).toBeNull()
+    expect(container.querySelector('.ant-breadcrumb')).toBeNull()
+    expect(container.querySelector('[data-testid="platform-scope-trigger"]')).toBeNull()
     expect(container.querySelector('.soha-workspace-switcher-shell')).toBeNull()
   })
 
   it.each([
-    ['zh_CN', '中文'],
-    ['en_US', 'EN'],
-  ] as const)('shows the current %s language in the header', async (localeCode, label) => {
-    testState.prefs.localeCode = localeCode
+    ['zh_CN', 'English', '深色', 'dark'],
+    ['en_US', '简体中文', 'Dark', 'dark'],
+  ] as const)(
+    'moves appearance palette (%s) to bottom-left rail with AnimatedIcons, custom pickers, mode and language switches',
+    async (localeCode, targetLocaleLabel, targetModeLabel, targetMode) => {
+      testState.prefs.localeCode = localeCode
+      testState.prefs.setLocaleCode.mockClear()
+      testState.prefs.setThemeMode.mockClear()
 
-    const container = await renderWithProviders('/')
+      const container = await renderWithProviders('/')
+      expect(container.querySelectorAll('[data-testid="announcement-bell"]')).toHaveLength(1)
 
-    expect(
-      container.querySelector<HTMLButtonElement>('.soha-header-preferences button')?.textContent,
-    ).toBe(label)
-  })
+      const utils = container.querySelector('.soha-dual-rail__utils')
+      expect(utils).not.toBeNull()
+      expect(utils?.querySelector('.soha-animated-icon[data-icon="palette"]')).not.toBeNull()
+      expect(utils?.querySelector('.soha-animated-icon[data-icon="maximize"]')).not.toBeNull()
+      expect(
+        utils?.querySelector(
+          'button[aria-label*="深色"], button[aria-label*="浅色"], button[aria-label*="theme" i]',
+        ),
+      ).toBeNull()
 
-  it('places the permitted resource action before docs in the k8s header', async () => {
+      const userButton = container.querySelector<HTMLButtonElement>('.soha-dual-rail__user-btn')
+      await act(async () => {
+        userButton?.click()
+        await Promise.resolve()
+      })
+
+      const menuItems = Array.from(
+        document.querySelectorAll<HTMLElement>('.ant-dropdown-menu-item'),
+      )
+      const itemTexts = menuItems.map((item) => item.textContent ?? '')
+      expect(itemTexts.some((text) => text.includes('外观') || text.includes('Appearance'))).toBe(
+        false,
+      )
+      expect(itemTexts.some((text) => text.includes('简体中文') || text.includes('中文'))).toBe(
+        false,
+      )
+      expect(itemTexts.some((text) => text.includes('文档') || text.includes('Docs'))).toBe(true)
+      expect(
+        itemTexts.some((text) => text.includes('个人设置') || text.includes('Personal Settings')),
+      ).toBe(true)
+      expect(
+        document.querySelector('.ant-dropdown-menu-item [data-icon="circle-help"]'),
+      ).not.toBeNull()
+      expect(document.querySelector('.ant-dropdown-menu-item [data-icon="log-out"]')).not.toBeNull()
+
+      const paletteBtn = utils?.querySelector<HTMLButtonElement>('.soha-header-palette-trigger')
+      expect(paletteBtn).not.toBeNull()
+      expect(paletteBtn?.classList.contains('is-active')).toBe(false)
+
+      await act(async () => {
+        paletteBtn?.click()
+        await Promise.resolve()
+      })
+
+      const paletteModal = document.querySelector(
+        '.soha-palette-modal[role="dialog"], .soha-palette-modal',
+      )
+      expect(paletteModal).not.toBeNull()
+      expect(paletteModal?.querySelectorAll('input[type="color"]')).toHaveLength(14)
+      expect(paletteModal?.querySelector('.soha-palette-swatch-row')).toBeNull()
+      expect(paletteModal?.querySelector('.soha-palette-canvas-pill')).toBeNull()
+      expect(paletteModal?.querySelector('.soha-palette-grad-pill')).toBeNull()
+      expect(paletteModal?.querySelector('.soha-palette-radius-pill')).toBeNull()
+      expect(paletteModal?.querySelector('.ant-switch')).toBeNull()
+      expect(paletteModal?.textContent).not.toContain('3D')
+      expect(paletteModal?.textContent).not.toContain('噪点')
+
+      const targetModeOption = Array.from(
+        paletteModal?.querySelectorAll<HTMLElement>('.ant-segmented-item-label') ?? [],
+      ).find((el) => el.textContent?.includes(targetModeLabel))
+      expect(targetModeOption).toBeDefined()
+      await act(async () => {
+        targetModeOption?.click()
+        await Promise.resolve()
+      })
+      expect(testState.prefs.setThemeMode).toHaveBeenCalledWith(targetMode)
+
+      const targetLocaleOption = Array.from(
+        paletteModal?.querySelectorAll<HTMLElement>('.ant-segmented-item-label') ?? [],
+      ).find((el) => el.textContent?.includes(targetLocaleLabel))
+      expect(targetLocaleOption).toBeDefined()
+      await act(async () => {
+        targetLocaleOption?.click()
+        await Promise.resolve()
+      })
+      expect(testState.prefs.setLocaleCode).toHaveBeenCalledWith(
+        localeCode === 'zh_CN' ? 'en_US' : 'zh_CN',
+      )
+    },
+  )
+
+  it('places authorized manifests, session, and create actions in the pane 2 footer', async () => {
     const container = await renderWithProviders('/', {
       permissionKeys: [
         'workspace.resource.view',
         'overview.view',
         'platform.pods.logs',
         'platform.resource-creation.use',
+        'delivery.applications.view',
       ],
+      visibleMenuIds: ['platform-manifests'],
+      visibleMenus: [manifestMenu],
     })
 
-    const headerActions = container.querySelector('.soha-header-right')
-    expect(headerActions?.firstElementChild?.classList.contains('soha-header-context')).toBe(true)
-    expect(headerActions?.querySelector('[data-testid="platform-scope-trigger"]')).not.toBeNull()
-    const sessionButton = headerActions?.querySelector<HTMLButtonElement>(
+    const subnavTools = container.querySelector(
+      '.is-k8s-hub .soha-dual-rail__subnav-tools.is-bottom',
+    )
+    const k8sNav = container.querySelector('.soha-dual-rail__k8s-nav')
+    expect(container.querySelector('.soha-header')).toBeNull()
+    expect(subnavTools).not.toBeNull()
+    expect(k8sNav).not.toBeNull()
+    expect(subnavTools?.querySelector('.soha-dual-rail__subnav-tools')).toBeNull()
+    expect(container.querySelectorAll('[data-testid="platform-scope-trigger"]')).toHaveLength(0)
+    expect(container.querySelectorAll('[data-testid="announcement-bell"]')).toHaveLength(1)
+    const sessionButton = subnavTools?.querySelector<HTMLButtonElement>(
       '.soha-header-realtime-sessions',
     )
-    const createButton = headerActions?.querySelector<HTMLButtonElement>(
+    const createButton = subnavTools?.querySelector<HTMLButtonElement>(
       '.soha-header-resource-create',
     )
-    const docsButton = headerActions?.querySelector<HTMLButtonElement>('button[title="文档"]')
+    const manifestButton = subnavTools?.querySelector<HTMLButtonElement>('[aria-label="应用清单"]')
+    expect(manifestButton).not.toBeNull()
+    expect(k8sNav?.querySelector('[title="应用清单"]')).toBeNull()
 
-    expect(sessionButton?.textContent).toContain('实时会话')
+    expect(sessionButton).not.toBeNull()
     expect(sessionButton?.nextElementSibling).toBe(createButton)
-    expect(createButton?.textContent).toContain('创建资源')
-    expect(createButton?.nextElementSibling).toBe(docsButton)
 
     await act(async () => {
       createButton?.click()
-      await Promise.resolve()
+    })
+    await act(async () => {
+      await vi.dynamicImportSettled()
     })
     expect(container.querySelector('[data-testid="page"]')?.getAttribute('data-pathname')).toBe('/')
-    expect(container.querySelector('[role="dialog"][aria-label="创建资源"]')).not.toBeNull()
+    expect(container.querySelector('[role="region"][aria-label="创建资源"]')).not.toBeNull()
   })
 
-  it('opens the resource modal from the compatibility query and clears it on close', async () => {
+  it('opens the application manifests route from the narrow pane 2 footer', async () => {
+    setViewportWidth(390)
+    const container = await renderWithProviders('/', {
+      permissionKeys: ['workspace.resource.view', 'overview.view', 'delivery.applications.view'],
+      visibleMenuIds: ['platform-manifests'],
+      visibleMenus: [manifestMenu],
+    })
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('.soha-dual-rail__left-edge-tab')?.click()
+    })
+    const hub = container.querySelector('.is-k8s-hub.is-floating')
+    const manifestButton = hub?.querySelector<HTMLButtonElement>('[aria-label="应用清单"]')
+    expect(manifestButton).toBeTruthy()
+    await act(async () => {
+      manifestButton?.click()
+    })
+    expect(container.querySelector('[data-testid="page"]')?.getAttribute('data-pathname')).toBe(
+      '/manifests',
+    )
+    expect(manifestButton?.getAttribute('aria-current')).toBe('page')
+    expect(hub?.classList.contains('is-floating')).toBe(false)
+  })
+
+  it('keeps the application manifests route discoverable in command search', async () => {
+    const container = await renderWithProviders('/', {
+      permissionKeys: ['workspace.resource.view', 'overview.view', 'delivery.applications.view'],
+      visibleMenuIds: ['platform-manifests'],
+      visibleMenus: [manifestMenu],
+    })
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('.soha-dual-rail__search-slot button')?.click()
+    })
+    const input = document.body.querySelector<HTMLInputElement>('.soha-cmdk-input')
+    expect(input).not.toBeNull()
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+        input,
+        '应用清单',
+      )
+      input?.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    const manifestResult = Array.from(
+      document.body.querySelectorAll<HTMLButtonElement>('.soha-cmdk-item'),
+    ).find((result) => result.textContent?.includes('/manifests'))
+    expect(manifestResult?.textContent).toContain('应用清单')
+    await act(async () => {
+      manifestResult?.click()
+    })
+    expect(container.querySelector('[data-testid="page"]')?.getAttribute('data-pathname')).toBe(
+      '/manifests',
+    )
+  })
+
+  it('does not show the application manifests shortcut without route permission or menu visibility', async () => {
+    const withoutPermission = await renderWithProviders('/', {
+      permissionKeys: ['workspace.resource.view', 'overview.view'],
+      visibleMenuIds: ['platform-manifests'],
+      visibleMenus: [manifestMenu],
+    })
+    expect(withoutPermission.querySelector('[aria-label="应用清单"]')).toBeNull()
+
+    const withoutMenu = await renderWithProviders('/', {
+      permissionKeys: ['workspace.resource.view', 'overview.view', 'delivery.applications.view'],
+      visibleMenuIds: [],
+      visibleMenus: [],
+    })
+    expect(withoutMenu.querySelector('[aria-label="应用清单"]')).toBeNull()
+  })
+
+  it('opens the resource card from the create query and clears it on close', async () => {
     const container = await renderWithProviders('/?createResource=1', {
       permissionKeys: [
         'workspace.resource.view',
@@ -496,7 +756,10 @@ describe('app layout workspace navigation', () => {
       ],
     })
 
-    const dialog = container.querySelector('[role="dialog"][aria-label="创建资源"]')
+    await act(async () => {
+      await vi.dynamicImportSettled()
+    })
+    const dialog = container.querySelector('[role="region"][aria-label="创建资源"]')
     expect(dialog).not.toBeNull()
     expect(container.querySelector('[data-testid="page"]')?.getAttribute('data-search')).toBe(
       '?createResource=1',
@@ -506,7 +769,7 @@ describe('app layout workspace navigation', () => {
       dialog?.querySelector<HTMLButtonElement>('button')?.click()
       await Promise.resolve()
     })
-    expect(container.querySelector('[role="dialog"][aria-label="创建资源"]')).toBeNull()
+    expect(container.querySelector('[role="region"][aria-label="创建资源"]')).toBeNull()
     expect(container.querySelector('[data-testid="page"]')?.getAttribute('data-search')).toBe('')
   })
 
@@ -544,7 +807,7 @@ describe('app layout workspace navigation', () => {
   })
 
   it('uses namespace scope in the k8s workbench header for namespaced routes', async () => {
-    const container = await renderWithProviders('/workloads/overview', {
+    const snapshot = {
       permissionKeys: [
         'workspace.resource.view',
         'platform.workloads.overview.view',
@@ -595,25 +858,36 @@ describe('app layout workspace navigation', () => {
           enabled: true,
         },
       ],
-    })
+    }
 
-    expect(container.querySelector('[data-testid="platform-scope-trigger"]')?.textContent).toBe(
-      'namespace',
-    )
-    expect(container.querySelector('.soha-header-main .ant-breadcrumb')?.textContent).toContain(
-      'k8s工作台/platform/工作负载/概览',
-    )
+    const container = await renderWithProviders('/workloads/overview', snapshot)
+
+    expect(container.querySelectorAll('[data-testid="platform-scope-trigger"]')).toHaveLength(0)
+    expect(container.querySelector('.soha-header')).toBeNull()
+
+    await act(async () => {
+      setViewportWidth(700)
+    })
+    expect(container.querySelectorAll('[data-testid="platform-scope-trigger"]')).toHaveLength(0)
+    expect(container.querySelectorAll('[data-testid="announcement-bell"]')).toHaveLength(1)
+    expect(container.querySelector('.soha-header')).toBeNull()
+    expect(container.querySelector('.ant-breadcrumb')).toBeNull()
   })
 
   it('filters the business menu by the current application workspace', async () => {
     const container = await renderWithProviders('/applications')
 
-    expect(container.querySelector('.soha-dual-rail__subhead strong')?.textContent).toBe(
-      '持续交付工作台',
-    )
+    expect(
+      container
+        .querySelector('.soha-dual-rail__subnav.is-narrow')
+        ?.getAttribute('data-workbench-label'),
+    ).toBe('持续交付工作台')
     expect(container.querySelector('[data-testid="platform-scope-trigger"]')).toBeNull()
-    expect(container.textContent).toContain('应用中心')
-    expect(container.textContent).not.toContain('概览')
+    const subnavLabels = Array.from(
+      container.querySelectorAll('.soha-dual-rail__subnav button'),
+    ).map((button) => button.getAttribute('aria-label') ?? '')
+    expect(subnavLabels.some((label) => label.includes('应用中心'))).toBe(true)
+    expect(subnavLabels.some((label) => label.includes('概览'))).toBe(false)
     expect(container.querySelector('.soha-dual-rail__subnav')).not.toBeNull()
     expect(testState.prefs.setCurrentWorkspace).toHaveBeenCalledWith('application')
   })
@@ -752,24 +1026,31 @@ describe('app layout workspace navigation', () => {
       ],
     })
 
-    expect(container.querySelector('.soha-dual-rail__subhead strong')?.textContent).toBe(
-      '可观测性工作台',
-    )
     expect(
-      Array.from(container.querySelectorAll('.soha-rail-group__title')).map((item) =>
-        item.textContent?.trim(),
+      container
+        .querySelector('.soha-dual-rail__subnav.is-narrow')
+        ?.getAttribute('data-workbench-label'),
+    ).toBe('可观测性工作台')
+    expect(
+      Array.from(container.querySelectorAll('.soha-rail-narrow-group[data-group-title]')).map(
+        (item) => item.getAttribute('data-group-title'),
       ),
     ).toEqual(['探索', '数据与集成', '仪表盘', '告警与响应'])
-    expect(container.textContent).toContain('总览')
-    expect(container.textContent).toContain('指标')
-    expect(container.textContent).toContain('链路')
-    expect(container.textContent).toContain('日志')
-    expect(container.textContent).not.toContain('Explore')
-    expect(container.textContent).toContain('日志数据源')
-    expect(container.textContent).toContain('告警规则')
-    expect(container.textContent).toContain('值班协同')
-    expect(container.textContent).toContain('值班设置')
-    expect(container.querySelector('.soha-rail-nav-item.is-active')?.textContent).toContain('日志')
+    const subnavLabels = Array.from(
+      container.querySelectorAll('.soha-dual-rail__subnav button'),
+    ).map((button) => button.getAttribute('aria-label') ?? '')
+    expect(subnavLabels.some((label) => label.includes('总览'))).toBe(true)
+    expect(subnavLabels.some((label) => label.includes('指标'))).toBe(true)
+    expect(subnavLabels.some((label) => label.includes('链路'))).toBe(true)
+    expect(subnavLabels.some((label) => label.includes('日志'))).toBe(true)
+    expect(subnavLabels.some((label) => label.includes('Explore'))).toBe(false)
+    expect(subnavLabels.some((label) => label.includes('日志数据源'))).toBe(true)
+    expect(subnavLabels.some((label) => label.includes('告警规则'))).toBe(true)
+    expect(subnavLabels.some((label) => label.includes('值班协同'))).toBe(true)
+    expect(subnavLabels.some((label) => label.includes('值班设置'))).toBe(true)
+    expect(
+      container.querySelector('.soha-rail-narrow-btn.is-active')?.getAttribute('aria-label'),
+    ).toContain('日志')
     expect(container.querySelector('[data-testid="platform-scope-trigger"]')).toBeNull()
   })
 
@@ -909,31 +1190,39 @@ describe('app layout workspace navigation', () => {
     })
 
     expect(
-      Array.from(container.querySelectorAll('.soha-rail-group__title')).map((item) =>
-        item.textContent?.trim(),
+      Array.from(container.querySelectorAll('.soha-rail-narrow-group[data-group-title]')).map(
+        (item) => item.getAttribute('data-group-title'),
       ),
     ).toEqual(['终端', '网络准入', '零信任网络与 VPN', '代理'])
-    expect(container.querySelector('.soha-rail-nav-item.is-active')?.textContent).toContain('网关')
-    expect(container.textContent).toContain('终端资产')
-    expect(container.textContent).toContain('用户入网')
+    expect(
+      container.querySelector('.soha-rail-narrow-btn.is-active')?.getAttribute('aria-label'),
+    ).toContain('网关')
+    const subnavLabels = Array.from(
+      container.querySelectorAll('.soha-dual-rail__subnav button'),
+    ).map((button) => button.getAttribute('aria-label') ?? '')
+    expect(subnavLabels.some((label) => label.includes('终端资产'))).toBe(true)
+    expect(subnavLabels.some((label) => label.includes('用户入网'))).toBe(true)
     expect(container.querySelector('.ant-menu-submenu-title')).toBeNull()
-    expect(container.textContent).toContain('入网设置')
-    expect(container.textContent).toContain('站点')
-    expect(container.textContent).toContain('接入等级')
-    expect(container.textContent).toContain('会话')
-    expect(container.textContent).toContain('遥测')
-    expect(container.textContent).not.toContain('RADIUS 服务')
-    expect(container.textContent).toContain('代理隧道')
+    expect(subnavLabels.some((label) => label.includes('入网设置'))).toBe(true)
+    expect(subnavLabels.some((label) => label.includes('站点'))).toBe(true)
+    expect(subnavLabels.some((label) => label.includes('接入等级'))).toBe(true)
+    expect(subnavLabels.some((label) => label.includes('会话'))).toBe(true)
+    expect(subnavLabels.some((label) => label.includes('遥测'))).toBe(true)
+    expect(subnavLabels.some((label) => label.includes('RADIUS 服务'))).toBe(false)
+    expect(subnavLabels.some((label) => label.includes('代理隧道'))).toBe(true)
   })
 
   it('switches the left nav into system workspace mode while visiting system pages', async () => {
     const container = await renderWithProviders('/system/menus')
 
-    expect(container.querySelector('.soha-dual-rail__subhead')).not.toBeNull()
-    expect(container.querySelector('.soha-dual-rail__subhead strong')?.textContent).toBe('设置中心')
-    expect(container.textContent).toContain('菜单管理')
-    expect(container.textContent).not.toContain('概览')
-    expect(container.querySelector('.soha-dual-rail__subnav')).not.toBeNull()
+    const subnav = container.querySelector('.soha-dual-rail__subnav.is-narrow')
+    expect(subnav).not.toBeNull()
+    expect(subnav?.getAttribute('data-workbench-label')).toBe('设置中心')
+    const subnavLabels = Array.from(subnav?.querySelectorAll('button') ?? []).map(
+      (button) => button.getAttribute('aria-label') ?? '',
+    )
+    expect(subnavLabels.some((label) => label.includes('菜单管理'))).toBe(true)
+    expect(subnavLabels.some((label) => label.includes('概览'))).toBe(false)
     expect(
       container.querySelector('.soha-dual-rail__top > button.soha-dual-rail__brand'),
     ).not.toBeNull()
@@ -949,28 +1238,37 @@ describe('app layout workspace navigation', () => {
       await vi.dynamicImportSettled()
     })
     expect(container.querySelector('.soha-sider')).toBeNull()
+    expect(container.querySelector('.soha-header')).toBeNull()
     expect(container.querySelector('.soha-header-sider-toggle')).toBeNull()
     expect(container.querySelector<HTMLElement>('.soha-main')?.style.width).toBe('100%')
-    expect(container.querySelector('.soha-header .soha-application-brand')).toBeNull()
     expect(
       container.querySelector(
         '.soha-application-topbar > .soha-application-brand .soha-sider-brand',
       ),
     ).not.toBeNull()
-    expect(container.querySelector('.soha-header .soha-application-identity')).not.toBeNull()
-    expect(container.querySelector('.soha-header-main [aria-label="应用导航"]')).not.toBeNull()
-    expect(container.querySelector('.soha-header-main [aria-label="切换应用"]')?.tagName).toBe(
-      'BUTTON',
-    )
-    expect(container.querySelector('.soha-header-main [aria-label="应用环境"]')).toBeNull()
-    expect(container.querySelector('.soha-header [aria-label="应用设置"]')).toBeNull()
+    expect(
+      container.querySelector('.soha-application-topbar__nav .soha-application-identity'),
+    ).not.toBeNull()
+    expect(
+      container.querySelector('.soha-application-topbar__nav [aria-label="应用导航"]'),
+    ).not.toBeNull()
+    expect(
+      container.querySelector('.soha-application-topbar__nav [aria-label="切换应用"]')?.tagName,
+    ).toBe('BUTTON')
+    expect(
+      container.querySelector('.soha-application-topbar__nav [aria-label="应用环境"]'),
+    ).toBeNull()
+    expect(container.querySelector('.soha-application-topbar [aria-label="应用设置"]')).toBeNull()
     expect(container.querySelector('.soha-application-back')?.getAttribute('href')).toBe(
       '/applications',
     )
-    expect(container.querySelector('.soha-header-right .soha-application-identity')).toBeNull()
+    expect(
+      container.querySelector('.soha-application-topbar__actions .soha-application-identity'),
+    ).toBeNull()
     expect(container.querySelector('.soha-application-navigation')).toBeNull()
     const center = await renderWithProviders('/applications')
     expect(center.querySelector('.soha-sider')).not.toBeNull()
+    expect(center.querySelector('.soha-application-topbar')).toBeNull()
     expect(center.querySelector('.soha-application-navigation')).toBeNull()
   })
 
@@ -994,34 +1292,20 @@ describe('app layout workspace navigation', () => {
     })
 
     expect(portalContainer.querySelector('.soha-sider')).not.toBeNull()
-    expect(portalContainer.querySelector('.soha-dual-rail__subnav')?.textContent).toContain(
-      '个人设置',
-    )
+    expect(portalContainer.querySelector('.soha-header')).toBeNull()
     expect(
-      portalContainer.querySelector('.soha-header-main .ant-breadcrumb')?.textContent,
-    ).toContain('个人设置')
+      portalContainer.querySelector('.soha-dual-rail__subnav button[aria-label="个人设置"]'),
+    ).not.toBeNull()
 
     const aboutContainer = await renderWithProviders('/about')
     expect(aboutContainer.querySelector('.soha-sider')).not.toBeNull()
-    expect(aboutContainer.querySelector('.soha-rail-grouped-nav__bottom')?.textContent).toContain(
-      '关于',
-    )
+    expect(aboutContainer.querySelector('.soha-header')).toBeNull()
     expect(
-      aboutContainer.querySelector('.soha-header-main .ant-breadcrumb')?.textContent,
-    ).toContain('关于')
+      aboutContainer.querySelector(
+        '.soha-dual-rail__subnav [data-rail-section="bottom"] button[aria-label="关于"]',
+      ),
+    ).not.toBeNull()
     expect(testState.prefs.setCurrentWorkspace).not.toHaveBeenCalled()
-  })
-
-  it.each([
-    ['/portal/profile', '个人设置'],
-    ['/about', '关于'],
-  ])('keeps %s in the app shell with expected breadcrumb', async (route, breadcrumb) => {
-    const container = await renderWithProviders(route)
-
-    expect(container.querySelector('.soha-sider')).not.toBeNull()
-    expect(container.querySelector('.soha-header-main .ant-breadcrumb')?.textContent).toContain(
-      breadcrumb,
-    )
   })
 
   it('shows access-control pages as direct settings menu items', async () => {
@@ -1308,92 +1592,41 @@ describe('app layout workspace navigation', () => {
     })
 
     const menu = container.querySelector('.soha-dual-rail__subnav')
-    const menuText = menu?.textContent ?? ''
-    expect(menuText).not.toContain('provider')
-    expect(menuText).toContain('用户管理')
-    expect(menuText).toContain('operations')
-    expect(menuText).not.toContain('总览')
-    expect(menuText).not.toContain('个人中心')
-    expect(menu?.querySelector('.soha-rail-grouped-nav__bottom')?.textContent).toContain('关于')
-    expect(menuText).not.toContain('应用目录')
-    expect(menuText).toContain('用户')
-    expect(menuText).toContain('角色')
-    expect(menuText).toContain('组织')
-    expect(menuText).toContain('策略')
-    expect(menuText).toContain('目录同步')
-    expect(menuText).toContain('登录设置')
-    expect(menuText).not.toContain('会话')
-    expect(menuText).toContain('通知公告')
-    expect(menuText).toContain('在线用户')
-    expect(menuText).toContain('操作日志')
-    expect(menuText).toContain('审计日志')
-    expect(menuText).toContain('品牌设置')
-    expect(menuText).not.toContain('访问控制')
+    const groupTitles = Array.from(
+      menu?.querySelectorAll('.soha-rail-narrow-group[data-group-title]') ?? [],
+    ).map((el) => el.getAttribute('data-group-title') ?? '')
+    const itemLabels = Array.from(menu?.querySelectorAll('button') ?? []).map(
+      (btn) => btn.getAttribute('aria-label') ?? '',
+    )
+    const combinedLabels = [...groupTitles, ...itemLabels].join('\n')
+    expect(groupTitles).not.toContain('provider')
+    expect(groupTitles).toContain('用户管理')
+    expect(groupTitles).toContain('operations')
+    expect(combinedLabels).not.toContain('总览')
+    expect(combinedLabels).not.toContain('个人中心')
+    expect(
+      menu?.querySelector('[data-rail-section="bottom"] button[aria-label="关于"]'),
+    ).not.toBeNull()
+    expect(combinedLabels).not.toContain('应用目录')
+    expect(combinedLabels).toContain('用户')
+    expect(combinedLabels).toContain('角色')
+    expect(combinedLabels).toContain('组织')
+    expect(combinedLabels).toContain('策略')
+    expect(combinedLabels).toContain('目录同步')
+    expect(combinedLabels).toContain('登录设置')
+    expect(combinedLabels).not.toContain('会话')
+    expect(combinedLabels).toContain('通知公告')
+    expect(combinedLabels).toContain('在线用户')
+    expect(combinedLabels).toContain('操作日志')
+    expect(combinedLabels).toContain('审计日志')
+    expect(combinedLabels).toContain('品牌设置')
+    expect(combinedLabels).not.toContain('访问控制')
     expect(menu?.querySelector('.ant-menu-submenu')).toBeNull()
   })
 
-  it.each([
-    ['/access/users', 'access-users', 'access.users.view', '用户'],
-    ['/access/roles', 'access-roles', 'access.roles.view', '角色'],
-    ['/access/teams', 'access-teams', 'access.groups.view', '组织'],
-    ['/access/policies', 'access-policies', 'access.policies.view', '策略'],
-    ['/access/directory-sync', 'access-directory-sync', 'access.directory.view', '目录同步'],
-  ])(
-    'renders the flat user-management breadcrumb for %s',
-    async (route, menuId, permissionKey, label) => {
-      const container = await renderWithProviders(route, {
-        permissionKeys: [permissionKey],
-        visibleMenuIds: [menuId],
-        visibleMenus: [
-          {
-            id: menuId,
-            path: route,
-            labelZh: label,
-            labelEn: label,
-            iconKey: 'shield',
-            section: 'users',
-            sortOrder: 10,
-            enabled: true,
-          },
-        ],
-      })
-
-      const breadcrumbText =
-        container.querySelector('.soha-header-main .ant-breadcrumb')?.textContent ?? ''
-      expect(breadcrumbText).toContain(`用户管理/${label}`)
-      expect(breadcrumbText).not.toContain('访问控制')
-    },
-  )
-
-  it('does not append the legacy identity parent to workbench breadcrumbs', async () => {
-    const container = await renderWithProviders('/identity/applications', {
-      permissionKeys: ['identity.applications.view'],
-      visibleMenuIds: ['identity-applications'],
-      visibleMenus: [
-        {
-          id: 'identity-applications',
-          path: '/identity/applications',
-          labelZh: '应用目录',
-          labelEn: 'Applications',
-          iconKey: 'blocks',
-          section: 'provider',
-          sortOrder: 10,
-          enabled: true,
-        },
-      ],
-    })
-
-    const breadcrumbText =
-      container.querySelector('.soha-header-main .ant-breadcrumb')?.textContent ?? ''
-    expect(breadcrumbText).toContain('内网工作台')
-    expect(breadcrumbText).toContain('应用目录')
-    expect(breadcrumbText).not.toContain('Identity')
-    expect(breadcrumbText).not.toContain('Internal Workbench')
-  })
-
-  it.each([false, true])('uses the dark brand with collapsed=%s', async (collapsed) => {
+  it('uses the dark compact brand while desktop dual-rail stays permanently collapsed', async () => {
     testState.prefs.themeMode = 'dark'
-    testState.prefs.dualRailStage = collapsed ? 'rail-only' : 'expanded'
+    testState.prefs.dualRailStage = 'rail-only'
     const container = await renderWithProviders('/')
     expect(container.querySelector('.soha-dual-rail__logo')?.getAttribute('src')).toBe(
       '/dark-compact.svg',
@@ -1402,11 +1635,11 @@ describe('app layout workspace navigation', () => {
       '/applications/app-1?tab=services&applicationEnvironmentId=env-1',
     )
     expect(appContainer.querySelector('.soha-brand-logo')?.getAttribute('src')).toBe(
-      collapsed ? '/dark-compact.svg' : '/dark-expanded.svg',
+      '/dark-compact.svg',
     )
   })
 
-  it('renders the dual-rail master dock beside the grouped business sub-menu', async () => {
+  it('renders six-pane shell with permanently collapsed pane 2, centered search in pane 1, and reserved pane 6', async () => {
     const container = await renderWithProviders('/')
     const leftCol = container.querySelector('.soha-dual-rail__left-col')
     const dock = container.querySelector('.soha-dual-rail__dock')
@@ -1414,6 +1647,7 @@ describe('app layout workspace navigation', () => {
     const workbenchCenter = container.querySelector('.soha-dual-rail__center')
     const userPod = container.querySelector('.soha-dual-rail__user-pod')
     const subnav = container.querySelector('.soha-dual-rail__subnav')
+    const pane6Slot = container.querySelector<HTMLElement>('.soha-right-rail-slot[data-pane="6"]')
 
     expect(leftCol).not.toBeNull()
     expect(dock).not.toBeNull()
@@ -1421,9 +1655,20 @@ describe('app layout workspace navigation', () => {
     expect(workbenchCenter).not.toBeNull()
     expect(userPod).not.toBeNull()
     expect(subnav).not.toBeNull()
+    expect(subnav?.classList.contains('is-narrow')).toBe(true)
+    expect(container.querySelector('.soha-dual-rail__search-slot .is-search')).not.toBeNull()
+    expect(container.querySelector('.soha-dual-rail__narrow-head')).toBeNull()
+    expect(container.querySelector('.soha-header-sider-toggle')).toBeNull()
+    expect(pane6Slot).not.toBeNull()
+    expect(pane6Slot?.hidden).toBe(true)
+    expect(container.querySelector('.soha-header')).toBeNull()
+    expect(container.querySelector('.ant-breadcrumb')).toBeNull()
+    expect(container.querySelector('[data-testid="ambient-sky-workspace"]')).not.toBeNull()
     expect(container.querySelector('.soha-workspace-switcher-shell')).toBeNull()
     expect(brandBar?.nextElementSibling).toBe(workbenchCenter)
-    expect(dock?.nextElementSibling).toBe(userPod)
+    expect(container.querySelector('.soha-dual-rail__utils')).not.toBeNull()
+    expect(dock?.contains(userPod)).toBe(true)
+    expect(dock?.nextElementSibling).toBeNull()
     expect(leftCol?.nextElementSibling).toBe(subnav)
   })
 
@@ -1451,68 +1696,46 @@ describe('app layout workspace navigation', () => {
   )
 
   it.each([
-    ['zh_CN', false, 'k8s工作台', '收起侧栏'],
-    ['zh_CN', true, 'k8s工作台', '展开侧栏'],
-    ['en_US', false, 'K8s Workbench', 'Collapse sidebar'],
-    ['en_US', true, 'K8s Workbench', 'Expand sidebar'],
+    ['zh_CN', 'k8s工作台', '搜索与跳转', '退出全屏 · ESC'],
+    ['en_US', 'K8s Workbench', 'Quick jump', 'Exit · ESC'],
   ] as const)(
-    'keeps navigation named in %s with collapsed=%s',
-    async (locale, collapsed, name, toggleLabel) => {
+    'keeps navigation named in %s and prioritizes Escape to exit immersive fullscreen',
+    async (locale, name, searchLabel, exitPillLabel) => {
       testState.prefs.localeCode = locale
-      testState.prefs.dualRailStage = collapsed ? 'rail-only' : 'expanded'
       const container = await renderWithProviders('/')
       const activeWb = container.querySelector<HTMLButtonElement>(
         '.soha-dual-rail__wb-btn.is-active',
       )!
-      const toggle = container.querySelector<HTMLButtonElement>('.soha-header-sider-toggle')!
+      const searchBtn = container.querySelector<HTMLButtonElement>(
+        '.soha-dual-rail__search-slot .is-search',
+      )!
 
       expect(activeWb.getAttribute('aria-label')).toBe(name)
-      expect(toggle.getAttribute('aria-label')).toBe(toggleLabel)
-      expect(toggle.getAttribute('aria-expanded')).toBe(String(!collapsed))
-      expect(testState.prefs.setDualRailStage).not.toHaveBeenCalled()
-      await act(async () => {
-        toggle.click()
-      })
-      expect(testState.prefs.setDualRailStage).toHaveBeenCalledWith(
-        collapsed ? 'expanded' : 'rail-only',
-      )
-    },
-  )
+      expect(searchBtn.getAttribute('aria-label')).toBe(searchLabel)
 
-  it.each([false, true])(
-    'preserves desktop collapsed=%s while opening and closing narrow-screen navigation',
-    async (preferredCollapsed) => {
-      testState.prefs.dualRailStage = preferredCollapsed ? 'rail-only' : 'expanded'
-      const originalMatchMedia = window.matchMedia
-      let changeBreakpoint!: (event: MediaQueryListEvent) => void
-      window.matchMedia = (query) => {
-        const media = originalMatchMedia(query)
-        if (query === 'screen and (max-width: 767.98px)') {
-          media.addEventListener = vi.fn((_event, listener) => {
-            changeBreakpoint = listener as (event: MediaQueryListEvent) => void
-          })
-        }
-        return media
-      }
+      const fsTrigger = container.querySelector<HTMLButtonElement>(
+        locale === 'zh_CN'
+          ? 'button[aria-label="沉浸式全屏"]'
+          : 'button[aria-label="Immersive fullscreen"]',
+      )!
+      await act(async () => {
+        fsTrigger.click()
+      })
+      const exitPill = container.querySelector<HTMLButtonElement>('.soha-immersive-exit-pill')!
+      expect(exitPill.textContent).toContain(exitPillLabel)
+
+      const downstreamListener = vi.fn()
+      window.addEventListener('keydown', downstreamListener)
       try {
-        const container = await renderWithProviders('/')
-        const toggle = container.querySelector<HTMLButtonElement>('.soha-header-sider-toggle')!
-        expect(toggle.getAttribute('aria-expanded')).toBe(String(!preferredCollapsed))
         await act(async () => {
-          changeBreakpoint({ matches: true } as MediaQueryListEvent)
+          window.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+          )
         })
-        expect(toggle.getAttribute('aria-expanded')).toBe('false')
-        await act(async () => toggle.click())
-        expect(toggle.getAttribute('aria-expanded')).toBe('true')
-        await act(async () => toggle.click())
-        expect(toggle.getAttribute('aria-expanded')).toBe('false')
-        await act(async () => {
-          changeBreakpoint({ matches: false } as MediaQueryListEvent)
-        })
-        expect(toggle.getAttribute('aria-expanded')).toBe(String(!preferredCollapsed))
-        expect(testState.prefs.setDualRailStage).not.toHaveBeenCalled()
+        expect(container.querySelector('.soha-shell.is-immersive-fullscreen')).toBeNull()
+        expect(downstreamListener).not.toHaveBeenCalled()
       } finally {
-        window.matchMedia = originalMatchMedia
+        window.removeEventListener('keydown', downstreamListener)
       }
     },
   )
@@ -1604,8 +1827,8 @@ describe('app layout workspace navigation', () => {
 
   it('renders ungrouped workbench menus without a group heading', async () => {
     const container = await renderWithProviders('/', {
-      permissionKeys: ['workspace.resource.view', 'overview.view', 'platform.pods.view'],
-      visibleMenuIds: ['dashboard', 'workloads'],
+      permissionKeys: ['workspace.resource.view', 'overview.view', 'platform.nodes.view'],
+      visibleMenuIds: ['dashboard', 'cluster-resources-nodes'],
       visibleMenus: [
         {
           id: 'dashboard',
@@ -1618,11 +1841,11 @@ describe('app layout workspace navigation', () => {
           enabled: true,
         },
         {
-          id: 'workloads',
-          path: '/workloads',
-          labelZh: '工作负载',
-          labelEn: 'Workloads',
-          iconKey: 'boxes',
+          id: 'cluster-resources-nodes',
+          path: '/nodes',
+          labelZh: '节点',
+          labelEn: 'Nodes',
+          iconKey: 'server',
           section: '',
           sortOrder: 2,
           enabled: true,
@@ -1630,10 +1853,14 @@ describe('app layout workspace navigation', () => {
       ],
     })
 
-    expect(container.textContent).toContain('概览')
-    expect(container.textContent).toContain('工作负载')
-    expect(container.textContent).not.toContain('platform')
-    expect(container.querySelector('.soha-rail-group__title')).toBeNull()
+    const k8sNav = container.querySelector('.soha-dual-rail__k8s-nav')
+    const navTexts = Array.from(k8sNav?.querySelectorAll('.soha-rail-nav-item') ?? []).map(
+      (btn) => btn.textContent ?? '',
+    )
+    expect(navTexts).toContain('概览')
+    expect(navTexts).toContain('节点')
+    expect(k8sNav?.querySelector('.soha-rail-group')).toBeNull()
+    expect(container.querySelector('.soha-rail-narrow-group[data-group-title]')).toBeNull()
   })
 
   it('shows AI workbench menus in the standard business sidebar when the AI workbench is active', async () => {
@@ -1756,13 +1983,20 @@ describe('app layout workspace navigation', () => {
       ],
     })
 
-    expect(container.querySelector('.soha-dual-rail__subhead strong')?.textContent).toBe('AI工作台')
+    expect(
+      container
+        .querySelector('.soha-dual-rail__subnav.is-narrow')
+        ?.getAttribute('data-workbench-label'),
+    ).toBe('AI工作台')
     expect(container.querySelector('.soha-dual-rail__subnav')).not.toBeNull()
-    expect(container.textContent).toContain('通用聊天')
-    expect(container.textContent).toContain('巡检')
-    expect(container.textContent).not.toContain('监控工作台')
-    expect(container.textContent).not.toContain('系统管理')
-    expect(container.textContent).not.toContain('AI Gateway')
+    const subnavLabels = Array.from(
+      container.querySelectorAll('.soha-dual-rail__subnav button'),
+    ).map((btn) => btn.getAttribute('aria-label') ?? '')
+    expect(subnavLabels.some((label) => label.includes('通用聊天'))).toBe(true)
+    expect(subnavLabels.some((label) => label.includes('巡检'))).toBe(true)
+    expect(subnavLabels.some((label) => label.includes('监控工作台'))).toBe(false)
+    expect(subnavLabels.some((label) => label.includes('系统管理'))).toBe(false)
+    expect(subnavLabels.some((label) => label.includes('AI Gateway'))).toBe(false)
   })
 
   it('shows Gateway children inside the unified AI workbench sidebar', async () => {
@@ -1928,290 +2162,29 @@ describe('app layout workspace navigation', () => {
       ],
     })
 
-    expect(container.querySelector('.soha-dual-rail__subhead strong')?.textContent).toBe('AI工作台')
+    expect(
+      container
+        .querySelector('.soha-dual-rail__subnav.is-narrow')
+        ?.getAttribute('data-workbench-label'),
+    ).toBe('AI工作台')
     const businessMenu = container.querySelector('.soha-dual-rail__subnav')
     expect(businessMenu).not.toBeNull()
     expect(businessMenu?.querySelector('.ant-menu-submenu')).toBeNull()
-    expect(businessMenu?.textContent).not.toContain('AI Gateway')
-    expect(businessMenu?.textContent).toContain('模型管理')
-    expect(businessMenu?.textContent).not.toContain('接入与凭证')
-    expect(businessMenu?.textContent).toContain('治理策略')
-    expect(businessMenu?.textContent).toContain('调用日志')
-    expect(container.textContent).not.toContain('AI Gateway')
-    expect(container.textContent).toContain('通用聊天')
-    expect(container.textContent).toContain('巡检')
-    expect(container.textContent).not.toContain('系统管理')
-  })
-
-  it('does not repeat flattened workbench root menu in breadcrumbs', async () => {
-    const container = await renderWithProviders('/compute/overview', {
-      permissionKeys: [
-        'workspace.resource.view',
-        'overview.view',
-        'virtualization.overview.view',
-        'virtualization.vms.view',
-        'system.menus.view',
-      ],
-      visibleMenuIds: [
-        'dashboard',
-        'compute-workbench',
-        'compute-workbench-overview',
-        'virtualization-workbench',
-        'virtualization-workbench-vms',
-        'system',
-        'menus',
-      ],
-      visibleMenus: [
-        {
-          id: 'dashboard',
-          path: '/',
-          labelZh: '概览',
-          labelEn: 'Overview',
-          iconKey: 'gauge',
-          section: 'platform',
-          sortOrder: 1,
-          enabled: true,
-        },
-        {
-          id: 'compute-workbench',
-          path: '/compute',
-          labelZh: '计算资源工作台',
-          labelEn: 'Compute Workbench',
-          iconKey: 'server',
-          section: 'ops',
-          sortOrder: 10,
-          enabled: true,
-        },
-        {
-          id: 'compute-workbench-overview',
-          parentId: 'compute-workbench',
-          path: '/compute/overview',
-          labelZh: '总览',
-          labelEn: 'Overview',
-          iconKey: 'gauge',
-          section: 'ops',
-          sortOrder: 11,
-          enabled: true,
-        },
-        {
-          id: 'virtualization-workbench',
-          parentId: 'compute-workbench',
-          path: '/compute/virtualization',
-          labelZh: '虚拟化',
-          labelEn: 'Virtualization',
-          iconKey: 'server',
-          section: 'ops',
-          sortOrder: 12,
-          enabled: true,
-        },
-        {
-          id: 'virtualization-workbench-vms',
-          parentId: 'virtualization-workbench',
-          path: '/compute/virtualization/vms',
-          labelZh: '虚拟机',
-          labelEn: 'Virtual Machines',
-          iconKey: 'server',
-          section: 'ops',
-          sortOrder: 12,
-          enabled: true,
-        },
-        {
-          id: 'system',
-          path: '/system',
-          labelZh: '系统管理',
-          labelEn: 'System',
-          iconKey: 'panels-top-left',
-          section: 'admin',
-          sortOrder: 99,
-          enabled: true,
-        },
-        {
-          id: 'menus',
-          parentId: 'system',
-          path: '/system/menus',
-          labelZh: '菜单管理',
-          labelEn: 'Menus',
-          iconKey: 'menu-square',
-          section: 'admin',
-          sortOrder: 100,
-          enabled: true,
-        },
-      ],
-    })
-
-    const breadcrumbText =
-      container.querySelector('.soha-header-main .ant-breadcrumb')?.textContent ?? ''
-    expect(breadcrumbText).toContain('计算资源工作台/总览')
-    expect(breadcrumbText.match(/计算资源工作台/g) ?? []).toHaveLength(1)
-  })
-
-  it('renders breadcrumb ancestry for nested route content', async () => {
-    const container = await renderWithProviders('/compute/virtualization/vms/vm-1', {
-      permissionKeys: [
-        'workspace.resource.view',
-        'overview.view',
-        'virtualization.overview.view',
-        'virtualization.vms.view',
-        'system.menus.view',
-      ],
-      visibleMenuIds: [
-        'dashboard',
-        'compute-workbench',
-        'compute-workbench-overview',
-        'virtualization-workbench',
-        'virtualization-workbench-vms',
-        'system',
-        'menus',
-      ],
-      visibleMenus: [
-        {
-          id: 'dashboard',
-          path: '/',
-          labelZh: '概览',
-          labelEn: 'Overview',
-          iconKey: 'gauge',
-          section: 'platform',
-          sortOrder: 1,
-          enabled: true,
-        },
-        {
-          id: 'compute-workbench',
-          path: '/compute',
-          labelZh: '计算资源工作台',
-          labelEn: 'Compute Workbench',
-          iconKey: 'server',
-          section: 'ops',
-          sortOrder: 10,
-          enabled: true,
-        },
-        {
-          id: 'compute-workbench-overview',
-          parentId: 'compute-workbench',
-          path: '/compute/overview',
-          labelZh: '总览',
-          labelEn: 'Overview',
-          iconKey: 'gauge',
-          section: 'ops',
-          sortOrder: 11,
-          enabled: true,
-        },
-        {
-          id: 'virtualization-workbench',
-          parentId: 'compute-workbench',
-          path: '/compute/virtualization',
-          labelZh: '虚拟化',
-          labelEn: 'Virtualization',
-          iconKey: 'server',
-          section: 'ops',
-          sortOrder: 12,
-          enabled: true,
-        },
-        {
-          id: 'virtualization-workbench-vms',
-          parentId: 'virtualization-workbench',
-          path: '/compute/virtualization/vms',
-          labelZh: '虚拟机',
-          labelEn: 'Virtual Machines',
-          iconKey: 'server',
-          section: 'ops',
-          sortOrder: 12,
-          enabled: true,
-        },
-        {
-          id: 'system',
-          path: '/system',
-          labelZh: '系统管理',
-          labelEn: 'System',
-          iconKey: 'panels-top-left',
-          section: 'admin',
-          sortOrder: 99,
-          enabled: true,
-        },
-        {
-          id: 'menus',
-          parentId: 'system',
-          path: '/system/menus',
-          labelZh: '菜单管理',
-          labelEn: 'Menus',
-          iconKey: 'menu-square',
-          section: 'admin',
-          sortOrder: 100,
-          enabled: true,
-        },
-      ],
-    })
-
-    expect(container.querySelector('.soha-header-main .ant-breadcrumb')?.textContent).toContain(
-      '虚拟化/虚拟机/vm-1',
+    const menuGroupTitles = Array.from(
+      businessMenu?.querySelectorAll('.soha-rail-narrow-group[data-group-title]') ?? [],
+    ).map((el) => el.getAttribute('data-group-title') ?? '')
+    const menuItemLabels = Array.from(businessMenu?.querySelectorAll('button') ?? []).map(
+      (btn) => btn.getAttribute('aria-label') ?? '',
     )
-  })
-
-  it('adds the list route and resource name to dynamic detail breadcrumbs', async () => {
-    const container = await renderWithProviders('/workloads/pods/alidns-webhook-f7645fd4b-lkvn8', {
-      permissionKeys: ['workspace.resource.view', 'platform.pods.view'],
-      visibleMenuIds: ['workloads', 'workloads-pods'],
-      visibleMenus: [
-        {
-          id: 'workloads',
-          path: '/workloads',
-          labelZh: '工作负载',
-          labelEn: 'Workloads',
-          iconKey: 'boxes',
-          section: 'platform',
-          sortOrder: 1,
-          enabled: true,
-        },
-        {
-          id: 'workloads-pods',
-          parentId: 'workloads',
-          path: '/workloads/pods',
-          labelZh: 'Pods',
-          labelEn: 'Pods',
-          iconKey: 'boxes',
-          section: 'platform',
-          sortOrder: 2,
-          enabled: true,
-        },
-      ],
-    })
-
-    const breadcrumbText =
-      container.querySelector('.soha-header-main .ant-breadcrumb')?.textContent ?? ''
-    expect(breadcrumbText).toContain('工作负载/Pods/alidns-webhook-f7645fd4b-lkvn8')
-    expect(breadcrumbText).not.toContain('Pod Detail')
-
-    const listLink = container.querySelector<HTMLAnchorElement>(
-      '.soha-header-main .ant-breadcrumb a[href="/workloads/pods"]',
-    )!
-    expect(listLink).not.toBeNull()
-    for (const modifier of ['ctrlKey', 'metaKey', 'shiftKey', 'altKey']) {
-      const event = new MouseEvent('click', { bubbles: true, cancelable: true, [modifier]: true })
-      let preventedByRouter: boolean | undefined
-      document.addEventListener(
-        'click',
-        (nativeEvent) => {
-          preventedByRouter = nativeEvent.defaultPrevented
-          // React has handled the event; stop jsdom's unsupported native navigation.
-          nativeEvent.preventDefault()
-        },
-        { once: true },
-      )
-      await act(async () => {
-        listLink.dispatchEvent(event)
-      })
-      expect(preventedByRouter).toBe(false)
-      expect(container.querySelector('[data-testid="page"]')?.getAttribute('data-pathname')).toBe(
-        '/workloads/pods/alidns-webhook-f7645fd4b-lkvn8',
-      )
-    }
-    const click = new MouseEvent('click', { bubbles: true, cancelable: true })
-    await act(async () => {
-      listLink.dispatchEvent(click)
-    })
-    expect(click.defaultPrevented).toBe(true)
-    expect(container.querySelector('[data-testid="page"]')?.getAttribute('data-pathname')).toBe(
-      '/workloads/pods',
-    )
+    const menuCombined = [...menuGroupTitles, ...menuItemLabels].join('\n')
+    expect(menuCombined).not.toContain('AI Gateway')
+    expect(menuCombined).toContain('模型管理')
+    expect(menuCombined).not.toContain('接入与凭证')
+    expect(menuCombined).toContain('治理策略')
+    expect(menuCombined).toContain('调用日志')
+    expect(menuCombined).toContain('通用聊天')
+    expect(menuCombined).toContain('巡检')
+    expect(menuCombined).not.toContain('系统管理')
   })
 
   it('keeps settings out of the header and routes system navigation through the main sidebar', async () => {
@@ -2363,7 +2336,10 @@ describe('app layout workspace navigation', () => {
 
   it('hides the portal shortcut when the home workbench menu is disabled', async () => {
     const container = await renderWithProviders('/')
-    expect(container.querySelector('.soha-header button[aria-label^="待办收件箱"]')).toBeNull()
+    expect(container.querySelector('.soha-header')).toBeNull()
+    expect(
+      container.querySelector('.soha-dual-rail__utils button[aria-label^="待办收件箱"]'),
+    ).toBeNull()
     const userButton = container.querySelector(
       '.soha-dual-rail__user-btn',
     ) as HTMLButtonElement | null
@@ -2416,28 +2392,37 @@ describe('app layout workspace navigation', () => {
     expect(masterLabels[2]).toBe('空间工作台')
 
     const subnav = container.querySelector('.soha-dual-rail__subnav')
-    const subnavText = subnav?.textContent ?? ''
-    expect(subnavText).toContain('企业应用')
-    expect(subnavText).not.toContain('空间地图')
-    expect(subnavText).toContain('同事作品')
-    expect(subnavText).toContain('我的作品')
-    expect(subnavText).toContain('待办收件箱')
-    expect(subnavText).toContain('收藏')
-    expect(subnavText).toContain('账户安全')
+    const subnavLabels = Array.from(subnav?.querySelectorAll('button') ?? []).map(
+      (btn) => btn.getAttribute('aria-label') ?? '',
+    )
+    expect(subnavLabels.some((label) => label.includes('企业应用'))).toBe(true)
+    expect(subnavLabels.some((label) => label.includes('空间地图'))).toBe(false)
+    expect(subnavLabels.some((label) => label.includes('同事作品'))).toBe(true)
+    expect(subnavLabels.some((label) => label.includes('我的作品'))).toBe(true)
+    expect(subnavLabels.some((label) => label.includes('待办收件箱'))).toBe(true)
+    expect(subnavLabels.some((label) => label.includes('收藏'))).toBe(true)
+    expect(subnavLabels.some((label) => label.includes('账户安全'))).toBe(true)
+    expect(subnav?.querySelector('.soha-animated-icon[data-icon="layout-grid"]')).not.toBeNull()
+    expect(subnav?.querySelector('.soha-animated-icon[data-icon="star"]')).not.toBeNull()
+    expect(
+      container.querySelector('.soha-dual-rail [class*="anticon-"]:not(.soha-animated-icon)'),
+    ).toBeNull()
 
-    const breadcrumbText =
-      container.querySelector('.soha-header-main .ant-breadcrumb')?.textContent ?? ''
-    expect(breadcrumbText).toContain('门户')
-    expect(breadcrumbText).toContain('AI 与大模型')
+    expect(container.querySelector('.soha-header')).toBeNull()
     expect(container.querySelector('[data-testid="announcement-bell"]')).not.toBeNull()
 
-    const shortcut = container.querySelector<HTMLButtonElement>('button[aria-label^="待办收件箱"]')
+    const shortcut = container.querySelector<HTMLButtonElement>(
+      '.soha-dual-rail__utils button[aria-label^="待办收件箱"]',
+    )
     expect(shortcut).not.toBeNull()
+    expect(shortcut?.querySelector('.soha-animated-icon[data-icon="inbox"]')).not.toBeNull()
     await act(async () => shortcut?.click())
     expect(container.querySelector('[data-testid="page"]')?.getAttribute('data-pathname')).toBe(
       '/portal/inbox',
     )
-    expect(subnav?.querySelector('[aria-current="page"]')?.textContent).toContain('待办收件箱')
+    expect(subnav?.querySelector('[aria-current="page"]')?.getAttribute('aria-label')).toContain(
+      '待办收件箱',
+    )
   })
 
   it('opens the office under the space workbench and filters its room navigation by permission', async () => {
@@ -2453,12 +2438,17 @@ describe('app layout workspace navigation', () => {
       '/space/office',
     )
     const subnav = container.querySelector('.soha-dual-rail__subnav')
-    expect(subnav?.querySelector('[aria-current="page"]')?.textContent).toContain('办公区')
-    expect(subnav?.textContent).not.toContain('机房')
-    expect(subnav?.textContent?.includes('公司网络')).toBe(
+    const subnavLabels = Array.from(subnav?.querySelectorAll('button') ?? []).map(
+      (btn) => btn.getAttribute('aria-label') ?? '',
+    )
+    expect(subnav?.querySelector('[aria-current="page"]')?.getAttribute('aria-label')).toContain(
+      '办公区',
+    )
+    expect(subnavLabels.some((label) => label.includes('机房'))).toBe(false)
+    expect(subnavLabels.some((label) => label.includes('公司网络'))).toBe(
       import.meta.env.VITE_SOHA_SPACE_NETWORK_PREVIEW === '1',
     )
-    expect(subnav?.textContent).not.toContain('个人助手')
+    expect(subnavLabels.some((label) => label.includes('个人助手'))).toBe(false)
   })
 
   it.each(['observe.ai.chat', 'space_map.assistant_visits.view_all'])(
@@ -2473,7 +2463,7 @@ describe('app layout workspace navigation', () => {
       })
       const subnav = container.querySelector('.soha-dual-rail__subnav')
       const item = Array.from(subnav?.querySelectorAll('button') ?? []).find((button) =>
-        button.textContent?.includes('个人助手'),
+        (button.getAttribute('aria-label') ?? '').includes('个人助手'),
       )
       expect(item).toBeDefined()
       await act(async () => item?.click())
@@ -2511,7 +2501,9 @@ describe('app layout workspace navigation', () => {
           'observe.ai.chat',
         ],
       })
-      const trigger = container.querySelector<HTMLButtonElement>('.soha-cmdk-trigger')
+      const trigger = container.querySelector<HTMLButtonElement>(
+        '.soha-dual-rail__search-slot button',
+      )
       expect(trigger).not.toBeNull()
       await act(async () => {
         trigger!.click()
@@ -2550,5 +2542,275 @@ describe('app layout workspace navigation', () => {
     } finally {
       getSpy.mockRestore()
     }
+  })
+
+  it('renders Lens cluster hub + resource pane for K8s workbench only, supports unpinned edge-tab hover/pin, and ranks kubectl aliases + recent jumps in Cmd+K', async () => {
+    const k8sSnapshot: Partial<PermissionSnapshot> = {
+      permissionKeys: [
+        'workspace.resource.view',
+        'workspace.application.view',
+        'overview.view',
+        'platform.pods.view',
+        'platform.network.services.view',
+        'delivery.applications.view',
+      ],
+      visibleMenuIds: ['dashboard', 'workloads', 'pods', 'services', 'builds'],
+      visibleMenus: [
+        {
+          id: 'dashboard',
+          path: '/',
+          labelZh: '总览',
+          labelEn: 'Dashboard',
+          iconKey: 'gauge',
+          section: 'platform',
+          sortOrder: 1,
+          enabled: true,
+        },
+        {
+          id: 'workloads',
+          path: '/workloads',
+          labelZh: '工作负载',
+          labelEn: 'Workloads',
+          iconKey: 'boxes',
+          sortOrder: 10,
+          enabled: true,
+        },
+        {
+          id: 'pods',
+          parentId: 'workloads',
+          path: '/workloads/pods',
+          labelZh: 'Pods',
+          labelEn: 'Pods',
+          iconKey: 'boxes',
+          sortOrder: 11,
+          enabled: true,
+        },
+        {
+          id: 'services',
+          path: '/network/services',
+          labelZh: 'Services',
+          labelEn: 'Services',
+          iconKey: 'network',
+          sortOrder: 20,
+          enabled: true,
+        },
+        {
+          id: 'builds',
+          path: '/applications',
+          labelZh: '应用中心',
+          labelEn: 'Applications',
+          iconKey: 'blocks',
+          sortOrder: 30,
+          enabled: true,
+        },
+      ],
+    }
+
+    const appContainer = await renderWithProviders('/applications', k8sSnapshot)
+    expect(appContainer.querySelector('.soha-dual-rail__k8s-nav')).toBeNull()
+    expect(appContainer.querySelector('.soha-k8s-hub__tile')).toBeNull()
+
+    testState.prefs.workbenchRailPinned = false
+    testState.prefs.recentNavPaths = { 'user-admin': ['/workloads/pods'] }
+    const k8sContainer = await renderWithProviders('/', k8sSnapshot)
+
+    expect(
+      k8sContainer.querySelector('.soha-dual-rail__subnav.is-narrow.is-k8s-hub'),
+    ).not.toBeNull()
+    expect(k8sContainer.querySelector('.soha-dual-rail__k8s-nav')).not.toBeNull()
+    await vi.waitFor(() =>
+      expect(k8sContainer.querySelectorAll('.soha-k8s-hub__tile')).toHaveLength(2),
+    )
+
+    const edgeTab = k8sContainer.querySelector<HTMLButtonElement>('.soha-dual-rail__left-edge-tab')
+    const leftCol = k8sContainer.querySelector('.soha-dual-rail__left-col')
+    expect(edgeTab).not.toBeNull()
+    expect(leftCol?.classList.contains('is-unpinned')).toBe(true)
+    expect(leftCol?.classList.contains('is-floating')).toBe(false)
+
+    await act(async () => {
+      edgeTab!.click()
+      await Promise.resolve()
+    })
+    expect(k8sContainer.querySelector('.soha-dual-rail__left-col.is-floating')).not.toBeNull()
+
+    const searchBtn = k8sContainer.querySelector<HTMLButtonElement>(
+      '.soha-dual-rail__search-slot button',
+    )
+    await act(async () => {
+      searchBtn!.click()
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    })
+
+    const initialGroupTitles = Array.from(
+      document.body.querySelectorAll('.soha-cmdk-group-title'),
+    ).map((el) => el.textContent)
+    expect(initialGroupTitles).toContain('最近访问')
+
+    const input = document.body.querySelector<HTMLInputElement>('.soha-cmdk-input')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, ':svc')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      await Promise.resolve()
+    })
+    const firstItem = document.body.querySelector('.soha-cmdk-item')
+    expect(firstItem?.textContent).toContain('Services')
+    expect(firstItem?.querySelector('.soha-cmdk-item__alias')?.textContent).toBe('svc')
+
+    await act(async () => {
+      document.body.querySelector<HTMLButtonElement>('.soha-cmdk-item')?.click()
+      await Promise.resolve()
+    })
+
+    const pinBtn = k8sContainer.querySelector<HTMLButtonElement>('.soha-rail-pin-btn')
+    expect(pinBtn).not.toBeNull()
+    await act(async () => {
+      pinBtn!.click()
+      await Promise.resolve()
+    })
+    expect(testState.prefs.setWorkbenchRailPinned).toHaveBeenCalledWith(true)
+  })
+
+  it('degrades regular and K8s shells progressively right-to-left without rendering .soha-header', async () => {
+    setViewportWidth(1280)
+    const k8sContainer = await renderWithProviders('/workloads/overview')
+    const sider = () => k8sContainer.querySelector<HTMLElement>('.soha-sider')!
+
+    for (const width of [1280, 900, 700, 540, 390]) {
+      await act(async () => {
+        setViewportWidth(width)
+      })
+      expect(k8sContainer.querySelector('.soha-header')).toBeNull()
+      expect(k8sContainer.querySelector('.ant-breadcrumb')).toBeNull()
+    }
+
+    await act(async () => {
+      setViewportWidth(1280)
+    })
+    expect(sider().style.width).toBe('328px')
+    expect(k8sContainer.querySelector('.soha-dual-rail__k8s-nav:not(.is-overlay)')).not.toBeNull()
+    expect(k8sContainer.querySelector('.soha-k8s-nav-toggle')).toBeNull()
+    expect(k8sContainer.querySelectorAll('[data-testid="platform-scope-trigger"]')).toHaveLength(0)
+    expect(k8sContainer.querySelector('.soha-k8s-nav__filter')).toBeNull()
+    expect(
+      k8sContainer.querySelector('.soha-k8s-nav__resize-handle[role="separator"]'),
+    ).not.toBeNull()
+
+    await act(async () => {
+      setViewportWidth(700)
+    })
+    expect(sider().style.width).toBe('128px')
+    expect(
+      k8sContainer.querySelector('.soha-dual-rail__k8s-nav.is-overlay:not(.is-open)'),
+    ).not.toBeNull()
+    expect(k8sContainer.querySelectorAll('[data-testid="platform-scope-trigger"]')).toHaveLength(0)
+    const k8sToggle = k8sContainer.querySelector<HTMLButtonElement>('.soha-k8s-nav-toggle')!
+    expect(k8sToggle).not.toBeNull()
+
+    await act(async () => {
+      k8sToggle.click()
+    })
+    expect(k8sContainer.querySelector('.soha-dual-rail__k8s-nav.is-overlay.is-open')).not.toBeNull()
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    expect(k8sContainer.querySelector('.soha-dual-rail__k8s-nav.is-overlay.is-open')).toBeNull()
+
+    await act(async () => {
+      setViewportWidth(540)
+    })
+    expect(sider().style.width).toBe('68px')
+    expect(k8sContainer.querySelector('.soha-dual-rail__left-col.is-unpinned')).not.toBeNull()
+    expect(k8sContainer.querySelector('.soha-dual-rail__left-edge-tab')).not.toBeNull()
+    expect(k8sContainer.querySelector('.soha-sider.is-subnav-hidden')).toBeNull()
+    const pinBtn = k8sContainer.querySelector<HTMLButtonElement>('.soha-rail-pin-btn')!
+    expect(pinBtn.disabled).toBe(true)
+    await act(async () => {
+      pinBtn.click()
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', metaKey: true, bubbles: true }))
+    })
+    expect(k8sContainer.querySelector('.soha-dual-rail__left-col.is-floating')).not.toBeNull()
+    expect(testState.prefs.setWorkbenchRailPinned).not.toHaveBeenCalled()
+    expect(testState.prefs.toggleWorkbenchRailPinned).not.toHaveBeenCalled()
+
+    await act(async () => {
+      setViewportWidth(390)
+    })
+    expect(sider().style.width).toBe('0px')
+    expect(k8sContainer.querySelector('.soha-sider.is-subnav-hidden')).not.toBeNull()
+    const edgeTab = k8sContainer.querySelector<HTMLButtonElement>('.soha-dual-rail__left-edge-tab')!
+    await act(async () => {
+      edgeTab.click()
+    })
+    expect(k8sContainer.querySelector('.soha-dual-rail__left-col.is-floating')).not.toBeNull()
+    expect(k8sContainer.querySelector('.soha-dual-rail__subnav.is-floating')).not.toBeNull()
+
+    const backdrop = k8sContainer.querySelector<HTMLElement>('.soha-dual-rail__backdrop')!
+    await act(async () => {
+      backdrop.click()
+    })
+    expect(k8sContainer.querySelector('.soha-dual-rail__left-col.is-floating')).toBeNull()
+    expect(k8sContainer.querySelector('.soha-dual-rail__subnav.is-floating')).toBeNull()
+
+    await act(async () => {
+      setViewportWidth(1280)
+    })
+    expect(sider().style.width).toBe('328px')
+    expect(k8sContainer.querySelector('.soha-dual-rail__left-col.is-unpinned')).toBeNull()
+    expect(k8sContainer.querySelector('.soha-dual-rail__k8s-nav:not(.is-overlay)')).not.toBeNull()
+
+    setViewportWidth(700)
+    const deliveryContainer = await renderWithProviders('/applications')
+    const deliverySider = () => deliveryContainer.querySelector<HTMLElement>('.soha-sider')!
+    expect(deliverySider().style.width).toBe('128px')
+
+    await act(async () => {
+      setViewportWidth(540)
+    })
+    expect(deliverySider().style.width).toBe('68px')
+
+    await act(async () => {
+      setViewportWidth(390)
+    })
+    expect(deliverySider().style.width).toBe('0px')
+    expect(deliveryContainer.querySelector('.soha-sider.is-subnav-hidden')).not.toBeNull()
+
+    setViewportWidth(1280)
+    const clustersContainer = await renderWithProviders('/clusters', {
+      permissionKeys: [
+        'workspace.resource.view',
+        'platform.clusters.view',
+        'platform.deployment.view',
+      ],
+      visibleMenuIds: ['clusters', 'resource-comparison'],
+      visibleMenus: [
+        {
+          id: 'clusters',
+          path: '/clusters',
+          labelZh: '集群',
+          labelEn: 'Clusters',
+          iconKey: 'globe',
+          section: 'platform',
+          sortOrder: 1,
+          enabled: true,
+        },
+        {
+          id: 'resource-comparison',
+          path: '/resource-comparison',
+          labelZh: '差异对比',
+          labelEn: 'Resource Comparison',
+          iconKey: 'diff',
+          section: 'platform',
+          sortOrder: 2,
+          enabled: true,
+        },
+      ],
+    })
+    expect(clustersContainer.querySelector('.soha-dual-rail__k8s-nav')).toBeNull()
+    expect(
+      clustersContainer.querySelector('.soha-dual-rail__subnav.is-narrow.is-k8s-hub'),
+    ).not.toBeNull()
+    expect(clustersContainer.querySelector('[aria-label="差异对比"]')).not.toBeNull()
   })
 })

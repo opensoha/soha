@@ -15,6 +15,7 @@ import (
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
 	k8sinfra "github.com/opensoha/soha/internal/infrastructure/kubernetes"
 	"github.com/opensoha/soha/internal/platform/apperrors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 func TestDirectMissingConfigMapDetailIsNotFound(t *testing.T) {
@@ -74,11 +75,32 @@ func TestDirectPodYAMLIncludesManifestIdentityAfterTypedDecode(t *testing.T) {
 	}
 }
 
-func TestDirectManifestCreationUsesTheYAMLEditManager(t *testing.T) {
+func TestDirectDeploymentYAMLIncludesManifestIdentityAfterTypedDecode(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/apis/apps/v1/namespaces/demo/deployments/sample" {
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"apiVersion":"apps/v1","kind":"Deployment","metadata":{"name":"sample","namespace":"demo"}}`))
+	}))
+	defer server.Close()
+	kubeconfig := fmt.Sprintf("apiVersion: v1\nkind: Config\ncurrent-context: test\nclusters:\n- name: test\n  cluster:\n    server: %s\ncontexts:\n- name: test\n  context:\n    cluster: test\n    user: test\nusers:\n- name: test\n  user: {}\n", server.URL)
+	manager := k8sinfra.NewManager([]cfgpkg.ClusterConfig{{ID: "test", KubeconfigData: kubeconfig}})
+	direct := NewDirect(NewClusters(manager), nil)
+	view, err := direct.GetDeploymentYAML(t.Context(), "test", "demo", "sample")
+	if err != nil || !strings.HasPrefix(view.Content, "apiVersion: apps/v1\nkind: Deployment\n") {
+		t.Fatalf("Deployment YAML is missing its manifest identity: %+v %v", view, err)
+	}
+}
+
+func TestDirectManifestCreationUsesTheYAMLEditManagerAndStrictValidation(t *testing.T) {
 	calls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/namespaces/demo/configmaps" || r.URL.Query().Get("fieldManager") != resourceEditFieldManager {
 			t.Errorf("unexpected create request: %s %s", r.Method, r.URL)
+		}
+		if got := r.URL.Query().Get("fieldValidation"); got != metav1.FieldValidationStrict {
+			t.Errorf("field validation = %q, want Strict", got)
 		}
 		if calls == 0 && r.URL.Query().Get("dryRun") != "All" {
 			t.Error("preflight must remain a server dry-run")

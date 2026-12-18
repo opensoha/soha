@@ -1,27 +1,14 @@
 import { lazy, Suspense, useId, useMemo } from 'react'
 import './catalog.css'
 import { App, Button, Card, Dropdown, Input, Modal, Segmented, Select, Typography } from 'antd'
-import {
-  AppstoreOutlined,
-  ArrowRightOutlined,
-  ClusterOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  ImportOutlined,
-  MoreOutlined,
-  PlusOutlined,
-  SearchOutlined,
-  StarFilled,
-  StarOutlined,
-  UnorderedListOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   ManagementIconButton,
   ManagementRefreshButton,
   ManagementState,
 } from '@/components/management-list'
-import { scrollableModalBodyStyle, viewportModalStyle } from '@/components/modal-styles'
+import { scrollableModalBodyStyle, viewportModalStyle, operationModalStyles } from '@/components/modal-styles'
 import { BooleanTag, MetadataTag } from '@/components/status-tag'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { useAuthStore } from '@/stores/auth-store'
@@ -172,7 +159,7 @@ export function ApplicationsPage() {
                   <Input
                     aria-label="搜索应用或服务类型"
                     placeholder="搜索应用或服务类型"
-                    prefix={<SearchOutlined />}
+                    prefix={<AnimatedIcon name="search" />}
                     allowClear
                     value={filters.search ?? ''}
                     onChange={(event) =>
@@ -203,7 +190,7 @@ export function ApplicationsPage() {
                         title: '卡片',
                         label: (
                           <>
-                            <AppstoreOutlined aria-hidden="true" />
+                            <AnimatedIcon name="layout-grid" />
                             <span className="soha-application-center-sr-only">卡片</span>
                           </>
                         ),
@@ -213,7 +200,7 @@ export function ApplicationsPage() {
                         title: '列表',
                         label: (
                           <>
-                            <UnorderedListOutlined aria-hidden="true" />
+                            <AnimatedIcon name="list" />
                             <span className="soha-application-center-sr-only">列表</span>
                           </>
                         ),
@@ -231,7 +218,7 @@ export function ApplicationsPage() {
                   />
                   {canImport ? (
                     <Button
-                      icon={<ImportOutlined />}
+                      icon={<AnimatedIcon name="import" />}
                       onClick={() => {
                         const next = new URLSearchParams(searchParams)
                         next.set('action', 'import')
@@ -242,7 +229,7 @@ export function ApplicationsPage() {
                     </Button>
                   ) : null}
                   {managementState.canCreateApplication ? (
-                    <Button type="primary" icon={<PlusOutlined />} onClick={openCreateApplication}>
+                    <Button type="primary" icon={<AnimatedIcon name="plus" />} onClick={openCreateApplication}>
                       创建应用
                     </Button>
                   ) : null}
@@ -323,7 +310,7 @@ export function ApplicationsPage() {
                       <div className="soha-application-card__header">
                         <Link className="soha-application-card__link" to={applicationPath}>
                           <span className="soha-application-card__icon" aria-hidden="true">
-                            <ClusterOutlined />
+                            <AnimatedIcon name="cluster" />
                           </span>
                           <span className="soha-application-card__identity">
                             <Text strong ellipsis title={app.name}>
@@ -339,7 +326,7 @@ export function ApplicationsPage() {
                             className="soha-application-card__favorite"
                             aria-label={`${isFavorite ? '取消收藏' : '收藏'} ${app.name}`}
                             aria-pressed={isFavorite}
-                            icon={isFavorite ? <StarFilled /> : <StarOutlined />}
+                            icon={isFavorite ? <AnimatedIcon name="star-filled" /> : <AnimatedIcon name="star" />}
                             tooltip={isFavorite ? '取消收藏' : '收藏到当前浏览器'}
                             onClick={() => toggleFavorite(userId, app.id)}
                           />
@@ -351,7 +338,7 @@ export function ApplicationsPage() {
                             menu={{
                               items: [
                                 ...(managementState.canUpdateApplication
-                                  ? [{ key: 'edit', label: '编辑', icon: <EditOutlined /> }]
+                                  ? [{ key: 'edit', label: '编辑', icon: <AnimatedIcon name="pencil" /> }]
                                   : []),
                                 ...(managementState.canDeleteApplication
                                   ? [
@@ -359,7 +346,7 @@ export function ApplicationsPage() {
                                         key: 'delete',
                                         label: '删除',
                                         danger: true,
-                                        icon: <DeleteOutlined />,
+                                        icon: <AnimatedIcon name="trash-2" />,
                                       },
                                     ]
                                   : []),
@@ -383,7 +370,7 @@ export function ApplicationsPage() {
                             <ManagementIconButton
                               className="soha-application-card__more"
                               aria-label={`管理 ${app.name}`}
-                              icon={<MoreOutlined />}
+                              icon={<AnimatedIcon name="more-vertical" />}
                               tooltip="更多操作"
                             />
                           </Dropdown>
@@ -411,7 +398,7 @@ export function ApplicationsPage() {
                       </div>
                       <div className="soha-application-card__footer">
                         <Link to={applicationPath} aria-label={`查看应用 ${app.name}`}>
-                          查看应用 <ArrowRightOutlined />
+                          查看应用 <AnimatedIcon name="arrow-right" />
                         </Link>
                       </div>
                     </Card>
@@ -453,7 +440,7 @@ export function ApplicationsPage() {
         destroyOnHidden
         width={560}
         style={viewportModalStyle}
-        styles={{ body: scrollableModalBodyStyle }}
+        styles={{ ...operationModalStyles, body: scrollableModalBodyStyle }}
       >
         {managementState.canCreateApplication ? (
           <ApplicationForm

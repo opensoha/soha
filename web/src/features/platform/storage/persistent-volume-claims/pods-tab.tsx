@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Card, Tooltip, Button, type TableColumnsType } from 'antd'
-import { QuestionCircleOutlined } from '@ant-design/icons'
 import { AdminTable } from '@/components/admin-table'
 import { ManagementTableToolbar, ManagementToolbarSearch } from '@/components/management-list'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
@@ -11,6 +10,7 @@ import { useI18n } from '@/i18n'
 import type { PersistentVolumeClaimDetail, StoragePodReference } from '@/types/platform'
 import { readableQueryData } from '@/utils/query-feedback'
 import './styles.css'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 export function PvcPodsTab({
   detail,
@@ -101,7 +101,7 @@ export function PvcPodsTab({
             <Button
               type="text"
               size="small"
-              icon={<QuestionCircleOutlined />}
+              icon={<AnimatedIcon name="circle-help" />}
               aria-label={zh ? 'Pod 引用说明' : 'Pod reference information'}
             />
           </Tooltip>

@@ -56,20 +56,20 @@
 
 .soha-application-card-list {
   display: grid;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-panel);
 }
 
 .soha-application-card.ant-card {
   min-width: 0;
-  border-color: var(--soha-border-color);
+  border-color: var(--soha-border);
   border-radius: var(--soha-radius-panel);
   box-shadow: none;
 }
 
 .soha-application-card.ant-card:hover,
 .soha-application-card.ant-card:focus-within {
-  border-color: var(--soha-border-color-strong);
+  border-color: var(--soha-border);
 }
 
 .soha-application-card.ant-card .ant-card-body {
@@ -116,7 +116,7 @@
   place-items: center;
   border-radius: var(--soha-radius-control);
   color: var(--soha-primary);
-  background: var(--soha-primary-light-default);
+  background: var(--soha-nav-active-bg);
   font-size: 18px;
 }
 
@@ -162,7 +162,7 @@
   justify-content: flex-end;
   margin-top: auto;
   padding-top: 10px;
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-border);
   white-space: nowrap;
 }
 
@@ -172,7 +172,7 @@
 }
 
 .soha-application-card-list .soha-application-card + .soha-application-card {
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-border);
 }
 
 .soha-application-card-list .soha-application-card:first-child {

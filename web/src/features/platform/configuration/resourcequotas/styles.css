@@ -11,7 +11,7 @@
   gap: 4px;
 }
 .soha-quota-card-title .ant-btn {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-quota-namespace-trigger,
 .soha-resourcequota-detail .soha-quota-namespace {
@@ -36,7 +36,7 @@
 }
 .soha-quota-muted,
 .soha-quota-note {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-quota-note {
   margin: 0 0 16px;
@@ -72,7 +72,7 @@
   display: block;
   height: 6px;
   border-radius: var(--soha-radius-control);
-  background: var(--soha-border-color);
+  background: var(--soha-border);
 }
 .soha-quota-number {
   font-variant-numeric: tabular-nums;
@@ -80,7 +80,7 @@
 }
 .soha-resourcequota-detail .is-over,
 .soha-quota-usage-bar .is-over {
-  color: var(--soha-danger);
+  color: var(--soha-red);
 }
 .soha-quota-scope-terms {
   display: grid;

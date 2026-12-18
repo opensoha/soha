@@ -8,7 +8,6 @@ import { useI18n } from '@/i18n'
 import { useAuthStore } from '@/stores/auth-store'
 import type { ScopeKey } from '@/types'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
-import { CloseOutlined, ReloadOutlined } from '@ant-design/icons'
 import type { KubernetesResourceGraph } from '@opensoha/contracts/gen/ts/sohaapi'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Viewport } from '@xyflow/react'
@@ -41,6 +40,7 @@ import {
   type RelationshipRootKind,
 } from './relationship-model'
 import './workload-relationships.css'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const Canvas = lazy(() => import('./workload-relationship-canvas'))
 export function WorkloadRelationships({
@@ -357,7 +357,7 @@ export function WorkloadRelationships({
             <Button
               aria-label={zh ? '刷新资源关系' : 'Refresh relationships'}
               type="text"
-              icon={<ReloadOutlined />}
+              icon={<AnimatedIcon name="refresh-cw" />}
               disabled={!canRequest}
               loading={query.isFetching || retrying}
               onClick={() => void refresh()}
@@ -498,7 +498,7 @@ export function WorkloadRelationships({
                     </Typography.Text>
                     <Button
                       type="text"
-                      icon={<CloseOutlined />}
+                      icon={<AnimatedIcon name="x" />}
                       aria-label={zh ? '关闭资源信息' : 'Close resource information'}
                       onClick={close}
                     />

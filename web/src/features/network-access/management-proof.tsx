@@ -1,14 +1,14 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { useEffect, useState } from 'react'
 import { Form, Input, Modal, Typography } from 'antd'
-import { SafetyCertificateOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQueryClient } from '@tanstack/react-query'
 import type {
   EndpointDevice,
   NetworkManagementProofInput,
 } from '@opensoha/contracts/gen/ts/sohaapi'
 import { ManagementIconButton } from '@/components/management-list'
-import { operationModalStyles } from '@/components/modal-styles'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { useI18n } from '@/i18n'
 import { formatDateTime } from '@/utils/time'
@@ -59,6 +59,7 @@ export function ManagementProofModal({
     <Modal
       title={text('可信管理证明', 'Trusted management proof')}
       open={Boolean(device) && !disabled}
+      style={viewportModalStyle}
       styles={operationModalStyles}
       destroyOnHidden
       confirmLoading={proof.isPending}
@@ -155,13 +156,14 @@ export function ManagementProofAction({
       <ManagementIconButton
         aria-label={text('提交可信管理证明', 'Submit trusted management proof')}
         tooltip={text('可信管理证明', 'Trusted management proof')}
-        icon={<SafetyCertificateOutlined />}
+        icon={<AnimatedIcon name="shield-check" />}
         disabled={disabled || !device.siteId}
         onClick={() => setOpen(true)}
       />
       <Modal
         title={text('可信管理证明', 'Trusted management proof')}
         open={open && !disabled}
+        style={viewportModalStyle}
         styles={operationModalStyles}
         destroyOnHidden
         confirmLoading={proof.isPending}

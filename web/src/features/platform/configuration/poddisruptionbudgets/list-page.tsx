@@ -2,16 +2,18 @@ import { ResourceNamespaceCell } from '@/features/platform/shared/resource-table
 import { useState } from 'react'
 import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
+import { useResourceNamespaceParam } from '@/features/platform/shared/use-resource-namespaces'
 import { formatAgeSeconds } from '@/utils/time'
 import { tableColumnPresets } from '@/utils/table-columns'
 import type { TableColumnsType } from 'antd'
 import { ConfigurationNameLink, ConfigurationResourceListPage } from '../shared/list-page'
 import { ConfigurationQuickEditModal } from '../shared/configuration-quick-edit-modal'
-import { PDB_TEMPLATE, type PodDisruptionBudgetResource } from './types'
+import { type PodDisruptionBudgetResource } from './types'
 export function ConfigurationPodDisruptionBudgetsPage() {
   const { localeCode } = useI18n(),
     zh = localeCode === 'zh_CN'
-  const { clusterId, namespace } = usePlatformScopeStore()
+  const { clusterId } = usePlatformScopeStore()
+  const namespace = useResourceNamespaceParam('configuration:poddisruptionbudgets')
   const [editing, setEditing] = useState<PodDisruptionBudgetResource | null>(null)
   const [editingScope, setEditingScope] = useState('')
   const scopeKey = JSON.stringify([clusterId, namespace])
@@ -73,8 +75,6 @@ export function ConfigurationPodDisruptionBudgetsPage() {
         columns={columns}
         autoRefresh
         permissionKey="platform.configuration.pod-disruption-budgets"
-        defaultTemplate={PDB_TEMPLATE}
-        singularLabel="PodDisruptionBudget"
         emptyDescription={{
           zh_CN: '当前范围没有 PodDisruptionBudget',
           en_US: 'No pod disruption budgets in the current scope',

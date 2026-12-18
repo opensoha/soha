@@ -1,6 +1,7 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { verifyGeometry } from '../fixtures/geometry'
+import { activeInspector } from '../fixtures/shell'
 
 async function acceptAppConfirm(page: Page, title: string) {
   const confirm = page.locator('.ant-modal-confirm').filter({ hasText: title })
@@ -346,7 +347,7 @@ test('B3 plan approval preserves the receipt and blocks a second decision after 
 }) => {
   const { state, evidence } = await chainMocks(context, page)
   await page.goto('/delivery/batches/batch-b3?planId=plan-b3')
-  const drawer = page.getByRole('dialog', { name: '最终部署计划' })
+  const drawer = activeInspector(page, 'delivery-batch-plan-inspector')
   await expect(drawer).toContainText('查看已冻结产物')
   await drawer.getByRole('button', { name: '批准此计划', exact: true }).click()
   const notice = page.locator('.soha-operation-feedback')

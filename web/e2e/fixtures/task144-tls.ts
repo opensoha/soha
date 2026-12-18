@@ -17,7 +17,7 @@ export function tlsQueryPath(scope: TLSQueryScope) {
 export function matchesTLSQuery(url: URL, scope: TLSQueryScope) {
   return (
     url.pathname === tlsQueryPath(scope) &&
-    url.searchParams.get('namespace') === scope.namespace &&
+    url.searchParams.get('namespaces') === scope.namespace &&
     url.searchParams.get('sourceKind') === scope.kind &&
     url.searchParams.get('sourceName') === scope.name
   )

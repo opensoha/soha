@@ -30,7 +30,7 @@
 }
 .soha-admission-muted,
 .soha-admission-help-title .ant-btn {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-admission-help-title {
   display: inline-flex;
@@ -63,6 +63,21 @@
   gap: 4px;
 }
 @media (max-width: 480px) {
+  .soha-admission-webhooks .soha-workload-overview-config > div {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}
+@container soha-stage (max-width: 540px) {
+  .soha-admission-chooser {
+    flex-wrap: wrap;
+  }
+  .soha-admission-chooser > .ant-select {
+    flex-basis: 100%;
+  }
+}
+
+@container soha-stage (max-width: 440px) {
   .soha-admission-webhooks .soha-workload-overview-config > div {
     grid-template-columns: 1fr;
     gap: 4px;

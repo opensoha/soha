@@ -1,5 +1,4 @@
-import { operationModalStyles } from '@/components/modal-styles'
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import type { FormInstance } from 'antd'
 import { Button, Collapse, Form, Input, InputNumber, Modal, Select, Switch } from 'antd'
 import type { ReactNode } from 'react'
@@ -15,6 +14,7 @@ import {
   type OIDCClientFormValues,
 } from '../provider-form-model'
 import type { IdentityOIDCClient, IdentityOIDCClientInput } from '../types'
+import { AnimatedIcon } from '@/components/animated-icon'
 interface OIDCClientFormModalProps {
   feedback?: ReactNode
   blocked?: boolean
@@ -50,7 +50,7 @@ export function OIDCClientFormModal({
       open={open}
       title={title ?? (editing ? '编辑 OIDC client' : '新建 OIDC client')}
       width={840}
-      style={{ top: 32 }}
+      style={viewportModalStyle}
       styles={operationModalStyles}
       closable={!blocked}
       okButtonProps={{ disabled: blocked }}
@@ -199,14 +199,14 @@ export function OIDCClientFields({
                     aria-label="删除重定向规则"
                     danger
                     disabled={fields.length === 1}
-                    icon={<DeleteOutlined />}
+                    icon={<AnimatedIcon name="trash-2" />}
                     onClick={() => remove(field.name)}
                     type="text"
                   />
                 </div>
               ))}
               <Button
-                icon={<PlusOutlined />}
+                icon={<AnimatedIcon name="plus" />}
                 onClick={() => add({ mode: 'strict', value: '' })}
                 type="link"
               >

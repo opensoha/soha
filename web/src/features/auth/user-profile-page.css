@@ -129,7 +129,7 @@
   background: var(--soha-primary);
   border: 2px solid var(--soha-bg-surface);
   border-radius: 50%;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .soha-profile-identity__main {

@@ -1,6 +1,7 @@
+import { SplitInspector } from '@/components/split-card-drawer'
 import { ContextFeedback } from '@/components/context-feedback'
 import { useState } from 'react'
-import { Button, Drawer, Input, Popconfirm, Select, Space, Typography } from 'antd'
+import { Button, Input, Popconfirm, Select, Space, Typography } from 'antd'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type {
   DockerVolumeDLPCase,
@@ -27,13 +28,22 @@ export function DockerDLPActivity({
   eventId,
   onRetry,
   busy,
+  open: openProp,
+  onOpenChange,
 }: {
   projectId: string
   eventId?: string
   onRetry?: (eventId: string, action: 'acknowledge' | 'approved_appeal') => void
   busy?: boolean
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }) {
-  const [open, setOpen] = useState(false)
+  const [internalOpen, setInternalOpen] = useState(false)
+  const open = openProp ?? internalOpen
+  const setOpen = (next: boolean) => {
+    onOpenChange?.(next)
+    if (openProp === undefined) setInternalOpen(next)
+  }
   const viewer = useAuthStore((s) => s.user?.userId ?? '')
   const permissions = usePermissionSnapshot()
   const ready = permissions.isEnabled !== false && permissions.isSuccess && !permissions.isFetching
@@ -98,10 +108,12 @@ function ActivityDrawer({
   const item = detail.isSuccess && !detail.isFetching ? detail.data : undefined
   const refresh = () => client.invalidateQueries({ queryKey: dlpWorkflowKeys.project(projectId) })
   return (
-    <Drawer
+    <SplitInspector
       open
       destroyOnHidden
-      size={900}
+      width={400}
+      defaultWide
+      dataTestId="docker-dlp-activity-inspector"
       title={text('内容传输申诉与网络联动', 'Content transfer appeals and network response')}
       onClose={onClose}
     >
@@ -199,7 +211,7 @@ function ActivityDrawer({
           />
         ) : null}
       </Space>
-    </Drawer>
+    </SplitInspector>
   )
 }
 

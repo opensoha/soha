@@ -6,7 +6,6 @@ export type AppThemeId = 'soha'
 export type ThemeMode = 'light' | 'dark' | 'system'
 export type ResolvedThemeMode = 'light' | 'dark'
 export type LightCanvasPreset = 'apple' | 'google' | 'anthropic' | 'mist'
-export type OverviewHeroStyle = 'spotlight' | 'prism'
 export type DualRailStage = 'expanded' | 'rail-only'
 export type SiderFloatingStyle =
   | 'split-pods'
@@ -18,159 +17,38 @@ export type SiderFloatingStyle =
   | 'obsidian'
 export type Overview3DMorphology = 'auto' | 'monoliths' | 'decks' | 'polyhedron' | 'terrain'
 export type DrawerPresentationMode = 'floating' | 'split-card'
-export type OverviewGradientPresetId =
-  | 'workbench'
-  | 'crystal-nebula'
-  | 'aurora-jade'
-  | 'sunset-amber'
-  | 'titanium-ice'
-  | 'cyber-orchid'
-  | 'custom'
 
-export interface OverviewGradientPresetOption {
-  id: Exclude<OverviewGradientPresetId, 'custom'>
-  labelZh: string
-  labelEn: string
-  descZh: string
-  stops: [string, string, string]
-}
-
-export const OVERVIEW_GRADIENT_PRESETS: OverviewGradientPresetOption[] = [
-  {
-    id: 'workbench',
-    labelZh: '跟随工作台语义',
-    labelEn: 'Workbench Adaptive',
-    descZh: '按 K8s / 计算 / 交付 / AI 等工作台自动匹配三色光场',
-    stops: ['#3b82f6', '#6366f1', '#06b6d4'],
-  },
-  {
-    id: 'crystal-nebula',
-    labelZh: '冰晶星云',
-    labelEn: 'Crystal Nebula',
-    descZh: '星际靛蓝 → 冰川青 → 极光紫三色通透折射',
-    stops: ['#4f46e5', '#06b6d4', '#a855f7'],
-  },
-  {
-    id: 'aurora-jade',
-    labelZh: '极光翡冷翠',
-    labelEn: 'Aurora Jade',
-    descZh: '翡翠青 → 晴空蓝 → 深海靛，清爽生机感',
-    stops: ['#059669', '#0ea5e9', '#6366f1'],
-  },
-  {
-    id: 'sunset-amber',
-    labelZh: '晨曦珊瑚珀',
-    labelEn: 'Coral Amber',
-    descZh: '绯红珊瑚 → 流金琥珀 → 暮光紫暖调高反差',
-    stops: ['#e11d48', '#f59e0b', '#8b5cf6'],
-  },
-  {
-    id: 'titanium-ice',
-    labelZh: '钛银冷光',
-    labelEn: 'Titanium Ice',
-    descZh: '深海钴蓝 → 冷钛岩灰 → 冰蓝金属精密感',
-    stops: ['#2563eb', '#475569', '#0284c7'],
-  },
-  {
-    id: 'cyber-orchid',
-    labelZh: '幻彩霓虹兰',
-    labelEn: 'Cyber Orchid',
-    descZh: '电光紫 → 霓虹洋红 → 荧光青未来空间感',
-    stops: ['#7c3aed', '#ec4899', '#06b6d4'],
-  },
-]
-
-export const DEFAULT_OVERVIEW_GRADIENT_STOPS: [string, string, string] = [
-  '#4f46e5',
-  '#06b6d4',
-  '#a855f7',
-]
-
-export interface AccentPresetOption {
-  id: string
-  labelZh: string
-  labelEn: string
-  descZh: string
-  lightHex: string
-  darkHex: string
-}
-
-export interface CanvasPresetOption {
-  id: string
-  labelZh: string
-  labelEn: string
-  hex: string
-}
-
-export const ACCENT_PRESETS: AccentPresetOption[] = [
-  {
-    id: 'indigo',
-    labelZh: '星际靛蓝',
-    labelEn: 'Astral Indigo',
-    descZh: '官方推荐 · K8s 云原生蓝与 AI 编排感，与健康绿零冲突',
-    lightHex: '#364fc7',
-    darkHex: '#6366f1',
-  },
-  {
-    id: 'obsidian',
-    labelZh: '曜石黑钛',
-    labelEn: 'Obsidian Pro',
-    descZh: 'Apple Pro / Vercel 极简金属黑，零色相干扰',
-    lightHex: '#1d1d1f',
-    darkHex: '#38bdf8',
-  },
-  {
-    id: 'sapphire',
-    labelZh: '峡湾深蓝',
-    labelEn: 'Fjord Sapphire',
-    descZh: 'Tailscale / Cloudflare 硬核基础设施深海蓝',
-    lightHex: '#0f5288',
-    darkHex: '#38bdf8',
-  },
-  {
-    id: 'violet',
-    labelZh: '极光紫罗兰',
-    labelEn: 'Copilot Violet',
-    descZh: '突出 Heya AI Agent 原生智能辨识度',
-    lightHex: '#5b3fd6',
-    darkHex: '#a78bfa',
-  },
-  {
-    id: 'teal',
-    labelZh: '翡翠青松',
-    labelEn: 'Botanical Teal',
-    descZh: '温润青松自然科技感',
-    lightHex: '#0f6a5c',
-    darkHex: '#2dd4bf',
-  },
-]
-
-export const LIGHT_CANVAS_PRESETS: CanvasPresetOption[] = [
-  { id: 'apple', labelZh: 'Apple 钛银', labelEn: 'Apple Mist', hex: '#f5f5f7' },
-  { id: 'google', labelZh: 'Google 冰雾', labelEn: 'Cloud Ice', hex: '#f0f4f9' },
-  { id: 'anthropic', labelZh: 'Anthropic 暖石', labelEn: 'Warm Stone', hex: '#f5f4ef' },
-  { id: 'mist', labelZh: '晨青雾白', labelEn: 'Botanical Mist', hex: '#eef4f2' },
-]
-
-export const DARK_CANVAS_PRESETS: CanvasPresetOption[] = [
-  { id: 'titanium', labelZh: '曜石冷钛', labelEn: 'Carbon Titanium', hex: '#0b0e13' },
-  { id: 'oled', labelZh: '纯黑 OLED', labelEn: 'Pure OLED', hex: '#050507' },
-  { id: 'navy', labelZh: '星夜深蓝', labelEn: 'Deep Space', hex: '#09101d' },
-  { id: 'graphite', labelZh: '暖碳石墨', labelEn: 'Warm Graphite', hex: '#121210' },
-]
-
-export const DEFAULT_ACCENT_COLOR = '#364fc7'
-export const DEFAULT_LIGHT_CANVAS_COLOR = '#f5f5f7'
-export const DEFAULT_DARK_CANVAS_COLOR = '#0b0e13'
-export const DEFAULT_OVERVIEW_HERO_STYLE: OverviewHeroStyle = 'prism'
+export const DEFAULT_ACCENT_COLOR = '#1677ff'
+export const DEFAULT_LIGHT_CANVAS_COLOR = '#f4f4f4'
+export const DEFAULT_DARK_CANVAS_COLOR = '#000000'
 export const DEFAULT_CORNER_RADIUS = 10
 
-export const CORNER_RADIUS_PRESETS = [
-  { id: 'sharp', value: 4, labelZh: '硬朗 4', labelEn: 'Sharp 4' },
-  { id: 'compact', value: 8, labelZh: '克制 8', labelEn: 'Crisp 8' },
-  { id: 'crisp', value: 10, labelZh: '利落 10', labelEn: 'Balanced 10' },
-  { id: 'soft', value: 16, labelZh: '柔和 16', labelEn: 'Soft 16' },
-] as const
+export interface ModeColorOverrides {
+  surface?: string
+  border?: string
+  navActive?: string
+  ink?: string
+  text?: string
+  muted?: string
+  success?: string
+  warning?: string
+  danger?: string
+  sky1?: string
+  sky2?: string
+  sky3?: string
+}
+
+export type ModeColorKey = keyof ModeColorOverrides
+
+export interface ThemeColorOverrides {
+  light: ModeColorOverrides
+  dark: ModeColorOverrides
+}
+
+export const DEFAULT_THEME_COLOR_OVERRIDES: ThemeColorOverrides = {
+  light: {},
+  dark: {},
+}
 
 export function deriveCornerRadiusScale(rawRadius?: number) {
   const r = Math.max(4, Math.min(20, Math.round(rawRadius ?? DEFAULT_CORNER_RADIUS)))
@@ -187,6 +65,10 @@ export function deriveCornerRadiusScale(rawRadius?: number) {
 function normalizeHexColor(input?: string, fallback: string = DEFAULT_ACCENT_COLOR): string {
   const value = (input || '').trim()
   if (/^#[0-9a-fA-F]{6}$/.test(value)) return value.toLowerCase()
+  if (/^#[0-9a-fA-F]{3}$/.test(value)) {
+    const [, r, g, b] = value
+    return `#${r}${r}${g}${g}${b}${b}`.toLowerCase()
+  }
   return fallback.toLowerCase()
 }
 
@@ -216,38 +98,80 @@ function mixRgb(
 
 export function deriveAccentTokens(accentHex: string | undefined, mode: ResolvedThemeMode) {
   const normalized = normalizeHexColor(accentHex)
-  const preset = ACCENT_PRESETS.find((item) => item.lightHex.toLowerCase() === normalized)
+  if (normalized === '#1677ff') {
+    if (mode === 'dark') {
+      return {
+        primary: '#1668dc',
+        primaryRgb: '22, 104, 220',
+        primaryHover: '#3c89e8',
+        primaryActive: '#1554ad',
+        primaryLightDefault: '#112545',
+        primaryLightHover: '#15325b',
+        primaryLightActive: '#1d447d',
+        buttonPrimary: '#1668dc',
+        buttonHover: '#3c89e8',
+        buttonActive: '#1554ad',
+        buttonRgbString: '22, 104, 220',
+        link: '#3c89e8',
+        linkHover: '#65a9f3',
+        navActiveBg: '#112545',
+        navActiveHoverBg: '#15325b',
+        navActiveInk: '#65a9f3',
+        navActiveBorder: 'rgba(101, 169, 243, 0.28)',
+      }
+    }
+    return {
+      primary: '#1677ff',
+      primaryRgb: '22, 119, 255',
+      primaryHover: '#4096ff',
+      primaryActive: '#0958d9',
+      primaryLightDefault: '#e6f4ff',
+      primaryLightHover: '#d9ecff',
+      primaryLightActive: '#bae0ff',
+      buttonPrimary: '#1677ff',
+      buttonHover: '#4096ff',
+      buttonActive: '#0958d9',
+      buttonRgbString: '22, 119, 255',
+      link: '#1677ff',
+      linkHover: '#69b1ff',
+      navActiveBg: '#e6f4ff',
+      navActiveHoverBg: '#d9ecff',
+      navActiveInk: '#1677ff',
+      navActiveBorder: 'rgba(22, 119, 255, 0.22)',
+    }
+  }
   const effectiveHex =
-    mode === 'dark'
-      ? preset
-        ? preset.darkHex
-        : mixRgb(hexToRgbTuple(normalized), [255, 255, 255], 0.28)
-      : normalized
+    mode === 'dark' ? mixRgb(hexToRgbTuple(normalized), [255, 255, 255], 0.28) : normalized
   const rgb = hexToRgbTuple(effectiveHex)
   const rgbString = `${rgb[0]}, ${rgb[1]}, ${rgb[2]}`
   const buttonPrimary =
-    mode === 'dark'
-      ? preset?.id === 'obsidian'
-        ? '#2563eb'
-        : mixRgb(hexToRgbTuple(normalized), [255, 255, 255], 0.12)
-      : normalized
+    mode === 'dark' ? mixRgb(hexToRgbTuple(normalized), [255, 255, 255], 0.12) : normalized
   const buttonRgb = hexToRgbTuple(buttonPrimary)
+  const primaryHover =
+    mode === 'dark' ? mixRgb(rgb, [255, 255, 255], 0.16) : mixRgb(rgb, [255, 255, 255], 0.14)
+  const primaryLightDefault =
+    mode === 'dark' ? `rgba(${rgbString}, 0.14)` : mixRgb(rgb, [255, 255, 255], 0.91)
+  const primaryLightHover =
+    mode === 'dark' ? `rgba(${rgbString}, 0.20)` : mixRgb(rgb, [255, 255, 255], 0.85)
   return {
     primary: effectiveHex,
     primaryRgb: rgbString,
-    primaryHover:
-      mode === 'dark' ? mixRgb(rgb, [255, 255, 255], 0.16) : mixRgb(rgb, [255, 255, 255], 0.14),
+    primaryHover,
     primaryActive: mixRgb(rgb, [0, 0, 0], 0.16),
-    primaryLightDefault:
-      mode === 'dark' ? `rgba(${rgbString}, 0.14)` : mixRgb(rgb, [255, 255, 255], 0.91),
-    primaryLightHover:
-      mode === 'dark' ? `rgba(${rgbString}, 0.20)` : mixRgb(rgb, [255, 255, 255], 0.85),
+    primaryLightDefault,
+    primaryLightHover,
     primaryLightActive:
       mode === 'dark' ? `rgba(${rgbString}, 0.26)` : mixRgb(rgb, [255, 255, 255], 0.78),
     buttonPrimary,
     buttonHover: mixRgb(buttonRgb, [255, 255, 255], 0.13),
     buttonActive: mixRgb(buttonRgb, [0, 0, 0], 0.15),
     buttonRgbString: `${buttonRgb[0]}, ${buttonRgb[1]}, ${buttonRgb[2]}`,
+    link: effectiveHex,
+    linkHover: primaryHover,
+    navActiveBg: primaryLightDefault,
+    navActiveHoverBg: primaryLightHover,
+    navActiveInk: effectiveHex,
+    navActiveBorder: `rgba(${rgbString}, ${mode === 'dark' ? '0.28' : '0.22'})`,
   }
 }
 
@@ -277,9 +201,20 @@ export interface ThemePalette {
   colorFillTertiary: string
   colorFillQuaternary: string
   colorText: string
+  colorTextHeading: string
   colorTextSecondary: string
   colorTextTertiary: string
   colorTextQuaternary: string
+  link: string
+  linkHover: string
+  primaryShadow: string
+  tipBg: string
+  tipInk: string
+  tipBorder: string
+  navActiveBg: string
+  navActiveHoverBg: string
+  navActiveInk: string
+  navActiveBorder: string
   colorCodeBg: string
   colorCodeText: string
   terminalBg: string
@@ -352,10 +287,10 @@ export const themeModeOptions: Array<{ value: ThemeMode; label: string }> = [
 ]
 
 const APP_FONT_FAMILY =
-  "-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', sans-serif"
+  "Geist, -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', sans-serif"
 const APP_SERIF_FONT_FAMILY = "'Songti SC', 'STSong', 'Noto Serif SC', Georgia, serif"
 const APP_MONO_FONT_FAMILY =
-  "'SFMono-Regular', ui-monospace, Menlo, Monaco, Consolas, 'Liberation Mono', monospace"
+  "'Geist Mono', 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', monospace"
 const APP_FONT_SIZE = 14
 const APP_LINE_HEIGHT_PX = 22
 const APP_LINE_HEIGHT = APP_LINE_HEIGHT_PX / APP_FONT_SIZE
@@ -384,26 +319,37 @@ const THEME_PALETTES: Record<ResolvedThemeMode, ThemePalette> = {
     primaryLightHover: '#cdebe4',
     primaryLightActive: '#bce3da',
     primaryDisabled: '#9dc2bb',
-    colorSuccess: '#128064',
-    colorWarning: '#b8741a',
-    colorDanger: '#c94f38',
-    colorInfo: '#0f6a5c',
-    controlOutline: 'rgba(15, 106, 92, 0.16)',
-    colorBgBase: '#f5f5f7',
-    colorBgLayout: '#f5f5f7',
+    colorSuccess: '#16805a',
+    colorWarning: '#b4690e',
+    colorDanger: '#cf222e',
+    colorInfo: '#1677ff',
+    controlOutline: 'rgba(22, 119, 255, 0.16)',
+    colorBgBase: '#f4f4f4',
+    colorBgLayout: '#f4f4f4',
     colorBgContainer: '#ffffff',
     colorBgElevated: '#ffffff',
-    colorBgMuted: '#ebedf0',
-    colorBorder: '#dfe2e7',
-    colorBorderSecondary: '#e8eaee',
-    colorFill: '#c8cdd5',
-    colorFillSecondary: '#dadfe6',
-    colorFillTertiary: '#ebedf0',
-    colorFillQuaternary: 'rgba(29, 29, 31, 0.036)',
-    colorText: '#1d1d1f',
-    colorTextSecondary: '#515156',
+    colorBgMuted: '#fafafa',
+    colorBorder: '#e5e5e5',
+    colorBorderSecondary: '#eaeaea',
+    colorFill: '#d4d4d8',
+    colorFillSecondary: '#e4e4e7',
+    colorFillTertiary: '#f4f4f5',
+    colorFillQuaternary: '#fafafa',
+    colorText: '#444444',
+    colorTextHeading: '#000000',
+    colorTextSecondary: '#666666',
     colorTextTertiary: '#76767d',
     colorTextQuaternary: '#9a9aa1',
+    link: '#1677ff',
+    linkHover: '#69b1ff',
+    primaryShadow: '0 2px 0 rgba(5, 145, 255, 0.12)',
+    tipBg: '#171717',
+    tipInk: '#ffffff',
+    tipBorder: 'transparent',
+    navActiveBg: '#e6f4ff',
+    navActiveHoverBg: '#d9ecff',
+    navActiveInk: '#1677ff',
+    navActiveBorder: 'rgba(22, 119, 255, 0.22)',
     colorCodeBg: '#0f171e',
     colorCodeText: '#f1f5f9',
     terminalBg: '#0c1218',
@@ -471,26 +417,37 @@ const THEME_PALETTES: Record<ResolvedThemeMode, ThemePalette> = {
     primaryLightHover: 'rgba(45, 212, 191, 0.18)',
     primaryLightActive: 'rgba(45, 212, 191, 0.24)',
     primaryDisabled: 'rgba(100, 116, 139, 0.34)',
-    colorSuccess: '#34d399',
-    colorWarning: '#fbbf24',
-    colorDanger: '#f87171',
-    colorInfo: '#2dd4bf',
-    controlOutline: 'rgba(45, 212, 191, 0.22)',
-    colorBgBase: '#0b0e13',
-    colorBgLayout: '#0b0e13',
-    colorBgContainer: '#12161d',
-    colorBgElevated: '#181d26',
-    colorBgMuted: '#0e1218',
-    colorBorder: '#222936',
-    colorBorderSecondary: '#1b212c',
+    colorSuccess: '#61d6a5',
+    colorWarning: '#ffc062',
+    colorDanger: '#ff7b83',
+    colorInfo: '#1668dc',
+    controlOutline: 'rgba(60, 137, 232, 0.24)',
+    colorBgBase: '#000000',
+    colorBgLayout: '#000000',
+    colorBgContainer: '#0a0a0a',
+    colorBgElevated: '#0a0a0a',
+    colorBgMuted: '#161616',
+    colorBorder: '#2e2e2e',
+    colorBorderSecondary: '#222222',
     colorFill: '#333d4f',
     colorFillSecondary: '#252d3b',
     colorFillTertiary: '#1a202b',
-    colorFillQuaternary: 'rgba(226, 232, 240, 0.045)',
-    colorText: '#f1f5f9',
-    colorTextSecondary: '#94a3b8',
-    colorTextTertiary: '#64748b',
-    colorTextQuaternary: '#475569',
+    colorFillQuaternary: '#161616',
+    colorText: '#c2cad5',
+    colorTextHeading: '#ededed',
+    colorTextSecondary: '#a0a9b6',
+    colorTextTertiary: '#7c8594',
+    colorTextQuaternary: '#5c6472',
+    link: '#3c89e8',
+    linkHover: '#65a9f3',
+    primaryShadow: '0 2px 0 rgba(0, 40, 100, 0.28)',
+    tipBg: '#1f1f1f',
+    tipInk: '#ededed',
+    tipBorder: '#2e2e2e',
+    navActiveBg: '#112545',
+    navActiveHoverBg: '#15325b',
+    navActiveInk: '#65a9f3',
+    navActiveBorder: 'rgba(101, 169, 243, 0.28)',
     colorCodeBg: '#080a0e',
     colorCodeText: '#f1f5f9',
     terminalBg: '#080a0e',
@@ -561,16 +518,14 @@ export function deriveCanvasTokens(canvasHex: string | undefined, mode: Resolved
   const bg = normalizeHexColor(canvasHex, fallback)
   const rgb = hexToRgbTuple(bg, fallback)
   if (mode === 'dark') {
-    const container =
-      bg === DEFAULT_DARK_CANVAS_COLOR ? '#12161d' : mixRgb(rgb, [226, 232, 240], 0.036)
-    const elevated =
-      bg === DEFAULT_DARK_CANVAS_COLOR ? '#181d26' : mixRgb(rgb, [226, 232, 240], 0.068)
-    const muted = bg === DEFAULT_DARK_CANVAS_COLOR ? '#0e1218' : mixRgb(rgb, [226, 232, 240], 0.018)
-    const border = bg === DEFAULT_DARK_CANVAS_COLOR ? '#222936' : mixRgb(rgb, [148, 163, 184], 0.14)
-    const borderSecondary =
-      bg === DEFAULT_DARK_CANVAS_COLOR ? '#1b212c' : mixRgb(rgb, [148, 163, 184], 0.095)
-    const containerRgb = hexToRgbTuple(container, '#12161d')
-    const elevatedRgb = hexToRgbTuple(elevated, '#181d26')
+    const isDefault = bg === DEFAULT_DARK_CANVAS_COLOR
+    const container = isDefault ? '#0a0a0a' : mixRgb(rgb, [226, 232, 240], 0.036)
+    const elevated = isDefault ? '#0a0a0a' : mixRgb(rgb, [226, 232, 240], 0.068)
+    const muted = isDefault ? '#161616' : mixRgb(rgb, [226, 232, 240], 0.018)
+    const border = isDefault ? '#2e2e2e' : mixRgb(rgb, [148, 163, 184], 0.14)
+    const borderSecondary = isDefault ? '#222222' : mixRgb(rgb, [148, 163, 184], 0.095)
+    const containerRgb = hexToRgbTuple(container, '#0a0a0a')
+    const elevatedRgb = hexToRgbTuple(elevated, '#0a0a0a')
     return {
       colorBgBase: bg,
       colorBgLayout: bg,
@@ -579,18 +534,18 @@ export function deriveCanvasTokens(canvasHex: string | undefined, mode: Resolved
       colorBgMuted: muted,
       colorBorder: border,
       colorBorderSecondary: borderSecondary,
-      bgOat: mixRgb(rgb, [226, 232, 240], 0.052),
-      bgSurfaceSoft: mixRgb(rgb, [226, 232, 240], 0.044),
-      glassBg: `rgba(${containerRgb[0]}, ${containerRgb[1]}, ${containerRgb[2]}, 0.84)`,
-      glassBgStrong: `rgba(${elevatedRgb[0]}, ${elevatedRgb[1]}, ${elevatedRgb[2]}, 0.94)`,
+      bgOat: isDefault ? '#161616' : mixRgb(rgb, [226, 232, 240], 0.052),
+      bgSurfaceSoft: isDefault ? '#161616' : mixRgb(rgb, [226, 232, 240], 0.044),
+      glassBg: `rgba(${containerRgb[0]}, ${containerRgb[1]}, ${containerRgb[2]}, 0.94)`,
+      glassBgStrong: `rgba(${elevatedRgb[0]}, ${elevatedRgb[1]}, ${elevatedRgb[2]}, 0.98)`,
       dataPanelBg: container,
       dataPanelBorder: border,
     }
   }
-  const muted = bg === DEFAULT_LIGHT_CANVAS_COLOR ? '#ebedf0' : mixRgb(rgb, [15, 23, 42], 0.042)
-  const border = bg === DEFAULT_LIGHT_CANVAS_COLOR ? '#dfe2e7' : mixRgb(rgb, [15, 23, 42], 0.092)
-  const borderSecondary =
-    bg === DEFAULT_LIGHT_CANVAS_COLOR ? '#e8eaee' : mixRgb(rgb, [15, 23, 42], 0.056)
+  const isDefaultLight = bg === DEFAULT_LIGHT_CANVAS_COLOR
+  const muted = isDefaultLight ? '#fafafa' : mixRgb(rgb, [15, 23, 42], 0.042)
+  const border = isDefaultLight ? '#e5e5e5' : mixRgb(rgb, [15, 23, 42], 0.092)
+  const borderSecondary = isDefaultLight ? '#eaeaea' : mixRgb(rgb, [15, 23, 42], 0.056)
   return {
     colorBgBase: bg,
     colorBgLayout: bg,
@@ -599,37 +554,131 @@ export function deriveCanvasTokens(canvasHex: string | undefined, mode: Resolved
     colorBgMuted: muted,
     colorBorder: border,
     colorBorderSecondary: borderSecondary,
-    bgOat: bg === DEFAULT_LIGHT_CANVAS_COLOR ? '#e6e8ec' : mixRgb(rgb, [15, 23, 42], 0.064),
+    bgOat: isDefaultLight ? '#fafafa' : mixRgb(rgb, [15, 23, 42], 0.064),
     bgSurfaceSoft: '#fafafa',
-    glassBg: 'rgba(255, 255, 255, 0.84)',
-    glassBgStrong: 'rgba(255, 255, 255, 0.94)',
+    glassBg: 'rgba(255, 255, 255, 0.96)',
+    glassBgStrong: '#ffffff',
     dataPanelBg: '#ffffff',
     dataPanelBorder: border,
   }
+}
+
+export function resolveDefaultSkyStops(
+  resolvedMode: ResolvedThemeMode,
+  accentColor?: string,
+): [string, string, string] {
+  const accent = deriveAccentTokens(accentColor, resolvedMode)
+  if (normalizeHexColor(accentColor) === DEFAULT_ACCENT_COLOR) {
+    return resolvedMode === 'dark'
+      ? ['#1668dc', '#3c89e8', '#22d3ee']
+      : ['#1677ff', '#4096ff', '#38bdf8']
+  }
+  return [
+    accent.primary,
+    accent.primaryHover,
+    mixRgb(hexToRgbTuple(accent.primary), [255, 255, 255], resolvedMode === 'dark' ? 0.36 : 0.42),
+  ]
 }
 
 export function getThemePalette(
   themeMode: ThemeMode | ResolvedThemeMode,
   accentColor?: string,
   canvasColor?: string,
+  overrides?: ModeColorOverrides,
 ): ThemePalette {
   const resolvedMode = themeMode === 'system' ? resolveThemeMode(themeMode) : themeMode
   const base = THEME_PALETTES[resolvedMode]
   const accent = deriveAccentTokens(accentColor, resolvedMode)
   const canvas = deriveCanvasTokens(canvasColor, resolvedMode)
+  const isDark = resolvedMode === 'dark'
+
+  let colorBgContainer = canvas.colorBgContainer
+  let colorBgElevated = canvas.colorBgElevated
+  let colorBgMuted = canvas.colorBgMuted
+  let dataPanelBg = canvas.dataPanelBg
+  let glassBg = canvas.glassBg
+  let glassBgStrong = canvas.glassBgStrong
+
+  if (overrides?.surface) {
+    const surfaceHex = normalizeHexColor(overrides.surface, colorBgContainer)
+    const sRgb = hexToRgbTuple(surfaceHex, colorBgContainer)
+    colorBgContainer = surfaceHex
+    colorBgElevated = surfaceHex
+    dataPanelBg = surfaceHex
+    glassBgStrong = surfaceHex
+    glassBg = `rgba(${sRgb[0]}, ${sRgb[1]}, ${sRgb[2]}, ${isDark ? '0.94' : '0.96'})`
+    colorBgMuted = isDark ? mixRgb(sRgb, [255, 255, 255], 0.06) : mixRgb(sRgb, [15, 23, 42], 0.03)
+  }
+
+  const surfaceRgb = hexToRgbTuple(colorBgContainer)
+  let colorBorder = canvas.colorBorder
+  let colorBorderSecondary = canvas.colorBorderSecondary
+  let dataPanelBorder = canvas.dataPanelBorder
+  if (overrides?.border) {
+    const borderHex = normalizeHexColor(overrides.border, colorBorder)
+    const bRgb = hexToRgbTuple(borderHex, colorBorder)
+    colorBorder = borderHex
+    dataPanelBorder = borderHex
+    colorBorderSecondary = mixRgb(bRgb, surfaceRgb, 0.38)
+  }
+
+  let navActiveBg = accent.navActiveBg
+  let navActiveHoverBg = accent.navActiveHoverBg
+  let navActiveInk = accent.navActiveInk
+  let navActiveBorder = accent.navActiveBorder
+  if (overrides?.navActive) {
+    const navHex = normalizeHexColor(overrides.navActive, navActiveInk)
+    const nRgb = hexToRgbTuple(navHex, navActiveInk)
+    const nRgbStr = `${nRgb[0]}, ${nRgb[1]}, ${nRgb[2]}`
+    navActiveBg = isDark ? `rgba(${nRgbStr}, 0.24)` : mixRgb(nRgb, [255, 255, 255], 0.9)
+    navActiveHoverBg = isDark ? `rgba(${nRgbStr}, 0.32)` : mixRgb(nRgb, [255, 255, 255], 0.84)
+    navActiveInk = isDark ? mixRgb(nRgb, [255, 255, 255], 0.34) : navHex
+    navActiveBorder = `rgba(${nRgbStr}, ${isDark ? '0.36' : '0.26'})`
+  }
+
+  const colorTextHeading = overrides?.ink
+    ? normalizeHexColor(overrides.ink, base.colorTextHeading)
+    : base.colorTextHeading
+  const colorText = overrides?.text
+    ? normalizeHexColor(overrides.text, base.colorText)
+    : base.colorText
+  const colorTextSecondary = overrides?.muted
+    ? normalizeHexColor(overrides.muted, base.colorTextSecondary)
+    : base.colorTextSecondary
+  const colorTextTertiary = overrides?.muted
+    ? mixRgb(hexToRgbTuple(colorTextSecondary, base.colorTextSecondary), surfaceRgb, 0.22)
+    : base.colorTextTertiary
+
+  const colorSuccess = overrides?.success
+    ? normalizeHexColor(overrides.success, base.colorSuccess)
+    : base.colorSuccess
+  const colorWarning = overrides?.warning
+    ? normalizeHexColor(overrides.warning, base.colorWarning)
+    : base.colorWarning
+  const colorDanger = overrides?.danger
+    ? normalizeHexColor(overrides.danger, base.colorDanger)
+    : base.colorDanger
+
   return {
     ...base,
     colorBgBase: canvas.colorBgBase,
     colorBgLayout: canvas.colorBgLayout,
-    colorBgContainer: canvas.colorBgContainer,
-    colorBgElevated: canvas.colorBgElevated,
-    colorBgMuted: canvas.colorBgMuted,
-    colorBorder: canvas.colorBorder,
-    colorBorderSecondary: canvas.colorBorderSecondary,
-    glassBg: canvas.glassBg,
-    glassBgStrong: canvas.glassBgStrong,
-    dataPanelBg: canvas.dataPanelBg,
-    dataPanelBorder: canvas.dataPanelBorder,
+    colorBgContainer,
+    colorBgElevated,
+    colorBgMuted,
+    colorBorder,
+    colorBorderSecondary,
+    glassBg,
+    glassBgStrong,
+    dataPanelBg,
+    dataPanelBorder,
+    colorTextHeading,
+    colorText,
+    colorTextSecondary,
+    colorTextTertiary,
+    colorSuccess,
+    colorWarning,
+    colorDanger,
     primary: accent.primary,
     primaryRgb: accent.primaryRgb,
     primaryHover: accent.primaryHover,
@@ -643,7 +692,7 @@ export function getThemePalette(
     colorPrimaryBgHover: accent.primaryLightHover,
     colorPrimaryBorder: `rgba(${accent.primaryRgb}, 0.26)`,
     colorPrimaryBorderHover: `rgba(${accent.primaryRgb}, 0.44)`,
-    accentBlue: resolvedMode === 'dark' ? base.colorText : accent.primary,
+    accentBlue: resolvedMode === 'dark' ? colorText : accent.primary,
     accentBlueRgb: resolvedMode === 'dark' ? '241, 245, 249' : accent.primaryRgb,
     accentCyan: accent.primary,
     accentCyanRgb: accent.primaryRgb,
@@ -654,6 +703,12 @@ export function getThemePalette(
         ? `rgba(${accent.primaryRgb}, 0.055)`
         : `rgba(${accent.primaryRgb}, 0.036)`,
     dataRowSelectedBg: accent.primaryLightDefault,
+    link: accent.link,
+    linkHover: accent.linkHover,
+    navActiveBg,
+    navActiveHoverBg,
+    navActiveInk,
+    navActiveBorder,
   }
 }
 
@@ -690,16 +745,45 @@ export function readTerminalThemeColors() {
   }
 }
 
+function deriveSemanticAntdTokens(hex: string, resolvedMode: ResolvedThemeMode) {
+  const rgb = hexToRgbTuple(hex)
+  const rgbStr = `${rgb[0]}, ${rgb[1]}, ${rgb[2]}`
+  const isDark = resolvedMode === 'dark'
+  const hover = isDark ? mixRgb(rgb, [255, 255, 255], 0.18) : mixRgb(rgb, [255, 255, 255], 0.14)
+  const active = isDark ? mixRgb(rgb, [0, 0, 0], 0.12) : mixRgb(rgb, [0, 0, 0], 0.16)
+  return {
+    bg: isDark ? `rgba(${rgbStr}, 0.16)` : mixRgb(rgb, [255, 255, 255], 0.92),
+    bgHover: isDark ? `rgba(${rgbStr}, 0.24)` : mixRgb(rgb, [255, 255, 255], 0.84),
+    border: isDark ? `rgba(${rgbStr}, 0.32)` : mixRgb(rgb, [255, 255, 255], 0.68),
+    borderHover: isDark ? `rgba(${rgbStr}, 0.42)` : mixRgb(rgb, [255, 255, 255], 0.5),
+    hover,
+    active,
+    text: normalizeHexColor(hex),
+    textHover: hover,
+    textActive: active,
+  }
+}
+
 export function getAntdTheme(
   themeMode: ThemeMode | ResolvedThemeMode,
   accentColor?: string,
   canvasColor?: string,
   cornerRadius?: number,
+  overrides?: ModeColorOverrides,
 ): ThemeConfig {
   const resolvedMode = themeMode === 'system' ? resolveThemeMode(themeMode) : themeMode
-  const palette = getThemePalette(resolvedMode, accentColor, canvasColor)
+  const palette = getThemePalette(resolvedMode, accentColor, canvasColor, overrides)
   const accent = deriveAccentTokens(accentColor, resolvedMode)
   const radiusScale = deriveCornerRadiusScale(cornerRadius)
+  const customSuccess = overrides?.success
+    ? deriveSemanticAntdTokens(palette.colorSuccess, resolvedMode)
+    : undefined
+  const customWarning = overrides?.warning
+    ? deriveSemanticAntdTokens(palette.colorWarning, resolvedMode)
+    : undefined
+  const customDanger = overrides?.danger
+    ? deriveSemanticAntdTokens(palette.colorDanger, resolvedMode)
+    : undefined
 
   return {
     algorithm: resolvedMode === 'dark' ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
@@ -710,21 +794,22 @@ export function getAntdTheme(
       colorWarning: palette.colorWarning,
       colorError: palette.colorDanger,
       colorInfo: palette.colorInfo,
-      colorLink: palette.primary,
-      colorLinkHover: palette.primaryHover,
+      colorLink: palette.link,
+      colorLinkHover: palette.linkHover,
       colorLinkActive: palette.primaryActive,
       colorTextBase: palette.colorText,
       colorText: palette.colorText,
+      colorTextHeading: palette.colorTextHeading,
       colorTextSecondary: palette.colorTextSecondary,
       colorTextTertiary: palette.colorTextTertiary,
       colorTextQuaternary: palette.colorTextQuaternary,
       colorTextDisabled: palette.colorTextQuaternary,
+      colorTextLightSolid: palette.tipInk,
       colorBgBase: palette.colorBgBase,
       colorBgContainer: palette.colorBgContainer,
       colorBgElevated: palette.colorBgElevated,
       colorBgLayout: palette.colorBgLayout,
-      colorBgSpotlight:
-        resolvedMode === 'dark' ? 'rgba(13, 23, 38, 0.94)' : 'rgba(15, 23, 42, 0.86)',
+      colorBgSpotlight: palette.tipBg,
       colorBgMask: resolvedMode === 'dark' ? 'rgba(7, 17, 31, 0.72)' : 'rgba(15, 23, 42, 0.42)',
       colorPrimaryBg: palette.colorPrimaryBg,
       colorPrimaryBgHover: palette.colorPrimaryBgHover,
@@ -735,33 +820,59 @@ export function getAntdTheme(
       colorPrimaryText: palette.primary,
       colorPrimaryTextHover: palette.primaryHover,
       colorPrimaryTextActive: palette.primaryActive,
-      colorSuccessBg: resolvedMode === 'dark' ? 'rgba(74, 222, 128, 0.16)' : '#f0fdf4',
-      colorSuccessBgHover: resolvedMode === 'dark' ? 'rgba(74, 222, 128, 0.24)' : '#dcfce7',
-      colorSuccessBorder: resolvedMode === 'dark' ? 'rgba(74, 222, 128, 0.32)' : '#bbf7d0',
-      colorSuccessBorderHover: resolvedMode === 'dark' ? 'rgba(74, 222, 128, 0.42)' : '#86efac',
-      colorSuccessHover: resolvedMode === 'dark' ? '#86efac' : '#16a34a',
-      colorSuccessActive: resolvedMode === 'dark' ? '#4ade80' : '#15803d',
-      colorSuccessText: resolvedMode === 'dark' ? '#86efac' : '#16a34a',
-      colorSuccessTextHover: resolvedMode === 'dark' ? '#86efac' : '#16a34a',
-      colorSuccessTextActive: resolvedMode === 'dark' ? '#4ade80' : '#15803d',
-      colorWarningBg: resolvedMode === 'dark' ? 'rgba(251, 146, 60, 0.16)' : '#fff7ed',
-      colorWarningBgHover: resolvedMode === 'dark' ? 'rgba(251, 146, 60, 0.24)' : '#fed7aa',
-      colorWarningBorder: resolvedMode === 'dark' ? 'rgba(251, 146, 60, 0.32)' : '#fdba74',
-      colorWarningBorderHover: resolvedMode === 'dark' ? 'rgba(251, 146, 60, 0.42)' : '#fb923c',
-      colorWarningHover: resolvedMode === 'dark' ? '#fdba74' : '#ea580c',
-      colorWarningActive: resolvedMode === 'dark' ? '#fb923c' : '#c2410c',
-      colorWarningText: resolvedMode === 'dark' ? '#fdba74' : '#ea580c',
-      colorWarningTextHover: resolvedMode === 'dark' ? '#fdba74' : '#ea580c',
-      colorWarningTextActive: resolvedMode === 'dark' ? '#fb923c' : '#c2410c',
-      colorErrorBg: resolvedMode === 'dark' ? 'rgba(248, 113, 113, 0.16)' : '#fef2f2',
-      colorErrorBgHover: resolvedMode === 'dark' ? 'rgba(248, 113, 113, 0.24)' : '#fecaca',
-      colorErrorBorder: resolvedMode === 'dark' ? 'rgba(248, 113, 113, 0.32)' : '#fca5a5',
-      colorErrorBorderHover: resolvedMode === 'dark' ? 'rgba(248, 113, 113, 0.42)' : '#f87171',
-      colorErrorHover: resolvedMode === 'dark' ? '#fca5a5' : '#dc2626',
-      colorErrorActive: resolvedMode === 'dark' ? '#f87171' : '#b91c1c',
-      colorErrorText: resolvedMode === 'dark' ? '#fca5a5' : '#dc2626',
-      colorErrorTextHover: resolvedMode === 'dark' ? '#fca5a5' : '#dc2626',
-      colorErrorTextActive: resolvedMode === 'dark' ? '#f87171' : '#b91c1c',
+      colorSuccessBg:
+        customSuccess?.bg ?? (resolvedMode === 'dark' ? 'rgba(74, 222, 128, 0.16)' : '#f0fdf4'),
+      colorSuccessBgHover:
+        customSuccess?.bgHover ??
+        (resolvedMode === 'dark' ? 'rgba(74, 222, 128, 0.24)' : '#dcfce7'),
+      colorSuccessBorder:
+        customSuccess?.border ?? (resolvedMode === 'dark' ? 'rgba(74, 222, 128, 0.32)' : '#bbf7d0'),
+      colorSuccessBorderHover:
+        customSuccess?.borderHover ??
+        (resolvedMode === 'dark' ? 'rgba(74, 222, 128, 0.42)' : '#86efac'),
+      colorSuccessHover: customSuccess?.hover ?? (resolvedMode === 'dark' ? '#86efac' : '#16a34a'),
+      colorSuccessActive:
+        customSuccess?.active ?? (resolvedMode === 'dark' ? '#4ade80' : '#15803d'),
+      colorSuccessText: customSuccess?.text ?? (resolvedMode === 'dark' ? '#86efac' : '#16a34a'),
+      colorSuccessTextHover:
+        customSuccess?.textHover ?? (resolvedMode === 'dark' ? '#86efac' : '#16a34a'),
+      colorSuccessTextActive:
+        customSuccess?.textActive ?? (resolvedMode === 'dark' ? '#4ade80' : '#15803d'),
+      colorWarningBg:
+        customWarning?.bg ?? (resolvedMode === 'dark' ? 'rgba(251, 146, 60, 0.16)' : '#fff7ed'),
+      colorWarningBgHover:
+        customWarning?.bgHover ??
+        (resolvedMode === 'dark' ? 'rgba(251, 146, 60, 0.24)' : '#fed7aa'),
+      colorWarningBorder:
+        customWarning?.border ?? (resolvedMode === 'dark' ? 'rgba(251, 146, 60, 0.32)' : '#fdba74'),
+      colorWarningBorderHover:
+        customWarning?.borderHover ??
+        (resolvedMode === 'dark' ? 'rgba(251, 146, 60, 0.42)' : '#fb923c'),
+      colorWarningHover: customWarning?.hover ?? (resolvedMode === 'dark' ? '#fdba74' : '#ea580c'),
+      colorWarningActive:
+        customWarning?.active ?? (resolvedMode === 'dark' ? '#fb923c' : '#c2410c'),
+      colorWarningText: customWarning?.text ?? (resolvedMode === 'dark' ? '#fdba74' : '#ea580c'),
+      colorWarningTextHover:
+        customWarning?.textHover ?? (resolvedMode === 'dark' ? '#fdba74' : '#ea580c'),
+      colorWarningTextActive:
+        customWarning?.textActive ?? (resolvedMode === 'dark' ? '#fb923c' : '#c2410c'),
+      colorErrorBg:
+        customDanger?.bg ?? (resolvedMode === 'dark' ? 'rgba(248, 113, 113, 0.16)' : '#fef2f2'),
+      colorErrorBgHover:
+        customDanger?.bgHover ??
+        (resolvedMode === 'dark' ? 'rgba(248, 113, 113, 0.24)' : '#fecaca'),
+      colorErrorBorder:
+        customDanger?.border ?? (resolvedMode === 'dark' ? 'rgba(248, 113, 113, 0.32)' : '#fca5a5'),
+      colorErrorBorderHover:
+        customDanger?.borderHover ??
+        (resolvedMode === 'dark' ? 'rgba(248, 113, 113, 0.42)' : '#f87171'),
+      colorErrorHover: customDanger?.hover ?? (resolvedMode === 'dark' ? '#fca5a5' : '#dc2626'),
+      colorErrorActive: customDanger?.active ?? (resolvedMode === 'dark' ? '#f87171' : '#b91c1c'),
+      colorErrorText: customDanger?.text ?? (resolvedMode === 'dark' ? '#fca5a5' : '#dc2626'),
+      colorErrorTextHover:
+        customDanger?.textHover ?? (resolvedMode === 'dark' ? '#fca5a5' : '#dc2626'),
+      colorErrorTextActive:
+        customDanger?.textActive ?? (resolvedMode === 'dark' ? '#f87171' : '#b91c1c'),
       colorInfoBg: palette.colorPrimaryBg,
       colorInfoBgHover: palette.colorPrimaryBgHover,
       colorInfoBorder: palette.colorPrimaryBorder,
@@ -827,8 +938,8 @@ export function getAntdTheme(
             }
           : {},
       Tooltip: {
-        colorBgSpotlight: palette.colorBgElevated,
-        colorTextLightSolid: palette.colorText,
+        colorBgSpotlight: palette.tipBg,
+        colorTextLightSolid: palette.tipInk,
         fontSize: APP_SUPPORTING_FONT_SIZE,
         lineHeight: APP_SUPPORTING_LINE_HEIGHT_PX / APP_SUPPORTING_FONT_SIZE,
         controlHeight: 28,
@@ -923,11 +1034,8 @@ export function getAntdTheme(
         colorPrimary: accent.buttonPrimary,
         colorPrimaryHover: accent.buttonHover,
         colorPrimaryActive: accent.buttonActive,
-        primaryShadow:
-          resolvedMode === 'dark'
-            ? 'inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 8px 20px -6px rgba(0, 0, 0, 0.55)'
-            : `inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 10px 24px -8px rgba(${accent.buttonRgbString}, 0.34)`,
-        defaultShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 2px rgba(23, 33, 28, 0.04)',
+        primaryShadow: palette.primaryShadow,
+        defaultShadow: 'none',
         dangerShadow: 'none',
         defaultBorderColor: palette.colorBorder,
         defaultColor: palette.colorText,
@@ -938,8 +1046,8 @@ export function getAntdTheme(
         defaultActiveBg: palette.colorFillSecondary,
         defaultActiveBorderColor: palette.colorPrimaryBorder,
         defaultActiveColor: palette.colorText,
-        primaryColor: '#f7f4ee',
-        solidTextColor: '#f7f4ee',
+        primaryColor: '#ffffff',
+        solidTextColor: '#ffffff',
         dangerColor: '#ffffff',
         fontWeight: 600,
         borderRadius: radiusScale.button,
@@ -996,8 +1104,7 @@ export function getAntdTheme(
       },
       Drawer: {
         colorBgElevated: palette.colorBgContainer,
-        colorBgMask:
-          resolvedMode === 'dark' ? 'rgba(3, 6, 14, 0.58)' : 'rgba(15, 23, 42, 0.22)',
+        colorBgMask: resolvedMode === 'dark' ? 'rgba(3, 6, 14, 0.58)' : 'rgba(15, 23, 42, 0.22)',
       },
       Modal: {
         titleFontSize: APP_SECTION_FONT_SIZE,
@@ -1007,8 +1114,10 @@ export function getAntdTheme(
         contentBg: palette.colorBgContainer,
         footerBg: 'transparent',
         titleColor: palette.colorText,
-        colorBgMask:
-          resolvedMode === 'dark' ? 'rgba(3, 6, 14, 0.58)' : 'rgba(15, 23, 42, 0.22)',
+        colorBgMask: resolvedMode === 'dark' ? 'rgba(3, 6, 14, 0.58)' : 'rgba(15, 23, 42, 0.22)',
+      },
+      Notification: {
+        width: 320,
       },
       Progress: {
         defaultColor: palette.primary,
@@ -1054,48 +1163,36 @@ export function applyAppTheme(
   accentColor?: string,
   canvasColor?: string,
   options?: {
-    paperGrain?: boolean
-    overviewHeroStyle?: OverviewHeroStyle
-    overviewGradientPreset?: OverviewGradientPresetId
-    overviewGradientStops?: [string, string, string]
     cornerRadius?: number
+    colors?: ModeColorOverrides
   },
 ) {
   if (typeof document === 'undefined') return
   const resolvedMode = resolveThemeMode(themeMode)
-  const palette = getThemePalette(resolvedMode, accentColor, canvasColor)
+  const palette = getThemePalette(resolvedMode, accentColor, canvasColor, options?.colors)
   const accent = deriveAccentTokens(accentColor, resolvedMode)
   const canvas = deriveCanvasTokens(canvasColor, resolvedMode)
   const radiusScale = deriveCornerRadiusScale(options?.cornerRadius)
   const root = document.documentElement
   delete root.dataset.lightCanvas
   delete root.dataset.tableStyle
-  root.dataset.paperGrain = options?.paperGrain === false ? 'off' : 'on'
-  root.dataset.overviewHero = options?.overviewHeroStyle === 'spotlight' ? 'spotlight' : 'prism'
+  delete root.dataset.paperGrain
+  delete root.dataset.overviewHero
+  delete root.dataset.overviewGradient
   root.dataset.siderStyle = 'dual-rail'
 
-  const gradPresetId: OverviewGradientPresetId = options?.overviewGradientPreset ?? 'workbench'
-  const matchedPreset = OVERVIEW_GRADIENT_PRESETS.find((item) => item.id === gradPresetId)
-  const rawStops =
-    gradPresetId === 'custom'
-      ? (options?.overviewGradientStops ?? DEFAULT_OVERVIEW_GRADIENT_STOPS)
-      : (matchedPreset?.stops ?? DEFAULT_OVERVIEW_GRADIENT_STOPS)
-  const stop1 = normalizeHexColor(rawStops[0], DEFAULT_OVERVIEW_GRADIENT_STOPS[0])
-  const stop2 = normalizeHexColor(rawStops[1], DEFAULT_OVERVIEW_GRADIENT_STOPS[1])
-  const stop3 = normalizeHexColor(rawStops[2], DEFAULT_OVERVIEW_GRADIENT_STOPS[2])
-  const stop1Rgb = hexToRgbTuple(stop1)
-  const stop2Rgb = hexToRgbTuple(stop2)
-  const stop3Rgb = hexToRgbTuple(stop3)
+  const [defSky1, defSky2, defSky3] = resolveDefaultSkyStops(resolvedMode, accentColor)
+  const sky1 = options?.colors?.sky1 ? normalizeHexColor(options.colors.sky1, defSky1) : defSky1
+  const sky2 = options?.colors?.sky2 ? normalizeHexColor(options.colors.sky2, defSky2) : defSky2
+  const sky3 = options?.colors?.sky3 ? normalizeHexColor(options.colors.sky3, defSky3) : defSky3
 
-  root.dataset.overviewGradient = gradPresetId
-  root.style.setProperty('--soha-stage-custom-c1', stop1)
-  root.style.setProperty('--soha-stage-custom-c2', stop2)
-  root.style.setProperty('--soha-stage-custom-c3', stop3)
-  root.style.setProperty('--soha-stage-custom-c1-rgb', `${stop1Rgb[0]}, ${stop1Rgb[1]}, ${stop1Rgb[2]}`)
-  root.style.setProperty('--soha-stage-custom-c2-rgb', `${stop2Rgb[0]}, ${stop2Rgb[1]}, ${stop2Rgb[2]}`)
-  root.style.setProperty('--soha-stage-custom-c3-rgb', `${stop3Rgb[0]}, ${stop3Rgb[1]}, ${stop3Rgb[2]}`)
+  root.style.setProperty('--soha-sky-c1', sky1)
+  root.style.setProperty('--soha-sky-c2', sky2)
+  root.style.setProperty('--soha-sky-c3', sky3)
+  root.style.setProperty('--soha-sky-opacity', resolvedMode === 'dark' ? '0.38' : '0.44')
+  root.style.setProperty('--soha-login-sky-opacity', resolvedMode === 'dark' ? '0.48' : '0.56')
   const motion = antdTheme.getDesignToken(
-    getAntdTheme(resolvedMode, accentColor, canvasColor, options?.cornerRadius),
+    getAntdTheme(resolvedMode, accentColor, canvasColor, options?.cornerRadius, options?.colors),
   )
   root.style.setProperty(
     '--soha-motion-duration-fast',
@@ -1276,6 +1373,36 @@ export function applyAppTheme(
   root.style.setProperty('--soha-radius-btn', `${radiusScale.button}px`)
   root.style.setProperty('--soha-management-query-field-default-width', '300px')
   root.style.setProperty('--soha-management-toolbar-search-width', '300px')
+  root.style.setProperty('--soha-bg-wash', palette.colorBgLayout)
+  root.style.setProperty('--soha-paper', palette.colorBgContainer)
+  root.style.setProperty('--soha-panel-surface', 'var(--soha-paper)')
+  root.style.setProperty('--soha-slot', palette.colorBgMuted)
+  root.style.setProperty('--soha-line', palette.colorBorderSecondary)
+  root.style.setProperty('--soha-border', palette.colorBorder)
+  root.style.setProperty('--soha-ink', palette.colorTextHeading)
+  root.style.setProperty('--soha-text', palette.colorText)
+  root.style.setProperty('--soha-muted', palette.colorTextSecondary)
+  root.style.setProperty('--soha-inverse', '#ffffff')
+  root.style.setProperty('--soha-primary-shadow', palette.primaryShadow)
+  root.style.setProperty(
+    '--soha-shadow-float',
+    resolvedMode === 'dark'
+      ? '0 16px 48px rgba(0, 0, 0, 0.58)'
+      : '0 12px 42px rgba(15, 23, 42, 0.14), 0 1px 4px rgba(15, 23, 42, 0.06)',
+  )
+  root.style.setProperty('--soha-link', palette.link)
+  root.style.setProperty('--soha-link-hover', palette.linkHover)
+  root.style.setProperty('--soha-tip-bg', palette.tipBg)
+  root.style.setProperty('--soha-tip-ink', palette.tipInk)
+  root.style.setProperty('--soha-tip-border', palette.tipBorder)
+  root.style.setProperty('--soha-nav-active-bg', palette.navActiveBg)
+  root.style.setProperty('--soha-nav-active-hover-bg', palette.navActiveHoverBg)
+  root.style.setProperty('--soha-nav-active-ink', palette.navActiveInk)
+  root.style.setProperty('--soha-nav-active-border', palette.navActiveBorder)
+  root.style.setProperty('--soha-green', palette.colorSuccess)
+  root.style.setProperty('--soha-amber', palette.colorWarning)
+  root.style.setProperty('--soha-red', palette.colorDanger)
+  root.style.setProperty('--soha-right-rail-width', '0px')
   root.style.setProperty('color-scheme', resolvedMode)
 
   document.body.setAttribute('theme-mode', resolvedMode)

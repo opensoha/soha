@@ -1,7 +1,7 @@
 {
   "schemaVersion": "authorization.opensoha.io/v1",
   "catalogVersion": "2.0.0",
-  "contentHash": "sha256:a9122d88cc03ff2fe584e8c2df615b0ac824ebe091ef9378d2be1ad691ee71e6",
+  "contentHash": "sha256:91ad1e5c5485db5210dbae9c3c9a91b9bae6a52d72adc6addd7bc6adeaa99dad",
   "permissions": [
     {
       "key": "access.directory.create",
@@ -7807,6 +7807,21 @@
       "assignable": true
     },
     {
+      "key": "platform.nodes.metrics.view",
+      "domain": "platform",
+      "resource": "nodes.metrics",
+      "action": "view",
+      "displayName": "查看节点指标",
+      "riskLevel": "read",
+      "scopeKinds": [
+        "workspace",
+        "cluster"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
       "key": "platform.nodes.update",
       "domain": "platform",
       "resource": "nodes",
@@ -8015,81 +8030,6 @@
         "cluster",
         "namespace",
         "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "active",
-      "assignable": true
-    },
-    {
-      "key": "platform.resource-monitoring.conntrack.view",
-      "domain": "platform",
-      "resource": "resource-monitoring.conntrack",
-      "action": "view",
-      "displayName": "查看资源监控连接跟踪",
-      "riskLevel": "read",
-      "scopeKinds": [
-        "workspace",
-        "cluster"
-      ],
-      "approvalPolicy": "never",
-      "status": "active",
-      "assignable": true
-    },
-    {
-      "key": "platform.resource-monitoring.cpu.view",
-      "domain": "platform",
-      "resource": "resource-monitoring.cpu",
-      "action": "view",
-      "displayName": "查看资源监控CPU",
-      "riskLevel": "read",
-      "scopeKinds": [
-        "workspace",
-        "cluster"
-      ],
-      "approvalPolicy": "never",
-      "status": "active",
-      "assignable": true
-    },
-    {
-      "key": "platform.resource-monitoring.memory.view",
-      "domain": "platform",
-      "resource": "resource-monitoring.memory",
-      "action": "view",
-      "displayName": "查看资源监控内存",
-      "riskLevel": "read",
-      "scopeKinds": [
-        "workspace",
-        "cluster"
-      ],
-      "approvalPolicy": "never",
-      "status": "active",
-      "assignable": true
-    },
-    {
-      "key": "platform.resource-monitoring.overview.view",
-      "domain": "platform",
-      "resource": "resource-monitoring.overview",
-      "action": "view",
-      "displayName": "查看资源监控总览",
-      "riskLevel": "read",
-      "scopeKinds": [
-        "workspace",
-        "cluster"
-      ],
-      "approvalPolicy": "never",
-      "status": "active",
-      "assignable": true
-    },
-    {
-      "key": "platform.resource-monitoring.pods.view",
-      "domain": "platform",
-      "resource": "resource-monitoring.pods",
-      "action": "view",
-      "displayName": "查看资源监控Pod 容量",
-      "riskLevel": "read",
-      "scopeKinds": [
-        "workspace",
-        "cluster"
       ],
       "approvalPolicy": "never",
       "status": "active",

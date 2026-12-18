@@ -14,7 +14,7 @@
   min-width: 180px;
 }
 .soha-template-adoption__change {
-  border-block-end: 1px solid var(--soha-border-color);
+  border-block-end: 1px solid var(--soha-border);
   padding-block: 8px;
 }
 .soha-template-adoption__change summary {

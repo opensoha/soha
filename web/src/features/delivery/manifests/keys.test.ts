@@ -6,14 +6,14 @@ describe('manifestKeys', () => {
     const filter = normalizeManifestFilter({
       serviceId: ' api ',
       clusterId: ' dev ',
-      namespace: ' team-a ',
+      namespaces: ' team-a,team-b ',
       search: ' ingress ',
     })
     expect(filter).toEqual({
       applicationId: undefined,
       serviceId: 'api',
       clusterId: 'dev',
-      namespace: 'team-a',
+      namespaces: 'team-a,team-b',
       search: 'ingress',
       page: undefined,
       pageSize: undefined,

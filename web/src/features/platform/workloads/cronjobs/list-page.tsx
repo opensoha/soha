@@ -17,47 +17,47 @@ import {
   platformResourceTarget,
   usePlatformMutation,
 } from '@/features/platform/shared/use-platform-mutation'
-import {
-  buildWorkloadDetailPath,
-  includesSearch,
-  normalizeSearchKeyword,
-} from '@/features/platform/workloads-model'
+import { buildWorkloadDetailPath } from '@/features/platform/workloads-model'
 import {
   useWorkloadListAIContext,
   useWorkloadTableDensity,
-  WorkloadQueryPanel,
   workloadRowAIContext,
-  WorkloadSearchInput,
   WorkloadTableEmpty,
 } from '@/features/platform/workloads/shared/list-controls'
 import { WorkloadQuickEditModal } from '@/features/platform/workloads/shared/workload-quick-edit-modal'
 import '@/features/platform/workloads/styles.css'
+import { ResourceNamespaceSelect } from '@/features/platform/shared/resource-namespace-select'
+import { ResourceSearchInput } from '@/features/platform/shared/resource-search-input'
+import {
+  matchesCompiledSearch,
+  useResourceSearch,
+} from '@/features/platform/shared/resource-search'
+import {
+  ResourceNamespaceProvider,
+  useResourceNamespaces,
+} from '@/features/platform/shared/use-resource-namespaces'
 import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
 import { toScopeKey } from '@/types'
 import { readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatAgeSeconds, formatRelativeTime } from '@/utils/time'
-import {
-  DeleteOutlined,
-  FormOutlined,
-  PauseCircleOutlined,
-  PlayCircleOutlined,
-} from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { WorkloadCreateEntry } from '../shared/create-entry'
 import { cronJobMutations } from './mutations'
 import { cronJobQueries } from './queries'
 import type { CronJob } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 export function WorkloadsCronJobsPage() {
   const { t, localeCode } = useI18n()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { clusterId, namespace } = usePlatformScopeStore()
+  const { clusterId } = usePlatformScopeStore()
+  const resourceNamespace = useResourceNamespaces('workloads:cronjobs')
+  const namespace = resourceNamespace.namespacesParam
   const listRefresh = useWorkloadRefresh()
   const cronJobsQuery = useQuery({
     ...cronJobQueries.list(toScopeKey(clusterId, namespace)),
@@ -74,7 +74,7 @@ export function WorkloadsCronJobsPage() {
     target: platformResourceTarget,
   })
   const platformWriteBlocked = suspendMutation.blocked || removeMutation.blocked
-  const [searchKeyword, setSearchKeyword] = useState('')
+  const search = useResourceSearch()
   const [editTarget, setEditTarget] = useState<CronJob | null>(null)
   const { densityButton, tableSize } = useWorkloadTableDensity(localeCode)
   const workloadMutationCapability = useClusterCapability('workload.mutations', localeCode)
@@ -84,12 +84,12 @@ export function WorkloadsCronJobsPage() {
   const filteredCronJobs = useMemo(
     () =>
       cronJobs.filter((item) =>
-        includesSearch(
-          [item.name, item.namespace, item.schedule],
-          normalizeSearchKeyword(searchKeyword),
+        matchesCompiledSearch(
+          [item.name, item.namespace, item.schedule, item.suspend ? 'suspended' : 'active'],
+          search.compiled,
         ),
       ),
-    [cronJobs, searchKeyword],
+    [cronJobs, search.compiled],
   )
 
   useWorkloadListAIContext({
@@ -98,7 +98,7 @@ export function WorkloadsCronJobsPage() {
     kind: 'cronjobs',
     label: 'CronJobs',
     namespace,
-    searchKeyword,
+    searchKeyword: search.keyword,
   })
 
   useEffect(() => setEditTarget(null), [clusterId, namespace])
@@ -125,7 +125,7 @@ export function WorkloadsCronJobsPage() {
               {
                 key: 'update',
                 label: localeCode === 'zh_CN' ? '编辑' : 'Edit',
-                icon: <FormOutlined aria-hidden />,
+                icon: <AnimatedIcon name="file-pen" />,
                 disabled: platformWriteBlocked || yamlApplyCapability.disabled,
                 reason: yamlApplyCapability.reason,
                 run: () => setEditTarget(record),
@@ -144,9 +144,9 @@ export function WorkloadsCronJobsPage() {
                     ? '暂停'
                     : 'Suspend',
                 icon: record.suspend ? (
-                  <PlayCircleOutlined aria-hidden />
+                  <AnimatedIcon name="play-circle" />
                 ) : (
-                  <PauseCircleOutlined aria-hidden />
+                  <AnimatedIcon name="pause-circle" />
                 ),
                 disabled: platformWriteBlocked || workloadMutationCapability.disabled,
                 reason: workloadMutationCapability.reason,
@@ -177,7 +177,7 @@ export function WorkloadsCronJobsPage() {
               {
                 key: 'delete',
                 label: localeCode === 'zh_CN' ? '删除' : 'Delete',
-                icon: <DeleteOutlined aria-hidden />,
+                icon: <AnimatedIcon name="trash-2" />,
                 danger: true,
                 disabled: platformWriteBlocked || workloadMutationCapability.disabled,
                 reason: workloadMutationCapability.reason,
@@ -234,7 +234,7 @@ export function WorkloadsCronJobsPage() {
         render: (name: string, record: CronJob) => (
           <ResourceNameLink
             name={name}
-            to={buildWorkloadDetailPath('cronjobs', name, namespace, record.namespace, clusterId)}
+            to={buildWorkloadDetailPath('cronjobs', name, record.namespace, clusterId)}
             onNavigate={navigate}
           />
         ),
@@ -286,7 +286,7 @@ export function WorkloadsCronJobsPage() {
       },
       resourceActions.column,
     ],
-    [localeCode, t, namespace, clusterId, navigate, resourceActions.column],
+    [localeCode, t, clusterId, navigate, resourceActions.column],
   )
 
   const rowProps = useCallback(
@@ -313,72 +313,83 @@ export function WorkloadsCronJobsPage() {
   )
 
   return (
-    <div className="soha-page">
-      {resourceActions.isConfirming ? null : suspendMutation.feedback}
-      {resourceActions.isConfirming ? null : removeMutation.feedback}
+    <ResourceNamespaceProvider value={resourceNamespace.contextValue}>
+      <div className="soha-page">
+        {resourceActions.isConfirming ? null : suspendMutation.feedback}
+        {resourceActions.isConfirming ? null : removeMutation.feedback}
 
-      {resourceActions.confirmation}
-      <WorkloadQueryPanel
-        hasActiveFilters={Boolean(searchKeyword.trim())}
-        localeCode={localeCode}
-        onReset={() => setSearchKeyword('')}
-      >
-        <WorkloadSearchInput
-          label={localeCode === 'zh_CN' ? '关键词' : 'Keyword'}
-          value={searchKeyword}
-          onChange={setSearchKeyword}
-          placeholder={
-            localeCode === 'zh_CN'
-              ? '搜索 CronJob / Namespace / Schedule'
-              : 'Search cron job / namespace / schedule'
+        {resourceActions.confirmation}
+        <KubernetesResourceTable
+          resourceKey={'cronjobs'}
+          resourceLabel={'CronJobs'}
+          allRows={cronJobs}
+          filterKey={search.filterKey}
+          toolbarLeading={
+            <>
+              <ResourceNamespaceSelect
+                bare
+                clusterId={clusterId}
+                selectedList={resourceNamespace.selectedList}
+                isAll={resourceNamespace.isAll}
+                namespaces={resourceNamespace.namespaces}
+                namespacesLoading={resourceNamespace.namespacesLoading}
+                onChange={resourceNamespace.setSelection}
+              />
+              <ResourceSearchInput
+                value={search.keyword}
+                onChange={search.setKeyword}
+                regexMode={search.regexMode}
+                onRegexModeChange={search.setRegexMode}
+                invalid={search.compiled.invalid}
+                invalidMessage={search.compiled.error}
+                placeholder={
+                  localeCode === 'zh_CN'
+                    ? '搜索 CronJob / Namespace / Schedule'
+                    : 'Search cron job / namespace / schedule'
+                }
+              />
+            </>
           }
+          error={cronJobsQuery.isEnabled === false ? null : cronJobsQuery.error}
+          hasReadData={cronJobsQuery.data !== undefined}
+          onRetry={cronJobsQuery.isEnabled === false ? undefined : () => cronJobsQuery.refetch()}
+          className="soha-cronjobs-table soha-platform-table"
+          columnSettingIconOnly
+          columnSettingPlacement="header"
+          shellClassName="soha-management-table-shell"
+          headerExtra={
+            <ManagementTableToolbar>
+              {densityButton}
+              <WorkloadRefresh
+                compact
+                settings={listRefresh}
+                queries={[cronJobsQuery]}
+                resourceLabel="CronJobs"
+                disabled={!clusterId}
+                label={t('common.refresh', 'Refresh')}
+                onRefresh={() => cronJobsQuery.refetch()}
+              />
+            </ManagementTableToolbar>
+          }
+          columns={visibleColumns}
+          dataSource={filteredCronJobs}
+          rowKey={getNamespacedResourceKey}
+          onRow={rowProps}
+          loading={cronJobsQuery.isLoading}
+          localSorting
+          empty={tableEmpty}
+          tableSize={tableSize}
+          scroll={{ x: 'max-content' }}
         />
-      </WorkloadQueryPanel>
-      <KubernetesResourceTable
-        resourceKey={'cronjobs'}
-        resourceLabel={'CronJobs'}
-        allRows={cronJobs}
-        filterKey={searchKeyword}
-        error={cronJobsQuery.isEnabled === false ? null : cronJobsQuery.error}
-        hasReadData={cronJobsQuery.data !== undefined}
-        onRetry={cronJobsQuery.isEnabled === false ? undefined : () => cronJobsQuery.refetch()}
-        className="soha-cronjobs-table soha-platform-table"
-        columnSettingIconOnly
-        columnSettingPlacement="header"
-        shellClassName="soha-management-table-shell"
-        headerExtra={
-          <ManagementTableToolbar>
-            <WorkloadCreateEntry kind="CronJob" />
-            {densityButton}
-            <WorkloadRefresh
-              compact
-              settings={listRefresh}
-              queries={[cronJobsQuery]}
-              resourceLabel="CronJobs"
-              disabled={!clusterId}
-              label={t('common.refresh', 'Refresh')}
-              onRefresh={() => cronJobsQuery.refetch()}
-            />
-          </ManagementTableToolbar>
-        }
-        columns={visibleColumns}
-        dataSource={filteredCronJobs}
-        rowKey={getNamespacedResourceKey}
-        onRow={rowProps}
-        loading={cronJobsQuery.isLoading}
-        localSorting
-        empty={tableEmpty}
-        tableSize={tableSize}
-        scroll={{ x: 'max-content' }}
-      />
-      {editTarget ? (
-        <WorkloadQuickEditModal
-          kind="cronjobs"
-          name={editTarget.name}
-          namespace={editTarget.namespace}
-          onClose={() => setEditTarget(null)}
-        />
-      ) : null}
-    </div>
+        {editTarget ? (
+          <WorkloadQuickEditModal
+            kind="cronjobs"
+            name={editTarget.name}
+            namespace={editTarget.namespace}
+            onClose={() => setEditTarget(null)}
+          />
+        ) : null}
+      </div>
+    </ResourceNamespaceProvider>
   )
 }

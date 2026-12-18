@@ -1,7 +1,6 @@
 import { BooleanTag, MetadataTag } from '@/components/status-tag'
 import { useI18n } from '@/i18n'
 import { formatDateTime } from '@/utils/time'
-import { QuestionCircleOutlined } from '@ant-design/icons'
 import { Button, Card, Tooltip, Typography } from 'antd'
 import {
   WorkloadOverview,
@@ -9,6 +8,7 @@ import {
   WorkloadOverviewMetadata,
 } from '../../workloads/shared/workload-overview'
 import type { PriorityClassDetail } from './priority-model'
+import { AnimatedIcon } from '@/components/animated-icon'
 function Help({ title, help }: { title: string; help: string }) {
   return (
     <span className="soha-priority-card-title">
@@ -17,7 +17,7 @@ function Help({ title, help }: { title: string; help: string }) {
         <Button
           size="small"
           type="text"
-          icon={<QuestionCircleOutlined />}
+          icon={<AnimatedIcon name="circle-help" />}
           aria-label={title + ' info'}
         />
       </Tooltip>

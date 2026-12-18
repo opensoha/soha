@@ -2,6 +2,7 @@ import { test, expect, type Page, type BrowserContext } from '@playwright/test'
 import { baselineResponse } from '../fixtures/baseline-data'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import type { Pod } from '../../src/types/platform'
+import { switchThemeMode } from '../fixtures/shell'
 
 function containerStates(index: number): NonNullable<Pod['containerStatuses']> {
   const app = { name: 'app', kind: 'container', state: 'running', ready: true } as const
@@ -96,8 +97,14 @@ async function setup(
       localStorage.setItem(
         'soha-scope',
         JSON.stringify({
-          state: { clusterId: 'cluster-a', namespace },
-          version: 0,
+          state: {
+            clusterId: 'cluster-a',
+            namespace: null,
+            resourceNamespaces: {
+              'cluster-a::workloads:pods': namespace ? [namespace] : 'all',
+            },
+          },
+          version: 2,
         }),
       ),
     namespace,
@@ -111,7 +118,9 @@ async function setup(
         'platform.pods.view',
         'platform.nodes.view',
         ...(readonly ? [] : ['platform.pods.delete']),
-        ...(withSessions ? ['platform.pods.logs', 'platform.pods.exec'] : []),
+        ...(withSessions
+          ? ['platform.pods.logs', 'platform.pods.exec', 'platform.resource-creation.use']
+          : []),
       )
       body.data.visibleMenuIds!.push('workloads-pods')
       body.data.visibleMenus!.push({
@@ -180,13 +189,14 @@ async function setup(
     }
     if (url.pathname === '/api/v1/clusters/cluster-a/workloads/pods' && method === 'GET') {
       state.reads += 1
-      const scopeNamespace = url.searchParams.get('namespace')
-      state.namespaceReads.push(scopeNamespace)
+      const namespaces = url.searchParams.get('namespaces')
+      const selectedNamespaces = namespaces?.split(',')
+      state.namespaceReads.push(namespaces)
       return state.status === 200
         ? {
             body: {
-              data: scopeNamespace
-                ? state.pods.filter((pod) => pod.namespace === scopeNamespace)
+              data: selectedNamespaces
+                ? state.pods.filter((pod) => selectedNamespaces.includes(pod.namespace))
                 : state.pods,
             },
           }
@@ -286,10 +296,16 @@ test('namespace tag supports Enter and switches the Pod query and top toolbar to
   await expect(tag).toBeFocused()
   await tag.press('Enter')
   await expect.poll(() => state.namespaceReads.at(-1)).toBe('monitoring')
-  await expect(page.getByRole('group', { name: '资源范围' })).toContainText('monitoring')
+  await expect(page.locator('.soha-resource-namespace-select').first()).toContainText('monitoring')
   await expect(rows(page)).toHaveCount(1)
   await expect(rows(page).first()).toContainText('pod-0000')
-  expect(new URL(page.url()).searchParams.get('namespace')).toBe('monitoring')
+  const storedNamespaces = await page.evaluate(
+    () =>
+      JSON.parse(localStorage.getItem('soha-scope')!).state.resourceNamespaces[
+        'cluster-a::workloads:pods'
+      ],
+  )
+  expect(storedNamespaces).toEqual(['monitoring'])
   expect(state.deletes).toBe(0)
   expect(state.terminalTickets).toBe(0)
   verifyBrowserEvidence(evidence)
@@ -483,6 +499,37 @@ test('continuous virtual rows, full-result search/sort, selection and keyboard',
   verifyBrowserEvidence(evidence)
 })
 
+test('closing the node inspector keeps the same scrolled Pod table without refetching', async ({
+  context,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1680, height: 920 })
+  const { state, evidence } = await setup(context, page)
+  const nodeName = 'worker-with-a-long-dns-name.example.internal'
+  state.pods = state.pods.map((pod) => ({ ...pod, nodeName }))
+  await page.getByRole('button', { name: '刷新', exact: true }).click()
+  const links = holder(page).getByRole('link', { name: nodeName })
+  await expect(links.first()).toBeVisible()
+  await holder(page).hover()
+  await page.mouse.wheel(0, 5000)
+  await expect.poll(async () => (await anchor(page)).top).toBeGreaterThan(1000)
+  const before = await anchor(page)
+  const table = await holder(page).elementHandle()
+  await holder(page)
+    .locator(`[data-row-key="${before.key}"]`)
+    .getByRole('link', { name: nodeName })
+    .press('Enter')
+  await expect(page.getByText('资源分配', { exact: true })).toBeVisible()
+  const reads = state.reads
+  await page.getByRole('button', { name: '关闭右侧卡片', exact: true }).click()
+  await expect(page).toHaveURL(/\/workloads\/pods$/)
+  await expect(page.getByTestId('platform-split-detail-inspector')).toBeHidden()
+  expect(await holder(page).evaluate((body, original) => body === original, table)).toBe(true)
+  expect((await anchor(page)).key).toBe(before.key)
+  expect(state.reads).toBe(reads)
+  verifyBrowserEvidence(evidence)
+})
+
 test('manual and background refresh preserve the visible resource, errors remain truthful', async ({
   context,
   page,
@@ -532,7 +579,7 @@ for (const theme of ['light', 'dark']) {
     }))
     await page.getByRole('button', { name: '刷新', exact: true }).click()
     await expect(rows(page).first()).toContainText('very-long-kubernetes')
-    if (theme === 'dark') await page.getByLabel('切换到深色模式').click()
+    if (theme === 'dark') await switchThemeMode(page, 'dark')
     await expect
       .poll(() =>
         page
@@ -560,6 +607,10 @@ for (const theme of ['light', 'dark']) {
       )
       expect(overflow, `no page overflow at ${width}px`).toBe(false)
       if (width === 1440) {
+        const field = page.locator('.soha-platform-search-input')
+        await expect(field).toHaveCSS('width', '224px')
+        const namespace = page.locator('.soha-resource-namespace-select')
+        expect((await field.boundingBox())?.y).toBe((await namespace.boundingBox())?.y)
         await rows(page).first().locator('.soha-pod-container-cell').focus()
         await expectContainerColumnAligned(page)
         await page.screenshot({ path: info.outputPath(`pods-${theme}.png`) })
@@ -589,7 +640,7 @@ for (const theme of ['light', 'dark']) {
     }))
     await page.getByRole('button', { name: '刷新', exact: true }).click()
     await expect(rows(page)).toHaveCount(2)
-    if (theme === 'dark') await page.getByLabel('切换到深色模式').click()
+    if (theme === 'dark') await switchThemeMode(page, 'dark')
     const tag = rows(page).first().locator('.soha-namespace-scope-tag')
     await expect(tag).toHaveText('envoy-gateway-system-with-a-long-resource-namespace')
     await expect
@@ -715,8 +766,11 @@ for (const theme of ['light', 'dark']) {
     }))
     await page.getByRole('button', { name: '刷新', exact: true }).click()
     await expect(rows(page)).toHaveCount(values.length)
-    await page.getByRole('switch').click()
-    if (theme === 'dark') await page.getByLabel('切换到深色模式').click()
+    await page.getByRole('button', { name: /^自动刷新设置/ }).click()
+    await page.getByRole('switch', { name: '自动刷新', exact: true }).click()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('switch', { name: '自动刷新', exact: true })).toBeHidden()
+    if (theme === 'dark') await switchThemeMode(page, 'dark')
     await expect(page.getByRole('group', { name: '指标展示方案' })).toHaveCount(0)
     const cells = page.locator('.soha-pod-resource-limit-cell')
     await expect(cells).toHaveCount(values.length * 2)
@@ -767,7 +821,22 @@ for (const theme of ['light', 'dark']) {
       page
         .getByRole('columnheader', { name: 'CPU', exact: true })
         .evaluate((node) => node.getBoundingClientRect().width)
-    const widthBeforeFilter = await columnWidth()
+    let settledWidth = -1
+    await expect
+      .poll(async () => {
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+            ),
+        )
+        const current = await columnWidth()
+        const stable = current > 0 && current === settledWidth
+        settledWidth = current
+        return stable
+      })
+      .toBe(true)
+    const widthBeforeFilter = settledWidth
     await search(page).fill('pod-0000')
     await expect(rows(page)).toHaveCount(1)
     expect(await columnWidth()).toBe(widthBeforeFilter)
@@ -826,7 +895,8 @@ test('maximized session dock fills logs and terminal and keeps resize continuity
             shellHeight: shell.height,
             bottomGap: body.bottom - shell.bottom,
             fits:
-              Math.abs(rect.height - window.innerHeight) < 2 &&
+              rect.top === 8 &&
+              window.innerHeight - rect.bottom === 8 &&
               pane.height > body.height - 50 &&
               shell.height > body.height - toolbar.height - 120 &&
               shell.bottom <= body.bottom + 1 &&
@@ -850,6 +920,25 @@ test('maximized session dock fills logs and terminal and keeps resize continuity
   await menu.getByRole('menuitem', { name: '打开终端会话', exact: true }).click()
   await expect(dock.locator('.soha-terminal-shell .xterm')).toBeVisible()
   await dock.getByRole('button', { name: '最大化实时会话', exact: true }).click()
+  const heading = dock.locator('.soha-realtime-session-dock__identity')
+  await expect(heading.locator('strong')).toHaveText('实时会话')
+  await expect(heading).not.toContainText('cluster-a')
+  const tabStrip = dock.locator('.soha-realtime-session-tab-strip')
+  const tabLabels = tabStrip.locator('.soha-realtime-session-tab-label')
+  await expect(tabLabels.locator('.soha-realtime-session-tab-label__kind')).toHaveText([
+    '日志',
+    '终端',
+  ])
+  await expect(tabLabels.locator('svg')).toHaveCount(0)
+  await expect(tabLabels.nth(1)).toHaveAttribute('title', /cluster-a.*monitoring.*pod-0000/)
+  await expect
+    .poll(async () => {
+      const strip = (await tabStrip.boundingBox())!
+      const firstTab = (await tabStrip.getByRole('tab').first().boundingBox())!
+      return strip.height <= 34 && firstTab.x - strip.x <= 12
+    })
+    .toBe(true)
+  await page.screenshot({ path: test.info().outputPath('terminal-compact-tabs.png') })
   for (const viewport of [
     { width: 1440, height: 900 },
     { width: 390, height: 700 },
@@ -870,7 +959,9 @@ test('maximized session dock fills logs and terminal and keeps resize continuity
       .toBe(true)
   }
   await expect.poll(() => new Set(state.terminalRows).size).toBeGreaterThan(1)
-  const maximizedRows = Math.max(...state.terminalRows)
+  const maximizedRows = await dock.locator('.xterm-screen .xterm-rows > div').count()
+  expect(maximizedRows).toBeGreaterThan(0)
+  await expect.poll(() => state.terminalRows.at(-1)).toBe(maximizedRows)
   expect(state.terminalTickets).toBe(1)
   expect(state.terminalExpectedUid).toBe('pod-uid-0')
   await dock.getByRole('button', { name: '还原实时会话', exact: true }).click()
@@ -882,6 +973,33 @@ test('maximized session dock fills logs and terminal and keeps resize continuity
     })
     .toBeLessThan(1511)
   await expect.poll(() => state.terminalRows.at(-1) ?? maximizedRows).toBeLessThan(maximizedRows)
+  const terminal = dock.locator('.soha-terminal-shell .xterm')
+  await terminal.evaluate((element) => element.setAttribute('data-before-creation', 'true'))
+  await page.locator('.soha-header-resource-create').click()
+  const creator = page.getByRole('region', { name: '创建资源', exact: true })
+  await expect(creator.locator('.monaco-editor').first()).toBeVisible()
+  await expect(page.locator('[data-before-creation]')).toBeVisible()
+  await expect(
+    page
+      .locator('.soha-dual-rail__k8s-nav .soha-rail-nav-item')
+      .filter({ hasText: 'Pods' })
+      .locator('[data-icon="box"]'),
+  ).toBeVisible()
+  await page.screenshot({ path: test.info().outputPath('terminal-create.png') })
+  const previousSide = await dock.getAttribute('data-placement')
+  await dock.getByRole('button', { name: /切换为.+停靠/ }).click()
+  await expect(dock).not.toHaveAttribute('data-placement', previousSide!)
+  await expect(terminal).toHaveAttribute('data-before-creation', 'true')
+  await expect(creator.locator('.monaco-editor').first()).toBeVisible()
+  const sessions = page.locator('.soha-header-realtime-sessions')
+  await expect(sessions).toHaveAttribute('aria-label', '实时会话 (2)')
+  await sessions.click()
+  await expect(creator).toBeVisible()
+  await expect(terminal).toBeHidden()
+  await sessions.click()
+  await expect(terminal).toBeVisible()
+  await expect(creator).toBeVisible()
+  await expect(terminal).toHaveAttribute('data-before-creation', 'true')
   expect(state.terminalTickets).toBe(1)
   verifyBrowserEvidence(evidence)
 })
@@ -919,9 +1037,17 @@ test('adaptive column layout supports pointer, keyboard, menu, persistence and r
   await expect(nameHeader).toBeVisible()
   await expect.poll(width).toBe(dragged)
   await page.getByRole('button', { name: '列设置', exact: true }).click()
-  await page.getByRole('checkbox', { name: '命名空间', exact: true }).uncheck()
+  const columnPopover = page.locator('.soha-admin-table-column-popover')
+  await expect(columnPopover).toBeVisible()
+  const namespaceCheckbox = columnPopover.getByRole('checkbox', {
+    name: '命名空间',
+    exact: true,
+  })
+  await namespaceCheckbox.click()
+  await expect(namespaceCheckbox).not.toBeChecked()
   await expect(page.getByRole('columnheader', { name: '命名空间', exact: true })).toHaveCount(0)
-  await page.getByRole('checkbox', { name: '命名空间', exact: true }).check()
+  await namespaceCheckbox.click()
+  await expect(namespaceCheckbox).toBeChecked()
   await expect(page.getByRole('columnheader', { name: '命名空间', exact: true })).toBeVisible()
   await page.getByRole('combobox', { name: '调整列宽的列', exact: true }).click()
   await page.getByText('IP', { exact: true }).last().click()

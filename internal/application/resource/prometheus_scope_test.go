@@ -19,11 +19,9 @@ func TestMetricAliasUsesExactFilterAndKeepsSohaNodeIdentity(t *testing.T) {
 	alias := `middleware"prod\east`
 	settings := domainsettings.PrometheusSettings{ClusterLabel: "cluster", ClusterLabelValue: alias}
 	matcher := "cluster=" + strconv.Quote(alias)
-	for _, view := range []string{"overview", "cpu", "memory", "pods", "conntrack"} {
-		for _, d := range monitoringDefinitions(view, prometheusClusterValue(settings, "real-id"), settings.ClusterLabel) {
-			if !strings.Contains(d.query, matcher) {
-				t.Fatalf("%s query lost quoted alias: %s", view, d.query)
-			}
+	for _, d := range nodeMetricsDefinitions(prometheusClusterValue(settings, "real-id"), settings.ClusterLabel) {
+		if !strings.Contains(d.query, matcher) {
+			t.Fatalf("%s query lost quoted alias: %s", d.key, d.query)
 		}
 	}
 	for _, d := range buildPodMetricDefinitions("team", "app", prometheusClusterValue(settings, "real-id"), settings.ClusterLabel) {

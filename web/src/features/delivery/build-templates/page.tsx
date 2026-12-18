@@ -15,15 +15,7 @@ import {
   Tag,
   Typography,
 } from 'antd'
-import {
-  CopyOutlined,
-  UndoOutlined,
-  UploadOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  PlusOutlined,
-  SaveOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
@@ -796,7 +788,7 @@ export function BuildTemplatesPage() {
                   "$SOHA_BUILD_变量名"；凭据使用密钥租约。
                 </Text>
                 <Button
-                  icon={<PlusOutlined />}
+                  icon={<AnimatedIcon name="plus" />}
                   onClick={() =>
                     add({
                       key: '',
@@ -826,7 +818,7 @@ export function BuildTemplatesPage() {
                     <strong>{`变量 ${index + 1}`}</strong>
                     <Button
                       danger
-                      icon={<DeleteOutlined />}
+                      icon={<AnimatedIcon name="trash-2" />}
                       size="small"
                       onClick={() => remove(field.name)}
                     >
@@ -934,7 +926,7 @@ export function BuildTemplatesPage() {
       ) : null}
       <Space wrap>
         <ManagementIconButton
-          icon={<CopyOutlined />}
+          icon={<AnimatedIcon name="copy" />}
           aria-label="复制模板"
           tooltip="复制模板"
           disabled={!selectedTemplate || !canCreate}
@@ -962,7 +954,7 @@ export function BuildTemplatesPage() {
           }}
         />
         <Button
-          icon={<SaveOutlined />}
+          icon={<AnimatedIcon name="save" />}
           type="primary"
           disabled={
             locked ||
@@ -986,7 +978,7 @@ export function BuildTemplatesPage() {
           <ManagementIconButton
             aria-label="发布版本"
             tooltip="发布版本"
-            icon={<UploadOutlined />}
+            icon={<AnimatedIcon name="upload" />}
             disabled={
               locked ||
               templatesQuery.isError ||
@@ -1006,7 +998,7 @@ export function BuildTemplatesPage() {
         <TemplateVersionHistory kind="build" templateId={selectedTemplate?.id ?? ''} iconOnly />
         <TemplateUpdateEntry kind="build" templateId={selectedTemplate?.id ?? ''} iconOnly />
         <ManagementIconButton
-          icon={<UndoOutlined />}
+          icon={<AnimatedIcon name="undo-2" />}
           aria-label="取消更改"
           tooltip="取消更改"
           disabled={!hasSelection || (!isDirty && !sourceDirty)}
@@ -1021,7 +1013,7 @@ export function BuildTemplatesPage() {
             aria-label="废弃"
             tooltip="废弃"
             danger
-            icon={<DeleteOutlined />}
+            icon={<AnimatedIcon name="trash-2" />}
             disabled={
               locked ||
               templatesQuery.isError ||
@@ -1055,7 +1047,7 @@ export function BuildTemplatesPage() {
           <ManagementIconButton
             aria-label="新建模板"
             tooltip="新建模板"
-            icon={<PlusOutlined />}
+            icon={<AnimatedIcon name="plus" />}
             color="primary"
             variant="solid"
             disabled={!canCreate}
@@ -1064,7 +1056,7 @@ export function BuildTemplatesPage() {
           <ManagementIconButton
             aria-label="导入文件"
             tooltip="导入文件"
-            icon={<UploadOutlined />}
+            icon={<AnimatedIcon name="upload" />}
             disabled={!canCreate && !canUpdate}
             onClick={() => {
               void confirmDiscardChanges().then((ok) => {
@@ -1134,7 +1126,7 @@ export function BuildTemplatesPage() {
           />
           <ManagementIconButton
             aria-label="编辑构建模板"
-            icon={<EditOutlined />}
+            icon={<AnimatedIcon name="pencil" />}
             size="small"
             tooltip="编辑"
             onClick={() => {

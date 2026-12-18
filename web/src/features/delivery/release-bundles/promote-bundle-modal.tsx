@@ -4,6 +4,7 @@ import { MutationFeedback, ReadFeedback } from '@/components/request-feedback'
 import { deliveryMutations } from '../mutations'
 import { deliveryQueries } from '../queries'
 import type { ReleaseBundle } from '../types'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 const { Text } = Typography
 
@@ -61,6 +62,8 @@ export function PromoteBundleModal({
       onCancel={() => {
         if (!promote.isPending) onClose()
       }}
+      style={viewportModalStyle}
+      styles={operationModalStyles}
     >
       <Space orientation="vertical" size={12} style={{ width: '100%' }}>
         <Space orientation="vertical" size={2} style={{ width: '100%' }}>

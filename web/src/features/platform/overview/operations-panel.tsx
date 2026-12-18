@@ -7,10 +7,9 @@ import { ResourceStreamStatus } from '@/features/platform/shared/resource-stream
 import { systemQueries } from '@/features/system'
 import { readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
-import { ArrowRightOutlined, RobotOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card, Collapse, Progress, Space, Spin, Typography } from 'antd'
-import { useEffect, useMemo, type MutableRefObject } from 'react'
+import { useEffect, useMemo, useState, type MutableRefObject } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { nodeQueries } from '../cluster-resources/queries'
 import { clusterQueries } from '../clusters/queries'
@@ -28,6 +27,7 @@ import {
   summarizeNodeCapacity,
 } from './model'
 import { platformOverviewQueries } from './queries'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 
@@ -92,6 +92,7 @@ export function PlatformOperationsPanel({
 }: PlatformOperationsPanelProps) {
   const navigate = useNavigate()
   const assistant = useAIGlobalAssistant()
+  const [governanceExpanded, setGovernanceExpanded] = useState(false)
   const scope = { clusterId, namespace: null }
   const nodesQuery = useQuery({
     ...nodeQueries.list(scope),
@@ -128,7 +129,7 @@ export function PlatformOperationsPanel({
   const visibleCapabilitiesQueryData = clusterId ? readableQueryData(capabilitiesQuery) : undefined
   const networkPoliciesQuery = useQuery({
     ...networkCoreQueries.list<NetworkPolicy>('networkpolicies', scope),
-    enabled: permissions.networkPolicies && Boolean(clusterId),
+    enabled: governanceExpanded && permissions.networkPolicies && Boolean(clusterId),
     refetchInterval: refresh?.interval,
   })
   const visibleNetworkPoliciesQueryData =
@@ -137,14 +138,14 @@ export function PlatformOperationsPanel({
       : undefined
   const hpasQuery = useQuery({
     ...configurationQueries.list<ConfigurationResourceRecord>('hpas', scope),
-    enabled: permissions.hpas && Boolean(clusterId),
+    enabled: governanceExpanded && permissions.hpas && Boolean(clusterId),
     refetchInterval: refresh?.interval,
   })
   const visibleHpasQueryData =
     permissions.hpas && Boolean(clusterId) ? readableQueryData(hpasQuery) : undefined
   const pdbsQuery = useQuery({
     ...configurationQueries.list<ConfigurationResourceRecord>('poddisruptionbudgets', scope),
-    enabled: permissions.podDisruptionBudgets && Boolean(clusterId),
+    enabled: governanceExpanded && permissions.podDisruptionBudgets && Boolean(clusterId),
     refetchInterval: refresh?.interval,
   })
   const visiblePdbsQueryData =
@@ -156,7 +157,7 @@ export function PlatformOperationsPanel({
       'mutatingwebhookconfigurations',
       scope,
     ),
-    enabled: permissions.mutatingWebhooks && Boolean(clusterId),
+    enabled: governanceExpanded && permissions.mutatingWebhooks && Boolean(clusterId),
     refetchInterval: refresh?.interval,
   })
   const visibleMutatingWebhooksQueryData =
@@ -168,7 +169,7 @@ export function PlatformOperationsPanel({
       'validatingwebhookconfigurations',
       scope,
     ),
-    enabled: permissions.validatingWebhooks && Boolean(clusterId),
+    enabled: governanceExpanded && permissions.validatingWebhooks && Boolean(clusterId),
     refetchInterval: refresh?.interval,
   })
   const visibleValidatingWebhooksQueryData =
@@ -320,7 +321,7 @@ export function PlatformOperationsPanel({
               {permissions.nodes ? (
                 <Button
                   type="text"
-                  icon={<ArrowRightOutlined />}
+                  icon={<AnimatedIcon name="arrow-right" />}
                   onClick={() => navigate('/cluster-resources/nodes')}
                 >
                   {localeCode === 'zh_CN' ? '查看节点' : 'Open Nodes'}
@@ -337,9 +338,7 @@ export function PlatformOperationsPanel({
           }
         >
           <section className="soha-platform-ops-section" aria-label="capacity">
-            {nodesQuery.isError && readableQueryData(nodesQuery) !== undefined ? (
-              <ReadFeedback canRead={nodesQuery.isEnabled} query={nodesQuery} label="节点容量" />
-            ) : null}
+            <ReadFeedback canRead={nodesQuery.isEnabled} query={nodesQuery} label="节点容量" />
             <div className="soha-platform-ops-row-head">
               <Text strong>
                 {localeCode === 'zh_CN' ? '各项节点最高占比' : 'Peak Percentage by Node'}
@@ -362,9 +361,7 @@ export function PlatformOperationsPanel({
               <div className="soha-platform-ops-loading">
                 <Spin size="small" />
               </div>
-            ) : nodesQuery.isError && readableQueryData(nodesQuery) === undefined ? (
-              <ReadFeedback canRead={nodesQuery.isEnabled} query={nodesQuery} label="节点容量" />
-            ) : (
+            ) : nodesQuery.isError && readableQueryData(nodesQuery) === undefined ? null : (
               <div className="soha-platform-ops-capacity-list">
                 <div className="soha-platform-capacity-resource">
                   <Text strong>CPU</Text>
@@ -422,7 +419,7 @@ export function PlatformOperationsPanel({
             <Space size={4}>
               <Button
                 type="text"
-                icon={<RobotOutlined />}
+                icon={<AnimatedIcon name="bot" />}
                 disabled={!assistant}
                 onClick={() =>
                   void assistant?.launchAssistant({
@@ -455,7 +452,7 @@ export function PlatformOperationsPanel({
               {permissions.operations ? (
                 <Button
                   type="text"
-                  icon={<ArrowRightOutlined />}
+                  icon={<AnimatedIcon name="arrow-right" />}
                   onClick={() => navigate('/system/operations')}
                 >
                   {localeCode === 'zh_CN' ? '操作日志' : 'Operation Logs'}
@@ -534,9 +531,19 @@ export function PlatformOperationsPanel({
           )}
         </Card>
       </div>
+      <ReadFeedback
+        canRead={capabilitiesQuery.isEnabled}
+        query={capabilitiesQuery}
+        label="治理能力"
+      />
       <Collapse
         className="soha-platform-governance-collapse"
-        defaultActiveKey={[]}
+        activeKey={governanceExpanded ? ['governance'] : []}
+        onChange={(keys) =>
+          setGovernanceExpanded(
+            Array.isArray(keys) ? keys.includes('governance') : keys === 'governance',
+          )
+        }
         items={[
           {
             key: 'governance',
@@ -544,14 +551,6 @@ export function PlatformOperationsPanel({
             children: (
               <>
                 <section className="soha-platform-ops-section" aria-label="governance">
-                  {capabilitiesQuery.isError &&
-                  readableQueryData(capabilitiesQuery) !== undefined ? (
-                    <ReadFeedback
-                      canRead={capabilitiesQuery.isEnabled}
-                      query={capabilitiesQuery}
-                      label="治理能力"
-                    />
-                  ) : null}
                   <div className="soha-platform-ops-row-head">
                     <Text strong>
                       {localeCode === 'zh_CN' ? '高风险与审批能力' : 'Risk & Approval Capabilities'}
@@ -571,13 +570,7 @@ export function PlatformOperationsPanel({
                       <Spin size="small" />
                     </div>
                   ) : capabilitiesQuery.isError &&
-                    readableQueryData(capabilitiesQuery) === undefined ? (
-                    <ReadFeedback
-                      canRead={capabilitiesQuery.isEnabled}
-                      query={capabilitiesQuery}
-                      label="治理能力"
-                    />
-                  ) : (
+                    readableQueryData(capabilitiesQuery) === undefined ? null : (
                     <div className="soha-platform-ops-risk-list">
                       {governance.items.map((item) => (
                         <div key={item.key} className="soha-platform-ops-risk-row">

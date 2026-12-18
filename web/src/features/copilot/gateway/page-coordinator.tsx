@@ -1,5 +1,6 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { ManagementState, useManagementTextFilter } from '@/components/management-list'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
@@ -8,18 +9,7 @@ import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { areWorkbenchModuleFeaturesEnabled, useModuleStatuses } from '@/features/modules'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
-import {
-  AimOutlined,
-  CheckOutlined,
-  CloseOutlined,
-  CopyOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  KeyOutlined,
-  LinkOutlined,
-  ReloadOutlined,
-  StopOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import {
@@ -587,7 +577,7 @@ function ApprovalTracePanel({ record }: { record: ApprovalRequest }) {
               <Button
                 size="small"
                 type="link"
-                icon={<LinkOutlined />}
+                icon={<AnimatedIcon name="link" />}
                 onClick={() => navigate(workflowPath)}
               >
                 查看工作流
@@ -1441,7 +1431,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             {
               key: 'edit',
               label: '编辑',
-              icon: <EditOutlined />,
+              icon: <AnimatedIcon name="pencil" />,
               disabled: blocked || !canUpdateClients,
               onClick: () => openDrawer({ kind: 'ai-client', record }),
             },
@@ -1449,7 +1439,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             {
               key: 'disable',
               label: '禁用',
-              icon: <StopOutlined />,
+              icon: <AnimatedIcon name="circle-stop" />,
               danger: true,
               disabled: blocked || !canUpdateClients || record.status === 'disabled',
               onClick: () =>
@@ -1551,14 +1541,14 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             {
               key: 'test',
               label: '测试连接',
-              icon: <CheckOutlined />,
+              icon: <AnimatedIcon name="check" />,
               disabled: blocked || !canRelayTest || record.status === 'disabled',
               onClick: () => testUpstreamMutation.mutate({ record }),
             },
             {
               key: 'edit',
               label: '编辑',
-              icon: <EditOutlined />,
+              icon: <AnimatedIcon name="pencil" />,
               disabled: blocked || !canRelayUpdate,
               onClick: () => openDrawer({ kind: 'relay-upstream', record }),
             },
@@ -1566,7 +1556,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             {
               key: 'disable',
               label: '禁用',
-              icon: <StopOutlined />,
+              icon: <AnimatedIcon name="circle-stop" />,
               danger: true,
               disabled: blocked || !canRelayUpdate || record.status === 'disabled',
               onClick: () =>
@@ -1676,14 +1666,14 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             {
               key: 'edit',
               label: '编辑',
-              icon: <EditOutlined />,
+              icon: <AnimatedIcon name="pencil" />,
               disabled: blocked || !canRelayUpdate,
               onClick: () => openDrawer({ kind: 'relay-route', record }),
             },
             {
               key: 'copy',
               label: '复制',
-              icon: <CopyOutlined />,
+              icon: <AnimatedIcon name="copy" />,
               disabled: blocked || !canRelayCreate,
               onClick: () =>
                 openDrawer({
@@ -1704,7 +1694,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             {
               key: 'delete',
               label: '删除',
-              icon: <DeleteOutlined />,
+              icon: <AnimatedIcon name="trash-2" />,
               danger: true,
               disabled: blocked || !canRelayDelete,
               onClick: () =>
@@ -1898,7 +1888,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             {
               key: 'revoke',
               label: '紧急吊销',
-              icon: <StopOutlined />,
+              icon: <AnimatedIcon name="circle-stop" />,
               danger: true,
               disabled: blocked || !canRevokeTokens || !!record.revokedAt,
               onClick: () =>
@@ -1973,7 +1963,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             {
               key: 'manage-tokens',
               label: '管理密钥',
-              icon: <LinkOutlined />,
+              icon: <AnimatedIcon name="link" />,
               onClick: () => {
                 setServiceTokenFilter('')
                 setManagedServiceAccountId(record.id)
@@ -1982,7 +1972,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             {
               key: 'issue-token',
               label: '签发密钥',
-              icon: <KeyOutlined />,
+              icon: <AnimatedIcon name="key" />,
               disabled: blocked || !canCreateTokens || record.status !== 'active',
               onClick: () => {
                 setManagedServiceAccountId(record.id)
@@ -2049,7 +2039,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             {
               key: 'rotate',
               label: '轮换',
-              icon: <ReloadOutlined />,
+              icon: <AnimatedIcon name="refresh-cw" />,
               disabled: blocked || !canRotateTokens || !!record.revokedAt,
               onClick: () =>
                 modal.confirm({
@@ -2065,7 +2055,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             {
               key: 'revoke',
               label: '吊销',
-              icon: <StopOutlined />,
+              icon: <AnimatedIcon name="circle-stop" />,
               danger: true,
               disabled: blocked || !canRevokeTokens || !!record.revokedAt,
               onClick: () =>
@@ -2123,7 +2113,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             {
               key: 'delete',
               label: '删除',
-              icon: <DeleteOutlined />,
+              icon: <AnimatedIcon name="trash-2" />,
               danger: true,
               disabled: blocked || !canDeleteGrants,
               onClick: () =>
@@ -2208,7 +2198,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             {
               key: 'edit',
               label: '编辑',
-              icon: <EditOutlined />,
+              icon: <AnimatedIcon name="pencil" />,
               disabled: blocked || !canUpdatePolicies,
               onClick: () => openDrawer({ kind: 'access-policy', record }),
             },
@@ -2216,7 +2206,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             {
               key: 'delete',
               label: '删除',
-              icon: <DeleteOutlined />,
+              icon: <AnimatedIcon name="trash-2" />,
               danger: true,
               disabled: blocked || !canDeletePolicies,
               onClick: () =>
@@ -2289,7 +2279,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             {
               key: 'edit',
               label: '编辑',
-              icon: <EditOutlined />,
+              icon: <AnimatedIcon name="pencil" />,
               disabled: blocked || !canUpdateSkills,
               onClick: () => openDrawer({ kind: 'skill-binding', record }),
             },
@@ -2297,7 +2287,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             {
               key: 'delete',
               label: '删除',
-              icon: <DeleteOutlined />,
+              icon: <AnimatedIcon name="trash-2" />,
               danger: true,
               disabled: blocked || !canDeleteSkills,
               onClick: () =>
@@ -2453,7 +2443,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             <Button
               size="small"
               type="link"
-              icon={<LinkOutlined />}
+              icon={<AnimatedIcon name="link" />}
               onClick={() => navigate(workflowTracePath(trace))}
             >
               {trace.workflowRunId}
@@ -2487,7 +2477,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             {
               key: 'approve',
               label: '批准',
-              icon: <CheckOutlined />,
+              icon: <AnimatedIcon name="check" />,
               disabled: blocked || !canApprove || !isPendingApproval(record),
               onClick: () => {
                 if (!blocked) {
@@ -2499,7 +2489,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             {
               key: 'cancel',
               label: '取消申请',
-              icon: <StopOutlined />,
+              icon: <AnimatedIcon name="circle-stop" />,
               disabled: blocked || !canCancel || !isPendingApproval(record),
               onClick: () => {
                 if (!blocked) {
@@ -2512,7 +2502,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             {
               key: 'reject',
               label: '拒绝',
-              icon: <CloseOutlined />,
+              icon: <AnimatedIcon name="x" />,
               danger: true,
               disabled: blocked || !canReject || !isPendingApproval(record),
               onClick: () => {
@@ -2583,7 +2573,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
               ].includes(record.key)
                 ? '创建 policy'
                 : '定位',
-              icon: <AimOutlined />,
+              icon: <AnimatedIcon name="crosshair" />,
               onClick: () => applyGovernanceDrilldown(governanceCoverageDrilldown(record)),
             },
           ]}
@@ -2638,7 +2628,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             .map((action) => ({
               key: `${record.type}:${action.label}`,
               label: action.label,
-              icon: <AimOutlined />,
+              icon: <AnimatedIcon name="crosshair" />,
               onClick: () => applyGovernanceDrilldown(action.target),
             }))}
         />
@@ -2675,7 +2665,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
                   {
                     key: 'locate',
                     label: '定位',
-                    icon: <AimOutlined />,
+                    icon: <AnimatedIcon name="crosshair" />,
                     onClick: () => applyGovernanceDrilldown(record.target!),
                   },
                 ]
@@ -2725,7 +2715,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
                   {
                     key: 'locate',
                     label: '定位',
-                    icon: <AimOutlined />,
+                    icon: <AnimatedIcon name="crosshair" />,
                     onClick: () =>
                       applyGovernanceDrilldown(
                         governanceQueueDrilldown(record, record.refs[0] ?? ''),
@@ -2793,7 +2783,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             {
               key: 'drilldown',
               label: record.kind === 'service_account_token' ? '吊销 token' : '查看 PAT',
-              icon: <AimOutlined />,
+              icon: <AnimatedIcon name="crosshair" />,
               onClick: () => applyGovernanceDrilldown(governanceTokenFindingDrilldown(record)),
             },
           ]}
@@ -2856,7 +2846,7 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
                     {
                       key: 'drilldown',
                       label: action.label,
-                      icon: <AimOutlined />,
+                      icon: <AnimatedIcon name="crosshair" />,
                       onClick: () => applyGovernanceDrilldown(action.target),
                     },
                   ]
@@ -3064,7 +3054,8 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
             serviceAccountsLoading={serviceAccountsQuery.isLoading}
             serviceAccountsFetching={serviceAccountsQuery.isFetching}
             onRefreshServiceAccounts={() => void serviceAccountsQuery.refetch()}
-            managedServiceAccount={managedServiceAccount}
+            // Yields Pane 4 to GatewayEditorDrawer while issuing or revoking a token, restoring this view when closed.
+            managedServiceAccount={drawer ? null : managedServiceAccount}
             onCloseManagedServiceAccount={() => {
               setManagedServiceAccountId(null)
               const nextParams = new URLSearchParams(searchParams)
@@ -3262,6 +3253,9 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
         title={oneTimeToken?.title}
         open={!!oneTimeToken && secretRights.current[oneTimeToken.source]}
         onCancel={() => setOneTimeToken(null)}
+        destroyOnHidden
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         footer={
           <Button type="primary" onClick={() => setOneTimeToken(null)}>
             关闭
@@ -3293,6 +3287,9 @@ export function GatewayPageCoordinator({ section }: { section: GatewaySectionKey
         keyboard={!blocked}
         mask={{ closable: !blocked }}
         cancelButtonProps={{ disabled: blocked }}
+        destroyOnHidden
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         onCancel={() => {
           if (!blocked) {
             setDecisionTarget(null)

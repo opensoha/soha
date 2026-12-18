@@ -40,7 +40,7 @@ export function TLSDetailCard({
       <TLSResults
         key={JSON.stringify([clusterId, kind, namespace, name])}
         clusterId={clusterId}
-        filters={{ namespace, sourceKind: kind, sourceName: name, limit: 25 }}
+        filters={{ namespaces: namespace, sourceKind: kind, sourceName: name, limit: 25 }}
         detail
         afterItems={fallbackReferences}
       />

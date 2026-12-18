@@ -1,5 +1,3 @@
-import { KubernetesResourceActionsMenu } from '@/features/platform/shared/kubernetes-resource-actions-menu'
-import { buildResourceComparisonPath } from '../../resource-comparison/kinds'
 import { WorkloadRelationships } from '@/features/platform/shared/resource-insights/workload-relationships'
 import { ManagementState } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
@@ -251,25 +249,6 @@ function ConfigMapDetailContent({
                     {zh ? '删除' : 'Delete'}
                   </Button>
                 )}
-                {clusterId ? (
-                  <KubernetesResourceActionsMenu
-                    resourceLabel="ConfigMap"
-                    name={detail.name}
-                    localeCode={localeCode}
-                    items={[{ key: 'compare', label: zh ? '差异对比' : 'Compare' }]}
-                    onSelect={(key) => {
-                      if (key === 'compare') {
-                        navigate(
-                          buildResourceComparisonPath('configmaps', {
-                            clusterId,
-                            namespace: detail.namespace,
-                            name: detail.name,
-                          }),
-                        )
-                      }
-                    }}
-                  />
-                ) : null}
               </>
             }
           />

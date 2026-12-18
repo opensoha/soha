@@ -14,15 +14,7 @@ import { tableColumnPresets } from '@/utils/table-columns'
 import type { LocaleCode } from '@/i18n'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
-import {
-  CheckOutlined,
-  CloseOutlined,
-  CopyOutlined,
-  DeleteOutlined,
-  DownloadOutlined,
-  StopOutlined,
-  UndoOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type {
   EndpointOnboardingPolicy,
   EndpointOnboardingRequest,
@@ -310,14 +302,14 @@ function AdminRequests({
                 ? confirm(
                     'approve',
                     t('networkAccess.onboarding.approve', '批准'),
-                    <CheckOutlined />,
+                    <AnimatedIcon name="check" />,
                   )
                 : null,
               (row.status === 'pending' || row.status === 'approved') && canRevoke
                 ? confirm(
                     'reject',
                     t('networkAccess.onboarding.reject', '拒绝'),
-                    <CloseOutlined />,
+                    <AnimatedIcon name="x" />,
                     true,
                   )
                 : null,
@@ -325,7 +317,7 @@ function AdminRequests({
                 ? confirm(
                     'revoke',
                     t('networkAccess.onboarding.revoke', '撤销'),
-                    <StopOutlined />,
+                    <AnimatedIcon name="circle-stop" />,
                     true,
                   )
                 : null,
@@ -333,7 +325,7 @@ function AdminRequests({
                 ? confirm(
                     'unblock',
                     t('networkAccess.onboarding.unblock', '解除阻断'),
-                    <UndoOutlined />,
+                    <AnimatedIcon name="undo-2" />,
                   )
                 : null,
             ]}
@@ -424,7 +416,7 @@ function OwnDevices() {
             items={[
               {
                 key: 'remove',
-                icon: <DeleteOutlined />,
+                icon: <AnimatedIcon name="trash-2" />,
                 danger: true,
                 label: t('networkAccess.onboarding.remove', '移除'),
                 disabled: blocked,
@@ -504,7 +496,7 @@ function BulkInstallCommand({ command }: { command: string | null }) {
               <Text code style={{ overflowWrap: 'anywhere' }}>
                 {command}
               </Text>
-              <Button size="small" icon={<CopyOutlined />} onClick={() => void copy()}>
+              <Button size="small" icon={<AnimatedIcon name="copy" />} onClick={() => void copy()}>
                 {t('networkAccess.onboarding.software.copy', '复制命令')}
               </Button>
             </Space>
@@ -597,7 +589,7 @@ function SoftwareDownloads({ canRead }: { canRead: boolean }) {
                   <Button
                     type="link"
                     size="small"
-                    icon={<DownloadOutlined />}
+                    icon={<AnimatedIcon name="download" />}
                     disabled={download.isPending || !data?.complete}
                     onClick={() => download.mutate(entry.package)}
                   >

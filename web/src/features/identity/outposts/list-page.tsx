@@ -16,7 +16,6 @@ import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { useI18n } from '@/i18n'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
-import { DeleteOutlined, EditOutlined, KeyOutlined, PlusOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   App,
@@ -56,6 +55,7 @@ import type {
   IdentityOutpostInput,
   IdentityOutpostMode,
 } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 const { Text } = Typography
 interface IdentityOutpostPageFilters extends IdentityOutpostFilters {
   query: string
@@ -248,14 +248,14 @@ export function IdentityOutpostsPage() {
   const nodeActionItems = (outpost: IdentityOutpost) => [
     {
       key: 'edit',
-      icon: <EditOutlined />,
+      icon: <AnimatedIcon name="pencil" />,
       label: '编辑 Outpost',
       disabled: operationBlocked || !canUpdate,
       onClick: () => openEdit(outpost),
     },
     {
       key: 'rotate',
-      icon: <KeyOutlined />,
+      icon: <AnimatedIcon name="key" />,
       label: '轮换 token',
       disabled: operationBlocked || !canRotate,
       onClick: () => {
@@ -276,7 +276,7 @@ export function IdentityOutpostsPage() {
     { type: 'divider' as const },
     {
       key: 'delete',
-      icon: <DeleteOutlined />,
+      icon: <AnimatedIcon name="trash-2" />,
       label: '删除 Outpost',
       danger: true,
       disabled: operationBlocked || !canDelete,
@@ -533,7 +533,7 @@ export function IdentityOutpostsPage() {
             <ManagementTableToolbar>
               <Button
                 disabled={operationBlocked || !canCreate || allowedModes.length === 0}
-                icon={<PlusOutlined />}
+                icon={<AnimatedIcon name="plus" />}
                 onClick={openCreate}
                 type="primary"
               >

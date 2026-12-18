@@ -1,8 +1,8 @@
+import { AnimatedIcon } from '@/components/animated-icon'
 import { ReadFeedback } from '@/components/request-feedback'
 import { useMemo, useState } from 'react'
 import type { PermissionDefinition } from '@opensoha/contracts/gen/ts/sohaapi'
 import { Button, Checkbox, Empty, Spin, Tree } from 'antd'
-import { LeftOutlined, RightOutlined } from '@ant-design/icons'
 import type { DataNode } from 'antd/es/tree'
 import { useI18n } from '@/i18n'
 import { buildRolePermissionTreeData } from './permission-model'
@@ -341,7 +341,7 @@ export function RolePermissionBrowser({
                     <span className="soha-role-permission-browser-count">
                       {state.selected}/{state.total}
                     </span>
-                    <RightOutlined aria-hidden />
+                    <AnimatedIcon name="chevron-right" />
                   </button>
                 </div>
               )
@@ -358,7 +358,7 @@ export function RolePermissionBrowser({
               className="soha-role-permission-browser-back"
               type="text"
               size="small"
-              icon={<LeftOutlined />}
+              icon={<AnimatedIcon name="chevron-left" />}
               aria-label={t('access.roles.backToWorkbenches', '返回工作台')}
               onClick={() => setMobileStage('workbenches')}
             />
@@ -410,7 +410,7 @@ export function RolePermissionBrowser({
               className="soha-role-permission-browser-back"
               type="text"
               size="small"
-              icon={<LeftOutlined />}
+              icon={<AnimatedIcon name="chevron-left" />}
               aria-label={t('access.roles.backToMenus', '返回菜单与页面')}
               onClick={() => setMobileStage('menus')}
             />

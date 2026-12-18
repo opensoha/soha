@@ -82,6 +82,57 @@ func TestPreflightCreateResolvesNamespaceRulesBeforeAuthorization(t *testing.T) 
 	}
 }
 
+func TestNamespaceCreateAuthorizesItsNameBeforeClusterScopedWrite(t *testing.T) {
+	for _, name := range []string{"allowed", "denied"} {
+		t.Run(name, func(t *testing.T) {
+			manifest := testCreateManifest("Namespace", "", false)
+			manifest.Ref.Name = name
+			direct := &creationDirectStub{manifests: []domainresource.ResolvedCreateManifest{manifest}}
+			authorizer := &recordingCreateAuthorizer{allow: true, denyNamespace: "denied"}
+			creation := testResourceCreation(direct, authorizer, allowRuntimePermission{}, domaincluster.ConnectionModeDirectKubeconfig)
+			request := domainresource.ResourceCreateRequest{
+				Source: domainresource.ResourceCreateSourceForm, ExpectedKind: "Namespace",
+				ExpectedAPIVersion: "v1", ResourceGroup: "inventory", Content: manifest.Content,
+			}
+			principal := domainidentity.Principal{UserID: "user-1"}
+			result, err := creation.ExecuteCreate(t.Context(), principal, "cluster-a", request)
+			if len(authorizer.requests) != 1 || authorizer.requests[0].Namespace.Namespace != name || authorizer.requests[0].PermissionKey != "platform.namespaces.create" {
+				t.Fatalf("authorization did not use the requested namespace name: %+v", authorizer.requests)
+			}
+			if name == "denied" {
+				if !errors.Is(err, apperrors.ErrAccessDenied) || direct.dryRunCalls != 0 || direct.createCalls != 0 {
+					t.Fatalf("denied target reached the provider: %+v %v", direct, err)
+				}
+				return
+			}
+			if err != nil || result.Status != "succeeded" || direct.dryRunCalls != 1 || direct.createCalls != 1 {
+				t.Fatalf("create result = %+v, provider = %+v, error = %v", result, direct, err)
+			}
+			if result.Documents[0].Resource.Namespace != "" || direct.dryRunNamespace != "" {
+				t.Fatal("authorization coordinates were reused as the Kubernetes write scope")
+			}
+			authorizer.denyNamespace = name
+			if err := creation.authorizeCreateRef(t.Context(), principal, "cluster-a", result.Documents[0].Resource); !errors.Is(err, apperrors.ErrAccessDenied) {
+				t.Fatalf("receipt did not recheck the original namespace name: %v", err)
+			}
+		})
+	}
+}
+
+func TestNamespaceCreateRejectsGeneratedNamesBeforeProvider(t *testing.T) {
+	manifest := testCreateManifest("Namespace", "", false)
+	manifest.Object["metadata"] = map[string]any{"generateName": "team-"}
+	direct := &creationDirectStub{manifests: []domainresource.ResolvedCreateManifest{manifest}}
+	creation := testResourceCreation(direct, &recordingCreateAuthorizer{allow: true}, allowRuntimePermission{}, domaincluster.ConnectionModeDirectKubeconfig)
+	request := domainresource.ResourceCreateRequest{
+		Source: domainresource.ResourceCreateSourceForm, ExpectedKind: "Namespace", Content: manifest.Content,
+	}
+	result, err := creation.PreflightCreate(t.Context(), domainidentity.Principal{UserID: "user-1"}, "cluster-a", request)
+	if err != nil || result.Ready || direct.dryRunCalls != 0 {
+		t.Fatalf("generated Namespace passed preflight: %+v %v", result, err)
+	}
+}
+
 func TestGlobalCreateRequiresIndependentEntryPermission(t *testing.T) {
 	t.Parallel()
 	direct := &creationDirectStub{manifests: []domainresource.ResolvedCreateManifest{testCreateManifest("ConfigMap", "minio", true)}}

@@ -1,6 +1,8 @@
 import type { ResourceFormDefinition } from './forms'
+import type { ResourceScopeMode } from './forms/types'
 
 const formKinds = new Set([
+  'Pod',
   'Deployment',
   'StatefulSet',
   'DaemonSet',
@@ -21,7 +23,8 @@ export function hasResourceCreateForm(kind?: string) {
 
 export async function loadResourceCreateForm(
   kind: string,
-): Promise<ResourceFormDefinition | undefined> {
+  scopeMode: ResourceScopeMode,
+): Promise<ResourceFormDefinition> {
   const forms = await import('./forms')
-  return forms.getResourceFormDefinition(kind)
+  return forms.getResourceFormDefinition(kind) ?? forms.getTemplateForm(kind, scopeMode)
 }

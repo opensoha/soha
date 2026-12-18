@@ -1,4 +1,5 @@
 import { ContextFeedback } from '@/components/context-feedback'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { AdminTable } from '@/components/admin-table'
 import { ReadFeedback } from '@/components/request-feedback'
 import { BooleanTag, MetadataTag, StatusTag } from '@/components/status-tag'
@@ -10,7 +11,6 @@ import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
-import { EditOutlined, PlayCircleOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableProps } from 'antd'
 import {
@@ -45,6 +45,7 @@ import type {
   AlertRuleFormValues,
   AlertRuleTestResult,
 } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 
@@ -255,14 +256,14 @@ export function AlertRulesPage() {
             {
               key: 'test',
               label: '测试告警规则',
-              icon: <PlayCircleOutlined />,
+              icon: <AnimatedIcon name="play-circle" />,
               disabled: !canTestRule || testMutation.isPending || denied,
               onClick: () => testRule(record),
             },
             {
               key: 'runs',
               label: '查看运行记录',
-              icon: <ReloadOutlined />,
+              icon: <AnimatedIcon name="refresh-cw" />,
               onClick: () => {
                 setSelectedRuleId(record.id)
                 setRunsOpen(true)
@@ -273,7 +274,7 @@ export function AlertRulesPage() {
                   {
                     key: 'edit',
                     label: '编辑告警规则',
-                    icon: <EditOutlined />,
+                    icon: <AnimatedIcon name="pencil" />,
                     disabled: writeBlocked || denied || testMutation.isPending,
                     onClick: () => openEditor(record),
                   },
@@ -306,7 +307,7 @@ export function AlertRulesPage() {
           canCreateRule ? (
             <Button
               disabled={writeBlocked || denied || testMutation.isPending}
-              icon={<PlusOutlined />}
+              icon={<AnimatedIcon name="plus" />}
               type="primary"
               onClick={() => openEditor(null)}
             >
@@ -566,7 +567,7 @@ export function AlertRulesPage() {
 
                   {canTestRule ? (
                     <Button
-                      icon={<PlayCircleOutlined />}
+                      icon={<AnimatedIcon name="play-circle" />}
                       disabled={blocked}
                       loading={testMutation.isPending}
                       onClick={testEditor}
@@ -583,7 +584,8 @@ export function AlertRulesPage() {
 
       <Modal
         className="soha-observability-modal"
-        style={{ top: 32 }}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         classNames={{
           body: 'soha-observability-modal-body',
           header: 'soha-observability-modal-header',
@@ -654,7 +656,8 @@ export function AlertRulesPage() {
 
       <Modal
         className="soha-observability-modal"
-        style={{ top: 32 }}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         classNames={{
           body: 'soha-observability-modal-body',
           header: 'soha-observability-modal-header',

@@ -1,4 +1,5 @@
 import { ContextFeedback } from '@/components/context-feedback'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import {
   ManagementKeywordField,
   ManagementQueryActions,
@@ -26,14 +27,7 @@ import { usePreferencesStore } from '@/stores/preferences-store'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
-import {
-  CheckCircleOutlined,
-  EditOutlined,
-  FolderOpenOutlined,
-  LinkOutlined,
-  PlusOutlined,
-  PoweroffOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import {
@@ -491,7 +485,7 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
                       {
                         key: 'disable',
                         label: '停用',
-                        icon: <PoweroffOutlined />,
+                        icon: <AnimatedIcon name="power" />,
                         danger: true,
                         disabled: blocked,
                         onClick: () =>
@@ -527,7 +521,7 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
                           {
                             key: 'validate',
                             label: '校验连接',
-                            icon: <CheckCircleOutlined />,
+                            icon: <AnimatedIcon name="check-circle" />,
                             disabled: blocked,
                             onClick: () => validateDataSource(record.id),
                           },
@@ -538,7 +532,7 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
                           {
                             key: 'edit',
                             label: '编辑',
-                            icon: <EditOutlined />,
+                            icon: <AnimatedIcon name="pencil" />,
                             disabled: blocked,
                             onClick: () => {
                               setEditingDataSource(record)
@@ -616,7 +610,7 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
                   {
                     key: 'edit',
                     label: '编辑',
-                    icon: <EditOutlined />,
+                    icon: <AnimatedIcon name="pencil" />,
                     disabled: blocked,
                     onClick: () => {
                       setEditingProfile(record)
@@ -640,14 +634,14 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
           <Space size={8} wrap>
             <Button
               size="small"
-              icon={<LinkOutlined />}
+              icon={<AnimatedIcon name="link" />}
               onClick={() => navigate('/ai-gateway/relay?tab=upstreams')}
             >
               上游服务
             </Button>
             <Button
               size="small"
-              icon={<LinkOutlined />}
+              icon={<AnimatedIcon name="link" />}
               onClick={() => navigate('/ai-gateway/relay?tab=model-routes')}
             >
               模型路由
@@ -809,7 +803,7 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
             <div className="soha-companion-local-import__actions">
               <Button
                 disabled={blocked}
-                icon={<FolderOpenOutlined />}
+                icon={<AnimatedIcon name="folder" />}
                 loading={localLive2DImporting}
                 onClick={() => localLive2DInputRef.current?.click()}
               >
@@ -974,7 +968,7 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
                   <Button
                     disabled={blocked}
                     type="primary"
-                    icon={<PlusOutlined />}
+                    icon={<AnimatedIcon name="plus" />}
                     onClick={() => {
                       setEditingDataSource(null)
                       setDataSourceSourceKind('logs')
@@ -1028,7 +1022,7 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
                   <Button
                     disabled={blocked}
                     type="primary"
-                    icon={<PlusOutlined />}
+                    icon={<AnimatedIcon name="plus" />}
                     onClick={() => {
                       setEditingProfile(null)
                       profileMutation.reset()
@@ -1055,6 +1049,8 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
           keyboard={!blocked}
           mask={{ closable: !blocked }}
           footer={null}
+          style={viewportModalStyle}
+          styles={operationModalStyles}
           onCancel={() => {
             if (blocked) return
             setDataSourceModalVisible(false)
@@ -1260,6 +1256,8 @@ export function AISettingsPage({ embedded = false, section = 'model' }: AISettin
           keyboard={!blocked}
           mask={{ closable: !blocked }}
           footer={null}
+          style={viewportModalStyle}
+          styles={operationModalStyles}
           onCancel={() => {
             if (blocked) return
             setProfileModalVisible(false)

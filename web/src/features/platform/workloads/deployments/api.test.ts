@@ -47,7 +47,7 @@ describe('deployment api', () => {
     })
 
     expect(apiMocks.get.mock.calls[0][0]).toBe(
-      '/clusters/cluster-a/workloads/deployments?namespace=team%2Fa',
+      '/clusters/cluster-a/workloads/deployments?namespaces=team%2Fa',
     )
     expect(apiMocks.get.mock.calls[1][0]).toContain('/deployments/api%2Fserver/detail?')
     expect(apiMocks.get.mock.calls[2][0]).toContain('/deployments/api%2Fserver/metrics?')
@@ -77,7 +77,7 @@ describe('deployment api', () => {
     await expect(listDeploymentEvents(target)).resolves.toEqual([
       { involvedKind: 'Deployment', involvedName: 'api/server' },
     ])
-    expect(apiMocks.get.mock.calls[0][0]).toContain('/events?namespace=team%2Fa&limit=100')
+    expect(apiMocks.get.mock.calls[0][0]).toContain('/events?namespaces=team%2Fa&limit=100')
     expect(apiMocks.get).toHaveBeenCalledTimes(1)
   })
 

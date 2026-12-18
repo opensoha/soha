@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FileSearchOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Select, Spin, Typography } from 'antd'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -254,7 +254,7 @@ export function DeliveryAnalysisPage() {
   const analysisActions = (
     <>
       {manualPath ? (
-        <Button onClick={() => navigate(manualPath)} icon={<FileSearchOutlined />}>
+        <Button onClick={() => navigate(manualPath)} icon={<AnimatedIcon name="inspect" />}>
           手工排查
         </Button>
       ) : null}

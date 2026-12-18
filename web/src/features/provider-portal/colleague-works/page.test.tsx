@@ -6,8 +6,10 @@ import { App as AntdApp } from 'antd'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SplitCardDrawerHost, useSplitCardDrawerStore } from '@/components/split-card-drawer'
 import { I18nProvider } from '@/i18n'
 import { useAuthStore } from '@/stores/auth-store'
+import { usePreferencesStore } from '@/stores/preferences-store'
 import { PortalColleagueAuthorPage } from './author-page'
 import { PortalColleagueWorksPage } from './list-page'
 
@@ -62,6 +64,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  usePreferencesStore.setState({ drawerPresentation: 'split-card' })
   permissionState.keys = ['workbench.home.view', 'identity.portal.view', 'observe.ai.chat']
   useAuthStore.setState({
     user: {
@@ -80,6 +83,7 @@ afterEach(async () => {
   await act(async () => {
     for (const root of mountedRoots.splice(0)) root.unmount()
   })
+  useSplitCardDrawerStore.getState().resetSplitCard()
   useAuthStore.getState().clearAuth()
   document.body.innerHTML = ''
 })
@@ -91,25 +95,35 @@ async function flushAsync() {
   })
 }
 
-async function renderColleagueRoutes(initialEntry = '/portal/colleague-works') {
+async function renderColleagueRoutes(
+  initialEntry = '/portal/colleague-works',
+  withHost = false,
+) {
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root = createRoot(container)
   mountedRoots.push(root)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const routes = (
+    <Routes>
+      <Route path="/portal/colleague-works" element={<PortalColleagueWorksPage />} />
+      <Route path="/portal/colleague-works/authors/:authorId" element={<PortalColleagueAuthorPage />} />
+    </Routes>
+  )
   await act(async () => {
     root.render(
       <AntdApp>
         <QueryClientProvider client={queryClient}>
           <MemoryRouter initialEntries={[initialEntry]}>
             <I18nProvider>
-              <Routes>
-                <Route path="/portal/colleague-works" element={<PortalColleagueWorksPage />} />
-                <Route
-                  path="/portal/colleague-works/authors/:authorId"
-                  element={<PortalColleagueAuthorPage />}
-                />
-              </Routes>
+              {withHost ? (
+                <div className="soha-workspace-body">
+                  {routes}
+                  <SplitCardDrawerHost />
+                </div>
+              ) : (
+                routes
+              )}
             </I18nProvider>
           </MemoryRouter>
         </QueryClientProvider>
@@ -371,5 +385,58 @@ describe('Portal Colleague Works pages', () => {
     expect(apiMocks.get).toHaveBeenCalledWith(
       '/app-hosting/portal/apps?query=%E7%8E%8B%E6%95%8F&limit=60&offset=60',
     )
+  })
+
+  it('opens colleague work details in Pane 4 and closes immediately when refresh revokes the work', async () => {
+    let available = true
+    apiMocks.get.mockImplementation(async () => ({
+      data: {
+        items: available
+          ? [
+              {
+                id: 'app-fin-1',
+                name: '财务月度核销表',
+                description: '财务部完整月度核销分析与凭证明细说明',
+                kind: 'static',
+                dnsLabel: 'fin-board-1',
+                host: 'fin-board-1.apps.soha.internal',
+                url: 'https://fin-board-1.apps.soha.internal',
+                author: {
+                  userId: 'usr-alice-fin',
+                  displayName: '王敏',
+                  teamNames: ['财务部'],
+                },
+                updatedAt: '2026-11-21T03:00:00Z',
+              },
+            ]
+          : [],
+        authors: [],
+        myAppsCount: 0,
+        total: available ? 1 : 0,
+      },
+    }))
+
+    const container = await renderColleagueRoutes('/portal/colleague-works', true)
+    const inspectBtn = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="查看作品详情 财务月度核销表"]',
+    )
+    expect(inspectBtn).not.toBeNull()
+    await act(async () => inspectBtn?.click())
+    await flushAsync()
+
+    const inspector = container.querySelector<HTMLElement>(
+      '[data-testid="colleague-work-inspector"]',
+    )
+    expect(inspector).not.toBeNull()
+    expect(inspector?.hidden).toBe(false)
+    expect(inspector?.textContent).toContain('财务部完整月度核销分析与凭证明细说明')
+    expect(inspector?.textContent).toContain('https://fin-board-1.apps.soha.internal')
+
+    available = false
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('button[aria-label="刷新同事作品"]')?.click()
+    })
+    await flushAsync()
+    expect(inspector?.hidden).toBe(true)
   })
 })

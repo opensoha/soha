@@ -1,4 +1,5 @@
 import { ContextFeedback } from '@/components/context-feedback'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback, requestErrorMessage } from '@/components/request-feedback'
 import { StatusTag } from '@/components/status-tag'
 import { useOperationMutation } from '@/components/use-operation-mutation'
@@ -77,6 +78,8 @@ export function RetryConfirmation({
   return (
     <Modal
       open
+      style={viewportModalStyle}
+      styles={operationModalStyles}
       title={label}
       okText={label}
       cancelText={zh ? '取消' : 'Cancel'}

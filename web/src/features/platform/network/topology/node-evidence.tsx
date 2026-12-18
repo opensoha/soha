@@ -1,5 +1,4 @@
 import { ContextFeedback } from '@/components/context-feedback'
-import { AimOutlined, EditOutlined } from '@ant-design/icons'
 import { Button, Descriptions, Space, Typography } from 'antd'
 import { Link, useNavigate } from 'react-router-dom'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
@@ -11,6 +10,7 @@ import {
   topologyResourceEditPath,
 } from './model'
 import type { TopologyNode, TopologyEdge } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 
@@ -66,7 +66,7 @@ export function NodeEvidence({
         <Space wrap>
           {editPath && (
             <Button
-              icon={<EditOutlined aria-hidden />}
+              icon={<AnimatedIcon name="pencil" />}
               type="primary"
               onClick={() => navigate(editPath)}
             >
@@ -74,7 +74,7 @@ export function NodeEvidence({
             </Button>
           )}
           {path && <Link to={path}>{localeText(localeCode, '查看资源详情', 'View resource')}</Link>}
-          <Button icon={<AimOutlined aria-hidden />} onClick={onFocus}>
+          <Button icon={<AnimatedIcon name="crosshair" />} onClick={onFocus}>
             {localeText(localeCode, '聚焦上下游', 'Focus upstream and downstream')}
           </Button>
         </Space>

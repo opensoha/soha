@@ -6,6 +6,7 @@ import type {
   DockerVolumeDLPNetworkTarget,
 } from '@opensoha/contracts/gen/ts/sohaapi'
 import { AdminTable } from '@/components/admin-table'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
 import { StatusTag } from '@/components/status-tag'
 import { readableQueryData } from '@/utils/query-feedback'
@@ -47,6 +48,9 @@ export function NetworkStateDialog({
       onCancel={close}
       footer={null}
       width={880}
+      style={viewportModalStyle}
+      styles={operationModalStyles}
+      destroyOnHidden
     >
       <Space orientation="vertical" size={12} style={{ width: '100%' }}>
         <ContextFeedback

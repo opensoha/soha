@@ -6,7 +6,7 @@
 }
 .soha-grant-summary summary {
   cursor: pointer;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-grant-summary details > .soha-grant-summary-entry {
   margin-top: 4px;

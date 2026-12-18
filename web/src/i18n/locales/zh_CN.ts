@@ -1,9 +1,9 @@
 import type { Dictionary } from '../types'
 
 export const zhCN: Dictionary = {
-  'resourceMonitoring.reason.container_coverage_unverified':
+  'nodeMetrics.reason.container_coverage_unverified':
     '仅汇总可确认身份的容器样本，无法排除完全缺采集的容器',
-  'resourceMonitoring.reason.container_coverage_incomplete':
+  'nodeMetrics.reason.container_coverage_incomplete':
     '已观测容器或CPU维度存在缺失，当前总量为部分覆盖',
   'network.topology.resolution.resolved': '已解析',
   'network.topology.resolution.unresolved': '引用未解析',
@@ -19,58 +19,52 @@ export const zhCN: Dictionary = {
   'network.topology.coverage.not_installed': 'API 未安装',
   'network.topology.coverage.unsupported': '版本不支持',
   'network.topology.coverage.error': '读取失败',
-  'resourceMonitoring.quality.valid': '可用',
-  'resourceMonitoring.quality.partial': '部分数据',
-  'resourceMonitoring.quality.stale': '数据过期',
-  'resourceMonitoring.quality.not_configured': '未配置数据源',
-  'resourceMonitoring.quality.not_collected': '未采集',
-  'resourceMonitoring.quality.unsupported': '不支持',
-  'resourceMonitoring.quality.denied': '无读取权限',
-  'resourceMonitoring.quality.error': '读取失败',
-  'resourceMonitoring.quality.empty': '没有数据',
-  'resourceMonitoring.reason.cluster_identity_mismatch': '返回序列的集群标识不匹配，已排除',
-  'resourceMonitoring.reason.cpu_coverage_incomplete': '缺少部分 CPU 维度样本，未作为完整用量显示',
-  'resourceMonitoring.reason.node_snapshot_unavailable':
+  'nodeMetrics.quality.valid': '可用',
+  'nodeMetrics.quality.partial': '部分数据',
+  'nodeMetrics.quality.stale': '数据过期',
+  'nodeMetrics.quality.not_configured': '未配置数据源',
+  'nodeMetrics.quality.not_collected': '未采集',
+  'nodeMetrics.quality.unsupported': '不支持',
+  'nodeMetrics.quality.denied': '无读取权限',
+  'nodeMetrics.quality.error': '读取失败',
+  'nodeMetrics.quality.empty': '没有数据',
+  'nodeMetrics.reason.cluster_identity_mismatch': '返回序列的集群标识不匹配，已排除',
+  'nodeMetrics.reason.cpu_coverage_incomplete': '缺少部分 CPU 维度样本，未作为完整用量显示',
+  'nodeMetrics.reason.node_snapshot_unavailable':
     '节点快照读取失败，请检查 Agent 连通性与 Kubernetes RBAC',
-  'resourceMonitoring.reason.cluster_label_required':
+  'nodeMetrics.reason.cluster_label_required':
     '请配置集群指标标签；本页不会移除集群匹配条件重试',
-  'resourceMonitoring.reason.prometheus_not_configured':
+  'nodeMetrics.reason.prometheus_not_configured':
     '为当前集群配置 Prometheus 数据源后，可查看历史曲线',
-  'resourceMonitoring.reason.metric_not_collected': '数据源没有返回该指标，请检查采集器及指标名称',
-  'resourceMonitoring.reason.no_verified_samples': '没有可确认节点身份的有效样本',
-  'resourceMonitoring.reason.no_verified_node_identity': '没有可确认的节点身份',
-  'resourceMonitoring.reason.upgrade_agent': '请升级 Agent 后读取当前容量快照',
-  'resourceMonitoring.reason.container_identity_unverified': '部分容器缺少 Pod UID，未纳入总量',
-  'resourceMonitoring.reason.replica_values_differ':
+  'nodeMetrics.reason.metric_not_collected': '数据源没有返回该指标，请检查采集器及指标名称',
+  'nodeMetrics.reason.no_verified_samples': '没有可确认节点身份的有效样本',
+  'nodeMetrics.reason.no_verified_node_identity': '没有可确认的节点身份',
+  'nodeMetrics.reason.upgrade_agent': '请升级 Agent 后读取当前容量快照',
+  'nodeMetrics.reason.container_identity_unverified': '部分容器缺少 Pod UID，未纳入总量',
+  'nodeMetrics.reason.replica_values_differ':
     '重复采集序列数值不同，使用固定来源并标记部分覆盖',
-  'resourceMonitoring.reason.insufficient_counter_samples':
+  'nodeMetrics.reason.insufficient_counter_samples':
     '5 分钟窗口内有效样本不足，事件速率未确认',
-  'resourceMonitoring.reason.container_allocations_only':
+  'nodeMetrics.reason.container_allocations_only':
     '历史容器资源值不含初始化、Pod 级资源和 overhead，当前调度总量见快照',
-  'resourceMonitoring.reason.sample_gaps': '所选范围存在缺失点',
-  'resourceMonitoring.reason.stale_samples': '来源采样时间过期',
-  'resourceMonitoring.reason.node_coverage_incomplete': '部分节点没有该指标',
-  'resourceMonitoring.reason.linux_collector_required':
+  'nodeMetrics.reason.sample_gaps': '所选范围存在缺失点',
+  'nodeMetrics.reason.stale_samples': '来源采样时间过期',
+  'nodeMetrics.reason.node_coverage_incomplete': '部分节点没有该指标',
+  'nodeMetrics.reason.linux_collector_required':
     '需要 Linux 节点及 node_exporter conntrack 采集器',
-  'resourceMonitoring.reason.node_os_unverified': '未确认节点操作系统',
-  'resourceMonitoring.reason.pod_snapshot_incomplete': 'Pod 快照不完整，容量分配与数量保留为空',
-  'resourceMonitoring.reason.point_budget': '已达到时序点预算，请选择节点或缩短时间窗口',
-  'resourceMonitoring.reason.response_budget': '指标响应超过预算，请缩小范围',
-  'resourceMonitoring.reason.query_unavailable': '指标数据源暂时不可达',
-  'resourceMonitoring.reason.prometheus_denied': '数据源拒绝访问',
-  'resourceMonitoring.reason.query_timeout': '查询超时',
-  'resourceMonitoring.reason.freshness_unverified': '无法确认来源采样新鲜度',
-  'resourceMonitoring.reason.invalid_sample': '已排除无效样本',
+  'nodeMetrics.reason.node_os_unverified': '未确认节点操作系统',
+  'nodeMetrics.reason.pod_snapshot_incomplete': 'Pod 快照不完整，容量分配与数量保留为空',
+  'nodeMetrics.reason.point_budget': '已达到时序点预算，请选择节点或缩短时间窗口',
+  'nodeMetrics.reason.response_budget': '指标响应超过预算，请缩小范围',
+  'nodeMetrics.reason.query_unavailable': '指标数据源暂时不可达',
+  'nodeMetrics.reason.prometheus_denied': '数据源拒绝访问',
+  'nodeMetrics.reason.query_timeout': '查询超时',
+  'nodeMetrics.reason.freshness_unverified': '无法确认来源采样新鲜度',
+  'nodeMetrics.reason.invalid_sample': '已排除无效样本',
   'route.network-tls-certificates.title': 'TLS 证书',
   'route.network-routing.title': '路由与网关',
   'route.network-backends.title': '服务与后端',
-  'route.resource-monitoring.title': '资源监控',
   'route.resource-comparison.title': '差异对比',
-  'route.resource-monitoring-overview.title': '总览',
-  'route.resource-monitoring-cpu.title': 'CPU',
-  'route.resource-monitoring-memory.title': '内存',
-  'route.resource-monitoring-conntrack.title': '连接跟踪',
-  'route.resource-monitoring-pods.title': 'Pod 容量',
 
   'layout.group.overview': '概览',
   'layout.group.platform': '平台资源',

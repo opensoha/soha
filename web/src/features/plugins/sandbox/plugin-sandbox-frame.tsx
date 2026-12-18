@@ -153,7 +153,6 @@ function SandboxDocument({
         lightCanvasColor,
         darkCanvasColor,
         cornerRadius,
-        paperGrain,
       }) => ({
         themeMode,
         localeCode,
@@ -162,7 +161,6 @@ function SandboxDocument({
         lightCanvasColor,
         darkCanvasColor,
         cornerRadius,
-        paperGrain,
       }),
     ),
   )

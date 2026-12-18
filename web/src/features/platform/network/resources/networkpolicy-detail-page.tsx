@@ -329,17 +329,6 @@ export function NetworkPolicyDetailPage() {
                   queries={activeQueries}
                   resourceLabel="NetworkPolicy"
                   onRefresh={() => Promise.all(activeQueries.map((q) => q.refetch()))}
-                  beforeRefresh={
-                    canUpdate ? (
-                      <Button
-                        disabled={remove.blocked}
-                        aria-label={zh ? '编辑 NetworkPolicy' : 'Edit NetworkPolicy'}
-                        onClick={() => setTab('yaml')}
-                      >
-                        {zh ? '编辑' : 'Edit'}
-                      </Button>
-                    ) : undefined
-                  }
                 />
                 {canDelete && (
                   <Button

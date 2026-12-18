@@ -26,7 +26,7 @@ describe('network core resource contracts', () => {
     )
     expect(apiMocks.get).toHaveBeenNthCalledWith(
       2,
-      '/clusters/cluster-a/network/endpointslices?namespace=team%2Fa',
+      '/clusters/cluster-a/network/endpointslices?namespaces=team%2Fa',
     )
   })
 })

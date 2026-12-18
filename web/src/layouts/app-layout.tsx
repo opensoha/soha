@@ -1,42 +1,13 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom'
-import {
-  Avatar,
-  Badge,
-  Breadcrumb,
-  Button,
-  Dropdown,
-  Layout,
-  Modal,
-  Popover,
-  Segmented,
-  Slider,
-  Spin,
-  Switch,
-  Tooltip,
-} from 'antd'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Outlet, useLocation, useMatch, useNavigate } from 'react-router-dom'
+import { Avatar, Badge, Dropdown, Layout, Modal, Segmented, Slider, Spin, Tooltip } from 'antd'
 import { useQuery } from '@tanstack/react-query'
 import type { MenuProps } from 'antd'
-import {
-  BgColorsOutlined,
-  CheckOutlined,
-  CommentOutlined,
-  FileAddOutlined,
-  FullscreenExitOutlined,
-  FullscreenOutlined,
-  InboxOutlined,
-  MenuFoldOutlined,
-  MenuUnfoldOutlined,
-  MoonOutlined,
-  QuestionCircleOutlined,
-  ReloadOutlined,
-  SearchOutlined,
-  SunOutlined,
-  TranslationOutlined,
-  LogoutOutlined,
-} from '@ant-design/icons'
+import { AmbientSkyCanvas } from '@/components/ambient-sky-canvas'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { HeaderActionButton } from '@/components/header-action-button'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { PlatformScopeTrigger } from '@/components/platform-scope-toolbar'
 import { SplitCardDrawerHost } from '@/components/split-card-drawer'
 import { AnnouncementBell } from '@/features/announcements/announcement-center'
@@ -55,10 +26,10 @@ import {
 } from '@/features/modules'
 import { resolveMenuIcon, resolveWorkbenchIcon } from '@/features/system/menu-icons'
 import { MENU_WORKBENCH_ORDER } from '@/features/system'
-import { resolveMenuSectionLabel } from '@/features/system/menu-schema'
 import {
   RealtimeSessionDockProvider,
   RealtimeSessionDockTrigger,
+  useRealtimeSessionDock,
   type RealtimeSession,
 } from '@/features/platform/session-dock'
 import { useI18n } from '@/i18n'
@@ -81,30 +52,42 @@ import {
   type WorkbenchId,
 } from '@/routes/meta'
 import { getNormalizedBranding, useBrandingSettings } from '@/features/settings'
+import { createTargets } from '@/features/platform/resource-creation/catalog'
+import { usePlatformScopeStore } from '@/stores/platform-scope-store'
 import { useAuthStore } from '@/stores/auth-store'
 import { usePreferencesStore } from '@/stores/preferences-store'
+import { getK8sPrimaryAlias, getK8sRouteAliases, scoreCommandMatch } from './k8s-command-aliases'
+import {
+  SHELL_EDGE_GAP,
+  SHELL_K8S_NAV_DEFAULT_WIDTH,
+  SHELL_K8S_NAV_MAX_WIDTH,
+  SHELL_K8S_NAV_MIN_WIDTH,
+  SHELL_MIN_MAIN_WIDTH,
+  SHELL_PANE_GAP,
+  SHELL_RAIL_WIDTH,
+  SHELL_SIDER_PAD_RIGHT,
+  SHELL_UNPINNED_EDGE_LEFT,
+  SHELL_WORKSPACE_HORIZONTAL_PAD,
+  resolveShellLayout,
+} from './shell-layout'
 import { getAccessibleCommandShortcuts } from './workbench-shortcuts'
 import {
-  ACCENT_PRESETS,
-  CORNER_RADIUS_PRESETS,
-  DARK_CANVAS_PRESETS,
   DEFAULT_ACCENT_COLOR,
   DEFAULT_CORNER_RADIUS,
   DEFAULT_DARK_CANVAS_COLOR,
   DEFAULT_LIGHT_CANVAS_COLOR,
-  DEFAULT_OVERVIEW_GRADIENT_STOPS,
-  DEFAULT_OVERVIEW_HERO_STYLE,
-  LIGHT_CANVAS_PRESETS,
-  OVERVIEW_GRADIENT_PRESETS,
+  DEFAULT_THEME_COLOR_OVERRIDES,
+  getThemePalette,
+  resolveDefaultSkyStops,
   resolveThemeMode,
   watchSystemThemeMode,
-  type OverviewHeroStyle,
+  type ModeColorKey,
   type ThemeMode,
 } from '@/theme/app-theme'
 import { resolveBrandingLogos } from '@/utils/branding'
 import type { BusinessWorkspaceType, RuntimeMenuNode } from '@/types'
 
-const { Sider, Header, Content } = Layout
+const { Sider, Content } = Layout
 const ApplicationNavigation = lazy(async () => {
   const module = await import('@/features/delivery/navigation')
   return { default: module.ApplicationNavigation }
@@ -117,18 +100,19 @@ const AssistantCompanionOverlay = lazy(async () => {
   const module = await import('@/features/companion')
   return { default: module.AssistantCompanionOverlay }
 })
-const GlobalResourceCreateModal = lazy(async () => {
+const ResourceCreateCard = lazy(async () => {
   const module =
-    await import('@/features/platform/resource-creation/components/global-create-modal')
-  return { default: module.GlobalResourceCreateModal }
+    await import('@/features/platform/resource-creation/components/resource-create-card')
+  return { default: module.ResourceCreateCard }
 })
-const BREADCRUMB_WORKBENCH_ROOT_ROUTE_IDS: Partial<Record<WorkbenchId, string[]>> = {
-  home: ['provider-portal'],
-  ai: ['ai-workbench'],
-  compute: ['compute-workbench'],
-  monitoring: ['monitoring-workbench'],
-  settings: ['settings', 'extension-center'],
-  security: ['internal-workbench'],
+
+const EMPTY_RECENT_NAV_PATHS: Record<string, string[]> = {}
+
+function readViewportWidth(): number {
+  if (typeof window === 'undefined') return 1440
+  if (window.innerWidth > 0) return window.innerWidth
+  const docWidth = typeof document !== 'undefined' ? document.documentElement.clientWidth : 0
+  return docWidth > 0 ? docWidth : 1440
 }
 
 interface WorkbenchOption {
@@ -164,23 +148,6 @@ function buildAIWorkbenchSearch(search: string) {
   return suffix ? `?${suffix}` : ''
 }
 
-export function resolveDynamicBreadcrumbName(routePath: string, pathname: string) {
-  const routeSegments = routePath.split('/').filter(Boolean)
-  const pathSegments = pathname.split('/').filter(Boolean)
-  const finalRouteSegment = routeSegments[routeSegments.length - 1]
-  if (!finalRouteSegment?.startsWith(':') || routeSegments.length !== pathSegments.length) {
-    return undefined
-  }
-
-  const value = pathSegments[pathSegments.length - 1]
-  if (!value) return undefined
-  try {
-    return decodeURIComponent(value)
-  } catch {
-    return value
-  }
-}
-
 function resolveRuntimeMenuLabel(node: RuntimeMenuNode, localeCode: 'zh_CN' | 'en_US') {
   return localeCode === 'en_US' && node.labelEn ? node.labelEn : node.labelZh
 }
@@ -195,32 +162,6 @@ function buildItemKeyToPath(sidebarNav: RuntimeMenuNode[]): Record<string, strin
   }
   sidebarNav.forEach(visit)
   return map
-}
-
-function buildParentMap(sidebarNav: RuntimeMenuNode[]) {
-  const parentByID = new Map<string, string>()
-  const visit = (node: RuntimeMenuNode, parentID?: string) => {
-    if (parentID) {
-      parentByID.set(node.id, parentID)
-    }
-    node.children?.forEach((child) => visit(child, node.id))
-  }
-  sidebarNav.forEach((node) => visit(node))
-  return parentByID
-}
-
-function buildNodeByID(sidebarNav: RuntimeMenuNode[]) {
-  const nodeByID = new Map<string, RuntimeMenuNode>()
-  const visit = (node: RuntimeMenuNode) => {
-    nodeByID.set(node.id, node)
-    node.children?.forEach(visit)
-  }
-  sidebarNav.forEach(visit)
-  return nodeByID
-}
-
-function getRuntimeMenuNodeLabel(node: RuntimeMenuNode, localeCode: 'zh_CN' | 'en_US') {
-  return resolveRuntimeMenuLabel(node, localeCode)
 }
 
 function findMenuIDByRoutePath(sidebarNav: RuntimeMenuNode[], routePath: string) {
@@ -365,16 +306,6 @@ function buildWorkbenchOptions(localeCode: 'zh_CN' | 'en_US'): WorkbenchOption[]
   ]
 }
 
-function ApplicationHeaderFrame({ brand, children }: { brand?: ReactNode; children: ReactNode }) {
-  if (!brand) return children
-  return (
-    <div className="soha-application-topbar">
-      <div className="soha-sider-topbar soha-application-brand">{brand}</div>
-      {children}
-    </div>
-  )
-}
-
 async function validateSessionReference(session: RealtimeSession, localeCode: string) {
   const { validateDeliverySessionReference } =
     await import('@/features/delivery/applications/reference-session')
@@ -382,6 +313,8 @@ async function validateSessionReference(session: RealtimeSession, localeCode: st
 }
 
 interface CommandEntry {
+  aliasBadge?: string
+  aliases?: readonly string[]
   description?: string
   group: string
   icon: ReactNode
@@ -389,24 +322,30 @@ interface CommandEntry {
   label: string
   meta?: string
   onRun: () => void
+  path?: string
+  searchOnly?: boolean
 }
 
 function CommandPaletteModal({
   canSearchChat = false,
   chatOwner,
+  currentPath,
   entries,
   localeCode,
   onClose,
   onNavigateChat,
   open,
+  recentPaths = [],
 }: {
   canSearchChat?: boolean
   chatOwner?: string
+  currentPath?: string
   entries: CommandEntry[]
   localeCode: 'zh_CN' | 'en_US'
   onClose: () => void
   onNavigateChat?: (path: string) => void
   open: boolean
+  recentPaths?: readonly string[]
 }) {
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
@@ -439,19 +378,14 @@ function CommandPaletteModal({
   )
 
   const chatEntries = useMemo<CommandEntry[]>(() => {
-    if (
-      !canSearchChat ||
-      !debouncedQuery ||
-      query.trim() !== debouncedQuery ||
-      !onNavigateChat
-    )
+    if (!canSearchChat || !debouncedQuery || query.trim() !== debouncedQuery || !onNavigateChat)
       return []
     const items = chatSearchResult.data?.data?.items ?? []
     const groupLabel = localeCode === 'zh_CN' ? '历史对话' : 'Chat History'
     return items.slice(0, 6).map((hit) => ({
       id: `chat-hit-${hit.sessionId}-${hit.messageId}`,
       group: groupLabel,
-      icon: <CommentOutlined />,
+      icon: <AnimatedIcon name="chat" />,
       label: hit.sessionTitle || (localeCode === 'zh_CN' ? '未命名对话' : 'Untitled Chat'),
       description: hit.snippet,
       meta: hit.role === 'user' ? (localeCode === 'zh_CN' ? '你' : 'You') : 'AI',
@@ -467,17 +401,43 @@ function CommandPaletteModal({
   }, [canSearchChat, chatSearchResult.data, debouncedQuery, localeCode, onNavigateChat, query])
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    const staticMatches = !q
-      ? entries
-      : entries.filter(
-          (item) =>
-            item.label.toLowerCase().includes(q) ||
-            (item.meta && item.meta.toLowerCase().includes(q)) ||
-            item.group.toLowerCase().includes(q),
-        )
-    return [...staticMatches, ...chatEntries]
-  }, [chatEntries, entries, query])
+    const q = query.trim()
+    if (!q) {
+      const recentGroup = localeCode === 'zh_CN' ? '最近访问' : 'Recent'
+      const entryByPath = new Map<string, CommandEntry>()
+      entries.forEach((item) => {
+        if (item.path && !entryByPath.has(item.path)) {
+          entryByPath.set(item.path, item)
+        }
+      })
+      const recentEntries: CommandEntry[] = []
+      recentPaths.forEach((recentPath) => {
+        if (recentPath === currentPath) return
+        const found = entryByPath.get(recentPath)
+        if (!found) return
+        recentEntries.push({
+          ...found,
+          group: recentGroup,
+          id: `recent-${found.id}`,
+          searchOnly: false,
+        })
+      })
+      const defaultEntries = entries.filter((item) => !item.searchOnly)
+      return [...recentEntries.slice(0, 6), ...defaultEntries]
+    }
+
+    const scoredMatches = entries
+      .map((item, idx) => ({
+        idx,
+        item,
+        score: scoreCommandMatch(item, q),
+      }))
+      .filter((entry) => entry.score >= 0)
+      .sort((a, b) => a.score - b.score || a.idx - b.idx)
+      .map((entry) => entry.item)
+
+    return [...scoredMatches, ...chatEntries]
+  }, [chatEntries, currentPath, entries, localeCode, query, recentPaths])
 
   const groups = useMemo(() => {
     const map = new Map<string, CommandEntry[]>()
@@ -509,7 +469,7 @@ function CommandPaletteModal({
       <div className="soha-cmdk-surface">
         <div className="soha-cmdk-input-row">
           <span className="soha-cmdk-input-icon">
-            <SearchOutlined />
+            <AnimatedIcon name="search" />
           </span>
           <input
             ref={inputRef}
@@ -550,11 +510,11 @@ function CommandPaletteModal({
             placeholder={
               canSearchChat
                 ? localeCode === 'zh_CN'
-                  ? '搜索页面、命令或历史对话...'
-                  : 'Search pages, commands, or chat history...'
+                  ? '搜索页面、命令（如 po / deploy）或历史对话...'
+                  : 'Search pages, commands (po / deploy), or chat history...'
                 : localeCode === 'zh_CN'
-                  ? '跳转工作台、资源页面或切换主题...'
-                  : 'Jump to workbench, resource page, or toggle theme...'
+                  ? '输入 K8s 短名（如 po / deploy / svc）、页面或主题...'
+                  : 'Type kubectl alias (po / deploy / svc), page, or command...'
             }
             value={query}
           />
@@ -600,8 +560,15 @@ function CommandPaletteModal({
                             ) : null}
                           </span>
                         </span>
-                        {item.meta ? (
-                          <span className="soha-cmdk-item__meta">{item.meta}</span>
+                        {item.aliasBadge || item.meta ? (
+                          <span className="soha-cmdk-item__aside">
+                            {item.aliasBadge ? (
+                              <kbd className="soha-cmdk-item__alias">{item.aliasBadge}</kbd>
+                            ) : null}
+                            {item.meta ? (
+                              <span className="soha-cmdk-item__meta">{item.meta}</span>
+                            ) : null}
+                          </span>
                         ) : null}
                       </button>
                     )
@@ -632,7 +599,36 @@ function CommandPaletteModal({
   )
 }
 
-export function AppLayout() {
+function ResourceCreateTrigger({
+  opened,
+  expanded,
+  onToggle,
+}: {
+  opened: boolean
+  expanded: boolean
+  onToggle: () => void
+}) {
+  const { t } = useI18n()
+  const { maximized, maximizeDock } = useRealtimeSessionDock()
+  const visible = expanded && !maximized
+  const title = t('platform.resourceCreation.createResource', '创建资源')
+  return (
+    <Tooltip placement="right" title={title}>
+      <button
+        type="button"
+        aria-label={title}
+        aria-expanded={visible}
+        aria-controls={opened ? 'soha-resource-create' : undefined}
+        className={`soha-rail-narrow-btn soha-icon-trigger soha-header-resource-create${visible ? ' is-active' : ''}`}
+        onClick={expanded && maximized ? maximizeDock : onToggle}
+      >
+        <AnimatedIcon name="file-plus" />
+      </button>
+    </Tooltip>
+  )
+}
+
+export function AppLayout({ splitDetailOverlay }: { splitDetailOverlay?: ReactNode } = {}) {
   const navigate = useNavigate()
   const location = useLocation()
   const user = useAuthStore((state) => state.user)
@@ -654,41 +650,58 @@ export function AppLayout() {
     (state) => state.darkCanvasColor ?? DEFAULT_DARK_CANVAS_COLOR,
   )
   const setDarkCanvasColor = usePreferencesStore((state) => state.setDarkCanvasColor)
-  const paperGrain = usePreferencesStore((state) => state.paperGrain ?? true)
-  const setPaperGrain = usePreferencesStore((state) => state.setPaperGrain)
-  const overviewHeroStyle = usePreferencesStore(
-    (state) => state.overviewHeroStyle ?? DEFAULT_OVERVIEW_HERO_STYLE,
+  const themeColors = usePreferencesStore(
+    (state) => state.themeColors ?? DEFAULT_THEME_COLOR_OVERRIDES,
   )
-  const setOverviewHeroStyle = usePreferencesStore((state) => state.setOverviewHeroStyle)
-  const overviewGradientPreset = usePreferencesStore(
-    (state) => state.overviewGradientPreset ?? 'workbench',
-  )
-  const setOverviewGradientPreset = usePreferencesStore((state) => state.setOverviewGradientPreset)
-  const overviewGradientStops = usePreferencesStore(
-    (state) => state.overviewGradientStops ?? DEFAULT_OVERVIEW_GRADIENT_STOPS,
-  )
-  const setOverviewGradientStop = usePreferencesStore((state) => state.setOverviewGradientStop)
+  const setThemeColorOverride = usePreferencesStore((state) => state.setThemeColorOverride)
+  const clearThemeColorOverrides = usePreferencesStore((state) => state.clearThemeColorOverrides)
   const resetAppearanceDefaults = usePreferencesStore((state) => state.resetAppearanceDefaults)
-  const dualRailStage = usePreferencesStore((state) => state.dualRailStage ?? 'expanded')
-  const setDualRailStage = usePreferencesStore((state) => state.setDualRailStage)
   const cornerRadius = usePreferencesStore((state) => state.cornerRadius ?? DEFAULT_CORNER_RADIUS)
   const setCornerRadius = usePreferencesStore((state) => state.setCornerRadius)
-  // Narrow-screen navigation is temporary; keep the user's desktop preference.
-  const [narrowSidebarCollapsed, setNarrowSidebarCollapsed] = useState<boolean>()
-  const effectiveDualRailStage =
-    narrowSidebarCollapsed === undefined
-      ? dualRailStage
-      : narrowSidebarCollapsed
-        ? 'rail-only'
-        : 'expanded'
-  const sidebarCollapsed = effectiveDualRailStage !== 'expanded'
+  const recentNavPaths = usePreferencesStore(
+    (state) => state.recentNavPaths ?? EMPTY_RECENT_NAV_PATHS,
+  )
+  const recordRecentNavPath = usePreferencesStore((state) => state.recordRecentNavPath)
+  const workbenchRailPinned = usePreferencesStore((state) => state.workbenchRailPinned ?? true)
+  const setWorkbenchRailPinned = usePreferencesStore((state) => state.setWorkbenchRailPinned)
+  const toggleWorkbenchRailPinned = usePreferencesStore((state) => state.toggleWorkbenchRailPinned)
+  const [railPeekOpen, setRailPeekOpen] = useState(false)
+  const [k8sNavOpen, setK8sNavOpen] = useState(false)
+  const currentUserId = user?.userId ?? 'anonymous'
+  const userRecentPaths = useMemo(
+    () => recentNavPaths[currentUserId] ?? [],
+    [currentUserId, recentNavPaths],
+  )
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [viewportWidth, setViewportWidth] = useState(readViewportWidth)
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    const syncViewportWidth = () => {
+      const next = readViewportWidth()
+      setViewportWidth((current) => (current === next ? current : next))
+    }
+    syncViewportWidth()
+    window.addEventListener('resize', syncViewportWidth, { passive: true })
+    let resizeObserver: ResizeObserver | undefined
+    if (typeof ResizeObserver === 'function' && typeof document !== 'undefined') {
+      resizeObserver = new ResizeObserver(syncViewportWidth)
+      resizeObserver.observe(document.documentElement)
+    }
+    return () => {
+      window.removeEventListener('resize', syncViewportWidth)
+      resizeObserver?.disconnect()
+    }
+  }, [])
   const currentWorkspace = usePreferencesStore((state) => state.currentWorkspace)
   const [resourceCreateOpenedByAction, setResourceCreateOpenedByAction] = useState(false)
   const resourceCreateRequested = useMemo(
     () => new URLSearchParams(location.search).get('createResource') === '1',
     [location.search],
   )
-  const resourceCreateOpen = resourceCreateOpenedByAction || resourceCreateRequested
+  const [createCollapsed, setCreateCollapsed] = useState(false)
+  const createClusterId = usePlatformScopeStore((state) => state.clusterId)
+  const sessionGeneration = useAuthStore((state) => state.sessionGeneration)
   const setCurrentWorkspace = usePreferencesStore((state) => state.setCurrentWorkspace)
   const { t } = useI18n()
   const [systemThemeVersion, setSystemThemeVersion] = useState(0)
@@ -862,8 +875,6 @@ export function AppLayout() {
     }
     return businessNav
   }, [businessNav, isSystemWorkspaceRoute, systemNav, systemWorkbenchNav])
-  const primaryParentByID = useMemo(() => buildParentMap(primaryNav), [primaryNav])
-  const primaryNodeByID = useMemo(() => buildNodeByID(primaryNav), [primaryNav])
   const primaryItemKeyToPath = useMemo(() => {
     const paths = buildItemKeyToPath(primaryNav)
     if (activeWorkbenchId !== 'ai') return paths
@@ -875,12 +886,21 @@ export function AppLayout() {
     () => ({ ...buildItemKeyToPath(businessNav), ...buildItemKeyToPath(systemNav) }),
     [businessNav, systemNav],
   )
-  const nodeByID = useMemo(() => buildNodeByID(combinedNav), [combinedNav])
   const businessNodeIDs = useMemo(() => collectNodeIDs(businessNav), [businessNav])
   const systemNodeIDs = useMemo(() => collectNodeIDs(systemNav), [systemNav])
   const resolvedThemeMode = useMemo(
     () => resolveThemeMode(themeMode),
     [themeMode, systemThemeVersion],
+  )
+  const activeCanvasColor = resolvedThemeMode === 'dark' ? darkCanvasColor : lightCanvasColor
+  const activeModeColors = resolvedThemeMode === 'dark' ? themeColors.dark : themeColors.light
+  const resolvedPalette = useMemo(
+    () => getThemePalette(resolvedThemeMode, accentColor, activeCanvasColor, activeModeColors),
+    [accentColor, activeCanvasColor, activeModeColors, resolvedThemeMode],
+  )
+  const defaultSkyStops = useMemo(
+    () => resolveDefaultSkyStops(resolvedThemeMode, accentColor),
+    [accentColor, resolvedThemeMode],
   )
 
   const parentMeta = getParentRouteMeta(currentMeta)
@@ -951,186 +971,6 @@ export function AppLayout() {
     workbenchOptions.find((option) => option.key === activeWorkbenchId) ??
     workbenchOptions[0] ??
     null
-  const breadcrumbRoutes = useMemo(() => {
-    const routes: Array<{ name: string; path?: string }> = []
-    const resolveBreadcrumbTitle = (
-      route: typeof currentMeta,
-      options: { preferRouteTitle?: boolean } = {},
-    ) => {
-      if (route.id === currentMeta.id) {
-        const dynamicName = resolveDynamicBreadcrumbName(route.path, location.pathname)
-        if (dynamicName) return dynamicName
-      }
-      const menuID =
-        !options.preferRouteTitle && route.navVisible !== false
-          ? (findMenuIDByRoutePath(combinedNav, route.path) ?? route.menuId)
-          : undefined
-      const menuNode = menuID ? nodeByID.get(menuID) : null
-      if (menuNode) {
-        return getRuntimeMenuNodeLabel(menuNode, localeCode)
-      }
-      if (route.id === 'overview') {
-        return t('route.overview.breadcrumbTitle', localeCode === 'zh_CN' ? '总览' : 'Overview')
-      }
-      return t(`route.${route.id}.title`, route.title)
-    }
-
-    if (showAboutInSettings) {
-      routes.push({
-        name: currentWorkbenchOption?.label ?? t('route.settings.title', '设置中心'),
-        path: findFirstAccessiblePathForWorkbench('settings', snapshot) ?? '/settings/overview',
-      })
-      routes.push({ name: resolveBreadcrumbTitle(currentMeta) })
-      return routes
-    }
-
-    if (isAccountUtilityRoute) {
-      routes.push({ name: accountWorkbenchOption.label, path: '/portal/profile' })
-      routes.push({ name: resolveBreadcrumbTitle(currentMeta) })
-      return routes
-    }
-
-    if (currentMeta.id === 'provider-portal') {
-      const portalParams = new URLSearchParams(location.search)
-      const portalGroup = portalParams.get('group')
-      const portalTag = portalParams.get('tag')?.trim()
-      const portalLeaf =
-        portalGroup === 'favorites'
-          ? t('providerPortal.home.favorites', localeCode === 'zh_CN' ? '收藏' : 'Favorites')
-          : portalTag || t('providerPortal.home.allTags', localeCode === 'zh_CN' ? '全部' : 'All')
-      routes.push({
-        name: currentWorkbenchOption?.label ?? t('route.provider-portal.title', '门户首页'),
-        path: portalGroup || portalTag ? '/portal' : undefined,
-      })
-      routes.push({ name: portalLeaf })
-      return routes
-    }
-
-    if (
-      currentMeta.id === 'provider-portal-security' ||
-      currentMeta.id === 'provider-portal-profile' ||
-      currentMeta.id === 'provider-portal-application-detail' ||
-      currentMeta.id === 'provider-portal-inbox' ||
-      currentMeta.id === 'provider-portal-colleague-works' ||
-      currentMeta.id === 'provider-portal-my-apps' ||
-      currentMeta.id === 'provider-portal-colleague-author' ||
-      currentMeta.id === 'provider-portal-space-map'
-    ) {
-      routes.push({
-        name: currentWorkbenchOption?.label ?? t('route.provider-portal.title', '门户首页'),
-        path: '/portal',
-      })
-      routes.push({
-        name:
-          currentMeta.id === 'provider-portal-security'
-            ? localeCode === 'en_US'
-              ? 'Account Security'
-              : '账户安全'
-            : currentMeta.id === 'provider-portal-profile'
-              ? localeCode === 'en_US'
-                ? 'Personal Settings'
-                : '个人设置'
-              : resolveBreadcrumbTitle(currentMeta),
-      })
-      return routes
-    }
-
-    if (currentWorkbenchOption) {
-      routes.push({ name: currentWorkbenchOption.label })
-    }
-
-    const menuChain: RuntimeMenuNode[] = []
-    const seenMenuIds = new Set<string>()
-    let menuPointer = currentMenuID ? primaryNodeByID.get(currentMenuID) : null
-    while (menuPointer && !seenMenuIds.has(menuPointer.id)) {
-      menuChain.unshift(menuPointer)
-      seenMenuIds.add(menuPointer.id)
-      const parentID = primaryParentByID.get(menuPointer.id)
-      menuPointer = parentID ? (primaryNodeByID.get(parentID) ?? null) : null
-    }
-    const workbenchRootRouteIds = activeWorkbenchId
-      ? (BREADCRUMB_WORKBENCH_ROOT_ROUTE_IDS[activeWorkbenchId] ?? [])
-      : []
-    if (menuChain.length > 0) {
-      const menuSection = menuChain[0].section
-      if (activeWorkbenchId !== 'compute' && menuSection) {
-        routes.push({ name: resolveMenuSectionLabel(menuSection, localeCode) })
-      }
-      menuChain.forEach((menuNode) => {
-        const isCurrentMenuRoute = menuNode.route?.id === currentMeta.id
-        routes.push({
-          name: getRuntimeMenuNodeLabel(menuNode, localeCode),
-          path: isCurrentMenuRoute
-            ? undefined
-            : (menuNode.route?.redirectTo ?? menuNode.route?.path),
-        })
-      })
-
-      const representedRouteIds = new Set(
-        menuChain.map((menuNode) => menuNode.route?.id).filter(Boolean),
-      )
-      const missingRouteAncestors: (typeof currentMeta)[] = []
-      let routePointer = getParentRouteMeta(currentMeta)
-      while (routePointer && !representedRouteIds.has(routePointer.id)) {
-        if (routePointer.navVisible !== false && !workbenchRootRouteIds.includes(routePointer.id)) {
-          missingRouteAncestors.unshift(routePointer)
-        }
-        routePointer = getParentRouteMeta(routePointer)
-      }
-      missingRouteAncestors.forEach((route) => {
-        const name = resolveBreadcrumbTitle(route, { preferRouteTitle: true })
-        if (routes.some((breadcrumb) => breadcrumb.name === name)) return
-        routes.push({ name, path: route.redirectTo ?? route.path })
-      })
-
-      const currentMenuRoute = menuChain[menuChain.length - 1].route
-      if (currentMenuRoute?.id !== currentMeta.id) {
-        routes.push({ name: resolveBreadcrumbTitle(currentMeta) })
-      }
-      return routes
-    }
-
-    const routeChain: (typeof currentMeta)[] = []
-    const seenRouteIds = new Set<string>()
-    let pointer: typeof currentMeta | null = currentMeta
-    while (pointer && !seenRouteIds.has(pointer.id)) {
-      routeChain.unshift(pointer)
-      seenRouteIds.add(pointer.id)
-      pointer = getParentRouteMeta(pointer)
-    }
-
-    for (const route of routeChain) {
-      if (workbenchRootRouteIds.includes(route.id)) {
-        continue
-      }
-      const name = resolveBreadcrumbTitle(route)
-      const previous = routes[routes.length - 1]
-      if (currentWorkbenchOption?.label === name || previous?.name === name) {
-        continue
-      }
-      routes.push({
-        name,
-        path: route.id === currentMeta.id ? undefined : (route.redirectTo ?? route.path),
-      })
-    }
-
-    return routes
-  }, [
-    accountWorkbenchOption,
-    activeWorkbenchId,
-    combinedNav,
-    currentMenuID,
-    currentMeta,
-    currentWorkbenchOption,
-    isAccountUtilityRoute,
-    location.pathname,
-    location.search,
-    localeCode,
-    nodeByID,
-    primaryNodeByID,
-    primaryParentByID,
-    t,
-  ])
 
   const userDisplayName = user?.userName ?? user?.email ?? 'User'
   const userAvatarFit =
@@ -1138,20 +978,8 @@ export function AppLayout() {
   const userAvatarStyle = { '--soha-avatar-fit': userAvatarFit } as CSSProperties
   const branding = getNormalizedBranding(brandingQuery.data?.data)
   const logos = resolveBrandingLogos(branding, resolvedThemeMode)
-  const expandedLogo = logos.expandedLogoUrl
   const collapsedLogo = logos.collapsedLogoUrl || logos.expandedLogoUrl
-  const activeLogo = sidebarCollapsed
-    ? collapsedLogo || expandedLogo
-    : expandedLogo || collapsedLogo
-  const languageSwitchLabel = localeCode === 'zh_CN' ? '中文' : 'EN'
-  const languageSwitchTitle =
-    localeCode === 'zh_CN'
-      ? t('layout.switchLanguageToEnglish', 'Switch to English')
-      : t('layout.switchLanguageToChinese', '切换到中文')
-  const themeSwitchTitle =
-    resolvedThemeMode === 'dark'
-      ? t('layout.switchThemeToLight', 'Switch to light mode')
-      : t('layout.switchThemeToDark', '切换到深色模式')
+  const activeLogo = collapsedLogo
   const businessSelectedKeys = selectedKeys.filter((key) => businessNodeIDs.has(key))
   const systemSelectedKeys = selectedKeys.filter((key) => systemNodeIDs.has(key))
   const aiSelectedKeys = selectedKeys.filter((key) => primaryItemKeyToPath[key])
@@ -1167,12 +995,33 @@ export function AppLayout() {
       ? currentScopeMode
       : 'hidden'
   const routeOwnsClusterSearch =
-    currentMeta.id === 'extensions' ||
-    currentMeta.id === 'extensions-group-detail' ||
-    currentMeta.id === 'resource-monitoring' ||
-    currentMeta.parentId === 'resource-monitoring'
+    currentMeta.id === 'extensions' || currentMeta.id === 'extensions-group-detail'
+  const canCreateGlobalYaml = hasPermission(snapshot, 'platform.resource-creation.use')
+  const allowedCreateTargets = useMemo(
+    () => createTargets.filter((target) => hasPermission(snapshot, target.permissionKey)),
+    [snapshot],
+  )
   const showResourceCreateAction =
-    currentWorkbenchId === 'platform' && hasPermission(snapshot, 'platform.resource-creation.use')
+    currentWorkbenchId === 'platform' && (canCreateGlobalYaml || allowedCreateTargets.length > 0)
+  const resourceCreateOpen =
+    showResourceCreateAction && (resourceCreateOpenedByAction || resourceCreateRequested)
+  const createExpanded = resourceCreateOpen && !createCollapsed
+  const collapseCreation = useCallback(() => setCreateCollapsed(true), [])
+
+  useEffect(() => {
+    setResourceCreateOpenedByAction(false)
+    setCreateCollapsed(false)
+  }, [currentWorkbenchId, createClusterId, sessionGeneration])
+
+  function toggleResourceCreate() {
+    if (resourceCreateOpen) setCreateCollapsed(!createCollapsed)
+    else {
+      setResourceCreateOpenedByAction(true)
+      setCreateCollapsed(false)
+    }
+    setRailPeekOpen(false)
+    setK8sNavOpen(false)
+  }
   const showRealtimeSessionsAction =
     (currentWorkbenchId === 'platform' ||
       (currentWorkbenchId === 'delivery' && Boolean(deliverySessionScope))) &&
@@ -1184,16 +1033,144 @@ export function AppLayout() {
   )
   const [commandOpen, setCommandOpen] = useState(false)
 
+  const k8sNavWidth = usePreferencesStore((state) => state.k8sNavWidth)
+  const setK8sNavWidth = usePreferencesStore((state) => state.setK8sNavWidth)
+  const resetK8sNavWidth = usePreferencesStore((state) => state.resetK8sNavWidth)
+  const [draftK8sNavWidth, setDraftK8sNavWidth] = useState<number | null>(null)
+  const effectiveK8sNavWidth = draftK8sNavWidth ?? k8sNavWidth ?? SHELL_K8S_NAV_DEFAULT_WIDTH
+
+  const isK8sMultiPane =
+    !isApplicationWorkspace && !isAccountUtilityRoute && activeWorkbenchId === 'platform'
+  const isK8sHubOnlyRoute =
+    location.pathname === '/clusters' ||
+    location.pathname.startsWith('/clusters/') ||
+    location.pathname === '/resource-comparison' ||
+    location.pathname.startsWith('/resource-comparison/')
+  const showK8sNav = isK8sMultiPane && !isK8sHubOnlyRoute
+  const shellLayout = useMemo(
+    () =>
+      resolveShellLayout({
+        viewportWidth,
+        isK8sWorkbench: isK8sMultiPane,
+        showK8sNav,
+        userRailPinned: workbenchRailPinned,
+        k8sNavWidth: effectiveK8sNavWidth,
+      }),
+    [effectiveK8sNavWidth, isK8sMultiPane, showK8sNav, viewportWidth, workbenchRailPinned],
+  )
+  const k8sNavMaxWidth = useMemo(() => {
+    if (!shellLayout.k8sNavDocked) {
+      return Math.max(
+        SHELL_K8S_NAV_MIN_WIDTH,
+        Math.min(
+          SHELL_K8S_NAV_MAX_WIDTH,
+          viewportWidth - shellLayout.k8sNavOverlayLeft - SHELL_EDGE_GAP,
+        ),
+      )
+    }
+    const leftChrome =
+      (shellLayout.railPinned
+        ? SHELL_EDGE_GAP + SHELL_RAIL_WIDTH + SHELL_PANE_GAP
+        : SHELL_UNPINNED_EDGE_LEFT) + SHELL_RAIL_WIDTH
+    const dockedBudget =
+      viewportWidth -
+      leftChrome -
+      SHELL_PANE_GAP -
+      SHELL_SIDER_PAD_RIGHT -
+      SHELL_WORKSPACE_HORIZONTAL_PAD -
+      SHELL_MIN_MAIN_WIDTH
+    return Math.max(SHELL_K8S_NAV_MIN_WIDTH, Math.min(SHELL_K8S_NAV_MAX_WIDTH, dockedBudget))
+  }, [
+    shellLayout.k8sNavDocked,
+    shellLayout.k8sNavOverlayLeft,
+    shellLayout.railPinned,
+    viewportWidth,
+  ])
+  const k8sClusterSwitchReturnPath = useMemo(() => {
+    if (!showK8sNav || !currentMeta.path.includes(':') || routeOwnsClusterSearch) return undefined
+    if (parentMeta?.path && !parentMeta.path.includes(':')) {
+      return parentMeta.path
+    }
+    const stripped = currentMeta.path.replace(/\/:.*$/, '')
+    return stripped || '/'
+  }, [currentMeta.path, parentMeta, routeOwnsClusterSearch, showK8sNav])
+  const showK8sComparison = useMemo(() => {
+    const hasMenuNode = (nodes: typeof fullSidebarNav): boolean =>
+      nodes.some((node) => node.id === 'resource-comparison' || hasMenuNode(node.children ?? []))
+    if (fullSidebarNav.length > 0) {
+      return hasMenuNode(fullSidebarNav)
+    }
+    return Boolean(snapshot && canAccessRoute(getRouteMeta('/resource-comparison'), snapshot))
+  }, [fullSidebarNav, snapshot])
+  const [immersiveFullscreen, setImmersiveFullscreen] = useState(false)
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
         setCommandOpen((current) => !current)
+        return
+      }
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        event.key.toLowerCase() === 'b' &&
+        !isApplicationWorkspace &&
+        !immersiveFullscreen &&
+        !paletteOpen
+      ) {
+        event.preventDefault()
+        if (shellLayout.railPinned) {
+          toggleWorkbenchRailPinned?.()
+        } else {
+          if (shellLayout.subnavHidden) {
+            setK8sNavOpen(false)
+          }
+          setRailPeekOpen((current) => !current)
+        }
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [])
+  }, [
+    immersiveFullscreen,
+    isApplicationWorkspace,
+    paletteOpen,
+    shellLayout.railPinned,
+    shellLayout.subnavHidden,
+    toggleWorkbenchRailPinned,
+  ])
+
+  useEffect(() => {
+    setRailPeekOpen(false)
+  }, [shellLayout.subnavHidden])
+
+  useEffect(() => {
+    if (shellLayout.railPinned || immersiveFullscreen) {
+      setRailPeekOpen(false)
+    }
+  }, [immersiveFullscreen, shellLayout.railPinned])
+
+  useEffect(() => {
+    if (!showK8sNav || shellLayout.k8sNavDocked || immersiveFullscreen) {
+      setK8sNavOpen(false)
+    }
+  }, [immersiveFullscreen, shellLayout.k8sNavDocked, showK8sNav])
+
+  useEffect(() => {
+    if ((!railPeekOpen && !k8sNavOpen) || immersiveFullscreen) return undefined
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !commandOpen && !createExpanded && !paletteOpen) {
+        event.preventDefault()
+        if (k8sNavOpen) {
+          setK8sNavOpen(false)
+        } else if (railPeekOpen) {
+          setRailPeekOpen(false)
+        }
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [commandOpen, immersiveFullscreen, k8sNavOpen, paletteOpen, railPeekOpen, createExpanded])
 
   const commandEntries = useMemo<CommandEntry[]>(() => {
     const entries: CommandEntry[] = []
@@ -1205,12 +1182,15 @@ export function AppLayout() {
         if (!node.children?.length && node.route) {
           const path = node.route.redirectTo ?? node.route.path
           entries.push({
+            aliasBadge: getK8sPrimaryAlias(path),
+            aliases: getK8sRouteAliases(path),
             group: navGroup,
-            icon: resolveMenuIcon(node.iconKey) ?? <SearchOutlined />,
+            icon: resolveMenuIcon(node.iconKey) ?? <AnimatedIcon name="search" />,
             id: `nav-${node.id}`,
             label: fullLabel,
             meta: path,
             onRun: () => navigate(path),
+            path,
           })
         }
         if (node.children?.length) {
@@ -1220,18 +1200,59 @@ export function AppLayout() {
     }
     visitNav(primaryNav)
 
-    const seenPaths = new Set(entries.map((entry) => entry.meta))
+    const seenPaths = new Set(entries.map((entry) => entry.path ?? entry.meta))
     getAccessibleCommandShortcuts(snapshot).forEach((shortcut) => {
       if (seenPaths.has(shortcut.path)) return
+      seenPaths.add(shortcut.path)
       entries.push({
+        aliasBadge: getK8sPrimaryAlias(shortcut.path),
+        aliases: getK8sRouteAliases(shortcut.path),
         group: navGroup,
-        icon: resolveMenuIcon(shortcut.iconKey) ?? <SearchOutlined />,
+        icon: resolveMenuIcon(shortcut.iconKey) ?? <AnimatedIcon name="search" />,
         id: `shortcut-${shortcut.id}`,
         label: localeCode === 'en_US' ? shortcut.commandLabelEn : shortcut.commandLabelZh,
         meta: shortcut.path,
         onRun: () => navigate(shortcut.path),
+        path: shortcut.path,
       })
     })
+
+    const visitAllNav = (nodes: RuntimeMenuNode[], prefix = '') => {
+      nodes.forEach((node) => {
+        const label = resolveRuntimeMenuLabel(node, localeCode)
+        const fullLabel = prefix ? `${prefix} / ${label}` : label
+        if (!node.children?.length && node.route) {
+          const path = node.route.redirectTo ?? node.route.path
+          if (!seenPaths.has(path)) {
+            seenPaths.add(path)
+            const aliases = getK8sRouteAliases(path)
+            entries.push({
+              aliasBadge: getK8sPrimaryAlias(path),
+              aliases,
+              group:
+                aliases.length > 0
+                  ? localeCode === 'zh_CN'
+                    ? 'K8s 资源'
+                    : 'K8s Resources'
+                  : localeCode === 'zh_CN'
+                    ? '全部导航'
+                    : 'All Navigation',
+              icon: resolveMenuIcon(node.iconKey) ?? <AnimatedIcon name="search" />,
+              id: `all-nav-${node.id}`,
+              label: fullLabel,
+              meta: path,
+              onRun: () => navigate(path),
+              path,
+              searchOnly: true,
+            })
+          }
+        }
+        if (node.children?.length) {
+          visitAllNav(node.children, label)
+        }
+      })
+    }
+    visitAllNav(fullSidebarNav)
 
     const wbGroup = localeCode === 'zh_CN' ? '切换工作台' : 'Switch Workbench'
     workbenchOptions.forEach((wb) => {
@@ -1252,7 +1273,7 @@ export function AppLayout() {
     const prefGroup = localeCode === 'zh_CN' ? '界面偏好' : 'Preferences'
     entries.push({
       group: prefGroup,
-      icon: resolvedThemeMode === 'dark' ? <SunOutlined /> : <MoonOutlined />,
+      icon: <AnimatedIcon name={resolvedThemeMode === 'dark' ? 'sun' : 'moon'} />,
       id: 'pref-theme',
       label:
         resolvedThemeMode === 'dark'
@@ -1267,7 +1288,7 @@ export function AppLayout() {
     })
     entries.push({
       group: prefGroup,
-      icon: <TranslationOutlined />,
+      icon: <AnimatedIcon name="languages" />,
       id: 'pref-locale',
       label: localeCode === 'zh_CN' ? '切换语言为 English' : 'Switch language to 中文',
       meta: localeCode === 'zh_CN' ? 'EN' : 'ZH',
@@ -1275,6 +1296,7 @@ export function AppLayout() {
     })
     return entries
   }, [
+    fullSidebarNav,
     localeCode,
     navigate,
     primaryNav,
@@ -1285,40 +1307,39 @@ export function AppLayout() {
     workbenchOptions,
   ])
 
-  const quickJumpTrigger = (
-    <button
-      type="button"
-      className="soha-cmdk-trigger"
-      aria-label={localeCode === 'zh_CN' ? '快速跳转与命令面板' : 'Quick jump and command palette'}
-      title={localeCode === 'zh_CN' ? '快速跳转 (⌘K)' : 'Quick jump (⌘K)'}
-      onClick={() => setCommandOpen(true)}
-    >
-      <span className="soha-cmdk-trigger__left">
-        <SearchOutlined />
-        <span className="soha-cmdk-trigger__text">
-          {localeCode === 'zh_CN' ? '搜索与跳转...' : 'Quick jump...'}
-        </span>
-      </span>
-      <span className="soha-cmdk-kbd">⌘K</span>
-    </button>
-  )
-
-  const [immersiveFullscreen, setImmersiveFullscreen] = useState(false)
+  useEffect(() => {
+    const pathname = location.pathname
+    if (!pathname) return
+    const match = commandEntries.find((entry) => entry.path === pathname)
+    if (!match || userRecentPaths[0] === pathname) return
+    recordRecentNavPath?.(currentUserId, pathname)
+  }, [commandEntries, currentUserId, location.pathname, recordRecentNavPath, userRecentPaths])
 
   useEffect(() => {
     if (!immersiveFullscreen) return undefined
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !commandOpen && !resourceCreateOpen) {
+      if (event.key === 'Escape' && !commandOpen && !createExpanded) {
+        event.preventDefault()
+        event.stopPropagation()
         setImmersiveFullscreen(false)
       }
     }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [commandOpen, immersiveFullscreen, resourceCreateOpen])
+    // Capture-phase ensures Esc exits fullscreen before closing open popovers or split inspectors.
+    window.addEventListener('keydown', handleKeyDown, true)
+    return () => window.removeEventListener('keydown', handleKeyDown, true)
+  }, [commandOpen, immersiveFullscreen, createExpanded])
+
+  const paletteTitle = localeCode === 'zh_CN' ? '外观与调色板' : 'Appearance & Palette'
 
   const userDropdownMenu: MenuProps = {
     items: [
       { key: 'user', label: userDisplayName, disabled: true },
+      { type: 'divider' },
+      {
+        key: 'docs',
+        icon: <AnimatedIcon name="circle-help" />,
+        label: t('layout.docs', 'Docs'),
+      },
       { type: 'divider' },
       {
         key: 'accountSettings',
@@ -1328,11 +1349,15 @@ export function AppLayout() {
       { type: 'divider' },
       {
         key: 'logout',
-        icon: <LogoutOutlined />,
+        icon: <AnimatedIcon name="log-out" />,
         label: t('layout.logout', 'Sign out'),
       },
     ],
     onClick: ({ key }) => {
+      if (key === 'docs') {
+        window.open('/docs/', '_blank', 'noopener,noreferrer')
+        return
+      }
       if (key === 'accountSettings') {
         navigate('/portal/profile')
         return
@@ -1342,6 +1367,396 @@ export function AppLayout() {
       }
     },
   }
+
+  const hasScopeTrigger = resourceHeaderScopeMode !== 'hidden' && !isAccountUtilityRoute
+
+  const dualRailUtils = (
+    <>
+      {canOpenPortalInbox ? (
+        <Tooltip placement="right" title={portalInboxShortcutLabel}>
+          <button
+            type="button"
+            aria-label={portalInboxShortcutLabel}
+            aria-current={currentMeta.id === 'provider-portal-inbox' ? 'page' : undefined}
+            className="soha-dual-rail__wb-btn is-util soha-icon-trigger"
+            onClick={() => navigate('/portal/inbox')}
+          >
+            <Badge count={portalInboxCount} size="small" aria-hidden="true">
+              <AnimatedIcon name="inbox" />
+            </Badge>
+          </button>
+        </Tooltip>
+      ) : null}
+      <AnnouncementBell compact />
+      <Tooltip placement="right" title={paletteTitle}>
+        <button
+          type="button"
+          aria-label={paletteTitle}
+          aria-pressed={paletteOpen}
+          className="soha-dual-rail__wb-btn is-util soha-icon-trigger soha-header-palette-trigger"
+          onClick={() => setPaletteOpen(true)}
+        >
+          <AnimatedIcon name="palette" />
+        </button>
+      </Tooltip>
+      <Tooltip
+        placement="right"
+        title={
+          !shellLayout.canPinRail
+            ? localeCode === 'zh_CN'
+              ? '当前窗口宽度不足，请展开窗口后再固定工作台轨'
+              : 'Widen window to pin workbench rail'
+            : workbenchRailPinned
+              ? localeCode === 'zh_CN'
+                ? '收起工作台轨 (⌘B)'
+                : 'Collapse workbench rail (⌘B)'
+              : localeCode === 'zh_CN'
+                ? '固定工作台轨到左侧'
+                : 'Pin workbench rail'
+        }
+      >
+        <button
+          type="button"
+          disabled={!shellLayout.canPinRail}
+          aria-label={
+            !shellLayout.canPinRail
+              ? localeCode === 'zh_CN'
+                ? '固定工作台轨到左侧'
+                : 'Pin workbench rail'
+              : workbenchRailPinned
+                ? localeCode === 'zh_CN'
+                  ? '收起工作台轨'
+                  : 'Collapse workbench rail'
+                : localeCode === 'zh_CN'
+                  ? '固定工作台轨到左侧'
+                  : 'Pin workbench rail'
+          }
+          aria-pressed={!shellLayout.railPinned}
+          className="soha-dual-rail__wb-btn is-util soha-icon-trigger soha-rail-pin-btn"
+          onClick={() => {
+            if (!shellLayout.canPinRail) return
+            if (workbenchRailPinned) {
+              toggleWorkbenchRailPinned?.()
+            } else {
+              setWorkbenchRailPinned?.(true)
+              setRailPeekOpen(false)
+            }
+          }}
+        >
+          <AnimatedIcon name={shellLayout.railPinned ? 'panel-left-close' : 'pin'} />
+        </button>
+      </Tooltip>
+      <Tooltip
+        placement="right"
+        title={
+          localeCode === 'zh_CN'
+            ? '沉浸式全屏（同时收起左侧双轨，按 Esc 退出）'
+            : 'Immersive fullscreen (hide sidebar, Esc to exit)'
+        }
+      >
+        <button
+          type="button"
+          aria-label={localeCode === 'zh_CN' ? '沉浸式全屏' : 'Immersive fullscreen'}
+          className="soha-dual-rail__wb-btn is-util soha-icon-trigger"
+          onClick={() => setImmersiveFullscreen(true)}
+        >
+          <AnimatedIcon name="maximize" />
+        </button>
+      </Tooltip>
+    </>
+  )
+
+  const dualRailSubnavHeader =
+    !isApplicationWorkspace &&
+    (hasScopeTrigger || showRealtimeSessionsAction || showResourceCreateAction) ? (
+      <>
+        {hasScopeTrigger ? (
+          <PlatformScopeTrigger
+            compact
+            scopeMode={resourceHeaderScopeMode}
+            syncClusterSearch={!routeOwnsClusterSearch}
+          />
+        ) : null}
+        {showRealtimeSessionsAction ? <RealtimeSessionDockTrigger compact /> : null}
+        {showResourceCreateAction ? (
+          <ResourceCreateTrigger
+            opened={resourceCreateOpen}
+            expanded={createExpanded}
+            onToggle={toggleResourceCreate}
+          />
+        ) : null}
+      </>
+    ) : null
+
+  const k8sHubFooterTools =
+    isK8sMultiPane && (showRealtimeSessionsAction || showResourceCreateAction) ? (
+      <>
+        {showRealtimeSessionsAction ? <RealtimeSessionDockTrigger compact /> : null}
+        {showResourceCreateAction ? (
+          <ResourceCreateTrigger
+            opened={resourceCreateOpen}
+            expanded={createExpanded}
+            onToggle={toggleResourceCreate}
+          />
+        ) : null}
+      </>
+    ) : null
+
+  const hasCustomSky = Boolean(
+    activeModeColors.sky1 || activeModeColors.sky2 || activeModeColors.sky3,
+  )
+
+  const renderColorTile = (tile: {
+    key: string
+    label: string
+    value: string
+    customized: boolean
+    ariaLabel: string
+    onChange: (hex: string) => void
+    onReset: () => void
+  }) => (
+    <div
+      key={tile.key}
+      className={`soha-palette-color-tile${tile.customized ? ' is-customized' : ''}`}
+    >
+      <div className="soha-palette-color-tile__top">
+        <span className="soha-palette-color-tile__label">{tile.label}</span>
+        {tile.customized ? (
+          <button
+            type="button"
+            className="soha-palette-color-tile__reset soha-icon-trigger"
+            aria-label={localeCode === 'zh_CN' ? `重置${tile.label}` : `Reset ${tile.label}`}
+            title={localeCode === 'zh_CN' ? '恢复默认' : 'Reset'}
+            onClick={tile.onReset}
+          >
+            <AnimatedIcon name="rotate-ccw" />
+          </button>
+        ) : null}
+      </div>
+      <label className="soha-palette-color-tile__picker">
+        <span className="soha-palette-section__hex">{tile.value}</span>
+        <input
+          type="color"
+          aria-label={tile.ariaLabel}
+          className="soha-palette-color-input"
+          value={tile.value}
+          onChange={(event) => tile.onChange(event.target.value)}
+        />
+      </label>
+    </div>
+  )
+
+  const renderOverrideTile = (
+    key: ModeColorKey,
+    labelZh: string,
+    labelEn: string,
+    fallbackValue: string,
+  ) => {
+    const label = localeCode === 'zh_CN' ? labelZh : labelEn
+    const customHex = activeModeColors[key]
+    return renderColorTile({
+      key,
+      label,
+      value: customHex ?? fallbackValue,
+      customized: Boolean(customHex),
+      ariaLabel: localeCode === 'zh_CN' ? `自定义${labelZh}` : `Custom ${labelEn}`,
+      onChange: (hex) => setThemeColorOverride(resolvedThemeMode, key, hex),
+      onReset: () => setThemeColorOverride(resolvedThemeMode, key, undefined),
+    })
+  }
+
+  const palettePanelContent = (
+    <div className="soha-palette-panel">
+      <div className="soha-palette-header">
+        <div className="soha-palette-header__copy">
+          <span className="soha-palette-header__sub">
+            {localeCode === 'zh_CN'
+              ? '按当前浅/深模式独立保存全部自定义色值'
+              : 'All custom colors are saved per light/dark mode'}
+          </span>
+        </div>
+        <button
+          type="button"
+          className="soha-palette-reset-btn soha-icon-trigger"
+          onClick={() => resetAppearanceDefaults()}
+          title={localeCode === 'zh_CN' ? '恢复官方默认外观' : 'Reset defaults'}
+        >
+          <AnimatedIcon name="rotate-ccw" />
+          <span>{localeCode === 'zh_CN' ? '默认' : 'Reset'}</span>
+        </button>
+      </div>
+
+      <div className="soha-palette-section">
+        <div className="soha-palette-section__head">
+          <span className="soha-palette-section__title">
+            {localeCode === 'zh_CN' ? '外观模式' : 'Appearance Mode'}
+          </span>
+        </div>
+        <Segmented<ThemeMode>
+          block
+          size="small"
+          className="soha-palette-segmented"
+          value={themeMode}
+          onChange={(mode) => setThemeMode(mode)}
+          options={[
+            {
+              label: localeCode === 'zh_CN' ? '浅色' : 'Light',
+              value: 'light',
+              icon: <AnimatedIcon name="sun" />,
+            },
+            {
+              label: localeCode === 'zh_CN' ? '深色' : 'Dark',
+              value: 'dark',
+              icon: <AnimatedIcon name="moon" />,
+            },
+            {
+              label: localeCode === 'zh_CN' ? '跟随系统' : 'System',
+              value: 'system',
+              icon: <AnimatedIcon name="desktop" />,
+            },
+          ]}
+        />
+      </div>
+
+      <div className="soha-palette-section is-divider">
+        <div className="soha-palette-section__head">
+          <span className="soha-palette-section__title">
+            {localeCode === 'zh_CN' ? '界面语言' : 'Language'}
+          </span>
+        </div>
+        <Segmented<'zh_CN' | 'en_US'>
+          block
+          size="small"
+          className="soha-palette-segmented"
+          value={localeCode}
+          onChange={(code) => setLocaleCode(code)}
+          options={[
+            { label: '简体中文', value: 'zh_CN' },
+            { label: 'English', value: 'en_US' },
+          ]}
+        />
+      </div>
+
+      <div className="soha-palette-section is-divider">
+        <div className="soha-palette-section__head">
+          <span className="soha-palette-section__title">
+            {localeCode === 'zh_CN' ? '基础与表面' : 'Base & Surfaces'}
+          </span>
+        </div>
+        <div className="soha-palette-color-grid is-2col">
+          {renderColorTile({
+            key: 'accent',
+            label: localeCode === 'zh_CN' ? '强调色' : 'Accent',
+            value: accentColor,
+            customized: accentColor.toLowerCase() !== DEFAULT_ACCENT_COLOR,
+            ariaLabel: localeCode === 'zh_CN' ? '自定义主色调' : 'Custom accent color',
+            onChange: (hex) => setAccentColor(hex),
+            onReset: () => setAccentColor(DEFAULT_ACCENT_COLOR),
+          })}
+          {renderColorTile({
+            key: 'canvas',
+            label:
+              resolvedThemeMode === 'dark'
+                ? localeCode === 'zh_CN'
+                  ? '深色画布'
+                  : 'Dark Canvas'
+                : localeCode === 'zh_CN'
+                  ? '浅色画布'
+                  : 'Light Canvas',
+            value: activeCanvasColor,
+            customized:
+              activeCanvasColor.toLowerCase() !==
+              (resolvedThemeMode === 'dark'
+                ? DEFAULT_DARK_CANVAS_COLOR
+                : DEFAULT_LIGHT_CANVAS_COLOR),
+            ariaLabel:
+              resolvedThemeMode === 'dark'
+                ? localeCode === 'zh_CN'
+                  ? '自定义深色画布背景色'
+                  : 'Custom dark canvas color'
+                : localeCode === 'zh_CN'
+                  ? '自定义浅色画布背景色'
+                  : 'Custom light canvas color',
+            onChange: (hex) =>
+              resolvedThemeMode === 'dark' ? setDarkCanvasColor(hex) : setLightCanvasColor(hex),
+            onReset: () =>
+              resolvedThemeMode === 'dark'
+                ? setDarkCanvasColor(DEFAULT_DARK_CANVAS_COLOR)
+                : setLightCanvasColor(DEFAULT_LIGHT_CANVAS_COLOR),
+          })}
+          {renderOverrideTile('surface', '卡片表面', 'Surface', resolvedPalette.colorBgContainer)}
+          {renderOverrideTile('border', '边框线条', 'Border', resolvedPalette.colorBorder)}
+          {renderOverrideTile('navActive', '导航选中', 'Nav Active', resolvedPalette.navActiveInk)}
+        </div>
+      </div>
+
+      <div className="soha-palette-section is-divider">
+        <div className="soha-palette-section__head">
+          <span className="soha-palette-section__title">
+            {localeCode === 'zh_CN' ? '文字层级' : 'Typography'}
+          </span>
+        </div>
+        <div className="soha-palette-color-grid is-3col">
+          {renderOverrideTile('ink', '标题色', 'Heading', resolvedPalette.colorTextHeading)}
+          {renderOverrideTile('text', '正文色', 'Body', resolvedPalette.colorText)}
+          {renderOverrideTile('muted', '次要色', 'Muted', resolvedPalette.colorTextSecondary)}
+        </div>
+      </div>
+
+      <div className="soha-palette-section is-divider">
+        <div className="soha-palette-section__head">
+          <span className="soha-palette-section__title">
+            {localeCode === 'zh_CN' ? '状态语义' : 'Status'}
+          </span>
+        </div>
+        <div className="soha-palette-color-grid is-3col">
+          {renderOverrideTile('success', '成功', 'Success', resolvedPalette.colorSuccess)}
+          {renderOverrideTile('warning', '警告', 'Warning', resolvedPalette.colorWarning)}
+          {renderOverrideTile('danger', '危险', 'Danger', resolvedPalette.colorDanger)}
+        </div>
+      </div>
+
+      <div className="soha-palette-section is-divider">
+        <div className="soha-palette-section__head">
+          <span className="soha-palette-section__title">
+            {localeCode === 'zh_CN' ? '底层三色流场' : 'Ambient Sky'}
+          </span>
+          {hasCustomSky ? (
+            <button
+              type="button"
+              className="soha-palette-section__action"
+              onClick={() => clearThemeColorOverrides(resolvedThemeMode, ['sky1', 'sky2', 'sky3'])}
+            >
+              {localeCode === 'zh_CN' ? '恢复跟随主色' : 'Follow accent'}
+            </button>
+          ) : null}
+        </div>
+        <div className="soha-palette-color-grid is-3col">
+          {renderOverrideTile('sky1', '流场 1', 'Stop 1', defaultSkyStops[0])}
+          {renderOverrideTile('sky2', '流场 2', 'Stop 2', defaultSkyStops[1])}
+          {renderOverrideTile('sky3', '流场 3', 'Stop 3', defaultSkyStops[2])}
+        </div>
+      </div>
+
+      <div className="soha-palette-section is-divider">
+        <div className="soha-palette-section__head">
+          <span className="soha-palette-section__title">
+            {localeCode === 'zh_CN' ? '全局圆角 R 角' : 'Corner Radius (R)'}
+          </span>
+          <span className="soha-palette-section__hex">R = {cornerRadius}px</span>
+        </div>
+        <Slider
+          min={4}
+          max={20}
+          step={1}
+          value={cornerRadius}
+          onChange={(val) => setCornerRadius(val)}
+          tooltip={{ formatter: (val) => `${val}px` }}
+          style={{ margin: '4px 4px 2px' }}
+        />
+      </div>
+    </div>
+  )
 
   const dualRailUserPod = (
     <Dropdown menu={userDropdownMenu} placement="topLeft" trigger={['click']}>
@@ -1362,6 +1777,7 @@ export function AppLayout() {
   )
 
   function closeResourceCreate() {
+    setCreateCollapsed(false)
     setResourceCreateOpenedByAction(false)
     if (!resourceCreateRequested) return
     const searchParams = new URLSearchParams(location.search)
@@ -1391,6 +1807,22 @@ export function AppLayout() {
       }
     >
       <RealtimeSessionDockProvider
+        creating={createExpanded}
+        creation={
+          resourceCreateOpen ? (
+            <Suspense fallback={null}>
+              <ResourceCreateCard
+                key={`${sessionGeneration}:${createClusterId}`}
+                clusterId={createClusterId || ''}
+                targets={allowedCreateTargets}
+                allowGlobalYaml={canCreateGlobalYaml}
+                collapsed={createCollapsed}
+                onCollapse={collapseCreation}
+                onClose={closeResourceCreate}
+              />
+            </Suspense>
+          ) : null
+        }
         ownerKey={user?.userId}
         workbench={currentWorkbenchId === 'delivery' ? 'delivery' : 'platform'}
         scopeKey={currentWorkbenchId === 'delivery' ? deliverySessionScope : undefined}
@@ -1398,29 +1830,55 @@ export function AppLayout() {
         visible={currentWorkbenchId === 'platform' || currentWorkbenchId === 'delivery'}
       >
         <Layout
-          className={`soha-shell${immersiveFullscreen ? ' is-immersive-fullscreen' : ''}`}
+          className={`soha-shell${immersiveFullscreen ? ' is-immersive-fullscreen' : ''}${
+            shellLayout.subnavHidden && !isApplicationWorkspace ? ' is-subnav-hidden' : ''
+          }${isApplicationWorkspace ? ' is-application-workspace' : ''}`}
           hasSider={!isApplicationWorkspace}
         >
+          <AmbientSkyCanvas variant="workspace" />
           {!isApplicationWorkspace && (
             <Sider
-              breakpoint="md"
-              className="soha-sider"
-              collapsible
-              collapsed={effectiveDualRailStage !== 'expanded'}
-              collapsedWidth={115}
-              onBreakpoint={(narrow) => setNarrowSidebarCollapsed(narrow ? true : undefined)}
+              className={`soha-sider is-rail-only${
+                !shellLayout.railPinned ? ' is-rail-unpinned' : ''
+              }${shellLayout.subnavHidden ? ' is-subnav-hidden' : ''}`}
               style={{ backgroundColor: 'transparent' }}
-              trigger={null}
-              width={244}
+              width={shellLayout.siderWidth}
             >
               <DualRailSidebar
-                stage={effectiveDualRailStage}
+                railPinned={shellLayout.railPinned}
+                railPeekOpen={railPeekOpen}
+                railPeekLocked={paletteOpen}
+                subnavHidden={shellLayout.subnavHidden}
+                k8sMultiPane={isK8sMultiPane}
+                k8sNavVisible={showK8sNav}
+                k8sNavDocked={shellLayout.k8sNavDocked}
+                k8sNavOpen={k8sNavOpen}
+                k8sNavWidth={shellLayout.k8sNavWidth}
+                k8sNavMaxWidth={k8sNavMaxWidth}
+                k8sNavOverlayLeft={shellLayout.k8sNavOverlayLeft}
+                k8sHubFooterTools={k8sHubFooterTools}
+                k8sClusterSwitchReturnPath={k8sClusterSwitchReturnPath}
+                showK8sComparison={showK8sComparison}
+                routeOwnsClusterSearch={routeOwnsClusterSearch}
+                onRailPeekChange={setRailPeekOpen}
+                onK8sNavOpenChange={setK8sNavOpen}
+                onK8sNavWidthChange={setDraftK8sNavWidth}
+                onK8sNavWidthCommit={(width) => {
+                  setDraftK8sNavWidth(null)
+                  setK8sNavWidth(width)
+                }}
+                onK8sNavWidthReset={() => {
+                  setDraftK8sNavWidth(null)
+                  resetK8sNavWidth()
+                }}
                 workbenches={
                   isAccountUtilityRoute
                     ? [...workbenchOptions, accountWorkbenchOption]
                     : workbenchOptions
                 }
                 userPod={dualRailUserPod}
+                railUtils={dualRailUtils}
+                subnavHeader={isK8sMultiPane ? null : dualRailSubnavHeader}
                 activeWorkbenchKey={
                   isAccountUtilityRoute ? 'account' : (currentWorkbenchOption?.key ?? null)
                 }
@@ -1444,10 +1902,9 @@ export function AppLayout() {
                 localeCode={localeCode}
                 snapshot={snapshot}
                 portalInboxCount={canOpenPortalInbox ? portalInboxCount : undefined}
-                logoUrl={collapsedLogo || activeLogo}
+                logoUrl={activeLogo}
                 brandTitle={branding.sidebarTitle || 'Soha'}
                 homePath={homePath ?? '/'}
-                quickJumpTrigger={quickJumpTrigger}
                 onOpenCommand={() => setCommandOpen(true)}
                 onNavigate={(path) => navigate(path)}
                 resolveNodeLabel={(node) => resolveRuntimeMenuLabel(node, localeCode)}
@@ -1459,9 +1916,9 @@ export function AppLayout() {
             className="soha-main"
             style={isApplicationWorkspace ? { width: '100%' } : undefined}
           >
-            <ApplicationHeaderFrame
-              brand={
-                isApplicationWorkspace ? (
+            {isApplicationWorkspace ? (
+              <header className="soha-application-topbar">
+                <div className="soha-application-brand">
                   <button
                     type="button"
                     className="soha-sider-brand"
@@ -1475,632 +1932,123 @@ export function AppLayout() {
                         alt={branding.sidebarTitle}
                       />
                     ) : (
-                      <div className="soha-brand-lockup">
-                        <div className="soha-brand-mark">S</div>
-                        {!sidebarCollapsed && (
-                          <div className="soha-brand-wordmark">
-                            <span className="soha-brand-wordmark__title">
-                              {branding.sidebarTitle || 'Soha'}
-                            </span>
-                            <span className="soha-brand-wordmark__edition">Atelier</span>
-                          </div>
-                        )}
-                      </div>
+                      <div className="soha-brand-mark">S</div>
                     )}
                   </button>
-                ) : undefined
-              }
-            >
-              <Header className="soha-header">
-                <div className="soha-header-top-row">
-                  <div className="soha-header-main">
-                    <div className="soha-header-breadcrumb-row">
-                      {!isApplicationWorkspace && (
-                        <Tooltip
-                          placement="bottom"
-                          title={
-                            effectiveDualRailStage === 'expanded'
-                              ? localeCode === 'zh_CN'
-                                ? '收窄右侧子菜单栏'
-                                : 'Narrow sub-menu'
-                              : localeCode === 'zh_CN'
-                                ? '展开右侧子菜单栏'
-                                : 'Expand sub-menu'
-                          }
-                        >
-                          <Button
-                            aria-label={
-                              effectiveDualRailStage !== 'expanded'
-                                ? t('layout.expand', 'Expand sidebar')
-                                : t('layout.collapse', 'Collapse sidebar')
-                            }
-                            aria-expanded={effectiveDualRailStage === 'expanded'}
-                            className="soha-header-action soha-header-sider-toggle"
-                            type="text"
-                            icon={
-                              effectiveDualRailStage !== 'expanded' ? (
-                                <MenuUnfoldOutlined />
-                              ) : (
-                                <MenuFoldOutlined />
-                              )
-                            }
-                            onClick={() => {
-                              if (narrowSidebarCollapsed !== undefined) {
-                                setNarrowSidebarCollapsed(!narrowSidebarCollapsed)
-                                return
-                              }
-                              setDualRailStage(
-                                dualRailStage === 'expanded' ? 'rail-only' : 'expanded',
-                              )
-                            }}
-                          />
-                        </Tooltip>
-                      )}
-                      {isApplicationWorkspace ? (
-                        <Suspense fallback={null}>
-                          <ApplicationNavigation />
-                          <ApplicationIdentity />
-                        </Suspense>
-                      ) : (
-                        <Breadcrumb
-                          items={breadcrumbRoutes.map((route) => ({
-                            title: route.path ? (
-                              <Link to={route.path}>{route.name}</Link>
-                            ) : (
-                              route.name
-                            ),
-                          }))}
-                        />
-                      )}
-                    </div>
-                  </div>
-                  <div className="soha-header-right">
-                    {resourceHeaderScopeMode !== 'hidden' && !isAccountUtilityRoute ? (
-                      <div className="soha-header-context">
-                        <PlatformScopeTrigger
-                          scopeMode={resourceHeaderScopeMode}
-                          syncClusterSearch={!routeOwnsClusterSearch}
-                        />
-                      </div>
-                    ) : null}
-                    {showRealtimeSessionsAction ? <RealtimeSessionDockTrigger /> : null}
-                    {showResourceCreateAction ? (
-                      <HeaderActionButton
-                        ariaLabel={t('platform.resourceCreation.createResource', '创建资源')}
-                        className="soha-header-resource-create"
-                        icon={<FileAddOutlined />}
-                        label={t('platform.resourceCreation.createResource', '创建资源')}
-                        title={t('platform.resourceCreation.createResource', '创建资源')}
-                        onClick={() => setResourceCreateOpenedByAction(true)}
-                      />
-                    ) : null}
-                    <HeaderActionButton
-                      ariaLabel={t('layout.docs', 'Docs')}
-                      title={t('layout.docs', 'Docs')}
-                      icon={<QuestionCircleOutlined />}
-                      label={t('layout.docs', 'Docs')}
-                      onClick={() => window.open('/docs/', '_blank', 'noopener,noreferrer')}
-                    />
-                    <div className="soha-header-preferences">
-                      <HeaderActionButton
-                        ariaLabel={languageSwitchTitle}
-                        title={languageSwitchTitle}
-                        inset
-                        icon={<TranslationOutlined />}
-                        label={languageSwitchLabel}
-                        onClick={() => setLocaleCode(localeCode === 'zh_CN' ? 'en_US' : 'zh_CN')}
-                      />
-                      <Popover
-                        placement="bottomRight"
-                        trigger="click"
-                        classNames={{ container: 'soha-palette-popover-body' }}
-                        content={
-                          <div className="soha-palette-panel">
-                            <div className="soha-palette-header">
-                              <div className="soha-palette-header__copy">
-                                <span className="soha-palette-header__title">
-                                  {localeCode === 'zh_CN'
-                                    ? '外观与主题调色板'
-                                    : 'Appearance Palette'}
-                                </span>
-                                <span className="soha-palette-header__sub">
-                                  {localeCode === 'zh_CN'
-                                    ? '实时定制品牌主色与深浅画布色温'
-                                    : 'Live brand accent & canvas tone'}
-                                </span>
-                              </div>
-                              <button
-                                type="button"
-                                className="soha-palette-reset-btn"
-                                onClick={() => resetAppearanceDefaults()}
-                                title={
-                                  localeCode === 'zh_CN' ? '恢复官方默认外观' : 'Reset defaults'
-                                }
-                              >
-                                <ReloadOutlined />
-                                <span>{localeCode === 'zh_CN' ? '默认' : 'Reset'}</span>
-                              </button>
-                            </div>
-
-                            <div className="soha-palette-section">
-                              <div className="soha-palette-section__head">
-                                <span className="soha-palette-section__title">
-                                  {localeCode === 'zh_CN' ? '外观模式' : 'Mode'}
-                                </span>
-                              </div>
-                              <Segmented<ThemeMode>
-                                block
-                                size="small"
-                                className="soha-palette-segmented"
-                                value={themeMode}
-                                onChange={(mode) => setThemeMode(mode)}
-                                options={[
-                                  {
-                                    label: localeCode === 'zh_CN' ? '浅色' : 'Light',
-                                    value: 'light',
-                                  },
-                                  {
-                                    label: localeCode === 'zh_CN' ? '深色' : 'Dark',
-                                    value: 'dark',
-                                  },
-                                  {
-                                    label: localeCode === 'zh_CN' ? '跟随系统' : 'System',
-                                    value: 'system',
-                                  },
-                                ]}
-                              />
-                            </div>
-
-                            <div className="soha-palette-section is-divider">
-                              <div className="soha-palette-section__head">
-                                <span className="soha-palette-section__title">
-                                  {localeCode === 'zh_CN' ? '主品牌强调色' : 'Brand Accent'}
-                                </span>
-                                <span className="soha-palette-section__hex">{accentColor}</span>
-                              </div>
-                              <div className="soha-palette-swatches">
-                                {ACCENT_PRESETS.map((preset) => {
-                                  const selected =
-                                    accentColor.toLowerCase() === preset.lightHex.toLowerCase()
-                                  return (
-                                    <button
-                                      key={preset.id}
-                                      type="button"
-                                      className={`soha-palette-swatch-row ${
-                                        selected ? 'is-selected' : ''
-                                      }`}
-                                      onClick={() => setAccentColor(preset.lightHex)}
-                                    >
-                                      <span
-                                        className="soha-palette-swatch-dot"
-                                        style={{
-                                          backgroundColor:
-                                            resolvedThemeMode === 'dark'
-                                              ? preset.darkHex
-                                              : preset.lightHex,
-                                        }}
-                                      >
-                                        {selected ? <CheckOutlined /> : null}
-                                      </span>
-                                      <span className="soha-palette-swatch-copy">
-                                        <span className="soha-palette-swatch-name">
-                                          {localeCode === 'zh_CN' ? preset.labelZh : preset.labelEn}
-                                        </span>
-                                        <span className="soha-palette-swatch-desc">
-                                          {preset.descZh}
-                                        </span>
-                                      </span>
-                                    </button>
-                                  )
-                                })}
-                              </div>
-                              <label className="soha-palette-custom-row">
-                                <span>
-                                  {localeCode === 'zh_CN'
-                                    ? '自定义强调色调色盘'
-                                    : 'Custom Accent Picker'}
-                                </span>
-                                <span className="soha-palette-custom-row__right">
-                                  <span className="soha-palette-section__hex">{accentColor}</span>
-                                  <input
-                                    type="color"
-                                    aria-label={
-                                      localeCode === 'zh_CN'
-                                        ? '自定义主色调'
-                                        : 'Custom accent color'
-                                    }
-                                    className="soha-palette-color-input"
-                                    value={accentColor}
-                                    onChange={(event) => setAccentColor(event.target.value)}
-                                  />
-                                </span>
-                              </label>
-                            </div>
-
-                            <div className="soha-palette-section is-divider">
-                              <div className="soha-palette-section__head">
-                                <span className="soha-palette-section__title">
-                                  {resolvedThemeMode === 'dark'
-                                    ? localeCode === 'zh_CN'
-                                      ? '深色画布色温'
-                                      : 'Dark Canvas Tone'
-                                    : localeCode === 'zh_CN'
-                                      ? '浅色画布色温'
-                                      : 'Light Canvas Tone'}
-                                </span>
-                                <span className="soha-palette-section__hex">
-                                  {resolvedThemeMode === 'dark'
-                                    ? darkCanvasColor
-                                    : lightCanvasColor}
-                                </span>
-                              </div>
-                              <div className="soha-palette-canvas-pills">
-                                {(resolvedThemeMode === 'dark'
-                                  ? DARK_CANVAS_PRESETS
-                                  : LIGHT_CANVAS_PRESETS
-                                ).map((item) => {
-                                  const activeHex =
-                                    resolvedThemeMode === 'dark'
-                                      ? darkCanvasColor
-                                      : lightCanvasColor
-                                  const selected =
-                                    activeHex.toLowerCase() === item.hex.toLowerCase()
-                                  return (
-                                    <button
-                                      key={item.id}
-                                      type="button"
-                                      className={`soha-palette-canvas-pill ${
-                                        selected ? 'is-selected' : ''
-                                      }`}
-                                      onClick={() =>
-                                        resolvedThemeMode === 'dark'
-                                          ? setDarkCanvasColor(item.hex)
-                                          : setLightCanvasColor(item.hex)
-                                      }
-                                    >
-                                      <span
-                                        className="soha-palette-canvas-pill__chip"
-                                        style={{ backgroundColor: item.hex }}
-                                      />
-                                      <span className="soha-palette-canvas-pill__name">
-                                        {localeCode === 'zh_CN' ? item.labelZh : item.labelEn}
-                                      </span>
-                                      <span className="soha-palette-canvas-pill__hex">
-                                        {item.hex}
-                                      </span>
-                                    </button>
-                                  )
-                                })}
-                              </div>
-                              <label className="soha-palette-custom-row">
-                                <span>
-                                  {resolvedThemeMode === 'dark'
-                                    ? localeCode === 'zh_CN'
-                                      ? '深色画布自由调色盘'
-                                      : 'Custom Dark Canvas'
-                                    : localeCode === 'zh_CN'
-                                      ? '浅色画布自由调色盘'
-                                      : 'Custom Light Canvas'}
-                                </span>
-                                <span className="soha-palette-custom-row__right">
-                                  <span className="soha-palette-section__hex">
-                                    {resolvedThemeMode === 'dark'
-                                      ? darkCanvasColor
-                                      : lightCanvasColor}
-                                  </span>
-                                  <input
-                                    type="color"
-                                    aria-label={
-                                      resolvedThemeMode === 'dark'
-                                        ? localeCode === 'zh_CN'
-                                          ? '自定义深色画布背景色'
-                                          : 'Custom dark canvas color'
-                                        : localeCode === 'zh_CN'
-                                          ? '自定义浅色画布背景色'
-                                          : 'Custom light canvas color'
-                                    }
-                                    className="soha-palette-color-input"
-                                    value={
-                                      resolvedThemeMode === 'dark'
-                                        ? darkCanvasColor
-                                        : lightCanvasColor
-                                    }
-                                    onChange={(event) =>
-                                      resolvedThemeMode === 'dark'
-                                        ? setDarkCanvasColor(event.target.value)
-                                        : setLightCanvasColor(event.target.value)
-                                    }
-                                  />
-                                </span>
-                              </label>
-                            </div>
-
-                            <div className="soha-palette-section is-divider">
-                              <div className="soha-palette-section__head">
-                                <span className="soha-palette-section__title">
-                                  {localeCode === 'zh_CN'
-                                    ? '总览 3D 空间渐变调色盘'
-                                    : 'Overview 3D Gradient Palette'}
-                                </span>
-                                <span className="soha-palette-section__hex">
-                                  {overviewGradientPreset === 'workbench'
-                                    ? localeCode === 'zh_CN'
-                                      ? '自适应三色'
-                                      : 'Adaptive'
-                                    : localeCode === 'zh_CN'
-                                      ? '三位混色'
-                                      : '3-Stop'}
-                                </span>
-                              </div>
-                              <Segmented<OverviewHeroStyle>
-                                block
-                                size="small"
-                                className="soha-palette-segmented"
-                                value={overviewHeroStyle}
-                                onChange={(val) => setOverviewHeroStyle(val)}
-                                options={[
-                                  {
-                                    label: localeCode === 'zh_CN' ? '冰晶浅舱' : 'Prism',
-                                    value: 'prism',
-                                  },
-                                  {
-                                    label: localeCode === 'zh_CN' ? '极光暗舱' : 'Spotlight',
-                                    value: 'spotlight',
-                                  },
-                                ]}
-                              />
-
-                              <div className="soha-palette-grad-presets">
-                                {OVERVIEW_GRADIENT_PRESETS.map((preset) => {
-                                  const selected = overviewGradientPreset === preset.id
-                                  return (
-                                    <button
-                                      key={preset.id}
-                                      type="button"
-                                      className={`soha-palette-grad-pill ${
-                                        selected ? 'is-selected' : ''
-                                      }`}
-                                      onClick={() => setOverviewGradientPreset(preset.id)}
-                                      title={preset.descZh}
-                                    >
-                                      <span
-                                        className="soha-palette-grad-pill__bar"
-                                        style={{
-                                          background: `linear-gradient(125deg, ${preset.stops[0]} 0%, ${preset.stops[1]} 50%, ${preset.stops[2]} 100%)`,
-                                        }}
-                                      />
-                                      <span className="soha-palette-grad-pill__label">
-                                        {localeCode === 'zh_CN' ? preset.labelZh : preset.labelEn}
-                                      </span>
-                                    </button>
-                                  )
-                                })}
-                              </div>
-
-                              <div className="soha-palette-tri-mixer">
-                                <div className="soha-palette-tri-mixer__head">
-                                  <span>
-                                    {localeCode === 'zh_CN'
-                                      ? '三位颜色渐变混合（联动全屏 3D 舞台）'
-                                      : '3-Color Gradient Blend (3D Stage)'}
-                                  </span>
-                                </div>
-                                <div className="soha-palette-tri-mixer__stops">
-                                  {[
-                                    {
-                                      idx: 0 as const,
-                                      labelZh: '起点 1',
-                                      labelEn: 'Stop 1',
-                                    },
-                                    {
-                                      idx: 1 as const,
-                                      labelZh: '中调 2',
-                                      labelEn: 'Stop 2',
-                                    },
-                                    {
-                                      idx: 2 as const,
-                                      labelZh: '尾韵 3',
-                                      labelEn: 'Stop 3',
-                                    },
-                                  ].map((slot) => (
-                                    <label key={slot.idx} className="soha-palette-tri-stop">
-                                      <input
-                                        type="color"
-                                        aria-label={
-                                          localeCode === 'zh_CN'
-                                            ? `总览渐变${slot.labelZh}`
-                                            : `Overview gradient ${slot.labelEn}`
-                                        }
-                                        className="soha-palette-color-input"
-                                        value={overviewGradientStops[slot.idx]}
-                                        onChange={(e) =>
-                                          setOverviewGradientStop(slot.idx, e.target.value)
-                                        }
-                                      />
-                                      <span className="soha-palette-tri-stop__copy">
-                                        <strong>
-                                          {localeCode === 'zh_CN' ? slot.labelZh : slot.labelEn}
-                                        </strong>
-                                        <code>{overviewGradientStops[slot.idx]}</code>
-                                      </span>
-                                    </label>
-                                  ))}
-                                </div>
-                              </div>
-
-                              <div
-                                className="soha-palette-section is-divider"
-                                style={{ marginTop: 10 }}
-                              >
-                                <div className="soha-palette-section__head">
-                                  <span className="soha-palette-section__title">
-                                    {localeCode === 'zh_CN' ? '全局圆角 R 角' : 'Corner Radius (R)'}
-                                  </span>
-                                  <span className="soha-palette-section__hex">
-                                    R = {cornerRadius}px
-                                  </span>
-                                </div>
-                                <div className="soha-palette-radius-presets">
-                                  {CORNER_RADIUS_PRESETS.map((preset) => {
-                                    const selected = cornerRadius === preset.value
-                                    return (
-                                      <button
-                                        key={preset.id}
-                                        type="button"
-                                        className={`soha-palette-radius-pill ${
-                                          selected ? 'is-selected' : ''
-                                        }`}
-                                        onClick={() => setCornerRadius(preset.value)}
-                                      >
-                                        <span
-                                          className="soha-palette-radius-pill__glyph"
-                                          style={{
-                                            borderTopLeftRadius: Math.max(
-                                              2,
-                                              Math.round(preset.value * 0.55),
-                                            ),
-                                          }}
-                                        />
-                                        <span>
-                                          {localeCode === 'zh_CN' ? preset.labelZh : preset.labelEn}
-                                        </span>
-                                      </button>
-                                    )
-                                  })}
-                                </div>
-                                <Slider
-                                  min={4}
-                                  max={20}
-                                  step={1}
-                                  value={cornerRadius}
-                                  onChange={(val) => setCornerRadius(val)}
-                                  tooltip={{ formatter: (val) => `${val}px` }}
-                                  style={{ margin: '4px 4px 2px' }}
-                                />
-                              </div>
-
-                              <div className="soha-palette-toggle-row" style={{ marginTop: 10 }}>
-                                <span className="soha-palette-toggle-row__label">
-                                  {localeCode === 'zh_CN'
-                                    ? '纸张微噪点肌理'
-                                    : 'Tactile Paper Grain'}
-                                </span>
-                                <Switch
-                                  size="small"
-                                  checked={paperGrain}
-                                  onChange={(checked) => setPaperGrain(checked)}
-                                />
-                              </div>
-                            </div>
-                          </div>
-                        }
-                      >
-                        <HeaderActionButton
-                          ariaLabel={localeCode === 'zh_CN' ? '主题调色板' : 'Theme palette'}
-                          title={localeCode === 'zh_CN' ? '主题调色板' : 'Theme palette'}
-                          className="soha-header-palette-trigger"
-                          icon={<BgColorsOutlined />}
-                        />
-                      </Popover>
-                      <HeaderActionButton
-                        ariaLabel={localeCode === 'zh_CN' ? '沉浸式全屏' : 'Immersive fullscreen'}
-                        title={
-                          localeCode === 'zh_CN'
-                            ? '沉浸式全屏（同时收起左侧双轨与顶栏，按 Esc 退出）'
-                            : 'Immersive fullscreen (hide sidebar & top bar, Esc to exit)'
-                        }
-                        icon={<FullscreenOutlined />}
-                        onClick={() => setImmersiveFullscreen(true)}
-                      />
-                      <HeaderActionButton
-                        ariaLabel={themeSwitchTitle}
-                        title={themeSwitchTitle}
-                        icon={resolvedThemeMode === 'dark' ? <SunOutlined /> : <MoonOutlined />}
-                        onClick={() =>
-                          setThemeMode(resolvedThemeMode === 'dark' ? 'light' : 'dark')
-                        }
-                        pressed={resolvedThemeMode === 'dark'}
-                      />
-                    </div>
-                    {canOpenPortalInbox ? (
-                      <HeaderActionButton
-                        ariaLabel={portalInboxShortcutLabel}
-                        aria-current={
-                          currentMeta.id === 'provider-portal-inbox' ? 'page' : undefined
-                        }
-                        title={portalInboxShortcutLabel}
-                        icon={
-                          <Badge count={portalInboxCount} size="small" aria-hidden="true">
-                            <InboxOutlined />
-                          </Badge>
-                        }
-                        onClick={() => navigate('/portal/inbox')}
-                      />
-                    ) : null}
-                    <AnnouncementBell />
-                    {isApplicationWorkspace ? (
-                      <Dropdown menu={userDropdownMenu} placement="bottomRight" trigger={['click']}>
-                        <HeaderActionButton
-                          ariaLabel={userDisplayName}
-                          className="soha-user-trigger"
-                          iconClassName="soha-user-trigger__avatar"
-                          icon={
-                            <Avatar
-                              className="soha-user-avatar"
-                              size="small"
-                              src={user?.avatarUrl || undefined}
-                              style={userAvatarStyle}
-                            >
-                              {userDisplayName.charAt(0).toUpperCase()}
-                            </Avatar>
-                          }
-                          label={userDisplayName}
-                        />
-                      </Dropdown>
-                    ) : null}
-                  </div>
                 </div>
-              </Header>
-            </ApplicationHeaderFrame>
+                <div className="soha-application-topbar__nav">
+                  <Suspense fallback={null}>
+                    <ApplicationNavigation />
+                    <ApplicationIdentity />
+                  </Suspense>
+                </div>
+                <div className="soha-application-topbar__actions">
+                  {showRealtimeSessionsAction ? <RealtimeSessionDockTrigger /> : null}
+                  {canOpenPortalInbox ? (
+                    <HeaderActionButton
+                      ariaLabel={portalInboxShortcutLabel}
+                      className="soha-icon-trigger"
+                      aria-current={currentMeta.id === 'provider-portal-inbox' ? 'page' : undefined}
+                      title={portalInboxShortcutLabel}
+                      icon={
+                        <Badge count={portalInboxCount} size="small" aria-hidden="true">
+                          <AnimatedIcon name="inbox" />
+                        </Badge>
+                      }
+                      onClick={() => navigate('/portal/inbox')}
+                    />
+                  ) : null}
+                  <AnnouncementBell />
+                  <HeaderActionButton
+                    ariaLabel={paletteTitle}
+                    title={paletteTitle}
+                    className="soha-header-palette-trigger soha-icon-trigger"
+                    icon={<AnimatedIcon name="palette" />}
+                    onClick={() => setPaletteOpen(true)}
+                  />
+                  <HeaderActionButton
+                    ariaLabel={localeCode === 'zh_CN' ? '沉浸式全屏' : 'Immersive fullscreen'}
+                    className="soha-icon-trigger"
+                    title={
+                      localeCode === 'zh_CN'
+                        ? '沉浸式全屏（同时收起顶栏，按 Esc 退出）'
+                        : 'Immersive fullscreen (hide top bar, Esc to exit)'
+                    }
+                    icon={<AnimatedIcon name="maximize" />}
+                    onClick={() => setImmersiveFullscreen(true)}
+                  />
+                  <Dropdown menu={userDropdownMenu} placement="bottomRight" trigger={['click']}>
+                    <HeaderActionButton
+                      ariaLabel={userDisplayName}
+                      className="soha-user-trigger"
+                      iconClassName="soha-user-trigger__avatar"
+                      icon={
+                        <Avatar
+                          className="soha-user-avatar"
+                          size="small"
+                          src={user?.avatarUrl || undefined}
+                          style={userAvatarStyle}
+                        >
+                          {userDisplayName.charAt(0).toUpperCase()}
+                        </Avatar>
+                      }
+                      label={userDisplayName}
+                    />
+                  </Dropdown>
+                </div>
+              </header>
+            ) : null}
             <div className="soha-workspace-body">
               <Content className="soha-content" data-workbench={currentWorkbenchId}>
                 <div className="soha-content-inner soha-pro-content-host">
                   <Outlet />
                 </div>
               </Content>
+              {splitDetailOverlay}
               <SplitCardDrawerHost />
+              <aside className="soha-right-rail-slot" aria-hidden="true" data-pane="6" hidden />
             </div>
             {immersiveFullscreen ? (
               <button
                 type="button"
                 aria-label={localeCode === 'zh_CN' ? '退出沉浸式全屏' : 'Exit immersive fullscreen'}
-                className="soha-immersive-exit-pill"
+                className="soha-immersive-exit-pill soha-icon-trigger"
                 onClick={() => setImmersiveFullscreen(false)}
                 title={localeCode === 'zh_CN' ? '退出全屏 (Esc)' : 'Exit fullscreen (Esc)'}
               >
-                <FullscreenExitOutlined />
-                <span>{localeCode === 'zh_CN' ? '退出全屏' : 'Exit'}</span>
+                <AnimatedIcon name="minimize" />
+                <span>{localeCode === 'zh_CN' ? '退出全屏 · ESC' : 'Exit · ESC'}</span>
               </button>
             ) : null}
           </Layout>
         </Layout>
-        {resourceCreateOpen ? (
-          <Suspense fallback={null}>
-            <GlobalResourceCreateModal onClose={closeResourceCreate} open />
-          </Suspense>
-        ) : null}
         <CommandPaletteModal
           canSearchChat={
             hasPermission(snapshot, 'observe.ai.chat') &&
             canAccessRoute(getRouteMeta('/ai-workbench/chat'), snapshot)
           }
           chatOwner={user?.userId}
+          currentPath={location.pathname}
           entries={commandEntries}
           localeCode={localeCode}
           onClose={() => setCommandOpen(false)}
           onNavigateChat={(path) => navigate(path)}
           open={commandOpen}
+          recentPaths={userRecentPaths}
         />
+        <Modal
+          className="soha-palette-modal"
+          footer={null}
+          open={paletteOpen}
+          onCancel={() => setPaletteOpen(false)}
+          style={viewportModalStyle}
+          styles={operationModalStyles}
+          title={paletteTitle}
+          width={440}
+          destroyOnHidden
+        >
+          {palettePanelContent}
+        </Modal>
       </RealtimeSessionDockProvider>
     </GlobalAIAssistantProvider>
   )

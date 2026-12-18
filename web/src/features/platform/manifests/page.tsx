@@ -2,21 +2,20 @@ import { KubernetesResourceActionsMenu } from '@/features/platform/shared/kubern
 import { NamespaceScopeTag } from '@/features/platform/shared/namespace-scope-tag'
 import { ReadFeedback } from '@/components/request-feedback'
 import { ManagementDataPage } from '@/components/management-data-page'
-import {
-  ManagementDensityButton,
-  ManagementKeywordField,
-  ManagementQueryPanel,
-  ManagementState,
-  ManagementTableToolbar,
-} from '@/components/management-list'
+import { ManagementState, ManagementTableToolbar } from '@/components/management-list'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { manifestQueries, deliveryQueries } from '@/features/delivery'
 import { K8S_TABLE_PAGE_SIZE } from '@/features/platform/shared/table-config'
+import { ResourceNamespaceSelect } from '@/features/platform/shared/resource-namespace-select'
+import { ResourceSearchInput } from '@/features/platform/shared/resource-search-input'
+import {
+  ResourceNamespaceProvider,
+  useResourceNamespaces,
+} from '@/features/platform/shared/use-resource-namespaces'
 import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
 import { readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
-import { CodeOutlined, ExportOutlined } from '@ant-design/icons'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import { Button, Pagination, Space, Typography } from 'antd'
@@ -29,12 +28,15 @@ import { runtimeRowKey, type ManifestRuntimeRow } from './runtime-model'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { WorkloadRefresh, useWorkloadRefresh } from '../workloads/shared/workload-refresh'
 import { clusterQueries } from '../clusters/queries'
+import { AnimatedIcon } from '@/components/animated-icon'
 const { Text } = Typography
 
 export function PlatformManifestsPage() {
   const { localeCode, t } = useI18n()
   const navigate = useNavigate()
-  const { clusterId, namespace } = usePlatformScopeStore()
+  const { clusterId } = usePlatformScopeStore()
+  const resourceNamespace = useResourceNamespaces('platform:manifests')
+  const namespacesParam = resourceNamespace.namespacesParam
   const [selectedKey, setSelectedKey] = useState('')
   const [selectedTab, setSelectedTab] = useState<'overview' | 'desired'>('overview')
   const [search, setSearch] = useState('')
@@ -45,18 +47,28 @@ export function PlatformManifestsPage() {
   const canReadClusters = hasPermission(permissions, 'platform.clusters.view')
   const clustersQuery = useQuery(clusterQueries.list(canReadClusters))
   const clusters = canReadClusters ? (readableQueryData(clustersQuery) ?? []) : []
-  const [tableSize, setTableSize] = useState<'small' | 'middle'>('small')
   const [pagination, setPagination] = useState({ page: 1, pageSize: K8S_TABLE_PAGE_SIZE })
 
   useEffect(() => {
     setPagination((current) => ({ ...current, page: 1 }))
     setSelectedKey('')
-  }, [clusterId, namespace])
+  }, [clusterId, namespacesParam])
+
+  useEffect(() => {
+    const trimmed = draftSearch.trim()
+    if (trimmed === search) return
+    const timer = window.setTimeout(() => {
+      setSearch(trimmed)
+      setSelectedKey('')
+      setPagination((p) => ({ ...p, page: 1 }))
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [draftSearch, search])
   const manifestsQuery = useQuery({
     ...manifestQueries.list(
       {
         clusterId: clusterId || undefined,
-        namespace: namespace || undefined,
+        namespaces: namespacesParam || undefined,
         search,
         page: pagination.page,
         pageSize: pagination.pageSize,
@@ -85,7 +97,10 @@ export function PlatformManifestsPage() {
   const scopedBindings: ManifestRuntimeRow[] = manifestItems.flatMap((item, index) =>
     item.bindings
       .filter((binding) => !clusterId || binding.clusterId === clusterId)
-      .filter((binding) => !namespace || binding.namespace === namespace)
+      .filter(
+        (binding) =>
+          resourceNamespace.isAll || resourceNamespace.selectedList.includes(binding.namespace),
+      )
       .map((binding) => ({
         ...binding,
         manifest: item,
@@ -209,12 +224,12 @@ export function PlatformManifestsPage() {
             {
               key: 'yaml',
               label: t('common.viewYaml', '查看 YAML'),
-              icon: <CodeOutlined aria-hidden />,
+              icon: <AnimatedIcon name="code" />,
             },
             {
               key: 'library',
               label: t('common.openManifestLibrary', '查看扩展资源'),
-              icon: <ExportOutlined aria-hidden />,
+              icon: <AnimatedIcon name="external-link" />,
             },
           ]}
           onSelect={(key) => {
@@ -232,7 +247,7 @@ export function PlatformManifestsPage() {
   ]
 
   return (
-    <>
+    <ResourceNamespaceProvider value={resourceNamespace.contextValue}>
       <ManagementDataPage
         children={
           <>
@@ -248,84 +263,65 @@ export function PlatformManifestsPage() {
         }
         className="soha-platform-manifests"
         beforeQuery={
-          <>
-            <h1 className="soha-platform-manifests-heading">
-              {localeCode === 'zh_CN' ? '应用清单' : 'Manifests'}
-            </h1>
-            <ManagementQueryPanel
-              onFinish={() => {
-                setSearch(draftSearch.trim())
-                setSelectedKey('')
-                setPagination((p) => ({ ...p, page: 1 }))
-              }}
-              actions={
-                <>
-                  <Button
-                    autoInsertSpace={false}
-                    onClick={() => {
-                      setDraftSearch('')
-                      setSearch('')
-                      setSelectedKey('')
-                      setPagination((p) => ({ ...p, page: 1 }))
-                    }}
-                  >
-                    {localeCode === 'zh_CN' ? '重置' : 'Reset'}
-                  </Button>
-                  <Button autoInsertSpace={false} type="primary" htmlType="submit">
-                    {localeCode === 'zh_CN' ? '查询' : 'Search'}
-                  </Button>
-                </>
-              }
-            >
-              <ManagementKeywordField
-                label={localeCode === 'zh_CN' ? '关键词' : 'Keyword'}
-                placeholder={localeCode === 'zh_CN' ? '搜索清单名称或描述' : 'Search manifests'}
-                value={draftSearch}
-                onChange={setDraftSearch}
-              />
-            </ManagementQueryPanel>
-          </>
+          <h1 className="soha-platform-manifests-heading">
+            {localeCode === 'zh_CN' ? '应用清单' : 'Manifests'}
+          </h1>
         }
         table={{
           title: (
-            <span className="soha-kubernetes-resource-count" role="status">
-              {!clusterId
-                ? localeCode === 'zh_CN'
-                  ? '请选择集群'
-                  : 'Select a cluster'
-                : visibleManifestsQueryData === undefined
-                  ? manifestsQuery.isLoading
-                    ? localeCode === 'zh_CN'
-                      ? '正在加载清单'
-                      : 'Loading manifests'
+            <>
+              <ResourceNamespaceSelect
+                bare
+                clusterId={clusterId}
+                selectedList={resourceNamespace.selectedList}
+                isAll={resourceNamespace.isAll}
+                namespaces={resourceNamespace.namespaces}
+                namespacesLoading={resourceNamespace.namespacesLoading}
+                onChange={resourceNamespace.setSelection}
+              />
+              <ResourceSearchInput
+                allowRegex={false}
+                placeholder={localeCode === 'zh_CN' ? '搜索清单名称或描述' : 'Search manifests'}
+                value={draftSearch}
+                onChange={(next) => {
+                  setDraftSearch(next)
+                  if (!next.trim() && search) {
+                    setSearch('')
+                    setSelectedKey('')
+                    setPagination((p) => ({ ...p, page: 1 }))
+                  }
+                }}
+                onPressEnter={() => {
+                  setSearch(draftSearch.trim())
+                  setSelectedKey('')
+                  setPagination((p) => ({ ...p, page: 1 }))
+                }}
+              />
+              <span className="soha-kubernetes-resource-count" role="status">
+                <AnimatedIcon name="book" />
+                {!clusterId
+                  ? localeCode === 'zh_CN'
+                    ? '请选择集群'
+                    : 'Select a cluster'
+                  : visibleManifestsQueryData === undefined
+                    ? manifestsQuery.isLoading
+                      ? localeCode === 'zh_CN'
+                        ? '正在加载清单'
+                        : 'Loading manifests'
+                      : localeCode === 'zh_CN'
+                        ? '清单未加载'
+                        : 'Manifests not loaded'
                     : localeCode === 'zh_CN'
-                      ? '清单未加载'
-                      : 'Manifests not loaded'
-                  : localeCode === 'zh_CN'
-                    ? `${visibleManifestsQueryData.total} 份清单`
-                    : `${visibleManifestsQueryData.total} manifests`}
-            </span>
+                      ? `${visibleManifestsQueryData.total} 份清单`
+                      : `${visibleManifestsQueryData.total} manifests`}
+              </span>
+            </>
           ),
           error: manifestsQuery.isEnabled === false ? null : manifestsQuery.error,
           hasReadData: manifestsQuery.data !== undefined,
           onRetry: manifestsQuery.isEnabled === false ? undefined : () => manifestsQuery.refetch(),
           headerExtra: (
             <ManagementTableToolbar>
-              <ManagementDensityButton
-                aria-label={localeCode === 'zh_CN' ? '切换表格密度' : 'Toggle table density'}
-                tooltip={
-                  tableSize === 'small'
-                    ? localeCode === 'zh_CN'
-                      ? '切换为舒展密度'
-                      : 'Use comfortable density'
-                    : localeCode === 'zh_CN'
-                      ? '切换为紧凑密度'
-                      : 'Use compact density'
-                }
-                onClick={() =>
-                  setTableSize((current) => (current === 'small' ? 'middle' : 'small'))
-                }
-              />
               <WorkloadRefresh
                 compact
                 disabled={!clusterId || !canRead}
@@ -345,7 +341,7 @@ export function PlatformManifestsPage() {
           dataSource: scopedBindings,
           loading: manifestsQuery.isLoading || deploymentQueries.some((query) => query.isLoading),
           rowKey: runtimeRowKey,
-          tableSize,
+          tableSize: 'small',
           pagination: false,
           scroll: { x: 'max-content' },
           viewportScroll: true,
@@ -411,6 +407,6 @@ export function PlatformManifestsPage() {
         deploymentQuery={selectedDeploymentQuery}
         onClose={() => setSelectedKey('')}
       />
-    </>
+    </ResourceNamespaceProvider>
   )
 }

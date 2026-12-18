@@ -40,8 +40,8 @@ const consumers = [
     commands: [["go", ["test", "./..."]]],
   },
   {
-    name: "soha-app",
-    path: "soha-app/frontend",
+    name: "soha-connect",
+    path: "soha-connect/frontend",
     kind: "npm",
     commands: npmCommands(),
   },

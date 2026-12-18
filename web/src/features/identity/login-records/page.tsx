@@ -12,17 +12,18 @@ import {
   ManagementTableToolbar,
 } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { StatusTag } from '@/components/status-tag'
+import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { systemQueries } from '@/features/system'
 import { useI18n } from '@/i18n'
 import { readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
-import { QuestionCircleOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import { DatePicker, Select } from 'antd'
+import { DatePicker, Descriptions, Select, Typography } from 'antd'
 import type { Dayjs } from 'dayjs'
 import { useState } from 'react'
 import { identityApplicationQueries } from '../applications'
@@ -33,12 +34,14 @@ import {
   applicationLoginRecord,
   type ApplicationLoginRecord,
 } from './model'
+import { AnimatedIcon } from '@/components/animated-icon'
 interface Filters {
   keyword: string
   applicationId?: string
   outcome?: string
   dates: [Dayjs | null, Dayjs | null] | null
 }
+const { Text } = Typography
 const EMPTY_FILTERS: Filters = { keyword: '', dates: null }
 export function IdentityLoginRecordsPage() {
   const { t } = useI18n()
@@ -50,6 +53,7 @@ export function IdentityLoginRecordsPage() {
   const [draft, setDraft] = useState<Filters>(EMPTY_FILTERS)
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
   const [tableSize, setTableSize] = useState<'small' | 'middle'>('small')
+  const [inspectedRecord, setInspectedRecord] = useState<ApplicationLoginRecord | null>(null)
   const logsQuery = useQuery({
     ...systemQueries.audit('identity', {
       actionPrefixes: APPLICATION_LOGIN_ACTION_PREFIXES,
@@ -153,6 +157,25 @@ export function IdentityLoginRecordsPage() {
       ellipsis: true,
       render: (value: string) => (value ? t(`identity.loginRecords.reason.${value}`, value) : '—'),
     },
+    {
+      ...tableColumnPresets.action,
+      title: t('common.actions', '操作'),
+      dataIndex: 'id',
+      key: 'action',
+      render: (_: unknown, record) => (
+        <TableRowActionMenu
+          targetLabel={record.id}
+          items={[
+            {
+              key: 'inspect',
+              label: '查看详情',
+              icon: <AnimatedIcon name="eye" />,
+              onClick: () => setInspectedRecord(record),
+            },
+          ]}
+        />
+      ),
+    },
   ]
   if (snapshotQuery.isLoading) return <ManagementState kind="loading" />
   if (!canView)
@@ -241,7 +264,7 @@ export function IdentityLoginRecordsPage() {
           <ManagementTableToolbar>
             <ManagementIconButton
               aria-label={t('identity.loginRecords.scopeHelp')}
-              icon={<QuestionCircleOutlined />}
+              icon={<AnimatedIcon name="circle-help" />}
               tooltip={t('identity.loginRecords.scope')}
             />
             <ManagementDensityButton
@@ -264,6 +287,112 @@ export function IdentityLoginRecordsPage() {
       {(visibleLogsQueryData?.length ?? 0) >= APPLICATION_LOGIN_LIMIT ? (
         <ContextFeedback type="warning" showIcon title={t('identity.loginRecords.limit')} />
       ) : null}
+
+      <SplitInspector
+        dataTestId="identity-login-record-inspector"
+        destroyOnHidden
+        open={Boolean(inspectedRecord)}
+        title="登录记录详情"
+        width={400}
+        onClose={() => setInspectedRecord(null)}
+      >
+        {inspectedRecord ? (
+          <Descriptions
+            bordered
+            column={1}
+            size="small"
+            items={[
+              {
+                key: 'id',
+                label: '记录 ID',
+                children: <Text copyable={{ text: inspectedRecord.id }}>{inspectedRecord.id}</Text>,
+              },
+              {
+                key: 'createdAt',
+                label: t('identity.loginRecords.time'),
+                children: formatDateTime(inspectedRecord.createdAt),
+              },
+              {
+                key: 'actor',
+                label: t('identity.loginRecords.user'),
+                children:
+                  inspectedRecord.actorName ||
+                  (inspectedRecord.actorId !== 'system' && inspectedRecord.actorId) ||
+                  t('identity.loginRecords.unknownUser'),
+              },
+              {
+                key: 'actorId',
+                label: '用户 ID',
+                children: inspectedRecord.actorId ? (
+                  <Text copyable={{ text: inspectedRecord.actorId }}>
+                    {inspectedRecord.actorId}
+                  </Text>
+                ) : (
+                  '—'
+                ),
+              },
+              {
+                key: 'application',
+                label: t('identity.loginRecords.application'),
+                children: appName(inspectedRecord),
+              },
+              {
+                key: 'applicationId',
+                label: '应用 ID',
+                children: inspectedRecord.applicationId ? (
+                  <Text copyable={{ text: inspectedRecord.applicationId }}>
+                    {inspectedRecord.applicationId}
+                  </Text>
+                ) : (
+                  '—'
+                ),
+              },
+              {
+                key: 'stage',
+                label: t('identity.loginRecords.stage'),
+                children: t(`identity.loginRecords.stage.${inspectedRecord.stage}`),
+              },
+              {
+                key: 'outcome',
+                label: t('identity.loginRecords.result'),
+                children: (
+                  <StatusTag
+                    value={inspectedRecord.outcome}
+                    label={
+                      ['success', 'failure'].includes(inspectedRecord.outcome)
+                        ? t(`identity.loginRecords.${inspectedRecord.outcome}`)
+                        : undefined
+                    }
+                  />
+                ),
+              },
+              {
+                key: 'sourceIp',
+                label: t('identity.loginRecords.sourceIp'),
+                children: inspectedRecord.sourceIp ? (
+                  <Text copyable={{ text: inspectedRecord.sourceIp }}>
+                    {inspectedRecord.sourceIp}
+                  </Text>
+                ) : (
+                  '—'
+                ),
+              },
+              {
+                key: 'action',
+                label: '审计动作',
+                children: <Text code>{inspectedRecord.action}</Text>,
+              },
+              {
+                key: 'reason',
+                label: t('identity.loginRecords.reason'),
+                children: inspectedRecord.reason
+                  ? t(`identity.loginRecords.reason.${inspectedRecord.reason}`, inspectedRecord.reason)
+                  : '—',
+              },
+            ]}
+          />
+        ) : null}
+      </SplitInspector>
     </ManagementDataPage>
   )
 }

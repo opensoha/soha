@@ -50,7 +50,7 @@ describe('service API', () => {
     )
     expect(apiMocks.get).toHaveBeenNthCalledWith(
       2,
-      '/clusters/cluster-a/events?namespace=team-a&limit=100',
+      '/clusters/cluster-a/events?namespaces=team-a&limit=100',
     )
   })
 })

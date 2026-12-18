@@ -1,4 +1,5 @@
 import { ContextFeedback } from '@/components/context-feedback'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { podQueries } from '@/features/platform/workloads/pods/queries'
@@ -80,6 +81,8 @@ export function CreateForwardForm({
     <Modal
       open
       width={640}
+      style={viewportModalStyle}
+      styles={operationModalStyles}
       title={zh ? '新建端口转发' : 'New port forward'}
       okText={zh ? '创建会话' : 'Create session'}
       cancelText={zh ? '取消' : 'Cancel'}

@@ -1,30 +1,14 @@
-import {
-  AppstoreOutlined,
-  BranchesOutlined,
-  ClusterOutlined,
-  CodeOutlined,
-  EnvironmentOutlined,
-  HddOutlined,
-  InboxOutlined,
-  LaptopOutlined,
-  RadarChartOutlined,
-  RightOutlined,
-  RobotOutlined,
-  SafetyCertificateOutlined,
-  StarOutlined,
-  TagsOutlined,
-  TeamOutlined,
-  UserOutlined,
-} from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { Tooltip } from 'antd'
-import type { ReactNode } from 'react'
-import { Fragment, useMemo, useState } from 'react'
+import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatedIcon } from '@/components/animated-icon'
+import { clusterQueries } from '@/features/platform/clusters/queries'
 import {
   isComputeWorkbenchMenuGroup,
   normalizeComputeWorkbenchNav,
 } from '@/features/compute/navigation'
+import { buildPlatformWorkbenchMenu } from '@/features/platform/navigation'
 import { providerPortalQueries } from '@/features/provider-portal'
 import { resolveMenuIcon } from '@/features/system/menu-icons'
 import { resolveMenuSectionLabel } from '@/features/system/menu-schema'
@@ -36,15 +20,20 @@ import {
   getRouteMeta,
   type WorkbenchId,
 } from '@/routes/meta'
+import { usePlatformScopeStore } from '@/stores/platform-scope-store'
 import type { PermissionSnapshot, RuntimeMenuNode } from '@/types'
+import { clusterHealthTone, K8sClusterHub } from './k8s-cluster-hub'
+import {
+  SHELL_K8S_NAV_DEFAULT_WIDTH,
+  SHELL_K8S_NAV_MAX_WIDTH,
+  SHELL_K8S_NAV_MIN_WIDTH,
+} from './shell-layout'
 import {
   canAccessShortcut,
   PORTAL_WORKBENCH_SHORTCUTS,
   SPACE_WORKBENCH_SHORTCUTS,
   type WorkbenchShortcutSpec,
 } from './workbench-shortcuts'
-
-export type DualRailCollapseStage = 'expanded' | 'rail-only'
 
 export interface DualRailWorkbenchItem {
   key: WorkbenchId | 'account'
@@ -56,6 +45,7 @@ export interface DualRailWorkbenchItem {
 export interface UnifiedNavLeaf {
   id: string
   label: string
+  title?: string
   icon: ReactNode
   path: string
   count?: number
@@ -75,18 +65,19 @@ export interface UnifiedWorkbenchMenuModel {
 
 function resolvePortalTagIcon(tag: string) {
   const normalized = tag.toLowerCase()
-  if (normalized.includes('ai') || normalized.includes('模型')) return <RobotOutlined />
+  if (normalized.includes('ai') || normalized.includes('模型')) return <AnimatedIcon name="bot" />
   if (normalized.includes('云原生') || normalized.includes('运维') || normalized.includes('prod')) {
-    return <ClusterOutlined />
+    return <AnimatedIcon name="cluster" />
   }
   if (normalized.includes('研发') || normalized.includes('协同') || normalized.includes('build')) {
-    return <BranchesOutlined />
+    return <AnimatedIcon name="git-branch" />
   }
-  if (normalized.includes('监控') || normalized.includes('数据')) return <RadarChartOutlined />
+  if (normalized.includes('监控') || normalized.includes('数据'))
+    return <AnimatedIcon name="activity" />
   if (normalized.includes('安全') || normalized.includes('治理')) {
-    return <SafetyCertificateOutlined />
+    return <AnimatedIcon name="shield" />
   }
-  return <TagsOutlined />
+  return <AnimatedIcon name="tags" />
 }
 
 function collectNodeLeaves(
@@ -143,6 +134,9 @@ export function buildUnifiedWorkbenchMenu({
             ]
           : filterSidebarNavByWorkspace(fullSidebarNav, 'resource')
   const rawWbNav = filterSidebarNavByWorkbench(wsNav, workbenchKey)
+  if (workbenchKey === 'platform') {
+    return buildPlatformWorkbenchMenu(rawWbNav, localeCode, resolveNodeLabel)
+  }
   const wbNav = workbenchKey === 'compute' ? normalizeComputeWorkbenchNav(rawWbNav) : rawWbNav
   const suffix = workbenchKey === 'ai' ? aiSearchSuffix : ''
 
@@ -221,7 +215,11 @@ function isLeafSelected(
   currentPathname: string,
   currentSearch = '',
 ) {
-  if (leaf.id === 'portal-all' || leaf.id === 'portal-favorites' || leaf.id.startsWith('portal-tag:')) {
+  if (
+    leaf.id === 'portal-all' ||
+    leaf.id === 'portal-favorites' ||
+    leaf.id.startsWith('portal-tag:')
+  ) {
     if (currentPathname !== '/portal' && currentPathname !== '/portal/') {
       return leaf.id === 'portal-all' && currentPathname.startsWith('/portal/applications/')
     }
@@ -246,6 +244,7 @@ export function DualRailGroupedMenu({
   currentSearch = '',
   onNavigate,
   compact = false,
+  forceExpandAll = false,
 }: {
   model: UnifiedWorkbenchMenuModel
   selectedIds: Set<string>
@@ -253,6 +252,7 @@ export function DualRailGroupedMenu({
   currentSearch?: string
   onNavigate: (path: string) => void
   compact?: boolean
+  forceExpandAll?: boolean
 }) {
   const totalGroupedItems = useMemo(
     () => model.groups.reduce((sum, g) => sum + g.items.length, 0),
@@ -261,6 +261,9 @@ export function DualRailGroupedMenu({
   const [manualToggles, setManualToggles] = useState<Record<string, boolean>>({})
 
   const isGroupExpanded = (group: UnifiedNavGroup, index: number) => {
+    if (forceExpandAll) {
+      return true
+    }
     if (group.id in manualToggles) {
       return manualToggles[group.id]
     }
@@ -282,6 +285,7 @@ export function DualRailGroupedMenu({
               <button
                 key={item.id}
                 type="button"
+                title={item.title ?? item.label}
                 aria-current={
                   active && (item.id.startsWith('portal-') || item.id.startsWith('space-'))
                     ? 'page'
@@ -324,7 +328,7 @@ export function DualRailGroupedMenu({
                 }))
               }
             >
-              <RightOutlined className="soha-rail-group__chevron" />
+              <AnimatedIcon name="chevron-right" className="soha-rail-group__chevron" />
               <span className="soha-rail-group__title">{group.title}</span>
               <span className="soha-rail-group__count">{group.items.length}</span>
             </button>
@@ -337,6 +341,7 @@ export function DualRailGroupedMenu({
                     <button
                       key={item.id}
                       type="button"
+                      title={item.title ?? item.label}
                       className={`soha-rail-nav-item soha-icon-trigger${active ? ' is-active' : ''}`}
                       onClick={() => onNavigate(item.path)}
                     >
@@ -362,6 +367,7 @@ export function DualRailGroupedMenu({
               <button
                 key={item.id}
                 type="button"
+                title={item.title ?? item.label}
                 className={`soha-rail-nav-item soha-icon-trigger${active ? ' is-active' : ''}`}
                 onClick={() => onNavigate(item.path)}
               >
@@ -398,7 +404,7 @@ function DualRailNarrowIconMenu({
             <button
               type="button"
               aria-label={item.label}
-              aria-current={active && item.id.startsWith('portal-') ? 'page' : undefined}
+              aria-current={active ? 'page' : undefined}
               className={`soha-rail-narrow-btn soha-icon-trigger${active ? ' is-active' : ''}`}
               onClick={() => onNavigate(item.path)}
             >
@@ -411,7 +417,7 @@ function DualRailNarrowIconMenu({
       {model.groups.map((group, groupIdx) => {
         const showDivider = model.directItems.length > 0 || groupIdx > 0
         return (
-          <div key={group.id} className="soha-rail-narrow-group">
+          <div key={group.id} className="soha-rail-narrow-group" data-group-title={group.title}>
             {showDivider ? <div className="soha-rail-narrow-divider" title={group.title} /> : null}
             {group.items.map((item) => {
               const active = isLeafSelected(item, selectedIds, currentPathname, currentSearch)
@@ -421,6 +427,7 @@ function DualRailNarrowIconMenu({
                   <button
                     type="button"
                     aria-label={tip}
+                    aria-current={active ? 'page' : undefined}
                     className={`soha-rail-narrow-btn soha-icon-trigger${active ? ' is-active' : ''}`}
                     onClick={() => onNavigate(item.path)}
                   >
@@ -434,7 +441,7 @@ function DualRailNarrowIconMenu({
       })}
 
       {model.bottomItems?.length ? (
-        <div className="soha-rail-narrow-group">
+        <div className="soha-rail-narrow-group" data-rail-section="bottom">
           {model.directItems.length > 0 || model.groups.length > 0 ? (
             <div className="soha-rail-narrow-divider" />
           ) : null}
@@ -445,6 +452,7 @@ function DualRailNarrowIconMenu({
                 <button
                   type="button"
                   aria-label={item.label}
+                  aria-current={active ? 'page' : undefined}
                   className={`soha-rail-narrow-btn soha-icon-trigger${active ? ' is-active' : ''}`}
                   onClick={() => onNavigate(item.path)}
                 >
@@ -460,7 +468,21 @@ function DualRailNarrowIconMenu({
 }
 
 export function DualRailSidebar({
-  stage,
+  railPinned = true,
+  railPeekOpen = false,
+  railPeekLocked = false,
+  subnavHidden = false,
+  k8sMultiPane = false,
+  k8sNavVisible = true,
+  k8sNavDocked = true,
+  k8sNavOpen = false,
+  k8sNavWidth = SHELL_K8S_NAV_DEFAULT_WIDTH,
+  k8sNavMaxWidth = SHELL_K8S_NAV_MAX_WIDTH,
+  k8sNavOverlayLeft = 72,
+  k8sHubFooterTools,
+  k8sClusterSwitchReturnPath,
+  showK8sComparison = false,
+  routeOwnsClusterSearch = false,
   workbenches,
   activeWorkbenchKey,
   activeWorkbenchLabel,
@@ -476,13 +498,33 @@ export function DualRailSidebar({
   logoUrl,
   brandTitle,
   homePath,
-  quickJumpTrigger,
   userPod,
+  railUtils,
+  subnavHeader,
+  onRailPeekChange,
+  onK8sNavOpenChange,
+  onK8sNavWidthChange,
+  onK8sNavWidthCommit,
+  onK8sNavWidthReset,
   onOpenCommand,
   onNavigate,
   resolveNodeLabel,
 }: {
-  stage: DualRailCollapseStage
+  railPinned?: boolean
+  railPeekOpen?: boolean
+  railPeekLocked?: boolean
+  subnavHidden?: boolean
+  k8sMultiPane?: boolean
+  k8sNavVisible?: boolean
+  k8sNavDocked?: boolean
+  k8sNavOpen?: boolean
+  k8sNavWidth?: number
+  k8sNavMaxWidth?: number
+  k8sNavOverlayLeft?: number
+  k8sHubFooterTools?: ReactNode
+  k8sClusterSwitchReturnPath?: string
+  showK8sComparison?: boolean
+  routeOwnsClusterSearch?: boolean
   workbenches: DualRailWorkbenchItem[]
   activeWorkbenchKey: WorkbenchId | 'account' | null
   activeWorkbenchLabel: string
@@ -498,12 +540,111 @@ export function DualRailSidebar({
   logoUrl?: string
   brandTitle: string
   homePath: string
-  quickJumpTrigger: ReactNode
   userPod?: ReactNode
+  railUtils?: ReactNode
+  subnavHeader?: ReactNode
+  onRailPeekChange?: (open: boolean) => void
+  onK8sNavOpenChange?: (open: boolean) => void
+  onK8sNavWidthChange?: (width: number) => void
+  onK8sNavWidthCommit?: (width: number) => void
+  onK8sNavWidthReset?: () => void
   onOpenCommand: () => void
   onNavigate: (path: string) => void
   resolveNodeLabel: (node: RuntimeMenuNode) => string
 }) {
+  const [k8sNavResizing, setK8sNavResizing] = useState(false)
+  const resizeCleanupRef = useRef<(() => void) | null>(null)
+  const effectiveK8sNavMaxWidth = Math.max(
+    SHELL_K8S_NAV_MIN_WIDTH,
+    Math.min(SHELL_K8S_NAV_MAX_WIDTH, Math.floor(k8sNavMaxWidth)),
+  )
+  const clampResizedWidth = useCallback(
+    (width: number) =>
+      Math.max(SHELL_K8S_NAV_MIN_WIDTH, Math.min(effectiveK8sNavMaxWidth, Math.round(width))),
+    [effectiveK8sNavMaxWidth],
+  )
+  useEffect(() => () => resizeCleanupRef.current?.(), [])
+
+  const startK8sNavResize = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (event.button !== 0) return
+      event.preventDefault()
+      event.stopPropagation()
+      resizeCleanupRef.current?.()
+      const startX = event.clientX
+      const startWidth = k8sNavWidth
+      let latestWidth = clampResizedWidth(startWidth)
+      setK8sNavResizing(true)
+      if (typeof document !== 'undefined') {
+        document.body.classList.add('soha-is-resizing-k8s-nav')
+      }
+      const cleanup = () => {
+        window.removeEventListener('pointermove', onPointerMove)
+        window.removeEventListener('pointerup', onPointerUp)
+        window.removeEventListener('pointercancel', onPointerUp)
+        if (typeof document !== 'undefined') {
+          document.body.classList.remove('soha-is-resizing-k8s-nav')
+        }
+        setK8sNavResizing(false)
+        resizeCleanupRef.current = null
+      }
+      const onPointerMove = (moveEvent: PointerEvent) => {
+        latestWidth = clampResizedWidth(startWidth + (moveEvent.clientX - startX))
+        onK8sNavWidthChange?.(latestWidth)
+      }
+      const onPointerUp = () => {
+        cleanup()
+        onK8sNavWidthCommit?.(latestWidth)
+      }
+      resizeCleanupRef.current = cleanup
+      window.addEventListener('pointermove', onPointerMove)
+      window.addEventListener('pointerup', onPointerUp)
+      window.addEventListener('pointercancel', onPointerUp)
+    },
+    [clampResizedWidth, k8sNavWidth, onK8sNavWidthChange, onK8sNavWidthCommit],
+  )
+
+  const k8sClustersQuery = useQuery(clusterQueries.list(k8sMultiPane))
+  const activeClusterId = usePlatformScopeStore((state) => state.clusterId)
+  const activeCluster = useMemo(
+    () => (k8sClustersQuery.data ?? []).find((cluster) => cluster.id === activeClusterId) ?? null,
+    [activeClusterId, k8sClustersQuery.data],
+  )
+  const closeTimerRef = useRef<number | null>(null)
+
+  const clearCloseTimer = useCallback(() => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+  }, [])
+
+  useEffect(() => clearCloseTimer, [clearCloseTimer])
+
+  const openPeek = useCallback(() => {
+    clearCloseTimer()
+    onRailPeekChange?.(true)
+  }, [clearCloseTimer, onRailPeekChange])
+
+  const scheduleClosePeek = useCallback(
+    (delay = 220) => {
+      clearCloseTimer()
+      closeTimerRef.current = window.setTimeout(() => {
+        closeTimerRef.current = null
+        if (railPeekLocked) return
+        if (
+          typeof document !== 'undefined' &&
+          document.querySelector(
+            '.ant-dropdown:not(.ant-dropdown-hidden), .ant-popover:not(.ant-popover-hidden)',
+          )
+        ) {
+          return
+        }
+        onRailPeekChange?.(false)
+      }, delay)
+    },
+    [clearCloseTimer, onRailPeekChange, railPeekLocked],
+  )
   const selectedIds = useMemo(() => new Set(selectedKeys), [selectedKeys])
   const portalBootstrapQuery = useQuery({
     ...providerPortalQueries.bootstrap(),
@@ -514,27 +655,29 @@ export function DualRailSidebar({
   const renderShortcutIcon = (icon: WorkbenchShortcutSpec['sidebarIcon']): ReactNode => {
     switch (icon) {
       case 'environment':
-        return <EnvironmentOutlined />
+        return <AnimatedIcon name="map-pin" />
       case 'hdd':
-        return <HddOutlined />
+        return <AnimatedIcon name="server" />
       case 'cluster':
-        return <ClusterOutlined />
+        return <AnimatedIcon name="cluster" />
       case 'robot':
-        return <RobotOutlined />
+        return <AnimatedIcon name="bot" />
       case 'team':
-        return <TeamOutlined />
+        return <AnimatedIcon name="users" />
       case 'code':
-        return <CodeOutlined />
+        return <AnimatedIcon name="code" />
       case 'inbox':
-        return <InboxOutlined />
+        return <AnimatedIcon name="inbox" />
       case 'safety':
-        return <SafetyCertificateOutlined />
+        return <AnimatedIcon name="shield" />
       case 'laptop':
-        return <LaptopOutlined />
+        return <AnimatedIcon name="desktop" />
       case 'user':
-        return <UserOutlined />
+        return <AnimatedIcon name="user" />
+      case 'sparkles':
+        return <AnimatedIcon name="sparkles" />
       default:
-        return <AppstoreOutlined />
+        return <AnimatedIcon name="layout-grid" />
     }
   }
 
@@ -580,7 +723,7 @@ export function DualRailSidebar({
           {
             id: 'portal-all',
             label: localeCode === 'en_US' ? 'Enterprise Apps' : '企业应用',
-            icon: <AppstoreOutlined />,
+            icon: <AnimatedIcon name="layout-grid" />,
             path: '/portal',
             count: apps.length,
           },
@@ -588,7 +731,7 @@ export function DualRailSidebar({
           {
             id: 'portal-favorites',
             label: localeCode === 'en_US' ? 'Favorites' : '收藏',
-            icon: <StarOutlined />,
+            icon: <AnimatedIcon name="star" />,
             path: '/portal?group=favorites',
             count: favCount,
           },
@@ -654,9 +797,119 @@ export function DualRailSidebar({
     </Tooltip>
   ) : null
 
+  const isRailFloating = !railPinned && (railPeekOpen || railPeekLocked)
+  const showBackdrop =
+    (subnavHidden && isRailFloating) ||
+    (k8sMultiPane && k8sNavVisible && !k8sNavDocked && k8sNavOpen)
+
+  const handleNavigateLeaf = useCallback(
+    (path: string) => {
+      if (subnavHidden) {
+        onRailPeekChange?.(false)
+      }
+      onNavigate(path)
+    },
+    [onNavigate, onRailPeekChange, subnavHidden],
+  )
+
+  const handleNavigateK8sResource = useCallback(
+    (path: string) => {
+      if (!k8sNavDocked) {
+        onK8sNavOpenChange?.(false)
+      }
+      if (subnavHidden) {
+        onRailPeekChange?.(false)
+      }
+      onNavigate(path)
+    },
+    [k8sNavDocked, onK8sNavOpenChange, onNavigate, onRailPeekChange, subnavHidden],
+  )
+
+  const k8sNavToggleButton =
+    k8sMultiPane && k8sNavVisible && !k8sNavDocked ? (
+      <Tooltip
+        placement="right"
+        title={
+          k8sNavOpen
+            ? localeCode === 'zh_CN'
+              ? '收起 K8s 资源导航'
+              : 'Close K8s resource navigation'
+            : localeCode === 'zh_CN'
+              ? '展开 K8s 资源导航'
+              : 'Open K8s resource navigation'
+        }
+      >
+        <button
+          type="button"
+          aria-label={localeCode === 'zh_CN' ? '资源导航' : 'Resource navigation'}
+          aria-expanded={k8sNavOpen}
+          aria-pressed={k8sNavOpen}
+          className={`soha-rail-narrow-btn soha-icon-trigger soha-k8s-nav-toggle${
+            k8sNavOpen ? ' is-active' : ''
+          }`}
+          onClick={() => {
+            const nextOpen = !k8sNavOpen
+            if (subnavHidden && nextOpen) {
+              onRailPeekChange?.(false)
+            }
+            onK8sNavOpenChange?.(nextOpen)
+          }}
+        >
+          <AnimatedIcon name={k8sNavOpen ? 'panel-left-close' : 'panel-left-open'} />
+        </button>
+      </Tooltip>
+    ) : null
+
   return (
-    <div className={`soha-dual-rail-shell is-${stage}`}>
-      <div className="soha-dual-rail__left-col">
+    <div className={`soha-dual-rail-shell is-rail-only${subnavHidden ? ' is-subnav-hidden' : ''}`}>
+      {showBackdrop ? (
+        <div
+          className="soha-dual-rail__backdrop"
+          aria-hidden="true"
+          onClick={() => {
+            onRailPeekChange?.(false)
+            onK8sNavOpenChange?.(false)
+          }}
+        />
+      ) : null}
+      {!railPinned ? (
+        <button
+          type="button"
+          aria-label={localeCode === 'zh_CN' ? '展开工作台轨' : 'Show workbench rail'}
+          aria-expanded={isRailFloating}
+          className={`soha-dual-rail__left-edge-tab${isRailFloating ? ' is-hidden' : ''}`}
+          title={
+            subnavHidden
+              ? localeCode === 'zh_CN'
+                ? '点击或按 ⌘B 展开导航双轨'
+                : 'Click or press ⌘B for navigation'
+              : localeCode === 'zh_CN'
+                ? '悬停或按 ⌘B 切换工作台'
+                : 'Hover or press ⌘B to switch workbench'
+          }
+          onMouseEnter={!subnavHidden ? openPeek : undefined}
+          onFocus={!subnavHidden ? openPeek : undefined}
+          onClick={() => {
+            if (subnavHidden) {
+              onK8sNavOpenChange?.(false)
+              onRailPeekChange?.(!isRailFloating)
+              return
+            }
+            openPeek()
+          }}
+        >
+          <span className="soha-dual-rail__left-edge-pill" aria-hidden="true" />
+        </button>
+      ) : null}
+      <div
+        aria-hidden={!railPinned && !isRailFloating ? true : undefined}
+        className={`soha-dual-rail__left-col${!railPinned ? ' is-unpinned' : ''}${
+          isRailFloating ? ' is-floating' : ''
+        }`}
+        onMouseEnter={!railPinned && !subnavHidden ? openPeek : undefined}
+        onMouseLeave={!railPinned && !subnavHidden ? () => scheduleClosePeek(220) : undefined}
+        onFocusCapture={!railPinned && !subnavHidden ? openPeek : undefined}
+      >
         <div className="soha-dual-rail__dock">
           <div className="soha-dual-rail__top">
             <Tooltip
@@ -679,6 +932,22 @@ export function DualRailSidebar({
           </div>
 
           <div className="soha-dual-rail__center">
+            <div className="soha-dual-rail__search-slot">
+              <Tooltip
+                placement="right"
+                title={localeCode === 'zh_CN' ? '搜索与跳转 (⌘K)' : 'Quick jump (⌘K)'}
+              >
+                <button
+                  type="button"
+                  aria-label={localeCode === 'zh_CN' ? '搜索与跳转' : 'Quick jump'}
+                  className="soha-dual-rail__wb-btn is-search soha-icon-trigger"
+                  onClick={onOpenCommand}
+                >
+                  <AnimatedIcon name="search" />
+                </button>
+              </Tooltip>
+            </div>
+            <div className="soha-dual-rail__search-sep" aria-hidden="true" />
             <div className="soha-dual-rail__wb-list">
               {!hasHomeWorkbench ? heyaButton : null}
               {workbenches.map((wb) => {
@@ -693,6 +962,7 @@ export function DualRailSidebar({
                           isActive ? ' is-active' : ''
                         }`}
                         onClick={() => {
+                          if (!railPinned && !subnavHidden) scheduleClosePeek(120)
                           if (wb.key === 'account') {
                             onNavigate('/portal/profile')
                             return
@@ -711,65 +981,171 @@ export function DualRailSidebar({
             </div>
           </div>
 
-          <div className="soha-dual-rail__bottom-spacer" aria-hidden="true" />
+          {railUtils || userPod ? (
+            <div className="soha-dual-rail__utils">
+              {railUtils}
+              {userPod ? <div className="soha-dual-rail__user-pod">{userPod}</div> : null}
+            </div>
+          ) : (
+            <div className="soha-dual-rail__bottom-spacer" aria-hidden="true" />
+          )}
         </div>
-
-        {userPod ? <div className="soha-dual-rail__user-pod">{userPod}</div> : null}
       </div>
 
-      {stage === 'expanded' ? (
-        <div className="soha-dual-rail__subnav">
-          <div className="soha-dual-rail__subhead">
-            <div className="soha-dual-rail__subhead-row">
-              <strong>{activeWorkbenchLabel}</strong>
-            </div>
-            {quickJumpTrigger}
-          </div>
-          <div className="soha-dual-rail__subbody">
-            <DualRailGroupedMenu
-              model={activeModel}
-              selectedIds={selectedIds}
-              currentPathname={currentPathname}
-              currentSearch={currentSearch}
-              onNavigate={onNavigate}
-            />
-          </div>
-        </div>
+      {k8sMultiPane ? (
+        <>
+          <K8sClusterHub
+            activeWorkbenchLabel={activeWorkbenchLabel}
+            ariaHidden={subnavHidden && !isRailFloating}
+            className={subnavHidden && isRailFloating ? 'is-floating' : undefined}
+            clusterSwitchReturnPath={k8sClusterSwitchReturnPath}
+            currentPathname={currentPathname}
+            footerTools={
+              activeModel.bottomItems?.length ? (
+                <>
+                  {activeModel.bottomItems.map((item) => {
+                    const active = isLeafSelected(item, selectedIds, currentPathname, currentSearch)
+                    return (
+                      <Tooltip key={item.id} placement="right" title={item.label}>
+                        <button
+                          type="button"
+                          aria-label={item.label}
+                          aria-current={active ? 'page' : undefined}
+                          className={`soha-rail-narrow-btn soha-icon-trigger${active ? ' is-active' : ''}`}
+                          onClick={() => handleNavigateK8sResource(item.path)}
+                        >
+                          {item.icon}
+                        </button>
+                      </Tooltip>
+                    )
+                  })}
+                  {k8sHubFooterTools}
+                </>
+              ) : (
+                k8sHubFooterTools
+              )
+            }
+            headerTools={k8sNavToggleButton}
+            localeCode={localeCode}
+            routeOwnsClusterSearch={routeOwnsClusterSearch}
+            showComparison={showK8sComparison}
+            onNavigate={handleNavigateLeaf}
+          />
+          {k8sNavVisible ? (
+            <aside
+              className={`soha-dual-rail__k8s-nav${!k8sNavDocked ? ' is-overlay' : ''}${
+                !k8sNavDocked && k8sNavOpen ? ' is-open' : ''
+              }${k8sNavResizing ? ' is-resizing' : ''}`}
+              style={
+                {
+                  '--soha-k8s-nav-width': `${k8sNavWidth}px`,
+                  ...(!k8sNavDocked
+                    ? { '--soha-k8s-nav-overlay-left': `${k8sNavOverlayLeft}px` }
+                    : {}),
+                } as CSSProperties
+              }
+              aria-hidden={!k8sNavDocked && !k8sNavOpen ? true : undefined}
+              aria-label={
+                localeCode === 'zh_CN' ? 'K8s 资源导航' : 'Kubernetes resource navigation'
+              }
+            >
+              <div className="soha-k8s-nav__head">
+                <div className="soha-k8s-nav__title-row">
+                  {activeCluster ? (
+                    <span
+                      className={`soha-k8s-hub__dot is-inline is-${clusterHealthTone(
+                        activeCluster.health?.status,
+                      )}`}
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                  <strong title={activeCluster?.name ?? activeWorkbenchLabel}>
+                    {activeCluster?.name ?? activeWorkbenchLabel}
+                  </strong>
+                  {!k8sNavDocked ? (
+                    <button
+                      type="button"
+                      className="soha-k8s-nav__close soha-icon-trigger"
+                      aria-label={
+                        localeCode === 'zh_CN' ? '关闭资源导航' : 'Close resource navigation'
+                      }
+                      onClick={() => onK8sNavOpenChange?.(false)}
+                    >
+                      <AnimatedIcon name="x" />
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+              <div className="soha-dual-rail__subbody">
+                <DualRailGroupedMenu
+                  compact
+                  model={{ directItems: activeModel.directItems, groups: activeModel.groups }}
+                  selectedIds={selectedIds}
+                  currentPathname={currentPathname}
+                  currentSearch={currentSearch}
+                  onNavigate={handleNavigateK8sResource}
+                />
+              </div>
+              <div
+                role="separator"
+                aria-orientation="vertical"
+                tabIndex={0}
+                aria-label={
+                  localeCode === 'zh_CN'
+                    ? '调整 K8s 资源导航宽度'
+                    : 'Resize K8s resource navigation'
+                }
+                aria-valuemin={SHELL_K8S_NAV_MIN_WIDTH}
+                aria-valuemax={effectiveK8sNavMaxWidth}
+                aria-valuenow={k8sNavWidth}
+                className="soha-k8s-nav__resize-handle"
+                onPointerDown={startK8sNavResize}
+                onDoubleClick={(event) => {
+                  event.preventDefault()
+                  onK8sNavWidthReset?.()
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'ArrowLeft') {
+                    event.preventDefault()
+                    onK8sNavWidthCommit?.(clampResizedWidth(k8sNavWidth - 8))
+                  } else if (event.key === 'ArrowRight') {
+                    event.preventDefault()
+                    onK8sNavWidthCommit?.(clampResizedWidth(k8sNavWidth + 8))
+                  } else if (event.key === 'Home') {
+                    event.preventDefault()
+                    onK8sNavWidthReset?.()
+                  }
+                }}
+              />
+            </aside>
+          ) : null}
+        </>
       ) : (
         <div
-          className="soha-dual-rail__subnav is-narrow"
+          className={`soha-dual-rail__subnav is-narrow${
+            subnavHidden && isRailFloating ? ' is-floating' : ''
+          }`}
+          data-workbench-label={activeWorkbenchLabel}
+          aria-hidden={subnavHidden && !isRailFloating ? true : undefined}
           aria-label={
             localeCode === 'zh_CN'
               ? `${activeWorkbenchLabel}收窄子菜单`
               : `${activeWorkbenchLabel} narrowed menu`
           }
         >
-          <div className="soha-dual-rail__narrow-head">
-            <Tooltip
-              placement="right"
-              title={
-                localeCode === 'zh_CN'
-                  ? `${activeWorkbenchLabel} · 搜索与跳转 (⌘K)`
-                  : `${activeWorkbenchLabel} · Quick jump (⌘K)`
-              }
-            >
-              <button
-                type="button"
-                aria-label={localeCode === 'zh_CN' ? '子菜单快速跳转' : 'Sub-menu quick jump'}
-                className="soha-rail-narrow-btn is-search soha-icon-trigger"
-                onClick={onOpenCommand}
-              >
-                <AnimatedIcon name="search" />
-              </button>
-            </Tooltip>
-          </div>
+          {subnavHeader ? (
+            <div className="soha-dual-rail__subnav-tools">
+              {subnavHeader}
+              <div className="soha-rail-narrow-divider" aria-hidden="true" />
+            </div>
+          ) : null}
           <div className="soha-dual-rail__narrow-body">
             <DualRailNarrowIconMenu
               model={activeModel}
               selectedIds={selectedIds}
               currentPathname={currentPathname}
               currentSearch={currentSearch}
-              onNavigate={onNavigate}
+              onNavigate={handleNavigateLeaf}
             />
           </div>
         </div>

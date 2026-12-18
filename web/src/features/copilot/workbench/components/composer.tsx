@@ -1,4 +1,4 @@
-import { ExperimentOutlined, ToolOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import {
   ChatComposer,
   type ChatComposerExtraMenuItem,
@@ -188,7 +188,7 @@ export function WorkbenchComposer({
         id: 'analysis',
         label: '专业分析任务',
         description: '发起带步骤与成果产出的深度任务',
-        icon: <ExperimentOutlined aria-hidden="true" />,
+        icon: <AnimatedIcon name="flask-conical" />,
         disabled: disabled || loading,
         onSelect: onAnalysis,
       },
@@ -196,7 +196,7 @@ export function WorkbenchComposer({
         id: 'tools',
         label: '工具与技能',
         description: '查看和启用当前可用工具与技能',
-        icon: <ToolOutlined aria-hidden="true" />,
+        icon: <AnimatedIcon name="wrench" />,
         disabled: disabled || loading,
         onSelect: onTools,
       },

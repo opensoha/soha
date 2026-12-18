@@ -5,17 +5,18 @@ import {
   ManagementQueryActions,
   ManagementQueryField,
 } from '@/components/management-list'
-import { EyeOutlined, ReloadOutlined, StopOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { formatDateTime } from '@/utils/time'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { ManagementDataPage } from '@/components/management-data-page'
 import { ReadFeedback } from '@/components/request-feedback'
 import { buildCompactChartSpec, compactMetricColors } from '@/components/resource-metrics-panel'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
-import { useI18n } from '@/i18n'
+import { useI18n, type LocaleCode } from '@/i18n'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import type {
   NetworkVPNConnectionView,
@@ -28,7 +29,6 @@ import { LineChart } from '@visactor/react-vchart'
 import {
   Button,
   Card,
-  Drawer,
   Form,
   Input,
   Select,
@@ -38,10 +38,62 @@ import {
   Timeline,
   Typography,
 } from 'antd'
-import { useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import { previewVPN, vpnDashboard, vpnDecision, vpnDocuments, vpnKeys } from './vpn-api'
 import { VPNSessionRevocation } from './vpn-session-revocation'
 import './styles.css'
+
+type VPNTrendField =
+  | 'latencyP50Ms'
+  | 'latencyP95Ms'
+  | 'uploadBytes'
+  | 'downloadBytes'
+  | 'attempts'
+  | 'fallbacks'
+
+const EMPTY_VPN_SERIES: Array<{ at: string } & Partial<Record<VPNTrendField, number | undefined>>> = []
+
+const VPNTrendLineChart = memo(function VPNTrendLineChart({
+  series,
+  field,
+  title,
+  unit,
+  localeCode,
+}: {
+  series: Array<{ at: string } & Partial<Record<VPNTrendField, number | undefined>>>
+  field: VPNTrendField
+  title: string
+  unit: string
+  localeCode: LocaleCode
+}) {
+  const { hasPoints, spec } = useMemo(() => {
+    const points = series
+      .filter((p) => p[field] != null)
+      .map((p) => ({ timestamp: p.at, value: p[field]! }))
+    return {
+      hasPoints: points.length > 0,
+      spec: {
+        ...buildCompactChartSpec(
+          [{ key: field, label: title, color: compactMetricColors.default, points, unit }],
+          unit,
+          localeCode,
+        ),
+        background: 'transparent',
+      },
+    }
+  }, [series, field, title, unit, localeCode])
+
+  if (!hasPoints) {
+    return (
+      <Typography.Text type="secondary">
+        {localeCode === 'zh_CN' ? '该时间段无样本' : 'No samples in this window'}
+      </Typography.Text>
+    )
+  }
+
+  return <LineChart spec={spec} />
+})
+
 export default function VPNDashboardPage() {
   const { localeCode } = useI18n()
   const text = (zh: string, en: string) => (localeCode === 'zh_CN' ? zh : en)
@@ -83,46 +135,41 @@ export default function VPNDashboardPage() {
     },
   )
   const operationBlocked = query.isEnabled !== false && queryAccessDenied(query)
+  const openDecision = (id: string) => {
+    setRevocationSessionId('')
+    setPreviewOpen(false)
+    setDecisionID(id)
+  }
+  const openRevocation = (sessionId: string) => {
+    setDecisionID('')
+    setPreviewOpen(false)
+    setRevocationSessionId(sessionId)
+  }
+  const openPreview = () => {
+    setDecisionID('')
+    setRevocationSessionId('')
+    setPreviewOpen(true)
+  }
   const data = visibleQueryData
   const n = (value: number | undefined, unit = '') =>
     value == null
       ? text('未采集', 'Not collected')
       : `${value.toLocaleString(undefined, { maximumFractionDigits: 1 })}${unit}`
   const reload = () => void query.refetch()
-  const chart = (
-    title: string,
-    field:
-      | 'latencyP50Ms'
-      | 'latencyP95Ms'
-      | 'uploadBytes'
-      | 'downloadBytes'
-      | 'attempts'
-      | 'fallbacks',
-    unit: string,
-  ) => {
-    const points = (data?.series || [])
-      .filter((p) => p[field] != null)
-      .map((p) => ({ timestamp: p.at, value: p[field]! }))
-    return (
-      <Card key={field} title={title} size="small">
-        <div style={{ height: 220 }}>
-          {points.length ? (
-            <LineChart
-              spec={buildCompactChartSpec(
-                [{ key: field, label: title, color: compactMetricColors.default, points, unit }],
-                unit,
-                localeCode,
-              )}
-            />
-          ) : (
-            <Typography.Text type="secondary">
-              {text('该时间段无样本', 'No samples in this window')}
-            </Typography.Text>
-          )}
-        </div>
-      </Card>
-    )
-  }
+  const trendSeries = data?.series ?? EMPTY_VPN_SERIES
+  const chart = (title: string, field: VPNTrendField, unit: string) => (
+    <Card key={field} title={title} size="small">
+      <div style={{ height: 220 }}>
+        <VPNTrendLineChart
+          series={trendSeries}
+          field={field}
+          title={title}
+          unit={unit}
+          localeCode={localeCode}
+        />
+      </div>
+    </Card>
+  )
   const summary = (
     <>
       {data?.partial ? (
@@ -264,17 +311,17 @@ export default function VPNDashboardPage() {
               items={[
                 {
                   key: 'detail',
-                  icon: <EyeOutlined />,
+                  icon: <AnimatedIcon name="eye" />,
                   label: text('连接详情', 'Connection details'),
-                  onClick: () => setDecisionID(s.decisionId),
+                  onClick: () => openDecision(s.decisionId),
                 },
                 ...(can('network_access.vpn_sessions.view')
                   ? [
                       {
                         key: 'revocation',
-                        icon: <StopOutlined />,
+                        icon: <AnimatedIcon name="circle-stop" />,
                         label: text('撤销与限制', 'Revocation and restrictions'),
-                        onClick: () => setRevocationSessionId(s.sessionId),
+                        onClick: () => openRevocation(s.sessionId),
                       },
                     ]
                   : []),
@@ -308,9 +355,9 @@ export default function VPNDashboardPage() {
               items={[
                 {
                   key: 'detail',
-                  icon: <EyeOutlined />,
+                  icon: <AnimatedIcon name="eye" />,
                   label: text('候选与决策', 'Candidates and decision'),
-                  onClick: () => setDecisionID(d.id),
+                  onClick: () => openDecision(d.id),
                 },
               ]}
             />
@@ -407,12 +454,12 @@ export default function VPNDashboardPage() {
               <ManagementIconButton
                 aria-label={text('刷新', 'Refresh')}
                 tooltip={text('刷新', 'Refresh')}
-                icon={<ReloadOutlined />}
+                icon={<AnimatedIcon name="refresh-cw" />}
                 onClick={reload}
                 loading={query.isFetching}
               />
               {can('network_access.vpn_selection_policies.preview') ? (
-                <Button onClick={() => setPreviewOpen(true)} disabled={operationBlocked}>
+                <Button onClick={openPreview} disabled={operationBlocked}>
                   {text('模拟选择', 'Simulate selection')}
                 </Button>
               ) : null}
@@ -488,11 +535,13 @@ export default function VPNDashboardPage() {
       <ReadFeedback canRead={profiles.isEnabled} query={profiles} label="连接方案" />
       <ReadFeedback canRead={decision.isEnabled} query={decision} label="策略决策" />
 
-      <Drawer
+      <SplitInspector
         title={text('VPN 会话撤销', 'VPN session revocation')}
         open={Boolean(revocationSessionId)}
         onClose={() => setRevocationSessionId('')}
-        size="large"
+        width={400}
+        defaultWide
+        dataTestId="network-access-vpn-revocation-inspector"
         destroyOnHidden
       >
         {revocationSessionId && (
@@ -504,32 +553,37 @@ export default function VPNDashboardPage() {
             canRelease={can('network_access.vpn_sessions.release')}
           />
         )}
-      </Drawer>
-      <Drawer
-        open={!!decisionID && !(query.isEnabled !== false && queryAccessDenied(query))}
-        onClose={() => {
-          if (!operationBlocked) (() => setDecisionID(''))()
-        }}
+      </SplitInspector>
+      <SplitInspector
+        open={!!decisionID && !operationBlocked}
+        canClose={() => !operationBlocked}
+        onClose={() => setDecisionID('')}
         title={text('连接详情', 'Connection details')}
-        size={760}
+        width={400}
+        defaultWide
+        dataTestId="network-access-vpn-decision-inspector"
+        destroyOnHidden
       >
         {simulation.feedback}
 
         {visibleDecisionData ? (
           <VPNDecisionDetail decision={visibleDecisionData} />
         ) : decision.isError && !visibleDecisionData ? null : null}
-      </Drawer>
-      <Drawer
-        open={previewOpen && !(query.isEnabled !== false && queryAccessDenied(query))}
-        onClose={() => {
-          if (!operationBlocked) (() => setPreviewOpen(false))()
-        }}
+      </SplitInspector>
+      <SplitInspector
+        open={previewOpen && !operationBlocked}
+        canClose={() => !operationBlocked}
+        onClose={() => setPreviewOpen(false)}
         title={text('模拟选择（不创建连接）', 'Simulate selection (no connection created)')}
-        size={760}
+        width={400}
+        defaultWide
+        dataTestId="network-access-vpn-preview-inspector"
+        destroyOnHidden
       >
         {simulation.feedback}
 
         <Form<NetworkVPNPreviewInput>
+          name="vpn-selection-preview"
           layout="vertical"
           initialValues={{ selection: 'auto' }}
           onFinish={(input) => simulation.mutate(input)}
@@ -578,7 +632,7 @@ export default function VPNDashboardPage() {
         </Form>
         {simulation.isError ? null : null}
         {simulation.data ? <VPNDecisionDetail decision={simulation.data} /> : null}
-      </Drawer>
+      </SplitInspector>
     </ManagementDataPage>
   )
 }

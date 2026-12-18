@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { prometheusCoverage } from './prometheus-check'
-import type { MonitoringView } from '../resource-monitoring/types'
+import type { MonitoringView } from '../node-metrics/types'
 const fixture = () =>
   ({
     clusterId: 'real-id',

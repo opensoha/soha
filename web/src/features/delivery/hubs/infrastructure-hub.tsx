@@ -16,7 +16,7 @@ import {
 } from 'antd'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { DeleteOutlined, KeyOutlined, PlusOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useI18n } from '@/i18n'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { ManagementIconButton } from '@/components/management-list'
@@ -33,6 +33,7 @@ import type {
 } from '../types'
 import { formatDateTime } from '@/utils/time'
 import { tableColumnPresets } from '@/utils/table-columns'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 const EnvironmentCatalogPage = lazy(() =>
   import('../environments/catalog-page').then((module) => ({
@@ -140,6 +141,8 @@ function RunnerIdentityModal({ onClose }: { onClose: () => void }) {
       onCancel={() => {
         if (!save.isPending) onClose()
       }}
+      style={viewportModalStyle}
+      styles={operationModalStyles}
     >
       <Space orientation="vertical" size={12} style={{ width: '100%' }}>
         <MutationFeedback
@@ -171,7 +174,7 @@ function RunnerIdentityModal({ onClose }: { onClose: () => void }) {
               <Space orientation="vertical" size={8} style={{ width: '100%' }}>
                 <Space style={{ width: '100%', justifyContent: 'space-between' }}>
                   <Text strong>可信能力标签</Text>
-                  <Button size="small" icon={<PlusOutlined />} onClick={() => add({})}>
+                  <Button size="small" icon={<AnimatedIcon name="plus" />} onClick={() => add({})}>
                     添加标签
                   </Button>
                 </Space>
@@ -194,7 +197,7 @@ function RunnerIdentityModal({ onClose }: { onClose: () => void }) {
                     <ManagementIconButton
                       aria-label="移除能力标签"
                       danger
-                      icon={<DeleteOutlined />}
+                      icon={<AnimatedIcon name="trash-2" />}
                       tooltip="移除能力标签"
                       onClick={() => remove(field.name)}
                     />
@@ -270,6 +273,8 @@ function SigningKeyModal({
       onCancel={() => {
         if (!create.isPending) onClose()
       }}
+      style={viewportModalStyle}
+      styles={operationModalStyles}
     >
       <Space orientation="vertical" size={12} style={{ width: '100%' }}>
         <MutationFeedback
@@ -396,7 +401,7 @@ function RunnerPoolView({
         <Space style={{ width: '100%', justifyContent: 'space-between' }} wrap>
           <Text strong>可信运行器身份</Text>
           {canUpdateRunner ? (
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => setRunnerModalOpen(true)}>
+            <Button type="primary" icon={<AnimatedIcon name="plus" />} onClick={() => setRunnerModalOpen(true)}>
               登记运行器
             </Button>
           ) : null}
@@ -486,7 +491,7 @@ function RunnerPoolView({
                         key: 'delete',
                         label: '删除可信运行器',
                         danger: true,
-                        icon: <DeleteOutlined />,
+                        icon: <AnimatedIcon name="trash-2" />,
                         onClick: () => confirmRunnerDelete(runner),
                       },
                     ]}
@@ -504,7 +509,7 @@ function RunnerPoolView({
           {canCreateSigningKey ? (
             <Button
               type="primary"
-              icon={<KeyOutlined />}
+              icon={<AnimatedIcon name="key" />}
               onClick={() => setSigningKeyModalOpen(true)}
             >
               登记验签公钥
@@ -593,7 +598,7 @@ function RunnerPoolView({
                         key: 'delete',
                         label: '删除验签公钥',
                         danger: true,
-                        icon: <DeleteOutlined />,
+                        icon: <AnimatedIcon name="trash-2" />,
                         onClick: () => confirmSigningKeyDelete(key),
                       },
                     ]}

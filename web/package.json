@@ -35,9 +35,7 @@
     "check:quality-workflows": "node scripts/check-quality-workflows.mjs"
   },
   "dependencies": {
-    "@ant-design/charts": "^2.6.5",
     "@ant-design/icons": "^6.3.2",
-    "@ant-design/x-markdown": "2.9.0",
     "@antv/g6": "^5.0.49",
     "@monaco-editor/react": "^4.7.0",
     "@novnc/novnc": "^1.7.0",

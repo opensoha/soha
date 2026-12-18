@@ -2,18 +2,19 @@ import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { baselineResponse } from '../fixtures/baseline-data'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { expectWorkloadDetailFrame } from '../fixtures/workload-detail-geometry'
+import { switchThemeMode } from '../fixtures/shell'
 const prefix = '/api/v1/clusters/cluster-a/workloads/jobs/report'
 const path = '/workloads/jobs/report?clusterId=cluster-a&namespace=monitoring'
 async function setup(context: BrowserContext, page: Page, { readonly = false, count = 3 } = {}) {
   const pods = Array.from({ length: count }, (_, i) => ({
     name: `run-${String(i).padStart(3, '0')}`,
+    uid: `run-uid-${i}`,
     namespace: 'monitoring',
     phase: 'Succeeded',
     nodeName: 'worker-a',
     readyContainers: '0/1',
     restarts: 0,
     ageSeconds: 600,
-    allowedActions: ['view', 'logs'],
     containerStatuses: [
       { name: 'app', kind: 'container', state: 'terminated', ready: false, exitCode: 0 },
     ],
@@ -58,6 +59,7 @@ async function setup(context: BrowserContext, page: Page, { readonly = false, co
     failMetrics: false,
     failDelete: false,
     denyDetail: false,
+    replacedPodName: '',
   }
   await context.addInitScript(() =>
     localStorage.setItem(
@@ -79,6 +81,7 @@ async function setup(context: BrowserContext, page: Page, { readonly = false, co
         'platform.workloads.jobs.view',
         'platform.pods.view',
         'platform.pods.logs',
+        'platform.pods.exec',
         'platform.nodes.view',
         'platform.workloads.cron-jobs.view',
         ...(readonly ? [] : ['platform.workloads.jobs.delete', 'delivery.applications.view']),
@@ -192,12 +195,24 @@ async function setup(context: BrowserContext, page: Page, { readonly = false, co
             },
           }
     if (endpoint === '/api/v1/clusters/cluster-a/workloads/pods')
-      return { body: { items: pods.map((p) => ({ ...p, cpu: '2m', memory: '16Mi' })) } }
-    if (/^\/api\/v1\/clusters\/cluster-a\/workloads\/pods\/run-\d+\/detail$/.test(endpoint))
+      return {
+        body: {
+          items: pods.map((p) => ({
+            ...p,
+            uid: p.name === state.replacedPodName ? 'replacement-uid' : p.uid,
+            allowedActions: ['view', 'logs', 'exec'],
+            cpu: '2m',
+            memory: '16Mi',
+          })),
+        },
+      }
+    if (/^\/api\/v1\/clusters\/cluster-a\/workloads\/pods\/run-\d+\/detail$/.test(endpoint)) {
+      const name = endpoint.split('/').at(-2)
       return {
         body: {
           data: {
-            name: endpoint.split('/').at(-2),
+            name,
+            uid: pods.find((p) => p.name === name)?.uid,
             namespace: 'monitoring',
             phase: 'Succeeded',
             allowedActions: ['logs'],
@@ -213,6 +228,12 @@ async function setup(context: BrowserContext, page: Page, { readonly = false, co
             ],
           },
         },
+      }
+    }
+    if (endpoint === '/api/v1/auth/stream-ticket' && method === 'POST')
+      return {
+        status: 503,
+        body: { error: { code: 'unavailable', message: 'Synthetic polling mode' } },
       }
     if (/^\/api\/v1\/clusters\/cluster-a\/workloads\/pods\/run-\d+\/logs$/.test(endpoint))
       return {
@@ -287,14 +308,14 @@ async function setup(context: BrowserContext, page: Page, { readonly = false, co
   return { state, evidence }
 }
 
-test('Job: eight tabs, native result, complete virtual Pods, timeline and scoped metrics', async ({
+test('Job: seven tabs, native result, complete virtual Pods, timeline and scoped metrics', async ({
   context,
   page,
 }) => {
   const { state, evidence } = await setup(context, page, { count: 80 })
   await page.goto(path)
   await expect(page.locator('.soha-workload-detail-header h1')).toHaveText('report')
-  await expect(page.getByRole('tab')).toHaveCount(8)
+  await expect(page.getByRole('tab')).toHaveCount(7)
   await expect(page.locator('.soha-workload-detail-header')).toContainText('已完成')
   await expect(page.locator('.soha-workload-detail-header')).toContainText('42s')
   await expect(page.getByRole('button', { name: '扩缩容', exact: true })).toHaveCount(0)
@@ -345,35 +366,37 @@ test('Job: eight tabs, native result, complete virtual Pods, timeline and scoped
   verifyBrowserEvidence(evidence)
 })
 
-test('Job logs use the selected owned Pod and container, and retain identity on refresh', async ({
+test('Job log sessions use a verified Pod UID and retain the selected container on refresh', async ({
   context,
   page,
 }) => {
   const { state, evidence } = await setup(context, page)
-  await page.goto(path + '&tab=logs')
-  await expect(page.getByRole('tabpanel', { name: '日志' })).toContainText('demo log run-000 app')
-  await page.getByRole('combobox', { name: '日志 Pod', exact: true }).click()
-  await page
-    .locator('.ant-select-item-option-content:visible')
-    .getByText('run-001 · Succeeded', { exact: true })
-    .click()
-  await expect(page.getByRole('tabpanel', { name: '日志' })).toContainText('demo log run-001 app')
-  await page.getByRole('combobox', { name: '选择容器', exact: true }).click()
+  state.replacedPodName = 'run-002'
+  await page.goto(path)
+  await expect(page.getByRole('tab', { name: '日志', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '终端', exact: true })).toBeDisabled()
+  await page.getByRole('button', { name: '日志', exact: true }).click()
+  const podMenu = page.getByRole('menu').filter({ hasText: 'run-001' })
+  await expect(podMenu.getByRole('menuitem', { name: 'run-002', exact: true })).toHaveCount(0)
+  await podMenu.getByRole('menuitem', { name: 'run-001', exact: true }).click()
+  const dock = page.getByRole('region', { name: '实时会话', exact: true })
+  await expect(dock).toContainText('demo log run-001 app')
+  await dock.getByRole('combobox', { name: '选择容器', exact: true }).click()
   await page
     .locator('.ant-select-item-option-content:visible')
     .getByText('sidecar', { exact: true })
     .click()
-  await expect(page.getByRole('tabpanel', { name: '日志' })).toContainText(
-    'demo log run-001 sidecar',
-  )
+  await expect(dock).toContainText('demo log run-001 sidecar')
   await page.getByRole('button', { name: '刷新 Job', exact: true }).click()
-  await expect(page).toHaveURL(/pod=run-001/)
-  await expect(page).toHaveURL(/container=sidecar/)
-  expect(
-    state.reads
-      .filter((p) => p.includes('/logs?'))
-      .every((p) => p.includes('namespace=monitoring')),
-  ).toBe(true)
+  await expect(dock).toContainText('demo log run-001 sidecar')
+  const requests = state.reads.filter((p) => p.includes('/logs?'))
+  expect(requests.length).toBeGreaterThan(0)
+  for (const request of requests) {
+    const url = new URL(request, 'http://localhost')
+    expect(url.pathname).toBe('/api/v1/clusters/cluster-a/workloads/pods/run-001/logs')
+    expect(url.searchParams.get('namespace')).toBe('monitoring')
+    expect(url.searchParams.get('expectedUid')).toBe('run-uid-1')
+  }
   verifyBrowserEvidence(evidence)
 })
 
@@ -411,7 +434,7 @@ test('Job conditions share the compact workload summary and retain expanded fact
   await expect(conditions.getByRole('table')).toContainText('2026/11/01')
   await page.getByRole('button', { name: '刷新 Job', exact: true }).click()
   await expect(disclosure).toHaveAttribute('open')
-  await page.getByLabel('切换到深色模式').click()
+  await switchThemeMode(page, 'dark')
   await page.setViewportSize({ width: 320, height: 850 })
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth))
@@ -430,12 +453,12 @@ test('Job: missing Pods and readonly feedback, narrow and dark layout remain tru
   page,
 }) => {
   const { evidence } = await setup(context, page, { readonly: true, count: 0 })
-  await page.goto(path + '&tab=logs')
-  await expect(page.getByRole('tabpanel', { name: '日志' })).toContainText('没有可读取日志的 Pod')
+  await page.goto(path)
+  await expect(page.getByRole('button', { name: '日志', exact: true })).toBeDisabled()
   await expect(page.getByRole('button', { name: '删除', exact: true })).toHaveCount(0)
   await page.getByRole('tab', { name: '概览', exact: true }).click()
   await page.setViewportSize({ width: 900, height: 1000 })
-  await page.getByLabel('切换到深色模式').click()
+  await switchThemeMode(page, 'dark')
   await expectWorkloadDetailFrame(page)
   await page.setViewportSize({ width: 320, height: 850 })
   await expect

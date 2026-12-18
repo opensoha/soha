@@ -1,5 +1,6 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { ManagementState } from '@/components/management-list'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback, requestErrorMessage, useInlineApiError } from '@/components/request-feedback'
 import { useYamlDraft } from '@/components/use-yaml-draft'
 import { hasAllowedAction } from '@/features/auth'
@@ -209,6 +210,7 @@ export function CRDResourceEditor({
           <div>
             {yamlQuery.isError && visibleYamlQueryData === undefined ? null : (
               <K8sYamlEditor
+                mode={mode === 'create' ? 'create' : 'resource'}
                 header={header}
                 key={yamlState.resourceKey}
                 value={readOnly ? (visibleYamlQueryData?.content ?? '') : draft}
@@ -316,8 +318,16 @@ export function CRDResourceEditorModal(props: CRDResourceEditorModalProps) {
       onCancel={requestClose}
       closable={!editorState.busy}
       keyboard={!editorState.busy}
-      style={{ top: 32, maxWidth: 'calc(100vw - 32px)' }}
-      styles={{ body: { maxHeight: 'calc(100dvh - 160px)', overflowY: 'auto' } }}
+      style={{ ...viewportModalStyle, top: 32, maxWidth: 'calc(100vw - 32px)' }}
+      styles={{
+        ...operationModalStyles,
+        body: {
+          minHeight: 0,
+          overflowY: 'auto',
+          overscrollBehavior: 'contain',
+          maxHeight: 'calc(100dvh - 160px)',
+        },
+      }}
       footer={null}
       width={1080}
       destroyOnHidden

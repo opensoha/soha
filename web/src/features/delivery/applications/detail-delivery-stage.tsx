@@ -3,7 +3,6 @@ import {
   App,
   Button,
   Card,
-  Drawer,
   Form,
   Input,
   InputNumber,
@@ -15,12 +14,13 @@ import {
   Typography,
   type FormInstance,
 } from 'antd'
-import { LinkOutlined, PlayCircleOutlined, PlusOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ContextFeedback } from '@/components/context-feedback'
 import { ManagementState } from '@/components/management-list'
-import { visuallyHiddenModalTitleStyle } from '@/components/modal-styles'
+import { visuallyHiddenModalTitleStyle, operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { OverviewSectionBar } from '@/components/overview-visuals'
 import { MutationFeedback, ReadFeedback } from '@/components/request-feedback'
 import { queryAccessDenied, readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
@@ -849,7 +849,12 @@ export function ApplicationDeliveryStage({
       <Modal
         forceRender
         title="创建工作流"
-        styles={{ header: { minHeight: 32 }, title: visuallyHiddenModalTitleStyle }}
+        style={viewportModalStyle}
+        styles={{
+          ...operationModalStyles,
+          header: { minHeight: 32 },
+          title: visuallyHiddenModalTitleStyle,
+        }}
         okText="创建工作流"
         open={workflowCreateModalVisible}
         width={600}
@@ -951,6 +956,8 @@ export function ApplicationDeliveryStage({
           setDeliveryActionModalVisible(false)
           setManifestLaunch(undefined)
         }}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         <MutationFeedback
           operations={[
@@ -1236,7 +1243,7 @@ export function ApplicationDeliveryStage({
               <Tooltip title={buildDeployDisabledReason || '按工作流模板执行'}>
                 <Button
                   type="primary"
-                  icon={<PlayCircleOutlined />}
+                  icon={<AnimatedIcon name="play-circle" />}
                   disabled={
                     Boolean(manifestLaunch) || deliveryUnknown || !!buildDeployDisabledReason
                   }
@@ -1251,9 +1258,10 @@ export function ApplicationDeliveryStage({
         </Form>
       </Modal>
 
-      <Drawer
-        classNames={{ header: 'soha-settings-drawer-header' }}
-        className="soha-service-delivery-drawer"
+      <SplitInspector
+        width={440}
+        defaultWide
+        destroyOnHidden
         title={
           <div className="soha-settings-drawer-title">
             <strong>构建与更新</strong>
@@ -1262,11 +1270,9 @@ export function ApplicationDeliveryStage({
             </Text>
           </div>
         }
-        closable={{ placement: 'end' }}
         open={activeTab === 'delivery' && !deliveryActionModalVisible && !pendingDeliveryPlan}
-        size="min(1040px, 100vw)"
-        destroyOnHidden
         onClose={() => setActiveTab('services')}
+        dataTestId="delivery-service-delivery-inspector"
       >
         <div className="soha-application-workflow-workspace">
           <ReadFeedback query={configuredServiceQuery} label="服务档案" />
@@ -1296,7 +1302,7 @@ export function ApplicationDeliveryStage({
                     description="编排构建、部署、测试与审批，执行结果按当前环境展示"
                     extra={
                       canUpdateApplicationEnvironment ? (
-                        <Button type="primary" icon={<PlusOutlined />} onClick={openWorkflowCreate}>
+                        <Button type="primary" icon={<AnimatedIcon name="plus" />} onClick={openWorkflowCreate}>
                           创建工作流
                         </Button>
                       ) : null
@@ -1347,7 +1353,7 @@ export function ApplicationDeliveryStage({
                               />
                               <Button
                                 type="primary"
-                                icon={<PlayCircleOutlined />}
+                                icon={<AnimatedIcon name="play-circle" />}
                                 disabled={
                                   runtimeForbidden ||
                                   !binding.workflowTemplate ||
@@ -1379,7 +1385,7 @@ export function ApplicationDeliveryStage({
                               </Button>
                               {canUpdateApplicationEnvironment ? (
                                 <Button
-                                  icon={<LinkOutlined />}
+                                  icon={<AnimatedIcon name="link" />}
                                   onClick={() => openWorkflowDesigner(binding)}
                                 >
                                   设计
@@ -1423,7 +1429,7 @@ export function ApplicationDeliveryStage({
             </details>
           ) : null}
         </div>
-      </Drawer>
+      </SplitInspector>
     </>
   )
 }

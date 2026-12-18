@@ -354,17 +354,6 @@ export function GatewayDetailPage() {
                   queries={activeQueries}
                   onRefresh={() => Promise.all(activeQueries.map((q) => q.refetch()))}
                   resourceLabel="Gateway"
-                  beforeRefresh={
-                    canUpdate ? (
-                      <Button
-                        aria-label={zh ? '编辑 Gateway' : 'Edit Gateway'}
-                        disabled={remove.blocked}
-                        onClick={() => setTab('yaml')}
-                      >
-                        {zh ? '编辑' : 'Edit'}
-                      </Button>
-                    ) : undefined
-                  }
                 />
                 {canDelete && (
                   <Button

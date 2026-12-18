@@ -16,7 +16,6 @@ import {
   Typography,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ManagementKeywordField,
@@ -24,7 +23,11 @@ import {
   ManagementQueryField,
   ManagementQueryPanel,
 } from '@/components/management-list'
-import { scrollableModalBodyStyle } from '@/components/modal-styles'
+import {
+  operationModalStyles,
+  scrollableModalBodyStyle,
+  viewportModalStyle,
+} from '@/components/modal-styles'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { dockerApi } from '../docker-api'
@@ -46,6 +49,7 @@ import {
 import { formatDateTime } from '@/utils/time'
 import { localeText, useI18n } from '@/i18n'
 import { formatStatusLabel } from '@/i18n/status'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 
@@ -222,7 +226,7 @@ export function PortsTable({
               ? [
                   {
                     key: 'edit',
-                    icon: <EditOutlined aria-hidden="true" />,
+                    icon: <AnimatedIcon name="pencil" />,
                     label: localeText(localeCode, '编辑端口映射', 'Edit port mapping'),
                     onClick: () => {
                       setEditing(record)
@@ -237,7 +241,7 @@ export function PortsTable({
               ? [
                   {
                     key: 'delete',
-                    icon: <DeleteOutlined aria-hidden="true" />,
+                    icon: <AnimatedIcon name="trash-2" />,
                     label: localeText(localeCode, '删除端口映射', 'Delete port mapping'),
                     danger: true,
                     onClick: () =>
@@ -381,7 +385,7 @@ export function PortsTable({
             <>
               <Button
                 type="primary"
-                icon={<PlusOutlined />}
+                icon={<AnimatedIcon name="plus" />}
                 onClick={() => {
                   setEditing(null)
                   form.setFieldsValue({
@@ -422,8 +426,11 @@ export function PortsTable({
         width={720}
         destroyOnHidden
         mask={{ closable: false }}
-        style={{ top: 32 }}
-        styles={{ body: { ...scrollableModalBodyStyle, maxHeight: 'calc(100dvh - 180px)' } }}
+        style={viewportModalStyle}
+        styles={{
+          ...operationModalStyles,
+          body: { ...scrollableModalBodyStyle, maxHeight: 'calc(100dvh - 180px)' },
+        }}
       >
         <ComputeOperationFeedback
           label={localeText(localeCode, '保存端口映射', 'Save port mapping')}

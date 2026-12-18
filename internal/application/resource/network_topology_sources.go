@@ -10,6 +10,7 @@ import (
 	"time"
 
 	contractresource "github.com/opensoha/soha/contracts/resource"
+	appaccess "github.com/opensoha/soha/internal/application/access"
 	domainaccess "github.com/opensoha/soha/internal/domain/access"
 	domaincluster "github.com/opensoha/soha/internal/domain/cluster"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
@@ -23,9 +24,26 @@ func (n *Network) GetNetworkTopology(ctx context.Context, principal domainidenti
 	queryCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	ctx = context.WithValue(queryCtx, graphNamespacePolicyKey{}, true)
-	connection, _, err := n.authorizeTopologyRead(ctx, principal, clusterID, namespace, "network", "NetworkTopology", domainaccess.ActionView)
+	scope, err := parseNamespaceScope(namespace)
 	if err != nil {
 		return domainresource.NetworkTopologyView{}, err
+	}
+	planner := *n
+	planningAccess := *n.resourceAccess
+	planningAccess.authorizer = appaccess.SnapshotForRead(ctx, n.readAuthorizer(ctx))
+	planner.resourceAccess = &planningAccess
+
+	namespaces := scope.items
+	if len(namespaces) == 0 {
+		namespaces = []string{""}
+	}
+	var connection domaincluster.Connection
+	for _, ns := range namespaces {
+		conn, _, authErr := planner.authorizeTopologyRead(ctx, principal, clusterID, ns, "network", "NetworkTopology", domainaccess.ActionView)
+		if authErr != nil {
+			return domainresource.NetworkTopologyView{}, authErr
+		}
+		connection = conn
 	}
 	if (connection.Summary.ConnectionMode == domaincluster.ConnectionModeAgent && n.topologyAgent == nil) || (connection.Summary.ConnectionMode != domaincluster.ConnectionModeAgent && n.topologyDirect == nil) {
 		return domainresource.NetworkTopologyView{}, fmt.Errorf("%w: topology snapshot reader is not configured", apperrors.ErrUnsupportedOperation)
@@ -34,25 +52,41 @@ func (n *Network) GetNetworkTopology(ctx context.Context, principal domainidenti
 	// request before any already-authorized Kubernetes resources can be read.
 	deadline, _ := ctx.Deadline()
 	authorizationCtx, finishAuthorization := context.WithTimeout(ctx, time.Until(deadline)/2)
-	request, coverage := n.topologySourceQueries(authorizationCtx, principal, connection, namespace)
+	request, coverage := planner.topologySourceQueries(authorizationCtx, principal, connection, scope)
 	finishAuthorization()
-	snapshot := contractresource.NetworkTopologySnapshot{Version: contractresource.NetworkTopologySnapshotFeature}
-	if len(request.Queries) > 0 {
-		snapshot, err = n.readTopologySnapshot(ctx, connection, request)
-		if err != nil {
-			snapshot.Sources = nil
-			for _, query := range request.Queries {
-				definition, _ := contractresource.LookupNetworkTopologySource(query.SourceID)
-				snapshot.Sources = append(snapshot.Sources, contractresource.NetworkTopologySourceResult{Coverage: topologyCoverage(definition, query.Namespace, "error", "source_unavailable")})
-			}
-		}
-	}
-	snapshot = validateTopologySnapshot(snapshot, request, clusterID)
+	snapshot := n.readTopologyBatches(ctx, connection, clusterID, request)
 	for _, item := range coverage {
 		snapshot.Sources = append(snapshot.Sources, contractresource.NetworkTopologySourceResult{Coverage: item})
 	}
 	view := domainresource.BuildNetworkTopology(clusterID, namespace, snapshot)
 	return view, nil
+}
+
+func (n *Network) readTopologyBatches(ctx context.Context, connection domaincluster.Connection, clusterID string, request contractresource.NetworkTopologySnapshotRequest) contractresource.NetworkTopologySnapshot {
+	snapshot := contractresource.NetworkTopologySnapshot{Version: contractresource.NetworkTopologySnapshotFeature}
+	remainingBytes := contractresource.NetworkTopologyMaxTotalBytes
+	for queries := range slices.Chunk(request.Queries, contractresource.NetworkTopologyMaxQueries) {
+		var batch contractresource.NetworkTopologySnapshot
+		err := ctx.Err()
+		if err == nil {
+			batch, err = n.readTopologySnapshot(ctx, connection, contractresource.NetworkTopologySnapshotRequest{Queries: queries})
+		}
+		if err == nil {
+			snapshot.Sources = append(snapshot.Sources, validateTopologySources(batch.Sources, queries, clusterID, &remainingBytes)...)
+			continue
+		}
+		reason := "source_unavailable"
+		if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+			reason = "timeout"
+		}
+		for _, query := range queries {
+			definition, _ := contractresource.LookupNetworkTopologySource(query.SourceID)
+			coverage := topologyCoverage(definition, query.Namespace, "error", reason)
+			coverage.SupportedKinds = []string{definition.Kind}
+			snapshot.Sources = append(snapshot.Sources, contractresource.NetworkTopologySourceResult{Coverage: coverage})
+		}
+	}
+	return snapshot
 }
 
 func (n *Network) readTopologySnapshot(ctx context.Context, connection domaincluster.Connection, request contractresource.NetworkTopologySnapshotRequest) (contractresource.NetworkTopologySnapshot, error) {
@@ -66,63 +100,118 @@ func (n *Network) readTopologySnapshot(ctx context.Context, connection domainclu
 	return n.topologyDirect.NetworkTopologySnapshot(ctx, connection.Summary.ID, request)
 }
 
-func (n *Network) topologySourceQueries(ctx context.Context, principal domainidentity.Principal, connection domaincluster.Connection, namespace string) (contractresource.NetworkTopologySnapshotRequest, []contractresource.NetworkTopologyCoverage) {
+func (n *Network) topologySourceQueries(ctx context.Context, principal domainidentity.Principal, connection domaincluster.Connection, scope namespaceScope) (contractresource.NetworkTopologySnapshotRequest, []contractresource.NetworkTopologyCoverage) {
 	request := contractresource.NetworkTopologySnapshotRequest{}
 	coverage := []contractresource.NetworkTopologyCoverage{}
-	for _, definition := range contractresource.NetworkTopologySources() {
-		ns := namespace
-		if !definition.Namespaced {
-			ns = ""
+	seenQueries := make(map[string]struct{})
+	maxQueries := contractresource.NetworkTopologyMaxQueries
+	definitions := contractresource.NetworkTopologySources()
+	if scope.isMulti() {
+		// Reserve one of the graph builder's 128 coverage entries for an omitted source.
+		maxQueries = 2*maxQueries - 1
+		slices.SortStableFunc(definitions, func(a, b contractresource.NetworkTopologySourceDefinition) int {
+			return topologySourcePriority(a.Kind) - topologySourcePriority(b.Kind)
+		})
+	}
+	for _, definition := range definitions {
+		requestedNamespaces := []string{""}
+		if definition.Namespaced {
+			if scope.isMulti() {
+				requestedNamespaces = scope.items
+			} else {
+				requestedNamespaces = []string{scope.single()}
+			}
 		}
 		group := resourceGroupForKind(definition.Kind)
 		vendor := definition.RequiresCustomResourceAccess()
 		if vendor {
 			group = "extensions"
 		}
-		sourceCtx := topologySourcePolicyContext(ctx, ns, definition.Namespaced)
-		_, decision, err := n.authorizeTopologyRead(sourceCtx, principal, connection.Summary.ID, ns, group, definition.Kind, domainaccess.ActionView)
-		if err != nil {
-			coverage = append(coverage, topologyAuthorizationCoverage(definition, ns, err, "soha_permission"))
-			continue
-		}
-		namespaces := topologyQueryNamespaces(ns, definition.Namespaced, decision)
-		if vendor {
-			namespaces = topologyVendorNamespaces(connection, definition, namespaces)
-		}
-		if len(namespaces) == 0 {
-			reason := "select_authorized_namespace"
-			if !definition.Namespaced {
-				reason = "soha_permission"
-			}
-			coverage = append(coverage, topologyCoverage(definition, ns, "denied", reason))
-			continue
-		}
-		for _, targetNamespace := range namespaces {
-			if err := n.authorizeTopologySourceScope(ctx, principal, connection, definition, group, ns, targetNamespace); err != nil {
-				coverage = append(coverage, topologyAuthorizationCoverage(definition, targetNamespace, err, "soha_permission"))
-				continue
-			}
-			if vendor {
-				allowed, err := n.canReadTopologyVendor(ctx, principal, connection, definition, targetNamespace)
-				if err != nil {
-					coverage = append(coverage, topologyAuthorizationCoverage(definition, targetNamespace, err, "custom_resource_grant"))
-					continue
-				}
-				if !allowed {
-					coverage = append(coverage, topologyCoverage(definition, targetNamespace, "denied", "custom_resource_grant"))
-					continue
-				}
-			}
-			if len(request.Queries) >= contractresource.NetworkTopologyMaxQueries {
+		for _, ns := range requestedNamespaces {
+			if len(request.Queries) == maxQueries {
 				item := topologyCoverage(definition, ns, "partial", "query_budget")
 				item.Truncated = true
-				coverage = append(coverage, item)
-				break
+				return request, append([]contractresource.NetworkTopologyCoverage{item}, coverage...)
 			}
-			request.Queries = append(request.Queries, contractresource.NetworkTopologySourceQuery{SourceID: definition.ID, Namespace: targetNamespace})
+			n.appendTopologySourceQueriesForScope(ctx, principal, connection, definition, group, vendor, ns, &request, &coverage, seenQueries, maxQueries)
 		}
 	}
 	return request, coverage
+}
+
+func topologySourcePriority(kind string) int {
+	switch kind {
+	case "Service", "Ingress":
+		return 0
+	case "Pod", "EndpointSlice":
+		return 1
+	case "Gateway", "HTTPRoute", "GRPCRoute", "GatewayClass", "IngressClass":
+		return 2
+	default:
+		return 3
+	}
+}
+
+func (n *Network) appendTopologySourceQueriesForScope(
+	ctx context.Context,
+	principal domainidentity.Principal,
+	connection domaincluster.Connection,
+	definition contractresource.NetworkTopologySourceDefinition,
+	group string,
+	vendor bool,
+	ns string,
+	request *contractresource.NetworkTopologySnapshotRequest,
+	coverage *[]contractresource.NetworkTopologyCoverage,
+	seenQueries map[string]struct{},
+	maxQueries int,
+) {
+	sourceCtx := topologySourcePolicyContext(ctx, ns, definition.Namespaced)
+	_, decision, err := n.authorizeTopologyRead(sourceCtx, principal, connection.Summary.ID, ns, group, definition.Kind, domainaccess.ActionView)
+	if err != nil {
+		*coverage = append(*coverage, topologyAuthorizationCoverage(definition, ns, err, "soha_permission"))
+		return
+	}
+	namespaces := topologyQueryNamespaces(ns, definition.Namespaced, decision)
+	if vendor {
+		namespaces = topologyVendorNamespaces(connection, definition, namespaces)
+	}
+	if len(namespaces) == 0 {
+		reason := "select_authorized_namespace"
+		if !definition.Namespaced {
+			reason = "soha_permission"
+		}
+		*coverage = append(*coverage, topologyCoverage(definition, ns, "denied", reason))
+		return
+	}
+	for _, targetNamespace := range namespaces {
+		queryKey := definition.ID + "\x00" + targetNamespace
+		if _, exists := seenQueries[queryKey]; exists {
+			continue
+		}
+		if err := n.authorizeTopologySourceScope(ctx, principal, connection, definition, group, ns, targetNamespace); err != nil {
+			*coverage = append(*coverage, topologyAuthorizationCoverage(definition, targetNamespace, err, "soha_permission"))
+			continue
+		}
+		if vendor {
+			allowed, err := n.canReadTopologyVendor(ctx, principal, connection, definition, targetNamespace)
+			if err != nil {
+				*coverage = append(*coverage, topologyAuthorizationCoverage(definition, targetNamespace, err, "custom_resource_grant"))
+				continue
+			}
+			if !allowed {
+				*coverage = append(*coverage, topologyCoverage(definition, targetNamespace, "denied", "custom_resource_grant"))
+				continue
+			}
+		}
+		if len(request.Queries) >= maxQueries {
+			item := topologyCoverage(definition, ns, "partial", "query_budget")
+			item.Truncated = true
+			*coverage = append(*coverage, item)
+			break
+		}
+		seenQueries[queryKey] = struct{}{}
+		request.Queries = append(request.Queries, contractresource.NetworkTopologySourceQuery{SourceID: definition.ID, Namespace: targetNamespace})
+	}
 }
 
 func topologySourcePolicyContext(ctx context.Context, namespace string, namespaced bool) context.Context {
@@ -258,12 +347,19 @@ func topologyCoverage(source contractresource.NetworkTopologySourceDefinition, n
 }
 
 func validateTopologySnapshot(snapshot contractresource.NetworkTopologySnapshot, request contractresource.NetworkTopologySnapshotRequest, clusterID string) contractresource.NetworkTopologySnapshot {
-	result := contractresource.NetworkTopologySnapshot{Version: contractresource.NetworkTopologySnapshotFeature}
-	total := 0
-	for _, query := range request.Queries {
+	remainingBytes := contractresource.NetworkTopologyMaxTotalBytes
+	return contractresource.NetworkTopologySnapshot{
+		Version: contractresource.NetworkTopologySnapshotFeature,
+		Sources: validateTopologySources(snapshot.Sources, request.Queries, clusterID, &remainingBytes),
+	}
+}
+
+func validateTopologySources(sources []contractresource.NetworkTopologySourceResult, queries []contractresource.NetworkTopologySourceQuery, clusterID string, remainingBytes *int) []contractresource.NetworkTopologySourceResult {
+	result := make([]contractresource.NetworkTopologySourceResult, 0, len(queries))
+	for _, query := range queries {
 		definition, _ := contractresource.LookupNetworkTopologySource(query.SourceID)
 		source := contractresource.NetworkTopologySourceResult{Coverage: topologyCoverage(definition, query.Namespace, "error", "invalid_snapshot"), Objects: []contractresource.NetworkTopologySourceObject{}}
-		for _, candidate := range snapshot.Sources {
+		for _, candidate := range sources {
 			if candidate.Coverage.SourceID == query.SourceID && candidate.Coverage.Namespace == query.Namespace && candidate.Coverage.Name == query.Name {
 				source = candidate
 				break
@@ -280,7 +376,7 @@ func validateTopologySnapshot(snapshot contractresource.NetworkTopologySnapshot,
 		}
 		objects := []contractresource.NetworkTopologySourceObject{}
 		for index, item := range source.Objects {
-			if index >= contractresource.NetworkTopologyMaxSourceItems || total+len(item.Content) > contractresource.NetworkTopologyMaxTotalBytes {
+			if index >= contractresource.NetworkTopologyMaxSourceItems || len(item.Content) > *remainingBytes {
 				source.Coverage.Truncated = true
 				source.Coverage.State = "partial"
 				break
@@ -291,15 +387,14 @@ func validateTopologySnapshot(snapshot contractresource.NetworkTopologySnapshot,
 				continue
 			}
 			item = sanitized
-			data := []byte(item.Content)
-			total += len(data)
+			*remainingBytes -= len(item.Content)
 			objects = append(objects, item)
 		}
 		if source.Coverage.State != "available" && source.Coverage.State != "partial" {
 			objects = nil
 		}
 		source.Objects = objects
-		result.Sources = append(result.Sources, source)
+		result = append(result, source)
 	}
 	return result
 }

@@ -1,11 +1,13 @@
 /** @vitest-environment jsdom */
 
-import { act } from 'react'
+import { act, useEffect } from 'react'
 import { App as AntdApp } from 'antd'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SplitCardDrawerHost, useSplitCardDrawerStore } from '@/components/split-card-drawer'
+import { usePreferencesStore } from '@/stores/preferences-store'
 import type { PermissionSnapshot } from '@/types'
 import { PortalSpaceMapPage, SpaceMachineRoomPage, SpaceOfficePage } from './page'
 
@@ -15,6 +17,8 @@ function LocationProbe() {
 }
 
 const sceneState = vi.hoisted(() => ({
+  mounts: 0,
+  unmounts: 0,
   renders: [] as Array<{
     selectedId?: string
     focusRequest: number
@@ -22,12 +26,18 @@ const sceneState = vi.hoisted(() => ({
   }>,
 }))
 
-vi.mock('./scene', () => ({
-  default: (props: {
+vi.mock('./scene', () => {
+  function MockSpaceMapScene(props: {
     selectedId?: string
     focusRequest: number
     placements: Array<{ id: string; activity?: string }>
-  }) => {
+  }) {
+    useEffect(() => {
+      sceneState.mounts += 1
+      return () => {
+        sceneState.unmounts += 1
+      }
+    }, [])
     sceneState.renders.push({
       selectedId: props.selectedId,
       focusRequest: props.focusRequest,
@@ -40,8 +50,9 @@ vi.mock('./scene', () => ({
         data-selected={props.selectedId ?? ''}
       />
     )
-  },
-}))
+  }
+  return { default: MockSpaceMapScene }
+})
 
 const testState = vi.hoisted(() => ({
   snapshot: {
@@ -69,8 +80,9 @@ vi.mock('@/features/auth/permission-snapshot', async () => {
 })
 
 vi.mock('@/stores/auth-store', () => ({
-  useAuthStore: (selector: (state: { user: { userId: string } }) => unknown) =>
-    selector({ user: { userId: 'u-viewer' } }),
+  useAuthStore: (
+    selector: (state: { user: { userId: string }; sessionGeneration: number }) => unknown,
+  ) => selector({ user: { userId: 'u-viewer' }, sessionGeneration: 1 }),
 }))
 
 vi.mock('@/services/api-client', async () => {
@@ -79,6 +91,7 @@ vi.mock('@/services/api-client', async () => {
     ApiError,
     api: {
       get: (path: string) => testState.get(path),
+      getEnvelope: (path: string) => testState.get(path),
       put: vi.fn(),
       postVoid: vi.fn(async () => undefined),
     },
@@ -87,6 +100,10 @@ vi.mock('@/services/api-client', async () => {
 
 let containers: HTMLDivElement[] = []
 let roots: Array<ReturnType<typeof createRoot>> = []
+const resizeObservers: Array<{
+  callback: ResizeObserverCallback
+  targets: Element[]
+}> = []
 
 function floorFixture() {
   return {
@@ -108,7 +125,7 @@ function floorFixture() {
   }
 }
 
-function setDefaultResponses(options?: { machineRoom?: boolean }) {
+function setDefaultResponses(options?: { machineRoom?: boolean; canManage?: boolean }) {
   const floor = floorFixture()
   testState.responses = {
     '/space-map/floors': {
@@ -125,8 +142,15 @@ function setDefaultResponses(options?: { machineRoom?: boolean }) {
             ]
           : []),
       ],
-      canManage: false,
+      canManage: options?.canManage ?? false,
       canViewMachineRoom: options?.machineRoom ?? false,
+    },
+    '/space-map/people': { items: [] },
+    '/space-map/floors/floor-1/seats/seat-1/showcase': {
+      unavailableSources: [],
+      skills: [],
+      experienceCards: [],
+      demos: [],
     },
     '/space-map/floors/floor-1': { item: floor },
     '/space-map/floors/floor-mr': {
@@ -141,8 +165,8 @@ function setDefaultResponses(options?: { machineRoom?: boolean }) {
     },
   }
   testState.get.mockImplementation(async (path: string) => {
-    if (path in testState.responses) return { data: testState.responses[path] }
-    return { data: {} }
+    if (path in testState.responses) return testState.responses[path]
+    return {}
   })
 }
 
@@ -162,7 +186,7 @@ async function waitFor(container: HTMLElement, selector: string) {
   throw new Error(`Timed out waiting for ${selector}`)
 }
 
-async function render(route = '/space/office') {
+async function render(route = '/space/office', options?: { withHost?: boolean }) {
   const container = document.createElement('div')
   document.body.appendChild(container)
   containers.push(container)
@@ -180,6 +204,7 @@ async function render(route = '/space/office') {
               <Route path="/space/office" element={<SpaceOfficePage />} />
               <Route path="/space/machine-room" element={<SpaceMachineRoomPage />} />
             </Routes>
+            {options?.withHost ? <SplitCardDrawerHost /> : null}
           </MemoryRouter>
         </QueryClientProvider>
       </AntdApp>,
@@ -189,10 +214,23 @@ async function render(route = '/space/office') {
   return container
 }
 
+function findButtonByText(root: ParentNode, text: string) {
+  return Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(
+    (btn) => btn.textContent?.replace(/\s+/g, '') === text,
+  )
+}
+
 describe('Space workbench map pages', () => {
   beforeAll(() => {
     class ResizeObserverMock {
-      observe() {}
+      private readonly record: { callback: ResizeObserverCallback; targets: Element[] }
+      constructor(callback: ResizeObserverCallback) {
+        this.record = { callback, targets: [] }
+        resizeObservers.push(this.record)
+      }
+      observe(target: Element) {
+        this.record.targets.push(target)
+      }
       unobserve() {}
       disconnect() {}
     }
@@ -217,18 +255,24 @@ describe('Space workbench map pages', () => {
   })
 
   beforeEach(() => {
+    usePreferencesStore.setState({ drawerPresentation: 'split-card' })
+    sceneState.mounts = 0
+    sceneState.unmounts = 0
     sceneState.renders = []
+    resizeObservers.length = 0
     testState.snapshot.permissionKeys = ['identity.portal.view']
     setDefaultResponses()
   })
 
   afterEach(async () => {
     await act(async () => {
+      useSplitCardDrawerStore.getState().resetSplitCard()
       for (const root of roots) root.unmount()
     })
     roots = []
     for (const container of containers) container.remove()
     containers = []
+    document.querySelectorAll('.ant-modal-root').forEach((node) => node.remove())
     vi.clearAllMocks()
   })
 
@@ -326,7 +370,7 @@ describe('Space workbench map pages', () => {
 
   it('hides floor content when the floor request is forbidden', async () => {
     testState.get.mockImplementation(async (path: string) => {
-      if (path === '/space-map/floors') return { data: testState.responses[path] }
+      if (path === '/space-map/floors') return testState.responses[path]
       const { ApiError } = await import('@/services/api-error')
       throw new ApiError(403, 'forbidden', { method: 'GET', path })
     })
@@ -336,5 +380,122 @@ describe('Space workbench map pages', () => {
     expect(container.textContent).toContain('无权查看该楼层')
     expect(container.textContent).not.toContain('Seat 1')
     expect(container.querySelector('[data-testid="space-map-scene"]')).toBeNull()
+  })
+
+  it('opens FloorLayoutEditor in Pane 4 with wide toggle and discard guard without remounting the 3D scene', async () => {
+    setDefaultResponses({ canManage: true })
+    const container = await render('/space/office', { withHost: true })
+    await waitFor(container, '[data-testid="space-map-scene"]')
+    expect(sceneState.mounts).toBe(1)
+
+    const editButton = findButtonByText(container, '编辑')
+    expect(editButton).toBeDefined()
+    await act(async () => {
+      editButton?.click()
+    })
+    await flush()
+
+    const inspector = await waitFor(container, '[data-testid="floor-layout-editor-inspector"]')
+    expect(inspector.classList.contains('is-closed')).toBe(false)
+    expect(inspector.classList.contains('is-wide')).toBe(true)
+    expect(inspector.textContent).toContain('编辑楼层布局')
+
+    const modeButton = inspector.querySelector<HTMLButtonElement>('.soha-split-card-drawer__mode-btn')
+    expect(modeButton).not.toBeNull()
+    await act(async () => {
+      modeButton?.click()
+    })
+    await flush()
+    expect(inspector.classList.contains('is-wide')).toBe(false)
+
+    const nameInput = inspector.querySelector<HTMLInputElement>('.soha-space-map-editor-fields input')
+    expect(nameInput).not.toBeNull()
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(nameInput, 'North Office Updated')
+      nameInput?.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await flush()
+
+    const closeButton = inspector.querySelector<HTMLButtonElement>('.soha-split-card-drawer__close-btn')
+    await act(async () => {
+      closeButton?.click()
+    })
+    await flush()
+    expect(document.body.textContent).toContain('放弃未保存的布局修改？')
+    expect(document.querySelectorAll('.ant-modal-confirm')).toHaveLength(1)
+
+    await act(async () => {
+      closeButton?.click()
+    })
+    await flush()
+    expect(document.querySelectorAll('.ant-modal-confirm')).toHaveLength(1)
+
+    const keepButton = findButtonByText(document.body, '继续编辑')
+    await act(async () => {
+      keepButton?.click()
+    })
+    await flush()
+    expect(inspector.classList.contains('is-closed')).toBe(false)
+    expect(nameInput?.value).toBe('North Office Updated')
+
+    const cancelButton = findButtonByText(inspector, '取消')
+    await act(async () => {
+      cancelButton?.click()
+    })
+    await flush()
+    const discardButton = findButtonByText(document.body, '放弃修改')
+    await act(async () => {
+      discardButton?.click()
+    })
+    await flush()
+
+    expect(container.querySelector('[data-testid="floor-layout-editor-inspector"]')).toBeNull()
+    expect(sceneState.mounts).toBe(1)
+    expect(sceneState.unmounts).toBe(0)
+  })
+
+  it('opens compact placement details in Pane 4 and yields to FloorLayoutEditor without remounting', async () => {
+    setDefaultResponses({ canManage: true })
+    const container = await render('/space/office', { withHost: true })
+    await waitFor(container, '[data-testid="space-map-scene"]')
+    expect(sceneState.mounts).toBe(1)
+
+    const pageEl = container.querySelector('.soha-space-map-page')
+    expect(pageEl).not.toBeNull()
+    const observer = resizeObservers.find((entry) => pageEl && entry.targets.includes(pageEl))
+    expect(observer).toBeDefined()
+
+    await act(async () => {
+      observer?.callback(
+        [{ target: pageEl, contentRect: { width: 760 } } as unknown as ResizeObserverEntry],
+        observer as unknown as ResizeObserver,
+      )
+    })
+    await flush()
+
+    expect(container.querySelector('.soha-space-map-details')?.textContent).toBe('')
+
+    const firstPlacement = container.querySelector<HTMLButtonElement>('.soha-space-map-placement')
+    await act(async () => {
+      firstPlacement?.click()
+    })
+    await flush()
+
+    const detailsInspector = await waitFor(container, '[data-testid="space-map-details-inspector"]')
+    expect(detailsInspector.classList.contains('is-closed')).toBe(false)
+    expect(detailsInspector.textContent).toContain('Seat 1')
+
+    const editButton = findButtonByText(container, '编辑')
+    await act(async () => {
+      editButton?.click()
+    })
+    await flush()
+
+    expect(container.querySelector('[data-testid="space-map-details-inspector"]')).toBeNull()
+    const editorInspector = await waitFor(container, '[data-testid="floor-layout-editor-inspector"]')
+    expect(editorInspector.classList.contains('is-closed')).toBe(false)
+    expect(sceneState.mounts).toBe(1)
+    expect(sceneState.unmounts).toBe(0)
   })
 })

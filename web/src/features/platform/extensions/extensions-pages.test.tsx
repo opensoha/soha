@@ -57,12 +57,40 @@ vi.mock('@/features/platform/cluster-capabilities', async (importOriginal) => ({
   useClusterCapability: () => ({ status: 'available', disabled: false, isLoading: false }),
 }))
 
+let cachedScopeKey = ''
+let cachedResourceNamespaces: Record<string, string[] | 'all'> = {}
+let cachedScopeRef = testState.scope as typeof testState.scope & {
+  resourceNamespaces: Record<string, string[] | 'all'>
+  setResourceNamespaces: ReturnType<typeof vi.fn>
+}
+function getTestScope() {
+  const { clusterId, namespace } = testState.scope
+  const key = `${clusterId ?? ''}::${namespace ?? ''}`
+  if (key !== cachedScopeKey || !cachedScopeRef) {
+    cachedScopeKey = key
+    const val: string[] | 'all' = namespace ? [namespace] : 'all'
+    cachedResourceNamespaces = clusterId
+      ? {
+          [`${clusterId}::helm:releases`]: val,
+          [`${clusterId}::crd:widgets.example.io`]: val,
+        }
+      : {}
+    cachedScopeRef = Object.assign(testState.scope, {
+      resourceNamespaces: cachedResourceNamespaces,
+      setResourceNamespaces: vi.fn(),
+    })
+  }
+  return cachedScopeRef
+}
+
 vi.mock('@/stores/platform-scope-store', () => ({
   usePlatformScopeStore: Object.assign(
-    (selector?: (state: typeof testState.scope) => unknown) =>
-      selector ? selector(testState.scope) : testState.scope,
+    (selector?: (state: ReturnType<typeof getTestScope>) => unknown) => {
+      const scope = getTestScope()
+      return selector ? selector(scope) : scope
+    },
     {
-      getState: () => testState.scope,
+      getState: () => getTestScope(),
       subscribe: () => () => {},
     },
   ),
@@ -317,7 +345,7 @@ describe('extensions capability pages', () => {
         ageSeconds: 10,
       },
     ]
-    setResponses({ '/clusters/cluster-a/helm/releases?namespace=team-a': rows })
+    setResponses({ '/clusters/cluster-a/helm/releases?namespaces=team-a': rows })
     function LocationProbe() {
       const location = useLocation()
       return (
@@ -495,7 +523,7 @@ describe('extensions capability pages', () => {
           scope: 'Namespaced',
         },
       ],
-      '/clusters/cluster-a/extensions/crds/widgets.example.io/resources?namespace=team-a&version=v1':
+      '/clusters/cluster-a/extensions/crds/widgets.example.io/resources?namespaces=team-a&version=v1':
         [],
     })
     await renderPage(

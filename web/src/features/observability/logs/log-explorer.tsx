@@ -1,6 +1,7 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { ManagementIconButton, ManagementState } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { podQueries } from '@/features/platform'
@@ -9,21 +10,6 @@ import { toScopeKey } from '@/types'
 import { downloadText } from '@/utils/download'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
-import {
-  ClockCircleOutlined,
-  CodeOutlined,
-  DatabaseOutlined,
-  DeleteOutlined,
-  DownOutlined,
-  DownloadOutlined,
-  ExportOutlined,
-  FilterOutlined,
-  LinkOutlined,
-  ReloadOutlined,
-  RightOutlined,
-  SearchOutlined,
-  StopOutlined,
-} from '@ant-design/icons'
 import type { LogEntry, LogQuery, LogStreamEvent } from '@opensoha/contracts/gen/ts/sohaapi'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -32,6 +18,7 @@ import {
   Card,
   Checkbox,
   DatePicker,
+  Descriptions,
   Flex,
   Form,
   Input,
@@ -65,6 +52,7 @@ import {
 import { observabilityLogQueries } from './queries'
 import { createLogEntryBuffer } from './stream-buffer'
 import './styles.css'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 const MAX_RECONNECT_ATTEMPTS = 5
@@ -282,6 +270,7 @@ export function LogExplorer({
   const [autoScroll, setAutoScroll] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
   const [visibleLogFields, setVisibleLogFields] = useState(DEFAULT_LOG_FIELDS)
+  const [inspectedEntry, setInspectedEntry] = useState<LogEntry | null>(null)
   const allContainers = Form.useWatch('allContainers', form)
   const podNames = Form.useWatch('podNames', form)
   const selectedContainers = Form.useWatch('containers', form)
@@ -320,6 +309,10 @@ export function LogExplorer({
   const liveStreamRef = useRef<{ discard: () => void; stop: () => void } | null>(null)
   const currentTargetRef = useRef(targetIdentity)
   currentTargetRef.current = targetIdentity
+
+  useEffect(() => {
+    setInspectedEntry(null)
+  }, [submitted])
 
   function clearLogEntries() {
     liveStreamRef.current?.discard()
@@ -875,8 +868,8 @@ export function LogExplorer({
                 <Segmented
                   aria-label="日志查询模式"
                   options={[
-                    { icon: <FilterOutlined />, label: '筛选查询', value: 'builder' },
-                    { icon: <CodeOutlined />, label: '高级语句', value: 'query' },
+                    { icon: <AnimatedIcon name="filter" />, label: '筛选查询', value: 'builder' },
+                    { icon: <AnimatedIcon name="code" />, label: '高级语句', value: 'query' },
                   ]}
                   value={queryEditorMode}
                   onChange={handleQueryEditorModeChange}
@@ -930,7 +923,7 @@ export function LogExplorer({
                             onClick={() => setAbsoluteTimeOpen((current) => !current)}
                           >
                             <span>绝对时间</span>
-                            <DownOutlined />
+                            <AnimatedIcon name="chevron-down" />
                           </Button>
                           {absoluteTimeOpen ? (
                             <DatePicker.RangePicker
@@ -967,9 +960,9 @@ export function LogExplorer({
                     trigger="click"
                   >
                     <Button aria-label="时间范围" className="soha-log-time-trigger">
-                      <ClockCircleOutlined />
+                      <AnimatedIcon name="clock" />
                       <span>{formatTimeRangeLabel(timeMode, timeRange)}</span>
-                      <DownOutlined />
+                      <AnimatedIcon name="chevron-down" />
                     </Button>
                   </Popover>
                   <Form.Item name="tail" noStyle>
@@ -985,7 +978,7 @@ export function LogExplorer({
                   {queryEditorMode === 'query' ? (
                     <Button
                       htmlType="submit"
-                      icon={<SearchOutlined />}
+                      icon={<AnimatedIcon name="search" />}
                       type="primary"
                       disabled={!targetReady}
                     >
@@ -995,7 +988,7 @@ export function LogExplorer({
                   {canViewDataSources ? (
                     <ManagementIconButton
                       aria-label="数据源"
-                      icon={<DatabaseOutlined />}
+                      icon={<AnimatedIcon name="storage" />}
                       tooltip="数据源"
                       onClick={() => navigate('/monitoring-workbench/log-data-sources')}
                     />
@@ -1098,12 +1091,12 @@ export function LogExplorer({
                   ) : null}
                 </Space>
                 <Space size={8} wrap>
-                  <Button icon={<ExportOutlined />} onClick={handleOpenInCenter}>
+                  <Button icon={<AnimatedIcon name="external-link" />} onClick={handleOpenInCenter}>
                     在日志中心打开
                   </Button>
                   <Button
                     htmlType="submit"
-                    icon={<SearchOutlined />}
+                    icon={<AnimatedIcon name="search" />}
                     type="primary"
                     disabled={!targetReady}
                   >
@@ -1124,7 +1117,7 @@ export function LogExplorer({
                       <Button
                         aria-label="查询日志"
                         disabled={!targetReady}
-                        icon={<SearchOutlined />}
+                        icon={<AnimatedIcon name="search" />}
                         type="primary"
                       >
                         查询日志
@@ -1138,7 +1131,7 @@ export function LogExplorer({
                           : '搜索当前命名空间全部 Pod 的日志内容'
                         : '搜索日志内容'
                     }
-                    prefix={<SearchOutlined />}
+                    prefix={<AnimatedIcon name="search" />}
                     onSearch={() => {
                       if (targetReady) form.submit()
                     }}
@@ -1200,7 +1193,7 @@ export function LogExplorer({
           <span className="soha-log-toolbar-spacer" />
           <Space size={4} wrap>
             {!showQueryControls ? (
-              <Button icon={<ExportOutlined />} onClick={handleOpenInCenter}>
+              <Button icon={<AnimatedIcon name="external-link" />} onClick={handleOpenInCenter}>
                 在日志中心打开
               </Button>
             ) : null}
@@ -1212,21 +1205,21 @@ export function LogExplorer({
             ) : null}
             <ManagementIconButton
               aria-label="清空日志"
-              icon={<DeleteOutlined />}
+              icon={<AnimatedIcon name="trash-2" />}
               tooltip="清空日志"
               onClick={clearLogEntries}
             />
             <ManagementIconButton
               aria-label="导出当前快照"
               disabled={!submitted}
-              icon={<DownloadOutlined />}
+              icon={<AnimatedIcon name="download" />}
               tooltip="导出当前快照"
               onClick={handleExport}
             />
             {mode === 'history' ? null : streamEnabled ? (
               <ManagementIconButton
                 aria-label="停止实时日志"
-                icon={<StopOutlined />}
+                icon={<AnimatedIcon name="circle-stop" />}
                 tooltip="停止实时日志"
                 onClick={() => {
                   liveStreamRef.current?.stop()
@@ -1238,7 +1231,7 @@ export function LogExplorer({
             ) : (
               <ManagementIconButton
                 aria-label="重新连接实时日志"
-                icon={<ReloadOutlined />}
+                icon={<AnimatedIcon name="refresh-cw" />}
                 tooltip="获取新 ticket 并重新连接"
                 onClick={handleReconnect}
               />
@@ -1337,7 +1330,7 @@ export function LogExplorer({
                       >
                         <summary>
                           <span className="soha-log-result-disclosure" aria-hidden="true">
-                            <RightOutlined />
+                            <AnimatedIcon name="chevron-right" />
                           </span>
                           {visibleLogFields.map((field) => (
                             <span
@@ -1352,23 +1345,37 @@ export function LogExplorer({
                           ))}
                         </summary>
                         <div className="soha-log-result-detail">
-                          {entry.traceId ? (
-                            <Button
-                              icon={<LinkOutlined />}
-                              size="small"
-                              type="link"
-                              onClick={() => {
-                                const next = new URLSearchParams(searchParams)
-                                next.delete('signal')
-                                next.delete('compare')
-                                next.set('traceId', entry.traceId ?? '')
-                                if (entry.spanId) next.set('spanId', entry.spanId)
-                                else next.delete('spanId')
-                                navigate(`/monitoring-workbench/traces?${next.toString()}`)
-                              }}
-                            >
-                              查看关联链路
-                            </Button>
+                          {entry.traceId || !embedded ? (
+                            <Space size={4} wrap>
+                              {entry.traceId ? (
+                                <Button
+                                  icon={<AnimatedIcon name="link" />}
+                                  size="small"
+                                  type="link"
+                                  onClick={() => {
+                                    const next = new URLSearchParams(searchParams)
+                                    next.delete('signal')
+                                    next.delete('compare')
+                                    next.set('traceId', entry.traceId ?? '')
+                                    if (entry.spanId) next.set('spanId', entry.spanId)
+                                    else next.delete('spanId')
+                                    navigate(`/monitoring-workbench/traces?${next.toString()}`)
+                                  }}
+                                >
+                                  查看关联链路
+                                </Button>
+                              ) : null}
+                              {!embedded ? (
+                                <Button
+                                  icon={<AnimatedIcon name="eye" />}
+                                  size="small"
+                                  type="link"
+                                  onClick={() => setInspectedEntry(entry)}
+                                >
+                                  在分栏查看
+                                </Button>
+                              ) : null}
+                            </Space>
                           ) : null}
                           <pre>{entry.message}</pre>
                           <dl>
@@ -1422,6 +1429,53 @@ export function LogExplorer({
           </div>
         )}
       </Card>
+      {!embedded ? (
+        <SplitInspector
+          dataTestId="observability-log-inspector"
+          destroyOnHidden
+          extra={
+            inspectedEntry?.traceId ? (
+              <Button
+                icon={<AnimatedIcon name="link" />}
+                size="small"
+                onClick={() => {
+                  const next = new URLSearchParams(searchParams)
+                  next.delete('signal')
+                  next.delete('compare')
+                  next.set('traceId', inspectedEntry.traceId ?? '')
+                  if (inspectedEntry.spanId) next.set('spanId', inspectedEntry.spanId)
+                  else next.delete('spanId')
+                  navigate(`/monitoring-workbench/traces?${next.toString()}`)
+                }}
+              >
+                关联链路
+              </Button>
+            ) : undefined
+          }
+          onClose={() => setInspectedEntry(null)}
+          open={Boolean(inspectedEntry)}
+          title="日志条目详情"
+          width={400}
+        >
+          {inspectedEntry ? (
+            <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+              <Card size="small" title="日志消息">
+                <pre className="soha-log-inspector-pre">{inspectedEntry.message}</pre>
+              </Card>
+              <Descriptions
+                bordered
+                column={1}
+                size="small"
+                items={logEntryContext(inspectedEntry).map(([label, value]) => ({
+                  key: label,
+                  label,
+                  children: value,
+                }))}
+              />
+            </Space>
+          ) : null}
+        </SplitInspector>
+      ) : null}
     </div>
   )
 }

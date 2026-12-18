@@ -4,30 +4,19 @@ import {
   ResourceStatusCell,
 } from '@/features/platform/shared/resource-table-cells'
 import { useNavigate } from 'react-router-dom'
-import type { TableColumnsType } from 'antd'
+import { type TableColumnsType } from 'antd'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
 import { readableQueryData } from '@/utils/query-feedback'
+import { formatAgeSeconds } from '@/utils/time'
 import { compareRequestedStorage } from './pvc-sorters'
 import { TableCellText } from '@/components/table-cell-content'
 import { useI18n } from '@/i18n'
-import { formatAgeSeconds } from '@/utils/time'
 import { StorageListPage } from '../shared/list-page'
 import { persistentVolumeClaimMutations } from './mutations'
 import { persistentVolumeClaimQueries } from './queries'
 import type { PersistentVolumeClaim } from './types'
 
-const DEFAULT_TEMPLATE = `apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: example-pvc
-spec:
-  accessModes:
-    - ReadWriteOnce
-  resources:
-    requests:
-      storage: 1Gi
-`
 
 export function StoragePvcPage() {
   const { localeCode } = useI18n()
@@ -136,7 +125,6 @@ export function StoragePvcPage() {
       onEdit={(record) => navigate(detailPath(record, true))}
       clusterScoped={false}
       columns={columns}
-      createDefaultTemplate={DEFAULT_TEMPLATE}
       emptyLabel={{ zh_CN: '当前范围没有 PVC', en_US: 'No PVCs in the current scope' }}
       getRecordNamespace={(record) => record.namespace}
       kind="PersistentVolumeClaim"

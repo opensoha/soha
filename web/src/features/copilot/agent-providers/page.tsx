@@ -8,7 +8,7 @@ import {
 } from '@/components/management-list'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { readableQueryData } from '@/utils/query-feedback'
-import { AppstoreAddOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import { Button, Space } from 'antd'
@@ -101,7 +101,7 @@ export function AgentProvidersPage() {
           <ManagementTableToolbar>
             <Button
               type="primary"
-              icon={<AppstoreAddOutlined />}
+              icon={<AnimatedIcon name="grid-2x2-plus" />}
               onClick={() => navigate('/plugins/marketplace')}
             >
               从插件市场安装

@@ -1,16 +1,6 @@
 import { formatBytesAsG, formatCpu } from '@/features/platform/node-resource-utils'
 import type { PodRelatedResource, PodVolume, ResourceQuantity, WorkloadCondition } from '@/types'
 
-export function resolveWorkloadNamespace(
-  selectedNamespace: string | null,
-  searchNamespace: string | null,
-  rowNamespace?: string,
-) {
-  if (searchNamespace) return searchNamespace
-  if (selectedNamespace && selectedNamespace !== '') return selectedNamespace
-  return rowNamespace ?? ''
-}
-
 function buildWorkloadScopeQuery(namespace: string | null, clusterId: string | null) {
   const params = new URLSearchParams()
   if (clusterId) params.set('clusterId', clusterId)
@@ -31,12 +21,10 @@ export function buildWorkloadListPagePath(
 export function buildWorkloadDetailPath(
   resource: string,
   name: string,
-  selectedNamespace: string | null,
-  rowNamespace: string,
+  namespace: string | null,
   clusterId: string | null,
 ) {
-  const resolvedNamespace = resolveWorkloadNamespace(selectedNamespace, null, rowNamespace)
-  const query = buildWorkloadScopeQuery(resolvedNamespace, clusterId)
+  const query = buildWorkloadScopeQuery(namespace, clusterId)
   const path = `/workloads/${resource}/${encodeURIComponent(name)}`
   return query ? `${path}?${query}` : path
 }
@@ -131,61 +119,24 @@ export function buildRelatedResourcePath(
     case 'Secret':
       return `/configuration/secrets/${encodeURIComponent(resource.name)}${buildNamespacedDetailQuery(effectiveNamespace, clusterId)}`
     case 'Deployment':
-      return buildWorkloadDetailPath(
-        'deployments',
-        resource.name,
-        selectedNamespace,
-        effectiveNamespace,
-        clusterId,
-      )
+      return buildWorkloadDetailPath('deployments', resource.name, effectiveNamespace, clusterId)
     case 'ReplicaSet':
-      return buildWorkloadDetailPath(
-        'replicasets',
-        resource.name,
-        selectedNamespace,
-        effectiveNamespace,
-        clusterId,
-      )
+      return buildWorkloadDetailPath('replicasets', resource.name, effectiveNamespace, clusterId)
     case 'ReplicationController':
       return buildWorkloadDetailPath(
         'replicationcontrollers',
         resource.name,
-        selectedNamespace,
         effectiveNamespace,
         clusterId,
       )
     case 'StatefulSet':
-      return buildWorkloadDetailPath(
-        'statefulsets',
-        resource.name,
-        selectedNamespace,
-        effectiveNamespace,
-        clusterId,
-      )
+      return buildWorkloadDetailPath('statefulsets', resource.name, effectiveNamespace, clusterId)
     case 'DaemonSet':
-      return buildWorkloadDetailPath(
-        'daemonsets',
-        resource.name,
-        selectedNamespace,
-        effectiveNamespace,
-        clusterId,
-      )
+      return buildWorkloadDetailPath('daemonsets', resource.name, effectiveNamespace, clusterId)
     case 'Job':
-      return buildWorkloadDetailPath(
-        'jobs',
-        resource.name,
-        selectedNamespace,
-        effectiveNamespace,
-        clusterId,
-      )
+      return buildWorkloadDetailPath('jobs', resource.name, effectiveNamespace, clusterId)
     case 'CronJob':
-      return buildWorkloadDetailPath(
-        'cronjobs',
-        resource.name,
-        selectedNamespace,
-        effectiveNamespace,
-        clusterId,
-      )
+      return buildWorkloadDetailPath('cronjobs', resource.name, effectiveNamespace, clusterId)
     case 'PersistentVolumeClaim':
       return `/storage/persistentvolumeclaims/${encodeURIComponent(resource.name)}${buildNamespacedDetailQuery(effectiveNamespace, clusterId)}`
     case 'ServiceAccount':

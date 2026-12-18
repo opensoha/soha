@@ -9,12 +9,6 @@ import { useI18n } from '@/i18n'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
-import {
-  ClockCircleOutlined,
-  ReloadOutlined,
-  SafetyCertificateOutlined,
-  WarningOutlined,
-} from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Descriptions, Space, Typography, type TableColumnsType } from 'antd'
 import { useCallback, useState, type ReactNode } from 'react'
@@ -30,6 +24,7 @@ import { retryTarget, tlsItemKey, type RetryAttempt, type RetryTarget } from './
 import { tlsCertificateQuery } from './queries'
 import { RetryConfirmation, RetryObservation } from './retry'
 import './styles.css'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 export const tlsReadPermissions = [
   'platform.network.ingresses.view',
@@ -214,7 +209,7 @@ export function TLSResults({
                   items={[
                     {
                       key: 'retry',
-                      icon: <ReloadOutlined aria-hidden="true" />,
+                      icon: <AnimatedIcon name="refresh-cw" />,
                       label: zh ? '重试签发' : 'Retry issuance',
                       disabled:
                         query.isError || Boolean(pending) || Boolean(status && !status.done),
@@ -269,25 +264,25 @@ export function TLSResults({
               <OverviewChip
                 label={zh ? '引用的 TLS Secret' : 'Referenced TLS Secrets'}
                 value={data.total}
-                icon={<SafetyCertificateOutlined />}
+                icon={<AnimatedIcon name="shield-check" />}
               />
               <OverviewChip
                 label={zh ? '签发失败' : 'Issuance failures'}
                 value={canReadSecrets && data.certificateLifecycle ? data.failed : '—'}
                 tone="danger"
-                icon={<WarningOutlined />}
+                icon={<AnimatedIcon name="alert-triangle" />}
               />
               <OverviewChip
                 label={zh ? '30 天内到期或已过期' : 'Due within 30 days or expired'}
                 value={canReadSecrets ? data.expiring30 : '—'}
                 tone="warning"
-                icon={<ClockCircleOutlined />}
+                icon={<AnimatedIcon name="clock" />}
               />
               <OverviewChip
                 label={zh ? '7 天内到期或已过期' : 'Due within 7 days or expired'}
                 value={canReadSecrets ? data.expiring7 : '—'}
                 tone="warning"
-                icon={<ClockCircleOutlined />}
+                icon={<AnimatedIcon name="clock" />}
               />
             </section>
           )}

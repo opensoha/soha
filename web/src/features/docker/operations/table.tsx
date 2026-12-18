@@ -1,7 +1,7 @@
+import { SplitInspector } from '@/components/split-card-drawer'
 import { useMemo, useState } from 'react'
-import { App, Descriptions, Drawer, Form, Segmented, Typography } from 'antd'
+import { App, Descriptions, Form, Segmented, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { FileTextOutlined, PoweroffOutlined, ReloadOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ManagementKeywordField,
@@ -29,6 +29,7 @@ import {
   type DockerFilterState,
   useDockerPermissions,
 } from '../shared/ui'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 type OperationPreset = 'all' | 'pending' | 'abnormal' | 'host' | 'project' | 'service'
@@ -66,9 +67,12 @@ function OperationLogDrawer({
         .join('\n')
     : JSON.stringify(operation?.payload ?? {}, null, 2)
   return (
-    <Drawer
+    <SplitInspector
       title={localeText(localeCode, '操作日志', 'Operation logs')}
-      size="large"
+      width={400}
+      defaultWide
+      destroyOnHidden
+      dataTestId="docker-operation-logs-inspector"
       open={open}
       onClose={onClose}
     >
@@ -93,7 +97,7 @@ function OperationLogDrawer({
           ? localeText(localeCode, '日志加载中', 'Loading logs')
           : text || localeText(localeCode, '暂无日志', 'No logs')}
       </pre>
-    </Drawer>
+    </SplitInspector>
   )
 }
 
@@ -223,7 +227,7 @@ export function OperationsTable({
             items={[
               {
                 key: 'logs',
-                icon: <FileTextOutlined aria-hidden="true" />,
+                icon: <AnimatedIcon name="results" />,
                 label: localeText(localeCode, '查看日志', 'View logs'),
                 onClick: () => setSelectedOperation(record),
               },
@@ -231,7 +235,7 @@ export function OperationsTable({
                 ? [
                     {
                       key: 'retry',
-                      icon: <ReloadOutlined aria-hidden="true" />,
+                      icon: <AnimatedIcon name="refresh-cw" />,
                       label: localeText(localeCode, '重试任务', 'Retry task'),
                       disabled: retryMutation.isPending,
                       onClick: () => retryMutation.mutate(record.id),
@@ -243,7 +247,7 @@ export function OperationsTable({
                 ? [
                     {
                       key: 'cancel',
-                      icon: <PoweroffOutlined aria-hidden="true" />,
+                      icon: <AnimatedIcon name="power" />,
                       label: localeText(localeCode, '取消任务', 'Cancel task'),
                       danger: true,
                       disabled: cancelMutation.isPending,

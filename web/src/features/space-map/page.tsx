@@ -4,6 +4,7 @@ import {
   CloseOutlined,
   DeleteOutlined,
   EditOutlined,
+  InfoCircleOutlined,
   PlusOutlined,
   RedoOutlined,
   ReloadOutlined,
@@ -42,6 +43,7 @@ import type { KeyboardEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { ContextFeedback } from '@/components/context-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { localeText, useI18n } from '@/i18n'
 import { useAuthStore } from '@/stores/auth-store'
@@ -141,6 +143,9 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
   const [editor, setEditor] = useState<{ mode: 'create' | 'edit'; nonce: number }>()
   const [importModalOpen, setImportModalOpen] = useState(false)
   const [avatarModalOpen, setAvatarModalOpen] = useState(false)
+  const [compactDetails, setCompactDetails] = useState(false)
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const pageRef = useRef<HTMLDivElement>(null)
   const [officeViewScope, setOfficeViewScope] = useState<'building' | 'floor'>(() =>
     routeFloorId ? 'floor' : 'building',
   )
@@ -222,6 +227,25 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
     }
     return floor
   }, [draw.draft, floor])
+
+  useEffect(() => {
+    const node = pageRef.current
+    if (!node || typeof ResizeObserver === 'undefined') return undefined
+    const syncCompact = (width: number) => {
+      if (width <= 0) return
+      const nextCompact = width <= 960
+      setCompactDetails(nextCompact)
+      if (!nextCompact) setDetailsOpen(false)
+    }
+    syncCompact(node.getBoundingClientRect().width)
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        syncCompact(entry.contentRect.width)
+      }
+    })
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
 
   useEffect(() => {
     const timer = window.setTimeout(() => setCommittedSearch(searchText.trim()), 350)
@@ -381,8 +405,14 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
           : undefined
       : undefined
 
+  function openEditor(mode: 'create' | 'edit') {
+    setDetailsOpen(false)
+    setEditor({ mode, nonce: Date.now() })
+  }
+
   function selectFloor(floorId: string) {
     if (draw.active) draw.cancel()
+    setDetailsOpen(false)
     setOfficeViewScope('floor')
     setSelectionNotice(undefined)
     setLocation({ floorId, placementId: undefined })
@@ -390,6 +420,9 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
 
   function selectPlacement(placementId: string) {
     setSelectionNotice(undefined)
+    if (compactDetails && !editor) {
+      setDetailsOpen(true)
+    }
     if (draw.active) {
       setSelectedId(placementId)
       return
@@ -441,6 +474,15 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
           {text('形象', 'Avatar')}
         </Button>
       ) : null}
+      {compactDetails && !editor && Boolean(activeFloor) ? (
+        <Button
+          aria-pressed={detailsOpen}
+          icon={<InfoCircleOutlined />}
+          onClick={() => setDetailsOpen((current) => !current)}
+        >
+          {text('详情', 'Details')}
+        </Button>
+      ) : null}
       <Button
         aria-label={text('刷新空间地图', 'Refresh space map')}
         title={text('刷新空间地图', 'Refresh space map')}
@@ -475,14 +517,14 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
           <Button
             disabled={draw.active}
             icon={<PlusOutlined />}
-            onClick={() => setEditor({ mode: 'create', nonce: Date.now() })}
+            onClick={() => openEditor('create')}
           >
             {text('新增', 'New')}
           </Button>
           <Button
             disabled={!floor || draw.active}
             icon={<EditOutlined />}
-            onClick={() => setEditor({ mode: 'edit', nonce: Date.now() })}
+            onClick={() => openEditor('edit')}
           >
             {text('编辑', 'Edit')}
           </Button>
@@ -491,8 +533,43 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
     </div>
   )
 
+  const detailsContent = activeFloor ? (
+    draw.active && draw.draft ? (
+      <DrawInspectorPanel
+        draftPlacements={draw.draft.placements}
+        floor={activeFloor}
+        selected={selectedDraftPlacement}
+        selectedRack={selectedDraftRack}
+        text={text}
+        onMountAsset={(asset) => {
+          draw.addMountedAsset(asset)
+          setSelectedId(asset.id)
+        }}
+        onRemove={(id) => {
+          draw.removePlacement(id)
+          if (selectedId === id) setSelectedId(undefined)
+        }}
+        onSelect={setSelectedId}
+        onUpdate={draw.updatePlacement}
+      />
+    ) : selectedPlacement ? (
+      <SelectedPlacementDetails
+        floor={activeFloor}
+        peopleById={peopleById}
+        person={selectedPerson}
+        placement={selectedPlacement}
+        rackParent={rackParent}
+        text={text}
+        userId={userId}
+        onSelectPlacement={selectPlacement}
+      />
+    ) : (
+      <FloorSummary floor={activeFloor} text={text} />
+    )
+  ) : null
+
   return (
-    <div className="soha-page soha-space-map-page">
+    <div ref={pageRef} className="soha-page soha-space-map-page">
       <ReadFeedback
         query={floorsQuery}
         canRead={canRead}
@@ -621,7 +698,7 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
                     )}
                     <Button
                       icon={<PlusOutlined />}
-                      onClick={() => setEditor({ mode: 'create', nonce: Date.now() })}
+                      onClick={() => openEditor('create')}
                     >
                       {text('创建第一个楼层', 'Create the first floor')}
                     </Button>
@@ -660,7 +737,7 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
                     )}
                     <Button
                       icon={<PlusOutlined />}
-                      onClick={() => setEditor({ mode: 'create', nonce: Date.now() })}
+                      onClick={() => openEditor('create')}
                     >
                       {text('新增楼层', 'Create floor')}
                     </Button>
@@ -989,7 +1066,10 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
                       snapStep={snapStep}
                       viewScope={officeViewScope}
                       width={activeFloor.width}
-                      onClearSelection={() => setSelectedId(undefined)}
+                      onClearSelection={() => {
+                        setDetailsOpen(false)
+                        setSelectedId(undefined)
+                      }}
                       onMovePlacement={draw.movePlacement}
                       onPlaceAt={(x, y) => {
                         if (drawTool === 'select') return
@@ -998,6 +1078,7 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
                       }}
                       onSelect={selectPlacement}
                       onSelectFloor={(nextId) => {
+                        setDetailsOpen(false)
                         setOfficeViewScope('floor')
                         setSelectedId(undefined)
                         setLocation({ floorId: nextId, placementId: undefined })
@@ -1008,38 +1089,7 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
                 </div>
 
                 <aside className="soha-space-map-details" aria-label={text('位置详情', 'Placement details')}>
-                  {draw.active && draw.draft ? (
-                    <DrawInspectorPanel
-                      draftPlacements={draw.draft.placements}
-                      floor={activeFloor}
-                      selected={selectedDraftPlacement}
-                      selectedRack={selectedDraftRack}
-                      text={text}
-                      onMountAsset={(asset) => {
-                        draw.addMountedAsset(asset)
-                        setSelectedId(asset.id)
-                      }}
-                      onRemove={(id) => {
-                        draw.removePlacement(id)
-                        if (selectedId === id) setSelectedId(undefined)
-                      }}
-                      onSelect={setSelectedId}
-                      onUpdate={draw.updatePlacement}
-                    />
-                  ) : selectedPlacement ? (
-                    <SelectedPlacementDetails
-                      floor={activeFloor}
-                      peopleById={peopleById}
-                      person={selectedPerson}
-                      placement={selectedPlacement}
-                      rackParent={rackParent}
-                      text={text}
-                      userId={userId}
-                      onSelectPlacement={selectPlacement}
-                    />
-                  ) : (
-                    <FloorSummary floor={activeFloor} text={text} />
-                  )}
+                  {compactDetails ? null : detailsContent}
                 </aside>
               </div>
             </>
@@ -1064,6 +1114,24 @@ function SpaceMapPage({ scenario }: { scenario?: SpaceMapFloorKind }) {
           }}
         />
       ) : null}
+
+      <SplitInspector
+        ariaLabel={text('位置详情', 'Placement details')}
+        dataTestId="space-map-details-inspector"
+        destroyOnHidden
+        open={compactDetails && !editor && detailsOpen && Boolean(activeFloor)}
+        title={
+          draw.active
+            ? text('绘制助手', 'Draw Inspector')
+            : selectedPlacement
+              ? selectedPlacement.label
+              : activeFloor?.name ?? text('楼层概览', 'Floor overview')
+        }
+        width={400}
+        onClose={() => setDetailsOpen(false)}
+      >
+        {detailsContent}
+      </SplitInspector>
 
       <SeatMapImportModal
         open={importModalOpen}
@@ -1566,7 +1634,7 @@ function SelectedPlacementDetails({
               <dd>{deviceTelemetry.load1m} · {deviceTelemetry.packetErrors}</dd>
             </div>
           </dl>
-          <Text type="secondary" style={{ fontSize: 11, fontFamily: 'var(--soha-font-mono)' }}>
+          <Text type="secondary" style={{ fontSize: 12, fontFamily: 'var(--soha-font-mono)' }}>
             target: {deviceTelemetry.prometheusTarget}
           </Text>
         </div>
@@ -1575,7 +1643,7 @@ function SelectedPlacementDetails({
       {placement.resourceKind ? (
         <div className="soha-space-map-resource">
           <h3>{text('关联资源', 'Linked resource')}</h3>
-          <Space direction="vertical" size={4}>
+          <Space orientation="vertical" size={4}>
             <span>
               <Tag>{resourceKindLabel(placement.resourceKind, text)}</Tag>
               {placement.resourceStatus ? (

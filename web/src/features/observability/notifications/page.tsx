@@ -1,4 +1,5 @@
 import { AdminTable } from '@/components/admin-table'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
 import { BooleanTag, MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
@@ -7,7 +8,6 @@ import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
-import { BellOutlined, EditOutlined, EyeOutlined, PlusOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableProps } from 'antd'
 import {
@@ -49,6 +49,7 @@ import type {
   NotificationTemplate,
   NotificationTemplateFormValues,
 } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 
@@ -486,7 +487,7 @@ export function NotificationsPage() {
               {
                 key: 'edit',
                 label: '编辑通知渠道',
-                icon: <BellOutlined />,
+                icon: <AnimatedIcon name="bell" />,
                 disabled: channelWriteBlocked || channelDenied,
                 onClick: () => openChannelEditor(record),
               },
@@ -550,7 +551,7 @@ export function NotificationsPage() {
               {
                 key: 'edit',
                 label: '编辑静默规则',
-                icon: <EditOutlined />,
+                icon: <AnimatedIcon name="pencil" />,
                 disabled: silenceWriteBlocked || silenceDenied,
                 onClick: () => openSilenceEditor(record),
               },
@@ -628,7 +629,7 @@ export function NotificationsPage() {
             {
               key: 'preview',
               label: '预览通知策略',
-              icon: <EyeOutlined />,
+              icon: <AnimatedIcon name="eye" />,
               onClick: () => {
                 const firstEvent = readableQueryData(alertEventsQuery)?.[0]?.id || ''
                 setPreviewPolicy(record)
@@ -641,7 +642,7 @@ export function NotificationsPage() {
                   {
                     key: 'edit',
                     label: '编辑通知策略',
-                    icon: <EditOutlined />,
+                    icon: <AnimatedIcon name="pencil" />,
                     disabled: policyWriteBlocked || policyDenied,
                     onClick: () => openPolicyEditor(record),
                   },
@@ -694,7 +695,7 @@ export function NotificationsPage() {
               {
                 key: 'edit',
                 label: '编辑通知模板',
-                icon: <EditOutlined />,
+                icon: <AnimatedIcon name="pencil" />,
                 disabled: templateWriteBlocked || templateDenied,
                 onClick: () => openTemplateEditor(record),
               },
@@ -749,7 +750,7 @@ export function NotificationsPage() {
                 headerExtra={
                   canCreateNotification ? (
                     <Button
-                      icon={<PlusOutlined />}
+                      icon={<AnimatedIcon name="plus" />}
                       type="primary"
                       disabled={policyWriteBlocked || policyDenied}
                       onClick={() => openPolicyEditor(null)}
@@ -781,7 +782,7 @@ export function NotificationsPage() {
                 headerExtra={
                   canCreateNotification ? (
                     <Button
-                      icon={<PlusOutlined />}
+                      icon={<AnimatedIcon name="plus" />}
                       type="primary"
                       disabled={templateWriteBlocked || templateDenied}
                       onClick={() => openTemplateEditor(null)}
@@ -813,7 +814,7 @@ export function NotificationsPage() {
                 headerExtra={
                   canCreateNotification ? (
                     <Button
-                      icon={<PlusOutlined />}
+                      icon={<AnimatedIcon name="plus" />}
                       type="primary"
                       disabled={channelWriteBlocked || channelDenied}
                       onClick={() => openChannelEditor(null)}
@@ -845,7 +846,7 @@ export function NotificationsPage() {
                 headerExtra={
                   canCreateNotification ? (
                     <Button
-                      icon={<PlusOutlined />}
+                      icon={<AnimatedIcon name="plus" />}
                       type="primary"
                       disabled={silenceWriteBlocked || silenceDenied}
                       onClick={() => openSilenceEditor(null)}
@@ -866,7 +867,8 @@ export function NotificationsPage() {
 
       <Modal
         className="soha-observability-modal"
-        style={{ top: 32 }}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         classNames={{
           body: 'soha-observability-modal-body',
           header: 'soha-observability-modal-header',
@@ -942,7 +944,8 @@ export function NotificationsPage() {
 
       <Modal
         className="soha-observability-modal"
-        style={{ top: 32 }}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         classNames={{
           body: 'soha-observability-modal-body',
           header: 'soha-observability-modal-header',
@@ -1021,7 +1024,8 @@ export function NotificationsPage() {
 
       <Modal
         className="soha-observability-modal"
-        style={{ top: 32 }}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         classNames={{
           body: 'soha-observability-modal-body',
           header: 'soha-observability-modal-header',
@@ -1081,7 +1085,8 @@ export function NotificationsPage() {
 
       <Modal
         className="soha-observability-modal"
-        style={{ top: 32 }}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         classNames={{
           body: 'soha-observability-modal-body',
           header: 'soha-observability-modal-header',
@@ -1144,7 +1149,8 @@ export function NotificationsPage() {
 
       <Modal
         className="soha-observability-modal"
-        style={{ top: 32 }}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         classNames={{
           body: 'soha-observability-modal-body',
           header: 'soha-observability-modal-header',

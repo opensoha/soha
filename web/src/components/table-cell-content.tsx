@@ -8,6 +8,13 @@ const tooltipStyles = {
   container: { overflowWrap: 'anywhere', whiteSpace: 'normal' },
 } satisfies TooltipProps['styles']
 
+const tooltipAlign: TooltipProps['align'] = {
+  overflow: { adjustX: true, adjustY: true, shiftX: true, shiftY: true },
+}
+
+const getTooltipPopupContainer: NonNullable<TooltipProps['getPopupContainer']> = (trigger) =>
+  trigger.closest<HTMLElement>('.soha-shell') ?? document.body
+
 function displayValue(value?: null | number | string) {
   return value === null || value === undefined || value === '' ? '-' : String(value)
 }
@@ -104,6 +111,8 @@ export const TableCellText = memo(function TableCellText({
       title={display}
       placement="topLeft"
       styles={tooltipStyles}
+      align={tooltipAlign}
+      getPopupContainer={getTooltipPopupContainer}
       open={open}
       onOpenChange={(next) => setOpen(next && hasOverflow())}
     >

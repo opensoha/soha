@@ -4,24 +4,18 @@ import {
   Card,
   Collapse,
   Descriptions,
-  Drawer,
   Space,
   Tag,
   Timeline,
   Typography,
   theme,
 } from 'antd'
-import {
-  LinkOutlined,
-  ReloadOutlined,
-  CheckOutlined,
-  ClockCircleOutlined,
-  CloseOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ManagementDetailHeader, ManagementState } from '@/components/management-list'
 import { ReadFeedback, requestErrorMessage, useInlineApiError } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { useDocumentHidden } from '@/utils/use-document-hidden'
 import { readableQueryData } from '@/utils/query-feedback'
 import { StatusTag } from '@/components/status-tag'
@@ -651,6 +645,7 @@ function RuntimeEvidenceCard({
 }
 
 export function RuntimeDetailPage({ kind }: { kind: RuntimeKind }) {
+  const navigate = useNavigate()
   const params = useParams()
   const [search, setSearch] = useSearchParams()
   const evidenceKind = search.get('evidenceKind')
@@ -698,17 +693,31 @@ export function RuntimeDetailPage({ kind }: { kind: RuntimeKind }) {
         onEvidence={openEvidence}
         initialWorkflowStageKey={search.get('stage') || undefined}
       />
-      <Drawer
+      <SplitInspector
+        width={440}
+        defaultWide
+        destroyOnHidden
         title="执行证据"
         open={kind === 'workflow' && !!selectedKind && !!evidenceId}
-        size={880}
+        onOpenFull={
+          selectedKind && evidenceId
+            ? () =>
+                navigate(
+                  selectedKind === 'build'
+                    ? `/builds/${encodeURIComponent(evidenceId)}`
+                    : selectedKind === 'release_bundle'
+                      ? `/delivery/release-bundles/${encodeURIComponent(evidenceId)}`
+                      : `/delivery/execution-tasks/${encodeURIComponent(evidenceId)}`,
+                )
+            : undefined
+        }
         onClose={() => openEvidence()}
-        destroyOnHidden
+        dataTestId="delivery-runtime-evidence-inspector"
       >
         {selectedKind && evidenceId ? (
           <RuntimeDetailContent kind={selectedKind} recordId={evidenceId} embedded />
         ) : null}
-      </Drawer>
+      </SplitInspector>
     </>
   )
 }
@@ -820,7 +829,7 @@ export function RuntimeDetailContent({
       />
       <Space wrap size={[8, 8]} style={{ marginTop: 16 }}>
         <Button
-          icon={<LinkOutlined />}
+          icon={<AnimatedIcon name="link" />}
           onClick={() =>
             navigate(
               links?.application ||
@@ -843,21 +852,21 @@ export function RuntimeDetailContent({
         </Button>
         <Button
           disabled={!permissions.canViewAudit}
-          icon={<LinkOutlined />}
+          icon={<AnimatedIcon name="link" />}
           onClick={() => navigate(links?.audit || runtimeAuditPath(kind, record.id))}
         >
           审计日志
         </Button>
         <Button
           disabled={!permissions.canViewOperations}
-          icon={<LinkOutlined />}
+          icon={<AnimatedIcon name="link" />}
           onClick={() => navigate(links?.operations || runtimeOperationPath(kind, record.id))}
         >
           操作日志
         </Button>
         <Button
           disabled={!permissions.canViewArtifacts || !links?.artifacts}
-          icon={<LinkOutlined />}
+          icon={<AnimatedIcon name="link" />}
           onClick={() => links?.artifacts && navigate(links.artifacts)}
         >
           Artifacts
@@ -913,11 +922,11 @@ export function RuntimeDetailContent({
         <div className="soha-execution-feedback-main" role="status" aria-live="polite">
           <span className="soha-execution-state-mark" aria-hidden>
             {workflowExecutionState(record.status).tone === 'success' ? (
-              <CheckOutlined />
+              <AnimatedIcon name="check" />
             ) : workflowExecutionState(record.status).tone === 'error' ? (
-              <CloseOutlined />
+              <AnimatedIcon name="x" />
             ) : (
-              <ClockCircleOutlined />
+              <AnimatedIcon name="clock" />
             )}
           </span>
           <div>
@@ -953,7 +962,7 @@ export function RuntimeDetailContent({
         extra={
           <Button
             size="small"
-            icon={<ReloadOutlined />}
+            icon={<AnimatedIcon name="refresh-cw" />}
             loading={runtimeDetailQuery.isFetching}
             onClick={() => void runtimeDetailQuery.refetch()}
           >

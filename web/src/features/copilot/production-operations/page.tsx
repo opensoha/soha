@@ -1,7 +1,8 @@
 import { ContextFeedback } from '@/components/context-feedback'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
-import { PlayCircleOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Form, Input, Modal, Select } from 'antd'
 import { useEffect, useState } from 'react'
@@ -76,7 +77,7 @@ function AIProductionOperationsPageContent({
           disabled={blocked}
           size="small"
           type="primary"
-          icon={<PlayCircleOutlined />}
+          icon={<AnimatedIcon name="play-circle" />}
           onClick={() => {
             if (!blocked) {
               form.resetFields()
@@ -126,6 +127,8 @@ function AIProductionOperationsPageContent({
         onOk={() => void submit().catch(() => undefined)}
         confirmLoading={start.isPending}
         destroyOnHidden
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         <> {start.feedback} </>
         <Form

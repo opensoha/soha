@@ -1,3 +1,5 @@
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { ContextFeedback } from '@/components/context-feedback'
 import { readableQueryData } from '@/utils/query-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
@@ -7,7 +9,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   App,
   Button,
-  Drawer,
   Form,
   Input,
   InputNumber,
@@ -17,7 +18,6 @@ import {
   Switch,
   Typography,
 } from 'antd'
-import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
 import type {
   VirtualizationWorkerPool,
   VirtualizationWorkerPoolSpec,
@@ -34,6 +34,7 @@ import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
 import { createUUID } from '@/utils/uuid'
 import { useAuthStore } from '@/stores/auth-store'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 type WorkerCreation = {
   pool: VirtualizationWorkerPool
@@ -263,10 +264,13 @@ function WorkerPoolsContent({
     }
   }
   return (
-    <Drawer
+    <SplitInspector
       open
       title={`${text('节点池', 'Worker pools')} · ${connection.name}`}
-      size="large"
+      width={400}
+      defaultWide
+      destroyOnHidden
+      dataTestId="virtualization-worker-pools-inspector"
       onClose={onClose}
     >
       <Space orientation="vertical" style={{ width: '100%' }} size="middle">
@@ -363,7 +367,7 @@ function WorkerPoolsContent({
                       ? [
                           {
                             key: 'create-worker',
-                            icon: <PlusOutlined aria-hidden="true" />,
+                            icon: <AnimatedIcon name="plus" />,
                             label: text('创建节点', 'Create worker'),
                             disabled:
                               !pool.spec.enabled ||
@@ -381,7 +385,7 @@ function WorkerPoolsContent({
                       ? [
                           {
                             key: 'edit',
-                            icon: <EditOutlined aria-hidden="true" />,
+                            icon: <AnimatedIcon name="pencil" />,
                             label: text('编辑', 'Edit'),
                             onClick: () => edit(pool),
                           },
@@ -392,7 +396,7 @@ function WorkerPoolsContent({
                       ? [
                           {
                             key: 'delete',
-                            icon: <DeleteOutlined aria-hidden="true" />,
+                            icon: <AnimatedIcon name="trash-2" />,
                             label: text('删除', 'Delete'),
                             danger: true,
                             onClick: () =>
@@ -474,6 +478,8 @@ function WorkerPoolsContent({
         onOk={() => form.submit()}
         confirmLoading={saved.isPending}
         width={720}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         destroyOnHidden
       >
         <ComputeMutationFeedback
@@ -586,6 +592,6 @@ function WorkerPoolsContent({
           </Form.Item>
         </Form>
       </Modal>
-    </Drawer>
+    </SplitInspector>
   )
 }

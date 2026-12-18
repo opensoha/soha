@@ -6829,7 +6829,7 @@ export interface paths {
         };
         get: operations["listKubernetesNamespaces"];
         put?: never;
-        post: operations["createKubernetesNamespace"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7989,15 +7989,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/clusters/{clusterID}/resource-monitoring": {
+    "/clusters/{clusterID}/infrastructure/node-metrics": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** @description Fixed bounded monitoring templates. The selected view requires its exact permission plus cluster-wide nodes.view. Raw PromQL is never accepted. Current snapshots and historical series have separate observation times. */
-        get: operations["getKubernetesResourceMonitoring"];
+        /** @description Bounded node series include CPU, memory, Pod, conntrack and TCP established socket counts (tcp.established from node_netstat_Tcp_CurrEstab). Both permissions must cover the cluster. Snapshots and historical series have separate observation times. */
+        get: operations["getKubernetesNodeMetrics"];
         put?: never;
         post?: never;
         delete?: never;
@@ -32639,6 +32639,7 @@ export interface components {
             usagePercentages?: components["schemas"]["KubernetesResourcePercentage"];
         };
         KubernetesNode: {
+            uid?: string;
             name: string;
             status: string;
             unschedulable: boolean;
@@ -32691,6 +32692,7 @@ export interface components {
             lastTransitionTime?: string;
         };
         KubernetesNodeDetail: {
+            uid?: string;
             name: string;
             status: string;
             unschedulable: boolean;
@@ -33727,11 +33729,6 @@ export interface components {
             labels?: components["schemas"]["KubernetesStringMap"];
             annotations?: components["schemas"]["KubernetesStringMap"];
         };
-        KubernetesNamespaceCreateInput: {
-            name: string;
-            labels?: components["schemas"]["KubernetesStringMap"];
-            annotations?: components["schemas"]["KubernetesStringMap"];
-        };
         KubernetesNamespaceEnvelope: {
             data: components["schemas"]["KubernetesNamespace"];
         };
@@ -34611,8 +34608,6 @@ export interface components {
         };
         /** @enum {string} */
         ResourceMonitoringQuality: "valid" | "partial" | "stale" | "not_configured" | "not_collected" | "unsupported" | "denied" | "error" | "empty";
-        /** @enum {string} */
-        ResourceMonitoringViewName: "overview" | "cpu" | "memory" | "conntrack" | "pods";
         ResourceMonitoringQuantity: {
             /** Format: double */
             cpuCores: number | null;
@@ -34680,9 +34675,8 @@ export interface components {
             windowSeconds?: number;
             series: components["schemas"]["ResourceMonitoringSeries"][];
         };
-        ResourceMonitoringView: {
+        NodeMetricsView: {
             clusterId: string;
-            view: components["schemas"]["ResourceMonitoringViewName"];
             node?: string;
             /** Format: date-time */
             from: string;
@@ -34699,10 +34693,9 @@ export interface components {
             nodes: components["schemas"]["ResourceMonitoringNode"][];
             panels: components["schemas"]["ResourceMonitoringPanel"][];
             truncated?: boolean;
-            nodeOptions?: components["schemas"]["KubernetesResourceRef"][];
         };
-        ResourceMonitoringEnvelope: {
-            data: components["schemas"]["ResourceMonitoringView"];
+        NodeMetricsEnvelope: {
+            data: components["schemas"]["NodeMetricsView"];
         };
         KubernetesNetworkTopologySummary: {
             entryCount: number;
@@ -44500,6 +44493,8 @@ export interface components {
         ClusterIDQuery: string;
         /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
         KubernetesNamespaceQuery: string;
+        /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+        KubernetesNamespacesQuery: string;
         KubernetesNamespaceDefaultQuery: string;
         /** @description Optional RBAC subject filter. The current implementation accepts ServiceAccount. */
         KubernetesSubjectKindQuery: string;
@@ -46227,7 +46222,6 @@ export type KubernetesReplicationControllerDetailEnvelope = components['schemas'
 export type KubernetesConfigMap = components['schemas']['KubernetesConfigMap'];
 export type KubernetesConfigMapListEnvelope = components['schemas']['KubernetesConfigMapListEnvelope'];
 export type KubernetesNamespaceInput = components['schemas']['KubernetesNamespaceInput'];
-export type KubernetesNamespaceCreateInput = components['schemas']['KubernetesNamespaceCreateInput'];
 export type KubernetesNamespaceEnvelope = components['schemas']['KubernetesNamespaceEnvelope'];
 export type KubernetesNodeUpdateInput = components['schemas']['KubernetesNodeUpdateInput'];
 export type KubernetesNodeSchedulabilityInput = components['schemas']['KubernetesNodeSchedulabilityInput'];
@@ -46348,14 +46342,13 @@ export type KubernetesTopologySourceObject = components['schemas']['KubernetesTo
 export type KubernetesTopologySourceResult = components['schemas']['KubernetesTopologySourceResult'];
 export type KubernetesTopologySnapshot = components['schemas']['KubernetesTopologySnapshot'];
 export type ResourceMonitoringQuality = components['schemas']['ResourceMonitoringQuality'];
-export type ResourceMonitoringViewName = components['schemas']['ResourceMonitoringViewName'];
 export type ResourceMonitoringQuantity = components['schemas']['ResourceMonitoringQuantity'];
 export type ResourceMonitoringNode = components['schemas']['ResourceMonitoringNode'];
 export type ResourceMonitoringPoint = components['schemas']['ResourceMonitoringPoint'];
 export type ResourceMonitoringSeries = components['schemas']['ResourceMonitoringSeries'];
 export type ResourceMonitoringPanel = components['schemas']['ResourceMonitoringPanel'];
-export type ResourceMonitoringView = components['schemas']['ResourceMonitoringView'];
-export type ResourceMonitoringEnvelope = components['schemas']['ResourceMonitoringEnvelope'];
+export type NodeMetricsView = components['schemas']['NodeMetricsView'];
+export type NodeMetricsEnvelope = components['schemas']['NodeMetricsEnvelope'];
 export type KubernetesNetworkTopologySummary = components['schemas']['KubernetesNetworkTopologySummary'];
 export type KubernetesNetworkTopology = components['schemas']['KubernetesNetworkTopology'];
 export type KubernetesNetworkTopologyEnvelope = components['schemas']['KubernetesNetworkTopologyEnvelope'];
@@ -47599,6 +47592,7 @@ export type ParameterRuntimeConfigApplicationId = components['parameters']['Runt
 export type ParameterClusterId = components['parameters']['ClusterID'];
 export type ParameterClusterIdQuery = components['parameters']['ClusterIDQuery'];
 export type ParameterKubernetesNamespaceQuery = components['parameters']['KubernetesNamespaceQuery'];
+export type ParameterKubernetesNamespacesQuery = components['parameters']['KubernetesNamespacesQuery'];
 export type ParameterKubernetesNamespaceDefaultQuery = components['parameters']['KubernetesNamespaceDefaultQuery'];
 export type ParameterKubernetesSubjectKindQuery = components['parameters']['KubernetesSubjectKindQuery'];
 export type ParameterKubernetesSubjectNameQuery = components['parameters']['KubernetesSubjectNameQuery'];
@@ -54620,7 +54614,8 @@ export interface operations {
                 applicationId?: string;
                 serviceId?: string;
                 clusterId?: string;
-                namespace?: string;
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
                 search?: string;
                 page?: number;
                 pageSize?: number;
@@ -54641,6 +54636,7 @@ export interface operations {
                     "application/json": components["schemas"]["ManifestPackagePageEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
         };
     };
@@ -62122,37 +62118,6 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
-    createKubernetesNamespace: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                clusterID: components["parameters"]["ClusterID"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["KubernetesNamespaceCreateInput"];
-            };
-        };
-        responses: {
-            /** @description Kubernetes operation result. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["KubernetesNamespaceEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
     listKubernetesNodes: {
         parameters: {
             query?: never;
@@ -62238,8 +62203,8 @@ export interface operations {
     getKubernetesWorkloadOverview: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -62258,6 +62223,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesWorkloadOverviewEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -62266,8 +62232,8 @@ export interface operations {
     listKubernetesPods: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -62286,6 +62252,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesPodListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -62322,8 +62289,8 @@ export interface operations {
     listKubernetesDeployments: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -62342,6 +62309,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesDeploymentListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -62565,8 +62533,8 @@ export interface operations {
     listKubernetesStatefulSets: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -62585,6 +62553,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesStatefulSetListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -62683,8 +62652,8 @@ export interface operations {
     listKubernetesDaemonSets: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -62703,6 +62672,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesDaemonSetListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -62801,8 +62771,8 @@ export interface operations {
     listKubernetesJobs: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -62821,6 +62791,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesJobListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -62887,8 +62858,8 @@ export interface operations {
     listKubernetesCronJobs: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -62907,6 +62878,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesCronJobListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -62973,8 +62945,8 @@ export interface operations {
     listKubernetesReplicaSets: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -62993,6 +62965,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesReplicaSetListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -63059,8 +63032,8 @@ export interface operations {
     listKubernetesReplicationControllers: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -63079,6 +63052,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesReplicationControllerListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -63145,8 +63119,8 @@ export interface operations {
     listKubernetesConfigMaps: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -63165,6 +63139,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesConfigMapListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -63202,8 +63177,8 @@ export interface operations {
     listKubernetesSecretMetadata: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -63222,6 +63197,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesSecretMetadataListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -63288,8 +63264,8 @@ export interface operations {
     listKubernetesHorizontalPodAutoscalers: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -63308,6 +63284,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesHorizontalPodAutoscalerListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -63345,8 +63322,8 @@ export interface operations {
     listKubernetesPodDisruptionBudgets: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -63365,6 +63342,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesPodDisruptionBudgetListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -63554,8 +63532,8 @@ export interface operations {
     listKubernetesResourceQuotas: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -63574,6 +63552,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesResourceQuotaListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -63611,8 +63590,8 @@ export interface operations {
     listKubernetesLimitRanges: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -63631,6 +63610,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesLimitRangeListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -63668,8 +63648,8 @@ export interface operations {
     listKubernetesLeases: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -63688,6 +63668,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesLeaseListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -63696,8 +63677,8 @@ export interface operations {
     listKubernetesServiceAccounts: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -63716,6 +63697,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesServiceAccountListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -63753,8 +63735,8 @@ export interface operations {
     listKubernetesRoles: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -63773,6 +63755,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesRoleListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -63810,8 +63793,8 @@ export interface operations {
     listKubernetesRoleBindings: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
                 /** @description Optional RBAC subject filter. The current implementation accepts ServiceAccount. */
                 subjectKind?: components["parameters"]["KubernetesSubjectKindQuery"];
                 subjectName?: components["parameters"]["KubernetesSubjectNameQuery"];
@@ -63980,8 +63963,8 @@ export interface operations {
     listKubernetesPersistentVolumeClaims: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -64000,6 +63983,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesPersistentVolumeClaimListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -64139,8 +64123,8 @@ export interface operations {
     listKubernetesServices: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -64159,6 +64143,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesServiceListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -64193,10 +64178,9 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
-    getKubernetesResourceMonitoring: {
+    getKubernetesNodeMetrics: {
         parameters: {
-            query: {
-                view: components["schemas"]["ResourceMonitoringViewName"];
+            query?: {
                 node?: string;
                 from?: string;
                 to?: string;
@@ -64217,7 +64201,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ResourceMonitoringEnvelope"];
+                    "application/json": components["schemas"]["NodeMetricsEnvelope"];
                 };
             };
             400: components["responses"]["Error"];
@@ -64229,8 +64213,8 @@ export interface operations {
     getKubernetesNetworkTopology: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -64249,6 +64233,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesNetworkTopologyEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -64288,8 +64273,8 @@ export interface operations {
     listKubernetesTLSCertificates: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
                 sourceKind?: "Ingress" | "Gateway";
                 /** @description Requires sourceKind and an explicit namespace. */
                 sourceName?: string;
@@ -64360,8 +64345,8 @@ export interface operations {
     listKubernetesIngresses: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -64380,6 +64365,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesIngressListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -64417,8 +64403,8 @@ export interface operations {
     listKubernetesEndpointSlices: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -64437,6 +64423,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesEndpointSliceListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -64474,8 +64461,8 @@ export interface operations {
     listKubernetesNetworkPolicies: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -64494,6 +64481,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesNetworkPolicyListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -64582,8 +64570,8 @@ export interface operations {
     listKubernetesGateways: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -64602,6 +64590,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesGatewayListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -64639,8 +64628,8 @@ export interface operations {
     listKubernetesHTTPRoutes: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -64659,6 +64648,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesHTTPRouteListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -64696,8 +64686,8 @@ export interface operations {
     listKubernetesBackendTLSPolicies: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -64716,6 +64706,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesBackendTLSPolicyListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -64753,8 +64744,8 @@ export interface operations {
     listKubernetesGRPCRoutes: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -64773,6 +64764,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesGRPCRouteListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -64810,8 +64802,8 @@ export interface operations {
     listKubernetesReferenceGrants: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -64830,6 +64822,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesReferenceGrantListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -65001,8 +64994,8 @@ export interface operations {
     listKubernetesCustomResources: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -65022,6 +65015,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesCustomResourceListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -65120,8 +65114,8 @@ export interface operations {
     listKubernetesHelmReleases: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
             };
             header?: never;
             path: {
@@ -65140,6 +65134,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesHelmReleaseListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -65480,8 +65475,8 @@ export interface operations {
     listKubernetesClusterEvents: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
                 limit?: components["parameters"]["KubernetesEventLimitQuery"];
             };
             header?: never;
@@ -65501,6 +65496,7 @@ export interface operations {
                     "application/json": components["schemas"]["KubernetesClusterEventListEnvelope"];
                 };
             };
+            400: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             503: components["responses"]["Error"];
@@ -65542,8 +65538,8 @@ export interface operations {
     streamKubernetesResourceEvents: {
         parameters: {
             query?: {
-                /** @description Omit to aggregate across namespaces when the operation supports cluster-wide reads. */
-                namespace?: components["parameters"]["KubernetesNamespaceQuery"];
+                /** @description Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces. */
+                namespaces?: components["parameters"]["KubernetesNamespacesQuery"];
                 kinds?: string[];
             };
             header?: never;

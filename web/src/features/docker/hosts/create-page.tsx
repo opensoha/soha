@@ -16,7 +16,11 @@ import {
   Typography,
 } from 'antd'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { scrollableModalBodyStyle } from '@/components/modal-styles'
+import {
+  operationModalStyles,
+  scrollableModalBodyStyle,
+  viewportModalStyle,
+} from '@/components/modal-styles'
 import { virtualizationQueries } from '@/features/virtualization'
 import { formatDateTime } from '@/utils/time'
 import { localeText, useI18n } from '@/i18n'
@@ -220,8 +224,11 @@ export function RuntimeHostModal({ editing, onClose, onSuccess, open }: RuntimeH
         width={680}
         destroyOnHidden
         mask={{ closable: false }}
-        style={{ top: 32 }}
-        styles={{ body: { ...scrollableModalBodyStyle, maxHeight: 'calc(100dvh - 180px)' } }}
+        style={viewportModalStyle}
+        styles={{
+          ...operationModalStyles,
+          body: { ...scrollableModalBodyStyle, maxHeight: 'calc(100dvh - 180px)' },
+        }}
       >
         <ReadFeedback
           query={virtualMachinesQuery}
@@ -408,6 +415,8 @@ export function RuntimeHostModal({ editing, onClose, onSuccess, open }: RuntimeH
         open={Boolean(installation)}
         title={localeText(localeCode, '快速安装 Agent', 'Quick Agent install')}
         width={680}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         onCancel={() => setInstallation(null)}
       >
         <div className="space-y-4">

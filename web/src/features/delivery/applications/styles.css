@@ -7,7 +7,7 @@
 }
 
 .soha-application-delivery-actions.ant-card {
-  border-color: var(--soha-border-color);
+  border-color: var(--soha-border);
   border-radius: var(--soha-radius-panel);
   box-shadow: none;
 }
@@ -28,7 +28,7 @@
   align-items: flex-start;
   margin-inline-end: 0;
   padding: 14px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-control);
 }
 
@@ -38,7 +38,7 @@
 }
 
 .soha-application-workflow-source-options .ant-radio-wrapper-checked {
-  background: var(--soha-primary-light-default);
+  background: var(--soha-nav-active-bg);
 }
 
 .soha-application-workflow-source-option__copy {
@@ -71,9 +71,9 @@
   flex-direction: column;
   gap: 10px;
   padding: 12px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius);
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
 }
 
 .soha-application-delivery-repository-refs__head,
@@ -93,7 +93,7 @@
   display: grid;
   grid-template-columns: minmax(180px, 1fr) minmax(150px, 0.5fr) minmax(220px, 1fr);
   padding-top: 10px;
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-border);
 }
 
 .soha-application-delivery-repository-ref__identity {
@@ -109,7 +109,7 @@
   gap: 12px;
   margin-top: 16px;
   padding-top: 14px;
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-border);
 }
 
 .soha-application-delivery-actions__summary,
@@ -137,7 +137,7 @@
   height: 100%;
   display: flex;
   flex-direction: column;
-  border-color: var(--soha-border-color);
+  border-color: var(--soha-border);
   border-radius: var(--soha-radius-panel);
   box-shadow: none;
 }
@@ -198,7 +198,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   padding-bottom: 12px;
-  border-bottom: 1px solid var(--soha-border-color);
+  border-bottom: 1px solid var(--soha-border);
 }
 
 .soha-application-service-environment-grid {
@@ -210,7 +210,7 @@
 }
 
 .soha-application-service-environment-option {
-  --soha-environment-status: var(--soha-text-tertiary);
+  --soha-environment-status: var(--soha-muted);
 
   display: inline-flex;
   min-width: 0;
@@ -218,10 +218,10 @@
   align-items: center;
   gap: 7px;
   padding: 4px 9px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-control);
-  background: var(--soha-bg-surface);
-  color: var(--soha-text-primary);
+  background: var(--soha-paper);
+  color: var(--soha-text);
   cursor: pointer;
   font: inherit;
   text-align: left;
@@ -231,7 +231,7 @@
 }
 
 .soha-application-service-environment-option:hover {
-  border-color: color-mix(in srgb, var(--soha-primary) 48%, var(--soha-border-color));
+  border-color: color-mix(in srgb, var(--soha-primary) 48%, var(--soha-border));
 }
 
 .soha-application-service-environment-option:focus-visible {
@@ -241,19 +241,19 @@
 
 .soha-application-service-environment-option.is-active {
   border-color: var(--soha-primary);
-  background: color-mix(in srgb, var(--soha-primary) 7%, var(--soha-bg-surface));
+  background: color-mix(in srgb, var(--soha-primary) 7%, var(--soha-paper));
 }
 
 .soha-application-service-environment-option.is-success {
-  --soha-environment-status: #16a34a;
+  --soha-environment-status: var(--soha-green);
 }
 
 .soha-application-service-environment-option.is-warning {
-  --soha-environment-status: #eab308;
+  --soha-environment-status: var(--soha-amber);
 }
 
 .soha-application-service-environment-option.is-danger {
-  --soha-environment-status: #dc2626;
+  --soha-environment-status: var(--soha-red);
 }
 
 .soha-application-service-environment-option__status {
@@ -265,7 +265,7 @@
 }
 
 .soha-application-service-environment-option__count {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-variant-numeric: tabular-nums;
 }
 
@@ -277,7 +277,7 @@
   padding: 8px 12px;
   border-inline-start: 3px solid var(--ant-color-error);
   border-radius: var(--soha-radius);
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
   background: var(--ant-color-error-bg);
   overflow-wrap: anywhere;
 }
@@ -294,8 +294,8 @@
 
 .soha-application-service-runtime-item {
   position: relative;
-  border-bottom: 1px solid var(--soha-border-color);
-  background: var(--soha-bg-surface);
+  border-bottom: 1px solid var(--soha-border);
+  background: var(--soha-paper);
 }
 
 .soha-application-service-runtime-item__content {
@@ -311,7 +311,7 @@
 
 .soha-application-service-runtime-item:hover .soha-application-service-runtime-item__content {
   color: inherit;
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
 }
 .soha-application-service-runtime-item__open:focus-visible::after {
   outline: 2px solid var(--soha-primary);
@@ -347,11 +347,11 @@
 .soha-service-address-field {
   min-width: 0;
   padding: 12px 16px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-panel);
 }
 .soha-service-address-field dt {
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
   font-size: 12px;
   font-weight: 600;
   margin-bottom: 8px;
@@ -415,7 +415,7 @@
 }
 
 .soha-application-service-runtime-item__facts dt {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: 12px;
 }
 
@@ -502,9 +502,9 @@
   justify-content: space-between;
   gap: 12px;
   padding: 12px 14px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius);
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
 }
 
 .soha-application-runtime-binding-row--stacked {
@@ -527,7 +527,7 @@
 }
 
 .soha-application-runtime-binding-row__main strong {
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
   font-size: 14px;
   line-height: 1.4;
 }
@@ -549,7 +549,7 @@
 }
 
 .soha-workflow-template-mini-preview__arrow {
-  color: var(--soha-text-tertiary);
+  color: var(--soha-muted);
   font-size: 12px;
 }
 
@@ -560,14 +560,14 @@
   flex-direction: column;
   gap: 2px;
   padding: 8px 10px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius);
-  background: var(--soha-bg-surface);
+  background: var(--soha-paper);
 }
 
 .soha-workflow-template-mini-preview__node.is-validation {
-  border-color: color-mix(in srgb, var(--soha-success) 42%, var(--soha-border-color) 58%);
-  background: color-mix(in srgb, var(--soha-success) 10%, var(--soha-bg-surface) 90%);
+  border-color: color-mix(in srgb, var(--soha-green) 42%, var(--soha-border) 58%);
+  background: color-mix(in srgb, var(--soha-green) 10%, var(--soha-paper) 90%);
 }
 
 .soha-workflow-template-mini-preview__node strong,
@@ -591,9 +591,9 @@
   justify-content: space-between;
   gap: 8px;
   padding: 10px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius);
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
 }
 
 .soha-application-runtime-validation-node span {
@@ -620,7 +620,7 @@
 .soha-application-runtime-pipeline-grid .ant-card,
 .soha-application-runtime-settings-grid .ant-card,
 .soha-application-runtime-verification-grid .ant-card {
-  border-color: var(--soha-border-color);
+  border-color: var(--soha-border);
   border-radius: var(--soha-radius);
   box-shadow: none;
 }
@@ -632,7 +632,7 @@
 }
 
 .soha-application-long-card.ant-card {
-  border-color: var(--soha-border-color);
+  border-color: var(--soha-border);
   border-radius: var(--soha-radius);
   box-shadow: none;
 }
@@ -668,7 +668,7 @@
 .soha-application-service-editor-section {
   gap: 12px;
   padding-bottom: 20px;
-  border-bottom: 1px solid var(--soha-border-color);
+  border-bottom: 1px solid var(--soha-border);
 }
 
 .soha-application-service-editor-section:last-child {
@@ -693,9 +693,9 @@
 .soha-application-service-editor-summary,
 .soha-application-service-build-steps {
   padding: 12px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius);
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
 }
 
 .soha-application-build-repository-list,
@@ -712,11 +712,11 @@
 
 .soha-application-build-repository-row + .soha-application-build-repository-row {
   padding-top: 10px;
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-border);
 }
 
 .soha-application-build-repository-editor__item.ant-card {
-  border-color: var(--soha-border-color);
+  border-color: var(--soha-border);
   border-radius: var(--soha-radius);
   box-shadow: none;
 }
@@ -752,7 +752,7 @@
 }
 
 .soha-application-service-container-editor.ant-card {
-  border-color: var(--soha-border-color);
+  border-color: var(--soha-border);
   border-radius: var(--soha-radius);
   box-shadow: none;
 }
@@ -823,7 +823,54 @@
   border-radius: var(--soha-radius-2xs, 4px);
   background: var(--ant-color-error-bg);
   color: var(--ant-color-error-text);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 16px;
+}
+
+@container soha-stage (max-width: 810px) {
+  .soha-application-runtime-delivery-grid {
+    grid-template-columns: 1fr;
+  }
+  .soha-application-service-runtime-item__content {
+    grid-template-columns: minmax(180px, 0.7fr) minmax(0, 1.5fr);
+  }
+  .soha-application-service-runtime-item__actions {
+    grid-column: 1 / -1;
+  }
+}
+
+@container soha-stage (max-width: 650px) {
+  .soha-application-workflow-source-options.ant-radio-group,
+  .soha-service-addresses,
+  .soha-application-service-runtime-item__content,
+  .soha-application-delivery-actions__grid,
+  .soha-application-service-form-grid,
+  .soha-application-service-container-editor__grid,
+  .soha-application-delivery-repository-ref {
+    grid-template-columns: 1fr;
+  }
+  .soha-application-service-list-title,
+  .soha-application-service-editor-section__head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .soha-application-service-runtime-item__facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .soha-application-service-runtime-item__actions {
+    grid-column: auto;
+    justify-self: start;
+  }
+  .soha-application-delivery-actions__footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+
+@container soha-stage (max-width: 540px) {
+  .soha-application-service-runtime-item__facts {
+    grid-template-columns: 1fr;
+  }
 }

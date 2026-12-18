@@ -15234,33 +15234,6 @@ func (e ResourceMonitoringSeriesUnit) Valid() bool {
 	}
 }
 
-// Defines values for ResourceMonitoringViewName.
-const (
-	ResourceMonitoringViewCPU       ResourceMonitoringViewName = "cpu"
-	ResourceMonitoringViewConntrack ResourceMonitoringViewName = "conntrack"
-	ResourceMonitoringViewMemory    ResourceMonitoringViewName = "memory"
-	ResourceMonitoringViewOverview  ResourceMonitoringViewName = "overview"
-	ResourceMonitoringViewPods      ResourceMonitoringViewName = "pods"
-)
-
-// Valid indicates whether the value is a known member of the ResourceMonitoringViewName enum.
-func (e ResourceMonitoringViewName) Valid() bool {
-	switch e {
-	case ResourceMonitoringViewCPU:
-		return true
-	case ResourceMonitoringViewConntrack:
-		return true
-	case ResourceMonitoringViewMemory:
-		return true
-	case ResourceMonitoringViewOverview:
-		return true
-	case ResourceMonitoringViewPods:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for ResourceRelationCoverageState.
 const (
 	ResourceRelationCoverageStateAvailable    ResourceRelationCoverageState = "available"
@@ -33762,13 +33735,6 @@ type KubernetesNamespace struct {
 	Status         string               `json:"status"`
 }
 
-// KubernetesNamespaceCreateInput defines model for KubernetesNamespaceCreateInput.
-type KubernetesNamespaceCreateInput struct {
-	Annotations *KubernetesStringMap `json:"annotations,omitempty"`
-	Labels      *KubernetesStringMap `json:"labels,omitempty"`
-	Name        string               `json:"name"`
-}
-
 // KubernetesNamespaceEnvelope defines model for KubernetesNamespaceEnvelope.
 type KubernetesNamespaceEnvelope struct {
 	Data KubernetesNamespace `json:"data"`
@@ -33913,6 +33879,7 @@ type KubernetesNode struct {
 
 	// Taints Current Node spec taints. Empty means none; null or absent means not reported.
 	Taints        []KubernetesNodeTaint `json:"taints,omitempty"`
+	UID           string                `json:"uid,omitempty"`
 	Unschedulable bool                  `json:"unschedulable"`
 	Version       string                `json:"version,omitempty"`
 }
@@ -33934,6 +33901,7 @@ type KubernetesNodeDetail struct {
 	Roles             []string                       `json:"roles,omitempty"`
 	Status            string                         `json:"status"`
 	Taints            []KubernetesNodeTaint          `json:"taints,omitempty"`
+	UID               string                         `json:"uid,omitempty"`
 	Unschedulable     bool                           `json:"unschedulable"`
 	Version           string                         `json:"version,omitempty"`
 }
@@ -40717,6 +40685,27 @@ type NetworkWorkloadBindingListEnvelope struct {
 	Items []NetworkWorkloadBinding `json:"items"`
 }
 
+// NodeMetricsEnvelope defines model for NodeMetricsEnvelope.
+type NodeMetricsEnvelope struct {
+	Data NodeMetricsView `json:"data"`
+}
+
+// NodeMetricsView defines model for NodeMetricsView.
+type NodeMetricsView struct {
+	ClusterID              string                    `json:"clusterId"`
+	From                   time.Time                 `json:"from"`
+	GeneratedAt            time.Time                 `json:"generatedAt"`
+	Node                   string                    `json:"node,omitempty"`
+	Nodes                  []ResourceMonitoringNode  `json:"nodes"`
+	Panels                 []ResourceMonitoringPanel `json:"panels"`
+	SnapshotObservedAt     *time.Time                `json:"snapshotObservedAt,omitempty"`
+	SnapshotQuality        ResourceMonitoringQuality `json:"snapshotQuality"`
+	StepSeconds            int                       `json:"stepSeconds"`
+	To                     time.Time                 `json:"to"`
+	Truncated              bool                      `json:"truncated,omitempty"`
+	UnscheduledPendingPods *float64                  `json:"unscheduledPendingPods"`
+}
+
 // NotificationChannel defines model for NotificationChannel.
 type NotificationChannel struct {
 	ChannelType string `json:"channelType"`
@@ -44037,11 +44026,6 @@ type ResourceCapability struct {
 	RequiredScopes []string   `json:"requiredScopes,omitempty"`
 }
 
-// ResourceMonitoringEnvelope defines model for ResourceMonitoringEnvelope.
-type ResourceMonitoringEnvelope struct {
-	Data ResourceMonitoringView `json:"data"`
-}
-
 // ResourceMonitoringNode defines model for ResourceMonitoringNode.
 type ResourceMonitoringNode struct {
 	Allocatable          ResourceMonitoringQuantity `json:"allocatable"`
@@ -44110,27 +44094,6 @@ type ResourceMonitoringSeries struct {
 
 // ResourceMonitoringSeriesUnit defines model for ResourceMonitoringSeries.Unit.
 type ResourceMonitoringSeriesUnit string
-
-// ResourceMonitoringView defines model for ResourceMonitoringView.
-type ResourceMonitoringView struct {
-	ClusterID              string                     `json:"clusterId"`
-	From                   time.Time                  `json:"from"`
-	GeneratedAt            time.Time                  `json:"generatedAt"`
-	Node                   string                     `json:"node,omitempty"`
-	NodeOptions            []KubernetesResourceRef    `json:"nodeOptions,omitempty"`
-	Nodes                  []ResourceMonitoringNode   `json:"nodes"`
-	Panels                 []ResourceMonitoringPanel  `json:"panels"`
-	SnapshotObservedAt     *time.Time                 `json:"snapshotObservedAt,omitempty"`
-	SnapshotQuality        ResourceMonitoringQuality  `json:"snapshotQuality"`
-	StepSeconds            int                        `json:"stepSeconds"`
-	To                     time.Time                  `json:"to"`
-	Truncated              bool                       `json:"truncated,omitempty"`
-	UnscheduledPendingPods *float64                   `json:"unscheduledPendingPods"`
-	View                   ResourceMonitoringViewName `json:"view"`
-}
-
-// ResourceMonitoringViewName defines model for ResourceMonitoringViewName.
-type ResourceMonitoringViewName string
 
 // ResourceReadRequest defines model for ResourceReadRequest.
 type ResourceReadRequest struct {
@@ -49104,6 +49067,9 @@ type KubernetesNamespaceDefaultQuery = string
 // KubernetesNamespaceQuery defines model for KubernetesNamespaceQuery.
 type KubernetesNamespaceQuery = string
 
+// KubernetesNamespacesQuery defines model for KubernetesNamespacesQuery.
+type KubernetesNamespacesQuery = string
+
 // KubernetesNativeExecutionID defines model for KubernetesNativeExecutionID.
 type KubernetesNativeExecutionID = openapi_types.UUID
 
@@ -50229,8 +50195,8 @@ type ListKubernetesClusterRoleBindingsParams struct {
 
 // ListKubernetesRoleBindingsParams defines parameters for ListKubernetesRoleBindings.
 type ListKubernetesRoleBindingsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 
 	// SubjectKind Optional RBAC subject filter. The current implementation accepts ServiceAccount.
 	SubjectKind      KubernetesSubjectKindQuery      `form:"subjectKind,omitempty" json:"subjectKind,omitempty"`
@@ -50252,8 +50218,8 @@ type GetKubernetesRoleBindingYamlParams struct {
 
 // ListKubernetesRolesParams defines parameters for ListKubernetesRoles.
 type ListKubernetesRolesParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesRoleDetailParams defines parameters for GetKubernetesRoleDetail.
@@ -50270,8 +50236,8 @@ type GetKubernetesRoleYamlParams struct {
 
 // ListKubernetesServiceAccountsParams defines parameters for ListKubernetesServiceAccounts.
 type ListKubernetesServiceAccountsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesServiceAccountDetailParams defines parameters for GetKubernetesServiceAccountDetail.
@@ -50288,8 +50254,8 @@ type GetKubernetesServiceAccountYamlParams struct {
 
 // ListKubernetesConfigMapsParams defines parameters for ListKubernetesConfigMaps.
 type ListKubernetesConfigMapsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // UpdateKubernetesConfigMapDataParams defines parameters for UpdateKubernetesConfigMapData.
@@ -50318,8 +50284,8 @@ type GetKubernetesConfigMapYamlParams struct {
 
 // ListKubernetesHorizontalPodAutoscalersParams defines parameters for ListKubernetesHorizontalPodAutoscalers.
 type ListKubernetesHorizontalPodAutoscalersParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // DeleteKubernetesHorizontalPodAutoscalerParams defines parameters for DeleteKubernetesHorizontalPodAutoscaler.
@@ -50348,14 +50314,14 @@ type ApplyKubernetesHorizontalPodAutoscalerYamlParams struct {
 
 // ListKubernetesLeasesParams defines parameters for ListKubernetesLeases.
 type ListKubernetesLeasesParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // ListKubernetesLimitRangesParams defines parameters for ListKubernetesLimitRanges.
 type ListKubernetesLimitRangesParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesLimitRangeDetailParams defines parameters for GetKubernetesLimitRangeDetail.
@@ -50366,8 +50332,8 @@ type GetKubernetesLimitRangeDetailParams struct {
 
 // ListKubernetesPodDisruptionBudgetsParams defines parameters for ListKubernetesPodDisruptionBudgets.
 type ListKubernetesPodDisruptionBudgetsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // DeleteKubernetesPodDisruptionBudgetParams defines parameters for DeleteKubernetesPodDisruptionBudget.
@@ -50396,8 +50362,8 @@ type ApplyKubernetesPodDisruptionBudgetYamlParams struct {
 
 // ListKubernetesResourceQuotasParams defines parameters for ListKubernetesResourceQuotas.
 type ListKubernetesResourceQuotasParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesResourceQuotaDetailParams defines parameters for GetKubernetesResourceQuotaDetail.
@@ -50408,8 +50374,8 @@ type GetKubernetesResourceQuotaDetailParams struct {
 
 // ListKubernetesSecretMetadataParams defines parameters for ListKubernetesSecretMetadata.
 type ListKubernetesSecretMetadataParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesSecretCertificateParams defines parameters for GetKubernetesSecretCertificate.
@@ -50448,9 +50414,9 @@ type ApplyKubernetesSecretYamlParams struct {
 
 // ListKubernetesClusterEventsParams defines parameters for ListKubernetesClusterEvents.
 type ListKubernetesClusterEventsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery  `form:"namespace,omitempty" json:"namespace,omitempty"`
-	Limit     KubernetesEventLimitQuery `form:"limit,omitempty" json:"limit,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
+	Limit      KubernetesEventLimitQuery `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // DeleteKubernetesCustomResourceDefinitionParams defines parameters for DeleteKubernetesCustomResourceDefinition.
@@ -50467,8 +50433,8 @@ type GetKubernetesCustomResourceAccessParams struct {
 
 // ListKubernetesCustomResourcesParams defines parameters for ListKubernetesCustomResources.
 type ListKubernetesCustomResourcesParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // DeleteKubernetesCustomResourceParams defines parameters for DeleteKubernetesCustomResource.
@@ -50494,8 +50460,8 @@ type GetKubernetesHelmChartDetailParams struct {
 
 // ListKubernetesHelmReleasesParams defines parameters for ListKubernetesHelmReleases.
 type ListKubernetesHelmReleasesParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesHelmReleaseDetailParams defines parameters for GetKubernetesHelmReleaseDetail.
@@ -50534,10 +50500,19 @@ type UpdateKubernetesHelmReleaseValuesParams struct {
 	Namespace string `form:"namespace" json:"namespace"`
 }
 
+// GetKubernetesNodeMetricsParams defines parameters for GetKubernetesNodeMetrics.
+type GetKubernetesNodeMetricsParams struct {
+	Node         string    `form:"node,omitempty" json:"node,omitempty"`
+	From         time.Time `form:"from,omitempty" json:"from,omitempty"`
+	To           time.Time `form:"to,omitempty" json:"to,omitempty"`
+	RangeMinutes int       `form:"rangeMinutes,omitempty" json:"rangeMinutes,omitempty"`
+	StepSeconds  int       `form:"stepSeconds,omitempty" json:"stepSeconds,omitempty"`
+}
+
 // ListKubernetesBackendTLSPoliciesParams defines parameters for ListKubernetesBackendTLSPolicies.
 type ListKubernetesBackendTLSPoliciesParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // DeleteKubernetesBackendTLSPolicyParams defines parameters for DeleteKubernetesBackendTLSPolicy.
@@ -50566,8 +50541,8 @@ type ApplyKubernetesBackendTLSPolicyYamlParams struct {
 
 // ListKubernetesEndpointSlicesParams defines parameters for ListKubernetesEndpointSlices.
 type ListKubernetesEndpointSlicesParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesEndpointSliceDetailParams defines parameters for GetKubernetesEndpointSliceDetail.
@@ -50578,8 +50553,8 @@ type GetKubernetesEndpointSliceDetailParams struct {
 
 // ListKubernetesGatewaysParams defines parameters for ListKubernetesGateways.
 type ListKubernetesGatewaysParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesGatewayDetailParams defines parameters for GetKubernetesGatewayDetail.
@@ -50590,8 +50565,8 @@ type GetKubernetesGatewayDetailParams struct {
 
 // ListKubernetesGRPCRoutesParams defines parameters for ListKubernetesGRPCRoutes.
 type ListKubernetesGRPCRoutesParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // DeleteKubernetesGRPCRouteParams defines parameters for DeleteKubernetesGRPCRoute.
@@ -50620,8 +50595,8 @@ type ApplyKubernetesGRPCRouteYamlParams struct {
 
 // ListKubernetesHTTPRoutesParams defines parameters for ListKubernetesHTTPRoutes.
 type ListKubernetesHTTPRoutesParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // DeleteKubernetesHTTPRouteParams defines parameters for DeleteKubernetesHTTPRoute.
@@ -50650,8 +50625,8 @@ type ApplyKubernetesHTTPRouteYamlParams struct {
 
 // ListKubernetesIngressesParams defines parameters for ListKubernetesIngresses.
 type ListKubernetesIngressesParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesIngressDetailParams defines parameters for GetKubernetesIngressDetail.
@@ -50673,8 +50648,8 @@ type ApplyKubernetesIngressYamlParams struct {
 
 // ListKubernetesNetworkPoliciesParams defines parameters for ListKubernetesNetworkPolicies.
 type ListKubernetesNetworkPoliciesParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesNetworkPolicyDetailParams defines parameters for GetKubernetesNetworkPolicyDetail.
@@ -50685,8 +50660,8 @@ type GetKubernetesNetworkPolicyDetailParams struct {
 
 // ListKubernetesReferenceGrantsParams defines parameters for ListKubernetesReferenceGrants.
 type ListKubernetesReferenceGrantsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // DeleteKubernetesReferenceGrantParams defines parameters for DeleteKubernetesReferenceGrant.
@@ -50715,8 +50690,8 @@ type ApplyKubernetesReferenceGrantYamlParams struct {
 
 // ListKubernetesServicesParams defines parameters for ListKubernetesServices.
 type ListKubernetesServicesParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesServiceDetailParams defines parameters for GetKubernetesServiceDetail.
@@ -50747,8 +50722,8 @@ type ApplyKubernetesServiceYamlParams struct {
 
 // ListKubernetesTLSCertificatesParams defines parameters for ListKubernetesTLSCertificates.
 type ListKubernetesTLSCertificatesParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace  KubernetesNamespaceQuery                      `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery                     `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 	SourceKind ListKubernetesTLSCertificatesParamsSourceKind `form:"sourceKind,omitempty" json:"sourceKind,omitempty"`
 
 	// SourceName Requires sourceKind and an explicit namespace.
@@ -50774,23 +50749,13 @@ type ListKubernetesTLSCertificatesParamsWindowDays int
 
 // GetKubernetesNetworkTopologyParams defines parameters for GetKubernetesNetworkTopology.
 type GetKubernetesNetworkTopologyParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // ExecuteKubernetesResourceCreateParams defines parameters for ExecuteKubernetesResourceCreate.
 type ExecuteKubernetesResourceCreateParams struct {
 	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
-}
-
-// GetKubernetesResourceMonitoringParams defines parameters for GetKubernetesResourceMonitoring.
-type GetKubernetesResourceMonitoringParams struct {
-	View         ResourceMonitoringViewName `form:"view" json:"view"`
-	Node         string                     `form:"node,omitempty" json:"node,omitempty"`
-	From         time.Time                  `form:"from,omitempty" json:"from,omitempty"`
-	To           time.Time                  `form:"to,omitempty" json:"to,omitempty"`
-	RangeMinutes int                        `form:"rangeMinutes,omitempty" json:"rangeMinutes,omitempty"`
-	StepSeconds  int                        `form:"stepSeconds,omitempty" json:"stepSeconds,omitempty"`
 }
 
 // GetKubernetesResourceGraphParams defines parameters for GetKubernetesResourceGraph.
@@ -50821,9 +50786,9 @@ type SearchKubernetesResourcesParams struct {
 
 // StreamKubernetesResourceEventsParams defines parameters for StreamKubernetesResourceEvents.
 type StreamKubernetesResourceEventsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
-	Kinds     []string                 `form:"kinds,omitempty" json:"kinds,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
+	Kinds      []string                  `form:"kinds,omitempty" json:"kinds,omitempty"`
 }
 
 // DeleteKubernetesResourceConditionalParams defines parameters for DeleteKubernetesResourceConditional.
@@ -50872,8 +50837,8 @@ type GetKubernetesSecurityPostureParams struct {
 
 // ListKubernetesPersistentVolumeClaimsParams defines parameters for ListKubernetesPersistentVolumeClaims.
 type ListKubernetesPersistentVolumeClaimsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesPersistentVolumeClaimDetailParams defines parameters for GetKubernetesPersistentVolumeClaimDetail.
@@ -50890,8 +50855,8 @@ type GetKubernetesPersistentVolumeClaimYamlParams struct {
 
 // ListKubernetesCronJobsParams defines parameters for ListKubernetesCronJobs.
 type ListKubernetesCronJobsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesCronJobDetailParams defines parameters for GetKubernetesCronJobDetail.
@@ -50920,8 +50885,8 @@ type GetKubernetesCronJobYamlParams struct {
 
 // ListKubernetesDaemonSetsParams defines parameters for ListKubernetesDaemonSets.
 type ListKubernetesDaemonSetsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesDaemonSetDetailParams defines parameters for GetKubernetesDaemonSetDetail.
@@ -50957,8 +50922,8 @@ type GetKubernetesDaemonSetYamlParams struct {
 
 // ListKubernetesDeploymentsParams defines parameters for ListKubernetesDeployments.
 type ListKubernetesDeploymentsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // DeleteKubernetesDeploymentParams defines parameters for DeleteKubernetesDeployment.
@@ -51001,8 +50966,8 @@ type GetKubernetesDeploymentYamlParams struct {
 
 // ListKubernetesJobsParams defines parameters for ListKubernetesJobs.
 type ListKubernetesJobsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesJobDetailParams defines parameters for GetKubernetesJobDetail.
@@ -51034,14 +50999,14 @@ type GetKubernetesJobYamlParams struct {
 
 // GetKubernetesWorkloadOverviewParams defines parameters for GetKubernetesWorkloadOverview.
 type GetKubernetesWorkloadOverviewParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // ListKubernetesPodsParams defines parameters for ListKubernetesPods.
 type ListKubernetesPodsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // DeleteKubernetesPodParams defines parameters for DeleteKubernetesPod.
@@ -51133,8 +51098,8 @@ type GetKubernetesPodYamlParams struct {
 
 // ListKubernetesReplicaSetsParams defines parameters for ListKubernetesReplicaSets.
 type ListKubernetesReplicaSetsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesReplicaSetDetailParams defines parameters for GetKubernetesReplicaSetDetail.
@@ -51160,8 +51125,8 @@ type GetKubernetesReplicaSetYamlParams struct {
 
 // ListKubernetesReplicationControllersParams defines parameters for ListKubernetesReplicationControllers.
 type ListKubernetesReplicationControllersParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // DeleteKubernetesReplicationControllerParams defines parameters for DeleteKubernetesReplicationController.
@@ -51193,8 +51158,8 @@ type GetKubernetesReplicationControllerYamlParams struct {
 
 // ListKubernetesStatefulSetsParams defines parameters for ListKubernetesStatefulSets.
 type ListKubernetesStatefulSetsParams struct {
-	// Namespace Omit to aggregate across namespaces when the operation supports cluster-wide reads.
-	Namespace KubernetesNamespaceQuery `form:"namespace,omitempty" json:"namespace,omitempty"`
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
 }
 
 // GetKubernetesStatefulSetDetailParams defines parameters for GetKubernetesStatefulSetDetail.
@@ -51603,11 +51568,13 @@ type ListManifestPackagesParams struct {
 	ApplicationID string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
 	ServiceID     string `form:"serviceId,omitempty" json:"serviceId,omitempty"`
 	ClusterID     string `form:"clusterId,omitempty" json:"clusterId,omitempty"`
-	Namespace     string `form:"namespace,omitempty" json:"namespace,omitempty"`
-	Search        string `form:"search,omitempty" json:"search,omitempty"`
-	Page          int    `form:"page,omitempty" json:"page,omitempty"`
-	PageSize      int    `form:"pageSize,omitempty" json:"pageSize,omitempty"`
-	Limit         int    `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Namespaces Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+	Namespaces KubernetesNamespacesQuery `form:"namespaces,omitempty" json:"namespaces,omitempty"`
+	Search     string                    `form:"search,omitempty" json:"search,omitempty"`
+	Page       int                       `form:"page,omitempty" json:"page,omitempty"`
+	PageSize   int                       `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+	Limit      int                       `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // SyncManifestPackageParams defines parameters for SyncManifestPackage.
@@ -53252,9 +53219,6 @@ type QueryClusterLogsJSONRequestBody = LogQuery
 
 // IssueClusterLogStreamTicketJSONRequestBody defines body for IssueClusterLogStreamTicket for application/json ContentType.
 type IssueClusterLogStreamTicketJSONRequestBody = LogQuery
-
-// CreateKubernetesNamespaceJSONRequestBody defines body for CreateKubernetesNamespace for application/json ContentType.
-type CreateKubernetesNamespaceJSONRequestBody = KubernetesNamespaceCreateInput
 
 // UpdateKubernetesNamespaceJSONRequestBody defines body for UpdateKubernetesNamespace for application/json ContentType.
 type UpdateKubernetesNamespaceJSONRequestBody = KubernetesNamespaceInput

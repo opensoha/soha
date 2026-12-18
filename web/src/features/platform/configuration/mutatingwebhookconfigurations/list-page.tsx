@@ -5,7 +5,7 @@ import { tableColumnPresets } from '@/utils/table-columns'
 import type { TableColumnsType } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import { ConfigurationNameLink, ConfigurationResourceListPage } from '../shared/list-page'
-import { MUTATING_WEBHOOK_TEMPLATE, type MutatingWebhookConfigurationResource } from './types'
+import { type MutatingWebhookConfigurationResource } from './types'
 
 export function ConfigurationMutatingWebhooksPage() {
   const { localeCode } = useI18n(),
@@ -45,8 +45,6 @@ export function ConfigurationMutatingWebhooksPage() {
       columns={columns}
       autoRefresh
       permissionKey="platform.configuration.mutating-webhook-configurations"
-      defaultTemplate={MUTATING_WEBHOOK_TEMPLATE}
-      singularLabel="MutatingWebhookConfiguration"
       emptyDescription={{
         zh_CN: '当前集群没有 MutatingWebhookConfiguration',
         en_US: 'No mutating webhook configurations in this cluster',

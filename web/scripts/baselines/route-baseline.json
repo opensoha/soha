@@ -42,7 +42,6 @@
       "src/features/platform/network/routes.ts",
       "src/features/platform/resource-comparison/routes.ts",
       "src/features/platform/resource-creation/routes.ts",
-      "src/features/platform/resource-monitoring/routes.ts",
       "src/features/platform/routes.ts",
       "src/features/platform/storage/routes.ts",
       "src/features/platform/workloads/routes.ts",
@@ -56,14 +55,14 @@
     ]
   },
   "summary": {
-    "runtimePaths": 295,
-    "metadataPaths": 295,
-    "overlappingPaths": 295,
+    "runtimePaths": 289,
+    "metadataPaths": 289,
+    "overlappingPaths": 289,
     "runtimeOnlyPaths": 0,
     "metadataOnlyPaths": 0,
     "inlineJsxPaths": 0,
-    "lazyRouteLoads": 248,
-    "lazySourceModules": 231
+    "lazyRouteLoads": 242,
+    "lazySourceModules": 230
   },
   "paths": {
     "runtime": [
@@ -306,12 +305,6 @@
       "/releases/:releaseId",
       "/resource-comparison",
       "/resource-creation",
-      "/resource-monitoring",
-      "/resource-monitoring/conntrack",
-      "/resource-monitoring/cpu",
-      "/resource-monitoring/memory",
-      "/resource-monitoring/overview",
-      "/resource-monitoring/pods",
       "/settings",
       "/settings/backup",
       "/settings/branding",
@@ -603,12 +596,6 @@
       "/releases/:releaseId",
       "/resource-comparison",
       "/resource-creation",
-      "/resource-monitoring",
-      "/resource-monitoring/conntrack",
-      "/resource-monitoring/cpu",
-      "/resource-monitoring/memory",
-      "/resource-monitoring/overview",
-      "/resource-monitoring/pods",
       "/settings",
       "/settings/backup",
       "/settings/branding",
@@ -900,12 +887,6 @@
       "/releases/:releaseId",
       "/resource-comparison",
       "/resource-creation",
-      "/resource-monitoring",
-      "/resource-monitoring/conntrack",
-      "/resource-monitoring/cpu",
-      "/resource-monitoring/memory",
-      "/resource-monitoring/overview",
-      "/resource-monitoring/pods",
       "/settings",
       "/settings/backup",
       "/settings/branding",
@@ -1944,36 +1925,6 @@
         "source": "@/features/platform/resource-creation/modal-redirect"
       },
       {
-        "exportName": "ResourceMonitoringConntrackPage",
-        "moduleExport": "ResourceMonitoringConntrackPage",
-        "source": "@/features/platform/resource-monitoring/page"
-      },
-      {
-        "exportName": "ResourceMonitoringCPUPage",
-        "moduleExport": "ResourceMonitoringCPUPage",
-        "source": "@/features/platform/resource-monitoring/page"
-      },
-      {
-        "exportName": "ResourceMonitoringEntry",
-        "moduleExport": "ResourceMonitoringEntry",
-        "source": "@/features/platform/resource-monitoring/page"
-      },
-      {
-        "exportName": "ResourceMonitoringMemoryPage",
-        "moduleExport": "ResourceMonitoringMemoryPage",
-        "source": "@/features/platform/resource-monitoring/page"
-      },
-      {
-        "exportName": "ResourceMonitoringOverviewPage",
-        "moduleExport": "ResourceMonitoringOverviewPage",
-        "source": "@/features/platform/resource-monitoring/page"
-      },
-      {
-        "exportName": "ResourceMonitoringPodsPage",
-        "moduleExport": "ResourceMonitoringPodsPage",
-        "source": "@/features/platform/resource-monitoring/page"
-      },
-      {
         "exportName": "RuntimeConfigurationPage",
         "moduleExport": "RuntimeConfigurationPage",
         "source": "@/features/settings/runtime-configuration/page"
@@ -2380,7 +2331,6 @@
       "@/features/platform/overview-page",
       "@/features/platform/resource-comparison/page",
       "@/features/platform/resource-creation/modal-redirect",
-      "@/features/platform/resource-monitoring/page",
       "@/features/platform/storage/persistent-volume-claims/detail-page",
       "@/features/platform/storage/persistent-volume-claims/list-page",
       "@/features/platform/storage/persistent-volumes/detail-page",
@@ -2708,14 +2658,6 @@
       "@/features/platform/overview-page": ["OverviewPage"],
       "@/features/platform/resource-comparison/page": ["ResourceComparisonPage"],
       "@/features/platform/resource-creation/modal-redirect": ["ResourceCreationModalRedirect"],
-      "@/features/platform/resource-monitoring/page": [
-        "ResourceMonitoringConntrackPage",
-        "ResourceMonitoringCPUPage",
-        "ResourceMonitoringEntry",
-        "ResourceMonitoringMemoryPage",
-        "ResourceMonitoringOverviewPage",
-        "ResourceMonitoringPodsPage"
-      ],
       "@/features/platform/storage/persistent-volume-claims/detail-page": ["StoragePvcDetailPage"],
       "@/features/platform/storage/persistent-volume-claims/list-page": ["StoragePvcPage"],
       "@/features/platform/storage/persistent-volumes/detail-page": ["StoragePvDetailPage"],
@@ -2784,5 +2726,5 @@
       "@/features/virtualization/virtual-machines/list-page": ["VirtualizationVmsPage"]
     }
   },
-  "generatedAt": "2026-12-09T11:07:37.097Z"
+  "generatedAt": "2026-12-17T05:09:06.540Z"
 }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { App, Button, Card, Form, Popconfirm, Progress, Space, Typography } from 'antd'
-import { ReloadOutlined, RightOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import {
@@ -121,7 +121,7 @@ function WorkflowRunCard({
             <Text strong ellipsis title={run.workflowName}>
               {run.workflowName}
             </Text>
-            <RightOutlined aria-hidden="true" />
+            <AnimatedIcon name="chevron-right" />
           </Link>
           <Text type="secondary" ellipsis title={run.id}>
             {run.id}
@@ -236,7 +236,7 @@ function BatchRunCard({ batch }: { batch: DeliveryBatch }) {
             <Text strong ellipsis title={batch.definition.name}>
               {batch.definition.name}
             </Text>
-            <RightOutlined aria-hidden="true" />
+            <AnimatedIcon name="chevron-right" />
           </Link>
           <Text type="secondary" ellipsis title={batch.id}>
             {batch.id}
@@ -306,7 +306,7 @@ function BuildRunCard({ build }: { build: BuildRecord }) {
                 label('applicationName') ||
                 (english ? 'Build execution' : '构建执行')}
             </Text>
-            <RightOutlined aria-hidden="true" />
+            <AnimatedIcon name="chevron-right" />
           </Link>
           <Text type="secondary" ellipsis title={build.id}>
             {build.id}
@@ -466,7 +466,7 @@ export function ExecutionHistoryPage() {
                 </Button>
                 <ManagementIconButton
                   aria-label={english ? 'Refresh executions' : '刷新执行记录'}
-                  icon={<ReloadOutlined />}
+                  icon={<AnimatedIcon name="refresh-cw" />}
                   loading={history.isFetching}
                   tooltip={english ? 'Refresh' : '刷新'}
                   onClick={() => void history.refetch()}

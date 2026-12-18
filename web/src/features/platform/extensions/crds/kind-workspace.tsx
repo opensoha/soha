@@ -8,7 +8,6 @@ import { KubernetesResourceTable } from '@/features/platform/shared/kubernetes-r
 import { ResourceStatusCell } from '@/features/platform/shared/resource-table-cells'
 import {
   ManagementIconButton,
-  ManagementQueryField,
   ManagementSearchableListPane,
   ManagementState,
   ManagementTableToolbar,
@@ -36,10 +35,14 @@ import {
   useWorkloadRefresh,
 } from '@/features/platform/workloads/shared/workload-refresh'
 import { formatAgeSeconds, formatRelativeTime } from '@/utils/time'
-import { ArrowLeftOutlined, DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType, TableProps } from 'antd'
-import { App, Button, Card, Descriptions, Popconfirm, Select, Spin } from 'antd'
+import { App, Button, Card, Descriptions, Popconfirm, Spin } from 'antd'
+import { ResourceNamespaceSelect } from '@/features/platform/shared/resource-namespace-select'
+import {
+  ResourceNamespaceProvider,
+  useResourceNamespaces,
+} from '@/features/platform/shared/use-resource-namespaces'
 import {
   lazy,
   memo,
@@ -53,8 +56,12 @@ import {
 } from 'react'
 import { useBeforeUnload, useLocation, useSearchParams } from 'react-router-dom'
 import { CRDInstanceOverview } from './instance-overview'
-import { ResourceQueryPanel } from '../shared/resource-query-panel'
-import { includesSearch, normalizeSearchKeyword } from '../shared/search'
+import { ResourceSearchInput } from '@/features/platform/shared/resource-search-input'
+import {
+  compileResourceSearch,
+  matchesCompiledSearch,
+  useResourceSearch,
+} from '@/features/platform/shared/resource-search'
 import './instance-workspace.css'
 import { crdMutations } from './mutations'
 import { buildCRDApiGroupDetailPath } from './paths'
@@ -62,6 +69,7 @@ import { crdQueries } from './queries'
 import type { CRD, CRDResourceInstance } from './types'
 import { getServedVersions, isNamespacedCRD } from './utils'
 import type { CRDEditorState } from './use-navigation-guard'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const CRDResourceEditorModal = lazy(async () => ({
   default: (await import('./resource-editor-modal')).CRDResourceEditorModal,
@@ -160,7 +168,11 @@ export function CRDKindWorkspace({
       event.returnValue = ''
     }
   })
-  const keyword = normalizeSearchKeyword(useDeferredValue(kindSearch))
+  const deferredKindSearch = useDeferredValue(kindSearch)
+  const compiledKindSearch = useMemo(
+    () => compileResourceSearch(deferredKindSearch, false),
+    [deferredKindSearch],
+  )
   const leaveResource = (action: () => void) => {
     if (onLeave) return onLeave(action)
     if (editorState.busy) return
@@ -188,7 +200,10 @@ export function CRDKindWorkspace({
         activeKey={crd.name}
         getItemKey={(kind: CRD) => kind.name}
         items={kinds.filter((kind) =>
-          includesSearch([kind.kind, kind.name, kind.plural, ...getServedVersions(kind)], keyword),
+          matchesCompiledSearch(
+            [kind.kind, kind.name, kind.plural, ...getServedVersions(kind)],
+            compiledKindSearch,
+          ),
         )}
         searchValue={kindSearch}
         onSearchChange={setKindSearch}
@@ -241,14 +256,22 @@ function CRDInstancesWorkspace({
 }) {
   const { t, localeCode } = useI18n()
   const zh = localeCode === 'zh_CN'
-  const { clusterId, namespace: storedNamespace, setNamespace } = usePlatformScopeStore()
+  const { clusterId } = usePlatformScopeStore()
+  const namespacedCRD = isNamespacedCRD(crd)
+  const resourceNamespace = useResourceNamespaces(`crd:${crd.name}`, {
+    enabled: namespacedCRD,
+  })
   const [params, setParams] = useSearchParams()
   const { key: locationKey } = useLocation()
   // List scope and the selected object's namespace are deliberately separate.
-  const namespace = params.has('namespace') ? params.get('namespace') || null : storedNamespace
+  const namespace = namespacedCRD ? resourceNamespace.namespacesParam : null
+  const createDefaultNamespace = namespacedCRD
+    ? (resourceNamespace.defaultCreateNamespace ?? null)
+    : null
   const resourceName = params.get('resource')
-  const resourceNamespace = params.get('resourceNamespace') || ''
+  const resourceNamespaceParam = params.get('resourceNamespace') || ''
   const resourceView = Boolean(resourceName)
+  const queryNamespace = resourceView && namespacedCRD ? resourceNamespaceParam : namespace
   const tab = params.get('tab') || (resourceView ? 'overview' : 'instances')
   const refreshSettings = useWorkloadRefresh()
   const scopedParams = useCallback(
@@ -256,13 +279,14 @@ function CRDInstancesWorkspace({
       const next = new URLSearchParams(previous)
       next.set('kind', crd.name)
       if (clusterId) next.set('clusterId', clusterId)
-      next.set('namespace', namespace || '')
+      next.delete('namespace')
+      next.delete('namespaces')
       Object.entries(changes).forEach(([key, value]) =>
         value === null ? next.delete(key) : next.set(key, value),
       )
       return next
     },
-    [crd.name, clusterId, namespace],
+    [crd.name, clusterId],
   )
   const updateView = useCallback(
     (changes: Record<string, string | null>, replace = false) =>
@@ -279,24 +303,32 @@ function CRDInstancesWorkspace({
     uid: string
   } | null>(null)
   const [editingTarget, setEditingTarget] = useState<string | null>(null)
-  const editing = tab === 'yaml' && editingTarget === `${resourceNamespace}/${resourceName}`
+  const editing = tab === 'yaml' && editingTarget === `${resourceNamespaceParam}/${resourceName}`
   const [editorState, setEditorState] = useState({ dirty: false, busy: false })
   const [createEditorState, setCreateEditorState] = useState({ dirty: false, busy: false })
-  const [searchKeyword, setSearchKeyword] = useState('')
+  const search = useResourceSearch()
   const [sort, setSort] = useState<{ key?: string; order?: 'ascend' | 'descend' | null }>({})
-  const keyword = normalizeSearchKeyword(useDeferredValue(searchKeyword))
   const disabled = capability.disabled
   const namespacesQuery = useQuery({
     ...namespaceQueries.list(toClusterScope(clusterId)),
-    enabled: Boolean(clusterId) && isNamespacedCRD(crd) && !capability.disabled,
+    enabled: Boolean(clusterId) && namespacedCRD && !capability.disabled,
   })
-  const namespaces = readableQueryData(namespacesQuery) ?? []
   const accessQuery = useQuery(
-    crdQueries.access(clusterId, crd, namespace, !capability.isLoading && !disabled),
+    crdQueries.access(
+      clusterId,
+      crd,
+      createDefaultNamespace,
+      !resourceView && !capability.isLoading && !disabled,
+    ),
   )
   const visibleAccessQueryData = readableQueryData(accessQuery)
   const resourcesQuery = useQuery({
-    ...crdQueries.resources(clusterId, crd, namespace, !capability.isLoading && !disabled),
+    ...crdQueries.resources(
+      clusterId,
+      crd,
+      queryNamespace,
+      !capability.isLoading && !disabled && (!resourceView || !namespacedCRD || !!queryNamespace),
+    ),
     refetchInterval: (query) =>
       !editing &&
       !editorState.dirty &&
@@ -336,7 +368,7 @@ function CRDInstancesWorkspace({
   const filtered = useMemo(
     () =>
       resources.filter((record) =>
-        includesSearch(
+        matchesCompiledSearch(
           [
             record.name,
             record.namespace,
@@ -345,10 +377,10 @@ function CRDInstancesWorkspace({
             record.status,
             ...Object.entries(record.summary ?? {}).flatMap(([key, value]) => [key, value]),
           ],
-          keyword,
+          search.compiled,
         ),
       ),
-    [resources, keyword, crd.kind, crd.group, crd.version],
+    [resources, search.compiled, crd.kind, crd.group, crd.version],
   )
   const resourcesReadable =
     resourcesQuery.isEnabled && (!resourcesQuery.isError || visibleResourcesQueryData !== undefined)
@@ -357,11 +389,11 @@ function CRDInstancesWorkspace({
       ? (resources.find(
           (record) =>
             record.name === resourceName &&
-            (!isNamespacedCRD(crd) || (record.namespace || '') === resourceNamespace),
+            (!isNamespacedCRD(crd) || (record.namespace || '') === resourceNamespaceParam),
         ) ??
         ((editing || resourcesQuery.isFetching || resourcesQuery.isError) &&
         selection?.name === resourceName &&
-        (selection.namespace || '') === resourceNamespace
+        (selection.namespace || '') === resourceNamespaceParam
           ? selection
           : undefined))
       : undefined
@@ -393,8 +425,7 @@ function CRDInstancesWorkspace({
       !servedVersion ||
       resource.apiVersion !== instanceAPI.apiVersion ||
       resource.scopeMode !== (namespaced ? 'namespace' : 'cluster') ||
-      Boolean(resource.namespace) !== namespaced ||
-      (namespaced && namespace && resource.namespace !== namespace)
+      Boolean(resource.namespace) !== namespaced
     )
       return null
     const instance = resources.find(
@@ -529,7 +560,7 @@ function CRDInstancesWorkspace({
   const backButton = (
     <Button
       autoInsertSpace={false}
-      icon={<ArrowLeftOutlined />}
+      icon={<AnimatedIcon name="arrow-left" />}
       disabled={busy}
       onClick={returnToInstances}
     >
@@ -550,14 +581,14 @@ function CRDInstancesWorkspace({
       await removeAsync({
         clusterId,
         crd,
-        namespace: record.namespace ?? namespace,
+        namespace: record.namespace,
         resourceName: record.name,
         expectedUid: uid,
       })
-      if (resourceName === record.name && resourceNamespace === (record.namespace || ''))
+      if (resourceName === record.name && resourceNamespaceParam === (record.namespace || ''))
         setReturnAfterDelete({ locationKey, uid })
     },
-    [clusterId, crd, namespace, removeAsync, resourceName, resourceNamespace, locationKey],
+    [clusterId, crd, removeAsync, resourceName, resourceNamespaceParam, locationKey],
   )
   const deleteButton = (record: CRDResourceInstance) =>
     !record.deletingAt && hasAllowedAction(record.allowedActions, 'delete') ? (
@@ -584,7 +615,7 @@ function CRDInstancesWorkspace({
       >
         <ManagementIconButton
           danger
-          icon={<DeleteOutlined />}
+          icon={<AnimatedIcon name="trash-2" />}
           aria-label={t('common.delete', 'Delete')}
           tooltip={t('common.delete', 'Delete')}
           disabled={platformWriteBlocked || disabled || busy || editing || !record.uid}
@@ -599,7 +630,7 @@ function CRDInstancesWorkspace({
             {
               key: 'edit',
               label: t('common.edit', 'Edit'),
-              icon: <EditOutlined />,
+              icon: <AnimatedIcon name="pencil" />,
               disabled: platformWriteBlocked || disabled || busy || Boolean(record.deletingAt),
               reason: disabled ? capability.reason : undefined,
               run: () => openResource(record, true),
@@ -611,7 +642,7 @@ function CRDInstancesWorkspace({
             {
               key: 'delete',
               label: t('common.delete', 'Delete'),
-              icon: <DeleteOutlined />,
+              icon: <AnimatedIcon name="trash-2" />,
               danger: true,
               disabled: platformWriteBlocked || disabled || busy || editing || !record.uid,
               reason: !record.uid
@@ -664,10 +695,10 @@ function CRDInstancesWorkspace({
 
   const selectNamespace = useCallback(
     (value: string) => {
-      setNamespace(value)
-      updateView({ namespace: value })
+      resourceNamespace.selectSingle(value)
+      updateView({ resource: null, resourceNamespace: null, tab: 'instances' })
     },
-    [setNamespace, updateView],
+    [resourceNamespace, updateView],
   )
   const columns = useMemo<TableColumnsType<CRDResourceInstance>>(
     () => [
@@ -813,7 +844,7 @@ function CRDInstancesWorkspace({
     </Card>
   )
   return (
-    <>
+    <ResourceNamespaceProvider value={resourceNamespace.contextValue}>
       {resourceActions.confirmation}
       <ReadFeedback canRead={accessQuery.isEnabled} query={accessQuery} label="资源权限" />
       {resourceView ? (
@@ -864,55 +895,55 @@ function CRDInstancesWorkspace({
               label: zh ? '实例' : 'Instances',
               children: (
                 <div className="soha-crd-instance-list">
-                  <ResourceQueryPanel
-                    searchKeyword={searchKeyword}
-                    setSearchKeyword={(value) => {
-                      setSearchKeyword(value)
-                    }}
-                    placeholder={
-                      zh ? '搜索实例 / 命名空间 / 摘要' : 'Search instance / namespace / summary'
-                    }
-                  >
-                    {isNamespacedCRD(crd) ? (
-                      <ManagementQueryField label={zh ? '命名空间' : 'Namespace'} width={240}>
-                        <Select
-                          aria-label={zh ? '选择资源命名空间' : 'Select resource namespace'}
-                          disabled={!clusterId || busy}
-                          loading={namespacesQuery.isLoading}
-                          showSearch={{ optionFilterProp: 'label' }}
-                          value={namespace ?? ''}
-                          options={[
-                            { value: '', label: zh ? '全部命名空间' : 'All namespaces' },
-                            ...namespaces.map((item) => ({ value: item.name, label: item.name })),
-                          ]}
-                          onChange={(value) =>
-                            onLeave(() => {
-                              setSelection(undefined)
-                              setNamespace(value || null)
-                              updateView({
-                                namespace: value,
-                                resource: null,
-                                resourceNamespace: null,
-                                tab: 'instances',
-                              })
-                            })
-                          }
-                        />
-                      </ManagementQueryField>
-                    ) : null}
-                  </ResourceQueryPanel>
                   <KubernetesResourceTable
                     resourceKey={`crd-instances:${crd.group}/${crd.kind}/${crd.version}`}
                     resourceLabel={crd.kind}
                     allRows={resources}
-                    filterKey={keyword}
+                    filterKey={search.filterKey}
                     scopeMode={isNamespacedCRD(crd) ? 'namespace' : 'cluster'}
+                    toolbarLeading={
+                      <>
+                        {namespacedCRD ? (
+                          <ResourceNamespaceSelect
+                            bare
+                            clusterId={clusterId}
+                            selectedList={resourceNamespace.selectedList}
+                            isAll={resourceNamespace.isAll}
+                            namespaces={resourceNamespace.namespaces}
+                            namespacesLoading={resourceNamespace.namespacesLoading}
+                            onChange={(next) =>
+                              onLeave(() => {
+                                setSelection(undefined)
+                                resourceNamespace.setSelection(next)
+                                updateView({
+                                  resource: null,
+                                  resourceNamespace: null,
+                                  tab: 'instances',
+                                })
+                              })
+                            }
+                          />
+                        ) : null}
+                        <ResourceSearchInput
+                          value={search.keyword}
+                          onChange={search.setKeyword}
+                          regexMode={search.regexMode}
+                          onRegexModeChange={search.setRegexMode}
+                          invalid={search.compiled.invalid}
+                          invalidMessage={search.compiled.error}
+                          placeholder={
+                            zh
+                              ? '搜索实例 / 命名空间 / 摘要'
+                              : 'Search instance / namespace / summary'
+                          }
+                        />
+                      </>
+                    }
                     columns={effectiveColumns}
                     dataSource={filtered}
                     rowKey={resourceKey}
                     scroll={TABLE_SCROLL}
                     localSorting
-                    enableDensity
                     columnSettingIconOnly
                     columnSettingPlacement="header"
                     loading={resourcesQuery.isLoading || capability.isLoading}
@@ -926,12 +957,12 @@ function CRDInstancesWorkspace({
                         <Button
                           autoInsertSpace={false}
                           type="primary"
-                          icon={<PlusOutlined />}
+                          icon={<AnimatedIcon name="plus" />}
                           aria-label={zh ? '新建实例' : 'Create instance'}
                           disabled={!canCreate || busy}
                           onClick={() =>
                             switchResource(() => {
-                              setCreateNamespace(namespace)
+                              setCreateNamespace(createDefaultNamespace)
                               setCreateOpen(true)
                             })
                           }
@@ -951,7 +982,7 @@ function CRDInstancesWorkspace({
                         description={
                           disabled
                             ? capability.reason
-                            : searchKeyword
+                            : search.keyword
                               ? zh
                                 ? '没有匹配的实例，请调整搜索条件。'
                                 : 'No matching instances. Adjust your search.'
@@ -1058,6 +1089,6 @@ function CRDInstancesWorkspace({
           />
         </Suspense>
       ) : null}
-    </>
+    </ResourceNamespaceProvider>
   )
 }

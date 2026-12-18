@@ -2,9 +2,14 @@ import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { baselineResponse } from '../fixtures/baseline-data'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { expectWorkloadDetailFrame } from '../fixtures/workload-detail-geometry'
+import { activeInspector, closeInspectorButton, switchThemeMode } from '../fixtures/shell'
 const path = '/workloads/daemonsets/db?clusterId=cluster-a&namespace=monitoring'
 const prefix = '/api/v1/clusters/cluster-a/workloads/daemonsets/db'
-async function setup(context: BrowserContext, page: Page, { readonly = false, count = 3 } = {}) {
+async function setup(
+  context: BrowserContext,
+  page: Page,
+  { readonly = false, count = 3, allowSessions = false } = {},
+) {
   const state = {
     writes: [] as string[],
     reads: [] as string[],
@@ -16,6 +21,7 @@ async function setup(context: BrowserContext, page: Page, { readonly = false, co
   const pods = Array.from({ length: count }, (_, index) => ({
     name: `db-${String(index).padStart(3, '0')}`,
     namespace: 'monitoring',
+    uid: `pod-uid-${index}`,
     phase: 'Running',
     readyContainers: '1/1',
     restarts: 0,
@@ -69,6 +75,7 @@ status:
       body.data.permissionKeys.push(
         'platform.workloads.daemon-sets.view',
         'platform.pods.view',
+        ...(allowSessions ? ['platform.pods.logs', 'platform.pods.exec'] : []),
         'platform.nodes.view',
         'platform.network.services.view',
         'platform.storage.persistent-volume-claims.view',
@@ -246,7 +253,19 @@ status:
             },
           }
     if (endpoint === '/api/v1/clusters/cluster-a/workloads/pods')
-      return { body: { items: pods.map((p) => ({ ...p, cpu: '0', memory: '32Mi' })) } }
+      return {
+        body: {
+          items: pods.map((pod, index) => {
+            const usage = { ...pod, cpu: '0', memory: '32Mi' }
+            if (!allowSessions) return usage
+            return {
+              ...usage,
+              uid: index === 2 ? 'recreated-uid' : pod.uid,
+              allowedActions: ['view', 'logs', 'exec'],
+            }
+          }),
+        },
+      }
     if (endpoint === '/api/v1/clusters/cluster-a/events')
       return {
         body: {
@@ -277,7 +296,7 @@ test('DaemonSet: eight aligned tabs, native coverage, template history and scope
   context,
   page,
 }, info) => {
-  const { state, evidence } = await setup(context, page)
+  const { state, evidence } = await setup(context, page, { allowSessions: true })
   await page.goto(path)
   await expect(page.locator('.soha-workload-detail-header h1')).toHaveText('db')
   await expect(page.getByRole('tab')).toHaveCount(8)
@@ -286,12 +305,22 @@ test('DaemonSet: eight aligned tabs, native coverage, template history and scope
   await expect(page.getByRole('button', { name: '扩缩容', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '回滚', exact: true })).toHaveCount(0)
   await expectWorkloadDetailFrame(page)
+  const header = page.locator('.soha-workload-detail-header')
+  await expect(header.getByRole('button', { name: '终端', exact: true })).toBeEnabled()
+  const logs = header.getByRole('button', { name: '日志', exact: true })
+  await expect(logs).toBeEnabled()
+  await logs.click()
+  await expect(page.getByRole('menuitem', { name: 'db-000', exact: true })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'db-001', exact: true })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'db-002', exact: true })).toHaveCount(0)
+  await logs.click()
   await page.getByRole('tab', { name: '版本历史', exact: true }).click()
   await expect(page.locator('.soha-workload-history-row')).toHaveCount(2)
   await expect(page.locator('.soha-workload-history-row').first()).toContainText('当前模板')
   await page.getByRole('button', { name: '查看版本 4 模板与差异', exact: true }).click()
-  await expect(page.getByRole('dialog')).toContainText('ControllerRevision')
-  await page.getByRole('dialog').getByRole('button', { name: '关闭', exact: true }).click()
+  const revisionInspector = activeInspector(page, 'platform-workload-revision-inspector')
+  await expect(revisionInspector).toContainText('ControllerRevision')
+  await closeInspectorButton(revisionInspector).click()
   await page.getByRole('tab', { name: '事件', exact: true }).click()
   await expect(page.getByRole('tabpanel', { name: '事件', exact: true })).toContainText(
     'SuccessfulCreate',
@@ -399,7 +428,7 @@ test('DaemonSet: related-resource cards remain bounded on narrow and dark layout
   ).toBeVisible()
   for (const dark of [false, true]) {
     await page.setViewportSize({ width: 1440, height: 1000 })
-    if (dark) await page.getByLabel('切换到深色模式').click()
+    if (dark) await switchThemeMode(page, 'dark')
     for (const width of [1440, 900, 320]) {
       await page.setViewportSize({ width, height: 1000 })
       await expect

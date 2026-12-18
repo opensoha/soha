@@ -261,8 +261,10 @@ test('CronJob seven tabs, retained execution metrics, selected Job Pods and scop
   await page.getByRole('textbox', { name: '搜索 Job' }).fill('nightly-001')
   await expect(page.getByRole('link', { name: 'nightly-001', exact: true })).toHaveAttribute(
     'href',
-    /namespace=monitoring/,
+    '/workloads/jobs/nightly-001?clusterId=cluster-a&namespace=monitoring',
   )
+  await expect(page.getByText('打开 Job 查看 Pod 或启动实时会话。', { exact: false })).toBeVisible()
+  await expect(page.getByRole('button', { name: '终端', exact: true })).toHaveCount(0)
   await expect(page.getByText('失败', { exact: true }).last()).toBeVisible()
   await page.getByRole('button', { name: '刷新 CronJob', exact: true }).click()
   await expect(page.getByRole('textbox', { name: '搜索 Job' })).toHaveValue('nightly-001')

@@ -43,13 +43,20 @@ func TestHighFrequencyOpsAlignmentCommands(t *testing.T) {
 			args:       []string{"k8s", "overview", "--cluster-id", "cluster-1", "--namespace", "prod", "--profile", "dev"},
 			wantMethod: http.MethodGet,
 			wantPath:   "/api/v1/clusters/cluster-1/workloads/overview",
-			wantQuery:  "namespace=prod",
+			wantQuery:  "namespaces=prod",
 		},
 		{
 			name:       "k8s tls-certs list",
 			args:       []string{"k8s", "tls-certs", "list", "--cluster-id", "cluster-1", "--profile", "dev"},
 			wantMethod: http.MethodGet,
 			wantPath:   "/api/v1/clusters/cluster-1/network/tls-certificates",
+		},
+		{
+			name:       "k8s tls-certs list scoped",
+			args:       []string{"k8s", "tls-certs", "list", "--cluster-id", "cluster-1", "--namespace", "prod", "--profile", "dev"},
+			wantMethod: http.MethodGet,
+			wantPath:   "/api/v1/clusters/cluster-1/network/tls-certificates",
+			wantQuery:  "namespaces=prod",
 		},
 		{
 			name:       "k8s tls-certs retry",

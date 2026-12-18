@@ -20,6 +20,11 @@
 .soha-topology-filters > .ant-select {
   min-width: 148px;
 }
+.soha-topology-filters > .ant-select.soha-resource-namespace-select {
+  flex: 0 0 210px;
+  width: 210px;
+  min-width: 170px;
+}
 .soha-topology-time {
   display: block;
   margin-top: 12px;
@@ -36,7 +41,7 @@
 }
 .soha-topology-canvas {
   height: clamp(460px, calc(100dvh - 348px), 900px);
-  border: 1px solid color-mix(in srgb, var(--soha-border-color) 76%, transparent);
+  border: 1px solid color-mix(in srgb, var(--soha-border) 76%, transparent);
   border-radius: var(--soha-radius-panel);
   overflow: hidden;
   background:
@@ -45,7 +50,7 @@
       color-mix(in srgb, var(--soha-primary) 5%, transparent),
       transparent 48%
     ),
-    var(--soha-fill-weak);
+    var(--soha-slot);
 }
 .soha-topology-node {
   width: 252px;
@@ -55,12 +60,12 @@
   width: 100%;
   text-align: left;
   padding: 12px 14px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-left: 3px solid var(--soha-graph-scope);
   border-radius: var(--soha-radius-control);
-  background: var(--soha-bg-surface);
-  color: var(--soha-text-primary);
-  box-shadow: 0 8px 20px -14px rgba(15, 23, 42, 0.16);
+  background: var(--soha-paper);
+  color: var(--soha-text);
+  box-shadow: none;
   cursor: pointer;
   font: inherit;
   min-height: 112px;
@@ -71,8 +76,8 @@
 }
 .soha-topology-node-card:hover {
   transform: translateY(-1px);
-  border-color: color-mix(in srgb, var(--soha-primary) 42%, var(--soha-border-color));
-  box-shadow: 0 12px 26px -16px rgba(15, 23, 42, 0.24);
+  border-color: color-mix(in srgb, var(--soha-primary) 42%, var(--soha-border));
+  box-shadow: none;
 }
 .soha-topology-node-card:focus-visible {
   outline: 2px solid var(--soha-primary);
@@ -89,7 +94,7 @@
   justify-content: space-between;
   gap: 8px;
   font-size: var(--soha-font-size-supporting);
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   margin-bottom: 8px;
 }
 .soha-topology-node-title {
@@ -102,7 +107,7 @@
 }
 .soha-topology-node-subtitle {
   display: block;
-  color: var(--soha-text-tertiary);
+  color: var(--soha-muted);
   font-size: var(--soha-font-size-supporting);
   margin-top: 6px;
   overflow: hidden;
@@ -132,7 +137,7 @@
 .soha-topology-match,
 .soha-topology-relation,
 .soha-topology-coverage {
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-border);
   padding: 12px 0;
   display: flex;
   flex-direction: column;
@@ -165,6 +170,11 @@
   .soha-topology-filters > .ant-select {
     flex: 1;
   }
+  .soha-topology-filters > .ant-select.soha-resource-namespace-select {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .soha-topology-page * {
@@ -188,7 +198,7 @@
 .soha-topology-metadata > summary,
 .soha-topology-isolated > summary {
   cursor: pointer;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   margin-bottom: 8px;
 }
 .soha-topology-neighbors h4 {
@@ -226,8 +236,8 @@
 }
 .soha-topology-filter-card.ant-card {
   border-radius: var(--soha-radius-panel);
-  border-color: var(--soha-border-color);
-  box-shadow: 0 4px 14px -8px rgba(15, 23, 42, 0.06);
+  border-color: var(--soha-border);
+  box-shadow: none;
 }
 .soha-topology-filter-card > .ant-card-body {
   padding: 12px 16px;
@@ -235,7 +245,7 @@
 .soha-topology-main-card.ant-card,
 .soha-topology-inspector.ant-card {
   border-radius: var(--soha-radius-panel);
-  border-color: var(--soha-border-color);
+  border-color: var(--soha-border);
 }
 .soha-topology-main-card {
   min-width: 0;
@@ -245,7 +255,7 @@
 }
 .soha-topology-count {
   font-size: var(--soha-font-size-supporting);
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-topology-view-controls {
   display: flex;
@@ -266,17 +276,17 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--soha-text-tertiary);
+  background: var(--soha-muted);
 }
 .soha-topology-read-status.is-success {
-  background: var(--soha-success);
+  background: var(--soha-green);
 }
 .soha-topology-read-status.is-loading,
 .soha-topology-read-status.is-partial {
-  background: var(--soha-warning);
+  background: var(--soha-amber);
 }
 .soha-topology-read-status.is-error {
-  background: var(--soha-error);
+  background: var(--soha-red);
 }
 .soha-topology-inspector {
   min-width: 0;
@@ -299,11 +309,11 @@
   display: flex;
   align-items: baseline;
   gap: 8px;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-topology-coverage-summary strong {
   font-size: var(--soha-font-size-summary);
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
 }
 .soha-topology-coverage-panel .ant-select {
   min-width: 150px;
@@ -337,4 +347,29 @@
 .soha-topology-read-status:focus-visible {
   outline: 2px solid var(--soha-primary);
   outline-offset: 6px;
+}
+@container soha-stage (max-width: 650px) {
+  .soha-topology-filters > .ant-input-affix-wrapper {
+    max-width: none;
+    width: 100%;
+  }
+  .soha-topology-canvas {
+    height: 460px;
+  }
+  .soha-topology-filters > .ant-select {
+    flex: 1;
+  }
+  .soha-topology-filter-card > .ant-card-body,
+  .soha-topology-main-card > .ant-card-body {
+    padding: 12px;
+  }
+  .soha-topology-context {
+    display: none;
+  }
+}
+
+@container soha-inspector (max-width: 480px) {
+  .soha-topology-coverage-summary {
+    gap: 12px 16px;
+  }
 }

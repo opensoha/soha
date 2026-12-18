@@ -45,7 +45,7 @@ describe('workload relation paths', () => {
         'selected-ns',
         'cluster-a',
       ),
-    ).toBe('/workloads/replicasets/api-7d9?clusterId=cluster-a&namespace=selected-ns')
+    ).toBe('/workloads/replicasets/api-7d9?clusterId=cluster-a&namespace=team-a')
     expect(
       buildRelatedResourcePath(
         { kind: 'ReplicationController', name: 'legacy', namespace: 'team-a' },
@@ -82,7 +82,7 @@ describe('workload relation paths', () => {
   })
 
   it('keeps cluster and namespace scope in workload detail links', () => {
-    expect(buildWorkloadDetailPath('pods', 'api/server', null, 'team/a', 'cluster/a')).toBe(
+    expect(buildWorkloadDetailPath('pods', 'api/server', 'team/a', 'cluster/a')).toBe(
       '/workloads/pods/api%2Fserver?clusterId=cluster%2Fa&namespace=team%2Fa',
     )
   })

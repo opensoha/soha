@@ -1,4 +1,4 @@
-import { PlayCircleOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Space, Tag, Typography, type TableColumnsType } from 'antd'
 import { ReadFeedback } from '@/components/request-feedback'
@@ -133,7 +133,7 @@ export function QualityGatesTab({
                   <Button
                     type="link"
                     size="small"
-                    icon={<PlayCircleOutlined />}
+                    icon={<AnimatedIcon name="play-circle" />}
                     style={{ padding: 0 }}
                     onClick={() => onTriggerPlan(plan.testPlanId)}
                   >

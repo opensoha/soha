@@ -1,11 +1,11 @@
 import { ContextFeedback } from '@/components/context-feedback'
-import { operationModalStyles } from '@/components/modal-styles'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { useI18n } from '@/i18n'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
-import { PlusOutlined, QuestionCircleOutlined, StopOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type {
   NetworkRuntimeEnrollment,
   NetworkRuntimeEnrollmentInput,
@@ -176,7 +176,7 @@ export function NetworkEnrollmentPane({
                     ? [
                         {
                           key: 'revoke',
-                          icon: <StopOutlined />,
+                          icon: <AnimatedIcon name="circle-stop" />,
                           label: t('networkAccess.enrollment.revoke', '吊销注册令牌'),
                           danger: true,
                           disabled: operationBlocked,
@@ -243,7 +243,7 @@ export function NetworkEnrollmentPane({
                     </Typography.Paragraph>
                   }
                 >
-                  <Button type="text" icon={<QuestionCircleOutlined aria-hidden />}>
+                  <Button type="text" icon={<AnimatedIcon name="circle-help" />}>
                     {t('networkAccess.radius.help', '接入说明')}
                   </Button>
                 </Popover>
@@ -251,7 +251,7 @@ export function NetworkEnrollmentPane({
               {canCreate ? (
                 <Button
                   type="primary"
-                  icon={<PlusOutlined />}
+                  icon={<AnimatedIcon name="plus" />}
                   onClick={openCreate}
                   disabled={operationBlocked}
                 >
@@ -267,7 +267,7 @@ export function NetworkEnrollmentPane({
 
       <Modal
         styles={operationModalStyles}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         centered
         destroyOnHidden
         mask={{ closable: false }}
@@ -340,7 +340,7 @@ export function NetworkEnrollmentPane({
 
       <Modal
         styles={operationModalStyles}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         destroyOnHidden
         cancelButtonProps={{ ...{ style: { display: 'none' } }, disabled: operationBlocked }}
         open={

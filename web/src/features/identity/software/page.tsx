@@ -8,8 +8,9 @@ import {
   ManagementState,
   ManagementTableToolbar,
 } from '@/components/management-list'
-import { operationModalStyles } from '@/components/modal-styles'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
@@ -22,20 +23,12 @@ import {
 import { useI18n } from '@/i18n'
 import { queryAccessDenied, readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
-import {
-  CloudDownloadOutlined,
-  DeleteOutlined,
-  EyeOutlined,
-  FileAddOutlined,
-  UploadOutlined,
-} from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType, UploadFile } from 'antd'
 import {
   App,
   Button,
   Descriptions,
-  Drawer,
   Form,
   Input,
   Modal,
@@ -52,6 +45,7 @@ import { softwarePackageMutations } from './mutations'
 import { softwarePackageQueries } from './queries'
 import './styles.css'
 import type { SoftwarePackage, SoftwarePackageFilters, SoftwarePackagePublishInput } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 const { Text } = Typography
 const platformOptions = [
   { label: 'macOS', value: 'darwin' },
@@ -244,7 +238,7 @@ function SoftwareUploadModal({
   return (
     <Modal
       styles={operationModalStyles}
-      style={{ top: 32 }}
+      style={viewportModalStyle}
       closable={!blocked}
       destroyOnHidden
       footer={null}
@@ -340,8 +334,8 @@ function SoftwareUploadModal({
             block
             className="soha-software-source-segmented"
             options={[
-              { icon: <FileAddOutlined />, label: '本地文件', value: 'file' },
-              { icon: <CloudDownloadOutlined />, label: '下载地址', value: 'url' },
+              { icon: <AnimatedIcon name="file-plus" />, label: '本地文件', value: 'file' },
+              { icon: <AnimatedIcon name="cloud-download" />, label: '下载地址', value: 'url' },
             ]}
             value={source}
             onChange={(value) => {
@@ -376,7 +370,7 @@ function SoftwareUploadModal({
                   )
                 }}
               >
-                <Button icon={<FileAddOutlined />}>
+                <Button icon={<AnimatedIcon name="file-plus" />}>
                   {publishMode === 'single' ? '选择安装包' : '选择多个安装包'}
                 </Button>
               </Upload>
@@ -409,7 +403,7 @@ function SoftwareUploadModal({
                             </div>
                             <Button
                               danger
-                              icon={<DeleteOutlined />}
+                              icon={<AnimatedIcon name="trash-2" />}
                               type="text"
                               onClick={() => remove(name)}
                             >
@@ -497,7 +491,7 @@ function SoftwareUploadModal({
                           </Form.Item>
                           <Button
                             danger
-                            icon={<DeleteOutlined />}
+                            icon={<AnimatedIcon name="trash-2" />}
                             type="text"
                             onClick={() => remove(name)}
                           >
@@ -551,7 +545,7 @@ function SoftwareUploadModal({
             <Button
               autoInsertSpace={false}
               htmlType="submit"
-              icon={<UploadOutlined />}
+              icon={<AnimatedIcon name="upload" />}
               loading={saving}
               type="primary"
             >
@@ -596,11 +590,13 @@ function SoftwareFileDetailDrawer({
   const visibleRecordsQueryData =
     recordsQuery.isEnabled === false ? undefined : readableQueryData(recordsQuery)
   return (
-    <Drawer
+    <SplitInspector
+      dataTestId="identity-software-file-inspector"
+      defaultWide
       destroyOnHidden
       open={Boolean(file)}
-      size={680}
       title={t('software.storage.detailTitle', '文件详情')}
+      width={400}
       onClose={onClose}
     >
       <ReadFeedback canRead={recordsQuery.isEnabled} query={recordsQuery} label="身份数据" />
@@ -709,7 +705,7 @@ function SoftwareFileDetailDrawer({
           )}
         </Space>
       ) : null}
-    </Drawer>
+    </SplitInspector>
   )
 }
 export function SoftwareLibraryPage() {
@@ -720,7 +716,12 @@ export function SoftwareLibraryPage() {
   const [filters, setFilters] = useState<SoftwarePackageFilters>({})
   const [uploadOpen, setUploadOpen] = useState(false)
   const [publishing, setPublishing] = useState(false)
+  const [storageDrawerOpen, setStorageDrawerOpen] = useState(false)
   const [selectedStorageFile, setSelectedStorageFile] = useState<SoftwarePackage | null>(null)
+  const openStorageFile = useCallback((record: SoftwarePackage) => {
+    setStorageDrawerOpen(false)
+    setSelectedStorageFile(record)
+  }, [])
   const [tableSize, setTableSize] = useState<'small' | 'middle'>('small')
   const snapshot = usePermissionSnapshot().data?.data
   const canUpload = hasPermission(snapshot, 'software.package.create')
@@ -794,14 +795,14 @@ export function SoftwareLibraryPage() {
     (record: SoftwarePackage) => [
       {
         key: 'detail',
-        icon: <EyeOutlined />,
+        icon: <AnimatedIcon name="eye" />,
         label: t('common.view', '查看详情'),
-        onClick: () => setSelectedStorageFile(record),
+        onClick: () => openStorageFile(record),
       },
       { type: 'divider' as const },
       {
         key: 'delete',
-        icon: <DeleteOutlined />,
+        icon: <AnimatedIcon name="trash-2" />,
         label: t('common.delete', '删除'),
         danger: true,
         disabled: operationBlocked || !canDelete,
@@ -816,7 +817,7 @@ export function SoftwareLibraryPage() {
         },
       },
     ],
-    [canDelete, deleteMutation, modal, operationBlocked, t],
+    [canDelete, deleteMutation, modal, openStorageFile, operationBlocked, t],
   )
   const columns = useMemo<TableColumnsType<SoftwarePackage>>(
     () => [
@@ -831,7 +832,7 @@ export function SoftwareLibraryPage() {
               className="soha-software-file-link"
               title={value}
               type="link"
-              onClick={() => setSelectedStorageFile(record)}
+              onClick={() => openStorageFile(record)}
             >
               {value}
             </Button>
@@ -1018,7 +1019,14 @@ export function SoftwareLibraryPage() {
           ),
           headerExtra: (
             <ManagementTableToolbar>
-              <ObjectStorageConfig storage={visibleStorageQueryData} />
+              <ObjectStorageConfig
+                open={storageDrawerOpen}
+                storage={visibleStorageQueryData}
+                onOpenChange={(next) => {
+                  if (next) setSelectedStorageFile(null)
+                  setStorageDrawerOpen(next)
+                }}
+              />
               <Button
                 autoInsertSpace={false}
                 disabled={
@@ -1026,7 +1034,7 @@ export function SoftwareLibraryPage() {
                   !canUpload ||
                   (canViewStorage && enabledStorageIntegrations.length === 0)
                 }
-                icon={<UploadOutlined />}
+                icon={<AnimatedIcon name="upload" />}
                 type="primary"
                 onClick={() => setUploadOpen(true)}
               >

@@ -7,10 +7,10 @@ import { usePlatformScopeStore } from '@/stores/platform-scope-store'
 import { readableQueryData } from '@/utils/query-feedback'
 import { formatAgeSeconds } from '@/utils/time'
 import { tableColumnPresets } from '@/utils/table-columns'
-import type { TableColumnsType } from 'antd'
+import { type TableColumnsType } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import { ConfigurationNameLink, ConfigurationResourceListPage } from '../shared/list-page'
-import { SECRET_DEFAULT_TEMPLATE, type SecretResource } from './types'
+import { type SecretResource } from './types'
 
 export function ConfigurationSecretsPage() {
   const { localeCode } = useI18n()
@@ -70,11 +70,9 @@ export function ConfigurationSecretsPage() {
       autoRefresh
       permissionKey="platform.configuration.secrets"
       columns={columns}
-      defaultTemplate={SECRET_DEFAULT_TEMPLATE}
       emptyDescription={{ zh_CN: '当前范围没有 Secrets', en_US: 'No secrets in the current scope' }}
       kind="secrets"
       label="Secrets"
-      singularLabel="Secret"
       onEdit={
         canReadData
           ? (record) =>

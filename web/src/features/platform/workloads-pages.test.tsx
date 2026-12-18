@@ -7,7 +7,7 @@ import { App as AntdApp } from 'antd'
 import type { Key, ReactNode } from 'react'
 import { act, isValidElement } from 'react'
 import { createRoot } from 'react-dom/client'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WorkloadsJobsPage } from './workloads/jobs/list-page'
 import { WorkloadsCronJobsPage } from './workloads/cronjobs/list-page'
@@ -50,8 +50,36 @@ const withStreamTicketMock = vi.hoisted(() => vi.fn(async (url: string) => url))
 const openSessionMock = vi.hoisted(() => vi.fn())
 const adminTablePropsMock = vi.hoisted(() => vi.fn())
 
+let cachedScopeKey = ''
+let cachedResourceNamespaces: Record<string, string[] | 'all'> = {}
+function getTestScope() {
+  const { clusterId, namespace } = testState.scope
+  const key = `${clusterId ?? ''}::${namespace ?? ''}`
+  if (key !== cachedScopeKey) {
+    cachedScopeKey = key
+    const val: string[] | 'all' = namespace ? namespace.split(',') : 'all'
+    cachedResourceNamespaces = clusterId
+      ? {
+          [`${clusterId}::workloads:deployments`]: val,
+          [`${clusterId}::workloads:pods`]: val,
+          [`${clusterId}::workloads:statefulsets`]: val,
+          [`${clusterId}::workloads:daemonsets`]: val,
+          [`${clusterId}::workloads:jobs`]: val,
+          [`${clusterId}::workloads:cronjobs`]: val,
+          [`${clusterId}::workloads:replicasets`]: val,
+          [`${clusterId}::workloads:replicationcontrollers`]: val,
+        }
+      : {}
+  }
+  return {
+    ...testState.scope,
+    resourceNamespaces: cachedResourceNamespaces,
+    setResourceNamespaces: vi.fn(),
+  }
+}
+
 vi.mock('@/stores/platform-scope-store', () => ({
-  usePlatformScopeStore: () => testState.scope,
+  usePlatformScopeStore: () => getTestScope(),
 }))
 
 vi.mock('@/i18n', async (importOriginal) => ({
@@ -410,7 +438,7 @@ describe('workloads pods page refresh controls', () => {
           agent: { status: 'partial' },
         },
       ],
-      '/clusters/cluster-a/workloads/pods?namespace=monitoring': [
+      '/clusters/cluster-a/workloads/pods?namespaces=monitoring': [
         {
           name: 'prometheus-0',
           uid: 'prometheus-uid',
@@ -447,7 +475,7 @@ describe('workloads pods page refresh controls', () => {
 
   it('opens the scheduled node in the current cluster and leaves unassigned nodes as text', async () => {
     testState.permissionKeys.push('platform.nodes.view')
-    const path = '/clusters/cluster-a/workloads/pods?namespace=monitoring'
+    const path = '/clusters/cluster-a/workloads/pods?namespaces=monitoring'
     const pod = (testState.responses[path] as Record<string, unknown>[])[0]
     testState.responses[path] = [
       pod,
@@ -476,6 +504,35 @@ describe('workloads pods page refresh controls', () => {
     expect(container.textContent).toContain('Node destination')
   })
 
+  it('links pods with the same name in selected namespaces to their own detail routes', async () => {
+    const singleScopePath = '/clusters/cluster-a/workloads/pods?namespaces=monitoring'
+    const [pod] = testState.responses[singleScopePath] as Record<string, unknown>[]
+    testState.scope.namespace = 'monitoring,team-a'
+    setResponses({
+      '/clusters/cluster-a/workloads/pods?namespaces=monitoring%2Cteam-a': [
+        pod,
+        { ...pod, uid: 'team-a-pod-uid', namespace: 'team-a' },
+      ],
+    })
+    function LocationProbe() {
+      const { search } = useLocation()
+      return <output>{search}</output>
+    }
+    const container = await renderWithProviders(
+      <>
+        <WorkloadsPodsPage />
+        <LocationProbe />
+      </>,
+    )
+    await flushQueryNotifications()
+    const links = container.querySelectorAll<HTMLAnchorElement>('.soha-pod-table-name-link')
+    expect(links).toHaveLength(2)
+    await act(async () => links[1].click())
+    expect(container.querySelector('output')?.textContent).toBe(
+      '?clusterId=cluster-a&namespace=team-a',
+    )
+  })
+
   it('keeps node names readable without node view permission', async () => {
     const container = await renderWithProviders(<WorkloadsPodsPage />)
     await act(async () => {
@@ -489,7 +546,7 @@ describe('workloads pods page refresh controls', () => {
 
   it('manually refetches pod data from the refresh button', async () => {
     const container = await renderWithProviders(<WorkloadsPodsPage />)
-    const podListPath = '/clusters/cluster-a/workloads/pods?namespace=monitoring'
+    const podListPath = '/clusters/cluster-a/workloads/pods?namespaces=monitoring'
     expect(apiGetMock.mock.calls.filter(([path]) => path === podListPath)).toHaveLength(1)
 
     const refreshButton = container.querySelector('button[aria-label="Refresh"]')
@@ -554,7 +611,7 @@ describe('workloads pods page refresh controls', () => {
 
   it('polls pod data automatically when auto refresh is enabled', async () => {
     await renderWithProviders(<WorkloadsPodsPage />)
-    const podListPath = '/clusters/cluster-a/workloads/pods?namespace=monitoring'
+    const podListPath = '/clusters/cluster-a/workloads/pods?namespaces=monitoring'
     expect(apiGetMock.mock.calls.filter(([path]) => path === podListPath)).toHaveLength(1)
 
     await act(async () => {
@@ -581,25 +638,29 @@ describe('workloads pods page refresh controls', () => {
     expect(container.querySelector('[data-column="readyContainers"] .is-unknown')).not.toBeNull()
   })
 
-  it('clears the previous cluster node filter when the cluster changes', async () => {
+  it('filters by node keyword and updates data cleanly when the cluster changes', async () => {
     const container = await renderWithProviders(<WorkloadsPodsPage />)
-    const nodeSelect = Array.from(container.querySelectorAll('.ant-select')).find((item) =>
-      item.textContent?.includes('全部节点'),
+    const searchInput = container.querySelector<HTMLInputElement>(
+      'input[placeholder="搜索 Pod / Node / IP"]',
     )
-    expect(nodeSelect).toBeDefined()
+    expect(searchInput).not.toBeNull()
     await act(async () => {
-      nodeSelect
-        ?.querySelector('[role="combobox"]')
-        ?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
-      vi.runOnlyPendingTimers()
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+        searchInput,
+        'node-a',
+      )
+      searchInput!.dispatchEvent(new Event('input', { bubbles: true }))
     })
     await flushAsyncWork()
-    const nodeOption = Array.from(document.querySelectorAll('[role="option"]')).find(
-      (item) => item.textContent === 'node-a',
-    )
-    expect(nodeOption).toBeDefined()
-    await act(async () => nodeOption?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
     expect(container.querySelector('[data-testid="table-rows"]')?.textContent).toBe('1')
+
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
+        searchInput,
+        '',
+      )
+      searchInput!.dispatchEvent(new Event('input', { bubbles: true }))
+    })
 
     testState.scope.clusterId = 'cluster-b'
     testState.scope.namespace = null
@@ -629,7 +690,7 @@ describe('workloads pods page refresh controls', () => {
 
   it('keeps pod usage beside micro bars and request/limit details accessible', async () => {
     setResponses({
-      '/clusters/cluster-a/workloads/pods?namespace=monitoring': [
+      '/clusters/cluster-a/workloads/pods?namespaces=monitoring': [
         {
           name: 'resource-demo',
           namespace: 'monitoring',
@@ -683,7 +744,7 @@ describe('workloads pods page refresh controls', () => {
       ageSeconds: 60,
     }
     setResponses({
-      '/clusters/cluster-a/workloads/pods?namespace=monitoring': [
+      '/clusters/cluster-a/workloads/pods?namespaces=monitoring': [
         {
           ...base,
           name: 'zero',
@@ -812,7 +873,7 @@ describe('workloads pods page refresh controls', () => {
       },
     ]
     setResponses({
-      '/clusters/cluster-a/workloads/pods?namespace=monitoring': cases.map((item) => ({
+      '/clusters/cluster-a/workloads/pods?namespaces=monitoring': cases.map((item) => ({
         name: item.name,
         namespace: 'monitoring',
         phase: 'Running',
@@ -892,7 +953,7 @@ describe('workloads pods page refresh controls', () => {
           agent: { status: 'partial' },
         },
       ],
-      '/clusters/cluster-a/workloads/pods?namespace=monitoring': [
+      '/clusters/cluster-a/workloads/pods?namespaces=monitoring': [
         {
           name: 'prometheus-0',
           uid: 'prometheus-uid',
@@ -952,7 +1013,7 @@ describe('workloads pods page refresh controls', () => {
   it.each(['cluster', 'namespace', 'permission', 'allowed action', 'uid'])(
     'blocks a pending row delete confirmation after the %s changes',
     async (changed) => {
-      const path = '/clusters/cluster-a/workloads/pods?namespace=monitoring'
+      const path = '/clusters/cluster-a/workloads/pods?namespaces=monitoring'
       const [record] = testState.responses[path] as Record<string, unknown>[]
       const container = await renderWithProviders(<WorkloadsPodsPage />)
       await flushQueryNotifications()
@@ -1048,7 +1109,7 @@ describe('workloads pods page refresh controls', () => {
           agent: { status: 'partial', notes: [partialReason] },
         },
       ],
-      '/clusters/cluster-a/workloads/pods?namespace=monitoring': [
+      '/clusters/cluster-a/workloads/pods?namespaces=monitoring': [
         {
           name: 'failed-pod',
           uid: 'failed-pod-uid',
@@ -1109,7 +1170,7 @@ describe('workloads pods page refresh controls', () => {
 
   it('hides pod delete controls when the current policy denies delete', async () => {
     setResponses({
-      '/clusters/cluster-a/workloads/pods?namespace=monitoring': [
+      '/clusters/cluster-a/workloads/pods?namespaces=monitoring': [
         {
           name: 'production-pod',
           namespace: 'monitoring',
@@ -1184,7 +1245,7 @@ describe('workloads pods page refresh controls', () => {
           agent: { status: 'partial' },
         },
       ],
-      '/clusters/cluster-a/workloads/pods?namespace=monitoring': Array.from(
+      '/clusters/cluster-a/workloads/pods?namespaces=monitoring': Array.from(
         { length: podCount + 1 },
         (_, index) => ({
           name: `failed-pod-${index}`,
@@ -1275,7 +1336,7 @@ describe('workloads pods page refresh controls', () => {
   ])(
     'keeps %s table body references stable on refresh and observes changed records',
     async (kind, Page) => {
-      const path = `/clusters/cluster-a/workloads/${kind}?namespace=monitoring`
+      const path = `/clusters/cluster-a/workloads/${kind}?namespaces=monitoring`
       const record = {
         name: 'controller',
         namespace: 'monitoring',
@@ -1371,7 +1432,7 @@ describe('workloads pods page refresh controls', () => {
   )
 
   it('limits Deployment fallback to its scope and stops automatically retrying errors', async () => {
-    const path = '/clusters/cluster-a/workloads/deployments?namespace=monitoring'
+    const path = '/clusters/cluster-a/workloads/deployments?namespaces=monitoring'
     testState.responses[path] = []
     const container = await renderWithProviders(
       <WorkloadsDeploymentsPage />,
@@ -1419,7 +1480,7 @@ describe('workloads pods page refresh controls', () => {
         updatedReplicas: 1,
       },
     ].map((item) => ({ ...item, namespace: 'monitoring', ageSeconds: 1 }))
-    setResponses({ '/clusters/cluster-a/workloads/deployments?namespace=monitoring': deployments })
+    setResponses({ '/clusters/cluster-a/workloads/deployments?namespaces=monitoring': deployments })
 
     await renderWithProviders(<WorkloadsDeploymentsPage />, '/workloads/deployments')
     await act(async () => {
@@ -1478,7 +1539,7 @@ describe('workloads pods page refresh controls', () => {
           },
         },
       ],
-      '/clusters/cluster-a/workloads/deployments?namespace=monitoring': [
+      '/clusters/cluster-a/workloads/deployments?namespaces=monitoring': [
         {
           name: 'prometheus',
           uid: 'deployment-uid',
@@ -1523,7 +1584,7 @@ describe('workloads pods page refresh controls', () => {
   })
 
   it('freezes batch scale targets and blocks confirmation after a target disappears or scope changes', async () => {
-    const path = '/clusters/cluster-a/workloads/deployments?namespace=monitoring'
+    const path = '/clusters/cluster-a/workloads/deployments?namespaces=monitoring'
     const rows = ['api', 'worker'].map((name) => ({
       name,
       namespace: 'monitoring',
@@ -1604,8 +1665,8 @@ describe('workloads pods page refresh controls', () => {
       connectionMode: 'direct',
       health: { status: 'healthy' },
     }))
-    testState.responses['/clusters/cluster-a/workloads/deployments?namespace=monitoring'] = [entry]
-    testState.responses['/clusters/cluster-b/workloads/deployments?namespace=monitoring'] = [entry]
+    testState.responses['/clusters/cluster-a/workloads/deployments?namespaces=monitoring'] = [entry]
+    testState.responses['/clusters/cluster-b/workloads/deployments?namespaces=monitoring'] = [entry]
     const container = await renderWithProviders(
       <WorkloadsDeploymentsPage />,
       '/workloads/deployments',
@@ -1689,7 +1750,7 @@ describe('workloads pods page refresh controls', () => {
           agent: { status: 'partial' },
         },
       ],
-      '/clusters/cluster-a/workloads/statefulsets?namespace=monitoring': [
+      '/clusters/cluster-a/workloads/statefulsets?namespaces=monitoring': [
         {
           name: 'prometheus',
           namespace: 'monitoring',
@@ -1739,7 +1800,7 @@ describe('workloads pods page refresh controls', () => {
           agent: { status: 'partial' },
         },
       ],
-      '/clusters/cluster-a/workloads/statefulsets?namespace=monitoring': [
+      '/clusters/cluster-a/workloads/statefulsets?namespaces=monitoring': [
         {
           name: 'prometheus',
           namespace: 'monitoring',
@@ -1799,7 +1860,7 @@ describe('workloads pods page refresh controls', () => {
           agent: { status: 'partial' },
         },
       ],
-      '/clusters/cluster-a/workloads/daemonsets?namespace=monitoring': [
+      '/clusters/cluster-a/workloads/daemonsets?namespaces=monitoring': [
         {
           name: 'node-exporter',
           namespace: 'monitoring',
@@ -1888,7 +1949,7 @@ describe('workloads pods page refresh controls', () => {
     expect(container.textContent).toContain('关联资源')
   })
 
-  it('hides pod logs and terminal tabs when the role lacks their permissions', async () => {
+  it('hides pod logs and terminal actions when the role lacks their permissions', async () => {
     testState.permissionKeys = ['platform.pods.view']
     setResponses({
       '/clusters/cluster-a/workloads/pods/demo-pod/detail?namespace=monitoring': {
@@ -1913,14 +1974,12 @@ describe('workloads pods page refresh controls', () => {
     })
     await flushAsyncWork()
 
-    const tabLabels = Array.from(container.querySelectorAll('[role="tab"]')).map((tab) =>
-      tab.textContent?.replace(/\s/g, ''),
-    )
-    expect(tabLabels).not.toContain('日志')
-    expect(tabLabels).not.toContain('终端')
+    const actions = container.querySelector('.soha-workload-detail-actions')
+    expect(actions?.textContent).not.toContain('日志')
+    expect(actions?.textContent).not.toContain('终端')
   })
 
-  it('disables pod logs and terminal tabs when the current policy denies them', async () => {
+  it('disables pod logs and terminal actions when the current policy denies them', async () => {
     setResponses({
       '/clusters': [
         {
@@ -1969,12 +2028,13 @@ describe('workloads pods page refresh controls', () => {
     await flushAsyncWork()
 
     for (const label of ['日志', '终端']) {
-      const tab = Array.from(container.querySelectorAll('[role="tab"]')).find(
-        (item) => item.textContent?.replace(/\s/g, '') === label,
-      )
-      expect(tab).toBeInstanceOf(HTMLElement)
-      expect(tab?.getAttribute('aria-disabled')).toBe('true')
+      const action = Array.from(
+        container.querySelectorAll<HTMLButtonElement>('.soha-workload-detail-actions button'),
+      ).find((item) => item.textContent === label)
+      expect(action?.disabled).toBe(true)
+      await act(async () => action?.click())
     }
+    expect(openSessionMock).not.toHaveBeenCalled()
   })
 
   it('keeps partial pod logs on snapshot mode and disables interactive terminal', async () => {
@@ -2041,20 +2101,12 @@ describe('workloads pods page refresh controls', () => {
     })
     await flushAsyncWork()
 
-    const terminalTab = Array.from(container.querySelectorAll('[role="tab"]')).find((tab) =>
-      tab.textContent?.replace(/\s/g, '').includes('终端'),
+    const actions = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('.soha-workload-detail-actions button'),
     )
-    expect(terminalTab).toBeInstanceOf(HTMLElement)
-    expect(terminalTab?.getAttribute('aria-disabled')).toBe('true')
-
-    const logsTab = Array.from(container.querySelectorAll<HTMLElement>('[role="tab"]')).find(
-      (tab) => tab.textContent?.trim() === '日志',
-    )
-    await act(async () => logsTab?.click())
-    const launch = Array.from(container.querySelectorAll('button')).find(
-      (button) => button.textContent?.trim() === '打开日志会话',
-    )
-    expect(launch).toBeDefined()
+    expect(actions.find((button) => button.textContent === '终端')?.disabled).toBe(true)
+    const launch = actions.find((button) => button.textContent === '日志')
+    expect(launch?.disabled).toBe(false)
     await act(async () => launch?.click())
     expect(openSessionMock).toHaveBeenCalledWith(
       expect.objectContaining({

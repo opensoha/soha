@@ -1,3 +1,4 @@
+import { SplitInspector } from '@/components/split-card-drawer'
 import { ContextFeedback } from '@/components/context-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
 import { StatusTag } from '@/components/status-tag'
@@ -8,14 +9,14 @@ import {
 } from '@/features/app-hosting'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
-import { CopyOutlined, ExportOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type {
   PersonalEnvironment,
   PersonalGuestRuntime,
   PersonalGuestRuntimeInput,
 } from '@opensoha/contracts/gen/ts/sohaapi'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { App, Button, Card, Drawer, Input, Space, Tabs, Typography } from 'antd'
+import { App, Button, Card, Input, Space, Tabs, Typography } from 'antd'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { workbenchKeys } from '../keys'
 import { workbenchMutations } from '../mutations'
@@ -42,14 +43,22 @@ export function PersonalWorkspace({
   owner,
   environment,
   onRefresh,
+  dismissSignal = 0,
+  onOpenChange,
 }: {
   owner: string
   environment: PersonalEnvironment
   onRefresh: () => void
+  dismissSignal?: number
+  onOpenChange?: (open: boolean) => void
 }) {
   const { message } = App.useApp()
   const client = useQueryClient()
   const [open, setOpen] = useState(false)
+  const lastDismissSignal = useRef(dismissSignal)
+  const wasOpen = useRef(false)
+  const onOpenChangeRef = useRef(onOpenChange)
+  onOpenChangeRef.current = onOpenChange
   const [tab, setTab] = useState('command')
   const [argv, setArgv] = useState('["/usr/bin/printf","Hello Soha\\n"]')
   const [path, setPath] = useState('notes/example.txt')
@@ -117,6 +126,20 @@ export function PersonalWorkspace({
       clearDraft()
     }
   }, [denied, clearDraft])
+
+  useEffect(() => {
+    if (dismissSignal === lastDismissSignal.current) return
+    lastDismissSignal.current = dismissSignal
+    setOpen(false)
+    clearDraft()
+  }, [dismissSignal, clearDraft])
+
+  const effectiveOpen = open && !denied
+  useEffect(() => {
+    if (effectiveOpen === wasOpen.current) return
+    wasOpen.current = effectiveOpen
+    onOpenChangeRef.current?.(effectiveOpen)
+  }, [effectiveOpen])
   const latest = current?.latest
   const control = current?.browserControl
   const busy =
@@ -204,14 +227,17 @@ export function PersonalWorkspace({
       <Button disabled={denied} onClick={() => setOpen(true)}>
         打开个人工作空间
       </Button>
-      <Drawer
+      <SplitInspector
         title="个人工作空间"
-        open={open && !denied}
+        open={effectiveOpen}
         onClose={() => {
           setOpen(false)
           clearDraft()
         }}
-        size="large"
+        width={400}
+        defaultWide
+        dataTestId="copilot-personal-workspace-inspector"
+        ariaLabel="个人工作空间"
         destroyOnHidden
       >
         {!denied && (
@@ -508,7 +534,7 @@ export function PersonalWorkspace({
                                 <Button
                                   size="small"
                                   type="primary"
-                                  icon={<ExportOutlined />}
+                                  icon={<AnimatedIcon name="external-link" />}
                                   href={resolveSafeHostedAppUrl(lastPublishedResult.app.url)!}
                                   target="_blank"
                                   rel="noopener noreferrer"
@@ -518,7 +544,7 @@ export function PersonalWorkspace({
                               ) : null}
                               <Button
                                 size="small"
-                                icon={<CopyOutlined />}
+                                icon={<AnimatedIcon name="copy" />}
                                 onClick={async () => {
                                   try {
                                     await navigator.clipboard.writeText(lastPublishedResult.app.url)
@@ -567,7 +593,7 @@ export function PersonalWorkspace({
             />
           </Space>
         )}
-      </Drawer>
+      </SplitInspector>
     </>
   )
 }

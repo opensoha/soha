@@ -10,6 +10,7 @@ export const DEFAULT_WORKLOAD_SNAPSHOT_INHERITANCE = [
 ] satisfies WorkloadSnapshotInheritance[]
 
 export type ResourceFormKind =
+  | 'Pod'
   | 'Deployment'
   | 'StatefulSet'
   | 'DaemonSet'
@@ -44,7 +45,7 @@ export interface PreparedResourceManifest {
 
 export type KubernetesManifest = {
   apiVersion: string
-  kind: ResourceFormKind
+  kind: string
   metadata: {
     name: string
     namespace?: string
@@ -59,12 +60,10 @@ export interface ResourceFormRendererProps<Values> {
   identityDisabled?: boolean
   localeCode?: string
   disabled?: boolean
-  loading?: boolean
   namespaceLoading?: boolean
   namespaceOptions?: readonly string[]
   onChange: (value: Values) => void
-  onSubmit?: (value: Values) => void
-  submitText?: ReactNode
+  registerValidate?: (validate: (() => Promise<unknown>) | undefined) => void
   value: Values
 }
 
@@ -72,7 +71,7 @@ export interface ResourceFormDefinition {
   apiVersion: string
   buildManifest: (values: unknown) => KubernetesManifest
   defaultValues: (context: ResourceFormContext) => unknown
-  kind: ResourceFormKind
+  kind: string
   label: string
   prepareManifest?: (
     values: unknown,
@@ -125,6 +124,9 @@ export interface ContainerFormValues {
   memoryLimit?: string
   memoryRequest?: string
 }
+
+export type PodFormValues = MetadataFormValues &
+  Pick<ContainerFormValues, 'containerName' | 'image'>
 
 export interface PodTemplateFormValues extends ContainerFormValues {
   nodeSelector?: KeyValueEntry[]

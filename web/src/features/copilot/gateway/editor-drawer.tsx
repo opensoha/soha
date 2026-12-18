@@ -1,6 +1,7 @@
 import { ContextFeedback } from '@/components/context-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import type { FormInstance } from 'antd'
-import { Button, Checkbox, Divider, Drawer, Form, Input, InputNumber, Select, Space } from 'antd'
+import { Button, Checkbox, Divider, Form, Input, InputNumber, Select, Space } from 'antd'
 import { useEffect, type ReactNode } from 'react'
 import type {
   AIClient,
@@ -760,14 +761,18 @@ export function GatewayEditorDrawer({
   }, [form, initialValues])
 
   return (
-    <Drawer
+    <SplitInspector
       title={drawerTitle(drawer)}
-      size={560}
+      width={400}
+      defaultWide
+      destroyOnHidden
+      dataTestId="copilot-gateway-editor-inspector"
+      ariaLabel={drawerTitle(drawer)}
       open
-      closable={!disabled}
-      keyboard={!disabled}
-      mask={{ closable: !disabled }}
-      onClose={onClose}
+      canClose={() => !disabled}
+      onClose={() => {
+        if (!disabled) onClose()
+      }}
       footer={
         <Space style={{ justifyContent: 'flex-end', width: '100%' }}>
           <Button disabled={disabled} onClick={onClose}>
@@ -797,6 +802,6 @@ export function GatewayEditorDrawer({
           onTestUpstream,
         )}
       </Form>
-    </Drawer>
+    </SplitInspector>
   )
 }

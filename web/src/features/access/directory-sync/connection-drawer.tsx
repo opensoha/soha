@@ -1,4 +1,5 @@
 import { ContextFeedback } from '@/components/context-feedback'
+import { viewportModalStyle } from '@/components/modal-styles'
 import { Form, Input, Modal, Select, Switch } from 'antd'
 import type { ReactNode } from 'react'
 import { accessMutationModalStyles } from '../shared/mutation-footer'
@@ -87,7 +88,7 @@ export function DirectoryConnectionModal({
       width={720}
       confirmLoading={loading}
       destroyOnHidden={!preserveDraft}
-      style={{ top: 32, marginTop: 0 }}
+      style={viewportModalStyle}
       styles={accessMutationModalStyles}
       okButtonProps={{ disabled: blocked || dependenciesBlocked, 'aria-label': '保存' }}
       cancelButtonProps={{ disabled: loading, 'aria-label': '取消' }}

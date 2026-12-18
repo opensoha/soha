@@ -279,17 +279,6 @@ export function BackendTLSPolicyDetailPage() {
                   queries={activeQueries}
                   resourceLabel="BackendTLSPolicy"
                   onRefresh={() => Promise.all(activeQueries.map((q) => q.refetch()))}
-                  beforeRefresh={
-                    canUpdate ? (
-                      <Button
-                        disabled={remove.blocked}
-                        aria-label={zh ? '编辑 BackendTLSPolicy' : 'Edit BackendTLSPolicy'}
-                        onClick={() => setTab('yaml')}
-                      >
-                        {zh ? '编辑' : 'Edit'}
-                      </Button>
-                    ) : undefined
-                  }
                 />
                 {canDelete && (
                   <Button

@@ -5,8 +5,7 @@ const ResourceMonitoringMaxNodes = 500
 const ResourceMonitoringMaxPoints = 1440
 const ResourceMonitoringMaxTotalPoints = 60000
 
-type ResourceMonitoringQuery struct {
-	View         string `json:"view"`
+type NodeMetricsQuery struct {
 	Node         string `json:"node,omitempty"`
 	From         string `json:"from,omitempty"`
 	To           string `json:"to,omitempty"`
@@ -81,10 +80,8 @@ type ResourceMonitoringPanel struct {
 	Series        []ResourceMonitoringSeries `json:"series"`
 }
 
-type ResourceMonitoringView struct {
-	NodeOptions            []ResourceRef             `json:"nodeOptions,omitempty"`
+type NodeMetricsView struct {
 	ClusterID              string                    `json:"clusterId"`
-	View                   string                    `json:"view"`
 	Node                   string                    `json:"node,omitempty"`
 	From                   string                    `json:"from"`
 	To                     string                    `json:"to"`

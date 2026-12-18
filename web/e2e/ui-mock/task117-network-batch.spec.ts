@@ -4,6 +4,7 @@ import type { KubernetesResourceGraph } from '@opensoha/contracts/gen/ts/sohaapi
 import { baselineResponse } from '../fixtures/baseline-data'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { matchesTLSQuery, tlsItem, tlsPage, tlsQueryPath } from '../fixtures/task144-tls'
+import { switchThemeMode } from '../fixtures/shell'
 
 const root = '/api/v1/clusters/cluster-a/network/'
 const cases = [
@@ -213,10 +214,6 @@ async function setup(
           ]
       return { body }
     }
-    if (url.pathname.endsWith('/resource-creation/scope-decision'))
-      return {
-        body: { data: { allowed: !readonly, scopeMode: cluster ? 'cluster' : 'namespace' } },
-      }
     if (url.pathname === '/api/v1/clusters/cluster-a/resources/graph' && method !== 'GET') {
       state.writes.push(`${method} ${url.pathname}`)
       return undefined
@@ -306,20 +303,22 @@ for (const c of cases) {
       expect(header && content ? Math.abs(header.x - content.x) : 100).toBeLessThanOrEqual(1)
       if (c.kind === 'gateways') {
         await expect(page.locator('.soha-workload-overview')).toContainText('TLS 证书')
-        await expect.poll(() => state.tlsReads).toEqual([
-          '/api/v1/clusters/cluster-a/network/tls-certificates?namespace=monitoring&sourceKind=Gateway&sourceName=sample&limit=25',
-        ])
+        await expect
+          .poll(() => state.tlsReads)
+          .toEqual([
+            '/api/v1/clusters/cluster-a/network/tls-certificates?namespaces=monitoring&sourceKind=Gateway&sourceName=sample&limit=25',
+          ])
       }
       await page.getByRole('tab', { name: '关联资源', exact: true }).click()
       await expect(panel(page).locator('.react-flow__node[data-id="root"]')).toBeVisible()
       expect(state.graphReads).toHaveLength(1)
+      await switchThemeMode(page, 'dark')
       for (const width of [900, 375]) {
         await page.setViewportSize({ width, height: 900 })
         await expect
           .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
           .toBe(true)
       }
-      await page.getByRole('button', { name: '切换到深色模式' }).click()
       await expect(page.locator('html')).toHaveAttribute('data-theme-mode', 'dark')
       expect(state.writes).toEqual([])
       verifyBrowserEvidence(evidence)

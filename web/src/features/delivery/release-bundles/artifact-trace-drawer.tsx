@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { Button, Card, Descriptions, Drawer, Empty, Space, Tag, Typography } from 'antd'
+import { Button, Card, Descriptions, Empty, Space, Tag, Typography } from 'antd'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { releaseBundleSignatureStatus, summarizeReleaseBundleArtifact } from '../delivery-status'
 import { deliveryQueries } from '../queries'
 import { channelEffectiveStatusMeta, channelKindLabel } from './channel-status'
@@ -199,12 +200,13 @@ export function ArtifactTraceDrawer({
   const matches = traceQuery.data?.matches ?? []
 
   return (
-    <Drawer
-      open
-      size="large"
-      title="按 SHA-256 反查溯源"
+    <SplitInspector
+      width={440}
       destroyOnHidden
+      open
+      title="按 SHA-256 反查溯源"
       onClose={onClose}
+      dataTestId="delivery-artifact-trace-inspector"
       extra={
         <Button loading={traceQuery.isFetching} onClick={() => void traceQuery.refetch()}>
           刷新溯源
@@ -226,6 +228,6 @@ export function ArtifactTraceDrawer({
           <TraceMatch key={`${match.releaseBundle.id}:${index}`} match={match} />
         ))}
       </Space>
-    </Drawer>
+    </SplitInspector>
   )
 }

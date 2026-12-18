@@ -49,6 +49,7 @@ func (d *Direct) GetDeploymentYAML(ctx context.Context, clusterID, namespace, na
 		return domainresource.ResourceYAMLView{}, deliveryKubeReadError(err)
 	}
 	copyItem := item.DeepCopy()
+	copyItem.TypeMeta = metav1.TypeMeta{APIVersion: appsv1.SchemeGroupVersion.String(), Kind: "Deployment"}
 	copyItem.ManagedFields = nil
 	return marshalWorkloadYAML("Deployment", name, namespace, copyItem)
 }

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ArrowRightOutlined, LockOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { Button } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { useQuery } from '@tanstack/react-query'
@@ -115,7 +115,7 @@ export function ApplicationEnvironmentsPage() {
             {
               key: 'enter',
               label: '进入应用环境',
-              icon: <ArrowRightOutlined />,
+              icon: <AnimatedIcon name="arrow-right" />,
               onClick: () => enterEnvironment(record),
             },
             ...(canUpdate
@@ -123,7 +123,7 @@ export function ApplicationEnvironmentsPage() {
                   {
                     key: 'floor',
                     label: '配置最低安全下限',
-                    icon: <LockOutlined />,
+                    icon: <AnimatedIcon name="lock" />,
                     onClick: () => setFloorBinding(record),
                   },
                 ]

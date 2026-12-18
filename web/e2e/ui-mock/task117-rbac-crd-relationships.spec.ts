@@ -398,7 +398,7 @@ test('CRD definition relationship root uses apiextensions GVK and exact cluster 
       url.pathname === `${apiRoot}/extensions/crds/${crd.name}/resources` &&
       method === 'GET' &&
       url.searchParams.get('version') === crd.version &&
-      !url.searchParams.has('namespace')
+      !url.searchParams.has('namespaces')
     )
       return { body: { data: [] } }
     return undefined
@@ -524,8 +524,9 @@ test('CRD instance relationship root uses served plural GVK, namespace and block
       return { body: { data: { allowedActions: ['view', 'get', 'list'] } } }
     }
     if (url.pathname === `${apiRoot}/extensions/crds/${crd.name}/resources` && method === 'GET') {
+      const namespaces = url.searchParams.get('namespaces')
       if (
-        (url.searchParams.has('namespace') && url.searchParams.get('namespace') !== namespace) ||
+        (namespaces !== null && namespaces !== namespace) ||
         url.searchParams.get('version') !== crd.version
       ) {
         evidence.missing.push(`unexpected CRD collection scope: ${url.search}`)

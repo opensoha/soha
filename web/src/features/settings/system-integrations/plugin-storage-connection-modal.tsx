@@ -109,6 +109,7 @@ export function PluginStorageConnectionModal({
   return (
     <Modal
       open
+      destroyOnHidden
       closable={!busy}
       keyboard={!busy}
       mask={{ closable: false }}

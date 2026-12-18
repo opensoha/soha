@@ -1,6 +1,7 @@
 import { AdminTable } from '@/components/admin-table'
 import { ContextFeedback } from '@/components/context-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import {
@@ -35,7 +36,6 @@ import {
   Button,
   Card,
   Descriptions,
-  Drawer,
   Input,
   Popconfirm,
   Select,
@@ -369,13 +369,15 @@ export function HostedAppDetailDrawer({
     (visibilityDraft.userIds?.length ?? 0) === 0
 
   return (
-    <Drawer
-      title={app ? `管理作品：${app.name}` : '作品详情'}
-      open={open}
-      size="large"
+    <SplitInspector
+      ariaLabel={app ? `管理作品：${app.name}` : '作品详情'}
+      canClose={() => !anyBlocked}
+      dataTestId="hosted-app-detail-inspector"
+      defaultWide
       destroyOnHidden
-      closable={!anyBlocked}
-      keyboard={!anyBlocked}
+      open={open}
+      title={app ? `管理作品：${app.name}` : '作品详情'}
+      width={400}
       onClose={() => {
         if (anyBlocked) return
         onClose()
@@ -777,6 +779,8 @@ export function HostedAppDetailDrawer({
                       hasReadData={Boolean(readableQueryData(revisionsQuery))}
                       loading={revisionsQuery.isLoading}
                       refreshing={revisionsQuery.isFetching}
+                      scroll={{ x: 'max-content' }}
+                      tableSize="small"
                       onRefresh={() => revisionsQuery.refetch()}
                       onRetry={() => revisionsQuery.refetch()}
                       pagination={{ pageSize: 10 }}
@@ -956,6 +960,6 @@ export function HostedAppDetailDrawer({
           </>
         ) : null}
       </Space>
-    </Drawer>
+    </SplitInspector>
   )
 }

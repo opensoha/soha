@@ -292,7 +292,6 @@ type HelmReleaseEditor interface {
 
 type NamespaceService interface {
 	ListNamespaces(context.Context, domainidentity.Principal, string) ([]domainresource.NamespaceView, error)
-	CreateNamespace(context.Context, domainidentity.Principal, string, domainresource.NamespaceUpsertInput) (domainresource.NamespaceView, error)
 	UpdateNamespace(context.Context, domainidentity.Principal, string, string, domainresource.NamespaceUpsertInput) (domainresource.NamespaceView, error)
 	DeleteNamespace(context.Context, domainidentity.Principal, string, string) error
 }
@@ -301,6 +300,7 @@ type NodeReader interface {
 	ListNodes(context.Context, domainidentity.Principal, string) ([]domainresource.NodeView, error)
 	GetNodeDetail(context.Context, domainidentity.Principal, string, string) (domainresource.NodeDetailView, error)
 	GetNodeYAML(context.Context, domainidentity.Principal, string, string) (domainresource.ResourceYAMLView, error)
+	GetNodeMetrics(context.Context, domainidentity.Principal, string, contractresource.NodeMetricsQuery) (contractresource.NodeMetricsView, error)
 }
 
 type NodeEditor interface {
@@ -394,8 +394,4 @@ type ResourceServices struct {
 	ResourceEvents         ResourceEventStreamService
 	ResourceGraph          ResourceGraphService
 	SecurityPosture        SecurityPostureService
-}
-
-type ResourceMonitoringService interface {
-	GetResourceMonitoring(context.Context, domainidentity.Principal, string, contractresource.ResourceMonitoringQuery) (contractresource.ResourceMonitoringView, error)
 }

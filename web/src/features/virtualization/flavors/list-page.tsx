@@ -14,10 +14,13 @@ import {
   Switch,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
 import { hasAllowedAction } from '@/features/auth'
 import { tableColumnPresets } from '@/utils/table-columns'
-import { scrollableModalBodyStyle } from '@/components/modal-styles'
+import {
+  operationModalStyles,
+  scrollableModalBodyStyle,
+  viewportModalStyle,
+} from '@/components/modal-styles'
 import { BooleanTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { ManagementDataPage } from '@/components/management-data-page'
@@ -46,6 +49,7 @@ import type {
   VirtualizationFlavor,
   VirtualizationFlavorInput,
 } from '@/features/virtualization/virtualization-types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const tableEllipsis = { showTitle: false } as const
 
@@ -156,7 +160,7 @@ export function VirtualizationFlavorsPage() {
                 ? [
                     {
                       key: 'edit',
-                      icon: <EditOutlined aria-hidden="true" />,
+                      icon: <AnimatedIcon name="pencil" />,
                       label: localeText(localeCode, '编辑规格', 'Edit flavor'),
                       onClick: () => openEditor(record),
                     },
@@ -167,7 +171,7 @@ export function VirtualizationFlavorsPage() {
                 ? [
                     {
                       key: 'delete',
-                      icon: <DeleteOutlined aria-hidden="true" />,
+                      icon: <AnimatedIcon name="trash-2" />,
                       label: localeText(localeCode, '删除规格', 'Delete flavor'),
                       danger: true,
                       onClick: () =>
@@ -279,7 +283,7 @@ export function VirtualizationFlavorsPage() {
           }
           actions={
             canCreateFlavors ? (
-              <Button type="primary" icon={<PlusOutlined />} onClick={() => openEditor()}>
+              <Button type="primary" icon={<AnimatedIcon name="plus" />} onClick={() => openEditor()}>
                 {localeText(localeCode, '新增规格', 'Add flavor')}
               </Button>
             ) : null
@@ -315,8 +319,11 @@ export function VirtualizationFlavorsPage() {
           width={720}
           destroyOnHidden
           mask={{ closable: false }}
-          style={{ top: 32 }}
-          styles={{ body: { ...scrollableModalBodyStyle, maxHeight: 'calc(100dvh - 180px)' } }}
+          style={viewportModalStyle}
+          styles={{
+            ...operationModalStyles,
+            body: { ...scrollableModalBodyStyle, maxHeight: 'calc(100dvh - 180px)' },
+          }}
         >
           <ComputeOperationFeedback
             label={localeText(localeCode, '保存规格', 'Save record')}

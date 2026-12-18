@@ -18,10 +18,10 @@
 }
 
 .soha-manifest-name strong {
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
 }
 .soha-manifest-name span {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: 12px;
 }
 
@@ -57,7 +57,7 @@
 
 .soha-manifest-file,
 .soha-manifest-binding {
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-border);
   padding-top: 16px;
 }
 
@@ -96,14 +96,14 @@ textarea.soha-manifest-editor {
   max-height: 58vh;
   margin-top: 16px;
   overflow: auto;
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-border);
 }
 
 .soha-manifest-render-output pre {
   margin: 0;
   padding: 16px 0;
   overflow: auto;
-  border-bottom: 1px solid var(--soha-border-color);
+  border-bottom: 1px solid var(--soha-border);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
   font-size: 12px;
   line-height: 1.55;
@@ -126,6 +126,31 @@ textarea.soha-manifest-editor {
     justify-content: flex-start;
   }
 
+  .soha-manifest-form-grid,
+  .soha-manifest-binding {
+    grid-template-columns: 1fr;
+  }
+  .soha-manifest-form-wide {
+    grid-column: auto;
+  }
+}
+
+@container soha-stage (max-width: 810px) {
+  .soha-manifest-library .soha-admin-table-header {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .soha-manifest-library .soha-admin-table-header-main {
+    flex: 0 0 100%;
+    white-space: nowrap;
+  }
+  .soha-manifest-library .soha-admin-table-header-extra {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+@container soha-inspector (max-width: 650px) {
   .soha-manifest-form-grid,
   .soha-manifest-binding {
     grid-template-columns: 1fr;

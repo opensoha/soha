@@ -17,7 +17,16 @@ const testState = vi.hoisted(() => ({
 }))
 
 vi.mock('@/stores/platform-scope-store', () => ({
-  usePlatformScopeStore: () => testState.scope,
+  usePlatformScopeStore: () => ({
+    ...testState.scope,
+    resourceNamespaces: testState.scope.clusterId
+      ? {
+          [`${testState.scope.clusterId}::platform:manifests`]: testState.scope.namespace
+            ? [testState.scope.namespace]
+            : 'all',
+        }
+      : {},
+  }),
 }))
 
 vi.mock('@/features/auth', async (importOriginal) => ({
@@ -100,6 +109,7 @@ const deployment: ManifestDeployment = {
 function respondWith(items: ManifestPackage[], deployments: ManifestDeployment[] = []) {
   testState.apiGet.mockImplementation(async (path) => {
     if (path === '/applications') return { data: [] }
+    if (path.includes('/namespaces')) return { data: [{ name: 'default' }, { name: 'demo' }] }
     if (path.startsWith('/delivery/manifest-deployments')) {
       return { data: { items: deployments, total: deployments.length, page: 1, pageSize: 100 } }
     }
@@ -264,6 +274,7 @@ it('does not turn a failed manifest read into a successful zero total', async ()
   testState.scope = { clusterId: 'cluster-1', namespace: 'demo' }
   testState.apiGet.mockImplementation(async (path) => {
     if (path === '/applications') return { data: [] }
+    if (path.includes('/namespaces')) return { data: [{ name: 'default' }, { name: 'demo' }] }
     throw new ApiError(503, 'Manifest service unavailable', { method: 'GET' })
   })
   await renderPage()
@@ -291,34 +302,37 @@ it('keeps unobserved inventory and drift distinct from confirmed zero observatio
   expect(drawer.textContent).not.toContain('实际资源 (0)')
 })
 
-it.each(['search', 'reset'] as const)(
+it.each(['search', 'clear'] as const)(
   'closes selected details after %s even when the package still matches',
   async (action) => {
     testState.scope = { clusterId: 'cluster-1', namespace: 'demo' }
     respondWith([manifest()])
     await renderPage()
+    const setInputValue = (val: string) => {
+      const input = container.querySelector<HTMLInputElement>(
+        'input[placeholder="搜索清单名称或描述"]',
+      )!
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, val)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      return input
+    }
+    if (action === 'clear') {
+      await act(async () => {
+        const input = setInputValue('API')
+        input.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }),
+        )
+        await flush()
+      })
+    }
     await openDetails()
     await act(async () => {
+      const input = setInputValue(action === 'search' ? 'API' : '')
       if (action === 'search') {
-        const input = container.querySelector<HTMLInputElement>(
-          'input[placeholder="搜索清单名称或描述"]',
-        )!
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
-          input,
-          'API',
+        input.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }),
         )
-        input.dispatchEvent(new Event('input', { bubbles: true }))
       }
-    })
-    await act(async () => {
-      if (action === 'search')
-        container
-          .querySelector('form')!
-          .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
-      else
-        Array.from(container.querySelectorAll('button'))
-          .find((button) => button.textContent === '重置')!
-          .click()
       await flush()
     })
     if (action === 'search') {
@@ -326,6 +340,13 @@ it.each(['search', 'reset'] as const)(
         testState.apiGet.mock.calls.some(
           ([path]) => new URL(path, 'http://localhost').searchParams.get('search') === 'API',
         ),
+      ).toBe(true)
+    } else {
+      expect(
+        testState.apiGet.mock.calls.some(([path]) => {
+          const params = new URL(path, 'http://localhost').searchParams
+          return params.get('search') === '' || !params.has('search')
+        }),
       ).toBe(true)
     }
     await vi.waitFor(() =>
@@ -340,6 +361,7 @@ it.each([1, 2])(
     testState.scope = { clusterId: 'cluster-1', namespace: 'demo' }
     testState.apiGet.mockImplementation(async (path) => {
       if (path === '/applications') return { data: [] }
+      if (path.includes('/namespaces')) return { data: [{ name: 'default' }, { name: 'demo' }] }
       if (path.startsWith('/delivery/manifest-deployments')) {
         return { data: { items: [], total: 0, page: 1, pageSize: 100 } }
       }

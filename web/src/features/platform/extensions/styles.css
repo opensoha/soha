@@ -58,6 +58,10 @@
 
 .soha-crd-group-link.ant-btn-link {
   height: auto;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  justify-content: flex-start;
   padding: 0;
   color: inherit;
 }
@@ -70,11 +74,13 @@
 .soha-crd-group-card {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
   min-width: 0;
+  overflow: hidden;
   padding: 2px 9px;
-  border: 1px solid rgba(var(--soha-primary-rgb), 0.22);
+  border: 1px solid color-mix(in srgb, var(--soha-primary) 22%, transparent);
   border-radius: var(--soha-radius-control);
-  background: rgba(var(--soha-primary-rgb), 0.06);
+  background: color-mix(in srgb, var(--soha-primary) 6%, transparent);
   box-shadow: none;
   transition:
     border-color 0.2s ease,
@@ -84,16 +90,20 @@
 
 .soha-crd-group-link.ant-btn-link:hover .soha-crd-group-card,
 .soha-crd-group-link.ant-btn-link:focus-visible .soha-crd-group-card {
-  border-color: rgba(var(--soha-primary-rgb), 0.42);
-  background: rgba(var(--soha-primary-rgb), 0.12);
+  border-color: color-mix(in srgb, var(--soha-primary) 42%, transparent);
+  background: color-mix(in srgb, var(--soha-primary) 12%, transparent);
 }
 
 .soha-crd-group-card__value {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--soha-primary);
   font-size: 12px;
   font-weight: 600;
   line-height: 1.6;
-  word-break: break-word;
 }
 
 .soha-crd-name-chip-list {
@@ -108,8 +118,8 @@
   max-width: 100%;
   padding: 2px 8px;
   border-radius: var(--soha-radius-control);
-  background: var(--soha-fill-weak);
-  color: var(--soha-text-primary);
+  background: var(--soha-slot);
+  color: var(--soha-text);
   font-size: 12px;
   font-weight: 500;
   line-height: 1.6;
@@ -118,7 +128,7 @@
 }
 
 .soha-crd-name-chip.is-summary {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 
 .soha-crd-sidebar-card.ant-card {
@@ -126,8 +136,8 @@
   top: 16px;
   display: flex;
   flex-direction: column;
-  border-color: var(--soha-border-color);
-  background: var(--soha-bg-surface);
+  border-color: var(--soha-border);
+  background: var(--soha-paper);
   box-shadow: none;
   max-height: calc(100vh - 32px);
   overflow: hidden;
@@ -171,8 +181,8 @@
   padding: 12px 14px;
   border: 1px solid transparent;
   border-radius: var(--soha-radius-control);
-  background: var(--soha-fill-weak);
-  color: var(--soha-text-primary);
+  background: var(--soha-slot);
+  color: var(--soha-text);
   text-align: left;
   cursor: pointer;
   transition:
@@ -182,12 +192,12 @@
 
 .soha-crd-kind-item:hover {
   border-color: var(--soha-primary);
-  background: var(--soha-bg-surface-muted);
+  background: var(--soha-slot);
 }
 
 .soha-crd-kind-item.is-active {
   border-color: var(--soha-primary);
-  background: rgba(var(--soha-primary-rgb), 0.06);
+  background: color-mix(in srgb, var(--soha-primary) 6%, transparent);
 }
 
 .soha-crd-kind-item__header {
@@ -205,7 +215,7 @@
 }
 
 .soha-crd-kind-item__meta {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -233,10 +243,33 @@
   max-height: 240px;
   padding: 12px 14px;
   overflow: auto;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: 12px;
   line-height: 1.55;
   white-space: pre-wrap;
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
   border-radius: var(--soha-radius-control);
+}
+@container soha-stage (max-width: 650px) {
+  .soha-crd-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .soha-crd-sidebar-card.ant-card {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+@container soha-inspector (max-width: 480px) {
+  .soha-crd-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .soha-crd-sidebar-card.ant-card {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
 }

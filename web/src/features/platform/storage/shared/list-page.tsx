@@ -7,9 +7,6 @@ import {
 import { KubernetesResourceTable } from '@/features/platform/shared/kubernetes-resource-table'
 import { ManagementDataPage } from '@/components/management-data-page'
 import {
-  ManagementDensityButton,
-  ManagementKeywordField,
-  ManagementQueryActions,
   ManagementRefreshButton,
   ManagementState,
   ManagementTableToolbar,
@@ -17,16 +14,24 @@ import {
 import { hasAllowedAction, hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { WorkloadRefresh, useWorkloadRefresh } from '../../workloads/shared/workload-refresh'
 import { encodeAIContextForElement, useAIPageContext } from '@/features/copilot'
-import { CreateEntry } from '@/features/platform/resource-creation/components/create-entry'
 import {
   platformResourceTarget,
   usePlatformMutation,
 } from '@/features/platform/shared/use-platform-mutation'
 import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
+import { ResourceNamespaceSelect } from '@/features/platform/shared/resource-namespace-select'
+import { ResourceSearchInput } from '@/features/platform/shared/resource-search-input'
+import {
+  matchesCompiledSearch,
+  useResourceSearch,
+} from '@/features/platform/shared/resource-search'
+import {
+  ResourceNamespaceProvider,
+  useResourceNamespaces,
+} from '@/features/platform/shared/use-resource-namespaces'
 import type { ScopeKey } from '@/types'
 import { readableQueryData } from '@/utils/query-feedback'
-import { DeleteOutlined, FormOutlined } from '@ant-design/icons'
 import {
   useQuery,
   useQueryClient,
@@ -34,23 +39,18 @@ import {
   type UseQueryOptions,
 } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import { useCallback, useDeferredValue, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import '../styles.css'
 import { toClusterStorageScope, toStorageScope } from './scope'
 import type { StorageTarget } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const EMPTY_ITEMS: never[] = []
 const TABLE_SCROLL = { x: 'max-content' } as const
 
-function includesSearch(values: Array<string | undefined | null>, keyword: string) {
-  if (!keyword) return true
-  return values.some((value) => (value ?? '').toLowerCase().includes(keyword))
-}
-
 export function StorageListPage<T extends { allowedActions?: string[]; name: string }>({
   clusterScoped,
   columns,
-  createDefaultTemplate,
   emptyLabel,
   getRecordNamespace,
   kind,
@@ -69,7 +69,6 @@ export function StorageListPage<T extends { allowedActions?: string[]; name: str
   autoRefresh?: boolean
   clusterScoped: boolean
   columns: TableColumnsType<T>
-  createDefaultTemplate: string
   emptyLabel: { zh_CN: string; en_US: string }
   getRecordNamespace?: (record: T) => string
   kind: string
@@ -84,10 +83,13 @@ export function StorageListPage<T extends { allowedActions?: string[]; name: str
 }) {
   const { localeCode } = useI18n()
   const queryClient = useQueryClient()
-  const { clusterId, namespace } = usePlatformScopeStore()
+  const { clusterId } = usePlatformScopeStore()
+  const resourceNamespace = useResourceNamespaces(`storage:${kind}`, {
+    enabled: !clusterScoped,
+  })
   const listScope = clusterScoped
     ? toClusterStorageScope(clusterId)
-    : toStorageScope(clusterId, namespace)
+    : toStorageScope(clusterId, resourceNamespace.namespacesParam)
   const permissions = readableQueryData(usePermissionSnapshot())?.data
   const canRead = !permissionKey || hasPermission(permissions, `${permissionKey}.view`)
   const refresh = useWorkloadRefresh()
@@ -103,21 +105,19 @@ export function StorageListPage<T extends { allowedActions?: string[]; name: str
     target: platformResourceTarget,
   })
   const platformWriteBlocked = removeMutation.blocked
-  const [searchKeyword, setSearchKeyword] = useState('')
-  const [tableSize, setTableSize] = useState<'small' | 'middle'>('small')
-  const normalizedKeyword = useDeferredValue(searchKeyword).trim().toLowerCase()
+  const search = useResourceSearch()
   const rawItems = canRead ? (visibleQueryData ?? EMPTY_ITEMS) : EMPTY_ITEMS
   const filteredItems = useMemo(
-    () => rawItems.filter((item) => includesSearch(searchValues(item), normalizedKeyword)),
-    [normalizedKeyword, rawItems, searchValues],
+    () => rawItems.filter((item) => matchesCompiledSearch(searchValues(item), search.compiled)),
+    [rawItems, search.compiled, searchValues],
   )
   useAIPageContext({
     sourceWorkbench: 'platform',
     sourceTitle: resourceLabel,
     entityKind: kind,
     clusterId: clusterId || undefined,
-    namespace: clusterScoped ? undefined : namespace || undefined,
-    visibleFilters: { keyword: searchKeyword || undefined },
+    namespace: clusterScoped ? undefined : resourceNamespace.namespacesParam || undefined,
+    visibleFilters: { keyword: search.keyword || undefined },
     pinnedData: { itemCount: rawItems.length },
   })
   const {
@@ -141,7 +141,7 @@ export function StorageListPage<T extends { allowedActions?: string[]; name: str
               {
                 key: 'edit',
                 label: localeCode === 'zh_CN' ? '编辑' : 'Edit',
-                icon: <FormOutlined />,
+                icon: <AnimatedIcon name="file-pen" />,
                 disabled: platformWriteBlocked,
                 run: () => onEdit(record),
               },
@@ -154,7 +154,7 @@ export function StorageListPage<T extends { allowedActions?: string[]; name: str
               {
                 key: 'delete',
                 label: localeCode === 'zh_CN' ? '删除' : 'Delete',
-                icon: <DeleteOutlined />,
+                icon: <AnimatedIcon name="trash-2" />,
                 danger: true,
                 disabled: platformWriteBlocked,
                 loading:
@@ -215,12 +215,11 @@ export function StorageListPage<T extends { allowedActions?: string[]; name: str
       ? localeCode === 'zh_CN'
         ? '没有权限查看存储资源'
         : 'Permission required to view storage resources'
-      : normalizedKeyword && rawItems.length > 0
+      : search.compiled.query && !search.compiled.invalid && rawItems.length > 0
         ? localeCode === 'zh_CN'
           ? `没有匹配的 ${resourceLabel}`
           : `No matching ${resourceLabel}`
         : emptyLabel[localeCode]
-  const densityLabel = localeCode === 'zh_CN' ? '切换表格密度' : 'Toggle table density'
 
   const rowProps = useCallback(
     (record: T) => ({
@@ -248,39 +247,40 @@ export function StorageListPage<T extends { allowedActions?: string[]; name: str
   )
 
   return (
-    <>
+    <ResourceNamespaceProvider value={resourceNamespace.contextValue}>
       {resourceActions.confirmation}
       {!resourceActions.isConfirming && removeMutation.feedback}
       <ManagementDataPage
-        query={{
-          onFinish: () => undefined,
-          actions: (
-            <ManagementQueryActions
-              disabledReset={!searchKeyword.trim()}
-              onReset={() => setSearchKeyword('')}
-              resetLabel={localeCode === 'zh_CN' ? '重置' : 'Reset'}
-              submitLabel={localeCode === 'zh_CN' ? '查询' : 'Search'}
-            />
-          ),
-          children: (
-            <ManagementKeywordField
-              label={localeCode === 'zh_CN' ? '关键词' : 'Keyword'}
-              value={searchKeyword}
-              onChange={setSearchKeyword}
-              placeholder={searchPlaceholder[localeCode]}
-              inputProps={{
-                className: 'soha-platform-compact-field soha-workload-search-input',
-                size: 'small',
-              }}
-            />
-          ),
-        }}
         tableNode={
           <KubernetesResourceTable
             resourceKey={`storage:${kind}`}
             resourceLabel={resourceLabel}
             allRows={rawItems}
-            filterKey={normalizedKeyword}
+            filterKey={search.filterKey}
+            toolbarLeading={
+              <>
+                {!clusterScoped ? (
+                  <ResourceNamespaceSelect
+                    bare
+                    clusterId={clusterId}
+                    selectedList={resourceNamespace.selectedList}
+                    isAll={resourceNamespace.isAll}
+                    namespaces={resourceNamespace.namespaces}
+                    namespacesLoading={resourceNamespace.namespacesLoading}
+                    onChange={resourceNamespace.setSelection}
+                  />
+                ) : null}
+                <ResourceSearchInput
+                  value={search.keyword}
+                  onChange={search.setKeyword}
+                  regexMode={search.regexMode}
+                  onRegexModeChange={search.setRegexMode}
+                  invalid={search.compiled.invalid}
+                  invalidMessage={search.compiled.error}
+                  placeholder={searchPlaceholder[localeCode]}
+                />
+              </>
+            }
             scopeMode={clusterScoped ? 'cluster' : 'namespace'}
             error={query.isEnabled === false ? null : query.error}
             hasReadData={canRead && query.data !== undefined}
@@ -294,30 +294,10 @@ export function StorageListPage<T extends { allowedActions?: string[]; name: str
             onRow={rowProps}
             loading={query.isLoading}
             localSorting={true}
-            tableSize={tableSize}
+            tableSize="small"
             scroll={TABLE_SCROLL}
             headerExtra={
               <ManagementTableToolbar>
-                <CreateEntry
-                  context={{
-                    clusterId: clusterId || '',
-                    defaultNamespace: clusterScoped ? undefined : namespace || undefined,
-                    expectedKind: kind,
-                    resourceGroup: 'storage',
-                    scopeMode: clusterScoped ? 'cluster' : 'namespace',
-                    source: 'list',
-                  }}
-                  defaultTemplate={createDefaultTemplate}
-                  label={resourceLabel}
-                />
-                <ManagementDensityButton
-                  aria-label={densityLabel}
-                  title={densityLabel}
-                  tooltip={densityLabel}
-                  onClick={() =>
-                    setTableSize((current) => (current === 'middle' ? 'small' : 'middle'))
-                  }
-                />
                 {autoRefresh ? (
                   <WorkloadRefresh
                     compact
@@ -342,6 +322,6 @@ export function StorageListPage<T extends { allowedActions?: string[]; name: str
           />
         }
       />
-    </>
+    </ResourceNamespaceProvider>
   )
 }

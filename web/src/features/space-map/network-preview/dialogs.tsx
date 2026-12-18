@@ -3,6 +3,7 @@ import { Button, Form, Input, InputNumber, Modal } from 'antd'
 import { useId, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { ContextFeedback } from '@/components/context-feedback'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import {
   CONFLICT_EXAMPLE,
   IMPORT_EXAMPLE,
@@ -39,6 +40,8 @@ export function EditDeviceDialog({
       onOk={() => form.submit()}
       onCancel={onCancel}
       width={440}
+      style={viewportModalStyle}
+      styles={operationModalStyles}
     >
       <Form<NodeEdit>
         form={form}
@@ -149,6 +152,8 @@ export function ImportNetworkDialog({
       open={open}
       afterClose={afterClose}
       width={640}
+      style={viewportModalStyle}
+      styles={operationModalStyles}
       title={text('离线导入拓扑', 'Import topology offline')}
       okText={text('应用到草稿', 'Apply to draft')}
       cancelText={text('取消', 'Cancel')}

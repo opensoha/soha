@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Button, Card, Flex, Typography } from 'antd'
-import { ApiOutlined, SettingOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -54,7 +54,7 @@ export function AIMCPPage() {
               onClick={() => void catalogQuery.refetch()}
             />
             <Button
-              icon={<SettingOutlined />}
+              icon={<AnimatedIcon name="settings" />}
               size="small"
               onClick={() => navigate('/ai-workbench/tool-settings?tab=context')}
             >
@@ -88,7 +88,7 @@ export function AIMCPPage() {
             return (
               <Card className="soha-mcp-card" key={adapter.id} role="listitem" size="small">
                 <span className="soha-mcp-card__icon" aria-hidden="true">
-                  <ApiOutlined />
+                  <AnimatedIcon name="plug" />
                 </span>
                 <div className="soha-mcp-card__identity">
                   <Text strong>{adapter.name}</Text>

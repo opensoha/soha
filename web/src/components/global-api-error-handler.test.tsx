@@ -1,7 +1,8 @@
 /** @vitest-environment jsdom */
-import { act } from 'react'
+import { act, isValidElement } from 'react'
 import { createRoot } from 'react-dom/client'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import {
   ApiError,
@@ -9,14 +10,21 @@ import {
   claimApiErrorPresentation,
   apiErrorNotificationKey,
 } from '@/services/api-error'
+import { useAuthStore } from '@/stores/auth-store'
 import { GlobalApiErrorHandler } from './global-api-error-handler'
 
 const notifications = vi.hoisted(() => ({ warning: vi.fn(), error: vi.fn(), destroy: vi.fn() }))
 vi.mock('antd', () => ({ App: { useApp: () => ({ notification: notifications }) } }))
 let container: HTMLDivElement
 let root: ReturnType<typeof createRoot>
+let navigateTo: (path: string) => void = () => {}
+function descriptionText(description: unknown) {
+  return isValidElement(description) ? renderToStaticMarkup(description) : String(description ?? '')
+}
 function Location() {
   const location = useLocation()
+  const navigate = useNavigate()
+  navigateTo = navigate
   return <output>{location.pathname}</output>
 }
 async function mount(path = '/access/roles') {
@@ -64,9 +72,7 @@ it('deduplicates infrastructure feedback while retaining the request ID', async 
   })
   await flushNotifications()
   expect(notifications.error).toHaveBeenCalledTimes(1)
-  expect(notifications.error).toHaveBeenCalledWith(
-    expect.objectContaining({ description: expect.stringContaining('req-503') }),
-  )
+  expect(descriptionText(notifications.error.mock.calls[0]?.[0]?.description)).toContain('req-503')
   await act(async () => {
     vi.advanceTimersByTime(8000)
     emitApiError(error)
@@ -165,8 +171,10 @@ it('keeps temporary sign-in recovery failure separate from session expiry', asyn
     expect.objectContaining({
       title: '登录状态暂时无法恢复',
       duration: 0,
-      description: expect.stringContaining('req-rejected'),
     }),
+  )
+  expect(descriptionText(notifications.warning.mock.lastCall?.[0]?.description)).toContain(
+    'req-rejected',
   )
 })
 
@@ -179,7 +187,139 @@ it('does not claim a lost response proves the request never reached the server',
   expect(notifications.error).toHaveBeenCalledWith(
     expect.objectContaining({
       duration: 0,
-      description: expect.stringContaining('未能获取服务响应'),
     }),
   )
+  expect(descriptionText(notifications.error.mock.lastCall?.[0]?.description)).toContain(
+    '未能获取服务响应',
+  )
+})
+
+it('coalesces multiple cluster read failures into one notice and destroys when all are claimed', async () => {
+  await mount('/')
+  const first = new ApiError(500, '服务器内部错误', {
+    method: 'GET',
+    path: '/clusters/study-k3s/configuration/validatingwebhookconfigurations',
+    requestId: 'req-1',
+  })
+  const second = new ApiError(500, '服务器内部错误', {
+    method: 'GET',
+    path: '/clusters/study-k3s/configuration/hpas',
+    requestId: 'req-2',
+  })
+  await act(async () => {
+    emitApiError(first)
+    emitApiError(second)
+  })
+  await flushNotifications()
+  expect(notifications.error).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      key: 'api-cluster-error:study-k3s',
+      title: '集群 study-k3s 暂不可达',
+      duration: 6,
+    }),
+  )
+  const desc = descriptionText(notifications.error.mock.lastCall?.[0]?.description)
+  expect(desc).toContain('已合并 2 项集群读取失败')
+  expect(desc).toContain('req-1')
+  expect(desc).toContain('req-2')
+
+  const releaseFirst = claimApiErrorPresentation(first)!
+  expect(notifications.destroy).not.toHaveBeenCalledWith('api-cluster-error:study-k3s')
+  const releaseSecond = claimApiErrorPresentation(second)!
+  expect(notifications.destroy).toHaveBeenCalledWith('api-cluster-error:study-k3s')
+  releaseFirst()
+  releaseSecond()
+})
+
+it('clears previous read fallback notices on route change while preserving auth expiry', async () => {
+  await mount('/')
+  const error = new ApiError(500, '服务器内部错误', {
+    method: 'GET',
+    path: '/delivery/execution-history?status=approval&limit=12',
+  })
+  await act(async () => {
+    emitApiError(error)
+  })
+  await flushNotifications()
+  const noticeKey = notifications.error.mock.lastCall?.[0]?.key
+  expect(noticeKey).toBe(apiErrorNotificationKey(error))
+  notifications.destroy.mockClear()
+
+  await act(async () => {
+    navigateTo('/release-board')
+  })
+  expect(notifications.destroy).toHaveBeenCalledWith(noticeKey)
+
+  notifications.destroy.mockClear()
+  await act(async () => emitApiError(new ApiError(401, 'expired')))
+  expect(container.textContent).toBe('/login')
+  expect(notifications.destroy).not.toHaveBeenCalledWith('api-auth-expired')
+})
+
+it('uses auto-dismiss duration for GET 500 reads and persistent duration for POST writes', async () => {
+  await mount('/release-board')
+  await act(async () => {
+    emitApiError(
+      new ApiError(500, 'Internal Server Error', {
+        method: 'GET',
+        path: '/delivery/execution-history?status=approval&limit=12',
+      }),
+    )
+    emitApiError(
+      new ApiError(500, 'Save failed', {
+        method: 'POST',
+        path: '/delivery/workflows',
+      }),
+    )
+  })
+  await flushNotifications()
+  expect(notifications.error).toHaveBeenNthCalledWith(1, expect.objectContaining({ duration: 6 }))
+  expect(notifications.error).toHaveBeenNthCalledWith(2, expect.objectContaining({ duration: 0 }))
+})
+
+it('preserves both displayed and queued write failures across navigation', async () => {
+  await mount('/release-board')
+  const displayedWrite = new ApiError(503, 'Save failed', {
+    method: 'PUT',
+    path: '/delivery/workflows/workflow',
+    requestId: 'req-displayed-write',
+  })
+  emitApiError(displayedWrite)
+  await flushNotifications()
+
+  emitApiError(new ApiError(503, 'Read failed', { path: '/delivery/workflows' }))
+  const queuedWrite = new ApiError(0, 'Connection lost', {
+    method: 'POST',
+    path: '/delivery/workflows',
+    requestId: 'req-queued-write',
+  })
+  emitApiError(queuedWrite)
+  await act(async () => navigateTo('/applications'))
+  emitApiError(displayedWrite)
+  await flushNotifications()
+
+  expect(notifications.destroy).not.toHaveBeenCalled()
+  expect(notifications.error).toHaveBeenCalledTimes(2)
+  expect(notifications.error).toHaveBeenLastCalledWith(
+    expect.objectContaining({ key: apiErrorNotificationKey(queuedWrite), duration: 0 }),
+  )
+  expect(descriptionText(notifications.error.mock.lastCall?.[0]?.description)).toContain(
+    'req-queued-write',
+  )
+})
+
+it('discards write diagnostics when the authenticated session changes', async () => {
+  await mount()
+  const displayed = new ApiError(503, 'Save failed', { method: 'PUT', path: '/records/1' })
+  emitApiError(displayed)
+  await flushNotifications()
+
+  emitApiError(new ApiError(503, 'Delete failed', { method: 'DELETE', path: '/records/2' }))
+  await act(async () => {
+    useAuthStore.setState(({ sessionGeneration }) => ({ sessionGeneration: sessionGeneration + 1 }))
+  })
+  await flushNotifications()
+
+  expect(notifications.destroy).toHaveBeenCalledWith(apiErrorNotificationKey(displayed))
+  expect(notifications.error).toHaveBeenCalledOnce()
 })

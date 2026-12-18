@@ -1,4 +1,4 @@
-import { PlayCircleOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useState } from 'react'
 import type { TableColumnsType } from 'antd'
 import { Descriptions, Input, Select, Space } from 'antd'
@@ -61,7 +61,7 @@ export function GatewayManifestSection({
                 {
                   key: 'invoke',
                   label: '调用工具',
-                  icon: <PlayCircleOutlined />,
+                  icon: <AnimatedIcon name="play-circle" />,
                   onClick: () => setSelectedTool(tool),
                 },
               ]}

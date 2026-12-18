@@ -1,7 +1,8 @@
+import { SplitInspector } from '@/components/split-card-drawer'
 import { readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
 import { ComputeOperationFeedback, ComputeMutationFeedback } from '@/features/compute'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Key, ReactNode } from 'react'
 import {
   App,
@@ -18,19 +19,6 @@ import {
   Typography,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import {
-  BranchesOutlined,
-  CloudOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  FileTextOutlined,
-  MinusCircleOutlined,
-  PlayCircleOutlined,
-  PlusOutlined,
-  PoweroffOutlined,
-  ReloadOutlined,
-  SyncOutlined,
-} from '@ant-design/icons'
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { accessQueries } from '@/features/access'
@@ -78,6 +66,7 @@ import {
   useDockerOptions,
   useDockerPermissions,
 } from '../shared/ui'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 const { TextArea } = Input
@@ -259,6 +248,8 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
     Partial<ContainerStartFormValues>
   >({})
   const [editing, setEditing] = useState<DockerProject | null>(null)
+  const [inspectedProjectId, setInspectedProjectId] = useState<string | null>(null)
+  const handleInspectProject = useCallback((projectId: string) => setInspectedProjectId(projectId), [])
   const [deployPlan, setDeployPlan] = useState<{
     action: string
     idempotencyKey: string
@@ -276,6 +267,8 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
     canStopServices,
     canRestartServices,
     canViewServices,
+    canViewServiceLogs,
+    canAccessServiceTerminal,
     canViewOperations,
   } = useDockerPermissions()
   const { hosts, hostOptions } = useDockerOptions({
@@ -440,6 +433,10 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
     filters.page ?? 1,
     filters.pageSize ?? (embedded ? 5 : 15),
   )
+  const inspectedProject = useMemo(
+    () => page.items.find((item) => item.id === inspectedProjectId) ?? null,
+    [inspectedProjectId, page.items],
+  )
   const projectServiceQueries = useQueries({
     queries: page.items.map((project) =>
       dockerQueries.projectServices(
@@ -480,9 +477,9 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
     form.setFieldValue('sourceConnectionId', connection?.id)
   }, [form, sourceConnectionId, sourceConnectionsQuery.data, sourceKind])
   const serviceActions = [
-    { action: 'restart', allowed: canRestartServices, icon: <ReloadOutlined /> },
-    { action: 'start', allowed: canStartServices, icon: <PlayCircleOutlined /> },
-    { action: 'stop', allowed: canStopServices, icon: <PoweroffOutlined /> },
+    { action: 'restart', allowed: canRestartServices, icon: <AnimatedIcon name="refresh-cw" /> },
+    { action: 'start', allowed: canStartServices, icon: <AnimatedIcon name="play-circle" /> },
+    { action: 'stop', allowed: canStopServices, icon: <AnimatedIcon name="power" /> },
   ].filter((item) => item.allowed)
   const [expandedRowKeys, setExpandedRowKeys] = useState<string[]>([])
   const autoExpandedProjectKeys = useRef(new Set<string>())
@@ -543,9 +540,22 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
       render: (_value, record) =>
         record.kind === 'project' ? (
           <Space orientation="vertical" size={4}>
-            <Link to={`/compute/runtimes/projects/${record.project.id}`}>
-              {record.project.name}
-            </Link>
+            <Space size={4}>
+              <Link to={`/compute/runtimes/projects/${record.project.id}`}>
+                {record.project.name}
+              </Link>
+              <Button
+                type="text"
+                size="small"
+                icon={<AnimatedIcon name="eye" />}
+                aria-label={localeText(
+                  localeCode,
+                  `速览 ${record.project.name}`,
+                  `Inspect ${record.project.name}`,
+                )}
+                onClick={() => handleInspectProject(record.project.id)}
+              />
+            </Space>
             <MetadataTag label={projectTypeLabel(record.project, localeCode)} tone="purple" />
           </Space>
         ) : (
@@ -661,7 +671,7 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
             items={[
               {
                 key: 'details',
-                icon: <FileTextOutlined aria-hidden="true" />,
+                icon: <AnimatedIcon name="results" />,
                 label: localeText(localeCode, '查看容器详情', 'View container details'),
                 onClick: () => navigate(`/compute/runtimes/projects/${project.id}`),
               },
@@ -669,21 +679,21 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
                 ? [
                     {
                       key: 'deploy',
-                      icon: <PlayCircleOutlined aria-hidden="true" />,
+                      icon: <AnimatedIcon name="play-circle" />,
                       label: localeText(localeCode, '部署项目', 'Deploy project'),
                       disabled: deployBusy,
                       onClick: () => reviewDeploy(project, 'deploy'),
                     },
                     {
                       key: 'restart',
-                      icon: <ReloadOutlined aria-hidden="true" />,
+                      icon: <AnimatedIcon name="refresh-cw" />,
                       label: localeText(localeCode, '重启项目', 'Restart project'),
                       disabled: deployBusy,
                       onClick: () => reviewDeploy(project, 'restart'),
                     },
                     {
                       key: 'stop',
-                      icon: <PoweroffOutlined aria-hidden="true" />,
+                      icon: <AnimatedIcon name="power" />,
                       label: localeText(localeCode, '停止项目', 'Stop project'),
                       disabled: deployBusy,
                       onClick: () => reviewDeploy(project, 'down'),
@@ -694,7 +704,7 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
                 ? [
                     {
                       key: 'redeploy',
-                      icon: <SyncOutlined aria-hidden="true" />,
+                      icon: <AnimatedIcon name="refresh-cw" />,
                       label: localeText(localeCode, '销毁重建应用', 'Recreate application'),
                       danger: true,
                       disabled: deployBusy,
@@ -706,7 +716,7 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
                 ? [
                     {
                       key: 'edit',
-                      icon: <EditOutlined aria-hidden="true" />,
+                      icon: <AnimatedIcon name="pencil" />,
                       label: localeText(localeCode, '编辑项目', 'Edit project'),
                       onClick: () => {
                         if (saveMutation.isPending) return
@@ -723,7 +733,7 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
                 ? [
                     {
                       key: 'delete',
-                      icon: <DeleteOutlined aria-hidden="true" />,
+                      icon: <AnimatedIcon name="trash-2" />,
                       label: localeText(localeCode, '删除项目', 'Delete project'),
                       danger: true,
                       onClick: () =>
@@ -941,7 +951,7 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
               {canStartContainer ? (
                 <Button
                   type="primary"
-                  icon={<PlayCircleOutlined />}
+                  icon={<AnimatedIcon name="play-circle" />}
                   onClick={() => {
                     setContainerSourceKind('image')
                     setContainerReviewValues({})
@@ -955,7 +965,7 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
               {canCreateProjects ? (
                 <Button
                   type="primary"
-                  icon={<PlusOutlined />}
+                  icon={<AnimatedIcon name="plus" />}
                   onClick={() => {
                     if (saveMutation.isPending) return
                     if (!writeOutcomeUnknown(saveMutation.error)) saveMutation.reset()
@@ -1362,12 +1372,12 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
                         {
                           value: 'image',
                           label: localeText(localeCode, '已有镜像', 'Existing image'),
-                          icon: <CloudOutlined />,
+                          icon: <AnimatedIcon name="cloud" />,
                         },
                         {
                           value: 'git_dockerfile',
                           label: localeText(localeCode, 'Git 构建', 'Git build'),
-                          icon: <BranchesOutlined />,
+                          icon: <AnimatedIcon name="git-branch" />,
                         },
                       ]}
                     />
@@ -1575,12 +1585,12 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
                             className={index === 0 ? 'mt-8' : undefined}
                             type="text"
                             danger
-                            icon={<MinusCircleOutlined />}
+                            icon={<AnimatedIcon name="minus-circle" />}
                             onClick={() => remove(field.name)}
                           />
                         </div>
                       ))}
-                      <Button type="dashed" icon={<PlusOutlined />} onClick={() => add({})}>
+                      <Button type="dashed" icon={<AnimatedIcon name="plus" />} onClick={() => add({})}>
                         {localeText(localeCode, '添加环境变量', 'Add environment variable')}
                       </Button>
                     </div>
@@ -1630,7 +1640,7 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
                               <Button
                                 type="text"
                                 danger
-                                icon={<MinusCircleOutlined />}
+                                icon={<AnimatedIcon name="minus-circle" />}
                                 onClick={() => remove(field.name)}
                               />
                             ) : null}
@@ -1713,7 +1723,7 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
                       ))}
                       <Button
                         type="dashed"
-                        icon={<PlusOutlined />}
+                        icon={<AnimatedIcon name="plus" />}
                         onClick={() =>
                           add({
                             hostIp: '0.0.0.0',
@@ -1741,7 +1751,7 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
                             <Button
                               type="text"
                               danger
-                              icon={<MinusCircleOutlined />}
+                              icon={<AnimatedIcon name="minus-circle" />}
                               onClick={() => remove(field.name)}
                             />
                           </div>
@@ -1793,7 +1803,7 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
                       ))}
                       <Button
                         type="dashed"
-                        icon={<PlusOutlined />}
+                        icon={<AnimatedIcon name="plus" />}
                         onClick={() => add({ type: 'bind', readOnly: false })}
                       >
                         {localeText(localeCode, '添加卷', 'Add volume')}
@@ -1894,6 +1904,81 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
         submitText={localeText(localeCode, '启动', 'Start')}
         width={820}
       />
+      <SplitInspector
+        title={inspectedProject?.name}
+        width={400}
+        destroyOnHidden
+        open={Boolean(inspectedProject)}
+        onOpenFull={
+          inspectedProject
+            ? () => navigate(`/compute/runtimes/projects/${encodeURIComponent(inspectedProject.id)}`)
+            : undefined
+        }
+        onClose={() => setInspectedProjectId(null)}
+        dataTestId="docker-project-inspector"
+      >
+        {inspectedProject ? (
+          <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+            <Descriptions
+              size="small"
+              column={1}
+              items={[
+                {
+                  key: 'host',
+                  label: localeText(localeCode, '主机', 'Host'),
+                  children:
+                    hostOptions.find((item) => item.value === inspectedProject.hostId)?.label ||
+                    inspectedProject.hostId ||
+                    '-',
+                },
+                {
+                  key: 'status',
+                  label: localeText(localeCode, '状态', 'Status'),
+                  children: statusTag(inspectedProject.status),
+                },
+                {
+                  key: 'sourceKind',
+                  label: localeText(localeCode, '类型', 'Type'),
+                  children: projectTypeLabel(inspectedProject, localeCode),
+                },
+                {
+                  key: 'services',
+                  label: localeText(localeCode, '服务数', 'Services'),
+                  children: isSingleContainerProject(inspectedProject)
+                    ? 1
+                    : (servicesByProject.get(inspectedProject.id)?.length ?? 0),
+                },
+              ]}
+            />
+            <Space wrap>
+              {canViewServiceLogs ? (
+                <Button
+                  icon={<AnimatedIcon name="results" />}
+                  onClick={() =>
+                    navigate(
+                      `/compute/runtimes/projects/${encodeURIComponent(inspectedProject.id)}?tab=logs`,
+                    )
+                  }
+                >
+                  {localeText(localeCode, '查看日志', 'View logs')}
+                </Button>
+              ) : null}
+              {canAccessServiceTerminal ? (
+                <Button
+                  icon={<AnimatedIcon name="code" />}
+                  onClick={() =>
+                    navigate(
+                      `/compute/runtimes/projects/${encodeURIComponent(inspectedProject.id)}?tab=terminal`,
+                    )
+                  }
+                >
+                  {localeText(localeCode, '打开 Shell', 'Open Shell')}
+                </Button>
+              ) : null}
+            </Space>
+          </Space>
+        ) : null}
+      </SplitInspector>
     </>
   )
 }

@@ -5,22 +5,22 @@ import {
 import { useI18n } from '@/i18n'
 import { formatAgeSeconds } from '@/utils/time'
 import { tableColumnPresets } from '@/utils/table-columns'
-import type { TableColumnsType } from 'antd'
+import { type TableColumnsType } from 'antd'
 import { AccessControlResourceListPage } from '../shared/list-page'
 import { useNavigate } from 'react-router-dom'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
-import { SERVICE_ACCOUNT_DEFAULT_TEMPLATE } from '../shared/templates'
 import type { ServiceAccountResource } from './types'
 
 export function PlatformAccessControlServiceAccountsPage() {
   const { localeCode } = useI18n()
+  const zh = localeCode === 'zh_CN'
   const navigate = useNavigate()
   const { clusterId } = usePlatformScopeStore()
   const path = (record: ServiceAccountResource, edit = false) =>
     `/platform-access-control/serviceaccounts/${encodeURIComponent(record.name)}?${new URLSearchParams({ clusterId: clusterId || '', namespace: record.namespace, ...(edit ? { tab: 'yaml', edit: 'true' } : {}) })}`
   const columns: TableColumnsType<ServiceAccountResource> = [
     {
-      title: localeCode === 'zh_CN' ? '名称' : 'Name',
+      title: zh ? '名称' : 'Name',
       dataIndex: 'name',
       width: 280,
       sorter: (a, b) => a.name.localeCompare(b.name),
@@ -50,7 +50,6 @@ export function PlatformAccessControlServiceAccountsPage() {
       permissionKey="platform.access-control.service-accounts"
       onEdit={(record) => navigate(path(record, true))}
       columns={columns}
-      defaultTemplate={SERVICE_ACCOUNT_DEFAULT_TEMPLATE}
       emptyDescription={{
         zh_CN: '当前范围没有 ServiceAccounts',
         en_US: 'No service accounts in the current scope',

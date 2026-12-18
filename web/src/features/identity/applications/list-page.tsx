@@ -15,7 +15,6 @@ import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { useI18n } from '@/i18n'
 import { isApiError } from '@/services/api-error'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
-import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
 import type { IdentityApplicationOnboardingInput } from '@opensoha/contracts/gen/ts/sohaapi'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -56,6 +55,7 @@ import { identityApplicationAssignmentsSummary, IdentityApplicationNameCell } fr
 import { identityApplicationQueries } from './queries'
 import './styles.css'
 import type { IdentityApplicationFilters } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 const { Text } = Typography
 export function IdentityApplicationsPage() {
   const { message } = App.useApp()
@@ -293,7 +293,7 @@ export function IdentityApplicationsPage() {
                 <Button
                   autoInsertSpace={false}
                   disabled={operationBlocked || !canCreate}
-                  icon={<PlusOutlined />}
+                  icon={<AnimatedIcon name="plus" />}
                   type="primary"
                   onClick={openCreate}
                 >
@@ -406,7 +406,7 @@ export function IdentityApplicationsPage() {
                             <ManagementIconButton
                               aria-label={t('common.edit', '编辑')}
                               disabled={operationBlocked || !canUpdate}
-                              icon={<EditOutlined />}
+                              icon={<AnimatedIcon name="pencil" />}
                               tooltip={t('common.edit', '编辑')}
                               onClick={() => openEdit(application)}
                             />
@@ -425,7 +425,7 @@ export function IdentityApplicationsPage() {
                                 aria-label={t('common.delete', '删除')}
                                 danger
                                 disabled={!canDelete}
-                                icon={<DeleteOutlined />}
+                                icon={<AnimatedIcon name="trash-2" />}
                                 tooltip={t('common.delete', '删除')}
                               />
                             </Popconfirm>

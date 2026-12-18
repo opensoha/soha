@@ -16,11 +16,14 @@ import {
   Typography,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
 import { hasAllowedAction } from '@/features/auth'
 import { formatDateTime } from '@/utils/time'
 import { tableColumnPresets } from '@/utils/table-columns'
-import { scrollableModalBodyStyle } from '@/components/modal-styles'
+import {
+  operationModalStyles,
+  scrollableModalBodyStyle,
+  viewportModalStyle,
+} from '@/components/modal-styles'
 import { BooleanTag, MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { ManagementDataPage } from '@/components/management-data-page'
@@ -53,6 +56,7 @@ import type {
   VirtualizationListParams,
   VirtualizationPage,
 } from '@/features/virtualization/virtualization-types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 
@@ -277,7 +281,7 @@ export function VirtualizationImagesPage({
                 ? [
                     {
                       key: 'edit',
-                      icon: <EditOutlined aria-hidden="true" />,
+                      icon: <AnimatedIcon name="pencil" />,
                       label: localeText(localeCode, '编辑镜像', 'Edit image'),
                       onClick: () => openImageEditor(record),
                     },
@@ -288,7 +292,7 @@ export function VirtualizationImagesPage({
                 ? [
                     {
                       key: 'delete',
-                      icon: <DeleteOutlined aria-hidden="true" />,
+                      icon: <AnimatedIcon name="trash-2" />,
                       label: localeText(localeCode, '删除镜像', 'Delete image'),
                       danger: true,
                       onClick: () =>
@@ -425,7 +429,7 @@ export function VirtualizationImagesPage({
           }
           actions={
             canCreateImages && imageCategory === 'catalog' ? (
-              <Button type="primary" icon={<PlusOutlined />} onClick={() => openImageEditor()}>
+              <Button type="primary" icon={<AnimatedIcon name="plus" />} onClick={() => openImageEditor()}>
                 {localeText(localeCode, '新增镜像入口', 'Add image entry')}
               </Button>
             ) : null
@@ -504,8 +508,11 @@ export function VirtualizationImagesPage({
           width={720}
           destroyOnHidden
           mask={{ closable: false }}
-          style={{ top: 32 }}
-          styles={{ body: { ...scrollableModalBodyStyle, maxHeight: 'calc(100dvh - 180px)' } }}
+          style={viewportModalStyle}
+          styles={{
+            ...operationModalStyles,
+            body: { ...scrollableModalBodyStyle, maxHeight: 'calc(100dvh - 180px)' },
+          }}
         >
           <ComputeOperationFeedback
             label={localeText(localeCode, '保存资源入口', 'Save record')}

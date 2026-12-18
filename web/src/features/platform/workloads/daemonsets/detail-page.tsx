@@ -17,6 +17,7 @@ import { WorkloadDetailEvents } from '../shared/detail-events'
 import { workloadKeys } from '../shared/keys'
 import { WorkloadPodsTable } from '../shared/workload-pods-table'
 import { usePodObservations } from '../shared/use-pod-observations'
+import { useWorkloadPodSessions, WorkloadPodSessionButtons } from '../shared/pod-session-actions'
 import { useWorkloadDetailActions } from '../shared/use-workload-detail-actions'
 import { WorkloadRevisionHistory } from '../shared/workload-revision-history'
 import { daemonSetQueries } from './queries'
@@ -116,10 +117,16 @@ export function DaemonSetDetailPage() {
     refetchInterval: refresh.interval,
     refetchIntervalInBackground: false,
   })
+  const canReadPods = canRead && hasPermission(permissionData, 'platform.pods.view')
+  const sessions = useWorkloadPodSessions(canReadPods ? scope.clusterId : null)
   const observed = usePodObservations(
     scope,
     detail?.pods || [],
-    Boolean(detail?.pods?.length && active === 'pods'),
+    Boolean(
+      detail?.pods?.length &&
+      canReadPods &&
+      (active === 'pods' || sessions.canLogs || sessions.canExec),
+    ),
   )
   const actions = useWorkloadDetailActions({
     detail,
@@ -202,10 +209,8 @@ export function DaemonSetDetailPage() {
         detailRefetchOnMount={false}
         hideMetadataOverview
         hideRelationshipsTab
-        yamlLast
         header={
           <WorkloadDetailHeader
-            clusterId={scope.clusterId}
             kind="DaemonSet"
             name={name}
             namespace={detail.namespace}
@@ -260,6 +265,9 @@ export function DaemonSetDetailPage() {
             }
             actions={
               <>
+                {canReadPods && (
+                  <WorkloadPodSessionButtons actions={sessions} pods={observed.sessionPods} />
+                )}
                 <WorkloadRefresh
                   resourceLabel="DaemonSet"
                   settings={refresh}
@@ -377,6 +385,18 @@ export function DaemonSetDetailPage() {
                 <Suspense fallback={<Spin />}>
                   <Metrics
                     mode="workload"
+                    finOps={
+                      scope.clusterId && detail.namespace
+                        ? {
+                            kind: 'daemonsets',
+                            target: {
+                              clusterId: scope.clusterId,
+                              namespace: detail.namespace,
+                              name: detail.name,
+                            },
+                          }
+                        : undefined
+                    }
                     scopeDescription={
                       zh
                         ? `DaemonSet 所属 Pods 聚合 · ${detail.namespace} / ${detail.name}`

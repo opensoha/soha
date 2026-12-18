@@ -82,17 +82,11 @@
   --soha-stage-d3: #0ea5e9;
 }
 
-/* Active 3-Color Stops: Workbench Adaptive by default, or Custom/Preset 3-Stop Blend! */
+/* Active 3-Color Stops: Workbench Adaptive default */
 .soha-overview-hero-shell {
   --soha-stage-c1: var(--soha-stage-d1);
   --soha-stage-c2: var(--soha-stage-d2);
   --soha-stage-c3: var(--soha-stage-d3);
-}
-
-:root:not([data-overview-gradient='workbench']) .soha-overview-hero-shell {
-  --soha-stage-c1: var(--soha-stage-custom-c1, var(--soha-stage-d1));
-  --soha-stage-c2: var(--soha-stage-custom-c2, var(--soha-stage-d2));
-  --soha-stage-c3: var(--soha-stage-custom-c3, var(--soha-stage-d3));
 }
 
 /* Double-Bezel Outer Tray for Signature Panoramic 3D Workspace */
@@ -127,7 +121,7 @@
 .soha-overview-hero-card {
   --soha-hero-text: #f8fafc;
   --soha-hero-text-muted: rgba(226, 232, 240, 0.8);
-  --soha-hero-eyebrow-bg: rgba(15, 23, 42, 0.5);
+  --soha-hero-eyebrow-bg: var(--soha-tip-bg);
   --soha-hero-eyebrow-border: rgba(255, 255, 255, 0.18);
   --soha-hero-art-stroke: #cbd5e1;
   --soha-hero-art-grid: rgba(255, 255, 255, 0.1);
@@ -135,14 +129,14 @@
   --soha-hero-art-cyan: var(--soha-stage-c3);
   --soha-hero-art-node: #ffffff;
   --soha-hero-art-surface: rgba(10, 16, 32, 0.9);
-  --soha-hero-pill-bg: rgba(10, 16, 34, 0.5);
+  --soha-hero-pill-bg: var(--soha-tip-bg);
   --soha-hero-pill-border: rgba(255, 255, 255, 0.15);
-  --soha-spatial-pod-bg: rgba(10, 16, 34, 0.56);
-  --soha-spatial-pod-hover-bg: rgba(15, 24, 48, 0.72);
+  --soha-spatial-pod-bg: var(--soha-tip-bg);
+  --soha-spatial-pod-hover-bg: var(--soha-tip-bg);
   --soha-spatial-pod-border: rgba(255, 255, 255, 0.14);
   --soha-spatial-pod-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.2);
   --soha-spatial-pod-icon-bg: rgba(255, 255, 255, 0.1);
-  --soha-spatial-deck-card-bg: rgba(11, 17, 34, 0.62);
+  --soha-spatial-deck-card-bg: var(--soha-tip-bg);
   --soha-spatial-deck-row-bg: rgba(255, 255, 255, 0.045);
   --soha-spatial-deck-row-hover: rgba(255, 255, 255, 0.085);
   --soha-spatial-deck-border: rgba(255, 255, 255, 0.13);
@@ -215,7 +209,7 @@
 :root:not([data-overview-hero='spotlight']):not([data-theme-mode='dark']) .soha-overview-hero-card {
   --soha-hero-text: #0f172a;
   --soha-hero-text-muted: #475569;
-  --soha-hero-eyebrow-bg: rgba(255, 255, 255, 0.82);
+  --soha-hero-eyebrow-bg: var(--soha-paper);
   --soha-hero-eyebrow-border: color-mix(
     in srgb,
     var(--soha-stage-c1) 24%,
@@ -227,16 +221,16 @@
   --soha-hero-art-cyan: var(--soha-stage-c3);
   --soha-hero-art-node: var(--soha-stage-c1);
   --soha-hero-art-surface: #ffffff;
-  --soha-hero-pill-bg: rgba(255, 255, 255, 0.82);
+  --soha-hero-pill-bg: var(--soha-paper);
   --soha-hero-pill-border: color-mix(in srgb, var(--soha-stage-c1) 18%, #e2e8f0);
-  --soha-spatial-pod-bg: rgba(255, 255, 255, 0.72);
-  --soha-spatial-pod-hover-bg: rgba(255, 255, 255, 0.9);
+  --soha-spatial-pod-bg: var(--soha-paper);
+  --soha-spatial-pod-hover-bg: var(--soha-slot);
   --soha-spatial-pod-border: rgba(255, 255, 255, 0.94);
   --soha-spatial-pod-highlight:
     inset 0 1px 0 #ffffff,
     0 12px 28px -14px color-mix(in srgb, var(--soha-stage-c1) 22%, rgba(15, 23, 42, 0.1));
   --soha-spatial-pod-icon-bg: color-mix(in srgb, var(--soha-stage-c1) 10%, #ffffff);
-  --soha-spatial-deck-card-bg: rgba(255, 255, 255, 0.74);
+  --soha-spatial-deck-card-bg: var(--soha-paper);
   --soha-spatial-deck-row-bg: rgba(255, 255, 255, 0.66);
   --soha-spatial-deck-row-hover: rgba(255, 255, 255, 0.94);
   --soha-spatial-deck-border: color-mix(
@@ -392,10 +386,9 @@
   letter-spacing: 0.04em;
   white-space: nowrap;
   color: rgba(248, 250, 252, 0.94);
-  background: rgba(9, 14, 28, 0.72);
+  background: var(--soha-tip-bg);
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow: 0 6px 18px -4px rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(8px);
   transition:
     transform 160ms ease,
     border-color 160ms ease,
@@ -405,12 +398,12 @@
 .soha-overview-r3f-pill.is-hovered {
   transform: translateY(-2px) scale(1.06);
   border-color: var(--soha-stage-c1);
-  background: rgba(15, 23, 42, 0.9);
+  background: var(--soha-tip-bg);
 }
 
 :root:not([data-overview-hero='spotlight']):not([data-theme-mode='dark']) .soha-overview-r3f-pill {
   color: #0f172a;
-  background: rgba(255, 255, 255, 0.86);
+  background: var(--soha-paper);
   border-color: color-mix(in srgb, var(--soha-stage-c1) 24%, rgba(15, 23, 42, 0.1));
   box-shadow: 0 6px 16px -6px rgba(15, 23, 42, 0.16);
 }
@@ -480,17 +473,16 @@
   max-width: 240px;
   padding: 9px 12px;
   border-radius: 12px;
-  background: rgba(9, 14, 28, 0.88);
+  background: var(--soha-tip-bg);
   border: 1px solid rgba(103, 232, 249, 0.42);
   color: #f8fafc;
   box-shadow: 0 14px 32px -8px rgba(0, 0, 0, 0.48);
-  backdrop-filter: blur(14px);
   pointer-events: none;
 }
 
 :root:not([data-overview-hero='spotlight']):not([data-theme-mode='dark'])
   .soha-overview-3d-tooltip {
-  background: rgba(255, 255, 255, 0.94);
+  background: var(--soha-paper);
   border-color: color-mix(in srgb, var(--soha-stage-c1) 34%, transparent);
   color: #0f172a;
   box-shadow: 0 14px 32px -10px rgba(15, 23, 42, 0.18);
@@ -603,7 +595,6 @@
   color: var(--soha-hero-text);
   font-size: 12.5px;
   font-weight: 600;
-  backdrop-filter: blur(14px);
 }
 
 .soha-overview-hero-eyebrow .ant-btn {
@@ -670,7 +661,6 @@
   border-radius: var(--soha-radius, 8px);
   background: var(--soha-hero-pill-bg);
   border: 1px solid var(--soha-hero-pill-border);
-  backdrop-filter: blur(12px);
 }
 
 .soha-overview-hero-kpi__label {
@@ -749,8 +739,6 @@
   background: var(--soha-spatial-pod-bg);
   border: 1px solid var(--soha-spatial-pod-border);
   box-shadow: var(--soha-spatial-pod-highlight);
-  -webkit-backdrop-filter: blur(18px) saturate(145%);
-  backdrop-filter: blur(18px) saturate(145%);
   transition:
     transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
     background-color 0.25s ease,
@@ -884,8 +872,6 @@
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.68),
     0 12px 30px -18px rgba(15, 23, 42, 0.1) !important;
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
-  backdrop-filter: blur(22px) saturate(150%);
   color: var(--soha-hero-text);
 }
 
@@ -1095,7 +1081,6 @@
   border: 1px solid var(--soha-hero-pill-border);
   font-size: 11.5px;
   color: var(--soha-hero-text-muted);
-  backdrop-filter: blur(10px);
 }
 
 .soha-overview-spectrum__dot {
@@ -1332,7 +1317,6 @@
   background: var(--soha-hero-eyebrow-bg) !important;
   border: 1px solid var(--soha-hero-eyebrow-border) !important;
   color: var(--soha-hero-text) !important;
-  backdrop-filter: blur(12px);
 }
 
 .soha-overview-detail-drawer-trigger.ant-btn:hover {
@@ -1380,8 +1364,6 @@
   background: var(--soha-spatial-pod-bg);
   border: 1px solid var(--soha-spatial-pod-border);
   box-shadow: var(--soha-spatial-pod-highlight);
-  backdrop-filter: blur(18px) saturate(1.25);
-  -webkit-backdrop-filter: blur(18px) saturate(1.25);
   color: var(--soha-hero-text);
   transition:
     transform 0.22s ease,
@@ -1776,7 +1758,6 @@
   }
 }
 
-
 /* ============================================================================
  * One-Screen Split Spatial Overview (`is-one-screen-spatial`)
  * Left: Compact Architectural Metrics Rail | Right: Dedicated Full-Height R3F Stage
@@ -1873,14 +1854,13 @@
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--soha-hero-text);
-  background: rgba(9, 14, 28, 0.44);
+  background: var(--soha-tip-bg);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(10px);
 }
 
 :root:not([data-overview-hero='spotlight']):not([data-theme-mode='dark'])
   .soha-overview-hud-eyebrow {
-  background: rgba(255, 255, 255, 0.62);
+  background: var(--soha-paper);
   border-color: color-mix(in srgb, var(--soha-stage-c1) 20%, rgba(15, 23, 42, 0.08));
 }
 
@@ -1929,14 +1909,12 @@
   padding: 3px 9px;
   border-radius: 6px;
   font-size: 11px;
-  background: rgba(9, 14, 28, 0.38);
+  background: var(--soha-tip-bg);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(8px);
 }
 
-:root:not([data-overview-hero='spotlight']):not([data-theme-mode='dark'])
-  .soha-overview-hud-kpi {
-  background: rgba(255, 255, 255, 0.56);
+:root:not([data-overview-hero='spotlight']):not([data-theme-mode='dark']) .soha-overview-hud-kpi {
+  background: var(--soha-paper);
   border-color: rgba(15, 23, 42, 0.08);
 }
 
@@ -1967,15 +1945,14 @@
 .soha-overview-hud-spectrum .soha-overview-spectrum__pill {
   padding: 2px 7px;
   font-size: 10.5px;
-  background: rgba(9, 14, 28, 0.36);
+  background: var(--soha-tip-bg);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(8px);
 }
 
 :root:not([data-overview-hero='spotlight']):not([data-theme-mode='dark'])
   .soha-overview-hud-spectrum
   .soha-overview-spectrum__pill {
-  background: rgba(255, 255, 255, 0.54);
+  background: var(--soha-paper);
   border-color: rgba(15, 23, 42, 0.08);
 }
 
@@ -1999,9 +1976,8 @@
   flex-direction: column;
   padding: 4px 6px;
   border-radius: 12px;
-  background: rgba(9, 14, 28, 0.52);
+  background: var(--soha-tip-bg);
   border: 1px solid rgba(255, 255, 255, 0.13);
-  backdrop-filter: blur(14px);
   box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.42);
   transition:
     opacity 180ms ease,
@@ -2011,7 +1987,7 @@
 
 :root:not([data-overview-hero='spotlight']):not([data-theme-mode='dark'])
   .soha-overview-hud-metrics {
-  background: rgba(255, 255, 255, 0.62);
+  background: var(--soha-paper);
   border-color: color-mix(in srgb, var(--soha-stage-c1) 16%, rgba(15, 23, 42, 0.09));
   box-shadow: 0 10px 26px -14px rgba(15, 23, 42, 0.14);
 }
@@ -2128,7 +2104,9 @@
   flex: 0 0 auto;
   font-size: 10px;
   color: var(--soha-hero-text-muted);
-  transition: transform 140ms ease, color 140ms ease;
+  transition:
+    transform 140ms ease,
+    color 140ms ease;
 }
 
 .soha-overview-hud-row-link:hover .soha-overview-hud-row__arrow {
@@ -2152,13 +2130,14 @@
   padding: 0 11px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(9, 14, 28, 0.62);
+  background: var(--soha-tip-bg);
   color: rgba(248, 250, 252, 0.88);
   font-size: 11.5px;
   font-weight: 600;
-  backdrop-filter: blur(12px);
   cursor: pointer;
-  transition: border-color 150ms ease, color 150ms ease;
+  transition:
+    border-color 150ms ease,
+    color 150ms ease;
 }
 
 .soha-overview-hud-toggle:hover {
@@ -2168,7 +2147,7 @@
 
 :root:not([data-overview-hero='spotlight']):not([data-theme-mode='dark'])
   .soha-overview-hud-toggle {
-  background: rgba(255, 255, 255, 0.78);
+  background: var(--soha-paper);
   border-color: rgba(15, 23, 42, 0.1);
   color: #334155;
 }
@@ -2188,7 +2167,9 @@
   text-decoration: none;
   cursor: pointer;
   box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--soha-stage-c1) 55%, transparent);
-  transition: transform 150ms ease, filter 150ms ease;
+  transition:
+    transform 150ms ease,
+    filter 150ms ease;
 }
 
 .soha-overview-hud-cta:hover {
@@ -2234,16 +2215,15 @@
   max-width: 260px;
   padding: 10px 13px;
   border-radius: 10px;
-  background: rgba(9, 14, 28, 0.8);
+  background: var(--soha-tip-bg);
   border: 1px solid rgba(255, 255, 255, 0.16);
   color: #f8fafc;
-  backdrop-filter: blur(16px);
   box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.45);
 }
 
 :root:not([data-overview-hero='spotlight']):not([data-theme-mode='dark'])
   .soha-overview-r3f-inspector {
-  background: rgba(255, 255, 255, 0.86);
+  background: var(--soha-paper);
   border-color: color-mix(in srgb, var(--soha-stage-c1) 24%, rgba(15, 23, 42, 0.1));
   color: #0f172a;
   box-shadow: 0 12px 28px -12px rgba(15, 23, 42, 0.16);
@@ -2293,11 +2273,13 @@
   height: 32px;
   border-radius: 9px;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(9, 14, 28, 0.62);
+  background: var(--soha-tip-bg);
   color: rgba(248, 250, 252, 0.86);
-  backdrop-filter: blur(12px);
   cursor: pointer;
-  transition: border-color 150ms ease, color 150ms ease, transform 150ms ease;
+  transition:
+    border-color 150ms ease,
+    color 150ms ease,
+    transform 150ms ease;
 }
 
 .soha-overview-r3f-reset-btn:hover {
@@ -2308,7 +2290,7 @@
 
 :root:not([data-overview-hero='spotlight']):not([data-theme-mode='dark'])
   .soha-overview-r3f-reset-btn {
-  background: rgba(255, 255, 255, 0.78);
+  background: var(--soha-paper);
   border-color: rgba(15, 23, 42, 0.1);
   color: #334155;
 }
@@ -2325,16 +2307,14 @@
   max-width: calc(100% - 360px);
   padding: 4px;
   border-radius: 999px;
-  background: rgba(9, 14, 28, 0.64);
+  background: var(--soha-tip-bg);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(14px);
   overflow-x: auto;
   scrollbar-width: none;
 }
 
-:root:not([data-overview-hero='spotlight']):not([data-theme-mode='dark'])
-  .soha-overview-r3f-dock {
-  background: rgba(255, 255, 255, 0.76);
+:root:not([data-overview-hero='spotlight']):not([data-theme-mode='dark']) .soha-overview-r3f-dock {
+  background: var(--soha-paper);
   border-color: rgba(15, 23, 42, 0.1);
   box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.14);
 }
@@ -2353,7 +2333,9 @@
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 150ms ease, color 150ms ease;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
 }
 
 .soha-overview-r3f-dock__item:hover,

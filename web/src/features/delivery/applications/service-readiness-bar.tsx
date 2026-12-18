@@ -1,10 +1,4 @@
-import {
-  CheckCircleOutlined,
-  ExperimentOutlined,
-  LockOutlined,
-  PlayCircleOutlined,
-  WarningOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card, Space, Tag, Typography } from 'antd'
 import { Link } from 'react-router-dom'
@@ -166,7 +160,7 @@ export function ServiceReadinessBar({
           {environmentName ? <Tag color="blue">{environmentName}</Tag> : null}
           <Tag>{slotLabel}</Tag>
           {floor.active ? (
-            <Tag color="warning" icon={<LockOutlined />}>
+            <Tag color="warning" icon={<AnimatedIcon name="lock" />}>
               安全下限：{floor.gates.join(' / ')}
             </Tag>
           ) : null}
@@ -186,13 +180,13 @@ export function ServiceReadinessBar({
                 returnTo,
               }).toString()}`}
             >
-              <Button size="small" icon={<WarningOutlined />}>
+              <Button size="small" icon={<AnimatedIcon name="alert-triangle" />}>
                 查看异常测试
               </Button>
             </Link>
           ) : null}
           {onOpenTestsTab ? (
-            <Button size="small" icon={<ExperimentOutlined />} onClick={onOpenTestsTab}>
+            <Button size="small" icon={<AnimatedIcon name="flask-conical" />} onClick={onOpenTestsTab}>
               服务测试
             </Button>
           ) : null}
@@ -203,7 +197,7 @@ export function ServiceReadinessBar({
             <Button
               size="small"
               type="primary"
-              icon={<PlayCircleOutlined />}
+              icon={<AnimatedIcon name="play-circle" />}
               onClick={onTriggerRelease}
             >
               发起发布
@@ -229,7 +223,7 @@ export function ServiceReadinessBar({
               !governanceEntry.requiresApproval &&
               !governanceEntry.requirePreflight &&
               governanceEntry.signatureStatus !== 'unavailable' ? (
-                <Tag color="success" icon={<CheckCircleOutlined />}>
+                <Tag color="success" icon={<AnimatedIcon name="check-circle" />}>
                   满足晋级门禁
                 </Tag>
               ) : governanceEntry.decision === 'allowed' ? (
@@ -310,7 +304,7 @@ export function ServiceTestsPanel({
             returnTo,
           }).toString()}`}
         >
-          <Button size="small" type="primary" icon={<ExperimentOutlined />}>
+          <Button size="small" type="primary" icon={<AnimatedIcon name="flask-conical" />}>
             前往测试中心管理与执行
           </Button>
         </Link>

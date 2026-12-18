@@ -166,9 +166,6 @@ export function JobDetailOverview({
                 : ' · No fixed completion target'
               : ''}
           </Typography.Text>
-          <Button type="link" onClick={() => onTabChange('logs')}>
-            {zh ? '查看日志' : 'View logs'}
-          </Button>
         </div>
       </Card>
       <Card className="soha-detail-card" title={zh ? '执行模板' : 'Execution template'}>

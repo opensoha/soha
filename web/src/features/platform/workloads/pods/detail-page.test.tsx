@@ -5,7 +5,7 @@ import { App as AntdApp } from 'antd'
 import type { ReactNode } from 'react'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PodDetailPage } from './detail-page'
 
@@ -30,7 +30,7 @@ const apiGetMock = vi.hoisted(() =>
       return {
         data: {
           name: 'prometheus-0',
-          namespace: 'monitoring',
+          namespace: new URLSearchParams(path.split('?')[1]).get('namespace'),
           uid: 'uid-prometheus-0',
           phase: 'Running',
           createdAt: '2026-01-01T00:00:00Z',
@@ -183,11 +183,6 @@ vi.mock('@/components/admin-table', () => ({
 
 const mountedRoots: Root[] = []
 
-function LocationProbe() {
-  const location = useLocation()
-  return <div data-testid="location">{`${location.pathname}${location.search}`}</div>
-}
-
 beforeAll(() => {
   class ResizeObserverMock {
     observe() {}
@@ -254,7 +249,6 @@ async function renderDetail(
           <MemoryRouter initialEntries={[route]}>
             <Routes>
               <Route path="/workloads/pods/:podName" element={<PodDetailPage />} />
-              <Route path="/monitoring-workbench/logs" element={<LocationProbe />} />
             </Routes>
           </MemoryRouter>
         </AntdApp>
@@ -276,13 +270,18 @@ async function clickTab(container: HTMLElement, label: string) {
 }
 
 describe('pod detail page lazy boundaries', () => {
-  it('opens the YAML editor directly from the tab query', async () => {
+  it('loads only the scoped Pod YAML when opening a YAML link', async () => {
     const container = await renderDetail(
       '/workloads/pods/prometheus-0?clusterId=url-cluster&namespace=url-namespace&tab=yaml',
     )
 
-    expect(apiGetMock.mock.calls.some(([path]) => String(path).includes('/yaml?'))).toBe(true)
+    const paths = apiGetMock.mock.calls.map(([path]) => String(path))
+    expect(paths.filter((path) => path.includes('/yaml?'))).toEqual([
+      '/clusters/url-cluster/workloads/pods/prometheus-0/yaml?namespace=url-namespace',
+    ])
+    expect(paths.some((path) => path.includes('/metrics?'))).toBe(false)
     expect(container.querySelector('[data-testid="yaml-editor"]')).not.toBeNull()
+    expect(container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('YAML')
   })
 
   it('loads tab data and metrics on demand and leaves live runtimes to the dock', async () => {
@@ -308,57 +307,24 @@ describe('pod detail page lazy boundaries', () => {
     expect(container.querySelector('[data-testid="metrics-panel"]')).not.toBeNull()
     expect(testState.runtimeLoads).toEqual({ logs: 0, metrics: 1, terminal: 0 })
 
-    await clickTab(container, '日志')
-    expect(container.querySelector('[data-testid="logs-panel"]')).toBeNull()
-    expect(container.textContent).toContain('打开日志会话')
-    expect(container.textContent).toContain('在日志中心打开')
-    expect(testState.runtimeLoads.logs).toBe(0)
-
-    await clickTab(container, '终端')
-    expect(container.querySelector('.soha-terminal-controls')).not.toBeNull()
-    expect(container.textContent).toContain('容器:')
-    expect(container.textContent).toContain('Shell:')
-    expect(container.textContent).toContain('打开终端会话')
-    expect(container.querySelector('[data-testid="terminal-panel"]')).toBeNull()
-    expect(testState.runtimeLoads.terminal).toBe(0)
+    expect(
+      Array.from(container.querySelectorAll('[role="tab"]'), (tab) => tab.textContent),
+    ).not.toEqual(expect.arrayContaining(['日志', '终端']))
     expect(testState.openSession).not.toHaveBeenCalled()
 
     await clickTab(container, '事件')
-    expect(requestedPaths().some((path) => path.includes('/events?namespace=url-namespace'))).toBe(
+    expect(requestedPaths().some((path) => path.includes('/events?namespaces=url-namespace'))).toBe(
       true,
     )
     expect(container.querySelector('[data-testid="events-panel"]')).not.toBeNull()
-
-    await clickTab(container, 'YAML')
-    expect(requestedPaths().some((path) => path.includes('/yaml?namespace=url-namespace'))).toBe(
-      true,
-    )
-    expect(container.querySelector('[data-testid="yaml-editor"]')).not.toBeNull()
-  })
-
-  it('opens the log center with the current pod scope', async () => {
-    const container = await renderDetail()
-
-    await clickTab(container, '日志')
-    const openLogCenter = Array.from(container.querySelectorAll('button')).find((button) =>
-      button.textContent?.includes('在日志中心打开'),
-    )
-    expect(openLogCenter).toBeDefined()
-
-    await act(async () => openLogCenter?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
-    await flushAsyncWork()
-
-    expect(container.querySelector('[data-testid="location"]')?.textContent).toBe(
-      '/monitoring-workbench/logs?cluster=url-cluster&namespace=url-namespace&pod=prometheus-0&container=prometheus',
-    )
   })
 
   it('opens scoped log and terminal sessions in the persistent dock', async () => {
     const container = await renderDetail()
 
-    await clickTab(container, '日志')
-    const openLogSession = Array.from(container.querySelectorAll('button')).find((button) =>
-      button.textContent?.includes('打开日志会话'),
+    const actions = container.querySelector('.soha-workload-detail-actions')!
+    const openLogSession = Array.from(actions.querySelectorAll('button')).find(
+      (button) => button.textContent === '日志',
     )
     await act(async () => openLogSession?.dispatchEvent(new MouseEvent('click', { bubbles: true })))
 
@@ -372,9 +338,8 @@ describe('pod detail page lazy boundaries', () => {
       streamingDisabledReason: undefined,
     })
 
-    await clickTab(container, '终端')
-    const openTerminalSession = Array.from(container.querySelectorAll('button')).find((button) =>
-      button.textContent?.includes('打开终端会话'),
+    const openTerminalSession = Array.from(actions.querySelectorAll('button')).find(
+      (button) => button.textContent === '终端',
     )
     await act(async () =>
       openTerminalSession?.dispatchEvent(new MouseEvent('click', { bubbles: true })),
@@ -396,9 +361,9 @@ describe('pod detail page lazy boundaries', () => {
     const container = await renderDetail(
       '/workloads/pods/prometheus-0?clusterId=url-cluster&namespace=url-namespace&tab=terminal&container=migrate',
     )
-    const launch = Array.from(container.querySelectorAll('button')).find(
-      (button) => button.textContent === '打开终端会话',
-    )
+    const launch = Array.from(
+      container.querySelectorAll('.soha-workload-detail-actions button'),
+    ).find((button): button is HTMLButtonElement => button.textContent === '终端')
     expect(launch?.disabled).toBe(true)
     await act(async () => launch?.click())
     expect(testState.openSession).not.toHaveBeenCalled()

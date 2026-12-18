@@ -6816,10 +6816,7 @@ paths:
           in: query
           required: false
           schema: { type: string }
-        - name: namespace
-          in: query
-          required: false
-          schema: { type: string }
+        - $ref: "#/components/parameters/KubernetesNamespacesQuery"
         - name: search
           in: query
           required: false
@@ -6843,6 +6840,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ManifestPackagePageEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
         "403":
           $ref: "#/components/responses/Error"
     post:
@@ -13657,40 +13656,6 @@ paths:
           $ref: "#/components/responses/Error"
         "503":
           $ref: "#/components/responses/Error"
-    post:
-      tags:
-        - Platform
-      operationId: createKubernetesNamespace
-      x-soha-permissions:
-        mode: all
-        keys:
-          - platform.namespaces.create
-      x-soha-implementation-status: implemented
-      parameters:
-        - $ref: "#/components/parameters/ClusterID"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/KubernetesNamespaceCreateInput"
-      responses:
-        "201":
-          description: Kubernetes operation result.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/KubernetesNamespaceEnvelope"
-        "400":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-        "503":
-          $ref: "#/components/responses/Error"
   /clusters/{clusterID}/infrastructure/nodes:
     get:
       tags: [ Platform ]
@@ -13797,7 +13762,7 @@ paths:
       x-soha-implementation-status: implemented
       parameters:
         - $ref: "#/components/parameters/ClusterID"
-        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+        - $ref: "#/components/parameters/KubernetesNamespacesQuery"
       responses:
         "200":
           description: Cluster or namespace-scoped Pod health summary and bounded problem context.
@@ -13805,6 +13770,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/KubernetesWorkloadOverviewEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
         "403":
           $ref: "#/components/responses/Error"
         "404":
@@ -13830,7 +13797,7 @@ paths:
           - workspace.resource.view
       parameters:
         - $ref: "#/components/parameters/ClusterID"
-        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+        - $ref: "#/components/parameters/KubernetesNamespacesQuery"
       responses:
         "200":
           description: Kubernetes Pods visible in the selected cluster and namespace scope.
@@ -13838,6 +13805,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/KubernetesPodListEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
         "403":
           $ref: "#/components/responses/Error"
         "404":
@@ -13897,7 +13866,7 @@ paths:
           - workspace.resource.view
       parameters:
         - $ref: "#/components/parameters/ClusterID"
-        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+        - $ref: "#/components/parameters/KubernetesNamespacesQuery"
       responses:
         "200":
           description: Kubernetes Deployments visible in the selected cluster and namespace scope.
@@ -13905,6 +13874,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/KubernetesDeploymentListEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
         "403":
           $ref: "#/components/responses/Error"
         "404":
@@ -14126,7 +14097,7 @@ paths:
       x-soha-implementation-status: implemented
       parameters:
         - $ref: "#/components/parameters/ClusterID"
-        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+        - $ref: "#/components/parameters/KubernetesNamespacesQuery"
       responses:
         "200":
           description: Kubernetes StatefulSets visible in the selected cluster and namespace scope.
@@ -14134,6 +14105,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/KubernetesStatefulSetListEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -14220,7 +14192,7 @@ paths:
       x-soha-implementation-status: implemented
       parameters:
         - $ref: "#/components/parameters/ClusterID"
-        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+        - $ref: "#/components/parameters/KubernetesNamespacesQuery"
       responses:
         "200":
           description: Kubernetes DaemonSets visible in the selected cluster and namespace scope.
@@ -14228,6 +14200,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/KubernetesDaemonSetListEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -14314,7 +14287,7 @@ paths:
       x-soha-implementation-status: implemented
       parameters:
         - $ref: "#/components/parameters/ClusterID"
-        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+        - $ref: "#/components/parameters/KubernetesNamespacesQuery"
       responses:
         "200":
           description: Kubernetes Jobs visible in the selected cluster and namespace scope.
@@ -14322,6 +14295,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/KubernetesJobListEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -14382,7 +14356,7 @@ paths:
       x-soha-implementation-status: implemented
       parameters:
         - $ref: "#/components/parameters/ClusterID"
-        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+        - $ref: "#/components/parameters/KubernetesNamespacesQuery"
       responses:
         "200":
           description: Kubernetes CronJobs visible in the selected cluster and namespace scope.
@@ -14390,6 +14364,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/KubernetesCronJobListEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -14450,7 +14425,7 @@ paths:
       x-soha-implementation-status: implemented
       parameters:
         - $ref: "#/components/parameters/ClusterID"
-        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+        - $ref: "#/components/parameters/KubernetesNamespacesQuery"
       responses:
         "200":
           description: Kubernetes ReplicaSets visible in the selected cluster and namespace scope.
@@ -14458,6 +14433,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/KubernetesReplicaSetListEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -14518,7 +14494,7 @@ paths:
       x-soha-implementation-status: implemented
       parameters:
         - $ref: "#/components/parameters/ClusterID"
-        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+        - $ref: "#/components/parameters/KubernetesNamespacesQuery"
       responses:
         "200":
           description: Kubernetes ReplicationControllers visible in the selected cluster and namespace scope.
@@ -14526,6 +14502,7 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/KubernetesReplicationControllerListEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -14586,7 +14563,7 @@ paths:
       x-soha-implementation-status: implemented
       parameters:
         - $ref: "#/components/parameters/ClusterID"
-        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+        - $ref: "#/components/parameters/KubernetesNamespacesQuery"
       responses:
         "200":
           description: Kubernetes ConfigMaps visible in the selected cluster and namespace scope.
@@ -14594,6 +14571,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/KubernetesConfigMapListEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
         "403":
           $ref: "#/components/responses/Error"
         "404":
@@ -14637,7 +14616,7 @@ paths:
       x-soha-implementation-status: implemented
       parameters:
         - $ref: "#/components/parameters/ClusterID"
-        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+        - $ref: "#/components/parameters/KubernetesNamespacesQuery"
       responses:
         "200":
           description: Kubernetes Secret metadata only. Secret values are never returned by this operation.
@@ -14645,6 +14624,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/KubernetesSecretMetadataListEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
         "403":
           $ref: "#/components/responses/Error"
         "404":
@@ -14706,13 +14687,14 @@ paths:
       x-soha-implementation-status: implemented
       parameters:
         - $ref: "#/components/parameters/ClusterID"
-        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+        - $ref: "#/components/parameters/KubernetesNamespacesQuery"
       responses:
         "200":
           description: HorizontalPodAutoscalers visible in the selected scope.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/KubernetesHorizontalPodAutoscalerListEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -14749,13 +14731,14 @@ paths:
       x-soha-implementation-status: implemented
       parameters:
         - $ref: "#/components/parameters/ClusterID"
-        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+        - $ref: "#/components/parameters/KubernetesNamespacesQuery"
       responses:
         "200":
           description: PodDisruptionBudgets visible in the selected scope.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/KubernetesPodDisruptionBudgetListEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -14914,13 +14897,14 @@ paths:
       x-soha-implementation-status: implemented
       parameters:
         - $ref: "#/components/parameters/ClusterID"
-        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+        - $ref: "#/components/parameters/KubernetesNamespacesQuery"
       responses:
         "200":
           description: ResourceQuotas visible in the selected scope.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/KubernetesResourceQuotaListEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -14957,13 +14941,14 @@ paths:
       x-soha-implementation-status: implemented
       parameters:
         - $ref: "#/components/parameters/ClusterID"
-        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+        - $ref: "#/components/parameters/KubernetesNamespacesQuery"
       responses:
         "200":
           description: LimitRanges visible in the selected scope.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/KubernetesLimitRangeListEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -15000,13 +14985,14 @@ paths:
       x-soha-implementation-status: implemented
       parameters:
         - $ref: "#/components/parameters/ClusterID"
-        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+        - $ref: "#/components/parameters/KubernetesNamespacesQuery"
       responses:
         "200":
           description: Kubernetes Lease metadata visible in the selected scope.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/KubernetesLeaseListEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -15021,13 +15007,14 @@ paths:
       x-soha-implementation-status: implemented
       parameters:
         - $ref: "#/components/parameters/ClusterID"
-        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+        - $ref: "#/components/parameters/KubernetesNamespacesQuery"
       responses:
         "200":
           description: ServiceAccounts visible in the selected scope. Secret values are never returned.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/KubernetesServiceAccountListEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -15064,13 +15051,14 @@ paths:
       x-soha-implementation-status: implemented
       parameters:
         - $ref: "#/components/parameters/ClusterID"
-        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+        - $ref: "#/components/parameters/KubernetesNamespacesQuery"
       responses:
         "200":
           description: Namespaced Kubernetes Roles visible in the selected scope.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/KubernetesRoleListEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -15107,7 +15095,7 @@ paths:
       x-soha-implementation-status: implemented
       parameters:
         - $ref: "#/components/parameters/ClusterID"
-        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+        - $ref: "#/components/parameters/KubernetesNamespacesQuery"
         - $ref: "#/components/parameters/KubernetesSubjectKindQuery"
         - $ref: "#/components/parameters/KubernetesSubjectNameQuery"
         - $ref: "#/components/parameters/KubernetesSubjectNamespaceQuery"
@@ -15240,13 +15228,14 @@ paths:
       x-soha-implementation-status: implemented
       parameters:
         - $ref: "#/components/parameters/ClusterID"
-        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+        - $ref: "#/components/parameters/KubernetesNamespacesQuery"
       responses:
         "200":
           description: PersistentVolumeClaims visible in the selected scope.
           content:
             application/json:
               schema: { $ref: "#/components/schemas/KubernetesPersistentVolumeClaimListEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -15371,9 +15360,10 @@ paths:
           - ai.gateway.invoke
           - platform.network.services.view
           - workspace.resource.view
-      parameters: [ { $ref: "#/components/parameters/ClusterID" }, { $ref: "#/components/parameters/KubernetesNamespaceQuery" } ]
+      parameters: [ { $ref: "#/components/parameters/ClusterID" }, { $ref: "#/components/parameters/KubernetesNamespacesQuery" } ]
       responses:
         "200": { description: Kubernetes Services visible in the selected scope., content: { application/json: { schema: { $ref: "#/components/schemas/KubernetesServiceListEnvelope" } } } }
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -15392,32 +15382,24 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
-  /clusters/{clusterID}/resource-monitoring:
+  /clusters/{clusterID}/infrastructure/node-metrics:
     get:
       tags: [ Platform ]
-      operationId: getKubernetesResourceMonitoring
-      description: Fixed bounded monitoring templates. The selected view requires its exact permission plus cluster-wide nodes.view. Raw PromQL is never accepted. Current snapshots and historical series have separate observation times.
+      operationId: getKubernetesNodeMetrics
+      description: Bounded node series include CPU, memory, Pod, conntrack and TCP established socket counts (tcp.established from node_netstat_Tcp_CurrEstab). Both permissions must cover the cluster. Snapshots and historical series have separate observation times.
       x-soha-permissions:
         mode: all
-        keys: [ platform.nodes.view ]
-        byQuery:
-          view:
-            overview: platform.resource-monitoring.overview.view
-            cpu: platform.resource-monitoring.cpu.view
-            memory: platform.resource-monitoring.memory.view
-            conntrack: platform.resource-monitoring.conntrack.view
-            pods: platform.resource-monitoring.pods.view
+        keys: [ platform.nodes.metrics.view, platform.nodes.view ]
       x-soha-implementation-status: implemented
       parameters:
         - { $ref: "#/components/parameters/ClusterID" }
-        - { name: view, in: query, required: true, schema: { $ref: "#/components/schemas/ResourceMonitoringViewName" } }
         - { name: node, in: query, schema: { type: string, maxLength: 253 } }
         - { name: from, in: query, schema: { type: string, format: date-time } }
         - { name: to, in: query, schema: { type: string, format: date-time } }
         - { name: rangeMinutes, in: query, schema: { type: integer, minimum: 1, maximum: 1440, default: 60 } }
         - { name: stepSeconds, in: query, schema: { type: integer, minimum: 15, maximum: 3600, default: 60 } }
       responses:
-        "200": { description: Per-panel quality and bounded node series., content: { application/json: { schema: { $ref: "#/components/schemas/ResourceMonitoringEnvelope" } } } }
+        "200": { description: Per-panel quality and bounded node series., content: { application/json: { schema: { $ref: "#/components/schemas/NodeMetricsEnvelope" } } } }
         "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
@@ -15431,9 +15413,10 @@ paths:
         keys:
           - platform.network.topology.view
       x-soha-implementation-status: implemented
-      parameters: [ { $ref: "#/components/parameters/ClusterID" }, { $ref: "#/components/parameters/KubernetesNamespaceQuery" } ]
+      parameters: [ { $ref: "#/components/parameters/ClusterID" }, { $ref: "#/components/parameters/KubernetesNamespacesQuery" } ]
       responses:
         "200": { description: "Bounded permission-filtered Kubernetes, Gateway API, Traefik and APISIX topology, with per-source coverage and explicit unresolved relationships.", content: { application/json: { schema: { $ref: "#/components/schemas/KubernetesNetworkTopologyEnvelope" } } } }
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -15468,7 +15451,7 @@ paths:
       x-soha-implementation-status: implemented
       parameters:
         - $ref: "#/components/parameters/ClusterID"
-        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+        - $ref: "#/components/parameters/KubernetesNamespacesQuery"
         - name: sourceKind
           in: query
           schema: { type: string, enum: [ Ingress, Gateway ] }
@@ -15532,9 +15515,10 @@ paths:
         keys:
           - platform.network.ingresses.view
       x-soha-implementation-status: implemented
-      parameters: [ { $ref: "#/components/parameters/ClusterID" }, { $ref: "#/components/parameters/KubernetesNamespaceQuery" } ]
+      parameters: [ { $ref: "#/components/parameters/ClusterID" }, { $ref: "#/components/parameters/KubernetesNamespacesQuery" } ]
       responses:
         "200": { description: Kubernetes Ingress resources visible in the selected scope., content: { application/json: { schema: { $ref: "#/components/schemas/KubernetesIngressListEnvelope" } } } }
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -15562,9 +15546,10 @@ paths:
         keys:
           - platform.network.endpoint-slices.view
       x-soha-implementation-status: implemented
-      parameters: [ { $ref: "#/components/parameters/ClusterID" }, { $ref: "#/components/parameters/KubernetesNamespaceQuery" } ]
+      parameters: [ { $ref: "#/components/parameters/ClusterID" }, { $ref: "#/components/parameters/KubernetesNamespacesQuery" } ]
       responses:
         "200": { description: EndpointSlices visible in the selected scope., content: { application/json: { schema: { $ref: "#/components/schemas/KubernetesEndpointSliceListEnvelope" } } } }
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -15592,9 +15577,10 @@ paths:
         keys:
           - platform.network.network-policies.view
       x-soha-implementation-status: implemented
-      parameters: [ { $ref: "#/components/parameters/ClusterID" }, { $ref: "#/components/parameters/KubernetesNamespaceQuery" } ]
+      parameters: [ { $ref: "#/components/parameters/ClusterID" }, { $ref: "#/components/parameters/KubernetesNamespacesQuery" } ]
       responses:
         "200": { description: NetworkPolicies visible in the selected scope., content: { application/json: { schema: { $ref: "#/components/schemas/KubernetesNetworkPolicyListEnvelope" } } } }
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -15652,9 +15638,10 @@ paths:
         keys:
           - platform.network.gateways.view
       x-soha-implementation-status: implemented
-      parameters: [ { $ref: "#/components/parameters/ClusterID" }, { $ref: "#/components/parameters/KubernetesNamespaceQuery" } ]
+      parameters: [ { $ref: "#/components/parameters/ClusterID" }, { $ref: "#/components/parameters/KubernetesNamespacesQuery" } ]
       responses:
         "200": { description: Gateway API Gateways visible in the selected scope., content: { application/json: { schema: { $ref: "#/components/schemas/KubernetesGatewayListEnvelope" } } } }
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -15682,9 +15669,10 @@ paths:
         keys:
           - platform.network.http-routes.view
       x-soha-implementation-status: implemented
-      parameters: [ { $ref: "#/components/parameters/ClusterID" }, { $ref: "#/components/parameters/KubernetesNamespaceQuery" } ]
+      parameters: [ { $ref: "#/components/parameters/ClusterID" }, { $ref: "#/components/parameters/KubernetesNamespacesQuery" } ]
       responses:
         "200": { description: HTTPRoutes visible in the selected scope., content: { application/json: { schema: { $ref: "#/components/schemas/KubernetesHTTPRouteListEnvelope" } } } }
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -15712,9 +15700,10 @@ paths:
         keys:
           - platform.network.backend-tls-policies.view
       x-soha-implementation-status: implemented
-      parameters: [ { $ref: "#/components/parameters/ClusterID" }, { $ref: "#/components/parameters/KubernetesNamespaceQuery" } ]
+      parameters: [ { $ref: "#/components/parameters/ClusterID" }, { $ref: "#/components/parameters/KubernetesNamespacesQuery" } ]
       responses:
         "200": { description: BackendTLSPolicies visible in the selected scope., content: { application/json: { schema: { $ref: "#/components/schemas/KubernetesBackendTLSPolicyListEnvelope" } } } }
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -15742,9 +15731,10 @@ paths:
         keys:
           - platform.network.grpc-routes.view
       x-soha-implementation-status: implemented
-      parameters: [ { $ref: "#/components/parameters/ClusterID" }, { $ref: "#/components/parameters/KubernetesNamespaceQuery" } ]
+      parameters: [ { $ref: "#/components/parameters/ClusterID" }, { $ref: "#/components/parameters/KubernetesNamespacesQuery" } ]
       responses:
         "200": { description: GRPCRoutes visible in the selected scope., content: { application/json: { schema: { $ref: "#/components/schemas/KubernetesGRPCRouteListEnvelope" } } } }
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -15772,9 +15762,10 @@ paths:
         keys:
           - platform.network.reference-grants.view
       x-soha-implementation-status: implemented
-      parameters: [ { $ref: "#/components/parameters/ClusterID" }, { $ref: "#/components/parameters/KubernetesNamespaceQuery" } ]
+      parameters: [ { $ref: "#/components/parameters/ClusterID" }, { $ref: "#/components/parameters/KubernetesNamespacesQuery" } ]
       responses:
         "200": { description: ReferenceGrants visible in the selected scope., content: { application/json: { schema: { $ref: "#/components/schemas/KubernetesReferenceGrantListEnvelope" } } } }
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -15880,9 +15871,10 @@ paths:
         keys:
           - platform.extensions.view
       x-soha-implementation-status: implemented
-      parameters: [ { $ref: "#/components/parameters/ClusterID" }, { $ref: "#/components/parameters/KubernetesCRDName" }, { $ref: "#/components/parameters/KubernetesNamespaceQuery" } ]
+      parameters: [ { $ref: "#/components/parameters/ClusterID" }, { $ref: "#/components/parameters/KubernetesCRDName" }, { $ref: "#/components/parameters/KubernetesNamespacesQuery" } ]
       responses:
         "200": { description: Custom resource metadata only. Raw YAML is not returned., content: { application/json: { schema: { $ref: "#/components/schemas/KubernetesCustomResourceListEnvelope" } } } }
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -15957,9 +15949,10 @@ paths:
         keys:
           - platform.helm.view
       x-soha-implementation-status: implemented
-      parameters: [ { $ref: "#/components/parameters/ClusterID" }, { $ref: "#/components/parameters/KubernetesNamespaceQuery" } ]
+      parameters: [ { $ref: "#/components/parameters/ClusterID" }, { $ref: "#/components/parameters/KubernetesNamespacesQuery" } ]
       responses:
         "200": { description: Helm release metadata visible in the selected scope., content: { application/json: { schema: { $ref: "#/components/schemas/KubernetesHelmReleaseListEnvelope" } } } }
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -16243,10 +16236,11 @@ paths:
           - workspace.resource.view
       parameters:
         - $ref: "#/components/parameters/ClusterID"
-        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+        - $ref: "#/components/parameters/KubernetesNamespacesQuery"
         - $ref: "#/components/parameters/KubernetesEventLimitQuery"
       responses:
         "200": { description: Bounded Kubernetes event history visible in the selected scope., content: { application/json: { schema: { $ref: "#/components/schemas/KubernetesClusterEventListEnvelope" } } } }
+        "400": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
@@ -16299,7 +16293,7 @@ paths:
         Upgrades to an authenticated WebSocket that publishes metadata-only Kubernetes resource changes. Clients must reload their HTTP snapshot after reset events.
       parameters:
         - $ref: "#/components/parameters/ClusterID"
-        - $ref: "#/components/parameters/KubernetesNamespaceQuery"
+        - $ref: "#/components/parameters/KubernetesNamespacesQuery"
         - name: kinds
           in: query
           style: form
@@ -41106,6 +41100,15 @@ components:
       schema:
         type: string
         minLength: 1
+    KubernetesNamespacesQuery:
+      name: namespaces
+      in: query
+      required: false
+      description: Filter by one or more comma-separated Kubernetes namespaces (at most 32). Omit to aggregate across all authorized namespaces.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 2048
     KubernetesNamespaceDefaultQuery:
       name: namespace
       in: query
@@ -64370,6 +64373,7 @@ components:
       type: object
       required: [ name, status, unschedulable, podCount, ageSeconds ]
       properties:
+        uid: { type: string, minLength: 1 }
         name:
           type: string
         status:
@@ -64487,6 +64491,7 @@ components:
       type: object
       required: [ name, status, unschedulable, podCount, ageSeconds, metricsConfigured ]
       properties:
+        uid: { type: string, minLength: 1 }
         name:
           type: string
         status:
@@ -66542,17 +66547,6 @@ components:
           $ref: "#/components/schemas/KubernetesStringMap"
         annotations: *a1
       additionalProperties: false
-    KubernetesNamespaceCreateInput:
-      type: object
-      required: [ name ]
-      properties:
-        name:
-          type: string
-          minLength: 1
-          pattern: "\\S"
-        labels: *a1
-        annotations: *a1
-      additionalProperties: false
     KubernetesNamespaceEnvelope:
       type: object
       required:
@@ -68037,14 +68031,13 @@ components:
           items: { $ref: "#/components/schemas/KubernetesTopologySourceResult" }
       additionalProperties: false
     ResourceMonitoringQuality: { "type": "string", "enum": [ "valid", "partial", "stale", "not_configured", "not_collected", "unsupported", "denied", "error", "empty" ], "x-enum-varnames": [ "ResourceMonitoringQualityValid", "ResourceMonitoringQualityPartial", "ResourceMonitoringQualityStale", "ResourceMonitoringQualityNotConfigured", "ResourceMonitoringQualityNotCollected", "ResourceMonitoringQualityUnsupported", "ResourceMonitoringQualityDenied", "ResourceMonitoringQualityError", "ResourceMonitoringQualityEmpty" ] }
-    ResourceMonitoringViewName: { "type": "string", "enum": [ "overview", "cpu", "memory", "conntrack", "pods" ], "x-enum-varnames": [ "ResourceMonitoringViewOverview", "ResourceMonitoringViewCPU", "ResourceMonitoringViewMemory", "ResourceMonitoringViewConntrack", "ResourceMonitoringViewPods" ] }
     ResourceMonitoringQuantity: { "type": "object", "additionalProperties": false, "required": [ "cpuCores", "memoryBytes", "podSlots" ], "properties": { "cpuCores": { "type": "number", "format": "double", "nullable": true }, "memoryBytes": { "type": "number", "format": "double", "nullable": true }, "podSlots": { "type": "number", "format": "double", "nullable": true } } }
     ResourceMonitoringNode: { "type": "object", "additionalProperties": false, "required": [ "nodeRef", "ready", "cordoned", "memoryPressure", "diskPressure", "pidPressure", "capacity", "allocatable", "requests", "limits", "cpuLimitsComplete", "memoryLimitsComplete", "boundPods", "pendingPods", "remainingPodSlots", "overflowPodSlots", "quality" ], "properties": { "nodeRef": { "$ref": "#/components/schemas/KubernetesResourceRef" }, "internalIP": { "type": "string" }, "os": { "type": "string" }, "createdAt": { "type": "string", "format": "date-time" }, "ready": { "type": "string" }, "cordoned": { "type": "boolean" }, "memoryPressure": { "type": "string" }, "diskPressure": { "type": "string" }, "pidPressure": { "type": "string" }, "capacity": { "$ref": "#/components/schemas/ResourceMonitoringQuantity" }, "allocatable": { "$ref": "#/components/schemas/ResourceMonitoringQuantity" }, "requests": { "$ref": "#/components/schemas/ResourceMonitoringQuantity" }, "limits": { "$ref": "#/components/schemas/ResourceMonitoringQuantity" }, "cpuLimitsComplete": { "type": "boolean" }, "memoryLimitsComplete": { "type": "boolean" }, "boundPods": { "type": "number", "format": "double", "nullable": true }, "pendingPods": { "type": "number", "format": "double", "nullable": true }, "remainingPodSlots": { "type": "number", "format": "double", "nullable": true }, "overflowPodSlots": { "type": "number", "format": "double", "nullable": true }, "quality": { "$ref": "#/components/schemas/ResourceMonitoringQuality" }, "observedAt": { "type": "string", "format": "date-time" } } }
     ResourceMonitoringPoint: { "type": "object", "additionalProperties": false, "required": [ "timestamp", "value" ], "properties": { "timestamp": { "type": "string", "format": "date-time" }, "value": { "type": "number", "format": "double", "nullable": true } } }
     ResourceMonitoringSeries: { "type": "object", "additionalProperties": false, "required": [ "nodeRef", "metricKey", "unit", "quality", "source", "latest", "points" ], "properties": { "nodeRef": { "$ref": "#/components/schemas/KubernetesResourceRef" }, "metricKey": { "type": "string", "maxLength": 64 }, "unit": { "type": "string", "enum": [ "cores", "bytes", "count", "events/s", "events", "percent" ], "x-enum-varnames": [ "ResourceMonitoringUnitCores", "ResourceMonitoringUnitBytes", "ResourceMonitoringUnitCount", "ResourceMonitoringUnitEventsPerSecond", "ResourceMonitoringUnitEvents", "ResourceMonitoringUnitPercent" ] }, "quality": { "$ref": "#/components/schemas/ResourceMonitoringQuality" }, "reasonCode": { "type": "string", "maxLength": 64 }, "source": { "type": "string" }, "sampledAt": { "type": "string", "format": "date-time" }, "latest": { "type": "number", "format": "double", "nullable": true }, "points": { "type": "array", "maxItems": 1440, "items": { "$ref": "#/components/schemas/ResourceMonitoringPoint" } } } }
     ResourceMonitoringPanel: { "type": "object", "additionalProperties": false, "required": [ "key", "label", "unit", "quality", "series" ], "properties": { "key": { "type": "string", "maxLength": 64 }, "label": { "type": "string" }, "unit": { "type": "string" }, "quality": { "$ref": "#/components/schemas/ResourceMonitoringQuality" }, "reasonCode": { "type": "string", "maxLength": 64 }, "estimated": { "type": "boolean" }, "windowSeconds": { "type": "integer", "minimum": 300, "maximum": 3600 }, "series": { "type": "array", "maxItems": 500, "items": { "$ref": "#/components/schemas/ResourceMonitoringSeries" } } } }
-    ResourceMonitoringView: { "type": "object", "additionalProperties": false, "required": [ "clusterId", "view", "from", "to", "stepSeconds", "generatedAt", "snapshotQuality", "unscheduledPendingPods", "nodes", "panels" ], "properties": { "clusterId": { "type": "string" }, "view": { "$ref": "#/components/schemas/ResourceMonitoringViewName" }, "node": { "type": "string" }, "from": { "type": "string", "format": "date-time" }, "to": { "type": "string", "format": "date-time" }, "stepSeconds": { "type": "integer", "minimum": 15, "maximum": 3600 }, "generatedAt": { "type": "string", "format": "date-time" }, "snapshotObservedAt": { "type": "string", "format": "date-time" }, "snapshotQuality": { "$ref": "#/components/schemas/ResourceMonitoringQuality" }, "unscheduledPendingPods": { "type": "number", "format": "double", "nullable": true }, "nodes": { "type": "array", "maxItems": 500, "items": { "$ref": "#/components/schemas/ResourceMonitoringNode" } }, "panels": { "type": "array", "maxItems": 32, "items": { "$ref": "#/components/schemas/ResourceMonitoringPanel" } }, "truncated": { "type": "boolean" }, "nodeOptions": { "type": "array", "maxItems": 500, "items": { "$ref": "#/components/schemas/KubernetesResourceRef" } } } }
-    ResourceMonitoringEnvelope: { "type": "object", "additionalProperties": false, "required": [ "data" ], "properties": { "data": { "$ref": "#/components/schemas/ResourceMonitoringView" } } }
+    NodeMetricsView: { "type": "object", "additionalProperties": false, "required": [ "clusterId", "from", "to", "stepSeconds", "generatedAt", "snapshotQuality", "unscheduledPendingPods", "nodes", "panels" ], "properties": { "clusterId": { "type": "string" }, "node": { "type": "string" }, "from": { "type": "string", "format": "date-time" }, "to": { "type": "string", "format": "date-time" }, "stepSeconds": { "type": "integer", "minimum": 15, "maximum": 3600 }, "generatedAt": { "type": "string", "format": "date-time" }, "snapshotObservedAt": { "type": "string", "format": "date-time" }, "snapshotQuality": { "$ref": "#/components/schemas/ResourceMonitoringQuality" }, "unscheduledPendingPods": { "type": "number", "format": "double", "nullable": true }, "nodes": { "type": "array", "maxItems": 500, "items": { "$ref": "#/components/schemas/ResourceMonitoringNode" } }, "panels": { "type": "array", "maxItems": 32, "items": { "$ref": "#/components/schemas/ResourceMonitoringPanel" } }, "truncated": { "type": "boolean" } } }
+    NodeMetricsEnvelope: { "type": "object", "additionalProperties": false, "required": [ "data" ], "properties": { "data": { "$ref": "#/components/schemas/NodeMetricsView" } } }
     KubernetesNetworkTopologySummary:
       type: object
       required: [ entryCount, routeCount, serviceCount, missingServiceCount, backendPodCount, pendingRouteCount ]

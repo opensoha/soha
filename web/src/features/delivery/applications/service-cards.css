@@ -1,8 +1,8 @@
 .soha-service-overview-grid {
   min-width: 0;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-panel);
-  background: var(--soha-bg-surface);
+  background: var(--soha-paper);
 }
 .soha-service-catalog__toolbar {
   display: flex;
@@ -11,7 +11,7 @@
   flex-wrap: wrap;
   gap: 8px 12px;
   padding: 10px 14px;
-  border-bottom: 1px solid var(--soha-border-color);
+  border-bottom: 1px solid var(--soha-border);
 }
 .soha-service-catalog__toolbar .ant-typography {
   margin-inline-start: 6px;
@@ -57,7 +57,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-border);
   padding-top: 6px;
 }
 .soha-service-catalog__footer > span {
@@ -66,7 +66,7 @@
   font-variant-numeric: tabular-nums;
 }
 .soha-service-catalog__footer small {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-service-catalog__scroll:focus-visible,
 .soha-pod-list-scroll:focus-visible {

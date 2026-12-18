@@ -2,11 +2,12 @@ import { ContextFeedback } from '@/components/context-feedback'
 import { AdminTable } from '@/components/admin-table'
 import { ManagementState } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { StatusTag } from '@/components/status-tag'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { readableQueryData } from '@/utils/query-feedback'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Descriptions, Drawer, Space, Tabs, Typography } from 'antd'
+import { Button, Descriptions, Space, Tabs, Typography } from 'antd'
 import { Link } from 'react-router-dom'
 import { identityApplicationQueries } from '../../applications'
 import { identityProviderQueries, type IdentityProvider } from '../../providers'
@@ -67,15 +68,18 @@ export function OutpostDetailDrawer({
   const linked = providersForOutpost(visibleProvidersData ?? [], id)
   const config = outpost && outpostDeploymentConfig(outpost)
   return (
-    <Drawer
+    <SplitInspector
+      dataTestId="identity-outpost-inspector"
+      defaultWide
       open={Boolean(id)}
       onClose={onClose}
-      size={860}
+      width={400}
       destroyOnHidden
       title={outpost?.name ?? '接入节点'}
       extra={
-        <Space>
+        <Space size={4}>
           <Button
+            size="small"
             disabled={query.isEnabled === false}
             loading={query.isFetching}
             onClick={() => void query.refetch()}
@@ -84,6 +88,7 @@ export function OutpostDetailDrawer({
           </Button>
           {outpost && (
             <Button
+              size="small"
               disabled={!hasPermission(snapshot, 'identity.outposts.update')}
               onClick={() => onEdit(outpost)}
             >
@@ -398,6 +403,6 @@ export function OutpostDetailDrawer({
           ]}
         />
       )}
-    </Drawer>
+    </SplitInspector>
   )
 }

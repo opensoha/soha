@@ -17,23 +17,6 @@ import (
 func namespaceView(item corev1.Namespace) domainresource.NamespaceView {
 	return domainresource.NamespaceView{Name: item.Name, Status: string(item.Status.Phase), Labels: item.Labels, Annotations: item.Annotations, AgeSeconds: secondsSince(item.CreationTimestamp.Time)}
 }
-func (c *Client) CreateNamespace(ctx context.Context, input domainresource.NamespaceUpsertInput) (domainresource.NamespaceView, error) {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	input.Name = strings.TrimSpace(input.Name)
-	if input.Name == "" {
-		return domainresource.NamespaceView{}, apierrors.NewBadRequest("namespace name is required")
-	}
-	item := &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: input.Name, Labels: input.Labels, Annotations: input.Annotations}}
-	if err := contractruntime.ValidateDirectManifestOwner(item); err != nil {
-		return domainresource.NamespaceView{}, err
-	}
-	created, err := c.typed.CoreV1().Namespaces().Create(ctx, item, metav1.CreateOptions{})
-	if err != nil {
-		return domainresource.NamespaceView{}, err
-	}
-	return namespaceView(*created), nil
-}
 func (c *Client) UpdateNamespace(ctx context.Context, name string, input domainresource.NamespaceUpsertInput) (domainresource.NamespaceView, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()

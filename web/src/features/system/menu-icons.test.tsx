@@ -30,6 +30,9 @@ describe('shared animated navigation icons', () => {
       'data-icon="menu-square"',
     )
     expect(renderToStaticMarkup(resolveMenuIcon())).toContain('data-icon="menu-square"')
+    expect(renderToStaticMarkup(resolveMenuIcon('map'))).toContain('data-icon="map"')
+    expect(renderToStaticMarkup(resolveMenuIcon('mail'))).toContain('data-icon="mail"')
+    expect(renderToStaticMarkup(resolveMenuIcon('sparkles'))).toContain('data-icon="sparkles"')
   })
 
   it('uses workbench semantics instead of borrowing the first child menu icon', () => {

@@ -1,9 +1,10 @@
-import { ResourceNameLink } from '@/features/platform/shared/resource-table-cells'
 import { ReadFeedback } from '@/components/request-feedback'
+import { ResourceNameLink } from '@/features/platform/shared/resource-table-cells'
 import { hasAllowedAction, hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { encodeAIContextForElement } from '@/features/copilot'
 import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
+import { useResourceNamespaceParam } from '@/features/platform/shared/use-resource-namespaces'
 import { toScopeKey } from '@/types'
 import { readableQueryData } from '@/utils/query-feedback'
 import { formatAgeSeconds } from '@/utils/time'
@@ -23,7 +24,8 @@ import type { Service } from './types'
 export function NetworkServicesPage() {
   const { localeCode, t } = useI18n()
   const navigate = useNavigate()
-  const { clusterId, namespace } = usePlatformScopeStore()
+  const { clusterId } = usePlatformScopeStore()
+  const namespace = useResourceNamespaceParam('network:services')
   const scope = toScopeKey(clusterId, namespace)
   const permissions = readableQueryData(usePermissionSnapshot())?.data
   const canUpdate = hasPermission(permissions, 'platform.network.services.update')

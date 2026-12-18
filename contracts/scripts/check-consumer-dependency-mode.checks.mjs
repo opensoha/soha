@@ -11,7 +11,7 @@ const script = resolve(dirname(fileURLToPath(import.meta.url)), "check-consumers
 function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), "consumer-mode-unit-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  for (const name of ["soha", "soha-web", "soha-app/frontend"]) mkdirSync(join(root, name), { recursive: true });
+  for (const name of ["soha", "soha-web", "soha-connect/frontend"]) mkdirSync(join(root, name), { recursive: true });
   writeFileSync(join(root, "soha", "keep.txt"), "owned fixture\n");
   writeFileSync(join(root, "soha", "go.mod"), "module fixture\nrequire github.com/opensoha/soha-contracts v0.1.0\n");
   return root;
@@ -51,7 +51,7 @@ syncBuiltinESMExports();
 
 test("declared npm mode retains npm ci/build and omits the candidate tarball install", (t) => {
   const root = fixture(t);
-  const result = run(root, ["--declared", "--dry-run", "--consumer", "soha-web", "--consumer", "soha-app"]);
+  const result = run(root, ["--declared", "--dry-run", "--consumer", "soha-web", "--consumer", "soha-connect"]);
   assert.equal(result.status, 0, result.stderr);
   const report = JSON.parse(readFileSync(join(root, "result.json")));
   assert.equal(report.dependencyMode, "declared");
@@ -136,7 +136,7 @@ for (const failAt of [null, "ci", "install"]) {
   });
 }
 test("candidate identity includes staged, deleted and untracked files from the App repository root", (t) => {
-  const root = fixture(t); const app = join(root, "soha-app");
+  const root = fixture(t); const app = join(root, "soha-connect");
   const git = (...args) => {
     const result = spawnSync("git", ["-C", app, ...args], { encoding: "utf8" });
     assert.equal(result.status, 0, result.stderr);
@@ -151,7 +151,7 @@ test("candidate identity includes staged, deleted and untracked files from the A
   git("add", ".");
   writeFileSync(join(app, "untracked.txt"), "untracked change");
   rmSync(join(app, "deleted.txt"));
-  const result = run(root, ["--consumer", "soha-app", "--dry-run"]);
+  const result = run(root, ["--consumer", "soha-connect", "--dry-run"]);
   assert.equal(result.status, 0, result.stderr);
   const report = JSON.parse(readFileSync(join(root, "result.json")));
   const identity = report.results[0].revision;
@@ -499,7 +499,7 @@ test("internal mode rejects declared, external selection, source root redirectio
   assert.equal(listed.status, 0);
   assert.equal(listed.stdout.trim(), "soha\nsoha-web\nsoha-cli\nsoha-agent\nsoha-skills");
   assert.notEqual(internalRun(f, ["--declared"]).status, 0);
-  assert.notEqual(internalRun(f, ["--consumer", "soha-app"]).status, 0);
+  assert.notEqual(internalRun(f, ["--consumer", "soha-connect"]).status, 0);
   const redirected = run(f.root, ["--internal-source"], { SOHA_CONSUMER_ROOT: join(f.root, "web") }, f.checker);
   assert.notEqual(redirected.status, 0);
   assert.notEqual(internalRun(f, ["--contracts-sha", "f".repeat(40)]).status, 0);

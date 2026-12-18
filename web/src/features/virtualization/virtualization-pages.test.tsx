@@ -575,11 +575,17 @@ vi.mock('@/services/api-client', () => ({
   },
 }))
 
-vi.mock('@/stores/preferences-store', () => ({
-  usePreferencesStore: {
-    getState: () => ({ localeCode: 'zh_CN' }),
-  },
-}))
+vi.mock('@/stores/preferences-store', () => {
+  const state = { localeCode: 'zh_CN', drawerPresentation: 'split-card' as const }
+  return {
+    usePreferencesStore: Object.assign(
+      <T,>(selector?: (value: typeof state) => T) => (selector ? selector(state) : state),
+      {
+        getState: () => state,
+      },
+    ),
+  }
+})
 
 let containers: HTMLDivElement[] = []
 let roots: Array<ReturnType<typeof createRoot>> = []

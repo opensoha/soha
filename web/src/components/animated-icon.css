@@ -38,114 +38,126 @@
   transform-origin: 12px 7.5px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  :is(.soha-icon-trigger, .ant-menu-item, .ant-menu-submenu-title):is(:hover, :focus-visible):not(
+  :is(.soha-icon-trigger, .ant-menu-item, .ant-menu-submenu-title, .ant-dropdown-menu-item):is(:hover, :focus-visible):not(
       :disabled,
       [aria-disabled='true'],
       .ant-menu-item-disabled,
-      .ant-menu-submenu-disabled > .ant-menu-submenu-title
+      .ant-menu-submenu-disabled > .ant-menu-submenu-title,
+      .ant-dropdown-menu-item-disabled
     )
     .soha-icon-draw {
     animation: soha-icon-draw 780ms ease both;
     animation-delay: var(--icon-delay, 0ms);
   }
-  :is(.soha-icon-trigger, .ant-menu-item, .ant-menu-submenu-title):is(:hover, :focus-visible):not(
+  :is(.soha-icon-trigger, .ant-menu-item, .ant-menu-submenu-title, .ant-dropdown-menu-item):is(:hover, :focus-visible):not(
       :disabled,
       [aria-disabled='true'],
       .ant-menu-item-disabled,
-      .ant-menu-submenu-disabled > .ant-menu-submenu-title
+      .ant-menu-submenu-disabled > .ant-menu-submenu-title,
+      .ant-dropdown-menu-item-disabled
     )
     :is(.soha-icon-check, .soha-icon-write) {
     animation: soha-icon-write 780ms ease both;
     animation-delay: var(--icon-delay, 0ms);
   }
-  :is(.soha-icon-trigger, .ant-menu-item, .ant-menu-submenu-title):is(:hover, :focus-visible):not(
+  :is(.soha-icon-trigger, .ant-menu-item, .ant-menu-submenu-title, .ant-dropdown-menu-item):is(:hover, :focus-visible):not(
       :disabled,
       [aria-disabled='true'],
       .ant-menu-item-disabled,
-      .ant-menu-submenu-disabled > .ant-menu-submenu-title
+      .ant-menu-submenu-disabled > .ant-menu-submenu-title,
+      .ant-dropdown-menu-item-disabled
     )
     .soha-icon-dot {
     animation: soha-icon-dot 780ms ease both;
     animation-delay: var(--icon-delay, 0ms);
   }
-  :is(.soha-icon-trigger, .ant-menu-item, .ant-menu-submenu-title):is(:hover, :focus-visible):not(
+  :is(.soha-icon-trigger, .ant-menu-item, .ant-menu-submenu-title, .ant-dropdown-menu-item):is(:hover, :focus-visible):not(
       :disabled,
       [aria-disabled='true'],
       .ant-menu-item-disabled,
-      .ant-menu-submenu-disabled > .ant-menu-submenu-title
+      .ant-menu-submenu-disabled > .ant-menu-submenu-title,
+      .ant-dropdown-menu-item-disabled
     )
     .soha-icon-scan {
     animation: soha-icon-scan 780ms ease both;
   }
-  :is(.soha-icon-trigger, .ant-menu-item, .ant-menu-submenu-title):is(:hover, :focus-visible):not(
+  :is(.soha-icon-trigger, .ant-menu-item, .ant-menu-submenu-title, .ant-dropdown-menu-item):is(:hover, :focus-visible):not(
       :disabled,
       [aria-disabled='true'],
       .ant-menu-item-disabled,
-      .ant-menu-submenu-disabled > .ant-menu-submenu-title
+      .ant-menu-submenu-disabled > .ant-menu-submenu-title,
+      .ant-dropdown-menu-item-disabled
     )
     .soha-icon-handle {
     animation: soha-icon-handle 780ms ease both;
   }
-  :is(.soha-icon-trigger, .ant-menu-item, .ant-menu-submenu-title):is(:hover, :focus-visible):not(
+  :is(.soha-icon-trigger, .ant-menu-item, .ant-menu-submenu-title, .ant-dropdown-menu-item):is(:hover, :focus-visible):not(
       :disabled,
       [aria-disabled='true'],
       .ant-menu-item-disabled,
-      .ant-menu-submenu-disabled > .ant-menu-submenu-title
+      .ant-menu-submenu-disabled > .ant-menu-submenu-title,
+      .ant-dropdown-menu-item-disabled
     )
     .soha-icon-fold {
     animation: soha-icon-fold 780ms ease both;
   }
-  :is(.soha-icon-trigger, .ant-menu-item, .ant-menu-submenu-title):is(:hover, :focus-visible):not(
+  :is(.soha-icon-trigger, .ant-menu-item, .ant-menu-submenu-title, .ant-dropdown-menu-item):is(:hover, :focus-visible):not(
       :disabled,
       [aria-disabled='true'],
       .ant-menu-item-disabled,
-      .ant-menu-submenu-disabled > .ant-menu-submenu-title
+      .ant-menu-submenu-disabled > .ant-menu-submenu-title,
+      .ant-dropdown-menu-item-disabled
     )
     .soha-icon-page {
     animation: soha-icon-page 780ms ease both;
   }
-  :is(.soha-icon-trigger, .ant-menu-item, .ant-menu-submenu-title):is(:hover, :focus-visible):not(
+  :is(.soha-icon-trigger, .ant-menu-item, .ant-menu-submenu-title, .ant-dropdown-menu-item):is(:hover, :focus-visible):not(
       :disabled,
       [aria-disabled='true'],
       .ant-menu-item-disabled,
-      .ant-menu-submenu-disabled > .ant-menu-submenu-title
+      .ant-menu-submenu-disabled > .ant-menu-submenu-title,
+      .ant-dropdown-menu-item-disabled
     )
     .soha-icon-cell {
     animation: soha-icon-cell 780ms ease both;
     animation-delay: var(--icon-delay, 0ms);
   }
-  :is(.soha-icon-trigger, .ant-menu-item, .ant-menu-submenu-title):is(:hover, :focus-visible):not(
+  :is(.soha-icon-trigger, .ant-menu-item, .ant-menu-submenu-title, .ant-dropdown-menu-item):is(:hover, :focus-visible):not(
       :disabled,
       [aria-disabled='true'],
       .ant-menu-item-disabled,
-      .ant-menu-submenu-disabled > .ant-menu-submenu-title
+      .ant-menu-submenu-disabled > .ant-menu-submenu-title,
+      .ant-dropdown-menu-item-disabled
     )
     .soha-icon-face {
     animation: soha-icon-face 780ms ease both;
   }
-  :is(.soha-icon-trigger, .ant-menu-item, .ant-menu-submenu-title):is(:hover, :focus-visible):not(
+  :is(.soha-icon-trigger, .ant-menu-item, .ant-menu-submenu-title, .ant-dropdown-menu-item):is(:hover, :focus-visible):not(
       :disabled,
       [aria-disabled='true'],
       .ant-menu-item-disabled,
-      .ant-menu-submenu-disabled > .ant-menu-submenu-title
+      .ant-menu-submenu-disabled > .ant-menu-submenu-title,
+      .ant-dropdown-menu-item-disabled
     )
     .soha-icon-eyes {
     animation: soha-icon-blink 780ms ease both;
   }
-  :is(.soha-icon-trigger, .ant-menu-item, .ant-menu-submenu-title):is(:hover, :focus-visible):not(
+  :is(.soha-icon-trigger, .ant-menu-item, .ant-menu-submenu-title, .ant-dropdown-menu-item):is(:hover, :focus-visible):not(
       :disabled,
       [aria-disabled='true'],
       .ant-menu-item-disabled,
-      .ant-menu-submenu-disabled > .ant-menu-submenu-title
+      .ant-menu-submenu-disabled > .ant-menu-submenu-title,
+      .ant-dropdown-menu-item-disabled
     )
     .soha-icon-knob {
     animation: soha-icon-knob 780ms ease both;
   }
-  :is(.soha-icon-trigger, .ant-menu-item, .ant-menu-submenu-title):is(:hover, :focus-visible):not(
+  :is(.soha-icon-trigger, .ant-menu-item, .ant-menu-submenu-title, .ant-dropdown-menu-item):is(:hover, :focus-visible):not(
       :disabled,
       [aria-disabled='true'],
       .ant-menu-item-disabled,
-      .ant-menu-submenu-disabled > .ant-menu-submenu-title
+      .ant-menu-submenu-disabled > .ant-menu-submenu-title,
+      .ant-dropdown-menu-item-disabled
     )
     .soha-icon-tile {
     animation: soha-icon-tile 780ms ease both;
@@ -187,13 +199,9 @@
     animation: soha-icon-bell-swing 680ms ease-in-out both;
   }
 
-  /* Active state: duotone accent fill + living subtle ambient pulse */
-  .soha-icon-trigger.is-active .soha-animated-icon {
-    filter: drop-shadow(0 2px 6px rgba(var(--soha-primary-rgb), 0.24));
-  }
-
+  /* Active state: monochrome currentColor subtle fill + living ambient breathe */
   .soha-icon-trigger.is-active .soha-animated-icon :is(.soha-icon-tile, .soha-icon-knob) {
-    fill: rgba(var(--soha-primary-rgb), 0.16);
+    fill: color-mix(in srgb, currentColor 14%, transparent);
   }
 
   .soha-icon-trigger.is-active .soha-animated-icon .soha-icon-draw {

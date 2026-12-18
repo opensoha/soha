@@ -1,12 +1,4 @@
-import {
-  BookOutlined,
-  BranchesOutlined,
-  CopyOutlined,
-  DislikeOutlined,
-  LikeOutlined,
-  RollbackOutlined,
-  SmileOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type { WorkbenchSource } from '@opensoha/contracts/gen/ts/sohaapi'
 import { App, Button, Popover, Space, Tag, Typography } from 'antd'
 import { useState } from 'react'
@@ -67,7 +59,7 @@ export function MessageActivity({
           <Button
             size="small"
             type="text"
-            icon={<CopyOutlined />}
+            icon={<AnimatedIcon name="copy" />}
             aria-label="复制回复"
             onClick={async () => {
               try {
@@ -82,7 +74,7 @@ export function MessageActivity({
             <Button
               size="small"
               type="text"
-              icon={<RollbackOutlined />}
+              icon={<AnimatedIcon name="rotate-ccw" />}
               aria-label="引用回复"
               onClick={onReply}
             />
@@ -114,7 +106,7 @@ export function MessageActivity({
               <Button
                 size="small"
                 type="text"
-                icon={reaction ? undefined : <SmileOutlined />}
+                icon={reaction ? undefined : <AnimatedIcon name="smile" />}
                 aria-label="回复表情"
               >
                 {reaction}
@@ -128,7 +120,7 @@ export function MessageActivity({
                 type="text"
                 aria-label="有帮助"
                 disabled={feedbackBlocked}
-                icon={<LikeOutlined />}
+                icon={<AnimatedIcon name="thumbs-up" />}
                 onClick={() => onFeedback('accepted')}
               />
               <Button
@@ -136,7 +128,7 @@ export function MessageActivity({
                 type="text"
                 aria-label="有问题"
                 disabled={feedbackBlocked}
-                icon={<DislikeOutlined />}
+                icon={<AnimatedIcon name="thumbs-down" />}
                 onClick={() => onFeedback('rejected')}
               />
             </>
@@ -146,7 +138,7 @@ export function MessageActivity({
               size="small"
               type="text"
               aria-label="保存为个人记忆"
-              icon={<BookOutlined />}
+              icon={<AnimatedIcon name="book" />}
               onClick={onSaveMemory}
             />
           ) : null}
@@ -156,7 +148,7 @@ export function MessageActivity({
               type="text"
               aria-label={branchLabel}
               disabled={branchBlocked}
-              icon={<BranchesOutlined />}
+              icon={<AnimatedIcon name="git-branch" />}
               onClick={onBranch}
             />
           ) : null}

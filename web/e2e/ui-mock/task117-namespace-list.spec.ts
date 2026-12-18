@@ -73,7 +73,6 @@ async function setup(
         'platform.namespaces.view',
         'platform.workloads.overview.view',
         ...(noPods ? [] : ['platform.pods.view']),
-        ...(readonly ? [] : ['platform.namespaces.create']),
       )
       return { body }
     }
@@ -86,7 +85,7 @@ async function setup(
           }
         : { body: { data: state.rows } }
     }
-    if (url.pathname.startsWith(root + '/namespaces') && method !== 'GET')
+    if (url.pathname.startsWith(root + '/namespaces/') && (method === 'PUT' || method === 'DELETE'))
       return state.failWrite
         ? {
             status: state.failWrite,
@@ -318,18 +317,6 @@ test('Namespace read and write errors preserve metadata, drafts and destructive 
   await expect(page.getByRole('button', { name: 'team-000', exact: true })).toBeVisible()
   state.failNamespaces = false
   await refresh(page).click()
-  await page.locator('.soha-namespaces-list').getByRole('button', { name: /创建$/ }).click()
-  await page.getByRole('textbox', { name: '命名空间名称' }).fill('demo-new')
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: /^创\s*建$/ })
-    .click()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  expect(state.writes.filter((p) => p === 'POST ' + root + '/namespaces')).toHaveLength(1)
-  const createReceipt = page.locator('.soha-operation-feedback').filter({ hasText: '创建命名空间' })
-  await expect(createReceipt).toContainText('请求已返回')
-  await createReceipt.getByRole('button', { name: '关闭', exact: true }).click()
-  await expect(createReceipt).toHaveCount(0)
   await page.getByRole('button', { name: '更多操作：team-000' }).click()
   await page.getByRole('menuitem', { name: '编辑', exact: true }).click()
   const edit = page.getByRole('dialog', { name: '编辑命名空间 team-000', exact: true })

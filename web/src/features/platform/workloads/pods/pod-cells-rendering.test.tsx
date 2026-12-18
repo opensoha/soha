@@ -14,6 +14,8 @@ type OverlayProps = {
   title?: ReactNode
   content?: ReactNode
   trigger?: Array<'hover' | 'click' | 'focus'>
+  motion?: { motionName?: string }
+  styles?: { root?: Record<string, unknown> }
 }
 
 const renders = vi.hoisted(() => ({ resource: 0, popover: 0 }))
@@ -399,4 +401,22 @@ it('matches the original Tooltip after the first mouseenter, mousedown, focus an
   await enterAndClick('.soha-pod-resource-limit-cell')
   expect(overlays.tooltip?.open).toBe(originalOpen)
   expect(originalOpen).toBe(false)
+})
+
+it('hides container popover immediately without leave motion on viewport resize', async () => {
+  await act(async () => root.render(<PodContainersCell readyContainers="1/1" zh />))
+  await act(async () => host.querySelector('button')!.click())
+  expect(overlays.popover?.open).toBe(true)
+  await act(async () => {
+    window.dispatchEvent(new Event('resize'))
+  })
+  expect(overlays.popover?.open).toBe(false)
+  expect(overlays.popover?.motion?.motionName).toBe('')
+  expect(overlays.popover?.styles?.root?.display).toBe('none')
+  await act(async () => {
+    overlays.popover?.onOpenChange?.(true)
+  })
+  expect(overlays.popover?.open).toBe(true)
+  expect(overlays.popover?.motion).toBeUndefined()
+  expect(overlays.popover?.styles?.root?.display).toBeUndefined()
 })

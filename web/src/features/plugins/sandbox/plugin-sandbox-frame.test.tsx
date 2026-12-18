@@ -63,7 +63,6 @@ beforeEach(() => {
     accentColor: '#336699',
     cornerRadius: 8,
     localeCode: 'en_US',
-    paperGrain: true,
   })
   media = Object.assign(new EventTarget(), { matches: false })
   vi.stubGlobal('matchMedia', () => media)
@@ -164,16 +163,15 @@ describe('PluginSandboxFrame', () => {
         canvasPreset: 'apple',
         canvasColor: '#eef0f2',
         cornerRadius: 8,
-        paperGrain: true,
       },
     })
+    expect(messages[0].context?.palette).not.toHaveProperty('paperGrain')
 
     await act(async () => {
       usePreferencesStore.setState({
         accentColor: '#993366',
         localeCode: 'zh_CN',
         cornerRadius: 12,
-        paperGrain: false,
       })
       document.documentElement.style.setProperty('--soha-test-panel', '#000000')
       media.matches = true
@@ -188,7 +186,6 @@ describe('PluginSandboxFrame', () => {
           accentColor: '#993366',
           canvasColor: '#111111',
           cornerRadius: 12,
-          paperGrain: false,
         },
       }),
     )

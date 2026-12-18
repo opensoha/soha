@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { verifyGeometry } from '../fixtures/geometry'
 import { chooseRowAction } from '../fixtures/row-actions'
+import { activeInspector, switchThemeMode } from '../fixtures/shell'
 
 const from = '2026-10-16T01:00:00Z'
 const to = '2026-10-16T02:00:00Z'
@@ -433,7 +434,7 @@ test('service drawer keeps independently readable dependencies and hides refused
   const { state, evidence } = await mocks(context, page)
   await page.goto(`/monitoring-workbench/services?${windowQuery}`)
   await chooseRowAction(page, 'Checkout QA', '查看服务详情')
-  const drawer = page.getByRole('dialog')
+  const drawer = activeInspector(page, 'observability-service-inspector')
   await expect(drawer.getByText('inventory-qa', { exact: true })).toBeVisible()
   state.failedPath = '/observability/services/checkout/topology'
   state.status = 503
@@ -578,8 +579,7 @@ test('dark narrow observation controls support keyboard and reduced motion', asy
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto(`/monitoring-workbench/metrics?metricKey=cpu_usage&${windowQuery}`)
   await expect(page.getByText('Checkout CPU', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: '切换到深色模式' }).click()
-  await expect(page.getByRole('button', { name: '切换到浅色模式' })).toBeVisible()
+  await switchThemeMode(page, 'dark')
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: /查询指标/ }).focus()
   await page.keyboard.press('Enter')

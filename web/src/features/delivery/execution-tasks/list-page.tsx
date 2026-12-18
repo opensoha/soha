@@ -1,7 +1,7 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { useMemo } from 'react'
 import { App, Button, Space, Tag, Typography } from 'antd'
-import { ArrowRightOutlined, ReloadOutlined, StopOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
@@ -258,14 +258,14 @@ export function ExecutionTasksPage() {
                   {
                     key: 'detail',
                     label: '查看执行详情',
-                    icon: <ArrowRightOutlined />,
+                    icon: <AnimatedIcon name="arrow-right" />,
                     onClick: () => navigate(`/delivery/execution-tasks/${record.id}`),
                   },
                   canRetry && canRetryExecutionTask(record)
                     ? {
                         key: 'retry',
                         label: '重试执行任务',
-                        icon: <ReloadOutlined />,
+                        icon: <AnimatedIcon name="refresh-cw" />,
                         disabled: requestLocked,
                         onClick: () => handleRetry(record),
                       }
@@ -275,7 +275,7 @@ export function ExecutionTasksPage() {
                     ? {
                         key: 'cancel',
                         label: '取消执行任务',
-                        icon: <StopOutlined />,
+                        icon: <AnimatedIcon name="circle-stop" />,
                         danger: true,
                         disabled: requestLocked,
                         onClick: () => {

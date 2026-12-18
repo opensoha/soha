@@ -57,7 +57,6 @@ export function ControllerDetailPage({
       paramKey={paramKey}
       activeTabKey={active}
       onTabChange={changeTab}
-      yamlLast
       hideMetadataOverview
       extraOverview={(detail) => (
         <ControllerOverview detail={detail} resource={resource} title={title} />

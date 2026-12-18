@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card, Descriptions, Empty, Space, Tag, Typography } from 'antd'
-import { CodeOutlined, FileTextOutlined, LinkOutlined, ReloadOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { Link } from 'react-router-dom'
 import { ManagementState } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
@@ -36,7 +36,7 @@ function ComposeEndpointRow({ endpoint }: { endpoint: DeliveryComposeEndpoint })
       ) : null}
       {endpoint.url ? (
         <a href={endpoint.url} target="_blank" rel="noreferrer">
-          <LinkOutlined /> {endpoint.url}
+          <AnimatedIcon name="link" /> {endpoint.url}
         </a>
       ) : (
         <Text type="secondary">{endpoint.name || '-'}</Text>
@@ -72,14 +72,14 @@ function ComposeContainerCard({
         <Space size={6} wrap>
           {canViewLogs && container.logsStreamUrl ? (
             <Link to={`${projectPath}${serviceQuery}&tab=logs`}>
-              <Button size="small" icon={<FileTextOutlined />}>
+              <Button size="small" icon={<AnimatedIcon name="results" />}>
                 查看日志
               </Button>
             </Link>
           ) : null}
           {canOpenTerminal && container.terminalUrl ? (
             <Link to={`${projectPath}${serviceQuery}&tab=terminal`}>
-              <Button size="small" icon={<CodeOutlined />}>
+              <Button size="small" icon={<AnimatedIcon name="code" />}>
                 进入终端
               </Button>
             </Link>
@@ -196,7 +196,7 @@ export function ComposeServicePanel({
             extra={
               <Button
                 size="small"
-                icon={<ReloadOutlined />}
+                icon={<AnimatedIcon name="refresh-cw" />}
                 loading={runtimeQuery.isFetching}
                 onClick={() => void runtimeQuery.refetch()}
               >

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { CloseOutlined, PlusOutlined } from '@ant-design/icons'
 import { Button, Drawer, Grid, Tooltip } from 'antd'
 import { Link, useLocation } from 'react-router-dom'
 import { AnimatedIcon } from '@/components/animated-icon'
@@ -145,7 +144,7 @@ export function WorkbenchShell({
                   className={`soha-ai-embedded-bar__action soha-ai-embedded-bar__new-chat${isNewChat ? ' is-current' : ''}`}
                   type="text"
                   aria-label="新建对话"
-                  icon={<PlusOutlined />}
+                  icon={<AnimatedIcon name="plus" />}
                   disabled={newChatDisabled}
                   onClick={onNewChat}
                 >
@@ -321,7 +320,7 @@ export function WorkbenchPanel({
           <Button
             type="text"
             aria-label={`关闭${title}`}
-            icon={<CloseOutlined />}
+            icon={<AnimatedIcon name="x" />}
             onClick={closePanel}
           />
         </div>

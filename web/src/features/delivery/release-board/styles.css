@@ -63,9 +63,9 @@
   flex-direction: column;
   height: 100%;
   min-width: 0;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-panel);
-  background: var(--soha-bg-surface);
+  background: var(--soha-paper);
 }
 
 .soha-workflow-center__panel-head,
@@ -78,7 +78,7 @@
 
 .soha-workflow-center__panel-head {
   padding: 14px 16px;
-  border-bottom: 1px solid var(--soha-border-color);
+  border-bottom: 1px solid var(--soha-border);
 }
 
 .soha-workflow-center__panel-head h3,
@@ -97,7 +97,7 @@
 .soha-workflow-center__context > span,
 .soha-workflow-center__panel small,
 .soha-workflow-center__hint {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: var(--soha-font-size-supporting);
 }
 
@@ -116,7 +116,7 @@
 .soha-workflow-center__target-group > button {
   width: 100%;
   border: 0;
-  border-bottom: 1px solid var(--soha-border-color);
+  border-bottom: 1px solid var(--soha-border);
   padding: 10px 16px;
 }
 
@@ -153,7 +153,7 @@
 }
 
 .soha-workflow-center__run time {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: var(--soha-font-size-supporting);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -162,13 +162,13 @@
 .soha-workflow-center__run:hover,
 .soha-workflow-center__target-group > button:hover,
 .soha-workflow-stage:hover {
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
 }
 
 .soha-workflow-center__run[aria-pressed='true'],
 .soha-workflow-center__target-group > button[aria-pressed='true'],
 .soha-workflow-stage[aria-pressed='true'] {
-  background: var(--soha-primary-light-default);
+  background: var(--soha-nav-active-bg);
   box-shadow: inset 2px 0 var(--soha-primary);
 }
 
@@ -197,15 +197,15 @@
 }
 
 .soha-workflow-center__target-group {
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-panel);
 }
 
 .soha-workflow-center__target-group > strong {
   display: block;
   padding: 8px 12px;
-  background: var(--soha-fill-weak);
-  border-bottom: 1px solid var(--soha-border-color);
+  background: var(--soha-slot);
+  border-bottom: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-panel) var(--soha-radius-panel) 0 0;
   overflow-wrap: anywhere;
 }
@@ -244,7 +244,7 @@
   min-height: 94px;
   gap: 6px;
   padding: 10px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-control);
   overflow-wrap: anywhere;
 }
@@ -261,16 +261,16 @@
   place-items: center;
   border: 1px solid currentColor;
   border-radius: 50%;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: var(--soha-font-size-supporting);
 }
 
 .soha-workflow-stage__marker.is-complete {
-  color: var(--soha-success);
+  color: var(--soha-green);
 }
 
 .soha-workflow-stage__marker.is-failed {
-  color: var(--soha-danger);
+  color: var(--soha-red);
 }
 
 .soha-workflow-stage__marker.is-current {
@@ -283,7 +283,7 @@
   width: 100%;
   gap: 8px;
   padding: 12px;
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
   border-radius: var(--soha-radius-control);
   overflow-wrap: anywhere;
 }
@@ -307,13 +307,13 @@
 
 .soha-release-run-card.ant-card {
   height: 100%;
-  border-color: var(--soha-border-color);
+  border-color: var(--soha-border);
   border-radius: var(--soha-radius-panel);
   box-shadow: none;
 }
 
 .soha-release-run-card.ant-card:hover {
-  border-color: var(--soha-border-color-strong);
+  border-color: var(--soha-border);
 }
 
 .soha-release-run-card.ant-card .ant-card-body {
@@ -505,7 +505,7 @@
   width: 14px;
   height: 48px;
   flex: 0 0 14px;
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
 }
 .soha-execution-trend__fill {
   display: block;
@@ -518,26 +518,26 @@
   outline-offset: 1px;
 }
 .soha-execution-trend--success {
-  color: var(--soha-success);
+  color: var(--soha-green);
 }
 .soha-execution-trend--danger {
-  color: var(--soha-danger);
+  color: var(--soha-red);
 }
 .soha-execution-trend--primary {
   color: var(--soha-primary);
 }
 .soha-execution-trend--warning {
-  color: var(--soha-warning);
+  color: var(--soha-amber);
 }
 .soha-execution-trend--neutral {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-execution-trend__empty {
   min-height: 42px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 @media (max-width: 1100px) {
   .soha-workflow-definition > .ant-card-body {
@@ -553,5 +553,35 @@
   .soha-workflow-definition > .ant-card-body {
     grid-template-columns: minmax(0, 1fr);
     padding: 16px;
+  }
+}
+
+@container soha-stage (max-width: 810px) {
+  .soha-workflow-center__workbench,
+  .soha-release-run-card.ant-card .ant-card-body,
+  .soha-workflow-definition > .ant-card-body {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .soha-workflow-center__workbench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .soha-workflow-definition .soha-workflow-catalog__card-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+}
+
+@container soha-stage (max-width: 650px) {
+  .soha-release-run-card.ant-card .ant-card-body,
+  .soha-release-run-card__details,
+  .soha-workflow-definition > .ant-card-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .soha-release-run-card__footer {
+    align-items: flex-start;
+  }
+  .soha-release-run-card__footer .ant-space,
+  .soha-release-board__pagination {
+    justify-content: flex-start;
   }
 }

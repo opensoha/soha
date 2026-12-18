@@ -69,6 +69,15 @@ func (c *CustomResources) ListCRDResources(ctx context.Context, principal domain
 	if err != nil {
 		return nil, err
 	}
+	if !definition.Namespaced {
+		return c.listCRDResourcesInNamespace(ctx, principal, connection, clusterID, crdName, definition, "")
+	}
+	return listInNamespaces(ctx, namespace, func(ns string) ([]domainresource.CustomResourceView, error) {
+		return c.listCRDResourcesInNamespace(ctx, principal, connection, clusterID, crdName, definition, ns)
+	})
+}
+
+func (c *CustomResources) listCRDResourcesInNamespace(ctx context.Context, principal domainidentity.Principal, connection domaincluster.Connection, clusterID, crdName string, definition crdResourceDefinition, namespace string) ([]domainresource.CustomResourceView, error) {
 	authNamespace := normalizeCustomResourceNamespace(namespace, definition.Namespaced)
 	_, decision, err := c.authorizeCustomResourceAccess(ctx, principal, clusterID, authNamespace, definition.Kind, domainaccess.ActionList)
 	if err != nil {

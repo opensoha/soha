@@ -124,8 +124,8 @@ func (s *ResourceCreation) preflightDocument(ctx context.Context, principal doma
 			document.Authorization.ResourceKinds = append([]string(nil), decision.ResourceScope.ResourceKinds...)
 		}
 	}
-	if manifest.Ref.Namespace != "" && len(document.Authorization.Namespaces) == 0 {
-		document.Authorization.Namespaces = []string{manifest.Ref.Namespace}
+	if namespace := createAuthorizationNamespace(manifest); namespace != "" && len(document.Authorization.Namespaces) == 0 {
+		document.Authorization.Namespaces = []string{namespace}
 	}
 	if s.risk != nil {
 		err = s.risk.Check(ctx, principal, HighRiskResourceRequest{
@@ -314,7 +314,7 @@ const customResourceCreatePermission = "platform.extensions.custom-resources.cre
 
 func (s *ResourceCreation) authorizeResolvedResourceCreate(ctx context.Context, principal domainidentity.Principal, clusterID, resourceGroup string, manifest domainresource.ResolvedCreateManifest) (domaincluster.Connection, domainaccess.Decision, error) {
 	if resourceGroup != "extensions" || (manifest.Group == "apiextensions.k8s.io" && manifest.Resource == "customresourcedefinitions") {
-		return s.authorizeResourceGroup(ctx, principal, clusterID, manifest.Ref.Namespace, resourceGroup, manifest.Ref.Kind, domainaccess.ActionCreate)
+		return s.authorizeResourceGroup(ctx, principal, clusterID, createAuthorizationNamespace(manifest), resourceGroup, manifest.Ref.Kind, domainaccess.ActionCreate)
 	}
 	connection, decision, err := s.decideWithPermission(ctx, principal, clusterID, manifest.Ref.Namespace, resourceGroup, manifest.Ref.Kind, domainaccess.ActionCreate, customResourceCreatePermission)
 	if err == nil && (!decision.Allowed || (!manifest.Ref.Namespaced && !clusterWideResourceScope(decision))) {
@@ -322,6 +322,13 @@ func (s *ResourceCreation) authorizeResolvedResourceCreate(ctx context.Context, 
 		err = apperrors.ErrAccessDenied
 	}
 	return connection, decision, err
+}
+
+func createAuthorizationNamespace(manifest domainresource.ResolvedCreateManifest) string {
+	if manifest.Group == "" && manifest.Resource == "namespaces" {
+		return manifest.Ref.Name
+	}
+	return manifest.Ref.Namespace
 }
 
 // The Agent's discovery list is privileged. Check the concrete manifest kind
@@ -468,6 +475,12 @@ func validateCreateTarget(ref domainresource.ResourceCreateRef, request domainre
 func resolveManifestTarget(manifest *domainresource.ResolvedCreateManifest, request domainresource.ResourceCreateRequest) ([]domainresource.ResourceCreateWarning, error) {
 	if err := validateCreateTarget(manifest.Ref, request, resourceGroupForResolvedResource(manifest.Group, manifest.Resource, manifest.Ref.Kind)); err != nil {
 		return nil, err
+	}
+	if manifest.Group == "" && manifest.Resource == "namespaces" {
+		metadata, _ := manifest.Object["metadata"].(map[string]any)
+		if generated, _ := metadata["generateName"].(string); generated != "" {
+			return nil, fmt.Errorf("%w: Namespace creation requires metadata.name", apperrors.ErrInvalidArgument)
+		}
 	}
 	return resolveCreateTargetNamespace(&manifest.Ref, request)
 }

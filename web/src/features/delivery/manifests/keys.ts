@@ -7,7 +7,7 @@ export function normalizeManifestFilter(filter: ManifestFilter = {}): ManifestFi
     applicationId: filter.applicationId?.trim() || undefined,
     serviceId: filter.serviceId?.trim() || undefined,
     clusterId: filter.clusterId?.trim() || undefined,
-    namespace: filter.namespace?.trim() || undefined,
+    namespaces: filter.namespaces?.trim() || undefined,
     search: filter.search?.trim() || undefined,
     page: filter.page && filter.page > 0 ? filter.page : undefined,
     pageSize: filter.pageSize && filter.pageSize > 0 ? filter.pageSize : undefined,

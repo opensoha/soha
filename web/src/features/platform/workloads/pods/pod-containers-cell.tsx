@@ -1,5 +1,5 @@
 import { Popover } from 'antd'
-import { memo, useEffect, useRef } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { useDeferredOverlay } from '@/components/use-deferred-overlay'
 import type { PodContainerStatus } from './types'
 import { containerLabel, containerTone } from './container-status'
@@ -24,12 +24,23 @@ export const PodContainersCell = memo(function PodContainersCell({
   } = useDeferredOverlay<HTMLButtonElement>()
   const detailRef = useRef<HTMLDivElement>(null)
   const focusFrame = useRef(0)
+  const [hiddenByResize, setHiddenByResize] = useState(false)
   useEffect(
     () => () => {
       cancelAnimationFrame(focusFrame.current)
     },
     [],
   )
+  useEffect(() => {
+    if (!activated) return
+    const handleResize = () => {
+      cancelAnimationFrame(focusFrame.current)
+      setHiddenByResize(true)
+      setOpen(false)
+    }
+    window.addEventListener('resize', handleResize)
+    return () => window.removeEventListener('resize', handleResize)
+  }, [activated, setOpen])
   const closeDetails = () => {
     cancelAnimationFrame(focusFrame.current)
     setOpen(false)
@@ -82,6 +93,7 @@ export const PodContainersCell = memo(function PodContainersCell({
         }
         if (!['Enter', ' '].includes(event.key)) return
         event.preventDefault()
+        setHiddenByResize(false)
         activate()
         cancelAnimationFrame(focusFrame.current)
         focusFrame.current = requestAnimationFrame(() => {
@@ -114,10 +126,18 @@ export const PodContainersCell = memo(function PodContainersCell({
     <Popover
       open={open}
       onOpenChange={(nextOpen) => {
-        if (!nextOpen) cancelAnimationFrame(focusFrame.current)
+        if (nextOpen) setHiddenByResize(false)
+        else cancelAnimationFrame(focusFrame.current)
         setOpen(nextOpen)
       }}
       trigger={['hover', 'click']}
+      motion={hiddenByResize ? { motionName: '' } : undefined}
+      styles={{
+        root: {
+          maxWidth: 'calc(100vw - 16px)',
+          ...(hiddenByResize && !open ? { display: 'none' } : undefined),
+        },
+      }}
       content={details}
     >
       {trigger}

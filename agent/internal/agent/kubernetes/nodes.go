@@ -35,6 +35,7 @@ func buildNodeViewsFromAggregates(nodes []corev1.Node, aggregates map[string]nod
 	items := make([]domainresource.NodeView, 0, len(nodes))
 	for _, node := range nodes {
 		items = append(items, domainresource.NodeView{
+			UID:           string(node.UID),
 			Name:          node.Name,
 			Labels:        cloneStringMap(node.Labels),
 			Status:        nodeStatus(node),
@@ -62,6 +63,7 @@ func buildNodeDetail(node corev1.Node, pods []corev1.Pod) domainresource.NodeDet
 	}
 	aggregate := buildNodeAggregates(nodePods, true)[node.Name]
 	return domainresource.NodeDetailView{
+		UID:           string(node.UID),
 		Name:          node.Name,
 		Status:        nodeStatus(node),
 		Unschedulable: node.Spec.Unschedulable,

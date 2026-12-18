@@ -1,4 +1,4 @@
-import { operationModalStyles } from '@/components/modal-styles'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { SecretRefSelect } from '@/features/secrets'
 import { App, Card, Form, Input, Modal, Space, Typography } from 'antd'
 import { useEffect, useMemo, useState } from 'react'
@@ -89,8 +89,9 @@ export function PluginConfigModal({
 
   return (
     <Modal
+      destroyOnHidden
       styles={operationModalStyles}
-      style={{ top: 32 }}
+      style={viewportModalStyle}
       confirmLoading={saving}
       okButtonProps={{ disabled: blocked }}
       cancelButtonProps={{ disabled: blocked }}

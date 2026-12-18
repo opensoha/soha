@@ -1,10 +1,11 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { MigrationAssessment, planMigrations } from '../template-migration'
 import { useEffect, useRef, useState } from 'react'
-import { Button, Card, Descriptions, Drawer, Input, Space, Typography } from 'antd'
+import { Button, Card, Descriptions, Input, Space, Typography } from 'antd'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { OperationFeedback, ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
 import { StatusTag } from '@/components/status-tag'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
@@ -74,11 +75,14 @@ export function DeliveryBatchPlanDrawer({ id, onClose }: { id: string; onClose: 
     ? (plan.impact.approval as Record<string, unknown>[])
     : []
   return (
-    <Drawer
+    <SplitInspector
+      width={440}
+      defaultWide
+      destroyOnHidden
       open
       title={configurationOnly ? '模板配置采用计划' : '最终部署计划'}
-      size={880}
       onClose={onClose}
+      dataTestId="delivery-batch-plan-inspector"
       footer={
         <Space>
           <Button onClick={onClose}>关闭</Button>
@@ -417,6 +421,6 @@ export function DeliveryBatchPlanDrawer({ id, onClose }: { id: string; onClose: 
           </>
         ) : null}
       </Space>
-    </Drawer>
+    </SplitInspector>
   )
 }

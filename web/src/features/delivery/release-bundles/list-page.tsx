@@ -1,7 +1,7 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { useMemo, useState } from 'react'
 import { Button, Input, Select, Space, Tag, Typography } from 'antd'
-import { ArrowRightOutlined, SearchOutlined, SendOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
@@ -137,7 +137,7 @@ export function ReleaseBundlesPage() {
       <Space wrap style={{ marginBottom: 12 }}>
         <Input
           allowClear
-          prefix={<SearchOutlined />}
+          prefix={<AnimatedIcon name="search" />}
           value={search}
           placeholder="按版本或摘要搜索"
           style={{ width: 260 }}
@@ -313,21 +313,21 @@ export function ReleaseBundlesPage() {
                   {
                     key: 'detail',
                     label: '查看版本包详情',
-                    icon: <ArrowRightOutlined />,
+                    icon: <AnimatedIcon name="arrow-right" />,
                     onClick: () => navigate(`/delivery/release-bundles/${record.id}`),
                   },
                   canPromote
                     ? {
                         key: 'promote',
                         label: '同清单晋级',
-                        icon: <SendOutlined />,
+                        icon: <AnimatedIcon name="send" />,
                         onClick: () => setPromoting(record),
                       }
                     : null,
                   {
                     key: 'trace',
                     label: '反查溯源',
-                    icon: <SearchOutlined />,
+                    icon: <AnimatedIcon name="search" />,
                     disabled: !(record.manifestDigest || record.artifactDigest),
                     onClick: () =>
                       setTraceTarget({

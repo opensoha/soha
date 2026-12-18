@@ -13,7 +13,7 @@
 .soha-hpa-card-title .ant-btn,
 .soha-hpa-muted,
 .soha-hpa-selector {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-hpa-namespace-trigger,
 .soha-hpa-detail .soha-hpa-namespace {
@@ -74,6 +74,11 @@
   min-width: 0;
 }
 @media (max-width: 800px) {
+  .soha-hpa-behavior {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container soha-stage (max-width: 650px) {
   .soha-hpa-behavior {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -1,6 +1,7 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { verifyGeometry } from '../fixtures/geometry'
+import { activeInspector } from '../fixtures/shell'
 
 const runtimePath = '/api/v1/delivery/runtime/workflows/workflow-motion-demo'
 const pagePath = '/workflows/workflow-motion-demo'
@@ -262,10 +263,12 @@ test.describe('sample interaction', () => {
       animations: 'disabled',
     })
     await page.getByRole('button', { name: '任务日志与结果', exact: true }).click()
-    await expect(page.getByRole('dialog')).toContainText('已提交更新，正在核对服务就绪状态。')
+    await expect(activeInspector(page, 'delivery-runtime-evidence-inspector')).toContainText(
+      '已提交更新，正在核对服务就绪状态。',
+    )
     await page.waitForTimeout(900)
     await page.keyboard.press('Escape')
-    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(activeInspector(page, 'delivery-runtime-evidence-inspector')).toHaveCount(0)
     await page.getByRole('button', { name: '构建镜像，已完成' }).click()
     state.status = 'failed'
     await page.getByRole('button', { name: /刷新证据/ }).click()

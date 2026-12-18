@@ -12,13 +12,7 @@ import {
   Tag,
   Typography,
 } from 'antd'
-import {
-  DownloadOutlined,
-  QrcodeOutlined,
-  ReloadOutlined,
-  RollbackOutlined,
-  SyncOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { ContextFeedback } from '@/components/context-feedback'
 import { ManagementState } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
@@ -94,7 +88,7 @@ function ChannelPublicationCard({
                 </Space>
               }
             >
-              <Button size="small" icon={<QrcodeOutlined />}>
+              <Button size="small" icon={<AnimatedIcon name="qr-code" />}>
                 分发二维码
               </Button>
             </Popover>
@@ -102,7 +96,7 @@ function ChannelPublicationCard({
           {canReprobe ? (
             <Button
               size="small"
-              icon={<SyncOutlined />}
+              icon={<AnimatedIcon name="sync" />}
               loading={reprobing}
               onClick={() => onReprobe(publication.id)}
             >
@@ -115,7 +109,7 @@ function ChannelPublicationCard({
               okText="确认撤回"
               onConfirm={() => onWithdraw(publication.id)}
             >
-              <Button size="small" danger icon={<RollbackOutlined />} loading={withdrawing}>
+              <Button size="small" danger icon={<AnimatedIcon name="rotate-ccw" />} loading={withdrawing}>
                 撤回展示
               </Button>
             </Popconfirm>
@@ -190,7 +184,7 @@ function ChannelPublicationCard({
                   </Text>
                   {file.downloadUrl ? (
                     <a href={file.downloadUrl} target="_blank" rel="noreferrer">
-                      <Button size="small" icon={<DownloadOutlined />}>
+                      <Button size="small" icon={<AnimatedIcon name="download" />}>
                         下载
                       </Button>
                     </a>
@@ -279,7 +273,7 @@ export function AppChannelServicePanel({
         <Space size={8} wrap>
           <Button
             size="small"
-            icon={<ReloadOutlined />}
+            icon={<AnimatedIcon name="refresh-cw" />}
             loading={pubQuery.isFetching}
             onClick={() => void pubQuery.refetch()}
           >

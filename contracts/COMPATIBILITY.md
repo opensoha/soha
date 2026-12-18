@@ -461,7 +461,7 @@ missing checkout is a failure.
 
 Candidate source and declared dependency validation are distinct results. Monorepo
 consumers (Core, Web, CLI, Agent, and Skills) are validated together via
-`internal-source`, while pinned external consumer `soha-app` retains both its
+`internal-source`, while pinned external consumer `soha-connect` retains both its
 original `declared` dependency check and `candidate-source` tarball check. CI runs
 both external modes even when the declared step fails; either failure keeps the
 consumer job failed. Manual CI may select an explicit full `contracts_sha`, while
@@ -489,7 +489,7 @@ behavior.
 ## Contracts-first consumer revisions
 
 `compat/consumer-revisions.json` pins a reviewed full commit SHA for every external
-consumer in the executable matrix (`soha-app`). CI and release use
+consumer in the executable matrix (`soha-connect`). CI and release use
 `scripts/select-consumer-revision.mjs`; missing or invalid revisions fail instead of
 falling back to `main`. Update a pin only with an explicit compatibility reason and
 successful matrix evidence.

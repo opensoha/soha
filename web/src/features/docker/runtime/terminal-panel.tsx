@@ -1,6 +1,5 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { DisconnectOutlined, LinkOutlined } from '@ant-design/icons'
 import { Button, Card, Select, Space, Typography } from 'antd'
 import type { Terminal } from '@xterm/xterm'
 import type { FitAddon } from '@xterm/addon-fit'
@@ -19,6 +18,7 @@ import {
   type TerminalMessage,
 } from './shared'
 import './styles.css'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 
@@ -250,7 +250,7 @@ export function DockerProjectTerminalPanel({
           <Space size={4} wrap>
             <Button
               disabled={!canConnectRuntime || connectionState === 'connecting'}
-              icon={<LinkOutlined />}
+              icon={<AnimatedIcon name="link" />}
               size="small"
               type="primary"
               onClick={connect}
@@ -261,7 +261,7 @@ export function DockerProjectTerminalPanel({
             </Button>
             <Button
               disabled={connectionState === 'idle' || connectionState === 'closed'}
-              icon={<DisconnectOutlined />}
+              icon={<AnimatedIcon name="unlink" />}
               size="small"
               type="text"
               onClick={() => {

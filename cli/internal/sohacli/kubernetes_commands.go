@@ -96,7 +96,11 @@ func runKubernetesInventory(ctx context.Context, args []string, rt Runtime) erro
 			if *limit < 1 || *limit > 1000 {
 				return usageError{message: "--limit must be from 1 to 1000"}
 			}
-			path = base + "/events?" + url.Values{"namespace": {*namespace}, "limit": {strconv.Itoa(*limit)}}.Encode()
+			query := url.Values{"limit": {strconv.Itoa(*limit)}}
+			if scope := strings.TrimSpace(*namespace); scope != "" {
+				query.Set("namespaces", scope)
+			}
+			path = base + "/events?" + query.Encode()
 			out = &sohaapi.KubernetesClusterEventListEnvelope{}
 		default:
 			return usageError{message: "unknown Kubernetes inventory resource"}

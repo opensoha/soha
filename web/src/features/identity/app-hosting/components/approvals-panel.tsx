@@ -8,14 +8,13 @@ import {
   ManagementState,
   ManagementTableToolbar,
 } from '@/components/management-list'
-import { operationModalStyles } from '@/components/modal-styles'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
-import { CheckOutlined, CloseOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import { Button, Form, Input, Modal, Space, Typography } from 'antd'
@@ -24,6 +23,7 @@ import { formatApprovalStatus, formatInvalidationReason, formatVisibilityScope }
 import { appHostingAdminMutations } from '../mutations'
 import { appHostingAdminQueries } from '../queries'
 import type { HostedAppVisibilityApproval, HostedAppVisibilityApprovalStatus } from '../types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 
@@ -254,7 +254,7 @@ export function VisibilityApprovalsPanel({
               items={[
                 {
                   key: 'approve',
-                  icon: <CheckOutlined />,
+                  icon: <AnimatedIcon name="check" />,
                   label: '批准',
                   disabled,
                   onClick: () => setApproveTarget(record),
@@ -262,7 +262,7 @@ export function VisibilityApprovalsPanel({
                 { type: 'divider' },
                 {
                   key: 'reject',
-                  icon: <CloseOutlined />,
+                  icon: <AnimatedIcon name="x" />,
                   label: '拒绝',
                   danger: true,
                   disabled,
@@ -411,7 +411,7 @@ export function VisibilityApprovalsPanel({
         destroyOnHidden
         mask={{ closable: false }}
         open={Boolean(approveTarget)}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         styles={operationModalStyles}
         title={approveTarget ? `批准全公司公开 · ${approveTarget.appName}` : '批准全公司公开'}
         width={520}
@@ -474,7 +474,7 @@ export function VisibilityApprovalsPanel({
         destroyOnHidden
         mask={{ closable: false }}
         open={Boolean(rejectTarget)}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         styles={operationModalStyles}
         title={rejectTarget ? `拒绝全公司公开 · ${rejectTarget.appName}` : '拒绝全公司公开'}
         width={520}

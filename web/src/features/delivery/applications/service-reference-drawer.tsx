@@ -1,8 +1,9 @@
 import { useState, type ComponentProps } from 'react'
-import { Button, Card, Drawer, Popconfirm, Select, Space, Typography } from 'antd'
+import { Button, Card, Popconfirm, Select, Space, Typography } from 'antd'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ContextFeedback } from '@/components/context-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { StatusTag } from '@/components/status-tag'
 import { isApiError } from '@/services/api-error'
@@ -364,14 +365,15 @@ function ServiceReferenceDrawer({
   }
 
   return (
-    <Drawer
+    <SplitInspector
+      width={440}
+      defaultWide
+      destroyOnHidden
       open
-      size={720}
       title={`配置环境目标 · ${serviceName}`}
       onClose={onClose}
-      closable={!write.isPending}
-      mask={{ closable: !write.isPending }}
-      keyboard={!write.isPending}
+      canClose={() => !write.isPending}
+      dataTestId="delivery-service-reference-inspector"
     >
       <Space orientation="vertical" size={16} style={{ width: '100%' }}>
         {write.feedback}
@@ -596,6 +598,6 @@ function ServiceReferenceDrawer({
           </Card>
         ) : null}
       </Space>
-    </Drawer>
+    </SplitInspector>
   )
 }

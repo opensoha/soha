@@ -2,8 +2,32 @@ import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { baselineResponse } from '../fixtures/baseline-data'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { expectWorkloadDetailFrame } from '../fixtures/workload-detail-geometry'
+import { switchThemeMode } from '../fixtures/shell'
 
 const path = '/workloads/deployments/api?clusterId=cluster-a&namespace=monitoring'
+const deploymentCollection = '/clusters/cluster-a/workloads/deployments'
+const deploymentYamlEndpoint = `${deploymentCollection}/api/yaml`
+const deploymentYaml = [
+  'apiVersion: apps/v1',
+  'kind: Deployment',
+  'metadata:',
+  '  name: api',
+  '  namespace: monitoring',
+  'spec:',
+  '  selector:',
+  '    matchLabels:',
+  '      app: api',
+  '  template:',
+  '    metadata:',
+  '      labels:',
+  '        app: api',
+  '    spec:',
+  '      containers:',
+  '        - name: api',
+  '          image: registry/api:v12',
+  '  replicas: 3',
+].join('\n')
+
 async function setup(
   context: BrowserContext,
   page: Page,
@@ -13,6 +37,7 @@ async function setup(
   const pods = Array.from({ length: count }, (_, index) => ({
     name: `api-${index === 2 && count === 3 ? 'old' : 'new'}-${String(index).padStart(3, '0')}`,
     namespace: 'monitoring',
+    uid: `pod-uid-${index}`,
     phase: 'Running',
     readyContainers: '1/1',
     restarts: 0,
@@ -36,6 +61,8 @@ async function setup(
     failMetrics: false,
     failDelivery: false,
     pods,
+    yaml: deploymentYaml,
+    yamlWrites: [] as { method: string; namespace: string | null; body: { content: string } }[],
   }
   await context.addInitScript(() =>
     localStorage.setItem(
@@ -106,6 +133,28 @@ async function setup(
             direct: { status: 'available' },
             agent: { status: 'unsupported' },
           })),
+        },
+      }
+    if (endpoint === '/auth/stream-ticket' && method === 'POST')
+      return {
+        status: 503,
+        body: { error: { code: 'unavailable', message: 'Synthetic polling mode' } },
+      }
+    if (endpoint === deploymentCollection && method === 'GET')
+      return {
+        body: {
+          data: [
+            {
+              name: 'api',
+              namespace: 'monitoring',
+              uid: 'deployment-uid',
+              desiredReplicas: count,
+              readyReplicas: count,
+              availableReplicas: count,
+              updatedReplicas: count,
+              allowedActions: ['view'],
+            },
+          ],
         },
       }
     if (endpoint === '/clusters/cluster-a/workloads/deployments/api/detail')
@@ -312,16 +361,25 @@ spec:
     if (endpoint === '/clusters/cluster-a/workloads/pods' && method === 'GET')
       return { body: { data: pods } }
     if (endpoint === '/clusters/cluster-a/events') return { body: { data: [] } }
-    if (endpoint.endsWith('/deployments/api/yaml'))
+    if (endpoint === deploymentYamlEndpoint && url.searchParams.get('namespace') === 'monitoring') {
+      if (method === 'PUT') {
+        const body = request.postDataJSON() as { content: string }
+        state.yamlWrites.push({ method, namespace: url.searchParams.get('namespace'), body })
+        state.yaml = body.content
+      } else if (method !== 'GET') {
+        return undefined
+      }
       return {
         body: {
           data: {
             kind: 'Deployment',
             name: 'api',
-            content: 'apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\n',
+            namespace: 'monitoring',
+            content: state.yaml,
           },
         },
       }
+    }
     if (options.bound) {
       if (endpoint === '/application-environments')
         return {
@@ -415,7 +473,7 @@ spec:
   return { state, evidence }
 }
 
-test('Deployment detail connects eight tabs, six header actions, continuous history and actual ownership', async ({
+test('Deployment detail connects eight tabs, four header actions, continuous history and actual ownership', async ({
   context,
   page,
 }) => {
@@ -428,16 +486,15 @@ test('Deployment detail connects eight tabs, six header actions, continuous hist
     page.locator('.soha-workload-detail-header').getByRole('switch', { name: /自动刷新/ }),
   ).toBeChecked()
   const actions = page.locator('.soha-workload-detail-actions')
-  await expect(actions.getByRole('button')).toHaveCount(6)
-  await expect(actions.getByRole('button', { name: '扩缩容', exact: true })).toBeVisible()
-  await expect(actions.getByRole('button', { name: '重启', exact: true })).toBeVisible()
-  await expect(actions.getByRole('button', { name: '删除', exact: true })).toBeVisible()
-  await expect(actions.getByRole('button', { name: 'FinOps 建议', exact: true })).toBeVisible()
-  await expect(actions.getByRole('button', { name: '更多操作：api', exact: true })).toBeVisible()
-  await expect(actions.getByRole('button', { name: '差异对比', exact: true })).toHaveCount(0)
-  await actions.getByRole('button', { name: '更多操作：api', exact: true }).click()
-  await expect(page.getByRole('menuitem', { name: '差异对比', exact: true })).toBeVisible()
+  await expect(actions.getByRole('button')).toHaveCount(4)
+  const logs = actions.getByRole('button', { name: '日志', exact: true })
+  await expect(logs).toBeEnabled()
+  await logs.click()
+  await expect(page.getByRole('menuitem', { name: 'api-new-000', exact: true })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'api-old-002', exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
+  await expect(actions.getByRole('button', { name: '终端', exact: true })).toBeVisible()
+  await expect(actions.getByRole('button', { name: '删除', exact: true })).toBeVisible()
   await expect(actions).not.toContainText('YAML')
   await expect(actions).not.toContainText('回滚')
   expect(
@@ -481,11 +538,6 @@ test('Deployment detail connects eight tabs, six header actions, continuous hist
   )
   await page.getByRole('button', { name: '关闭资源信息' }).click()
   await expect(config).toBeFocused()
-  await actions.getByRole('button', { name: '更多操作：api', exact: true }).click()
-  await page.getByRole('menuitem', { name: '差异对比', exact: true }).click()
-  await expect(page).toHaveURL(
-    '/resource-comparison?kind=deployments&clusterId=cluster-a&namespace=monitoring&name=api',
-  )
   verifyBrowserEvidence(evidence)
 })
 
@@ -560,31 +612,13 @@ test('Deployment delivery reads exact binding, selects latest records and preser
   verifyBrowserEvidence(evidence)
 })
 
-test('Deployment mutations keep target confirmations, failure feedback and exact scale payload', async ({
-  context,
-  page,
-}) => {
+test('Deployment deletion confirms its resource scope', async ({ context, page }) => {
   const { state, evidence } = await setup(context, page)
   await page.goto(path)
-  await page.getByRole('button', { name: '重启', exact: true }).click()
+  await page.getByRole('button', { name: '删除', exact: true }).click()
   await expect(page.getByRole('dialog')).toContainText('cluster-a / monitoring / api')
   await page.getByRole('button', { name: '取消', exact: true }).click()
   expect(state.writes).toHaveLength(0)
-  await page.getByRole('button', { name: '扩缩容', exact: true }).click()
-  await page.getByRole('spinbutton', { name: '期望副本数', exact: true }).fill('4')
-  state.failScale = true
-  await page.getByRole('dialog').getByRole('button', { name: '扩缩容', exact: true }).click()
-  await expect(page.locator('.soha-operation-feedback')).toContainText('Synthetic scale rejection')
-  expect(state.writes).toEqual([
-    {
-      path: '/clusters/cluster-a/workloads/deployments/scale',
-      body: { namespace: 'monitoring', name: 'api', replicas: 4 },
-    },
-  ])
-  state.failScale = false
-  await page.getByRole('dialog').getByRole('button', { name: '扩缩容', exact: true }).click()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  expect(state.writes).toHaveLength(2)
   verifyBrowserEvidence(evidence)
 })
 
@@ -642,7 +676,7 @@ test('Deployment complete Pod table virtualizes, filters and stays bounded on na
     'href',
     /clusterId=cluster-a&namespace=monitoring/,
   )
-  await page.getByLabel('切换到深色模式').click()
+  await switchThemeMode(page, 'dark')
   await page.setViewportSize({ width: 900, height: 1000 })
   await expect
     .poll(() =>
@@ -665,9 +699,8 @@ test('Deployment readonly and zero-replica states do not fabricate write capabil
   const { state, evidence } = await setup(context, page, { readonly: true, zero: true })
   await page.goto(`${path}&tab=metrics`)
   const actions = page.locator('.soha-workload-detail-actions')
-  await expect(actions.getByRole('button')).toHaveCount(3)
-  await expect(actions.getByRole('button', { name: 'FinOps 建议', exact: true })).toBeVisible()
-  await expect(actions.getByRole('button', { name: '更多操作：api', exact: true })).toBeVisible()
+  await expect(actions.getByRole('button')).toHaveCount(1)
+  await expect(actions.getByRole('button', { name: '刷新 Deployment', exact: true })).toBeVisible()
   await expect(actions.getByRole('button', { name: '差异对比', exact: true })).toHaveCount(0)
   await expect(actions.getByRole('button', { name: '扩缩容', exact: true })).toHaveCount(0)
   await expect(actions.getByRole('button', { name: '重启', exact: true })).toHaveCount(0)
@@ -689,148 +722,280 @@ test('Deployment readonly and zero-replica states do not fabricate write capabil
   verifyBrowserEvidence(evidence)
 })
 
-test('Deployment revision templates load on demand, compare real retained templates and preserve selection', async ({
+test('Deployment history omits template comparison and preserves rollback controls', async ({
   context,
   page,
 }) => {
-  page.on('pageerror', (error) => console.log('REVISION_RUNTIME_ERROR', error.message, error.stack))
   const { state, evidence } = await setup(context, page)
   await page.goto(`${path}&tab=revisions`)
   await expect(page.locator('.soha-workload-history-row')).toHaveCount(8)
+  await expect(page.getByRole('button', { name: /模板与差异/ })).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: '回滚到此版本', exact: true }).first(),
+  ).toBeVisible()
   expect(state.reads.some((item) => item.includes('/replicasets/') && item.endsWith('/yaml'))).toBe(
     false,
   )
-  await page.getByRole('button', { name: '查看版本 11 模板与差异', exact: true }).click()
-  const drawer = page.getByRole('dialog')
-  await expect(drawer).toContainText('Upgrade to v11')
-  const panes = drawer.locator('.soha-yaml-pane')
-  await expect(panes.nth(0)).toContainText('registry/api:v11')
-  await expect(panes.nth(1)).toContainText('registry/api:v12')
-  await expect(drawer.getByRole('button', { name: /应用|保存草稿/ })).toHaveCount(0)
-  await expect(drawer).toContainText('对比版本 12')
-  await drawer.getByRole('combobox', { name: '对比版本', exact: true }).click()
-  await page.getByText('版本 10 · api-history-2', { exact: true }).click()
-  await expect(drawer).toContainText('对比版本 10')
-  await expect(panes.nth(1)).toContainText('registry/api:v10')
-  await drawer.getByRole('button', { name: '刷新模板', exact: true }).click()
-  await expect(drawer).toContainText('Upgrade to v11')
-  state.failTemplate = true
-  await drawer.getByRole('button', { name: '刷新模板', exact: true }).click()
-  await expect(page.locator('.soha-read-feedback-notification')).toContainText(
-    'Synthetic template unavailable',
-  )
-  state.failTemplate = false
-  await page
-    .locator('.soha-read-feedback-notification')
-    .getByRole('button', { name: /^重试读取/ })
-    .click()
-  await expect(page.locator('.soha-read-feedback-notification')).toHaveCount(0)
-  await expect(drawer).toContainText('Upgrade to v11')
-  await drawer.getByRole('button', { name: /Close|关闭/ }).click()
-  await page.getByLabel('切换到深色模式').click()
-  await page.getByRole('button', { name: '查看版本 11 模板与差异', exact: true }).click()
-  await expect(drawer).toContainText('Upgrade to v11')
-  await page.screenshot({
-    path: '../preview/runtime-private/wl01-deployment/revision-dark-mock.png',
-  })
-  await page.setViewportSize({ width: 320, height: 900 })
-  await expect
-    .poll(() => drawer.evaluate((el) => el.getBoundingClientRect().width))
-    .toBeLessThanOrEqual(320)
-  await drawer.getByRole('button', { name: /Close|关闭/ }).click()
-  expect(state.writes).toHaveLength(0)
   verifyBrowserEvidence(evidence)
 })
 
-test('Deployment revision templates respect ReplicaSet permission', async ({ context, page }) => {
-  const { state, evidence } = await setup(context, page, { readonly: true })
-  await page.goto(`${path}&tab=revisions`)
-  await page.getByRole('button', { name: '查看版本 11 模板与差异', exact: true }).click()
-  await expect(page.getByRole('dialog')).toContainText('需要 ReplicaSet 查看权限')
-  expect(state.reads.some((item) => item.includes('/replicasets/') && item.endsWith('/yaml'))).toBe(
-    false,
-  )
-  expect(state.writes).toHaveLength(0)
-  verifyBrowserEvidence(evidence)
-})
-
-test('Deployment revision templates reject cross-namespace data', async ({ context, page }) => {
-  const { state, evidence } = await setup(context, page)
-  state.wrongTemplate = true
-  await page.goto(`${path}&tab=revisions`)
-  await page.getByRole('button', { name: '查看版本 11 模板与差异', exact: true }).click()
-  await expect(page.locator('.soha-read-feedback-notification')).toContainText(
-    'identity or revision does not match',
-  )
-  await expect(page.getByRole('dialog')).not.toContainText('Upgrade to v11')
-  expect(state.writes).toHaveLength(0)
-  verifyBrowserEvidence(evidence)
-})
-
-test('Deployment automatic reads preserve an open scale input', async ({ context, page }) => {
-  const { state, evidence } = await setup(context, page)
-  await page.clock.install()
-  await page.goto(path)
-  await page.getByRole('button', { name: '扩缩容', exact: true }).click()
-  const input = page.getByRole('spinbutton', { name: '期望副本数', exact: true })
-  await input.fill('17')
-  const before = state.reads.filter((item) => item.endsWith('/deployments/api/detail')).length
-  await page.clock.fastForward(15_100)
-  await expect
-    .poll(() => state.reads.filter((item) => item.endsWith('/deployments/api/detail')).length)
-    .toBeGreaterThan(before)
-  await expect(input).toHaveValue('17')
-  await page.getByRole('button', { name: '取消', exact: true }).click()
-  expect(state.writes).toHaveLength(0)
-  verifyBrowserEvidence(evidence)
-})
-
-test('Deployment refresh preserves an unsaved YAML draft', async ({ context, page }) => {
+test('Deployment YAML links open the last tab with the shared editor', async ({
+  context,
+  page,
+}) => {
   const { state, evidence } = await setup(context, page)
   await page.goto(`${path}&tab=yaml`)
-  const editor = page.getByRole('textbox', { name: 'YAML 草稿编辑器', exact: true })
-  await expect(page.locator('.soha-k8s-yaml-editor .view-lines:visible').first()).toContainText(
-    'apiVersion',
-  )
-  await editor.press('ControlOrMeta+Home')
-  await editor.pressSequentially('# task117-unsaved-draft')
-  await editor.press('Enter')
-  await expect(page.locator('.soha-k8s-yaml-editor .view-lines:visible').first()).toContainText(
-    'task117-unsaved-draft',
-  )
-  const before = state.reads.filter((item) => item.endsWith('/deployments/api/yaml')).length
-  await page.getByRole('button', { name: '刷新 Deployment', exact: true }).click()
-  await expect
-    .poll(() => state.reads.filter((item) => item.endsWith('/deployments/api/yaml')).length)
-    .toBeGreaterThan(before)
-  await expect(page.locator('.soha-k8s-yaml-editor .view-lines:visible').first()).toContainText(
-    'task117-unsaved-draft',
-  )
-  expect(state.writes).toHaveLength(0)
+  await switchThemeMode(page, 'dark')
+  const tabs = page.getByRole('tab')
+  await expect(tabs.last()).toHaveText('YAML')
+  await expect(tabs.last()).toHaveAttribute('aria-selected', 'true')
+  await expect(
+    page.locator('.soha-k8s-yaml-editor .editor.modified .view-lines:not(.line-delete)'),
+  ).toBeVisible()
+  const draftInput = page.getByRole('textbox', { name: 'YAML 草稿编辑器', exact: true })
+  await draftInput.focus()
+  await expect(draftInput).toBeFocused()
+  await expect(page.locator('.soha-k8s-yaml-footer')).toContainText('语法正确')
+  await expect(page.getByRole('button', { name: /项诊断/ })).toHaveCount(0)
+  await expect(page.locator('.soha-workload-detail-actions')).not.toContainText('YAML')
+  expect(state.reads.filter((item) => item.endsWith('/deployments/api/yaml'))).toHaveLength(1)
   verifyBrowserEvidence(evidence)
 })
 
-test('Deployment history aligns its current-template tag and keeps the refresh indicator first', async ({
+test('Deployment YAML fills both detail layouts and opens diagnostics above the editor', async ({
+  context,
+  page,
+}) => {
+  const { state, evidence } = await setup(context, page)
+  state.yaml = deploymentYaml.replace('kind: Deployment\n', '')
+  await page.setViewportSize({ width: 1500, height: 952 })
+  let finishYamlRead: () => void = () => {}
+  const yamlRead = new Promise<void>((resolve) => {
+    finishYamlRead = resolve
+  })
+  await page.route('**/deployments/api/yaml?*', async (route) => {
+    await yamlRead
+    await route.fallback()
+  })
+  await page.goto('/workloads/deployments?clusterId=cluster-a&namespace=monitoring')
+  await page.getByRole('button', { name: 'api', exact: true }).click()
+  await page.getByRole('tab', { name: 'YAML', exact: true }).click()
+  const workspace = page.locator('.soha-k8s-yaml-workspace.is-inline')
+  try {
+    await expect(page.getByLabel('正在加载 YAML')).toBeVisible()
+    await expect(page.locator('.soha-k8s-yaml-toolbar')).toHaveCount(0)
+    await expect(page.getByRole('textbox', { name: 'YAML 草稿编辑器' })).toHaveCount(0)
+  } finally {
+    finishYamlRead()
+  }
+  const editor = workspace.locator('.soha-k8s-yaml-editor')
+  const fitDetailPane = async (container: string) => {
+    await expect(page.locator(container).locator(editor)).toBeVisible()
+    await expect
+      .poll(() =>
+        workspace.evaluate((node, selector) => {
+          const pane = node.closest<HTMLElement>(selector)!
+          const bottom =
+            pane.getBoundingClientRect().bottom - parseFloat(getComputedStyle(pane).paddingBottom)
+          return Math.abs(bottom - node.getBoundingClientRect().bottom)
+        }, container),
+      )
+      .toBeLessThan(3)
+  }
+  await fitDetailPane('.soha-split-card-drawer__body')
+
+  const trigger = workspace.locator('.soha-yaml-inline-toolbar').getByRole('button', {
+    name: '1 项诊断',
+    exact: true,
+  })
+  const diagnostics = page.getByRole('region', { name: 'YAML 诊断', exact: true })
+  await expect(trigger).toBeVisible()
+  await expect(diagnostics).toBeHidden()
+  const before = (await editor.boundingBox())!.height
+  await trigger.click()
+  await expect(diagnostics).toBeVisible()
+  await expect(diagnostics.getByText('YAML 诊断', { exact: true })).toHaveCount(0)
+  await expect(diagnostics).toContainText('缺少必填字段 kind。')
+  const expectDiagnosticsInPane = async () => {
+    await expect
+      .poll(() =>
+        diagnostics.evaluate((node) => {
+          const pane = node.closest('.soha-k8s-yaml-workspace')!.getBoundingClientRect()
+          const popup = node.getBoundingClientRect()
+          return popup.left >= pane.left - 1 && popup.right <= pane.right + 1
+        }),
+      )
+      .toBe(true)
+  }
+  await expectDiagnosticsInPane()
+  expect((await editor.boundingBox())!.height).toBe(before)
+  await diagnostics.getByRole('button', { name: /缺少必填字段 kind/ }).click()
+  await expect(diagnostics).toBeHidden()
+  await expect(workspace.getByRole('textbox', { name: 'YAML 草稿编辑器' })).toBeFocused()
+
+  await page.setViewportSize({ width: 760, height: 840 })
+  await fitDetailPane('.ant-drawer-body')
+  await trigger.click()
+  await expect(diagnostics).toBeVisible()
+  await expectDiagnosticsInPane()
+  await diagnostics.getByRole('button', { name: /缺少必填字段 kind/ }).click()
+  await page.setViewportSize({ width: 1500, height: 952 })
+  await fitDetailPane('.soha-split-card-drawer__body')
+  expect(state.yamlWrites).toEqual([])
+  verifyBrowserEvidence(evidence)
+})
+
+test('Deployment YAML formatting preserves the cluster sequence indentation', async ({
+  context,
+  page,
+}) => {
+  const { state, evidence } = await setup(context, page)
+  state.yaml =
+    deploymentYaml.replace(
+      '        - name: api\n          image:',
+      '      - name: api\n        image:',
+    ) + '\n'
+  await page.goto(`${path}&tab=yaml`)
+  const workspace = page.locator('.soha-k8s-yaml-workspace.is-inline')
+  const format = workspace.getByRole('button', { name: '格式化', exact: true })
+  const editor = workspace.getByRole('textbox', { name: 'YAML 草稿编辑器', exact: true })
+  const lines = workspace.locator('.editor.modified .view-lines:not(.line-delete) .view-line')
+  const readLines = async () =>
+    (await lines.allTextContents()).map((line) => line.replaceAll('\u00a0', ' '))
+
+  await expect.poll(readLines).toContain('      - name: api')
+  await format.click()
+  await expect(workspace.locator('.soha-k8s-yaml-counts')).toHaveText('无变更')
+
+  await editor.focus()
+  await editor.press('ControlOrMeta+a')
+  await page.keyboard.insertText(deploymentYaml.replace('replicas: 3', 'replicas:    5') + '\n')
+  await expect.poll(readLines).toContain('  replicas:    5')
+  await format.click()
+  await expect.poll(readLines).toContain('  replicas: 5')
+  await expect.poll(readLines).toContain('      - name: api')
+  await expect(workspace.locator('.soha-k8s-yaml-counts')).toHaveText('+1−1')
+  await expect(workspace.getByText('无法格式化 YAML。', { exact: true })).toHaveCount(0)
+  await expect(page.locator('.ant-message-error')).toHaveCount(0)
+  expect(state.yamlWrites).toEqual([])
+  verifyBrowserEvidence(evidence)
+})
+
+test('Deployment YAML shows inline changes, reverts a hunk and requires confirmation before applying', async ({
+  context,
+  page,
+}, info) => {
+  const { state, evidence } = await setup(context, page)
+  await page.setViewportSize({ width: 1264, height: 952 })
+  await page.goto('/workloads/deployments?clusterId=cluster-a&namespace=monitoring')
+  await page.getByRole('button', { name: 'api', exact: true }).click()
+  const detail = page.locator('.soha-split-detail-surface')
+  await detail.getByRole('tab', { name: 'YAML', exact: true }).click()
+  const workspace = detail.locator('.soha-k8s-yaml-workspace')
+  const diff = workspace.locator('.monaco-diff-editor')
+  const editor = workspace.getByRole('textbox', { name: 'YAML 草稿编辑器', exact: true })
+  const apply = workspace.getByRole('button', { name: /应\s*用$/ })
+  const previous = workspace.getByRole('button', { name: '上一处', exact: true })
+  const next = workspace.getByRole('button', { name: '下一处', exact: true })
+  const undo = workspace.getByRole('button', { name: '撤销此处变更', exact: true })
+  const deletedLine = diff.locator('.view-zones .line-delete-selectable:visible')
+  const changedCharacter = diff.locator('.editor.modified .char-insert:visible')
+  const draftLines = diff.locator('.editor.modified .view-lines:not(.line-delete)')
+  await expect(draftLines).toBeVisible()
+  await editor.focus()
+  await expect(editor).toBeFocused()
+  await expect(diff).toHaveCount(1)
+  await expect(diff).not.toHaveClass(/side-by-side/)
+  await expect(apply).toBeDisabled()
+  await expect(draftLines).toContainText('replicas: 3')
+
+  const changeReplicas = async (replicas: string) => {
+    await diff
+      .locator('.editor.modified .view-line')
+      .filter({ hasText: 'replicas: 3' })
+      .click({ position: { x: 175, y: 8 } })
+    await expect(workspace.locator('.soha-k8s-yaml-footer')).toContainText('Ln 18, Col 14')
+    await editor.press('Backspace')
+    await page.keyboard.insertText(replicas)
+    await expect(deletedLine).toContainText('replicas: 3')
+    await expect(changedCharacter).toBeVisible()
+    await expect(draftLines).toContainText(`replicas: ${replicas}`)
+  }
+  await changeReplicas('5')
+  const hasColor = (element: HTMLElement, channel: 'red' | 'green') => {
+    const [red, green, blue] = getComputedStyle(element)
+      .backgroundColor.match(/[\d.]+/g)!
+      .map(Number)
+    return channel === 'red' ? red > green && red > blue : green > red && green > blue
+  }
+  expect(await deletedLine.evaluate(hasColor, 'red' as const)).toBe(true)
+  expect(await changedCharacter.evaluate(hasColor, 'green' as const)).toBe(true)
+  await expect
+    .poll(() => workspace.evaluate((node) => node.getBoundingClientRect().width))
+    .toBeLessThan(600)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await page.screenshot({ path: info.outputPath('yaml-inline.png') })
+  await next.click()
+  await previous.click()
+  await undo.click()
+  await expect(deletedLine).toHaveCount(0)
+  await expect(draftLines).toContainText('replicas: 3')
+  await expect(apply).toBeDisabled()
+  expect(state.yamlWrites).toEqual([])
+
+  await changeReplicas('6')
+  const dialog = page.getByRole('dialog', { name: '确认应用 YAML', exact: true })
+  await apply.click()
+  await expect(dialog).toContainText('replicas: 3')
+  await expect(dialog).toContainText('replicas: 6')
+  await expect(dialog).not.toContainText('apiVersion')
+  await expect(dialog).toHaveCSS('opacity', '1')
+  await expect(dialog).not.toHaveClass(/zoom-(appear|enter)/)
+  await page.screenshot({ path: info.outputPath('yaml-confirm.png') })
+  expect(state.yamlWrites).toEqual([])
+  await dialog.getByRole('button', { name: /^取\s*消$/ }).click()
+  await expect(dialog).toBeHidden()
+  await expect(draftLines).toContainText('replicas: 6')
+  expect(state.yamlWrites).toEqual([])
+  await apply.click()
+  await dialog.getByRole('button', { name: '确认应用', exact: true }).click()
+  await expect
+    .poll(() => state.yamlWrites)
+    .toEqual([
+      {
+        method: 'PUT',
+        namespace: 'monitoring',
+        body: { content: deploymentYaml.replace('replicas: 3', 'replicas: 6') },
+      },
+    ])
+  await expect(dialog).toBeHidden()
+  await expect(workspace.getByRole('status')).toHaveText('无变更')
+  await expect(apply).not.toHaveClass(/ant-btn-loading/)
+  await expect(apply).toBeDisabled()
+  await expect(deletedLine).toHaveCount(0)
+  verifyBrowserEvidence(evidence)
+})
+
+test('Deployment history aligns its current-template tag and keeps the refresh indicator before its refresh button', async ({
   context,
   page,
 }) => {
   const { evidence } = await setup(context, page)
   await page.goto(`${path}&tab=revisions`)
   const actions = page.locator('.soha-workload-detail-actions')
-  await expect(actions.locator('button').first()).toHaveAttribute('role', 'switch')
   const toggle = actions.getByRole('switch', { name: /自动刷新/ })
-  const scale = actions.getByRole('button', { name: '扩缩容', exact: true })
+  const refresh = actions.getByRole('button', { name: '刷新 Deployment', exact: true })
   const row = page.locator('.soha-workload-history-row').first()
   const tag = row.locator('.soha-metadata-tag')
   const time = row.locator('.ant-typography-secondary').first()
   for (const dark of [false, true]) {
-    if (dark) await page.getByLabel('切换到深色模式').click()
+    if (dark) await switchThemeMode(page, 'dark')
     for (const width of [1373, 900, 320]) {
       await page.setViewportSize({ width, height: 1502 })
       await expect
         .poll(async () => {
           const indicator = await toggle.boundingBox(),
-            button = await scale.boundingBox()
+            button = await refresh.boundingBox()
           return Boolean(
             indicator && button && (indicator.y < button.y - 1 || indicator.x < button.x),
           )
@@ -854,7 +1019,7 @@ test('Deployment history aligns its current-template tag and keeps the refresh i
     }
   }
   await page.setViewportSize({ width: 1373, height: 1502 })
-  await page.getByLabel('切换到浅色模式').click()
+  await switchThemeMode(page, 'light')
   await page.screenshot({
     path: '../preview/runtime-private/wl01-header-feedback/history-aligned-mock.png',
   })

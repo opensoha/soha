@@ -1,6 +1,7 @@
 import { test, expect, type Page, type BrowserContext } from '@playwright/test'
 import { baselineResponse } from '../fixtures/baseline-data'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
+import { switchThemeMode } from '../fixtures/shell'
 
 const kinds = [
   ['statefulsets', 'StatefulSets', 'stateful-sets'],
@@ -44,11 +45,22 @@ async function setup(context: BrowserContext, page: Page, kind: string, readonly
       ageSeconds: 3600,
     })),
   }
-  await context.addInitScript(() =>
-    localStorage.setItem(
-      'soha-scope',
-      JSON.stringify({ state: { clusterId: 'cluster-a', namespace: 'monitoring' }, version: 0 }),
-    ),
+  await context.addInitScript(
+    (resourceKind) =>
+      localStorage.setItem(
+        'soha-scope',
+        JSON.stringify({
+          state: {
+            clusterId: 'cluster-a',
+            namespace: null,
+            resourceNamespaces: {
+              [`cluster-a::workloads:${resourceKind}`]: ['monitoring'],
+            },
+          },
+          version: 2,
+        }),
+      ),
+    kind,
   )
   const evidence = await installMocks(context, page, async (url, method, request) => {
     if (url.pathname === '/api/v1/access/permission-snapshot') {
@@ -70,13 +82,11 @@ async function setup(context: BrowserContext, page: Page, kind: string, readonly
           })),
         },
       }
-    if (url.pathname.endsWith('/resource-creation/scope-decision'))
-      return { body: { data: { allowed: !readonly, scopeMode: 'namespace', reason: '' } } }
     if (url.pathname === '/api/v1/auth/stream-ticket')
       return { status: 403, body: { error: { code: 'denied', message: 'Synthetic polling' } } }
     if (
       url.pathname === `/api/v1/clusters/cluster-a/workloads/${kind}` &&
-      url.search === '?namespace=monitoring' &&
+      url.searchParams.get('namespaces') === 'monitoring' &&
       method === 'GET'
     ) {
       state.reads++
@@ -142,12 +152,7 @@ test('DaemonSets: virtual text, namespace and actions stay centered at both dens
   expect(compact.cells.length).toBeGreaterThanOrEqual(8)
   for (const cell of compact.cells)
     expect(Math.abs(cell.offset), cell.text ?? 'actions').toBeLessThanOrEqual(2)
-  await page.getByRole('button', { name: '切换表格密度', exact: true }).click()
-  await expect.poll(async () => (await measure()).height).toBeGreaterThan(compact.height)
-  for (const cell of (await measure()).cells)
-    expect(Math.abs(cell.offset), cell.text ?? 'actions').toBeLessThanOrEqual(2)
-  await page.getByRole('button', { name: '切换表格密度', exact: true }).click()
-  await expect.poll(async () => (await measure()).height).toBe(compact.height)
+  await expect(page.getByRole('button', { name: '切换表格密度', exact: true })).toHaveCount(0)
   verifyBrowserEvidence(evidence)
 })
 
@@ -206,7 +211,7 @@ for (const [kind, label] of kinds)
       page.getByRole('button', { name: '更多操作：resource-119', exact: true }),
     ).toBeVisible()
     await page.setViewportSize({ width: 900, height: 800 })
-    await page.getByLabel('切换到深色模式').click()
+    await switchThemeMode(page, 'dark')
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false)
     await page.screenshot({
       path: info.outputPath(`${kind}-dark.png`),
@@ -223,9 +228,10 @@ for (const [kind, label] of kinds)
     const { state, evidence } = await setup(context, page, kind)
     await page.goto(`/workloads/${kind}`)
     await expect(page.getByRole('status').filter({ hasText: `120 个 ${label}` })).toBeVisible()
-    const toggle = page.getByRole('switch', { name: /自动刷新/ })
+    const trigger = page.getByRole('button', { name: /^自动刷新设置/ })
+    const toggle = page.getByRole('switch', { name: '自动刷新', exact: true })
     const manual = page.getByRole('button', { name: '刷新', exact: true })
-    await expect(toggle).toHaveAttribute('data-refresh-state', 'live')
+    await expect(trigger).toHaveAttribute('data-refresh-state', 'live')
     const region = page.getByRole('region', { name: '资源列表，可连续滚动', exact: true })
     await region.evaluate((node) => {
       node.scrollTop = 1800
@@ -233,30 +239,34 @@ for (const [kind, label] of kinds)
     })
     const top = await region.evaluate((node) => node.scrollTop)
     await page.clock.install()
+    await trigger.click()
+    await expect(page.getByRole('radiogroup', { name: '刷新间隔' })).toBeVisible()
     await toggle.focus()
     await page.keyboard.press('Space')
     await expect(toggle).not.toBeChecked()
-    await expect(toggle).toHaveAttribute('data-refresh-state', 'paused')
+    await expect(trigger).toHaveAttribute('data-refresh-state', 'paused')
     let before = state.reads
     await page.clock.fastForward(30_100)
     expect(state.reads).toBe(before)
     await toggle.click()
+    await page.keyboard.press('Escape')
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false')
     await page.clock.fastForward(15_100)
     await expect.poll(() => state.reads).toBeGreaterThan(before)
-    await expect(toggle).toHaveAttribute('data-refresh-state', 'live')
+    await expect(trigger).toHaveAttribute('data-refresh-state', 'live')
     await expect.poll(() => region.evaluate((node) => node.scrollTop)).toBe(top)
     let release!: () => void
     state.pendingRead = new Promise<void>((resolve) => {
       release = resolve
     })
     await manual.click()
-    await expect(toggle).toHaveAttribute('data-refresh-state', 'refreshing')
-    await expect(toggle.locator('.ant-badge-status-warning')).toHaveCount(1)
+    await expect(trigger).toHaveAttribute('data-refresh-state', 'refreshing')
+    await expect(trigger.locator('.ant-badge-status-warning')).toHaveCount(1)
     state.readStatus = 503
     release()
     state.pendingRead = undefined
-    await expect(toggle).toHaveAttribute('data-refresh-state', 'failed')
-    await expect(toggle.locator('.ant-badge-status-error')).toHaveCount(1)
+    await expect(trigger).toHaveAttribute('data-refresh-state', 'failed')
+    await expect(trigger.locator('.ant-badge-status-error')).toHaveCount(1)
     await expect(page.getByRole('status').filter({ hasText: `120 个 ${label}` })).toBeVisible()
     const notice = page.locator('.soha-read-feedback-notification')
     await notice.getByText('查看详情', { exact: true }).click()
@@ -266,7 +276,7 @@ for (const [kind, label] of kinds)
     // The global Query client retries once; wait for both responses and the shared retry to settle.
     await expect.poll(() => state.reads).toBe(before + 2)
     await expect(notice.getByRole('button', { name: /^重试读取/ })).toBeEnabled()
-    await expect(toggle).toHaveAttribute('data-refresh-state', 'failed')
+    await expect(trigger).toHaveAttribute('data-refresh-state', 'failed')
     await notice.getByRole('button', { name: '关闭', exact: true }).click()
     await expect(notice).toHaveCount(0)
     before = state.reads
@@ -274,7 +284,7 @@ for (const [kind, label] of kinds)
     expect(state.reads).toBe(before)
     state.readStatus = 200
     await manual.click()
-    await expect(toggle).toHaveAttribute('data-refresh-state', 'live')
+    await expect(trigger).toHaveAttribute('data-refresh-state', 'live')
     before = state.reads
     // Settle queued observer updates at their deadlines before the recovered interval fires.
     await page.clock.runFor(15_100)

@@ -69,36 +69,62 @@ func (n *Network) readTLSSources(ctx context.Context, p di.Principal, c dc.Conne
 func (n *Network) tlsSourceQueries(ctx context.Context, p di.Principal, q TLSCertificateQuery) (cr.NetworkTopologySnapshotRequest, bool, bool) {
 	request := cr.NetworkTopologySnapshotRequest{}
 	allowed, partial := false, false
+	scope, _ := parseNamespaceScope(q.Namespace)
+	targetNamespaces := []string{scope.single()}
+	if scope.isMulti() {
+		targetNamespaces = scope.items
+	}
+	seenQueries := make(map[string]struct{})
 	for _, pair := range []struct{ Kind, ID string }{{"Ingress", "kubernetes.ingresses"}, {"Gateway", "gateway.gateways"}} {
 		if q.SourceKind != "" && q.SourceKind != pair.Kind {
 			continue
 		}
 		if q.SourceName != "" {
-			if n.tlsAuthorized(ctx, p, q.ClusterID, q.Namespace, pair.Kind, q.SourceName, da.ActionView) {
+			ns := scope.single()
+			if n.tlsAuthorized(ctx, p, q.ClusterID, ns, pair.Kind, q.SourceName, da.ActionView) {
 				allowed = true
-				request.Queries = append(request.Queries, cr.NetworkTopologySourceQuery{SourceID: pair.ID, Namespace: q.Namespace, Name: q.SourceName})
+				request.Queries = append(request.Queries, cr.NetworkTopologySourceQuery{SourceID: pair.ID, Namespace: ns, Name: q.SourceName})
 			}
 			continue
 		}
-		listCtx := context.WithValue(ctx, graphNamespacePolicyKey{}, true)
-		_, decision, err := n.decide(listCtx, p, q.ClusterID, q.Namespace, "network", pair.Kind, da.ActionList)
-		if err != nil {
-			partial = true
-			continue
-		}
-		if !decision.Allowed || (q.Namespace != "" && !graphNamedReferenceScopeAllowed(q.Namespace, decision)) {
-			continue
-		}
-		allowed = true
-		for _, namespace := range topologyQueryNamespaces(q.Namespace, true, decision) {
-			if len(request.Queries) == cr.NetworkTopologyMaxQueries {
-				partial = true
-				break
-			}
-			request.Queries = append(request.Queries, cr.NetworkTopologySourceQuery{SourceID: pair.ID, Namespace: namespace})
+		for _, ns := range targetNamespaces {
+			nsAllowed, nsPartial := n.appendTLSSourceQueriesForNamespace(ctx, p, q.ClusterID, ns, pair.Kind, pair.ID, seenQueries, &request)
+			allowed = allowed || nsAllowed
+			partial = partial || nsPartial
 		}
 	}
 	return request, allowed, partial
+}
+
+func (n *Network) appendTLSSourceQueriesForNamespace(
+	ctx context.Context,
+	p di.Principal,
+	clusterID, ns, kind, sourceID string,
+	seenQueries map[string]struct{},
+	request *cr.NetworkTopologySnapshotRequest,
+) (bool, bool) {
+	listCtx := context.WithValue(ctx, graphNamespacePolicyKey{}, true)
+	_, decision, err := n.decide(listCtx, p, clusterID, ns, "network", kind, da.ActionList)
+	if err != nil {
+		return false, true
+	}
+	if !decision.Allowed || (ns != "" && !graphNamedReferenceScopeAllowed(ns, decision)) {
+		return false, false
+	}
+	partial := false
+	for _, namespace := range topologyQueryNamespaces(ns, true, decision) {
+		queryKey := sourceID + "\x00" + namespace
+		if _, exists := seenQueries[queryKey]; exists {
+			continue
+		}
+		if len(request.Queries) == cr.NetworkTopologyMaxQueries {
+			partial = true
+			break
+		}
+		seenQueries[queryKey] = struct{}{}
+		request.Queries = append(request.Queries, cr.NetworkTopologySourceQuery{SourceID: sourceID, Namespace: namespace})
+	}
+	return true, partial
 }
 
 func (n *Network) collectTLSSnapshotSources(ctx context.Context, p di.Principal, q TLSCertificateQuery, request cr.NetworkTopologySnapshotRequest, snapshot cr.NetworkTopologySnapshot, refs map[tlsTarget][]TLSCertificateSource) bool {

@@ -12,6 +12,12 @@ import (
 )
 
 func (h *Helm) ListHelmReleases(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string) ([]domainresource.HelmReleaseView, error) {
+	return listInNamespaces(ctx, namespace, func(ns string) ([]domainresource.HelmReleaseView, error) {
+		return h.listHelmReleasesInNamespace(ctx, principal, clusterID, ns)
+	})
+}
+
+func (h *Helm) listHelmReleasesInNamespace(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string) ([]domainresource.HelmReleaseView, error) {
 	s := h
 	connection, decision, err := s.authorize(ctx, principal, clusterID, namespace, "HelmRelease", domainaccess.ActionList)
 	if err != nil {

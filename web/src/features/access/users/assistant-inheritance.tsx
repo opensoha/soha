@@ -12,6 +12,7 @@ import type {
 } from '@opensoha/contracts/gen/ts/sohaapi'
 import { AdminTable } from '@/components/admin-table'
 import { ContextFeedback } from '@/components/context-feedback'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { MutationFeedback, ReadFeedback } from '@/components/request-feedback'
 import { api } from '@/services/api-client'
 import { readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
@@ -102,6 +103,9 @@ export function AssistantInheritance({
     <Modal
       open
       width={680}
+      destroyOnHidden
+      style={viewportModalStyle}
+      styles={operationModalStyles}
       title={`处置 ${getUserLabel(owner)} 的 Heya 资产`}
       onCancel={onClose}
       okText={`确认${retiring ? '下架' : '继承'}${mode === 'all' ? '全部' : '所选'}`}

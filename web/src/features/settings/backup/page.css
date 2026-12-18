@@ -38,3 +38,23 @@
     grid-column: auto;
   }
 }
+
+@container soha-stage (max-width: 680px) {
+  .soha-backup-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .soha-backup-form-grid__wide {
+    grid-column: auto;
+  }
+}
+
+@container soha-inspector (max-width: 480px) {
+  .soha-backup-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .soha-backup-form-grid__wide {
+    grid-column: auto;
+  }
+}

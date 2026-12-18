@@ -1,3 +1,5 @@
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { ContextFeedback } from '@/components/context-feedback'
 import { readableQueryData } from '@/utils/query-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
@@ -10,7 +12,6 @@ import {
   App,
   Button,
   Descriptions,
-  Drawer,
   Modal,
   Popconfirm,
   Select,
@@ -18,17 +19,8 @@ import {
   Tooltip,
   Typography,
 } from 'antd'
-import type { DrawerProps } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import type { Key } from 'react'
-import {
-  CloudSyncOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  PlusOutlined,
-  ThunderboltOutlined,
-  ClusterOutlined,
-} from '@ant-design/icons'
 import { formatDateTime } from '@/utils/time'
 import { computeQueries, latestTaskForResource, ResourceTaskActions } from '@/features/compute'
 import { localeText, useI18n } from '@/i18n'
@@ -68,10 +60,9 @@ import type {
   VirtualizationConnectionDeleteDependencies,
   VirtualizationOperation,
 } from '@/features/virtualization/virtualization-types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
-
-const stableDrawerMotion = null as unknown as DrawerProps['motion']
 
 const tableEllipsis = { showTitle: false } as const
 
@@ -404,9 +395,13 @@ export function VirtualizationClustersPage() {
               ? [
                   {
                     key: 'capacity',
-                    icon: <ClusterOutlined aria-hidden="true" />,
+                    icon: <AnimatedIcon name="network" />,
                     label: localeText(localeCode, '容量与超分', 'Capacity & overcommit'),
-                    onClick: () => setCapacityConnection(record),
+                    onClick: () => {
+                      setWorkerPoolConnection(null)
+                      setSelectedConnectionOperation(null)
+                      setCapacityConnection(record)
+                    },
                   },
                 ]
               : []),
@@ -414,9 +409,13 @@ export function VirtualizationClustersPage() {
               ? [
                   {
                     key: 'worker-pools',
-                    icon: <ClusterOutlined aria-hidden="true" />,
+                    icon: <AnimatedIcon name="network" />,
                     label: localeText(localeCode, '节点池', 'Worker pools'),
-                    onClick: () => setWorkerPoolConnection(record),
+                    onClick: () => {
+                      setCapacityConnection(null)
+                      setSelectedConnectionOperation(null)
+                      setWorkerPoolConnection(record)
+                    },
                   },
                 ]
               : []),
@@ -424,7 +423,7 @@ export function VirtualizationClustersPage() {
               ? [
                   {
                     key: 'test',
-                    icon: <ThunderboltOutlined aria-hidden="true" />,
+                    icon: <AnimatedIcon name="zap" />,
                     label: localeText(localeCode, '测试连接', 'Test connection'),
                     disabled: batchTestMutation.isPending || testMutation.isPending,
                     onClick: () => testMutation.mutate(record.id),
@@ -435,7 +434,7 @@ export function VirtualizationClustersPage() {
               ? [
                   {
                     key: 'sync',
-                    icon: <CloudSyncOutlined aria-hidden="true" />,
+                    icon: <AnimatedIcon name="cloud-sync" />,
                     label: localeText(localeCode, '同步连接', 'Sync connection'),
                     onClick: () => syncMutation.mutate(record.id),
                   },
@@ -445,7 +444,7 @@ export function VirtualizationClustersPage() {
               ? [
                   {
                     key: 'edit',
-                    icon: <EditOutlined aria-hidden="true" />,
+                    icon: <AnimatedIcon name="pencil" />,
                     label: localeText(localeCode, '编辑连接', 'Edit connection'),
                     onClick: () => openEditor(record),
                   },
@@ -456,7 +455,7 @@ export function VirtualizationClustersPage() {
               ? [
                   {
                     key: 'delete',
-                    icon: <DeleteOutlined aria-hidden="true" />,
+                    icon: <AnimatedIcon name="trash-2" />,
                     label: localeText(localeCode, '删除连接', 'Delete connection'),
                     danger: true,
                     disabled: deletePreviewMutation.isPending || deleteMutation.isPending,
@@ -668,7 +667,7 @@ export function VirtualizationClustersPage() {
         rowKey="id"
         actions={
           canCreateClusters ? (
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => openEditor()}>
+            <Button type="primary" icon={<AnimatedIcon name="plus" />} onClick={() => openEditor()}>
               {localeText(localeCode, '新增连接', 'Add connection')}
             </Button>
           ) : null
@@ -833,7 +832,11 @@ export function VirtualizationClustersPage() {
                   {failedSync
                     ? tableTooltipTextButton(
                         `${operationKindLabel(failedSync, localeCode)} · ${latestNonEmptyOperationMessage(failedSync)}`,
-                        () => setSelectedConnectionOperation(failedSync),
+                        () => {
+                          setCapacityConnection(null)
+                          setWorkerPoolConnection(null)
+                          setSelectedConnectionOperation(failedSync)
+                        },
                       )
                     : '-'}
                 </Descriptions.Item>
@@ -841,7 +844,11 @@ export function VirtualizationClustersPage() {
                   {latestAbnormal
                     ? tableTooltipTextButton(
                         `${operationKindLabel(latestAbnormal, localeCode)} · ${latestNonEmptyOperationMessage(latestAbnormal)}`,
-                        () => setSelectedConnectionOperation(latestAbnormal),
+                        () => {
+                          setCapacityConnection(null)
+                          setWorkerPoolConnection(null)
+                          setSelectedConnectionOperation(latestAbnormal)
+                        },
                       )
                     : '-'}
                 </Descriptions.Item>
@@ -873,6 +880,8 @@ export function VirtualizationClustersPage() {
           deleteMutation.mutate({ id: deletePreview.cluster.id, force: deleteForceRequired })
         }}
         onCancel={() => setDeletePreview(null)}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         destroyOnHidden
       >
         {deletePreview ? (
@@ -887,10 +896,12 @@ export function VirtualizationClustersPage() {
           setEditing(null)
         }}
       />
-      <Drawer
+      <SplitInspector
         title={localeText(localeCode, '连接关联异常任务', 'Connection task issues')}
-        size="large"
-        motion={stableDrawerMotion}
+        width={400}
+        defaultWide
+        destroyOnHidden
+        dataTestId="virtualization-cluster-operation-inspector"
         open={Boolean(selectedConnectionOperation)}
         onClose={() => setSelectedConnectionOperation(null)}
       >
@@ -935,7 +946,7 @@ export function VirtualizationClustersPage() {
             {localeText(localeCode, '查看该连接全部任务', 'View all connection tasks')}
           </Button>
         </Space>
-      </Drawer>
+      </SplitInspector>
     </div>
   )
 }

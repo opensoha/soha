@@ -9,7 +9,7 @@ import { tableColumnPresets } from '@/utils/table-columns'
 import { Tooltip, type TableColumnsType } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import { ConfigurationNameLink, ConfigurationResourceListPage } from '../shared/list-page'
-import { LEASE_TEMPLATE, type LeaseResource } from './types'
+import { type LeaseResource } from './types'
 
 const LeaseTimestamp = memo(function LeaseTimestamp({ value }: { value?: string }) {
   const { triggerRef, activated, open, setOpen, activate, activateOnHover, cancelHover } =
@@ -111,8 +111,6 @@ export function ConfigurationLeasesPage() {
       label="Leases"
       autoRefresh
       permissionKey="platform.configuration.leases"
-      defaultTemplate={LEASE_TEMPLATE}
-      singularLabel="Lease"
       emptyDescription={{ zh_CN: '当前范围没有 Lease', en_US: 'No leases in the current scope' }}
       onEdit={(row) =>
         navigate(

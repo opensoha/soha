@@ -9,13 +9,6 @@ import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { queryAccessDenied } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
-import {
-  CheckOutlined,
-  CloseOutlined,
-  EditOutlined,
-  PlusOutlined,
-  ReloadOutlined,
-} from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableProps } from 'antd'
 import { App, Button, Card, Form, Input, InputNumber, Select, Switch, Tabs } from 'antd'
@@ -25,6 +18,7 @@ import { buildHealingPolicyPayload } from './model'
 import { observabilityHealingMutations } from './mutations'
 import { observabilityHealingQueries } from './queries'
 import type { HealingPolicy, HealingPolicyFormValues, HealingRun } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const HealingDagEditor = lazy(() => import('./editor'))
 
@@ -203,7 +197,7 @@ export function HealingPage() {
                     {
                       key: 'approve',
                       label: '通过',
-                      icon: <CheckOutlined />,
+                      icon: <AnimatedIcon name="check" />,
                       disabled: runBlocked || ['completed', 'rejected'].includes(record.status),
                       onClick: () =>
                         approveMutation.mutate({ id: value, comment: 'approved from console' }),
@@ -215,7 +209,7 @@ export function HealingPage() {
                     {
                       key: 'reject',
                       label: '拒绝',
-                      icon: <CloseOutlined />,
+                      icon: <AnimatedIcon name="x" />,
                       danger: true,
                       disabled: runBlocked || ['completed', 'rejected'].includes(record.status),
                       onClick: () =>
@@ -228,7 +222,7 @@ export function HealingPage() {
                     {
                       key: 'retry',
                       label: '重试',
-                      icon: <ReloadOutlined />,
+                      icon: <AnimatedIcon name="refresh-cw" />,
                       disabled: runBlocked,
                       onClick: () => retryMutation.mutate(value),
                     },
@@ -298,7 +292,7 @@ export function HealingPage() {
               {
                 key: 'edit',
                 label: '编辑自愈策略',
-                icon: <EditOutlined />,
+                icon: <AnimatedIcon name="pencil" />,
                 disabled: writeBlocked || denied,
                 onClick: () => openEditor(record),
               },
@@ -340,7 +334,7 @@ export function HealingPage() {
                   canCreateHealing ? (
                     <Button
                       disabled={writeBlocked || denied}
-                      icon={<PlusOutlined />}
+                      icon={<AnimatedIcon name="plus" />}
                       type="primary"
                       onClick={() => openEditor(null)}
                     >

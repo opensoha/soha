@@ -9,6 +9,7 @@ import { MetadataTag } from '@/components/status-tag'
 import { deliveryQueries } from '../queries'
 import type { DeliveryDocumentKind } from '../types'
 import { TemplateSourcesButton } from './entry'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 export function DocumentSourcePanel({
   kind,
@@ -44,6 +45,8 @@ export function DocumentSourcePanel({
           title={repository.name}
           footer={null}
           onCancel={() => setRepositoryOpen(false)}
+          style={viewportModalStyle}
+          styles={operationModalStyles}
         >
           <Typography.Paragraph>克隆地址</Typography.Paragraph>
           <Typography.Paragraph code copyable>

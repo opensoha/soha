@@ -7,7 +7,6 @@ import {
   Button,
   Card,
   Divider,
-  Drawer,
   Flex,
   Form,
   Input,
@@ -16,6 +15,7 @@ import {
   Space,
   Switch,
 } from 'antd'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { useI18n } from '@/i18n'
 import type { ReactNode } from 'react'
 
@@ -236,35 +236,38 @@ export function AccessNetworkEditor({
   const kindLabels = networkKindLabels(text)
 
   return (
-    <Drawer
+    <SplitInspector
       open
-      size="large"
+      defaultWide
+      destroyOnHidden
+      width={400}
+      dataTestId="network-access-network-editor-inspector"
       title={
         value
           ? text('编辑接入网络', 'Edit access network')
           : text('新增接入网络', 'Add access network')
       }
-      onClose={pending ? undefined : onClose}
-      closable={!pending}
-      mask={{ closable: !pending }}
-      keyboard={!pending}
-      extra={
-        <Space wrap>
-          <Button
-            disabled={pending}
-            onClick={() => {
-              void form.validateFields().then(
-                (values) => onPreview(accessNetworkInput(siteId, values)),
-                () => undefined,
-              )
-            }}
-          >
-            {text('预览草稿', 'Preview draft')}
-          </Button>
-          <Button type="primary" loading={pending} disabled={blocked} onClick={() => form.submit()}>
-            {text('保存', 'Save')}
-          </Button>
-        </Space>
+      canClose={() => !pending}
+      onClose={onClose}
+      footer={
+        <div className="soha-network-inspector-footer">
+          <Space wrap>
+            <Button
+              disabled={pending}
+              onClick={() => {
+                void form.validateFields().then(
+                  (values) => onPreview(accessNetworkInput(siteId, values)),
+                  () => undefined,
+                )
+              }}
+            >
+              {text('预览草稿', 'Preview draft')}
+            </Button>
+            <Button type="primary" loading={pending} disabled={blocked} onClick={() => form.submit()}>
+              {text('保存', 'Save')}
+            </Button>
+          </Space>
+        </div>
       }
     >
       {feedback}
@@ -460,6 +463,6 @@ export function AccessNetworkEditor({
           </>
         )}
       </Form>
-    </Drawer>
+    </SplitInspector>
   )
 }

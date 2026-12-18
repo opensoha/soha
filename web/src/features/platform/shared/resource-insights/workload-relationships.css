@@ -25,9 +25,9 @@
   min-width: 0;
   box-sizing: border-box;
   padding: 16px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-panel);
-  background: var(--soha-bg-surface);
+  background: var(--soha-paper);
   overflow: auto;
   max-height: 720px;
 }
@@ -73,7 +73,18 @@
     inset-inline-end: 0;
     max-width: calc(100% - 16px);
     z-index: 5;
-    box-shadow: var(--soha-shadow-strong);
+    box-shadow: var(--soha-shadow-float);
+  }
+}
+
+@container soha-stage (max-width: 810px) {
+  .soha-workload-relationships-inspector {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    max-width: calc(100% - 16px);
+    z-index: 5;
+    box-shadow: var(--soha-shadow-float);
   }
 }
 
@@ -88,7 +99,7 @@
   gap: 4px 8px;
 }
 .soha-workload-relationships-edge-facts dt {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-workload-relationships-edge-facts dd {
   margin: 0;

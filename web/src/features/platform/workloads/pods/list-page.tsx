@@ -1,10 +1,6 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { KubernetesResourceTable } from '@/features/platform/shared/kubernetes-resource-table'
-import {
-  ManagementBatchBar,
-  ManagementQueryField,
-  ManagementTableToolbar,
-} from '@/components/management-list'
+import { ManagementBatchBar, ManagementTableToolbar } from '@/components/management-list'
 import { TABLE_ACTIONS_COLUMN_CLASS_NAME } from '@/components/resource-actions'
 import { TableCellText } from '@/components/table-cell-content'
 import { hasAllowedAction, hasPermission, usePermissionSnapshot } from '@/features/auth'
@@ -12,7 +8,13 @@ import { encodeAIContextForElement, useAIPageContext } from '@/features/copilot'
 import { useClusterCapability } from '@/features/platform/cluster-capabilities'
 import { useRealtimeSessionDock } from '@/features/platform/session-dock'
 import { useKubernetesResourceStream } from '@/features/platform/shared/resource-stream'
-import { ResourceStreamStatus } from '@/features/platform/shared/resource-stream-status'
+import { ResourceAutoRefreshPopover } from '@/features/platform/shared/resource-auto-refresh'
+import { useWorkloadRefresh } from '../shared/workload-refresh'
+import { ResourceSearchInput } from '@/features/platform/shared/resource-search-input'
+import {
+  matchesCompiledSearch,
+  useResourceSearch,
+} from '@/features/platform/shared/resource-search'
 import {
   platformBatchReceipt,
   platformBatchUnknown,
@@ -22,26 +24,27 @@ import {
 import {
   buildWorkloadDetailPath,
   compareStrings,
-  includesSearch,
-  normalizeSearchKeyword,
   parseReadyContainers,
 } from '@/features/platform/workloads-model'
 import '@/features/platform/workloads/styles.css'
+import { ResourceNamespaceSelect } from '@/features/platform/shared/resource-namespace-select'
+import {
+  ResourceNamespaceProvider,
+  useResourceNamespaces,
+} from '@/features/platform/shared/use-resource-namespaces'
 import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
 import { toScopeKey } from '@/types'
 import { readableQueryData } from '@/utils/query-feedback'
 import { formatAgeSeconds } from '@/utils/time'
-import { CodeOutlined, DeleteOutlined, FileTextOutlined, LoadingOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { MenuProps, TableColumnsType } from 'antd'
-import { Button, Modal, Popconfirm, Select, Switch, Tooltip, Typography } from 'antd'
+import { Button, Modal, Popconfirm, Tooltip } from 'antd'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link as RouterLink, useNavigate } from 'react-router-dom'
+import { armPlatformSplitDetail } from '@/stores/platform-split-detail-store'
 import {
-  WorkloadQueryPanel,
   WorkloadRefreshButton,
-  WorkloadSearchInput,
   WorkloadTableEmpty,
   useWorkloadTableDensity,
 } from '../shared/list-controls'
@@ -53,8 +56,8 @@ import { KubernetesResourceActionsMenu } from '@/features/platform/shared/kubern
 import { getPodResourceAmount, podResourceMinimumWidth, PodResourceCell } from './pod-resource-cell'
 import { podContentWidths } from './pod-column-widths'
 import { PodNameCell, PodNamespaceCell, PodPhaseCell, PodRestartCell } from './pod-identity-cells'
-
-const { Text } = Typography
+import { AnimatedIcon } from '@/components/animated-icon'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 function podRowKey(pod: { namespace?: string | null; name: string; uid?: string }) {
   return `${pod.namespace}/${pod.name}${pod.uid ? `/${pod.uid}` : ''}`
@@ -82,30 +85,23 @@ export function WorkloadsPodsPage() {
   const canExecPods = hasPermission(permissionSnapshot, 'platform.pods.exec')
   const canViewPodLogs = hasPermission(permissionSnapshot, 'platform.pods.logs')
   const canViewNodes = hasPermission(permissionSnapshot, 'platform.nodes.view')
-  const { clusterId, namespace } = usePlatformScopeStore()
+  const { clusterId } = usePlatformScopeStore()
+  const resourceNamespace = useResourceNamespaces('workloads:pods')
+  const namespace = resourceNamespace.namespacesParam
   const { openSession } = useRealtimeSessionDock()
   const podDeleteCapability = useClusterCapability('workload.mutations', localeCode)
   const podExecCapability = useClusterCapability('pod.exec', localeCode)
   const podLogsCapability = useClusterCapability('pod.logs', localeCode)
-  const [autoRefreshEnabled, setAutoRefreshEnabled] = useState(true)
-  const [autoRefreshIntervalSeconds, setAutoRefreshIntervalSeconds] = useState(15)
+  const refresh = useWorkloadRefresh()
   const [manualRefreshPending, setManualRefreshPending] = useState(false)
-  const [searchKeyword, setSearchKeyword] = useState('')
-  const [phaseFilter, setPhaseFilter] = useState('all')
-  const [restartFilter, setRestartFilter] = useState('all')
-  const [pvcFilter, setPvcFilter] = useState('all')
-  const [nodeFilter, setNodeFilter] = useState('all')
+  const search = useResourceSearch()
   const selectionScope = useMemo(
     () => ({
       clusterId,
       namespace,
-      searchKeyword,
-      phaseFilter,
-      restartFilter,
-      pvcFilter,
-      nodeFilter,
+      filterKey: search.filterKey,
     }),
-    [clusterId, namespace, searchKeyword, phaseFilter, restartFilter, pvcFilter, nodeFilter],
+    [clusterId, namespace, search.filterKey],
   )
   const activeSelectionScope = useRef(selectionScope)
   activeSelectionScope.current = selectionScope
@@ -121,10 +117,6 @@ export function WorkloadsPodsPage() {
   const { densityButton, tableSize } = useWorkloadTableDensity(localeCode)
 
   useEffect(() => {
-    setNodeFilter('all')
-  }, [clusterId])
-
-  useEffect(() => {
     setSelectedPodKeys([])
     setRowDeleteDraft(null)
     setBatchDeleteDraft(null)
@@ -134,7 +126,7 @@ export function WorkloadsPodsPage() {
   const podsQueryOptions = podQueries.list(listScope)
   const podStream = useKubernetesResourceStream({
     clusterId,
-    namespace,
+    namespaces: namespace,
     kinds: ['Pod', 'Event'],
     eventDebounceMs: 250,
     fallbackIntervalMs: false,
@@ -143,10 +135,7 @@ export function WorkloadsPodsPage() {
   })
   const podsQuery = useQuery({
     ...podsQueryOptions,
-    refetchInterval: (query) =>
-      query.state.status !== 'error' && !podStream.live && autoRefreshEnabled && clusterId
-        ? autoRefreshIntervalSeconds * 1000
-        : false,
+    refetchInterval: podStream.live ? false : refresh.interval,
   })
   const visiblePodsQueryData = readableQueryData(podsQuery)
 
@@ -176,7 +165,6 @@ export function WorkloadsPodsPage() {
     () => [podResourceMinimumWidth('cpu', pods), podResourceMinimumWidth('memory', pods)],
     [pods],
   )
-  const normalizedKeyword = normalizeSearchKeyword(searchKeyword)
   useAIPageContext({
     sourceWorkbench: 'platform',
     sourceTitle: localeCode === 'zh_CN' ? 'Pods 列表' : 'Pods',
@@ -185,35 +173,35 @@ export function WorkloadsPodsPage() {
     clusterId: clusterId ?? undefined,
     namespace: namespace ?? undefined,
     timeRangeMinutes: 60,
-    visibleFilters: { searchKeyword, phaseFilter, restartFilter, pvcFilter, nodeFilter },
+    visibleFilters: {
+      searchKeyword: search.keyword,
+      regexMode: search.regexMode,
+    },
     pinnedData: { total: pods.length },
     promptHint:
       localeCode === 'zh_CN'
         ? '分析当前 Pod 列表中的异常状态、重启、节点分布和存储挂载风险。'
         : 'Analyze abnormal Pod states, restarts, node distribution, and storage mount risks.',
   })
-  const nodeOptions = useMemo(
-    () => Array.from(new Set(pods.map((item) => item.nodeName).filter(Boolean))).sort(),
-    [pods],
-  )
 
   const filteredPods = useMemo(
     () =>
-      pods.filter((item) => {
-        if (phaseFilter !== 'all' && item.phase !== phaseFilter) return false
-        if (restartFilter === 'restarting' && item.restarts <= 0) return false
-        if (restartFilter === 'clean' && item.restarts > 0) return false
-        if (pvcFilter === 'with-pvc' && (item.persistentVolumeClaims?.length ?? 0) === 0)
-          return false
-        if (pvcFilter === 'without-pvc' && (item.persistentVolumeClaims?.length ?? 0) > 0)
-          return false
-        if (nodeFilter !== 'all' && item.nodeName !== nodeFilter) return false
-        return includesSearch(
-          [item.name, item.namespace, item.nodeName, item.podIp],
-          normalizedKeyword,
-        )
-      }),
-    [nodeFilter, normalizedKeyword, phaseFilter, pods, pvcFilter, restartFilter],
+      pods.filter((item) =>
+        matchesCompiledSearch(
+          [
+            item.name,
+            item.namespace,
+            item.nodeName,
+            item.podIp,
+            item.phase,
+            item.qosClass,
+            item.restarts > 0 ? 'restarting' : 'clean',
+            (item.persistentVolumeClaims?.length ?? 0) > 0 ? 'pvc' : '',
+          ],
+          search.compiled,
+        ),
+      ),
+    [pods, search.compiled],
   )
 
   const orderedPods = useMemo(
@@ -346,13 +334,7 @@ export function WorkloadsPodsPage() {
           <PodNameCell
             name={record.name}
             pvcCount={record.persistentVolumeClaims?.length ?? 0}
-            to={buildWorkloadDetailPath(
-              'pods',
-              record.name,
-              namespace,
-              record.namespace,
-              clusterId,
-            )}
+            to={buildWorkloadDetailPath('pods', record.name, record.namespace, clusterId)}
             onNavigate={navigate}
           />
         ),
@@ -369,7 +351,7 @@ export function WorkloadsPodsPage() {
         dataIndex: 'podIp',
         width: 128,
         sorter: podSorter((left, right) => compareStrings(left.podIp, right.podIp)),
-        render: (value?: string) => value || '-',
+        render: (value?: string) => <span className="soha-table-mono-num">{value || '-'}</span>,
       },
       {
         title: localeCode === 'zh_CN' ? '节点' : 'Node',
@@ -380,10 +362,12 @@ export function WorkloadsPodsPage() {
         render: (value?: string) => {
           const label = <TableCellText className="soha-pod-table-node-text" value={value} />
           if (!value || value === '-' || !canViewNodes) return label
+          const nodePath = `/cluster-resources/nodes/${encodeURIComponent(value)}?clusterId=${encodeURIComponent(clusterId || '')}`
           return (
             <RouterLink
               className="soha-pod-table-node-link"
-              to={`/cluster-resources/nodes/${encodeURIComponent(value)}?clusterId=${encodeURIComponent(clusterId || '')}`}
+              to={nodePath}
+              onClick={(event) => armPlatformSplitDetail(nodePath, event)}
             >
               {label}
             </RouterLink>
@@ -395,14 +379,16 @@ export function WorkloadsPodsPage() {
         dataIndex: 'qosClass',
         width: 112,
         sorter: podSorter((left, right) => compareStrings(left.qosClass, right.qosClass)),
-        render: (value?: string) => value || '—',
+        render: (value?: string) => <span className="soha-table-meta-text">{value || '—'}</span>,
       },
       {
         title: localeCode === 'zh_CN' ? '运行时间' : 'Age',
         dataIndex: 'ageSeconds',
         width: 96,
         sorter: podSorter((left, right) => left.ageSeconds - right.ageSeconds),
-        render: (value: number) => formatAgeSeconds(value),
+        render: (value: number) => (
+          <span className="soha-table-meta-text">{formatAgeSeconds(value)}</span>
+        ),
       },
       {
         title: localeCode === 'zh_CN' ? '运行状态' : 'Runtime',
@@ -506,7 +492,7 @@ export function WorkloadsPodsPage() {
                 logsDisabled || podLogsCapability.status === 'partial'
                   ? actionLabel(logLabel, podLogsCapability.reason)
                   : logLabel,
-              icon: <FileTextOutlined aria-hidden />,
+              icon: <AnimatedIcon name="results" />,
               disabled: logsDisabled,
             })
             actions.logs = () => {
@@ -528,7 +514,7 @@ export function WorkloadsPodsPage() {
               label: terminalDisabled
                 ? actionLabel(terminalLabel, podExecCapability.reason)
                 : terminalLabel,
-              icon: <CodeOutlined aria-hidden />,
+              icon: <AnimatedIcon name="code" />,
               disabled: terminalDisabled,
             })
             actions.terminal = () => {
@@ -554,9 +540,9 @@ export function WorkloadsPodsPage() {
               danger: true,
               disabled: platformWriteBlocked || rowDeleteUnavailable,
               icon: deletePodMutation.isPending ? (
-                <LoadingOutlined aria-hidden />
+                <AnimatedIcon name="loader" spin />
               ) : (
-                <DeleteOutlined aria-hidden />
+                <AnimatedIcon name="trash-2" />
               ),
             })
             actions.delete = () => {
@@ -598,7 +584,7 @@ export function WorkloadsPodsPage() {
     ]
     const fittedWidths: Record<string, number> = resourceColumnWidths
     const compactWidths: Record<string, number> = {
-      phase: 88,
+      phase: 104,
       ageSeconds: 88,
       qosClass: 96,
       actions: 48,
@@ -610,18 +596,20 @@ export function WorkloadsPodsPage() {
         const width = fittedWidths[widthKey] ?? compactWidths[key] ?? column.width
         const minWidth =
           key === 'name'
-            ? 240
+            ? 180
             : key.endsWith('-resource')
               ? widthKey === 'cpu'
                 ? cpuMinimumWidth
                 : memoryMinimumWidth
               : key === 'readyContainers'
                 ? fittedWidths.readyContainers
-                : key === 'namespace' || key === 'podIp'
-                  ? 96
-                  : key === 'nodeName'
-                    ? 128
-                    : 64
+                : key === 'phase'
+                  ? 100
+                  : key === 'namespace' || key === 'podIp'
+                    ? 96
+                    : key === 'nodeName'
+                      ? 100
+                      : 64
         return {
           ...column,
           key,
@@ -633,7 +621,6 @@ export function WorkloadsPodsPage() {
       .sort((left, right) => columnOrder.indexOf(left.key) - columnOrder.indexOf(right.key))
   }, [
     navigate,
-    namespace,
     clusterId,
     localeCode,
     canViewNodes,
@@ -664,13 +651,7 @@ export function WorkloadsPodsPage() {
     (record: Pod) => ({
       'data-ai-context': encodeAIContextForElement({
         sourceWorkbench: 'platform',
-        sourceRoute: buildWorkloadDetailPath(
-          'pods',
-          record.name,
-          namespace,
-          record.namespace,
-          clusterId,
-        ),
+        sourceRoute: buildWorkloadDetailPath('pods', record.name, record.namespace, clusterId),
         sourceTitle: `Pod ${record.name}`,
         entityKind: 'kubernetes.pod',
         entityName: record.name,
@@ -681,7 +662,7 @@ export function WorkloadsPodsPage() {
         timeRangeMinutes: 60,
       }),
     }),
-    [namespace, clusterId],
+    [clusterId],
   )
   const podTableEmpty = useMemo(
     () => (
@@ -715,102 +696,6 @@ export function WorkloadsPodsPage() {
           }
         : undefined,
     [canShowPodDeleteActions, selectedPodKeys, localeCode, orderedPods.length],
-  )
-
-  const podQueryPanel = (
-    <WorkloadQueryPanel
-      hasActiveFilters={
-        Boolean(searchKeyword.trim()) ||
-        phaseFilter !== 'all' ||
-        restartFilter !== 'all' ||
-        pvcFilter !== 'all' ||
-        nodeFilter !== 'all'
-      }
-      localeCode={localeCode}
-      onReset={() => {
-        setSearchKeyword('')
-        setPhaseFilter('all')
-        setRestartFilter('all')
-        setPvcFilter('all')
-        setNodeFilter('all')
-      }}
-    >
-      <WorkloadSearchInput
-        label={localeCode === 'zh_CN' ? '关键词' : 'Keyword'}
-        value={searchKeyword}
-        onChange={setSearchKeyword}
-        placeholder={localeCode === 'zh_CN' ? '搜索 Pod / Node / IP' : 'Search pod / node / IP'}
-      />
-      <ManagementQueryField label={localeCode === 'zh_CN' ? '状态' : 'Phase'}>
-        <Select
-          className="soha-platform-compact-field"
-          size="small"
-          value={phaseFilter}
-          onChange={(value) => setPhaseFilter(String(value || 'all'))}
-          options={[
-            { value: 'all', label: localeCode === 'zh_CN' ? '全部状态' : 'All phases' },
-            { value: 'Running', label: 'Running' },
-            { value: 'Pending', label: 'Pending' },
-            { value: 'Succeeded', label: 'Succeeded' },
-            { value: 'Failed', label: 'Failed' },
-            { value: 'Unknown', label: 'Unknown' },
-          ]}
-        />
-      </ManagementQueryField>
-      <ManagementQueryField label={localeCode === 'zh_CN' ? '重启' : 'Restarts'}>
-        <Select
-          className="soha-platform-compact-field"
-          size="small"
-          value={restartFilter}
-          onChange={(value) => setRestartFilter(String(value || 'all'))}
-          options={[
-            {
-              value: 'all',
-              label: localeCode === 'zh_CN' ? '全部重启状态' : 'All restart states',
-            },
-            {
-              value: 'restarting',
-              label: localeCode === 'zh_CN' ? '仅有重启' : 'Restarted only',
-            },
-            { value: 'clean', label: localeCode === 'zh_CN' ? '仅无重启' : 'No restarts' },
-          ]}
-        />
-      </ManagementQueryField>
-      <ManagementQueryField label={localeCode === 'zh_CN' ? '存储' : 'Storage'}>
-        <Select
-          className="soha-platform-compact-field"
-          size="small"
-          value={pvcFilter}
-          onChange={(value) => setPvcFilter(String(value || 'all'))}
-          options={[
-            {
-              value: 'all',
-              label: localeCode === 'zh_CN' ? '全部存储状态' : 'All storage states',
-            },
-            {
-              value: 'with-pvc',
-              label: localeCode === 'zh_CN' ? '仅挂载 PVC' : 'With PVC only',
-            },
-            {
-              value: 'without-pvc',
-              label: localeCode === 'zh_CN' ? '仅无 PVC' : 'Without PVC',
-            },
-          ]}
-        />
-      </ManagementQueryField>
-      <ManagementQueryField label={localeCode === 'zh_CN' ? '节点' : 'Node'}>
-        <Select
-          className="soha-platform-compact-field"
-          size="small"
-          value={nodeFilter}
-          onChange={(value) => setNodeFilter(String(value || 'all'))}
-          options={[
-            { value: 'all', label: localeCode === 'zh_CN' ? '全部节点' : 'All nodes' },
-            ...nodeOptions.map((item) => ({ value: item, label: item })),
-          ]}
-        />
-      </ManagementQueryField>
-    </WorkloadQueryPanel>
   )
 
   const podBatchBar =
@@ -894,34 +779,17 @@ export function WorkloadsPodsPage() {
 
   const podToolbarExtra = (
     <ManagementTableToolbar batchBar={podBatchBar}>
-      <div className="soha-refresh-controls">
-        <Text className="soha-refresh-meta" type="secondary">
-          {localeCode === 'zh_CN' ? '自动刷新' : 'Auto refresh'}
-        </Text>
-        <Switch
-          size="small"
-          checked={autoRefreshEnabled}
-          onChange={setAutoRefreshEnabled}
-          disabled={!clusterId || podStream.live}
-        />
-        <Select
-          className="soha-platform-compact-field"
-          value={autoRefreshIntervalSeconds}
-          onChange={(value) => setAutoRefreshIntervalSeconds(Number(value))}
-          disabled={!clusterId || podStream.live || !autoRefreshEnabled}
-          style={{ width: 96 }}
-          options={[
-            { value: 5, label: localeCode === 'zh_CN' ? '5 秒' : '5s' },
-            { value: 15, label: localeCode === 'zh_CN' ? '15 秒' : '15s' },
-            { value: 30, label: localeCode === 'zh_CN' ? '30 秒' : '30s' },
-          ]}
-        />
-      </div>
-      <ResourceStreamStatus
+      <ResourceAutoRefreshPopover
+        disabled={!podsQuery.isEnabled}
+        paused={refresh.hidden}
+        enabled={refresh.enabled}
+        onEnabledChange={refresh.setEnabled}
+        intervalSeconds={refresh.intervalSeconds}
+        onIntervalChange={refresh.setIntervalSeconds}
+        streamStatus={podStream.status}
+        lastEventAt={podStream.lastEventAt}
         refreshing={podsQuery.isFetching}
         refreshFailed={podsQuery.isError}
-        status={podStream.status}
-        lastEventAt={podStream.lastEventAt}
         localeCode={localeCode}
       />
       {densityButton}
@@ -935,85 +803,106 @@ export function WorkloadsPodsPage() {
   )
 
   return (
-    <div className="soha-page">
-      {!rowDeleteOpen && deletePodMutation.feedback}
-      {batchDeletePodsMutation.feedback}
+    <ResourceNamespaceProvider value={resourceNamespace.contextValue}>
+      <div className="soha-page">
+        {!rowDeleteOpen && deletePodMutation.feedback}
+        {batchDeletePodsMutation.feedback}
 
-      {podQueryPanel}
-      <KubernetesResourceTable
-        resourceKey={'pods'}
-        resourceLabel={'Pods'}
-        allRows={pods}
-        filterKey={JSON.stringify([
-          normalizedKeyword,
-          phaseFilter,
-          restartFilter,
-          pvcFilter,
-          nodeFilter,
-        ])}
-        error={podsQuery.isEnabled === false ? null : podsQuery.error}
-        hasReadData={podsQuery.data !== undefined}
-        onRetry={podsQuery.isEnabled === false ? undefined : () => podsQuery.refetch()}
-        className="soha-pods-table soha-platform-table"
-        columnSettingIconOnly
-        columnSettingPlacement="header"
-        shellClassName="soha-management-table-shell"
-        headerExtra={podToolbarExtra}
-        columns={columns}
-        dataSource={orderedPods}
-        rowKey={podRowKey}
-        onRow={podRowProps}
-        loading={isLoading}
-        localSorting
-        empty={podTableEmpty}
-        tableSize={tableSize}
-        scroll={{ scrollToFirstRowOnChange: false }}
-        rowSelection={podRowSelection}
-      />
-      <Modal
-        destroyOnHidden
-        open={rowDeleteOpen}
-        title={
-          localeCode === 'zh_CN'
-            ? `确认删除 Pod ${rowDeleteDraft?.target.name ?? ''}？`
-            : `Delete pod ${rowDeleteDraft?.target.name ?? ''}?`
-        }
-        okText={localeCode === 'zh_CN' ? '删除' : 'Delete'}
-        cancelText={localeCode === 'zh_CN' ? '取消' : 'Cancel'}
-        confirmLoading={deletePodMutation.isPending}
-        okButtonProps={{ danger: true, disabled: !rowDeleteAllowed || platformWriteBlocked }}
-        cancelButtonProps={{ disabled: deletePodMutation.isPending }}
-        onCancel={() => {
-          if (!deletePodMutation.isPending) setRowDeleteDraft(null)
-        }}
-        onOk={() => {
-          if (!rowDeleteDraft || !rowDeleteAllowed || platformWriteBlocked) return
-          deletePodMutation.mutate(rowDeleteDraft.target, {
-            onSuccess: () =>
-              setRowDeleteDraft((current) => (current === rowDeleteDraft ? null : current)),
-          })
-        }}
-      >
-        {rowDeleteDraft && <p>{platformResourceTarget(rowDeleteDraft.target)}</p>}
-        <p>
-          {localeCode === 'zh_CN'
-            ? '独立 Pod 会直接消失；受控制器管理的 Pod 可能会自动创建替代实例。'
-            : 'Standalone pods are removed. A controller-managed pod may be replaced automatically.'}
-        </p>
-        {rowDeleteOpen && !rowDeleteAllowed && (
-          <ContextFeedback
-            showIcon
-            type="warning"
-            title={
-              podDeleteDisabledReason ||
-              (localeCode === 'zh_CN'
-                ? '资源或操作权限已变化，请关闭后重新选择。'
-                : 'Resource or permission changed. Close and select again.')
-            }
-          />
-        )}
-        {deletePodMutation.feedback}
-      </Modal>
-    </div>
+        <KubernetesResourceTable
+          resourceKey={'pods'}
+          resourceLabel={'Pods'}
+          allRows={pods}
+          filterKey={search.filterKey}
+          toolbarLeading={
+            <>
+              <ResourceNamespaceSelect
+                bare
+                clusterId={clusterId}
+                selectedList={resourceNamespace.selectedList}
+                isAll={resourceNamespace.isAll}
+                namespaces={resourceNamespace.namespaces}
+                namespacesLoading={resourceNamespace.namespacesLoading}
+                onChange={resourceNamespace.setSelection}
+              />
+              <ResourceSearchInput
+                value={search.keyword}
+                onChange={search.setKeyword}
+                regexMode={search.regexMode}
+                onRegexModeChange={search.setRegexMode}
+                invalid={search.compiled.invalid}
+                invalidMessage={search.compiled.error}
+                placeholder={
+                  localeCode === 'zh_CN' ? '搜索 Pod / Node / IP' : 'Search pod / node / IP'
+                }
+              />
+            </>
+          }
+          error={podsQuery.isEnabled === false ? null : podsQuery.error}
+          hasReadData={podsQuery.data !== undefined}
+          onRetry={podsQuery.isEnabled === false ? undefined : () => podsQuery.refetch()}
+          className="soha-pods-table soha-platform-table"
+          columnSettingIconOnly
+          columnSettingPlacement="header"
+          shellClassName="soha-management-table-shell"
+          headerExtra={podToolbarExtra}
+          columns={columns}
+          dataSource={orderedPods}
+          rowKey={podRowKey}
+          onRow={podRowProps}
+          loading={isLoading}
+          localSorting
+          empty={podTableEmpty}
+          tableSize={tableSize}
+          scroll={{ scrollToFirstRowOnChange: false }}
+          rowSelection={podRowSelection}
+        />
+        <Modal
+          destroyOnHidden
+          open={rowDeleteOpen}
+          title={
+            localeCode === 'zh_CN'
+              ? `确认删除 Pod ${rowDeleteDraft?.target.name ?? ''}？`
+              : `Delete pod ${rowDeleteDraft?.target.name ?? ''}?`
+          }
+          okText={localeCode === 'zh_CN' ? '删除' : 'Delete'}
+          cancelText={localeCode === 'zh_CN' ? '取消' : 'Cancel'}
+          confirmLoading={deletePodMutation.isPending}
+          okButtonProps={{ danger: true, disabled: !rowDeleteAllowed || platformWriteBlocked }}
+          cancelButtonProps={{ disabled: deletePodMutation.isPending }}
+          onCancel={() => {
+            if (!deletePodMutation.isPending) setRowDeleteDraft(null)
+          }}
+          onOk={() => {
+            if (!rowDeleteDraft || !rowDeleteAllowed || platformWriteBlocked) return
+            deletePodMutation.mutate(rowDeleteDraft.target, {
+              onSuccess: () =>
+                setRowDeleteDraft((current) => (current === rowDeleteDraft ? null : current)),
+            })
+          }}
+          style={viewportModalStyle}
+          styles={operationModalStyles}
+        >
+          {rowDeleteDraft && <p>{platformResourceTarget(rowDeleteDraft.target)}</p>}
+          <p>
+            {localeCode === 'zh_CN'
+              ? '独立 Pod 会直接消失；受控制器管理的 Pod 可能会自动创建替代实例。'
+              : 'Standalone pods are removed. A controller-managed pod may be replaced automatically.'}
+          </p>
+          {rowDeleteOpen && !rowDeleteAllowed && (
+            <ContextFeedback
+              showIcon
+              type="warning"
+              title={
+                podDeleteDisabledReason ||
+                (localeCode === 'zh_CN'
+                  ? '资源或操作权限已变化，请关闭后重新选择。'
+                  : 'Resource or permission changed. Close and select again.')
+              }
+            />
+          )}
+          {deletePodMutation.feedback}
+        </Modal>
+      </div>
+    </ResourceNamespaceProvider>
   )
 }

@@ -26,6 +26,7 @@ const (
 	PermWorkbenchSettingsView                          = "workbench.settings.view"
 	PermOverviewView                                   = "overview.view"
 	PermPlatformNodesView                              = "platform.nodes.view"
+	PermPlatformNodesMetricsView                       = "platform.nodes.metrics.view"
 	PermPlatformNamespacesView                         = "platform.namespaces.view"
 	PermPlatformWorkloadsView                          = "platform.workloads.view"
 	PermPlatformWorkloadsOverviewView                  = "platform.workloads.overview.view"
@@ -350,11 +351,6 @@ const (
 	PermPlatformNetworkReferenceGrantsView             = "platform.network.reference-grants.view"
 	PermPlatformObservabilityLoggingEnable             = "platform.observability.logging.enable"
 	PermPlatformObservabilityLoggingDisable            = "platform.observability.logging.disable"
-	PermPlatformResourceMonitoringOverviewView         = "platform.resource-monitoring.overview.view"
-	PermPlatformResourceMonitoringCPUView              = "platform.resource-monitoring.cpu.view"
-	PermPlatformResourceMonitoringMemoryView           = "platform.resource-monitoring.memory.view"
-	PermPlatformResourceMonitoringConntrackView        = "platform.resource-monitoring.conntrack.view"
-	PermPlatformResourceMonitoringPodsView             = "platform.resource-monitoring.pods.view"
 	PermVirtualizationVMsConnect                       = "virtualization.vms.connect"
 	PermVirtualizationVMAccessUpdate                   = "virtualization.vm_access.update"
 )
@@ -363,14 +359,6 @@ var (
 	rolePermissionMatrixMu sync.RWMutex
 	rolePermissionMatrix   map[string][]string
 )
-
-var resourceMonitoringPermissionKeys = []string{
-	PermPlatformResourceMonitoringOverviewView,
-	PermPlatformResourceMonitoringCPUView,
-	PermPlatformResourceMonitoringMemoryView,
-	PermPlatformResourceMonitoringConntrackView,
-	PermPlatformResourceMonitoringPodsView,
-}
 
 func allPermissionKeys() []string {
 	catalog, err := loadPermissionCatalog()
@@ -458,6 +446,7 @@ func pluralPermissionResource(kind string) string {
 }
 
 var opsRolePermissionKeys = []string{
+	PermPlatformNodesMetricsView,
 	PermDeliveryTriggersView,
 	PermDeliveryTemplateSourcesView,
 	PermDeliveryTriggersCreate,
@@ -909,6 +898,7 @@ var testerRolePermissionKeys = []string{
 	PermIdentityPortalView,
 }
 var readonlyRolePermissionKeys = []string{
+	PermPlatformNodesMetricsView,
 	PermWorkbenchAIView,
 	PermWorkbenchComputeView,
 	PermWorkbenchDeliveryView,
@@ -1022,10 +1012,10 @@ func defaultRolePermissions() map[string][]string {
 	})
 	return map[string][]string{
 		"admin":     adminPermissions,
-		"ops":       append(append([]string(nil), opsRolePermissionKeys...), resourceMonitoringPermissionKeys...),
+		"ops":       append([]string(nil), opsRolePermissionKeys...),
 		"developer": append([]string(nil), developerRolePermissionKeys...),
 		"tester":    append([]string(nil), testerRolePermissionKeys...),
-		"readonly":  append(append([]string(nil), readonlyRolePermissionKeys...), resourceMonitoringPermissionKeys...),
+		"readonly":  append([]string(nil), readonlyRolePermissionKeys...),
 		"auditor":   append([]string(nil), auditorRolePermissionKeys...),
 	}
 }

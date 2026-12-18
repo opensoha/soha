@@ -324,7 +324,7 @@ function applyGoCompatibility(spec) {
     markOptionalPointerFields(schema, schemas);
   }
   // A missing monitoring sample is distinct from zero, including required nullable fields.
-  for (const name of ["ResourceMonitoringQuantity", "ResourceMonitoringPoint", "ResourceMonitoringSeries", "ResourceMonitoringNode", "ResourceMonitoringView", "NetworkProxyTrafficSample"]) {
+  for (const name of ["ResourceMonitoringQuantity", "ResourceMonitoringPoint", "ResourceMonitoringSeries", "ResourceMonitoringNode", "NodeMetricsView", "NetworkProxyTrafficSample"]) {
     for (const property of Object.values(schemas[name]?.properties ?? {})) {
       if (property.nullable && property.type === "number") property["x-go-type"] = "*float64";
     }

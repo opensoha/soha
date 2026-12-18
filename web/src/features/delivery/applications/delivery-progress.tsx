@@ -1,10 +1,5 @@
 import { Button, Typography, theme } from 'antd'
-import {
-  CheckCircleOutlined,
-  ClockCircleOutlined,
-  CloseCircleOutlined,
-  LoadingOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { analyzeReleaseDagDefinition } from '@/components/release-flow-dag-definition'
 import { useDocumentHidden } from '@/utils/use-document-hidden'
 import type { ApplicationRuntimeWorkload, DeliveryApplicationBindingSummary } from '../types'
@@ -59,9 +54,9 @@ export function WorkflowProgress({
             >
               <span className="soha-execution-node-marker" aria-hidden="true">
                 {node.state.tone === 'success' ? (
-                  <CheckCircleOutlined />
+                  <AnimatedIcon name="check-circle" />
                 ) : node.state.tone === 'error' ? (
-                  <CloseCircleOutlined />
+                  <AnimatedIcon name="x-circle" />
                 ) : (
                   index + 1
                 )}
@@ -146,13 +141,13 @@ export function WorkloadProgress({ workload }: { workload: ApplicationRuntimeWor
         ].map((step) => (
           <li key={step.title} data-status={step.status}>
             {step.status === 'finish' ? (
-              <CheckCircleOutlined />
+              <AnimatedIcon name="check-circle" />
             ) : step.status === 'error' ? (
-              <CloseCircleOutlined />
+              <AnimatedIcon name="x-circle" />
             ) : step.status === 'process' ? (
-              <LoadingOutlined spin />
+              <AnimatedIcon name="loader" spin />
             ) : (
-              <ClockCircleOutlined />
+              <AnimatedIcon name="clock" />
             )}
             <div>
               <strong>{step.title}</strong>

@@ -28,7 +28,10 @@ func serviceAccountSubjectFilter(c *gin.Context) (namespace, name string, reques
 
 func (h *namespacedRBACResourceHandler) ListServiceAccounts(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.service.ListServiceAccounts(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)
@@ -65,7 +68,10 @@ func (h *namespacedRBACResourceHandler) CreateServiceAccount(c *gin.Context) {
 }
 func (h *namespacedRBACResourceHandler) ListRoles(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	items, err := h.service.ListRoles(c.Request.Context(), principal, c.Param("clusterID"), namespace)
 	if err != nil {
 		writeError(c, err)
@@ -88,7 +94,10 @@ func (h *namespacedRBACResourceHandler) CreateRole(c *gin.Context) {
 }
 func (h *namespacedRBACResourceHandler) ListRoleBindings(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespace, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	subjectNamespace, subjectName, filtered, err := serviceAccountSubjectFilter(c)
 	if err != nil {
 		writeError(c, err)

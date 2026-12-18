@@ -16,18 +16,7 @@ import {
   Typography,
 } from 'antd'
 import type { TableColumnsType } from 'antd'
-import {
-  CheckOutlined,
-  PlusOutlined,
-  CloudSyncOutlined,
-  ImportOutlined,
-  PlayCircleOutlined,
-  ReloadOutlined,
-  RollbackOutlined,
-  SafetyCertificateOutlined,
-  StopOutlined,
-  ToolOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { StatusTag } from '@/components/status-tag'
 import { AdminTable } from '@/components/admin-table'
@@ -50,6 +39,7 @@ import type {
   ManifestSource,
   ManifestSyncRun,
 } from './types'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 const { Text } = Typography
 
@@ -337,7 +327,7 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
         ) : null}
         {canSyncSource && sourceQuery.data?.mode === 'git_synced' ? (
           <Button
-            icon={<CloudSyncOutlined />}
+            icon={<AnimatedIcon name="sync" />}
             loading={syncMutation.isPending}
             onClick={async () => {
               await syncMutation.mutateAsync({
@@ -409,7 +399,7 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
                 ? {
                     key: 'reconcile',
                     label: '协调',
-                    icon: <ReloadOutlined />,
+                    icon: <AnimatedIcon name="refresh-cw" />,
                     onClick: () =>
                       void runDeploymentAction(
                         value,
@@ -423,7 +413,7 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
                 ? {
                     key: 'repair',
                     label: '修复',
-                    icon: <ToolOutlined />,
+                    icon: <AnimatedIcon name="wrench" />,
                     onClick: () =>
                       void runDeploymentAction(
                         value,
@@ -437,7 +427,7 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
                 ? {
                     key: 'adopt',
                     label: '采纳',
-                    icon: <ImportOutlined />,
+                    icon: <AnimatedIcon name="import" />,
                     onClick: () =>
                       void runDeploymentAction(
                         value,
@@ -451,7 +441,7 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
                 ? {
                     key: 'rollback',
                     label: '回滚',
-                    icon: <RollbackOutlined />,
+                    icon: <AnimatedIcon name="rotate-ccw" />,
                     onClick: () =>
                       void runDeploymentAction(
                         value,
@@ -568,7 +558,7 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
                       ))}
                       {canUpdateDeployment ? (
                         <Button
-                          icon={<PlusOutlined />}
+                          icon={<AnimatedIcon name="plus" />}
                           disabled={fields.length >= 50}
                           onClick={() => add()}
                         >
@@ -660,7 +650,7 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
             <Button
               size="small"
               type="primary"
-              icon={<CheckOutlined />}
+              icon={<AnimatedIcon name="check" />}
               onClick={() =>
                 void decideIntent(value, 'accept', item, intentMutation, message.success)
               }
@@ -677,7 +667,7 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
                 void decideIntent(value, 'reject', item, intentMutation, message.success)
               }
             >
-              <Button size="small" danger icon={<StopOutlined />}>
+              <Button size="small" danger icon={<AnimatedIcon name="circle-stop" />}>
                 拒绝
               </Button>
             </Popconfirm>
@@ -717,12 +707,12 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
                     onChange={(value) => setRevision(value ?? 1)}
                     prefix="v"
                   />
-                  <Button icon={<PlayCircleOutlined />} disabled={!bindingId} onClick={runRender}>
+                  <Button icon={<AnimatedIcon name="play-circle" />} disabled={!bindingId} onClick={runRender}>
                     渲染
                   </Button>
                   {canPreflightDeployment ? (
                     <Button
-                      icon={<SafetyCertificateOutlined />}
+                      icon={<AnimatedIcon name="shield-check" />}
                       disabled={!bindingId}
                       loading={preflightMutation.isPending}
                       onClick={runPreflight}
@@ -733,7 +723,7 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
                   {canUpdateDeployment ? (
                     <Button
                       type="primary"
-                      icon={<CloudSyncOutlined />}
+                      icon={<AnimatedIcon name="sync" />}
                       disabled={
                         !bindingId ||
                         !selectedBinding?.enabled ||
@@ -801,6 +791,8 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
         footer={null}
         title="渲染结果"
         onCancel={() => setRendered(null)}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         {rendered ? (
           <>

@@ -2,6 +2,7 @@ import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { chooseRowAction } from '../fixtures/row-actions'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { verifyGeometry } from '../fixtures/geometry'
+import { switchThemeMode } from '../fixtures/shell'
 
 const plugin = {
   id: 'qa-plugin',
@@ -358,6 +359,32 @@ async function mocks(context: BrowserContext, page: Page, detail = plugin) {
       return {
         body: { data: { version: state.version, items: [runtimeItem], pendingRestart: false } },
       }
+    if (path === '/settings/runtime-config/resources')
+      return {
+        body: {
+          data: {
+            generatedAt: '2026-10-16T02:00:00Z',
+            uptimeSeconds: 3600,
+            cpu: { logicalCores: 4, usagePercent: 12.5 },
+            memory: {
+              heapAllocBytes: 64 * 1024 * 1024,
+              heapSysBytes: 256 * 1024 * 1024,
+              heapUsagePercent: 25,
+              goReservedBytes: 128 * 1024 * 1024,
+            },
+            disk: { available: false, path: '/', usedBytes: 0, totalBytes: 0, usagePercent: 0 },
+            network: {
+              available: false,
+              rxBytes: 0,
+              txBytes: 0,
+              rxBytesPerSecond: 0,
+              txBytesPerSecond: 0,
+            },
+            goRuntime: { goroutines: 42, gcCycles: 10, gomaxprocs: 4 },
+            services: { started: 5, succeeded: 5, failed: 0, canceled: 0, queueDepth: 0 },
+          },
+        },
+      }
     if (path === '/settings/runtime-config/history')
       return {
         body: {
@@ -497,7 +524,7 @@ for (const view of [
       { ...item, id: 'qa-mutating', name: '变更扩展', type: 'connector', riskLevel: 'mutate' },
     ]
     await page.goto('/plugins/marketplace')
-    if (view.dark) await page.getByRole('button', { name: '切换到深色模式' }).click()
+    if (view.dark) await switchThemeMode(page, 'dark')
     await expect(page.locator('h1')).toHaveText('插件市场')
     expect(
       await page.locator('h1').evaluate((element) => element.getBoundingClientRect().height),
@@ -535,7 +562,7 @@ for (const view of [
     const detail = { ...plugin, name: `交付助手扩展${'长名称'.repeat(24)}` }
     const { state, evidence } = await mocks(context, page, detail)
     await page.goto('/plugins/marketplace/qa-plugin?sourceId=qa-local&version=1.0.0')
-    if (view.dark) await page.getByRole('button', { name: '切换到深色模式' }).click()
+    if (view.dark) await switchThemeMode(page, 'dark')
     await expect(page.getByRole('heading', { name: detail.name, level: 1 })).toBeVisible()
     await expect(page.getByRole('heading', { name: '扩展', exact: true })).toHaveCount(0)
     await verifyGeometry(page, page.getByRole('button', { name: /安\s*装$/ }))
@@ -583,7 +610,7 @@ for (const dark of [false, true]) {
   }) => {
     const { state, evidence } = await mocks(context, page)
     await page.goto('/system/menus')
-    if (dark) await page.getByRole('button', { name: '切换到深色模式' }).click()
+    if (dark) await switchThemeMode(page, 'dark')
     await page.getByRole('button', { name: '展开行', exact: true }).click()
     await expect(page.getByText(menu.labelZh, { exact: true })).toBeVisible()
     await expect(page.locator('.soha-status-tag.ant-tag-success').first()).toBeVisible()
@@ -1072,7 +1099,7 @@ test('Portal dark and narrow security view supports keyboard and reduced motion'
 }, info) => {
   const { evidence } = await mocks(context, page)
   await page.goto('/settings/source-control')
-  await page.getByRole('button', { name: '切换到深色模式' }).click()
+  await switchThemeMode(page, 'dark')
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/portal/security')

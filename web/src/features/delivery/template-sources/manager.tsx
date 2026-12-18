@@ -18,6 +18,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ManagementState } from '@/components/management-list'
 import { MutationFeedback, ReadFeedback } from '@/components/request-feedback'
 import { useConfirmDialog } from '@/components/use-confirm-dialog'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { deliveryApi } from '../api'
@@ -59,7 +60,7 @@ export function TemplateSourceManager({
   const source = queryAccessDenied(sources) ? undefined : readableQueryData(detail)
   const sourceReadFailed = sources.isError || detail.isError
   return (
-    <Modal open title="Git 来源" width={1060} footer={null} onCancel={onClose}>
+    <Modal open title="Git 来源" width={1060} footer={null} onCancel={onClose} style={viewportModalStyle} styles={operationModalStyles}>
       <Space orientation="vertical" style={{ width: '100%' }}>
         <Space wrap>
           <Select
@@ -287,6 +288,8 @@ function SourceEditor({
           if (ok) onClose()
         })
       }}
+      style={viewportModalStyle}
+      styles={operationModalStyles}
     >
       <MutationFeedback
         operations={[{ mutation: save, label: '保存 Git 来源配置', target: source?.name }]}
@@ -491,6 +494,8 @@ function SourceObjects({
         onCancel={() => {
           if (!remove.isPending) setRemoval(undefined)
         }}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         <Typography.Paragraph>
           {removal?.object

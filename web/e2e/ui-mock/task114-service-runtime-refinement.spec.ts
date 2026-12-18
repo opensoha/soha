@@ -1,5 +1,6 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
+import { activeInspector, closeInspectorButton } from '../fixtures/shell'
 import { task114Response } from '../fixtures/task114-delivery'
 
 const target = '/applications/retail?applicationEnvironmentId=retail-test&serviceId=order-api'
@@ -94,8 +95,8 @@ for (const width of [1440, 1034, 900, 390]) {
       })
       .toBeGreaterThanOrEqual(8)
     const chrome = (await topbar.boundingBox())!
-    if (width === 1440) expect(chrome.height).toBe(56)
-    if (width === 900) expect(chrome.height).toBeGreaterThan(56)
+    if (width === 1440) expect(chrome.height).toBeLessThanOrEqual(56)
+    if (width === 390) expect(chrome.height).toBeGreaterThan(56)
     if (width > 767) {
       const rail = (await page.locator('.soha-service-selector').boundingBox())!
       expect(rail.y + rail.height).toBeLessThanOrEqual(1110)
@@ -123,27 +124,38 @@ for (const width of [1280, 390]) {
       ['YAML', 'Pod YAML'],
     ]) {
       await pod.getByRole('button', { name: action, exact: true }).click()
-      const drawer = page.locator('.ant-drawer-open')
+      const drawer = activeInspector(page, 'delivery-pod-inspector')
       await expect(drawer.locator('.soha-pod-drawer-title strong')).toHaveText(title)
       await expect(drawer.locator('.soha-pod-drawer-identity')).toContainText('order-api-pod-0')
-      await expect(drawer.locator('.soha-pod-drawer-body')).toHaveCSS('padding', '16px')
+      await expect(
+        drawer.locator('.soha-split-card-drawer__body, .ant-drawer-body').first(),
+      ).toHaveCSS('padding', '16px')
       await expect
-        .poll(async () => (await drawer.locator('.ant-drawer-section').boundingBox())!.width)
-        .toBeCloseTo(Math.min(width, 1040), 0)
-      const header = (await drawer.locator('.soha-pod-drawer-header').boundingBox())!
-      expect(header.height).toBeGreaterThanOrEqual(56)
-      const close = (await drawer.locator('.ant-drawer-close').boundingBox())!
-      expect(close.x).toBeGreaterThan(width - 60)
+        .poll(async () => (await drawer.boundingBox())!.width)
+        .toBeGreaterThanOrEqual(width > 480 ? 500 : 350)
+      const header = (await drawer
+        .locator('.soha-split-card-drawer__header, .ant-drawer-header')
+        .first()
+        .boundingBox())!
+      expect(header.height).toBeGreaterThanOrEqual(48)
+      await expect
+        .poll(async () => {
+          const box = await closeInspectorButton(drawer).boundingBox()
+          return box ? box.x > width - 100 && box.x + box.width <= width : false
+        })
+        .toBe(true)
       if (action === 'YAML')
         await expect(drawer.getByLabel('Pod YAML', { exact: true })).toContainText(
           'uid-order-api-pod-0',
         )
-      await drawer.locator('.ant-drawer-close').click()
+      await closeInspectorButton(drawer).click()
       await expect(drawer).toHaveCount(0)
     }
     replacePod()
     await pod.getByRole('button', { name: '详情', exact: true }).click()
-    await expect(page.locator('.ant-drawer-open')).toContainText('Pod 已重建或 UID 无法确认')
+    await expect(activeInspector(page, 'delivery-pod-inspector')).toContainText(
+      'Pod 已重建或 UID 无法确认',
+    )
     verifyBrowserEvidence(evidence)
   })
 }

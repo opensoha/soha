@@ -54,13 +54,13 @@ commands explicitly identify Root or component cwd. Preserve the independent
 ## Consumer Revision Evidence
 
 - `compat/consumer-revisions.json` owns fixed external consumer source revisions
-  (`soha-app`). Keep existing reviewed pins unless an explicit revision update is part of the task.
+  (`soha-connect`). Keep existing reviewed pins unless an explicit revision update is part of the task.
 - `scripts/select-consumer-revision.mjs` requires a full commit for each selected
   external consumer; missing entries never fall back to `main`. Test selector changes with
   `node --test scripts/select-consumer-revision.checks.mjs`.
 - Root CI checks monorepo consumers (`soha`, `soha-web`, `soha-cli`, `soha-agent`,
   `soha-skills`) through the `internal-source` job and checks external consumer
-  `soha-app` (`opensoha/soha-app`) at its pinned revision in both `declared` and
+  `soha-connect` (`opensoha/soha-connect`) at its pinned revision in both `declared` and
   `candidate-source` modes. A latest-branch qualification needs explicit checkout/layout
   selection and its own evidence; do not pass unsupported options to the current
   workflow or rewrite the fixed manifest. Record actual source SHAs, not only ref names.
@@ -81,7 +81,7 @@ pnpm run check:internal-consumers
 git diff --check
 ```
 
-The matrix validates external consumer `soha-app` in both `declared` and
+The matrix validates external consumer `soha-connect` in both `declared` and
 `candidate-source` modes using its pinned revision in `compat/consumer-revisions.json`,
 separately from the five-consumer `internal-source` job covering monorepo Core, Web,
 CLI, Agent, and Skills. Never substitute same-source success for external consumer

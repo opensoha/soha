@@ -1,6 +1,7 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { verifyGeometry } from '../fixtures/geometry'
+import { activeInspectorByTitle } from '../fixtures/shell'
 import type { NetworkTopologyView } from '../../src/features/platform/network/topology/types'
 
 const cases = [
@@ -360,7 +361,7 @@ for (const theme of ['light', 'dark']) {
       await verifyGeometry(
         page,
         route === '/ai-workbench/production-operations'
-          ? page.getByRole('dialog', { name: '容量与运维' })
+          ? activeInspectorByTitle(page, '容量与运维')
           : page.locator('.soha-pro-content-host').first(),
       )
       verifyBrowserEvidence(evidence)
@@ -499,6 +500,7 @@ test('Task52 topology keyboard selection, relation highlight and viewport surviv
     }
   })
   try {
+    await expect(node).toBeVisible()
     await node.focus()
     await expect(node).toBeFocused()
     await page.keyboard.press('Escape')

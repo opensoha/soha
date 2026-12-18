@@ -24,6 +24,7 @@ import (
 
 	domainresource "github.com/opensoha/soha/agent/internal/domain/resource"
 	contractresource "github.com/opensoha/soha/contracts/resource"
+	contractruntime "github.com/opensoha/soha/contracts/resource/runtime"
 )
 
 const resourceCreateTimeout = 10 * time.Second
@@ -298,7 +299,15 @@ func (c *Client) createResource(ctx context.Context, candidate resourceCreateCan
 	} else {
 		resource = c.dynamic.Resource(candidate.gvr)
 	}
-	created, err := resource.Create(requestCtx, candidate.item.DeepCopy(), resourceCreateOptions(dryRun))
+	item := candidate.item.DeepCopy()
+	options := resourceCreateOptions(dryRun)
+	var created *unstructured.Unstructured
+	var err error
+	if candidate.gvr.Group == "" && candidate.gvr.Resource == "namespaces" {
+		created, err = contractruntime.CreateManifest(requestCtx, resource, item, options)
+	} else {
+		created, err = resource.Create(requestCtx, item, options)
+	}
 	if err == nil && (created == nil || created.GetName() == "") {
 		return nil, errors.New("cluster create returned no resource identity")
 	}
@@ -306,10 +315,11 @@ func (c *Client) createResource(ctx context.Context, candidate resourceCreateCan
 }
 
 func resourceCreateOptions(dryRun bool) metav1.CreateOptions {
+	options := metav1.CreateOptions{FieldManager: resourceEditFieldManager, FieldValidation: metav1.FieldValidationStrict}
 	if dryRun {
-		return metav1.CreateOptions{DryRun: []string{metav1.DryRunAll}, FieldManager: resourceEditFieldManager}
+		options.DryRun = []string{metav1.DryRunAll}
 	}
-	return metav1.CreateOptions{FieldManager: resourceEditFieldManager}
+	return options
 }
 
 func contentHash(content string) string {

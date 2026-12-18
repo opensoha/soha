@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import { adoptionMocks, openAdoption } from '../fixtures/template-adoption'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { verifyGeometry } from '../fixtures/geometry'
+import { activeInspector } from '../fixtures/shell'
 
 const migration = {
   fromVersion: 1,
@@ -172,7 +173,7 @@ for (const initialization of [false, true]) {
       }
     })
     await page.goto('/delivery/batches/migration?planId=migration-plan')
-    const drawer = page.getByRole('dialog', { name: '最终部署计划', exact: true })
+    const drawer = activeInspector(page, 'delivery-batch-plan-inspector')
     await expect(drawer.getByText(migration.steps[0].policy.guide, { exact: true })).toBeVisible()
     if (initialization) {
       await expect(

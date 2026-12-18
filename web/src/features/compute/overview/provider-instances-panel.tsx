@@ -1,7 +1,6 @@
 import { readableQueryData } from '@/utils/query-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
 import { App, Button, Card, Space, Typography } from 'antd'
-import { ReloadOutlined, SyncOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { ManagementRefreshButton, ManagementState } from '@/components/management-list'
@@ -10,6 +9,7 @@ import { formatDateTime } from '@/utils/time'
 import { computeMutations } from '../mutations'
 import { ComputeMutationFeedback } from '../feedback'
 import { computeQueries } from '../queries'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 
@@ -144,7 +144,7 @@ export function ProviderInstancesPanel({
                         aria-label={
                           localeCode === 'zh_CN' ? '检查连接健康' : 'Check connection health'
                         }
-                        icon={<ReloadOutlined />}
+                        icon={<AnimatedIcon name="refresh-cw" />}
                         disabled={healthMutation.isPending || discoveryMutation.isPending}
                         loading={busy}
                         size="small"
@@ -179,7 +179,7 @@ export function ProviderInstancesPanel({
                         aria-label={
                           localeCode === 'zh_CN' ? '发现并同步资源' : 'Discover resources'
                         }
-                        icon={<SyncOutlined />}
+                        icon={<AnimatedIcon name="refresh-cw" />}
                         disabled={healthMutation.isPending || discoveryMutation.isPending}
                         loading={busy}
                         size="small"

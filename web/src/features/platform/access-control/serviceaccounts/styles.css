@@ -9,7 +9,7 @@
   min-width: 0;
 }
 .soha-sa-detail .soha-sa-muted {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-sa-detail .soha-sa-references {
   margin: 0;
@@ -21,6 +21,7 @@
 }
 .soha-sa-detail .soha-sa-bindings {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   min-width: 0;
 }
@@ -38,7 +39,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  border-top: 1px solid var(--soha-border-color);
+  border-top: 1px solid var(--soha-border);
   margin-top: 16px;
   padding-top: 12px;
 }

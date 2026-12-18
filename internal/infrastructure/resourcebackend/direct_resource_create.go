@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	contractruntime "github.com/opensoha/soha/contracts/resource/runtime"
 	appresource "github.com/opensoha/soha/internal/application/resource"
 	domainresource "github.com/opensoha/soha/internal/domain/resource"
 	"github.com/opensoha/soha/internal/platform/apperrors"
@@ -137,7 +138,14 @@ func (d *Direct) createResolvedManifest(ctx context.Context, clusterID string, m
 	gvr := schema.GroupVersionResource{Group: manifest.Group, Version: manifest.Version, Resource: manifest.Resource}
 	queryCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	created, err := dynamicResource(bundle.Dynamic, gvr, manifest.Ref.Namespaced, item.GetNamespace()).Create(queryCtx, item, metav1.CreateOptions{DryRun: dryRun, FieldManager: resourceEditFieldManager})
+	resource := dynamicResource(bundle.Dynamic, gvr, manifest.Ref.Namespaced, item.GetNamespace())
+	options := metav1.CreateOptions{DryRun: dryRun, FieldManager: resourceEditFieldManager, FieldValidation: metav1.FieldValidationStrict}
+	var created *unstructured.Unstructured
+	if gvr.Group == "" && gvr.Resource == "namespaces" {
+		created, err = contractruntime.CreateManifest(queryCtx, resource, item, options)
+	} else {
+		created, err = resource.Create(queryCtx, item, options)
+	}
 	if err != nil {
 		return domainresource.ResourceYAMLView{}, kubernetesCreateError(manifest.Ref.Kind, err)
 	}

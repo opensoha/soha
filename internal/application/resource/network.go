@@ -13,13 +13,15 @@ import (
 )
 
 func (n *Network) ListServices(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string) ([]domainresource.ServiceView, error) {
-	return listSourcedModeResources(ctx, n.resourceAccess, principal, namespacedListRequest(clusterID, namespace, "Service", "services"), n.networkAgentClient, n.directNetwork,
-		bindNamespacedAgentList(ctx, namespace, NetworkAgent.ListServices),
-		bindNamespacedSourcedDirectList(ctx, clusterID, namespace, DirectNetworkReader.ListServices),
-		func(item domainresource.ServiceView) string { return item.Namespace },
-		func(item domainresource.ServiceView) []string { return item.AllowedActions },
-		func(item *domainresource.ServiceView, actions []string) { item.AllowedActions = actions },
-	)
+	return listInNamespaces(ctx, namespace, func(ns string) ([]domainresource.ServiceView, error) {
+		return listSourcedModeResources(ctx, n.resourceAccess, principal, namespacedListRequest(clusterID, ns, "Service", "services"), n.networkAgentClient, n.directNetwork,
+			bindNamespacedAgentList(ctx, ns, NetworkAgent.ListServices),
+			bindNamespacedSourcedDirectList(ctx, clusterID, ns, DirectNetworkReader.ListServices),
+			func(item domainresource.ServiceView) string { return item.Namespace },
+			func(item domainresource.ServiceView) []string { return item.AllowedActions },
+			func(item *domainresource.ServiceView, actions []string) { item.AllowedActions = actions },
+		)
+	})
 }
 
 func (n *Network) GetServiceDetail(ctx context.Context, principal domainidentity.Principal, clusterID, namespace, name string) (domainresource.ServiceDetailView, error) {
@@ -50,13 +52,15 @@ func (n *Network) GetServiceDetail(ctx context.Context, principal domainidentity
 }
 
 func (n *Network) ListIngresses(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string) ([]domainresource.IngressView, error) {
-	return listSourcedModeResources(ctx, n.resourceAccess, principal, namespacedListRequest(clusterID, namespace, "Ingress", "ingresses"), n.networkAgentClient, n.directNetwork,
-		bindNamespacedAgentList(ctx, namespace, NetworkAgent.ListIngresses),
-		bindNamespacedSourcedDirectList(ctx, clusterID, namespace, DirectNetworkReader.ListIngresses),
-		func(item domainresource.IngressView) string { return item.Namespace },
-		func(item domainresource.IngressView) []string { return item.AllowedActions },
-		func(item *domainresource.IngressView, actions []string) { item.AllowedActions = actions },
-	)
+	return listInNamespaces(ctx, namespace, func(ns string) ([]domainresource.IngressView, error) {
+		return listSourcedModeResources(ctx, n.resourceAccess, principal, namespacedListRequest(clusterID, ns, "Ingress", "ingresses"), n.networkAgentClient, n.directNetwork,
+			bindNamespacedAgentList(ctx, ns, NetworkAgent.ListIngresses),
+			bindNamespacedSourcedDirectList(ctx, clusterID, ns, DirectNetworkReader.ListIngresses),
+			func(item domainresource.IngressView) string { return item.Namespace },
+			func(item domainresource.IngressView) []string { return item.AllowedActions },
+			func(item *domainresource.IngressView, actions []string) { item.AllowedActions = actions },
+		)
+	})
 }
 
 func (n *Network) GetIngressDetail(ctx context.Context, principal domainidentity.Principal, clusterID, namespace, name string) (domainresource.IngressDetailView, error) {
@@ -82,13 +86,15 @@ func (n *Network) GetIngressDetail(ctx context.Context, principal domainidentity
 }
 
 func (n *Network) ListEndpointSlices(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string) ([]domainresource.EndpointSliceView, error) {
-	return listRoutedModeResources(ctx, n.resourceAccess, principal, namespacedListRequest(clusterID, namespace, "EndpointSlice", "endpoint slices"), n.networkAgentClient, n.directNetwork,
-		bindNamespacedAgentList(ctx, namespace, NetworkAgent.ListEndpointSlices),
-		bindNamespacedDirectList(ctx, clusterID, namespace, DirectNetworkReader.ListEndpointSlices),
-		func(item domainresource.EndpointSliceView) string { return item.Namespace },
-		func(item domainresource.EndpointSliceView) []string { return item.AllowedActions },
-		func(item *domainresource.EndpointSliceView, actions []string) { item.AllowedActions = actions },
-	)
+	return listInNamespaces(ctx, namespace, func(ns string) ([]domainresource.EndpointSliceView, error) {
+		return listRoutedModeResources(ctx, n.resourceAccess, principal, namespacedListRequest(clusterID, ns, "EndpointSlice", "endpoint slices"), n.networkAgentClient, n.directNetwork,
+			bindNamespacedAgentList(ctx, ns, NetworkAgent.ListEndpointSlices),
+			bindNamespacedDirectList(ctx, clusterID, ns, DirectNetworkReader.ListEndpointSlices),
+			func(item domainresource.EndpointSliceView) string { return item.Namespace },
+			func(item domainresource.EndpointSliceView) []string { return item.AllowedActions },
+			func(item *domainresource.EndpointSliceView, actions []string) { item.AllowedActions = actions },
+		)
+	})
 }
 
 func (n *Network) GetEndpointSliceDetail(ctx context.Context, principal domainidentity.Principal, clusterID, namespace, name string) (domainresource.EndpointSliceDetailView, error) {
@@ -117,13 +123,15 @@ func (n *Network) GetEndpointSliceDetail(ctx context.Context, principal domainid
 }
 
 func (n *Network) ListNetworkPolicies(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string) ([]domainresource.NetworkPolicyView, error) {
-	return listRoutedModeResources(ctx, n.resourceAccess, principal, namespacedListRequest(clusterID, namespace, "NetworkPolicy", "network policies"), n.networkAgentClient, n.directNetwork,
-		bindNamespacedAgentList(ctx, namespace, NetworkAgent.ListNetworkPolicies),
-		bindNamespacedDirectList(ctx, clusterID, namespace, DirectNetworkReader.ListNetworkPolicies),
-		func(item domainresource.NetworkPolicyView) string { return item.Namespace },
-		func(item domainresource.NetworkPolicyView) []string { return item.AllowedActions },
-		func(item *domainresource.NetworkPolicyView, actions []string) { item.AllowedActions = actions },
-	)
+	return listInNamespaces(ctx, namespace, func(ns string) ([]domainresource.NetworkPolicyView, error) {
+		return listRoutedModeResources(ctx, n.resourceAccess, principal, namespacedListRequest(clusterID, ns, "NetworkPolicy", "network policies"), n.networkAgentClient, n.directNetwork,
+			bindNamespacedAgentList(ctx, ns, NetworkAgent.ListNetworkPolicies),
+			bindNamespacedDirectList(ctx, clusterID, ns, DirectNetworkReader.ListNetworkPolicies),
+			func(item domainresource.NetworkPolicyView) string { return item.Namespace },
+			func(item domainresource.NetworkPolicyView) []string { return item.AllowedActions },
+			func(item *domainresource.NetworkPolicyView, actions []string) { item.AllowedActions = actions },
+		)
+	})
 }
 
 func (n *Network) GetNetworkPolicyDetail(ctx context.Context, principal domainidentity.Principal, clusterID, namespace, name string) (domainresource.NetworkPolicyDetailView, error) {

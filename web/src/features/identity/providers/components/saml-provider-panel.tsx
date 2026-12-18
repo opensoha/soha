@@ -6,13 +6,13 @@ import { useI18n } from '@/i18n'
 import { readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
-import { DownloadOutlined, PlusOutlined, SafetyCertificateOutlined, SwapOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Descriptions, Popconfirm, Select, Space, Typography } from 'antd'
 import { useState } from 'react'
 import { identityProviderMutations } from '../mutations'
 import { identityProviderQueries } from '../queries'
 import type { IdentityProvider, IdentitySAMLCertificateInfo } from '../types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 function downloadPEM(filename: string, pem: string) {
   const blob = new Blob([pem], { type: 'application/x-pem-file' })
@@ -111,7 +111,7 @@ export function SAMLProviderPanel({
                 />
                 <Button
                   disabled={operationBlocked || !canRotate}
-                  icon={<PlusOutlined />}
+                  icon={<AnimatedIcon name="plus" />}
                   loading={stageMutation.isPending}
                   size="small"
                   onClick={() => stageMutation.mutate(provider.id)}
@@ -134,7 +134,7 @@ export function SAMLProviderPanel({
                   >
                     <Button
                       disabled={!canRotate}
-                      icon={<SwapOutlined />}
+                      icon={<AnimatedIcon name="arrow-left-right" />}
                       loading={promoteMutation.isPending}
                       size="small"
                       type="primary"
@@ -161,7 +161,7 @@ export function SAMLProviderPanel({
                 >
                   <Button
                     disabled={!canRotate}
-                    icon={<SafetyCertificateOutlined />}
+                    icon={<AnimatedIcon name="shield-check" />}
                     loading={rotateMutation.isPending}
                     size="small"
                   >
@@ -220,7 +220,7 @@ export function SAMLProviderPanel({
                     {
                       key: 'download-pem',
                       label: '下载 PEM',
-                      icon: <DownloadOutlined />,
+                      icon: <AnimatedIcon name="download" />,
                       onClick: () => downloadPEM(`soha-saml-${record.id}.pem`, record.certificatePem),
                     },
                   ]}

@@ -4,10 +4,13 @@ import { ComputeOperationFeedback, ComputeMutationFeedback } from '@/features/co
 import { useState } from 'react'
 import { App, Button, Form, Input, Modal, Select, Space, Switch, Tabs, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ManagementDataPage } from '@/components/management-data-page'
-import { scrollableModalBodyStyle } from '@/components/modal-styles'
+import {
+  operationModalStyles,
+  scrollableModalBodyStyle,
+  viewportModalStyle,
+} from '@/components/modal-styles'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import {
   ManagementKeywordField,
@@ -32,6 +35,7 @@ import {
   type DockerFilterState,
   useDockerPermissions,
 } from '../shared/ui'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 const { TextArea } = Input
@@ -138,7 +142,7 @@ function TemplatesTable() {
               ? [
                   {
                     key: 'edit',
-                    icon: <EditOutlined aria-hidden="true" />,
+                    icon: <AnimatedIcon name="pencil" />,
                     label: localeText(localeCode, '编辑模板', 'Edit template'),
                     onClick: () => {
                       if (saveMutation.isPending) return
@@ -156,7 +160,7 @@ function TemplatesTable() {
               ? [
                   {
                     key: 'delete',
-                    icon: <DeleteOutlined aria-hidden="true" />,
+                    icon: <AnimatedIcon name="trash-2" />,
                     label: localeText(localeCode, '删除模板', 'Delete template'),
                     danger: true,
                     onClick: () =>
@@ -271,7 +275,7 @@ function TemplatesTable() {
             <>
               <Button
                 type="primary"
-                icon={<PlusOutlined />}
+                icon={<AnimatedIcon name="plus" />}
                 onClick={() => {
                   if (saveMutation.isPending) return
                   if (!writeOutcomeUnknown(saveMutation.error)) saveMutation.reset()
@@ -310,8 +314,11 @@ function TemplatesTable() {
         width={760}
         destroyOnHidden
         mask={{ closable: false }}
-        style={{ top: 32 }}
-        styles={{ body: { ...scrollableModalBodyStyle, maxHeight: 'calc(100dvh - 180px)' } }}
+        style={viewportModalStyle}
+        styles={{
+          ...operationModalStyles,
+          body: { ...scrollableModalBodyStyle, maxHeight: 'calc(100dvh - 180px)' },
+        }}
       >
         <ComputeOperationFeedback
           label={localeText(localeCode, '保存模板', 'Save record')}

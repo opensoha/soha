@@ -1,5 +1,5 @@
 import { ContextFeedback } from '@/components/context-feedback'
-import { operationModalStyles } from '@/components/modal-styles'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { OperationFeedback, ReadFeedback } from '@/components/request-feedback'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { identityRuntimeQueries } from '@/features/identity'
@@ -631,6 +631,7 @@ export function PortalSecurityPage() {
         destroyOnHidden
         mask={{ closable: false }}
         open={stepUpOpen}
+        style={viewportModalStyle}
         title="验证已有认证器（MFA Step-Up）"
         styles={operationModalStyles}
         onCancel={() => {
@@ -681,7 +682,7 @@ export function PortalSecurityPage() {
 
       <Modal
         styles={operationModalStyles}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         closable={!blocked}
         keyboard={!blocked}
         mask={{ closable: false }}
@@ -730,7 +731,7 @@ export function PortalSecurityPage() {
 
       <Modal
         styles={operationModalStyles}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         closable={!blocked}
         keyboard={!blocked}
         mask={{ closable: false }}
@@ -773,7 +774,7 @@ export function PortalSecurityPage() {
 
       <Modal
         styles={operationModalStyles}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         cancelButtonProps={{ style: { display: 'none' } }}
         destroyOnHidden
         onOk={() => setRecoveryCodes([])}

@@ -20,14 +20,6 @@ import { usePlatformScopeStore } from '@/stores/platform-scope-store'
 import type { Cluster } from '@/types'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { formatAgeSeconds, formatDateTime } from '@/utils/time'
-import {
-  AppstoreOutlined,
-  ArrowRightOutlined,
-  FireOutlined,
-  HddOutlined,
-  QuestionCircleOutlined,
-  WarningOutlined,
-} from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card, Space, Spin, Tooltip, Typography } from 'antd'
 import { useMemo, useRef, useState } from 'react'
@@ -45,6 +37,7 @@ import { ResourceFinder, type OverviewResourceKindOption } from './overview/reso
 import type { AggregatedWorkloadOverview } from './overview/types'
 import { nodeQueries } from './cluster-resources/queries'
 import { WorkloadRefresh, useWorkloadRefresh } from './workloads/shared/workload-refresh'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 
@@ -56,7 +49,7 @@ function OverviewHint({ title, label }: { title: string; label: string }) {
         size="small"
         className="soha-platform-overview-hint"
         aria-label={label}
-        icon={<QuestionCircleOutlined />}
+        icon={<AnimatedIcon name="circle-help" />}
       />
     </Tooltip>
   )
@@ -351,7 +344,7 @@ export function OverviewPage() {
           ? '当前集群的就绪节点 / 已读取节点总数'
           : 'Ready / returned nodes in the current cluster',
       value: nodes ? `${readyNodes} / ${nodes.length}` : '—',
-      icon: <HddOutlined />,
+      icon: <AnimatedIcon name="hard-drive" />,
       tone: nodes && readyNodes !== nodes.length ? 'warning' : 'default',
     },
     {
@@ -360,7 +353,7 @@ export function OverviewPage() {
       helper:
         localeCode === 'zh_CN' ? '当前集群 · 全部命名空间' : 'Current cluster · All namespaces',
       value: workloadValue(workloadOverview?.totalPods),
-      icon: <AppstoreOutlined />,
+      icon: <AnimatedIcon name="layout-grid" />,
       tone: 'default',
     },
     {
@@ -368,7 +361,7 @@ export function OverviewPage() {
       label: localeCode === 'zh_CN' ? '需关注 Pod' : 'At-risk Pods',
       helper: localeCode === 'zh_CN' ? '从下方异常实例开始排查' : 'Start with the exceptions below',
       value: workloadValue(workloadOverview?.atRiskPods),
-      icon: <FireOutlined />,
+      icon: <AnimatedIcon name="flame" />,
       tone: (workloadOverview?.atRiskPods ?? 0) > 0 ? 'danger' : 'default',
     },
     {
@@ -379,7 +372,7 @@ export function OverviewPage() {
           ? '最近 50 条告警记录中的活跃项'
           : 'Active in the latest 50 alert records',
       value: visibleAlertEventsQueryData === undefined ? '—' : effectiveFiringCount,
-      icon: <WarningOutlined />,
+      icon: <AnimatedIcon name="alert-triangle" />,
       tone: effectiveFiringCount > 0 ? 'warning' : 'default',
     },
   ] satisfies OverviewMetricItem[]
@@ -513,7 +506,7 @@ export function OverviewPage() {
       <div className="soha-overview-bento-top">
         <OverviewHeroCard
           variant="platform"
-          eyebrowIcon={<AppstoreOutlined />}
+          eyebrowIcon={<AnimatedIcon name="layout-grid" />}
           eyebrowLabel={
             <Space size={4}>
               {localeCode === 'zh_CN' ? 'Pod 总数' : 'Pods'}
@@ -752,13 +745,7 @@ export function OverviewPage() {
                       : ('warning' as const),
                   to:
                     canViewWorkloads && clusterId
-                      ? buildWorkloadDetailPath(
-                          'pods',
-                          pod.name,
-                          null,
-                          pod.namespace,
-                          pod.clusterId,
-                        )
+                      ? buildWorkloadDetailPath('pods', pod.name, pod.namespace, pod.clusterId)
                       : undefined,
                 })),
                 ...activeAlerts.slice(0, 2).map((alert) => ({
@@ -831,7 +818,7 @@ export function OverviewPage() {
                 ) : null}
                 <Button
                   type="text"
-                  icon={<ArrowRightOutlined />}
+                  icon={<AnimatedIcon name="arrow-right" />}
                   onClick={() => navigate('/workloads/pods')}
                 >
                   {localeCode === 'zh_CN' ? '查看 Pod 列表' : 'Open Pods'}
@@ -910,7 +897,6 @@ export function OverviewPage() {
                             to={buildWorkloadDetailPath(
                               'pods',
                               item.name,
-                              null,
                               item.namespace,
                               item.clusterId,
                             )}
@@ -1020,7 +1006,7 @@ export function OverviewPage() {
                 <Button
                   type="text"
                   size="small"
-                  icon={<ArrowRightOutlined />}
+                  icon={<AnimatedIcon name="arrow-right" />}
                   onClick={() => navigate('/monitoring-workbench/alerts')}
                 >
                   {localeCode === 'zh_CN' ? '查看全部告警' : 'Open All Alerts'}

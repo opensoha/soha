@@ -1,10 +1,10 @@
 import { Button, Typography } from 'antd'
 import type { TableColumnsType } from 'antd'
-import { LinkOutlined } from '@ant-design/icons'
 import { AdminTable } from '@/components/admin-table'
 import { StatusTag } from '@/components/status-tag'
 import { useI18n } from '@/i18n'
 import type { ResourceCreateResultItem, ResourceRef } from '../types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 
@@ -84,7 +84,7 @@ export function ResourceCreateResultTable({ items }: { items: ResourceCreateResu
       render: (_value, item) => {
         const path = item.resourceRef ? resourcePath(item.resourceRef) : undefined
         return path ? (
-          <Button href={path} icon={<LinkOutlined />} size="small" type="link">
+          <Button href={path} icon={<AnimatedIcon name="link" />} size="small" type="link">
             {isChinese ? '查看' : 'View'}
           </Button>
         ) : null

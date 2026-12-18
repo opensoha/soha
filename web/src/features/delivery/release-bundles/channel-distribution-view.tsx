@@ -14,13 +14,7 @@ import {
   Tag,
   Typography,
 } from 'antd'
-import {
-  CloudUploadOutlined,
-  QrcodeOutlined,
-  ReloadOutlined,
-  RollbackOutlined,
-  SyncOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { AdminTable } from '@/components/admin-table'
 import { ContextFeedback } from '@/components/context-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
@@ -41,6 +35,7 @@ import {
   channelKindLabel,
   channelVerificationStatusMeta,
 } from './channel-status'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 const { Text } = Typography
 
@@ -214,7 +209,7 @@ export function ChannelDistributionView() {
         </Space>
         <Space size={8} wrap>
           <Button
-            icon={<ReloadOutlined />}
+            icon={<AnimatedIcon name="refresh-cw" />}
             loading={publicationsQuery.isFetching}
             onClick={() => void publicationsQuery.refetch()}
           >
@@ -223,7 +218,7 @@ export function ChannelDistributionView() {
           {canPublish ? (
             <Button
               type="primary"
-              icon={<CloudUploadOutlined />}
+              icon={<AnimatedIcon name="cloud-upload" />}
               onClick={() => {
                 setPublishError(undefined)
                 if (applicationFilter) {
@@ -347,7 +342,7 @@ export function ChannelDistributionView() {
                         </Space>
                       }
                     >
-                      <Button size="small" icon={<QrcodeOutlined />} aria-label="查看分发二维码" />
+                      <Button size="small" icon={<AnimatedIcon name="qr-code" />} aria-label="查看分发二维码" />
                     </Popover>
                   </Space>
                 )
@@ -379,7 +374,7 @@ export function ChannelDistributionView() {
                         ? {
                             key: 'reprobe',
                             label: '补查渠道状态',
-                            icon: <SyncOutlined />,
+                            icon: <AnimatedIcon name="sync" />,
                             disabled:
                               reprobeMutation.isPending && reprobeMutation.variables === record.id,
                             onClick: () => reprobeMutation.mutate(record.id),
@@ -389,7 +384,7 @@ export function ChannelDistributionView() {
                         ? {
                             key: 'withdraw',
                             label: '撤回展示',
-                            icon: <RollbackOutlined />,
+                            icon: <AnimatedIcon name="rotate-ccw" />,
                             danger: true,
                             disabled:
                               withdrawMutation.isPending &&
@@ -430,6 +425,8 @@ export function ChannelDistributionView() {
           setPublishError(undefined)
         }}
         onOk={() => void handlePublishSubmit()}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         <Space orientation="vertical" size={12} style={{ width: '100%' }}>
           {publishError ? <ContextFeedback type="error" showIcon title={publishError} /> : null}

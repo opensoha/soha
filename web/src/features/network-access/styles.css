@@ -29,8 +29,8 @@
   display: grid;
   gap: 16px;
   padding: var(--soha-card-padding);
-  background: var(--ant-color-bg-container);
-  border: 1px solid var(--ant-color-border-secondary);
+  background: var(--soha-paper);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-panel);
 }
 
@@ -48,7 +48,7 @@
 .soha-network-summary .soha-network-sample-time {
   margin: 0;
   overflow-wrap: anywhere;
-  font-size: var(--soha-font-size-supporting);
+  font-size: 12px;
 }
 
 .soha-network-chart-grid {
@@ -71,11 +71,12 @@
 .soha-server-proxy-page .soha-resource-tabs.ant-tabs > .ant-tabs-nav,
 .soha-endpoint-response-page .soha-resource-tabs.ant-tabs > .ant-tabs-nav,
 .soha-managed-content-page .soha-resource-tabs.ant-tabs > .ant-tabs-nav {
-  padding: 0 18px;
-  min-height: 44px;
-  border: 1px solid var(--soha-border-color);
-  border-radius: var(--soha-radius-panel, var(--soha-radius-lg, 12px));
-  background: var(--soha-bg-surface);
+  padding: 0 var(--soha-band-px, 0px);
+  min-height: 42px;
+  border: 0;
+  border-bottom: 1px solid var(--soha-line);
+  border-radius: 0;
+  background: transparent;
   margin-bottom: 0;
 }
 
@@ -84,4 +85,37 @@
 .soha-endpoint-response-page .soha-resource-tabs.ant-tabs > .ant-tabs-nav::before,
 .soha-managed-content-page .soha-resource-tabs.ant-tabs > .ant-tabs-nav::before {
   display: none;
+}
+
+.soha-network-inspector-footer {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@container soha-stage (max-width: 650px) {
+  .soha-network-monitor-actions {
+    align-items: stretch;
+  }
+
+  .soha-network-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .soha-network-chart-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container soha-stage (max-width: 440px) {
+  .soha-network-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container soha-inspector (max-width: 480px) {
+  .soha-network-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

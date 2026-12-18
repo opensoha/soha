@@ -51,7 +51,7 @@ async function setup(
   options: { readonly?: boolean; missingActions?: boolean } = {},
 ) {
   const state = { reads: [] as string[], writes: [] as string[], generation: 1 }
-  const evidence = await installMocks(context, page, (url, method, request) => {
+  const evidence = await installMocks(context, page, (url, method) => {
     if (url.pathname === '/api/v1/access/permission-snapshot') {
       const body = baselineResponse(url.pathname)!
       if (!body.data || !('permissionKeys' in body.data) || !body.data.permissionKeys)
@@ -67,47 +67,14 @@ async function setup(
       )
       return { body }
     }
-    if (
-      url.pathname === '/api/v1/clusters/cluster-a/resource-creation/scope-decision' &&
-      method === 'POST'
-    ) {
-      const input = request.postDataJSON() as {
-        kind: string
-        resourceGroup: string
-        action: string
-        namespace?: string
-      }
-      if (
-        input.kind !== 'PersistentVolumeClaim' ||
-        input.resourceGroup !== 'storage' ||
-        input.action !== 'create'
-      )
-        return undefined
-      expect([undefined, namespace]).toContain(input.namespace)
-      return {
-        body: {
-          data: {
-            allowed: false,
-            reason: 'Synthetic role has no create permission',
-            allowedActions: [],
-            resourceScope: {
-              clusterIds: ['cluster-a'],
-              namespaces: [namespace],
-              resourceGroups: ['storage'],
-              resourceKinds: ['PersistentVolumeClaim'],
-            },
-            capability: { key: 'resource.create', status: 'available', mode: 'agent' },
-          },
-        },
-      }
-    }
     if (!url.pathname.startsWith(root)) return undefined
     if (method !== 'GET') {
       state.writes.push(`${method} ${url.pathname}`)
       return undefined
     }
-    if (url.searchParams.has('namespace') && url.searchParams.get('namespace') !== namespace)
-      return undefined
+    const namespaceParam = url.pathname === root ? 'namespaces' : 'namespace'
+    const requestedNamespace = url.searchParams.get(namespaceParam)
+    if (requestedNamespace !== null && requestedNamespace !== namespace) return undefined
     state.reads.push(url.pathname + url.search)
     const actions = options.missingActions ? undefined : ['update', 'delete']
     if (url.pathname === root)
@@ -232,9 +199,10 @@ test('PVC dirty YAML survives tab switches and a changed server refresh', async 
 }) => {
   const { state, evidence } = await setup(context, page)
   await page.goto(detailURL())
-  await page.getByRole('button', { name: '编辑 YAML', exact: true }).click()
+  await expect(page.locator('.soha-k8s-detail-header')).not.toContainText('编辑 YAML')
+  await page.getByRole('tab', { name: 'YAML', exact: true }).click()
   const editor = page.getByRole('textbox', { name: 'YAML 草稿编辑器', exact: true })
-  await expect(editor).toBeVisible()
+  await expect(page.locator('.soha-k8s-yaml-editor .editor.modified .view-lines')).toBeVisible()
   await editor.focus()
   await expect(editor).toBeFocused()
   await page.keyboard.press('ControlOrMeta+End')

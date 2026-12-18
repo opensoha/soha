@@ -24,6 +24,7 @@ import {
   relationDisplayNodes,
   type RelationDisplayNode,
 } from './resource-relation-workbench'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 const PodInspection = lazy(async () => ({
   default: (await import('./pod-inspection')).PodInspection,
@@ -385,6 +386,8 @@ export function ResourceRelationsBrowser({
         confirmLoading={save.isPending}
         okButtonProps={{ disabled: save.blocked }}
         destroyOnHidden
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         <p>
           根 UID：{rootUid}。sources 添加自定义 GVR；reference 仅引用，manual 固定 UID，selector

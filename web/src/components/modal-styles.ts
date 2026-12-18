@@ -2,7 +2,7 @@ import type { ModalProps } from 'antd'
 import type { CSSProperties } from 'react'
 
 export const viewportModalStyle: CSSProperties = {
-  top: 16,
+  top: 32,
   paddingBottom: 0,
 }
 

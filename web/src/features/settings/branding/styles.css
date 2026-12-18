@@ -1,6 +1,6 @@
 .soha-branding-section-title {
   margin: 24px 0 12px;
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
   font-size: 14px;
   font-weight: 600;
 }
@@ -20,7 +20,7 @@
 }
 
 .soha-branding-upload-label {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: 13px;
   font-weight: 500;
   line-height: 1.5;
@@ -41,9 +41,9 @@
   height: 104px;
   overflow: hidden;
   padding: 0;
-  border: 1.5px dashed var(--soha-border-color);
-  border-radius: var(--soha-radius);
-  background: var(--soha-bg-surface);
+  border: 1.5px dashed var(--soha-line);
+  border-radius: var(--soha-radius-control);
+  background: var(--soha-paper);
   color: inherit;
   font: inherit;
   cursor: pointer;
@@ -54,7 +54,7 @@
 
 .soha-branding-upload-area:hover:not(:disabled) {
   border-color: var(--soha-primary);
-  background: var(--soha-primary-light-default);
+  background: color-mix(in srgb, var(--soha-primary) 10%, transparent);
 }
 
 .soha-branding-upload-area:focus-visible {
@@ -82,7 +82,7 @@
 }
 
 .soha-branding-upload-plus {
-  color: var(--soha-text-tertiary);
+  color: var(--soha-muted);
   font-size: 28px;
   font-weight: 300;
   line-height: 1;
@@ -100,12 +100,24 @@
 }
 
 .soha-branding-upload-hint {
-  color: var(--soha-text-tertiary);
+  color: var(--soha-muted);
   font-size: 12px;
   line-height: 1.5;
 }
 
 @media (max-width: 768px) {
+  .soha-branding-upload-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@container soha-stage (max-width: 768px) {
+  .soha-branding-upload-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@container soha-inspector (max-width: 480px) {
   .soha-branding-upload-grid {
     grid-template-columns: 1fr;
   }

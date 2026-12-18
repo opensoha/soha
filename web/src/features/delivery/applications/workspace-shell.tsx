@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useRef, useState, type ComponentType, type RefObject } from 'react'
 import { Button, Input, Select, Typography } from 'antd'
-import { DeploymentUnitOutlined, PlusOutlined, SettingOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import type { EnvironmentServiceReferenceSummary } from '@opensoha/contracts/gen/ts/sohaapi'
@@ -333,7 +333,7 @@ function ApplicationWorkspace({ applicationId, Detail }: WorkspaceMountProps) {
                 </Text>
               </strong>
               <ManagementIconButton
-                icon={<SettingOutlined />}
+                icon={<AnimatedIcon name="settings" />}
                 aria-label={settingsLabel}
                 tooltip={settingsLabel}
                 onClick={() => {
@@ -383,7 +383,7 @@ function ApplicationWorkspace({ applicationId, Detail }: WorkspaceMountProps) {
                     title={service.name}
                   >
                     <span className="soha-service-selector__icon" aria-hidden="true">
-                      <DeploymentUnitOutlined />
+                      <AnimatedIcon name="blocks" />
                     </span>
                     <span className="soha-service-selector__identity">
                       <strong>{service.name}</strong>
@@ -422,7 +422,7 @@ function ApplicationWorkspace({ applicationId, Detail }: WorkspaceMountProps) {
               onChange={selectService}
             />
             {canCreateService ? (
-              <Button block icon={<PlusOutlined />} onClick={() => openAction('createService')}>
+              <Button block icon={<AnimatedIcon name="plus" />} onClick={() => openAction('createService')}>
                 添加服务
               </Button>
             ) : null}

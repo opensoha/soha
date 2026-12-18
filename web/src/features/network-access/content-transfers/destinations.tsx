@@ -15,7 +15,7 @@ import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
-import { EditOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import {
   adminDestinationQuery,
   saveDestination,
@@ -260,7 +260,7 @@ export function Destinations() {
                 items={[
                   {
                     key: 'edit',
-                    icon: <EditOutlined />,
+                    icon: <AnimatedIcon name="pencil" />,
                     label: text('查看 / 编辑', 'View / Edit'),
                     disabled: busy,
                     onClick: () => edit(d),

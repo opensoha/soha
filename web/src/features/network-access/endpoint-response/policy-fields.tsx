@@ -1,7 +1,7 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
 import { Button, Form, Input, InputNumber, Select, Switch } from 'antd'
-import { PlusOutlined, DeleteOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery } from '@tanstack/react-query'
 import type {
   NetworkEndpointResponsePolicyConfiguration,
@@ -269,14 +269,14 @@ export function EndpointResponsePolicyFields({ can }: { can: (key: string) => bo
                 <Button
                   aria-label={text('移除处置步骤', 'Remove action step')}
                   disabled={fields.length === 1}
-                  icon={<DeleteOutlined />}
+                  icon={<AnimatedIcon name="trash-2" />}
                   onClick={() => remove(name)}
                 />
               </div>
             ))}
             <Form.ErrorList errors={errors} />
             <Button
-              icon={<PlusOutlined />}
+              icon={<AnimatedIcon name="plus" />}
               disabled={fields.length >= 4 || steps.at(-1)?.action === 'disconnect'}
               onClick={() =>
                 add({ action: 'record', afterSeconds: (steps.at(-1)?.afterSeconds ?? 0) + 60 })

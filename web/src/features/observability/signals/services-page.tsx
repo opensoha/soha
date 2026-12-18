@@ -2,6 +2,7 @@ import { ContextFeedback } from '@/components/context-feedback'
 import { AdminTable } from '@/components/admin-table'
 import { ManagementIconButton, ManagementState } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useAIPageContext } from '@/features/copilot'
@@ -9,17 +10,17 @@ import { ApiError } from '@/services/api-error'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
 import { readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
-import { EyeOutlined, LineChartOutlined, ReloadOutlined, ShareAltOutlined } from '@ant-design/icons'
 import type { ObservabilityService } from '@opensoha/contracts/gen/ts/sohaapi'
 import { useQuery } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import { Button, Descriptions, Drawer, Form, Space, Typography } from 'antd'
+import { Button, Descriptions, Form, Space, Typography } from 'antd'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { ObservabilityServiceQuery } from './api'
 import { signalSearchParams } from './model'
 import { observabilitySignalQueries } from './queries'
 import { queryTimes, SignalQueryForm, type SignalFilters } from './shared'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text, Title } = Typography
 
@@ -168,19 +169,19 @@ export function ObservabilityServicesPage() {
             {
               key: 'detail',
               label: '查看服务详情',
-              icon: <EyeOutlined />,
+              icon: <AnimatedIcon name="eye" />,
               onClick: () => setSelectedServiceId(item.id),
             },
             {
               key: 'metrics',
               label: '查看服务指标',
-              icon: <LineChartOutlined />,
+              icon: <AnimatedIcon name="line-chart" />,
               onClick: () => navigate(signalPath('metrics', item.name)),
             },
             {
               key: 'traces',
               label: '查看服务链路',
-              icon: <ShareAltOutlined />,
+              icon: <AnimatedIcon name="share-2" />,
               onClick: () => navigate(signalPath('traces', item.name)),
             },
           ]}
@@ -248,15 +249,17 @@ export function ObservabilityServicesPage() {
         scroll={{ x: 'max-content' }}
       />
 
-      <Drawer
+      <SplitInspector
+        dataTestId="observability-service-inspector"
+        defaultWide
         destroyOnHidden
         open={Boolean(selectedServiceId)}
-        size="large"
+        width={400}
         extra={
           <ManagementIconButton
             aria-label="刷新服务详情"
             tooltip="刷新服务详情"
-            icon={<ReloadOutlined spin={service.isFetching || topology.isFetching} />}
+            icon={<AnimatedIcon name="refresh-cw" spin={service.isFetching || topology.isFetching} />}
             onClick={() => {
               void service.refetch()
               void topology.refetch()
@@ -364,7 +367,7 @@ export function ObservabilityServicesPage() {
             </div>
           </>
         ) : null}
-      </Drawer>
+      </SplitInspector>
     </div>
   )
 }

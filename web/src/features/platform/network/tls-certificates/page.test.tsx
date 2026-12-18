@@ -130,7 +130,11 @@ beforeEach(() => {
     'platform.configuration.secret-data.view',
     'platform.network.certificates.retry',
   ]
-  usePlatformScopeStore.setState({ clusterId: 'cluster-a', namespace: 'apps' })
+  usePlatformScopeStore.setState({
+    clusterId: 'cluster-a',
+    namespace: 'apps',
+    resourceNamespaces: { 'cluster-a::network:tls-certificates': ['apps'] },
+  })
   usePreferencesStore.setState({ localeCode: 'en_US' })
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   container = document.createElement('div')
@@ -162,7 +166,7 @@ describe('TLS lifecycle screen', () => {
       expect(container.textContent).toContain('1 of 2 Secrets · 3 references total'),
     )
     expect(mocks.getEnvelope.mock.calls[0][0]).toBe(
-      '/clusters/cluster-a/network/tls-certificates?namespace=apps&state=expiring&windowDays=7&limit=25',
+      '/clusters/cluster-a/network/tls-certificates?namespaces=apps&state=expiring&windowDays=7&limit=25',
     )
     expect(
       container
@@ -197,7 +201,7 @@ describe('TLS lifecycle screen', () => {
     expect(container.querySelector('a[href^="/configuration/secrets/gateway-cert"]')).toBeTruthy()
     expect(button('Retry issuance')).toBeUndefined()
     expect(mocks.getEnvelope.mock.calls[0][0]).toBe(
-      '/clusters/cluster-a/network/tls-certificates?namespace=apps&sourceKind=Gateway&sourceName=edge&limit=25',
+      '/clusters/cluster-a/network/tls-certificates?namespaces=apps&sourceKind=Gateway&sourceName=edge&limit=25',
     )
   })
 
@@ -233,7 +237,7 @@ describe('TLS lifecycle screen', () => {
     )
     expect(
       mocks.getEnvelope.mock.calls.some(([path]) =>
-        path.includes('namespace=apps&sourceKind=Gateway&sourceName=edge&limit=100'),
+        path.includes('namespaces=apps&sourceKind=Gateway&sourceName=edge&limit=100'),
       ),
     ).toBe(true)
     expect(container.textContent).not.toContain('new-fingerprint')

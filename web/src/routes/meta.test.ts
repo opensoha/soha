@@ -22,27 +22,6 @@ import {
 
 const workbenchEntryPermissions = Object.values(WORKBENCH_ENTRY_PERMISSION_KEYS)
 
-it('requires node and exact view permissions for every resource monitoring route', () => {
-  for (const view of ['overview', 'cpu', 'memory', 'conntrack', 'pods']) {
-    const route = getRoute(`resource-monitoring-${view}`)
-    const permission = `platform.resource-monitoring.${view}.view`
-    expect(canAccessRoute(route, buildSnapshot({ permissionKeys: [permission] }))).toBe(false)
-    expect(canAccessRoute(route, buildSnapshot({ permissionKeys: ['platform.nodes.view'] }))).toBe(
-      false,
-    )
-    expect(
-      canAccessRoute(route, buildSnapshot({ permissionKeys: [permission, 'platform.nodes.view'] })),
-    ).toBe(true)
-    expect(
-      canAccessRoute(
-        route,
-        buildSnapshot({ permissionKeys: [permission, 'platform.nodes.view'] }, false),
-      ),
-    ).toBe(false)
-    expect(route.scopeMode).toBe('cluster')
-  }
-})
-
 it('keeps application login records in the internal workbench and requires audit permission', () => {
   const route = getRoute('identity-login-records')
   expect(getRouteWorkbenchId(route)).toBe('security')

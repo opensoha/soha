@@ -2,14 +2,12 @@ import { ContextFeedback } from '@/components/context-feedback'
 import { KubernetesResourceTable } from '@/features/platform/shared/kubernetes-resource-table'
 import { useKubernetesResourceActions } from '@/features/platform/shared/use-kubernetes-resource-actions'
 import { ManagementDataPage } from '@/components/management-data-page'
+import { ManagementState, ManagementTableToolbar } from '@/components/management-list'
+import { ResourceSearchInput } from '@/features/platform/shared/resource-search-input'
 import {
-  ManagementDensityButton,
-  ManagementKeywordField,
-  ManagementQueryField,
-  ManagementQueryActions,
-  ManagementState,
-  ManagementTableToolbar,
-} from '@/components/management-list'
+  matchesCompiledSearch,
+  useResourceSearch,
+} from '@/features/platform/shared/resource-search'
 import { ReadFeedback } from '@/components/request-feedback'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableCellText } from '@/components/table-cell-content'
@@ -27,14 +25,18 @@ import {
   useWorkloadRefresh,
 } from '@/features/platform/workloads/shared/workload-refresh'
 import { useI18n } from '@/i18n'
+import { ResourceNamespaceSelect } from '@/features/platform/shared/resource-namespace-select'
+import {
+  ResourceNamespaceProvider,
+  useResourceNamespaces,
+} from '@/features/platform/shared/use-resource-namespaces'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
 import { toScopeKey } from '@/types'
 import { readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
-import { PauseCircleOutlined, PlusOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Select, Tooltip, Typography, type TableColumnsType } from 'antd'
-import { useDeferredValue, useMemo, useState } from 'react'
+import { Button, Tooltip, Typography, type TableColumnsType } from 'antd'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import '../styles.css'
 import './styles.css'
@@ -44,12 +46,14 @@ import { sessionCanStop } from './model'
 import { portForwardMutations } from './mutations'
 import { portForwardQueries } from './queries'
 import type { PortForwardSession } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 export function NetworkPortForwardPage() {
   const { localeCode } = useI18n(),
     zh = localeCode === 'zh_CN'
   const client = useQueryClient(),
-    { clusterId, namespace } = usePlatformScopeStore()
+    { clusterId } = usePlatformScopeStore()
+  const resourceNamespace = useResourceNamespaces('network:port-forward')
   const scope = toScopeKey(clusterId, null),
     capability = useClusterCapability('port.forward', localeCode)
   const permissions = readableQueryData(usePermissionSnapshot())?.data
@@ -58,11 +62,8 @@ export function NetworkPortForwardPage() {
     canCreate = permitted('create'),
     canStop = permitted('delete')
   const [modal, setModal] = useState<{ clusterId: string; namespace: string | null }>()
-  const [keyword, setKeyword] = useState(''),
-    [status, setStatus] = useState<string>(),
-    [tableSize, setTableSize] = useState<'small' | 'middle'>('small')
-  const search = useDeferredValue(keyword).trim().toLowerCase(),
-    refresh = useWorkloadRefresh()
+  const search = useResourceSearch()
+  const refresh = useWorkloadRefresh()
   const options = portForwardQueries.list(scope)
   const query = useQuery({
     ...options,
@@ -71,27 +72,33 @@ export function NetworkPortForwardPage() {
   })
   const raw = canRead ? readableQueryData(query) || [] : []
   const scoped = useMemo(
-    () => raw.filter((r) => r.clusterId === clusterId && (!namespace || r.namespace === namespace)),
-    [raw, clusterId, namespace],
+    () =>
+      raw.filter(
+        (r) =>
+          r.clusterId === clusterId &&
+          (resourceNamespace.isAll ||
+            (r.namespace ? resourceNamespace.selectedList.includes(r.namespace) : false)),
+      ),
+    [raw, clusterId, resourceNamespace.isAll, resourceNamespace.selectedList],
   )
   const filtered = useMemo(
     () =>
-      scoped.filter(
-        (r) =>
-          (!status || r.status === status) &&
-          (!search ||
-            [
-              r.sessionId,
-              r.namespace,
-              r.targetKind,
-              r.targetName,
-              r.status,
-              r.createdBy,
-              String(r.localPort),
-              String(r.remotePort),
-            ].some((v) => v?.toLowerCase().includes(search))),
+      scoped.filter((r) =>
+        matchesCompiledSearch(
+          [
+            r.sessionId,
+            r.namespace,
+            r.targetKind,
+            r.targetName,
+            r.status,
+            r.createdBy,
+            String(r.localPort),
+            String(r.remotePort),
+          ],
+          search.compiled,
+        ),
       ),
-    [scoped, search, status],
+    [scoped, search.compiled],
   )
   const register = usePlatformMutation(portForwardMutations.register(client), {
     label: ['创建转发会话', 'Create forward session'],
@@ -108,14 +115,14 @@ export function NetworkPortForwardPage() {
     records: scoped,
     getName: (r) => r.sessionId,
     getKey: (r) => r.sessionId,
-    scopeKey: JSON.stringify([clusterId, namespace]),
+    scopeKey: JSON.stringify([clusterId, resourceNamespace.namespacesParam]),
     actions: (r) =>
       canStop && sessionCanStop(r.status)
         ? [
             {
               key: 'stop',
               label: zh ? '停止会话' : 'Stop session',
-              icon: <PauseCircleOutlined />,
+              icon: <AnimatedIcon name="pause-circle" />,
               danger: true,
               disabled: blocked,
               loading: stop.isPending && stop.variables?.sessionId === r.sessionId,
@@ -222,59 +229,13 @@ export function NetworkPortForwardPage() {
     ...(actions.hasActions ? [actions.column] : []),
   ]
   return (
-    <>
+    <ResourceNamespaceProvider value={resourceNamespace.contextValue}>
       <ReadFeedback canRead={canRead} query={query} label="Port Forwards" />
       {actions.confirmation}
       {!actions.isConfirming && stop.feedback}
       {!modal && register.feedback}
       {canRead && (
         <ManagementDataPage
-          query={{
-            onFinish: () => undefined,
-            actions: (
-              <ManagementQueryActions
-                disabledReset={!keyword && !status}
-                onReset={() => {
-                  setKeyword('')
-                  setStatus(undefined)
-                }}
-                resetLabel={zh ? '重置' : 'Reset'}
-                submitLabel={zh ? '查询' : 'Search'}
-              />
-            ),
-            children: (
-              <>
-                <ManagementKeywordField
-                  label={zh ? '关键词' : 'Keyword'}
-                  value={keyword}
-                  onChange={setKeyword}
-                  placeholder={
-                    zh
-                      ? '搜索会话 / 目标 / 创建者 / 端口'
-                      : 'Search session / target / creator / port'
-                  }
-                  inputProps={{
-                    className: 'soha-platform-compact-field soha-workload-search-input',
-                    size: 'small',
-                  }}
-                />
-                <ManagementQueryField label={zh ? '状态' : 'Status'} width={240} minWidth={220}>
-                  <Select
-                    aria-label={zh ? '会话状态筛选' : 'Session status filter'}
-                    size="small"
-                    allowClear
-                    placeholder={zh ? '全部状态' : 'All states'}
-                    value={status}
-                    onChange={setStatus}
-                    options={[...new Set(scoped.map((r) => r.status))].map((s) => ({
-                      value: s,
-                      label: s,
-                    }))}
-                  />
-                </ManagementQueryField>
-              </>
-            ),
-          }}
           tableNode={
             <KubernetesResourceTable
               resourceKey="port-forwards"
@@ -282,12 +243,38 @@ export function NetworkPortForwardPage() {
               scopeMode="namespace"
               allRows={scoped}
               dataSource={clusterId ? filtered : []}
-              filterKey={JSON.stringify([search, status])}
+              filterKey={search.filterKey}
+              toolbarLeading={
+                <>
+                  <ResourceNamespaceSelect
+                    bare
+                    clusterId={clusterId}
+                    selectedList={resourceNamespace.selectedList}
+                    isAll={resourceNamespace.isAll}
+                    namespaces={resourceNamespace.namespaces}
+                    namespacesLoading={resourceNamespace.namespacesLoading}
+                    onChange={resourceNamespace.setSelection}
+                  />
+                  <ResourceSearchInput
+                    value={search.keyword}
+                    onChange={search.setKeyword}
+                    regexMode={search.regexMode}
+                    onRegexModeChange={search.setRegexMode}
+                    invalid={search.compiled.invalid}
+                    invalidMessage={search.compiled.error}
+                    placeholder={
+                      zh
+                        ? '搜索会话 / 目标 / 创建者 / 端口'
+                        : 'Search session / target / creator / port'
+                    }
+                  />
+                </>
+              }
               rowKey="sessionId"
               columns={columns}
               localSorting
               loading={query.isLoading}
-              tableSize={tableSize}
+              tableSize="small"
               error={query.isEnabled ? query.error : null}
               hasReadData={query.data !== undefined}
               onRetry={query.isEnabled ? () => query.refetch() : undefined}
@@ -307,12 +294,15 @@ export function NetworkPortForwardPage() {
                         <Button
                           autoInsertSpace={false}
                           type="primary"
-                          icon={<PlusOutlined />}
+                          icon={<AnimatedIcon name="plus" />}
                           disabled={!clusterId || capability.disabled || blocked}
                           onClick={() => {
                             if (clusterId) {
                               register.reset()
-                              setModal({ clusterId, namespace })
+                              setModal({
+                                clusterId,
+                                namespace: resourceNamespace.defaultCreateNamespace ?? null,
+                              })
                             }
                           }}
                         >
@@ -321,11 +311,6 @@ export function NetworkPortForwardPage() {
                       </span>
                     </Tooltip>
                   )}
-                  <ManagementDensityButton
-                    aria-label={zh ? '切换表格密度' : 'Toggle density'}
-                    tooltip={zh ? '切换表格密度' : 'Toggle density'}
-                    onClick={() => setTableSize((v) => (v === 'small' ? 'middle' : 'small'))}
-                  />
                   <WorkloadRefresh
                     compact
                     disabled={!clusterId}
@@ -346,7 +331,7 @@ export function NetworkPortForwardPage() {
                       ? zh
                         ? '请选择集群'
                         : 'Select a cluster'
-                      : search || status
+                      : search.compiled.query
                         ? zh
                           ? '没有匹配的会话'
                           : 'No matching sessions'
@@ -400,6 +385,6 @@ export function NetworkPortForwardPage() {
           }}
         />
       )}
-    </>
+    </ResourceNamespaceProvider>
   )
 }

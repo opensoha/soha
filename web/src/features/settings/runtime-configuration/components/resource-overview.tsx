@@ -2,15 +2,7 @@ import { ManagementIconButton } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
 import { readableQueryData } from '@/utils/query-feedback'
 import { formatAgeSeconds, formatDateTime } from '@/utils/time'
-import {
-  ApartmentOutlined,
-  CloudServerOutlined,
-  DatabaseOutlined,
-  DownloadOutlined,
-  HddOutlined,
-  ReloadOutlined,
-  UploadOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { Progress, Skeleton, Typography } from 'antd'
 import type { ReactNode } from 'react'
@@ -96,7 +88,7 @@ export function RuntimeResourceOverview({
         </div>
         <ManagementIconButton
           aria-label="刷新服务资源"
-          icon={<ReloadOutlined />}
+          icon={<AnimatedIcon name="refresh-cw" />}
           loading={query.isFetching}
           tooltip="刷新服务资源"
           onClick={() => void query.refetch()}
@@ -111,21 +103,21 @@ export function RuntimeResourceOverview({
         <div className="soha-runtime-resource-grid">
           <Metric
             detail={`${snapshot.cpu.logicalCores} 个逻辑核`}
-            icon={<CloudServerOutlined />}
+            icon={<AnimatedIcon name="server" />}
             label="CPU"
             progress={snapshot.cpu.usagePercent}
             value={formatPercent(snapshot.cpu.usagePercent)}
           />
           <Metric
             detail={`Go 保留 ${formatBytes(snapshot.memory.goReservedBytes)}`}
-            icon={<DatabaseOutlined />}
+            icon={<AnimatedIcon name="storage" />}
             label="内存"
             progress={snapshot.memory.heapUsagePercent}
             value={`${formatBytes(snapshot.memory.heapAllocBytes)} / ${formatBytes(snapshot.memory.heapSysBytes)}`}
           />
           <Metric
             detail={snapshot.disk.available ? snapshot.disk.path : '文件系统指标不可用'}
-            icon={<HddOutlined />}
+            icon={<AnimatedIcon name="hard-drive" />}
             label="磁盘"
             progress={snapshot.disk.available ? snapshot.disk.usagePercent : undefined}
             value={
@@ -140,16 +132,16 @@ export function RuntimeResourceOverview({
                 ? `累计 ${formatBytes(snapshot.network.rxBytes)} / ${formatBytes(snapshot.network.txBytes)}`
                 : '当前平台不提供可靠的流量归属'
             }
-            icon={<ApartmentOutlined />}
+            icon={<AnimatedIcon name="network" />}
             label="网络"
             value={
               snapshot.network.available ? (
                 <span className="soha-runtime-resource-network">
                   <span>
-                    <DownloadOutlined /> {formatBytes(snapshot.network.rxBytesPerSecond)}/s
+                    <AnimatedIcon name="download" /> {formatBytes(snapshot.network.rxBytesPerSecond)}/s
                   </span>
                   <span>
-                    <UploadOutlined /> {formatBytes(snapshot.network.txBytesPerSecond)}/s
+                    <AnimatedIcon name="upload" /> {formatBytes(snapshot.network.txBytesPerSecond)}/s
                   </span>
                 </span>
               ) : (
@@ -159,13 +151,13 @@ export function RuntimeResourceOverview({
           />
           <Metric
             detail={`GC ${snapshot.goRuntime.gcCycles} 次 · GOMAXPROCS ${snapshot.goRuntime.gomaxprocs}`}
-            icon={<CloudServerOutlined />}
+            icon={<AnimatedIcon name="server" />}
             label="Go 运行时"
             value={`${snapshot.goRuntime.goroutines} 个协程`}
           />
           <Metric
             detail={`失败 ${snapshot.services.failed} · 取消 ${snapshot.services.canceled} · 队列 ${snapshot.services.queueDepth}`}
-            icon={<ApartmentOutlined />}
+            icon={<AnimatedIcon name="network" />}
             label="后台服务"
             value={`${snapshot.services.succeeded} / ${snapshot.services.started} 成功`}
           >

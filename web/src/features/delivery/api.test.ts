@@ -307,7 +307,7 @@ describe('deliveryApi', () => {
     await expect(deliveryApi.environments.importHelmReleases(payload)).resolves.toEqual({
       ownershipMode: 'managed',
     })
-    expect(apiMocks.get).toHaveBeenCalledWith('/clusters/cluster%2Fa/helm/releases?namespace=erp')
+    expect(apiMocks.get).toHaveBeenCalledWith('/clusters/cluster%2Fa/helm/releases?namespaces=erp')
     expect(apiMocks.post).toHaveBeenCalledWith(
       '/application-environments/helm-release-imports',
       payload,

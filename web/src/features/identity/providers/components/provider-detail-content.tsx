@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Descriptions, Space, Tabs, Typography } from 'antd'
-import { QuestionCircleOutlined } from '@ant-design/icons'
 import { ManagementIconButton } from '@/components/management-list'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { useI18n } from '@/i18n'
@@ -10,6 +9,7 @@ import { OIDCClientsPanel } from './oidc-clients-panel'
 import { SAMLProviderPanel } from './saml-provider-panel'
 import { SecretRevealModal, type IdentityOIDCSecretReveal } from './secret-reveal-modal'
 import type { IdentityProvider } from '../types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 export function ProviderDetailContent({ provider }: { provider: IdentityProvider }) {
   const { t } = useI18n()
@@ -92,7 +92,7 @@ export function ProviderDetailContent({ provider }: { provider: IdentityProvider
                           <ManagementIconButton
                             aria-label={t('identity.providers.configHelp')}
                             tooltip={t('identity.providers.configHint')}
-                            icon={<QuestionCircleOutlined />}
+                            icon={<AnimatedIcon name="circle-help" />}
                           />
                         </Space>
                       ),

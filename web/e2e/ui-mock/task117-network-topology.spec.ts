@@ -1,6 +1,7 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { baselineResponse } from '../fixtures/baseline-data'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
+import { activeInspector, closeInspectorButton } from '../fixtures/shell'
 import type { NetworkTopologyView } from '../../src/features/platform/network/topology/types'
 
 const topology: NetworkTopologyView = {
@@ -173,9 +174,10 @@ test('topology distinguishes source failure, true empty, filtered empty and hidd
   await expect(root(page)).toContainText('尚未读取到拓扑资源')
   await expect(root(page)).not.toContainText('当前范围没有拓扑资源')
   await page.getByRole('button', { name: '检查数据覆盖', exact: true }).click()
-  await expect(page.getByRole('dialog')).toContainText('缺少 Soha 读取权限')
-  await expect(page.getByRole('dialog')).toContainText('soha_permission')
-  await expect(page.getByRole('dialog')).toContainText('检查')
+  const coverage = activeInspector(page, 'platform-topology-coverage-inspector')
+  await expect(coverage).toContainText('缺少 Soha 读取权限')
+  await expect(coverage).toContainText('soha_permission')
+  await expect(coverage).toContainText('检查')
   await page.keyboard.press('Escape')
   state.data.coverage = [topology.coverage![0]]
   await refresh(page).click()
@@ -264,17 +266,19 @@ test('coverage filtering and narrow dark inspector remain usable without page ov
   await root(page)
     .getByRole('button', { name: /数据覆盖/ })
     .click()
-  const drawer = page.getByRole('dialog')
+  const drawer = activeInspector(page, 'platform-topology-coverage-inspector')
   await expect(drawer).toContainText('项可完整读取')
   await drawer.getByRole('combobox', { name: '覆盖结果', exact: true }).click()
   await page.getByText('仅需关注', { exact: true }).last().click()
   await expect(drawer.getByText('services', { exact: true })).toHaveCount(0)
   await expect(drawer).toContainText('httproutes')
   await page.screenshot({ path: info.outputPath('topology-coverage-dark.png'), fullPage: true })
-  await drawer.getByRole('button', { name: '关闭', exact: true }).click()
+  await closeInspectorButton(drawer).click()
   await expect(drawer).toBeHidden()
   await root(page).getByRole('button', { name: 'shop-service', exact: true }).first().click()
-  await expect(page.getByRole('dialog')).toContainText('关系证据')
+  await expect(activeInspector(page, 'platform-topology-evidence-inspector')).toContainText(
+    '关系证据',
+  )
   await page.keyboard.press('Escape')
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),

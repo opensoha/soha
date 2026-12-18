@@ -1,3 +1,4 @@
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
@@ -191,6 +192,9 @@ export function ChatMemory({
     <Modal
       title="个人记忆"
       open
+      destroyOnHidden
+      style={viewportModalStyle}
+      styles={operationModalStyles}
       onCancel={() => {
         if (!blocked) onClose()
       }}

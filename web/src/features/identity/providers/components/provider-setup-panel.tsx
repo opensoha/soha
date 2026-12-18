@@ -5,12 +5,12 @@ import { StatusTag } from '@/components/status-tag'
 import { useI18n } from '@/i18n'
 import { isApiError } from '@/services/api-error'
 import { readableQueryData } from '@/utils/query-feedback'
-import { QuestionCircleOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Descriptions, Space, Typography } from 'antd'
 import { identityProviderQueries } from '../queries'
 import type { IdentityProvider } from '../types'
 import { ProxySetupPanel } from './proxy-setup-panel'
+import { AnimatedIcon } from '@/components/animated-icon'
 const issues: Record<string, string> = {
   public_url_unconfigured: '尚未设置 Soha 公开访问地址，请在系统设置中配置。',
   remote_public_url_requires_https: '远程节点的登录回跳要求 Soha 公开访问地址使用 HTTPS。',
@@ -86,7 +86,7 @@ export function ProviderSetupPanel({ provider }: { provider: IdentityProvider })
           <ManagementIconButton
             aria-label={t('identity.providers.setup.statusHelp')}
             tooltip={t('identity.providers.setup.statusHint')}
-            icon={<QuestionCircleOutlined />}
+            icon={<AnimatedIcon name="circle-help" />}
           />
           <Button
             disabled={query.isEnabled === false}

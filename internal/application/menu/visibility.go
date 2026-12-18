@@ -40,7 +40,7 @@ func workbenchPermissionForMenu(item domainmenu.Record) string {
 var platformWorkbenchMenuPrefixes = []string{
 	"/cluster-resources", "/workloads", "/configuration", "/network", "/storage",
 	"/platform-access-control", "/helm", "/extensions", "/clusters", "/manifests",
-	"/resource-monitoring", "/resource-comparison",
+	"/resource-comparison",
 }
 
 var deliveryWorkbenchMenuPrefixes = []string{
@@ -578,14 +578,6 @@ var platformResourceMenus = map[string]struct {
 	"platform-access-control-rolebindings":          {group: "access-control", kind: "RoleBinding"},
 }
 
-var resourceMonitoringMenuPermissions = map[string]string{
-	"overview":  appaccess.PermPlatformResourceMonitoringOverviewView,
-	"cpu":       appaccess.PermPlatformResourceMonitoringCPUView,
-	"memory":    appaccess.PermPlatformResourceMonitoringMemoryView,
-	"conntrack": appaccess.PermPlatformResourceMonitoringConntrackView,
-	"pods":      appaccess.PermPlatformResourceMonitoringPodsView,
-}
-
 func platformFamilyMenuRule(id string) (visibilityRule, bool) {
 	if resource, ok := platformResourceMenus[id]; ok {
 		return visibilityRule{permissions: []string{appaccess.PlatformActionPermission(resource.group, resource.kind, "view")}}, true
@@ -607,8 +599,6 @@ func platformFamilyMenuRule(id string) (visibilityRule, bool) {
 		return visibilityRule{permissions: []string{appaccess.PermPlatformNetworkIngressesView, appaccess.PermPlatformNetworkIngressClassesView, appaccess.PermPlatformNetworkGatewayClassesView, appaccess.PermPlatformNetworkGatewaysView, appaccess.PermPlatformNetworkHTTPRoutesView, appaccess.PermPlatformNetworkGRPCRoutesView, appaccess.PermPlatformNetworkBackendTLSPoliciesView, appaccess.PermPlatformNetworkReferenceGrantsView}}, true
 	case id == "network-backends":
 		return visibilityRule{permissions: []string{appaccess.PermPlatformNetworkServicesView, appaccess.PermPlatformNetworkEndpointSlicesView}}, true
-	case id == "resource-monitoring":
-		return visibilityRule{requiredPermissions: []string{appaccess.PermPlatformNodesView}, permissions: []string{appaccess.PermPlatformResourceMonitoringOverviewView, appaccess.PermPlatformResourceMonitoringCPUView, appaccess.PermPlatformResourceMonitoringMemoryView, appaccess.PermPlatformResourceMonitoringConntrackView, appaccess.PermPlatformResourceMonitoringPodsView}}, true
 	case id == "resource-comparison":
 		return visibilityRule{permissions: []string{
 			appaccess.PlatformActionPermission("workloads", "Deployment", "view"),
@@ -621,11 +611,6 @@ func platformFamilyMenuRule(id string) (visibilityRule, bool) {
 			appaccess.PlatformActionPermission("workloads", "CronJob", "view"),
 			appaccess.PlatformActionPermission("configuration", "ConfigMap", "view"),
 		}}, true
-	case strings.HasPrefix(id, "resource-monitoring-"):
-		if permissionKey, ok := resourceMonitoringMenuPermissions[strings.TrimPrefix(id, "resource-monitoring-")]; ok {
-			return visibilityRule{requiredPermissions: []string{appaccess.PermPlatformNodesView}, permissions: []string{permissionKey}}, true
-		}
-		return visibilityRule{}, false
 	case id == "network":
 		return visibilityRule{permissions: platformResourceViewPermissions("network")}, true
 	case id == "storage":

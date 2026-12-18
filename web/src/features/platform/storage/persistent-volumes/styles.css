@@ -14,7 +14,7 @@
   justify-content: space-between;
   padding: 12px 14px;
   border-radius: var(--soha-radius-control);
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
   margin-bottom: 16px;
 }
 .soha-pv-detail .soha-pv-capacity dl {
@@ -22,7 +22,7 @@
 }
 .soha-pv-detail .soha-pv-capacity dt,
 .soha-pv-detail .soha-pv-muted {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .soha-pv-detail .soha-pv-capacity dd {
   margin: 4px 0 0;

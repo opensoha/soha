@@ -1,10 +1,11 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { ManagementIconButton } from '@/components/management-list'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { SecretRefSelect } from '@/features/secrets'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
-import { DeleteOutlined, PlusOutlined, SendOutlined } from '@ant-design/icons'
-import { App, Button, Descriptions, Drawer, Form, Input, Space, Typography } from 'antd'
+import { AnimatedIcon } from '@/components/animated-icon'
+import { App, Button, Descriptions, Form, Input, Space, Typography } from 'antd'
 import { useEffect } from 'react'
 import { invokeGatewayTool, type GatewayToolInvocationValues } from './mutations'
 import { stringifyPayload, type GatewayTool } from './types'
@@ -78,13 +79,14 @@ export function GatewayToolInvokeDrawer({
   }
 
   return (
-    <Drawer
+    <SplitInspector
       destroyOnHidden
-      size={640}
+      width={400}
+      defaultWide
+      dataTestId="copilot-gateway-tool-invoke-inspector"
+      ariaLabel={tool?.name ? `调用工具 · ${tool.name}` : '调用工具'}
       open={Boolean(tool)}
-      closable={!mutation.blocked}
-      keyboard={!mutation.blocked}
-      mask={{ closable: !mutation.blocked }}
+      canClose={() => !mutation.blocked}
       title={tool?.name}
       onClose={close}
       extra={
@@ -95,7 +97,7 @@ export function GatewayToolInvokeDrawer({
           <Button
             type="primary"
             disabled={mutation.blocked}
-            icon={<SendOutlined />}
+            icon={<AnimatedIcon name="send" />}
             loading={mutation.isPending}
             onClick={() => void submit()}
           >
@@ -159,7 +161,7 @@ export function GatewayToolInvokeDrawer({
                         disabled={mutation.blocked}
                         aria-label="删除 Secret reference"
                         tooltip="删除"
-                        icon={<DeleteOutlined />}
+                        icon={<AnimatedIcon name="trash-2" />}
                         onClick={() => remove(field.name)}
                       />
                     </Space>
@@ -167,7 +169,7 @@ export function GatewayToolInvokeDrawer({
                   <Button
                     disabled={mutation.blocked}
                     type="dashed"
-                    icon={<PlusOutlined />}
+                    icon={<AnimatedIcon name="plus" />}
                     onClick={() => add()}
                   >
                     添加 Secret reference
@@ -197,6 +199,6 @@ export function GatewayToolInvokeDrawer({
           ) : null}
         </Space>
       ) : null}
-    </Drawer>
+    </SplitInspector>
   )
 }

@@ -1,7 +1,8 @@
-import { KeyOutlined, PlusOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type { TableColumnsType } from 'antd'
-import { Button, Card, Descriptions, Drawer, Input, Space, Typography } from 'antd'
+import { Button, Card, Descriptions, Input, Space, Typography } from 'antd'
 import { AdminTable } from '@/components/admin-table'
+import { SplitInspector } from '@/components/split-card-drawer'
 import {
   ManagementKeywordField,
   ManagementQueryActions,
@@ -150,7 +151,7 @@ export function GatewayTokensSection({
             <ManagementTableToolbar>
               <Button
                 type="primary"
-                icon={<PlusOutlined />}
+                icon={<AnimatedIcon name="plus" />}
                 disabled={!canCreate}
                 onClick={onCreateServiceAccount}
               >
@@ -160,9 +161,16 @@ export function GatewayTokensSection({
           }
         />
       </Space>
-      <Drawer
+      <SplitInspector
         destroyOnHidden
-        size="large"
+        width={400}
+        defaultWide
+        dataTestId="copilot-gateway-service-tokens-inspector"
+        ariaLabel={
+          managedServiceAccount
+            ? `服务账号密钥 · ${managedServiceAccount.name}`
+            : '服务账号密钥'
+        }
         open={Boolean(managedServiceAccount)}
         onClose={onCloseManagedServiceAccount}
         title={
@@ -183,7 +191,7 @@ export function GatewayTokensSection({
               <Button
                 type="primary"
                 size="small"
-                icon={<KeyOutlined />}
+                icon={<AnimatedIcon name="key" />}
                 disabled={!canCreate || managedServiceAccount.status !== 'active'}
                 onClick={() => onIssueServiceToken(managedServiceAccount)}
               >
@@ -254,7 +262,7 @@ export function GatewayTokensSection({
             </Card>
           </Space>
         ) : null}
-      </Drawer>
+      </SplitInspector>
     </>
   )
 }

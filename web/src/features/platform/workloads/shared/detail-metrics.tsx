@@ -1,14 +1,16 @@
+import { WorkloadFinOpsEntry } from '../../workload-finops/entry'
+import type { FinOpsKind, FinOpsTarget } from '../../workload-finops/kinds'
 import { ManagementState } from '@/components/management-list'
 import { buildCompactChartSpec, type CompactChartLine } from '@/components/resource-metrics-panel'
 import { formatWorkloadMetricValue } from './workload-metrics-format'
 import { useI18n } from '@/i18n'
 import { parseCpuValue, parseMemoryValue } from '@/features/platform/workloads-model'
 import type { MetricSeries, ResourceMetrics, ResourceQuantity } from '@/types'
-import { QuestionCircleOutlined, ReloadOutlined } from '@ant-design/icons'
 import { LineChart } from '@visactor/react-vchart'
 import { Button, Card, Segmented, theme, Tooltip, Typography } from 'antd'
 
 import './detail-observability.css'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const blue = 'var(--soha-primary)'
 const teal = 'var(--soha-accent-teal)'
@@ -29,6 +31,7 @@ export function WorkloadDetailMetrics({
   mode = 'pod',
   emptyDescription,
   scopeDescription,
+  finOps,
 }: {
   data?: ResourceMetrics
   loading?: boolean
@@ -42,6 +45,7 @@ export function WorkloadDetailMetrics({
   mode?: 'pod' | 'workload'
   emptyDescription?: string
   scopeDescription?: string
+  finOps?: { kind: FinOpsKind; target: FinOpsTarget }
 }) {
   const { localeCode } = useI18n()
   const { token } = theme.useToken()
@@ -117,6 +121,7 @@ export function WorkloadDetailMetrics({
             {data.source === 'prometheus' ? 'Prometheus' : data.source}
           </Typography.Text>
         )}
+        {finOps && <WorkloadFinOpsEntry key={JSON.stringify(finOps)} {...finOps} />}
         <Segmented
           aria-label={zh ? '指标时间范围' : 'Metric time range'}
           value={rangeMinutes}
@@ -130,7 +135,7 @@ export function WorkloadDetailMetrics({
         />
         <Button
           type="text"
-          icon={<ReloadOutlined />}
+          icon={<AnimatedIcon name="refresh-cw" />}
           loading={refreshing ?? loading}
           aria-label={zh ? '刷新指标' : 'Refresh metrics'}
           onClick={onRefresh}
@@ -240,7 +245,7 @@ export function WorkloadDetailMetrics({
                   ) : help ? (
                     <Tooltip title={help}>
                       <span tabIndex={0} aria-label={help}>
-                        <QuestionCircleOutlined />
+                        <AnimatedIcon name="circle-help" />
                       </span>
                     </Tooltip>
                   ) : undefined

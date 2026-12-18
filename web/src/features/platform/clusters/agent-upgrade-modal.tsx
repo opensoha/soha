@@ -7,7 +7,6 @@ import {
 import { useI18n } from '@/i18n'
 import { toScopeKey } from '@/types'
 import { readableQueryData } from '@/utils/query-feedback'
-import { ReloadOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Descriptions, Form, Input, Modal, Space, Spin } from 'antd'
 import { useEffect, useState } from 'react'
@@ -15,6 +14,8 @@ import { clusterKeys } from './keys'
 import { clusterMutations } from './mutations'
 import { clusterQueries } from './queries'
 import type { Cluster } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 export function AgentUpgradeModal({ cluster, onClose }: { cluster: Cluster; onClose: () => void }) {
   const { localeCode } = useI18n()
@@ -99,6 +100,8 @@ export function AgentUpgradeModal({ cluster, onClose }: { cluster: Cluster; onCl
           },
         )
       }}
+      style={viewportModalStyle}
+      styles={operationModalStyles}
     >
       <ReadFeedback canRead={statusQuery.isEnabled} query={statusQuery} label="Agent 状态" />
 
@@ -210,7 +213,7 @@ export function AgentUpgradeModal({ cluster, onClose }: { cluster: Cluster; onCl
           />
         ) : null}
         <Button
-          icon={<ReloadOutlined />}
+          icon={<AnimatedIcon name="refresh-cw" />}
           loading={statusQuery.isFetching}
           onClick={() => void statusQuery.refetch()}
         >

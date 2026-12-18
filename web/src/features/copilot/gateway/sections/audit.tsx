@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { DashboardOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type { TableColumnsType, TabsProps } from 'antd'
-import { Button, DatePicker, Drawer, Input, Select, Space, Tabs } from 'antd'
+import { Button, DatePicker, Input, Select, Space, Tabs } from 'antd'
 import { AdminTable } from '@/components/admin-table'
+import { SplitInspector } from '@/components/split-card-drawer'
 import {
   ManagementQueryActions,
   ManagementQueryField,
@@ -194,7 +195,7 @@ export function GatewayCallLogsSection({
   const operationsToolbar = hasOperations ? (
     <ManagementTableToolbar>
       <Button
-        icon={<DashboardOutlined />}
+        icon={<AnimatedIcon name="gauge" />}
         onClick={() => onTabChange(operationsCapacityTab ? 'operations' : 'operations-evidence')}
       >
         容量与运维
@@ -498,9 +499,12 @@ export function GatewayCallLogsSection({
         </Space>
       )}
       {hasOperations ? (
-        <Drawer
+        <SplitInspector
           title="容量与运维"
-          size="min(1040px, 100vw)"
+          width={400}
+          defaultWide
+          dataTestId="copilot-gateway-operations-inspector"
+          ariaLabel="容量与运维"
           open={opsDrawerOpen}
           onClose={() => onTabChange(lastLogTab)}
           destroyOnHidden
@@ -516,7 +520,7 @@ export function GatewayCallLogsSection({
               items={operationsItems}
             />
           )}
-        </Drawer>
+        </SplitInspector>
       ) : null}
     </>
   )

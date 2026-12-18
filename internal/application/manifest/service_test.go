@@ -3,6 +3,7 @@ package manifest
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainmanifest "github.com/opensoha/soha/internal/domain/manifest"
 	"github.com/opensoha/soha/internal/platform/apperrors"
+	"github.com/opensoha/soha/internal/policy"
 )
 
 type testRoleReader struct{}
@@ -494,5 +496,106 @@ func TestSaveEmptyConfigurationRevisionRequiresGitSource(t *testing.T) {
 				t.Fatalf("empty Git revision published as renderable: %v", err)
 			}
 		})
+	}
+}
+
+type twoAppApplications struct{}
+
+func (twoAppApplications) List(context.Context, domainidentity.Principal, domainapp.Filter) ([]domainapp.App, error) {
+	return []domainapp.App{
+		{ID: "app-a", Key: "app-a", Group: "commerce", BusinessLineID: "finance"},
+		{ID: "app-b", Key: "app-b", Group: "commerce", BusinessLineID: "finance"},
+	}, nil
+}
+
+func (twoAppApplications) Get(_ context.Context, _ domainidentity.Principal, id string) (domainapp.App, error) {
+	if id != "app-a" && id != "app-b" {
+		return domainapp.App{}, apperrors.ErrNotFound
+	}
+	return domainapp.App{ID: id, Key: id, Group: "commerce", BusinessLineID: "finance"}, nil
+}
+
+func (twoAppApplications) GetService(context.Context, domainidentity.Principal, string, string) (domainapp.Service, error) {
+	return domainapp.Service{}, apperrors.ErrNotFound
+}
+
+type splitNSAuthorizer struct{}
+
+func (splitNSAuthorizer) Authorize(_ context.Context, req domainaccess.Request) (domainaccess.Decision, error) {
+	allowed := (req.Delivery.ApplicationID == "app-a" && req.Namespace.Namespace == "ns-1") ||
+		(req.Delivery.ApplicationID == "app-b" && req.Namespace.Namespace == "ns-2")
+	if !allowed {
+		return domainaccess.Decision{Reason: "cross-app namespace denied"}, nil
+	}
+	return domainaccess.Decision{Allowed: true}, nil
+}
+
+func TestListMultiNamespaceCrossAppFailClosedAndExplicitAppDenial(t *testing.T) {
+	repo := &testRepository{item: domainmanifest.Package{ID: "pkg-1", ApplicationID: "app-a"}}
+	service := New(repo, twoAppApplications{}, testEnvironments{}, testClusters{}, splitNSAuthorizer{}, appaccess.NewPermissionResolver(testRoleReader{}), nil, nil)
+
+	// Disjoint per-app permissions: app-a only sees ns-1, app-b only sees ns-2.
+	// Requesting ns-1,ns-2 without an explicit app must fail closed (neither app covers both allowedNS).
+	page, err := service.List(context.Background(), testPrincipal(), domainmanifest.Filter{
+		ClusterID:  "dev-1",
+		Namespaces: []string{"ns-1", "ns-2"},
+	})
+	if err != nil {
+		t.Fatalf("List() multi-app error = %v", err)
+	}
+	if len(page.Items) != 0 || page.Total != 0 {
+		t.Fatalf("List() = %+v, want fail-closed empty page without cross-app namespace leak", page)
+	}
+
+	// Explicit app-a requesting ns-1,ns-2 must fail with ErrAccessDenied since ns-2 is denied for app-a.
+	if _, err := service.List(context.Background(), testPrincipal(), domainmanifest.Filter{
+		ClusterID:     "dev-1",
+		ApplicationID: "app-a",
+		Namespaces:    []string{"ns-1", "ns-2"},
+	}); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("List() explicit app multi-ns error = %v, want ErrAccessDenied", err)
+	}
+}
+
+type manifestListPolicyRepository struct {
+	deniedNamespace string
+	reads           int
+}
+
+func (r *manifestListPolicyRepository) ListPolicies(context.Context) ([]domainaccess.Policy, error) {
+	r.reads++
+	return append(appaccess.DefaultPolicies(), domainaccess.Policy{
+		ID:         "deny-manifest-list",
+		Effect:     domainaccess.EffectDeny,
+		Priority:   300,
+		Actions:    []domainaccess.Action{domainaccess.ActionList},
+		Namespaces: domainaccess.NamespaceMatcher{Names: []string{r.deniedNamespace}},
+		Resources:  domainaccess.ResourceMatcher{Kinds: []string{"ManifestPackage"}},
+	}), nil
+}
+
+func TestListReusesPolicyDataAndEvaluatesEachScope(t *testing.T) {
+	repo := &testRepository{}
+	policies := &manifestListPolicyRepository{deniedNamespace: "ns-2"}
+	authorizer := appaccess.New(policy.NewEngine(), policies, nil, nil)
+	permissions := appaccess.NewPermissionResolver(testRoleReader{})
+	authorizer.SetPermissionResolver(permissions)
+	service := New(repo, twoAppApplications{}, testEnvironments{}, testClusters{}, authorizer, permissions, nil, nil)
+	filter := domainmanifest.Filter{ClusterID: "dev-1", Namespaces: []string{"ns-1", "ns-2", "ns-3"}}
+
+	if _, err := service.List(t.Context(), testPrincipal(), filter); err != nil {
+		t.Fatal(err)
+	}
+	if policies.reads != 1 || !slices.Equal(repo.filter.Namespaces, []string{"ns-1", "ns-3"}) ||
+		!slices.Equal(repo.filter.ApplicationIDs, []string{"app-a", "app-b"}) {
+		t.Fatalf("first list policy reads = %d, filter = %+v", policies.reads, repo.filter)
+	}
+
+	policies.deniedNamespace = "ns-1"
+	if _, err := service.List(t.Context(), testPrincipal(), filter); err != nil {
+		t.Fatal(err)
+	}
+	if policies.reads != 2 || !slices.Equal(repo.filter.Namespaces, []string{"ns-2", "ns-3"}) {
+		t.Fatalf("second list policy reads = %d, filter = %+v", policies.reads, repo.filter)
 	}
 }

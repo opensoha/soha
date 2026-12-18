@@ -63,10 +63,11 @@ func TestDeliveryWorkbenchHTTPAndTypedInputs(t *testing.T) {
 		{[]string{"blueprints", "usage", "blueprint-1"}, "GET", "/api/v1/delivery/blueprints/blueprint-1/usage", "", `{"data":{"templateKind":"blueprint","templateId":"blueprint-1"}}`},
 		{[]string{"blueprints", "render", "blueprint-1", "--yes"}, "POST", "/api/v1/delivery/blueprints/blueprint-1/render-spec", "", `{"data":{}}`},
 		{[]string{"manifests", "list", "--application-id", "app-1"}, "GET", "/api/v1/delivery/manifest-packages?applicationId=app-1&page=1&pageSize=20", "", `{"data":{"items":[],"page":1,"pageSize":20,"total":0}}`},
+		{[]string{"manifests", "list", "--application-id", "app-1", "--namespace", "team-a"}, "GET", "/api/v1/delivery/manifest-packages?applicationId=app-1&namespaces=team-a&page=1&pageSize=20", "", `{"data":{"items":[],"page":1,"pageSize":20,"total":0}}`},
 		{[]string{"manifests", "get", "package-1"}, "GET", "/api/v1/delivery/manifest-packages/package-1", "", `{"data":{"id":"package-1"}}`},
 		{[]string{"manifests", "revisions", "package-1"}, "GET", "/api/v1/delivery/manifest-packages/package-1/revisions", "", `{"data":[{"id":"revision-1","packageId":"package-1","version":1,"files":[],"bindings":[],"createdAt":"2026-10-25T00:00:00Z"}]}`},
 		{[]string{"manifests", "bindings", "package-1"}, "GET", "/api/v1/delivery/manifest-packages/package-1/bindings", "", `{"data":[{"id":"binding-1","packageId":"package-1"}]}`},
-		{[]string{"manifest-deployments", "list", "--phase", "converged"}, "GET", "/api/v1/delivery/manifest-deployments?page=1&pageSize=20&phase=converged", "", `{"data":{"items":[],"page":1,"pageSize":20,"total":0}}`},
+		{[]string{"manifest-deployments", "list", "--phase", "converged", "--namespace", "team-a"}, "GET", "/api/v1/delivery/manifest-deployments?namespace=team-a&page=1&pageSize=20&phase=converged", "", `{"data":{"items":[],"page":1,"pageSize":20,"total":0}}`},
 	} {
 		t.Run(strings.Join(test.args[:2], "/"), func(t *testing.T) {
 			var requests atomic.Int32

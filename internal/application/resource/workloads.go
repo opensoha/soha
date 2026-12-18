@@ -14,20 +14,22 @@ import (
 )
 
 func (w *Workloads) ListDeployments(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string) ([]domainresource.DeploymentView, error) {
-	return listWorkloadResources(ctx, w, principal, clusterID, namespace, workloadListSpec[domainresource.DeploymentView]{
-		kind: "Deployment", auditText: "listed deployments",
-		agent: func(client WorkloadAgent) ([]domainresource.DeploymentView, error) {
-			return client.ListDeployments(ctx, namespace)
-		},
-		direct: func() ([]domainresource.DeploymentView, string, error) {
-			return w.direct.ListDeployments(ctx, clusterID, namespace)
-		},
-		namespaceOf: func(item domainresource.DeploymentView) string { return item.Namespace }, populate: populateAllowedActionsDeployments,
-		narrow: func(items []domainresource.DeploymentView, allowed []string) {
-			for index := range items {
-				items[index].AllowedActions = narrowAllowedActions(items[index].AllowedActions, allowed)
-			}
-		},
+	return listInNamespaces(ctx, namespace, func(ns string) ([]domainresource.DeploymentView, error) {
+		return listWorkloadResources(ctx, w, principal, clusterID, ns, workloadListSpec[domainresource.DeploymentView]{
+			kind: "Deployment", auditText: "listed deployments",
+			agent: func(client WorkloadAgent) ([]domainresource.DeploymentView, error) {
+				return client.ListDeployments(ctx, ns)
+			},
+			direct: func() ([]domainresource.DeploymentView, string, error) {
+				return w.direct.ListDeployments(ctx, clusterID, ns)
+			},
+			namespaceOf: func(item domainresource.DeploymentView) string { return item.Namespace }, populate: populateAllowedActionsDeployments,
+			narrow: func(items []domainresource.DeploymentView, allowed []string) {
+				for index := range items {
+					items[index].AllowedActions = narrowAllowedActions(items[index].AllowedActions, allowed)
+				}
+			},
+		})
 	})
 }
 
@@ -308,69 +310,79 @@ func (w *Workloads) RollbackDeployment(ctx context.Context, principal domainiden
 }
 
 func (w *Workloads) ListStatefulSets(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string) ([]domainresource.StatefulSetView, error) {
-	return listWorkloadResources(ctx, w, principal, clusterID, namespace, workloadListSpec[domainresource.StatefulSetView]{
-		kind: "StatefulSet", auditText: "listed statefulsets",
-		agent: func(client WorkloadAgent) ([]domainresource.StatefulSetView, error) {
-			return client.ListStatefulSets(ctx, namespace)
-		},
-		direct: func() ([]domainresource.StatefulSetView, string, error) {
-			return w.direct.ListStatefulSets(ctx, clusterID, namespace)
-		},
-		namespaceOf: func(item domainresource.StatefulSetView) string { return item.Namespace }, populate: populateAllowedActionsStatefulSets,
+	return listInNamespaces(ctx, namespace, func(ns string) ([]domainresource.StatefulSetView, error) {
+		return listWorkloadResources(ctx, w, principal, clusterID, ns, workloadListSpec[domainresource.StatefulSetView]{
+			kind: "StatefulSet", auditText: "listed statefulsets",
+			agent: func(client WorkloadAgent) ([]domainresource.StatefulSetView, error) {
+				return client.ListStatefulSets(ctx, ns)
+			},
+			direct: func() ([]domainresource.StatefulSetView, string, error) {
+				return w.direct.ListStatefulSets(ctx, clusterID, ns)
+			},
+			namespaceOf: func(item domainresource.StatefulSetView) string { return item.Namespace }, populate: populateAllowedActionsStatefulSets,
+		})
 	})
 }
 
 func (w *Workloads) ListDaemonSets(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string) ([]domainresource.DaemonSetView, error) {
-	return listWorkloadResources(ctx, w, principal, clusterID, namespace, workloadListSpec[domainresource.DaemonSetView]{
-		kind: "DaemonSet", auditText: "listed daemonsets",
-		agent: func(client WorkloadAgent) ([]domainresource.DaemonSetView, error) {
-			return client.ListDaemonSets(ctx, namespace)
-		},
-		direct: func() ([]domainresource.DaemonSetView, string, error) {
-			return liveWorkload(func() ([]domainresource.DaemonSetView, error) {
-				return w.direct.ListDaemonSets(ctx, clusterID, namespace)
-			})
-		},
-		namespaceOf: func(item domainresource.DaemonSetView) string { return item.Namespace }, populate: populateAllowedActionsDaemonSets,
+	return listInNamespaces(ctx, namespace, func(ns string) ([]domainresource.DaemonSetView, error) {
+		return listWorkloadResources(ctx, w, principal, clusterID, ns, workloadListSpec[domainresource.DaemonSetView]{
+			kind: "DaemonSet", auditText: "listed daemonsets",
+			agent: func(client WorkloadAgent) ([]domainresource.DaemonSetView, error) {
+				return client.ListDaemonSets(ctx, ns)
+			},
+			direct: func() ([]domainresource.DaemonSetView, string, error) {
+				return liveWorkload(func() ([]domainresource.DaemonSetView, error) {
+					return w.direct.ListDaemonSets(ctx, clusterID, ns)
+				})
+			},
+			namespaceOf: func(item domainresource.DaemonSetView) string { return item.Namespace }, populate: populateAllowedActionsDaemonSets,
+		})
 	})
 }
 
 func (w *Workloads) ListJobs(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string) ([]domainresource.JobView, error) {
-	return listWorkloadResources(ctx, w, principal, clusterID, namespace, workloadListSpec[domainresource.JobView]{
-		kind: "Job", auditText: "listed jobs",
-		agent: func(client WorkloadAgent) ([]domainresource.JobView, error) { return client.ListJobs(ctx, namespace) },
-		direct: func() ([]domainresource.JobView, string, error) {
-			return liveWorkload(func() ([]domainresource.JobView, error) { return w.direct.ListJobs(ctx, clusterID, namespace) })
-		},
-		namespaceOf: func(item domainresource.JobView) string { return item.Namespace }, populate: populateAllowedActionsJobs,
+	return listInNamespaces(ctx, namespace, func(ns string) ([]domainresource.JobView, error) {
+		return listWorkloadResources(ctx, w, principal, clusterID, ns, workloadListSpec[domainresource.JobView]{
+			kind: "Job", auditText: "listed jobs",
+			agent: func(client WorkloadAgent) ([]domainresource.JobView, error) { return client.ListJobs(ctx, ns) },
+			direct: func() ([]domainresource.JobView, string, error) {
+				return liveWorkload(func() ([]domainresource.JobView, error) { return w.direct.ListJobs(ctx, clusterID, ns) })
+			},
+			namespaceOf: func(item domainresource.JobView) string { return item.Namespace }, populate: populateAllowedActionsJobs,
+		})
 	})
 }
 
 func (w *Workloads) ListCronJobs(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string) ([]domainresource.CronJobView, error) {
-	return listWorkloadResources(ctx, w, principal, clusterID, namespace, workloadListSpec[domainresource.CronJobView]{
-		kind: "CronJob", auditText: "listed cronjobs",
-		agent: func(client WorkloadAgent) ([]domainresource.CronJobView, error) {
-			return client.ListCronJobs(ctx, namespace)
-		},
-		direct: func() ([]domainresource.CronJobView, string, error) {
-			return liveWorkload(func() ([]domainresource.CronJobView, error) { return w.direct.ListCronJobs(ctx, clusterID, namespace) })
-		},
-		namespaceOf: func(item domainresource.CronJobView) string { return item.Namespace }, populate: populateAllowedActionsCronJobs,
+	return listInNamespaces(ctx, namespace, func(ns string) ([]domainresource.CronJobView, error) {
+		return listWorkloadResources(ctx, w, principal, clusterID, ns, workloadListSpec[domainresource.CronJobView]{
+			kind: "CronJob", auditText: "listed cronjobs",
+			agent: func(client WorkloadAgent) ([]domainresource.CronJobView, error) {
+				return client.ListCronJobs(ctx, ns)
+			},
+			direct: func() ([]domainresource.CronJobView, string, error) {
+				return liveWorkload(func() ([]domainresource.CronJobView, error) { return w.direct.ListCronJobs(ctx, clusterID, ns) })
+			},
+			namespaceOf: func(item domainresource.CronJobView) string { return item.Namespace }, populate: populateAllowedActionsCronJobs,
+		})
 	})
 }
 
 func (w *Workloads) ListReplicaSets(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string) ([]domainresource.ReplicaSetView, error) {
-	return listWorkloadResources(ctx, w, principal, clusterID, namespace, workloadListSpec[domainresource.ReplicaSetView]{
-		kind: "ReplicaSet", auditText: "listed replicasets",
-		agent: func(client WorkloadAgent) ([]domainresource.ReplicaSetView, error) {
-			return client.ListReplicaSets(ctx, namespace)
-		},
-		direct: func() ([]domainresource.ReplicaSetView, string, error) {
-			return liveWorkload(func() ([]domainresource.ReplicaSetView, error) {
-				return w.direct.ListReplicaSets(ctx, clusterID, namespace)
-			})
-		},
-		namespaceOf: func(item domainresource.ReplicaSetView) string { return item.Namespace }, populate: populateAllowedActionsReplicaSets,
+	return listInNamespaces(ctx, namespace, func(ns string) ([]domainresource.ReplicaSetView, error) {
+		return listWorkloadResources(ctx, w, principal, clusterID, ns, workloadListSpec[domainresource.ReplicaSetView]{
+			kind: "ReplicaSet", auditText: "listed replicasets",
+			agent: func(client WorkloadAgent) ([]domainresource.ReplicaSetView, error) {
+				return client.ListReplicaSets(ctx, ns)
+			},
+			direct: func() ([]domainresource.ReplicaSetView, string, error) {
+				return liveWorkload(func() ([]domainresource.ReplicaSetView, error) {
+					return w.direct.ListReplicaSets(ctx, clusterID, ns)
+				})
+			},
+			namespaceOf: func(item domainresource.ReplicaSetView) string { return item.Namespace }, populate: populateAllowedActionsReplicaSets,
+		})
 	})
 }
 
@@ -392,17 +404,19 @@ func (w *Workloads) GetReplicaSetDetail(ctx context.Context, principal domainide
 }
 
 func (w *Workloads) ListHorizontalPodAutoscalers(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string) ([]domainresource.HorizontalPodAutoscalerView, error) {
-	return listWorkloadResources(ctx, w, principal, clusterID, namespace, workloadListSpec[domainresource.HorizontalPodAutoscalerView]{
-		kind: "HorizontalPodAutoscaler", auditText: "listed hpas",
-		agent: func(client WorkloadAgent) ([]domainresource.HorizontalPodAutoscalerView, error) {
-			return client.ListHorizontalPodAutoscalers(ctx, namespace)
-		},
-		direct: func() ([]domainresource.HorizontalPodAutoscalerView, string, error) {
-			return liveWorkload(func() ([]domainresource.HorizontalPodAutoscalerView, error) {
-				return w.direct.ListHorizontalPodAutoscalers(ctx, clusterID, namespace)
-			})
-		},
-		namespaceOf: func(item domainresource.HorizontalPodAutoscalerView) string { return item.Namespace }, populate: populateAllowedActionsHorizontalPodAutoscalers,
+	return listInNamespaces(ctx, namespace, func(ns string) ([]domainresource.HorizontalPodAutoscalerView, error) {
+		return listWorkloadResources(ctx, w, principal, clusterID, ns, workloadListSpec[domainresource.HorizontalPodAutoscalerView]{
+			kind: "HorizontalPodAutoscaler", auditText: "listed hpas",
+			agent: func(client WorkloadAgent) ([]domainresource.HorizontalPodAutoscalerView, error) {
+				return client.ListHorizontalPodAutoscalers(ctx, ns)
+			},
+			direct: func() ([]domainresource.HorizontalPodAutoscalerView, string, error) {
+				return liveWorkload(func() ([]domainresource.HorizontalPodAutoscalerView, error) {
+					return w.direct.ListHorizontalPodAutoscalers(ctx, clusterID, ns)
+				})
+			},
+			namespaceOf: func(item domainresource.HorizontalPodAutoscalerView) string { return item.Namespace }, populate: populateAllowedActionsHorizontalPodAutoscalers,
+		})
 	})
 }
 
@@ -424,17 +438,19 @@ func (w *Workloads) GetHorizontalPodAutoscalerDetail(ctx context.Context, princi
 }
 
 func (w *Workloads) ListPodDisruptionBudgets(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string) ([]domainresource.PodDisruptionBudgetView, error) {
-	return listWorkloadResources(ctx, w, principal, clusterID, namespace, workloadListSpec[domainresource.PodDisruptionBudgetView]{
-		kind: "PodDisruptionBudget", auditText: "listed pod disruption budgets",
-		agent: func(client WorkloadAgent) ([]domainresource.PodDisruptionBudgetView, error) {
-			return client.ListPodDisruptionBudgets(ctx, namespace)
-		},
-		direct: func() ([]domainresource.PodDisruptionBudgetView, string, error) {
-			return liveWorkload(func() ([]domainresource.PodDisruptionBudgetView, error) {
-				return w.direct.ListPodDisruptionBudgets(ctx, clusterID, namespace)
-			})
-		},
-		namespaceOf: func(item domainresource.PodDisruptionBudgetView) string { return item.Namespace }, populate: populateAllowedActionsPodDisruptionBudgets,
+	return listInNamespaces(ctx, namespace, func(ns string) ([]domainresource.PodDisruptionBudgetView, error) {
+		return listWorkloadResources(ctx, w, principal, clusterID, ns, workloadListSpec[domainresource.PodDisruptionBudgetView]{
+			kind: "PodDisruptionBudget", auditText: "listed pod disruption budgets",
+			agent: func(client WorkloadAgent) ([]domainresource.PodDisruptionBudgetView, error) {
+				return client.ListPodDisruptionBudgets(ctx, ns)
+			},
+			direct: func() ([]domainresource.PodDisruptionBudgetView, string, error) {
+				return liveWorkload(func() ([]domainresource.PodDisruptionBudgetView, error) {
+					return w.direct.ListPodDisruptionBudgets(ctx, clusterID, ns)
+				})
+			},
+			namespaceOf: func(item domainresource.PodDisruptionBudgetView) string { return item.Namespace }, populate: populateAllowedActionsPodDisruptionBudgets,
+		})
 	})
 }
 

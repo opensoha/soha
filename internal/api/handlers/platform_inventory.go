@@ -121,24 +121,6 @@ func (h *namespaceResourceHandler) ListNamespaces(c *gin.Context) {
 	}
 	apiresponse.Items(c, http.StatusOK, items)
 }
-func (h *namespaceResourceHandler) CreateNamespace(c *gin.Context) {
-	var req dto.NamespaceUpsertRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid namespace payload")
-		return
-	}
-	principal := apiMiddleware.PrincipalFromContext(c)
-	item, err := h.service.CreateNamespace(c.Request.Context(), principal, c.Param("clusterID"), domainresource.NamespaceUpsertInput{
-		Name:        req.Name,
-		Labels:      req.Labels,
-		Annotations: req.Annotations,
-	})
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.Item(c, http.StatusCreated, item)
-}
 func (h *namespaceResourceHandler) UpdateNamespace(c *gin.Context) {
 	var req dto.NamespaceUpsertRequest
 	if err := c.ShouldBindJSON(&req); err != nil {

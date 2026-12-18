@@ -236,9 +236,10 @@ export function NodeDetailPage() {
                 scope={scope}
                 pods={pods}
                 canReadPods={canReadPods && !podsQuery.isError}
-                monitoring={monitor.data}
+                metrics={monitor.metrics}
                 canReadMetrics={monitor.canRead}
                 metricsFailed={monitor.query.isError}
+                metricsLoading={monitor.query.isLoading}
                 onTabChange={setTab}
               />
             ),
@@ -291,11 +292,11 @@ export function NodeDetailPage() {
                 </div>
                 <Suspense fallback={<Spin />}>
                   <NodeDetailMetrics
-                    data={monitor.data}
-                    clusterId={clusterId}
-                    nodeName={nodeName}
+                    metrics={monitor.metrics}
+                    identity={node}
                     canRead={monitor.canRead}
                     failed={monitor.query.isError}
+                    loading={monitor.query.isLoading}
                   />
                 </Suspense>
               </>

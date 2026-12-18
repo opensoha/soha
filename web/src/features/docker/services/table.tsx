@@ -1,15 +1,10 @@
+import { SplitInspector } from '@/components/split-card-drawer'
 import { readableQueryData } from '@/utils/query-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
 import { ComputeMutationFeedback } from '@/features/compute'
 import { useState } from 'react'
-import { App, Drawer, Form, Select, Space, Typography } from 'antd'
+import { App, Form, Select, Space, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import {
-  FileTextOutlined,
-  PlayCircleOutlined,
-  PoweroffOutlined,
-  ReloadOutlined,
-} from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ManagementKeywordField,
@@ -39,15 +34,20 @@ import {
   useDockerOptions,
   useDockerPermissions,
 } from '../shared/ui'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 
 export function ServicesTable({
   embedded = false,
   fixedProjectId,
+  logInspectorActive,
+  onLogInspectorChange,
 }: {
   embedded?: boolean
   fixedProjectId?: string
+  logInspectorActive?: boolean
+  onLogInspectorChange?: (open: boolean) => void
 }) {
   const [filters, setFilters] = useState<DockerFilterState>({
     page: 1,
@@ -89,9 +89,9 @@ export function ServicesTable({
     filters.pageSize ?? (embedded ? 5 : 15),
   )
   const serviceActions = [
-    { action: 'restart', allowed: canRestartServices, icon: <ReloadOutlined /> },
-    { action: 'start', allowed: canStartServices, icon: <PlayCircleOutlined /> },
-    { action: 'stop', allowed: canStopServices, icon: <PoweroffOutlined /> },
+    { action: 'restart', allowed: canRestartServices, icon: <AnimatedIcon name="refresh-cw" /> },
+    { action: 'start', allowed: canStartServices, icon: <AnimatedIcon name="play-circle" /> },
+    { action: 'stop', allowed: canStopServices, icon: <AnimatedIcon name="power" /> },
   ].filter((item) => item.allowed)
   const columns: ColumnsType<DockerService> = [
     {
@@ -166,9 +166,12 @@ export function ServicesTable({
               ? [
                   {
                     key: 'logs',
-                    icon: <FileTextOutlined aria-hidden="true" />,
+                    icon: <AnimatedIcon name="results" />,
                     label: localeText(localeCode, '查看日志', 'View logs'),
-                    onClick: () => setLogService(record),
+                    onClick: () => {
+                      setLogService(record)
+                      onLogInspectorChange?.(true)
+                    },
                   },
                 ]
               : []),
@@ -186,16 +189,21 @@ export function ServicesTable({
   ]
   return (
     <>
-      <Drawer
+      <SplitInspector
         title={localeText(
           localeCode,
           `服务日志 · ${logService?.name ?? ''}`,
           `Service logs · ${logService?.name ?? ''}`,
         )}
-        open={logService !== null}
-        onClose={() => setLogService(null)}
-        size={960}
+        open={logService !== null && (logInspectorActive ?? true)}
+        onClose={() => {
+          setLogService(null)
+          onLogInspectorChange?.(false)
+        }}
+        width={400}
+        defaultWide
         destroyOnHidden
+        dataTestId="docker-service-logs-inspector"
       >
         {logService ? (
           <DockerProjectLogsPanel
@@ -207,7 +215,7 @@ export function ServicesTable({
             onServiceChange={() => {}}
           />
         ) : null}
-      </Drawer>
+      </SplitInspector>
       {!embedded && !fixedProjectId ? (
         <div className="soha-vrt-query">
           <ManagementQueryPanel

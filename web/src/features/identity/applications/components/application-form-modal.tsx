@@ -1,18 +1,10 @@
 import { ContextFeedback } from '@/components/context-feedback'
-import { operationModalStyles } from '@/components/modal-styles'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
 import { accessQueries } from '@/features/access'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { useI18n } from '@/i18n'
 import { readableQueryData } from '@/utils/query-feedback'
-import {
-  AppstoreOutlined,
-  DeleteOutlined,
-  LinkOutlined,
-  PlusOutlined,
-  QuestionCircleOutlined,
-  UploadOutlined,
-} from '@ant-design/icons'
 import type { IdentityApplicationOnboardingInput } from '@opensoha/contracts/gen/ts/sohaapi'
 import { useQuery } from '@tanstack/react-query'
 import type { FormInstance } from 'antd'
@@ -61,6 +53,7 @@ import {
   type IdentityApplicationFormValues,
   type IdentityApplicationTagOption,
 } from '../application-form-model'
+import { AnimatedIcon } from '@/components/animated-icon'
 const { Text } = Typography
 interface ApplicationIconInputProps {
   id?: string
@@ -92,7 +85,7 @@ function ApplicationIconInput({ id, value = '', onChange }: ApplicationIconInput
       <Avatar
         alt={t('identity.applications.iconPreview', '应用图标预览')}
         draggable={false}
-        icon={<AppstoreOutlined />}
+        icon={<AnimatedIcon name="layout-grid" />}
         shape="square"
         size={32}
         src={value || undefined}
@@ -109,7 +102,7 @@ function ApplicationIconInput({ id, value = '', onChange }: ApplicationIconInput
         onChange={(event) => onChange?.(event.target.value)}
       />
       <Button
-        icon={<UploadOutlined />}
+        icon={<AnimatedIcon name="upload" />}
         loading={reading}
         onClick={() => fileInputRef.current?.click()}
       >
@@ -118,7 +111,7 @@ function ApplicationIconInput({ id, value = '', onChange }: ApplicationIconInput
       {value ? (
         <Button
           aria-label={clearLabel}
-          icon={<DeleteOutlined />}
+          icon={<AnimatedIcon name="trash-2" />}
           type="text"
           onClick={() => onChange?.('')}
         />
@@ -381,7 +374,7 @@ export function ApplicationFormModal({
       }
       width={900}
       onCancel={onCancel}
-      style={{ top: 32 }}
+      style={viewportModalStyle}
       styles={operationModalStyles}
       closable={!blocked}
       okButtonProps={{ disabled: blocked }}
@@ -530,7 +523,7 @@ export function ApplicationFormModal({
           </Form.Item>
 
           <Form.Item label={t('identity.applications.launchUrl', '访问地址')} name="launchUrl">
-            <Input prefix={<LinkOutlined />} placeholder="https://app.example.com" />
+            <Input prefix={<AnimatedIcon name="link" />} placeholder="https://app.example.com" />
           </Form.Item>
 
           <div className="soha-identity-form-grid">
@@ -597,17 +590,21 @@ export function ApplicationFormModal({
                     <Space size={4}>
                       <Text strong>{t('identity.applications.accessControl', '访问控制')}</Text>
                       <Tooltip title={assignmentHint} trigger={['hover', 'focus']}>
-                        <QuestionCircleOutlined
+                        <span
+                          className="soha-icon-trigger"
                           aria-label={t(
                             'identity.applications.assignmentHintLabel',
                             '访问控制说明',
                           )}
                           tabIndex={0}
-                        />
+                          style={{ display: 'inline-flex', alignItems: 'center' }}
+                        >
+                          <AnimatedIcon name="circle-help" />
+                        </span>
                       </Tooltip>
                     </Space>
                     <Button
-                      icon={<PlusOutlined />}
+                      icon={<AnimatedIcon name="plus" />}
                       size="small"
                       onClick={() => add({ effect: 'allow', subjectIds: [], subjectType: 'role' })}
                       disabled={blocked}
@@ -660,7 +657,7 @@ export function ApplicationFormModal({
                         <Button
                           aria-label={t('identity.applications.removeAssignment', '删除访问授权')}
                           danger
-                          icon={<DeleteOutlined />}
+                          icon={<AnimatedIcon name="trash-2" />}
                           onClick={() => remove(field.name)}
                           disabled={blocked}
                         />
@@ -674,10 +671,14 @@ export function ApplicationFormModal({
               <Space size={4}>
                 <Text strong>{t('identity.applications.accessConditions', '访问条件')}</Text>
                 <Tooltip title={conditionHint} trigger={['hover', 'focus']}>
-                  <QuestionCircleOutlined
+                  <span
+                    className="soha-icon-trigger"
                     aria-label={t('identity.applications.conditionHintLabel', '访问条件说明')}
                     tabIndex={0}
-                  />
+                    style={{ display: 'inline-flex', alignItems: 'center' }}
+                  >
+                    <AnimatedIcon name="circle-help" />
+                  </span>
                 </Tooltip>
               </Space>
               <div className="soha-identity-policy-conditions">

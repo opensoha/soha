@@ -10,6 +10,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { DeploymentDetailPage } from './detail-page'
 
 const testState = vi.hoisted(() => ({
+  openSession: vi.fn(),
   history: [] as RolloutHistory[],
   historyError: false,
   yamlViewUnavailable: false,
@@ -53,6 +54,8 @@ const apiGetMock = vi.hoisted(() =>
           pods: [
             {
               name: 'prometheus-0',
+              uid: 'prometheus-pod-uid',
+              allowedActions: ['logs', 'exec'],
               namespace: 'url-namespace',
               phase: 'Running',
               podIp: '10.20.0.1',
@@ -71,6 +74,19 @@ const apiGetMock = vi.hoisted(() =>
             },
           ],
         },
+      }
+    }
+    if (path.includes('/workloads/pods?')) {
+      return {
+        data: [
+          {
+            name: 'prometheus-0',
+            namespace: 'url-namespace',
+            uid: 'prometheus-pod-uid',
+            phase: 'Running',
+            allowedActions: ['view', 'logs', 'exec'],
+          },
+        ],
       }
     }
     if (path.includes('/rollout-status?')) {
@@ -116,6 +132,10 @@ const apiGetMock = vi.hoisted(() =>
     return { data: [] }
   }),
 )
+
+vi.mock('@/features/platform/session-dock', () => ({
+  useRealtimeSessionDock: () => ({ openSession: testState.openSession }),
+}))
 
 vi.mock('@/services/api-client', () => ({
   api: {
@@ -312,14 +332,33 @@ function clickTab(container: HTMLElement, label: string) {
 
 describe('deployment detail page boundaries', () => {
   it('shows the eight tabs and only the approved four header actions', async () => {
+    testState.permissions.push('platform.pods.logs', 'platform.pods.exec')
     const container = await renderDetail()
     expect(container.querySelector('h1')?.textContent).toBe('prometheus')
     expect(
       Array.from(container.querySelectorAll('[role="tab"]')).map((tab) => tab.textContent),
     ).toEqual(['Overview', 'Pods', '版本历史', '事件', '指标', '关联资源', '交付联动', 'YAML'])
     const actions = container.querySelector('.soha-workload-detail-actions')!
-    expect(actions.textContent).toContain('扩缩容')
-    expect(actions.querySelector('[aria-label="重启"]')).not.toBeNull()
+    expect(actions.textContent).not.toContain('扩缩容')
+    expect(actions.querySelector('[aria-label="重启"]')).toBeNull()
+    const logs = Array.from(actions.querySelectorAll('button')).find(
+      (button) => button.textContent === '日志',
+    )
+    const terminal = Array.from(actions.querySelectorAll('button')).find(
+      (button) => button.textContent === '终端',
+    )
+    expect(logs?.disabled).toBe(false)
+    expect(terminal?.disabled).toBe(false)
+    await act(async () => logs?.click())
+    expect(testState.openSession).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        kind: 'logs',
+        clusterId: 'url-cluster',
+        namespace: 'url-namespace',
+        podName: 'prometheus-0',
+        podUid: 'prometheus-pod-uid',
+      }),
+    )
     expect(actions.querySelector('[aria-label="删除"]')).not.toBeNull()
     expect(actions.textContent).not.toContain('YAML')
     expect(actions.textContent).not.toContain('回滚')
@@ -375,23 +414,32 @@ describe('deployment detail page boundaries', () => {
     expect(container.querySelectorAll('.soha-pod-detail-metric-card')).toHaveLength(4)
     await act(async () => clickTab(container, '事件'))
     await flushAsyncWork()
-    expect(paths().some((path) => path.includes('/events?namespace=url-namespace'))).toBe(true)
+    expect(paths().some((path) => path.includes('/events?namespaces=url-namespace'))).toBe(true)
     expect(container.textContent).toContain('没有匹配的 Deployment 事件')
+  })
+
+  it('loads scoped Deployment YAML read-only without update permission', async () => {
+    const container = await renderDetail()
     await act(async () => clickTab(container, 'YAML'))
     await flushAsyncWork()
-    expect(container.querySelector('[data-testid="yaml-editor"]')).not.toBeNull()
+    expect(
+      apiGetMock.mock.calls.map(([path]) => path).filter((path) => path.includes('/yaml?')),
+    ).toEqual([
+      '/clusters/url-cluster/workloads/deployments/prometheus/yaml?namespace=url-namespace',
+    ])
     expect(
       container.querySelector('[data-testid="yaml-editor"]')?.getAttribute('data-read-only'),
     ).toBe('true')
   })
 
-  it('does not read or render YAML without the selected cluster capability', async () => {
+  it('shows the capability warning without reading YAML when viewing is unsupported', async () => {
     testState.yamlViewUnavailable = true
     const container = await renderDetail(
       '/workloads/deployments/prometheus?clusterId=url-cluster&namespace=url-namespace&tab=yaml',
     )
     expect(apiGetMock.mock.calls.some(([path]) => path.includes('/yaml?'))).toBe(false)
     expect(container.querySelector('[data-testid="yaml-editor"]')).toBeNull()
+    expect(container.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('YAML')
     expect(container.textContent).toContain('Synthetic YAML view unavailable')
   })
 

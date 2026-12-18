@@ -9,6 +9,7 @@ import { environmentReferenceQuery } from '../applications/service-reference-api
 import { deliveryQueries } from '../queries'
 import type { DeliveryTargetInput, ReleaseTarget } from '../types'
 import { deliveryActionLabels } from './model'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 type TargetForm = DeliveryTargetInput & {
   arguments?: { key: string; value: string }[]
@@ -424,6 +425,8 @@ export function DeliveryTargetEditor({
       okText="保存目标"
       okButtonProps={{ disabled: blocked || pending || observeOnly || noLocalTarget }}
       onOk={() => form.submit()}
+      style={viewportModalStyle}
+      styles={operationModalStyles}
     >
       {content}
     </Modal>

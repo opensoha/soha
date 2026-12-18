@@ -1,6 +1,7 @@
 import { api } from '@/services/api-client'
 import type { ApiResponse } from '@/types'
 import {
+  buildConfigurationCreatePath,
   buildConfigurationDataPath,
   buildConfigurationDetailPath,
   buildConfigurationItemPath,
@@ -64,7 +65,7 @@ export async function createConfigurationResource(
 ): Promise<ConfigurationYAML> {
   const namespace = requireConfigurationNamespace(variables.scope)
   const response = await api.post<ApiResponse<ConfigurationYAML>>(
-    buildConfigurationListPath(kind, variables.scope),
+    buildConfigurationCreatePath(kind, variables.scope),
     { content: variables.content, namespace },
   )
   return response.data

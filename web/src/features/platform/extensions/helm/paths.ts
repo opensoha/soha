@@ -1,4 +1,4 @@
-import { buildClusterScopedPath } from '@/features/platform/platform-scope-query'
+import { buildClusterListPath, buildClusterScopedPath } from '@/features/platform/platform-scope-query'
 import type {
   HelmChartCatalogInput,
   HelmChartDetailInput,
@@ -7,7 +7,7 @@ import type {
 } from './types'
 
 export function buildHelmReleaseListPath(clusterId: string, namespace?: string | null) {
-  return buildClusterScopedPath(clusterId, 'helm/releases', namespace)
+  return buildClusterListPath(clusterId, 'helm/releases', namespace)
 }
 
 function buildHelmReleaseResourcePath(

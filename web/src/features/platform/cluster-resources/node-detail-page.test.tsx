@@ -6,6 +6,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { RealtimeSessionDockProvider } from '../session-dock'
 import { NodeDetailPage } from './node-detail-page'
 
 const testState = vi.hoisted(() => ({
@@ -80,7 +81,8 @@ vi.mock('@/services/api-client', () => ({
   api: { get: apiGetMock, put: vi.fn(async () => ({ data: { content: 'kind: Node' } })) },
 }))
 vi.mock('@/stores/platform-scope-store', () => ({
-  usePlatformScopeStore: () => testState.scope,
+  usePlatformScopeStore: (select?: (scope: typeof testState.scope) => unknown) =>
+    select ? select(testState.scope) : testState.scope,
 }))
 vi.mock('@/features/platform/cluster-capabilities', () => ({
   useClusterCapabilityForCluster: () => testState.capability,
@@ -175,9 +177,11 @@ async function renderDetail() {
       <AntdApp>
         <QueryClientProvider client={queryClient}>
           <MemoryRouter initialEntries={['/cluster-resources/nodes/node-a?clusterId=url-cluster']}>
-            <Routes>
-              <Route path="/cluster-resources/nodes/:nodeName" element={<NodeDetailPage />} />
-            </Routes>
+            <RealtimeSessionDockProvider workbench="platform" visible={false}>
+              <Routes>
+                <Route path="/cluster-resources/nodes/:nodeName" element={<NodeDetailPage />} />
+              </Routes>
+            </RealtimeSessionDockProvider>
           </MemoryRouter>
         </QueryClientProvider>
       </AntdApp>,

@@ -4,6 +4,7 @@ import { baselineResponse } from '../fixtures/baseline-data'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { expectWorkloadDetailFrame } from '../fixtures/workload-detail-geometry'
 import { expectSessionToolbarSpacing } from '../fixtures/session-dock-geometry'
+import { switchThemeMode } from '../fixtures/shell'
 
 const podName = 'api-7d9-with-a-long-pod-name'
 const path = `/workloads/pods/${podName}?clusterId=cluster-a&namespace=monitoring`
@@ -521,8 +522,10 @@ test('Pod terminal starts explicitly in the dock and survives a detail tab switc
   page,
 }) => {
   const { state, evidence } = await setup(context, page)
-  await page.goto(`${path}&tab=terminal&container=app`)
-  const launch = page.getByRole('button', { name: /打开终端会话$/ })
+  await page.goto(`${path}&container=app`)
+  const launch = page
+    .locator('.soha-workload-detail-actions')
+    .getByRole('button', { name: '终端', exact: true })
   await expect(launch).toBeVisible()
   expect(state.terminalTickets).toBe(0)
   await launch.click()
@@ -537,7 +540,7 @@ test('Pod terminal starts explicitly in the dock and survives a detail tab switc
   expect(terminalHeight).toBeGreaterThan(300)
   expect(terminalHeight).toBeLessThan(1000)
   await dock.getByRole('button', { name: '收起实时会话', exact: true }).click()
-  await page.getByRole('tab', { name: '概览', exact: true }).click()
+  await page.getByRole('tab', { name: '事件', exact: true }).click()
   await expect(page.locator('.soha-pod-detail .soha-terminal-shell')).toHaveCount(0)
   await page.getByRole('button', { name: /实时会话 \(1\)$/ }).click()
   await expect(terminal).toBeVisible()
@@ -557,6 +560,9 @@ test('Pod detail does not expose logs or exec without page permission', async ({
   )
   await expect(page.getByRole('tab', { name: '终端', exact: true })).toHaveCount(0)
   await expect(page.getByRole('tab', { name: '日志', exact: true })).toHaveCount(0)
+  await expect(
+    page.locator('.soha-workload-detail-actions').getByRole('button', { name: /^(日志|终端)$/ }),
+  ).toHaveCount(0)
   expect(state.terminalTickets).toBe(0)
   verifyBrowserEvidence(evidence)
 })
@@ -566,8 +572,10 @@ test('Pod logs start explicitly and remain bounded in the dock during window res
   page,
 }) => {
   const { state, evidence } = await setup(context, page)
-  await page.goto(`${path}&tab=logs`)
-  const launch = page.getByRole('button', { name: /打开日志会话$/ })
+  await page.goto(path)
+  const launch = page
+    .locator('.soha-workload-detail-actions')
+    .getByRole('button', { name: '日志', exact: true })
   await expect(launch).toBeVisible()
   expect(state.logReads).toBe(0)
   await launch.click()
@@ -632,7 +640,7 @@ test('Pod relationships follow the approved owner, scheduling and reference layo
     .getByRole('radiogroup', { name: '关联资源视图' })
     .getByText('关系图', { exact: true })
     .click()
-  await page.getByLabel('切换到深色模式').click()
+  await switchThemeMode(page, 'dark')
   await page.setViewportSize({ width: 900, height: 1100 })
   expect(
     await page.locator('.soha-pod-detail').evaluate((el) => el.scrollWidth - el.clientWidth),
@@ -650,8 +658,10 @@ test('Pod terminal blocks completed containers and requires revalidation after p
   page,
 }) => {
   const { state, evidence } = await setup(context, page)
-  await page.goto(`${path}&tab=terminal&container=app`)
-  const launch = page.getByRole('button', { name: /打开终端会话$/ })
+  await page.goto(`${path}&container=app`)
+  const launch = page
+    .locator('.soha-workload-detail-actions')
+    .getByRole('button', { name: '终端', exact: true })
   await launch.click()
   await expect.poll(() => state.terminalTickets).toBe(1)
   const dock = page.getByRole('region', { name: '实时会话', exact: true })
@@ -663,35 +673,22 @@ test('Pod terminal blocks completed containers and requires revalidation after p
   await expect(terminal).toBeVisible()
   expect(state.terminalTickets).toBe(1)
   await dock.getByRole('button', { name: '收起实时会话', exact: true }).click()
-  await page.getByRole('combobox', { name: '选择容器' }).click()
-  await page
-    .locator('.ant-select-item-option-content:visible')
-    .filter({ hasText: /^migrate$/ })
-    .click()
+  await header.getByRole('button', { name: /migrate/ }).click()
   await expect(launch).toBeDisabled()
   expect(state.terminalTickets).toBe(1)
-  await page.getByRole('combobox', { name: '选择容器' }).click()
-  await page.locator('.ant-select-item-option-content:visible').filter({ hasText: /^app$/ }).click()
-  const show = page.getByRole('button', { name: /查看会话$/ })
-  await expect(show).toBeEnabled()
-  await show.click()
+  await header.getByRole('button', { name: /app/ }).click()
+  await expect(launch).toBeEnabled()
+  await launch.click()
   await expect(terminal).toBeVisible()
   expect(state.terminalTickets).toBe(1)
   state.allowedActions = ['get']
   await header.getByRole('button', { name: '刷新', exact: true }).click()
   await expect(terminal).toHaveCount(0)
-  await expect(page.getByRole('tab', { name: '终端', exact: true })).toHaveAttribute(
-    'aria-disabled',
-    'true',
-  )
-  await expect(page.getByRole('tab', { name: '概览', exact: true })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  )
+  await expect(launch).toBeDisabled()
   expect(state.terminalTickets).toBe(1)
   state.allowedActions = ['get', 'logs', 'exec']
   await header.getByRole('button', { name: '刷新', exact: true }).click()
-  await expect(show).toBeEnabled()
+  await expect(launch).toBeEnabled()
   await expect(terminal).toHaveCount(0)
   expect(state.terminalTickets).toBe(1)
   await dock.getByRole('button', { name: '重新校验并连接', exact: true }).click()
@@ -737,7 +734,7 @@ test('Pod overview and storage keep the detail frame in both themes and narrow v
   await expect(page.locator('.soha-workload-overview')).toBeVisible()
   for (const theme of ['light', 'dark']) {
     await page.setViewportSize({ width: 1373, height: 1502 })
-    if (theme === 'dark') await page.getByLabel('切换到深色模式').click()
+    if (theme === 'dark') await switchThemeMode(page, 'dark')
     for (const width of [1373, 900, 320]) {
       await page.setViewportSize({ width, height: 1502 })
       for (const label of ['概览', '存储与挂载']) {
@@ -778,35 +775,18 @@ test('Pod overview and storage keep the detail frame in both themes and narrow v
   verifyBrowserEvidence(evidence)
 })
 
-test('Pod YAML draft survives detail refresh and returning from another tab', async ({
-  context,
-  page,
-}) => {
+test('Pod YAML links open the last tab with the shared editor', async ({ context, page }) => {
   const { state, evidence } = await setup(context, page)
   await page.goto(`${path}&tab=yaml`)
-  const editor = page.getByRole('textbox', { name: 'YAML 草稿编辑器', exact: true })
-  const lines = page.locator('.soha-k8s-yaml-editor .view-lines:visible').first()
-  const firstLine = lines.locator('.view-line').first()
-  const draft = '# task117-pods-draft'
-  await expect(firstLine).toContainText('apiVersion')
-  await editor.focus()
-  await expect(editor).toBeFocused()
-  await page.keyboard.press('ControlOrMeta+Home')
-  await page.keyboard.insertText(`${draft}\n`)
-  await expect(firstLine).toHaveText(draft)
-  const reads = state.detailReads
-  await page
-    .locator('.soha-workload-detail-header')
-    .getByRole('button', { name: '刷新', exact: true })
-    .click()
-  await expect.poll(() => state.detailReads).toBeGreaterThan(reads)
-  await editor.press('ControlOrMeta+Home')
-  await expect(firstLine).toHaveText(draft)
-  await page.getByRole('tab', { name: '存储与挂载', exact: true }).click()
-  await page.getByRole('tab', { name: 'YAML', exact: true }).click()
-  await editor.press('ControlOrMeta+Home')
-  await expect(firstLine).toHaveText(draft)
-  expect(state.terminalTickets).toBe(0)
+  const tabs = page.getByRole('tab')
+  await expect(tabs.last()).toHaveText('YAML')
+  await expect(tabs.last()).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('.soha-k8s-yaml-editor .editor.modified .view-lines')).toBeVisible()
+  const draftInput = page.getByRole('textbox', { name: 'YAML 草稿编辑器', exact: true })
+  await draftInput.focus()
+  await expect(draftInput).toBeFocused()
+  await expect(page.locator('.soha-workload-detail-actions')).not.toContainText('YAML')
+  expect(state.yamlReads).toBe(1)
   verifyBrowserEvidence(evidence)
 })
 
@@ -879,17 +859,19 @@ test('Pod expanded containers share a server configuration read and retain exit 
   expect(state.terminalTickets).toBe(0)
   const waitForSidebarViewport = async (width: number) => {
     const sidebar = page.locator('.soha-sider')
-    // AppLayout's md breakpoint collapses below 768px; globals.css hides that collapsed sidebar.
-    if (width < 768) {
-      await expect(sidebar).toHaveClass(/ant-layout-sider-collapsed/)
-      await expect(sidebar).toBeHidden()
+    await expect(page.locator('.soha-header')).toHaveCount(0)
+    // Right-to-left budget keeps `.soha-sider.is-rail-only` visible down to 480px;
+    // below 480px both rails hide behind `.soha-dual-rail__left-edge-tab`.
+    if (width < 480) {
+      await expect(sidebar).toHaveClass(/is-subnav-hidden/)
+      await expect(page.locator('.soha-dual-rail__left-edge-tab')).toBeVisible()
     } else {
-      await expect(sidebar).not.toHaveClass(/ant-layout-sider-collapsed/)
+      await expect(sidebar).toHaveClass(/is-rail-only/)
       await expect(sidebar).toBeVisible()
     }
   }
   for (const theme of ['light', 'dark']) {
-    if (theme === 'dark') await page.getByLabel('切换到深色模式').click()
+    if (theme === 'dark') await switchThemeMode(page, 'dark')
     for (const width of [1373, 900, 320]) {
       await page.setViewportSize({ width, height: 1502 })
       await waitForSidebarViewport(width)
@@ -959,7 +941,7 @@ test('Pod header deletion confirms the scoped target, keeps errors and returns t
       .toBeLessThanOrEqual(1)
   }
   await page.setViewportSize({ width: 1373, height: 1000 })
-  await page.getByLabel('切换到深色模式').click()
+  await switchThemeMode(page, 'dark')
   await remove.click()
   const dialog = page.getByRole('dialog', { name: `确认删除 Pod ${podName}？` })
   await expect(dialog).toContainText(`cluster-a / monitoring / ${podName}`)

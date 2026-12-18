@@ -1,4 +1,5 @@
 import { ContextFeedback } from '@/components/context-feedback'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { Button, Modal, Space, Typography } from 'antd'
 
 const { Text } = Typography
@@ -17,6 +18,8 @@ export function IdentityOutpostTokenModal({ onClose, value }: IdentityOutpostTok
   return (
     <Modal
       destroyOnHidden
+      style={viewportModalStyle}
+      styles={operationModalStyles}
       footer={
         <Button type="primary" onClick={onClose}>
           关闭

@@ -60,6 +60,9 @@ function ProjectDetailWorkspace() {
   const requestedService = searchParams.get('service')?.trim() ?? ''
   const requestedTab = searchParams.get('tab')?.trim() ?? ''
   const [runtimeServiceName, setRuntimeServiceName] = useState(requestedService)
+  const [activeInspector, setActiveInspector] = useState<
+    'service-logs' | 'dlp-policy' | 'dlp-activity' | null
+  >(null)
   const projectQuery = useQuery(dockerQueries.project(resolvedProjectId, dockerModuleEnabled))
   const detailServicesQuery = useQuery(
     dockerQueries.projectServices(resolvedProjectId, dockerModuleEnabled && canViewServices),
@@ -340,7 +343,16 @@ function ProjectDetailWorkspace() {
                 ) : undefined
               }
             >
-              <ServicesTable embedded fixedProjectId={resolvedProjectId} />
+              <ServicesTable
+                embedded
+                fixedProjectId={resolvedProjectId}
+                logInspectorActive={activeInspector === 'service-logs'}
+                onLogInspectorChange={(open) =>
+                  setActiveInspector((current) =>
+                    open ? 'service-logs' : current === 'service-logs' ? null : current,
+                  )
+                }
+              />
             </Card>
           ) : null}
         </div>
@@ -406,6 +418,8 @@ function ProjectDetailWorkspace() {
                   servicesLoading={detailServicesQuery.isFetching}
                   servicesError={detailServicesQuery.isError}
                   onServiceChange={setRuntimeServiceName}
+                  activeDlpPanel={activeInspector === 'service-logs' ? null : activeInspector}
+                  onActiveDlpPanelChange={(next) => setActiveInspector(next)}
                 />
               </RuntimeBoundary>
             ),

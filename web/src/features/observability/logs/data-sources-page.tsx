@@ -10,7 +10,6 @@ import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
-import { EditOutlined, ExperimentOutlined, PlusOutlined, PoweroffOutlined } from '@ant-design/icons'
 import type {
   ObservabilityDataSource,
   ObservabilityDataSourceInput,
@@ -36,6 +35,7 @@ import { observabilityProviderQueries } from '../provider-queries'
 import { observabilityLogMutations } from './mutations'
 import { observabilityLogQueries } from './queries'
 import './styles.css'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 const labelDefaults = {
@@ -377,7 +377,7 @@ export function LogDataSourcesPage() {
                 {
                   key: 'disable',
                   label: '停用旧日志数据源',
-                  icon: <PoweroffOutlined />,
+                  icon: <AnimatedIcon name="power" />,
                   danger: true,
                   disabled: writeBlocked,
                   onClick: () => {
@@ -402,14 +402,14 @@ export function LogDataSourcesPage() {
               {
                 key: 'validate',
                 label: '验证日志数据源',
-                icon: <ExperimentOutlined />,
+                icon: <AnimatedIcon name="flask-conical" />,
                 disabled: !canValidate || validateMutation.blocked || denied,
                 onClick: () => validateMutation.mutate(item.id),
               },
               {
                 key: 'edit',
                 label: '编辑日志数据源',
-                icon: <EditOutlined />,
+                icon: <AnimatedIcon name="pencil" />,
                 disabled: !canUpdate || writeBlocked,
                 onClick: () => openEditor(item),
               },
@@ -441,7 +441,7 @@ export function LogDataSourcesPage() {
             <ManagementTableToolbar>
               <Button
                 disabled={writeBlocked}
-                icon={<PlusOutlined />}
+                icon={<AnimatedIcon name="plus" />}
                 type="primary"
                 onClick={() => openEditor()}
               >

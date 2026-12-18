@@ -15,7 +15,7 @@
   overflow-wrap: anywhere;
 }
 .manifest-resource-inventory__identity {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 .manifest-resource-inventory__identity summary {
   cursor: pointer;

@@ -1,4 +1,4 @@
-import { Descriptions, Drawer, Tabs, Typography } from 'antd'
+import { Descriptions, Tabs, Typography } from 'antd'
 import type { TableColumnsType } from 'antd'
 import type {
   EndpointDevice,
@@ -8,6 +8,7 @@ import type {
   EndpointNetworkInterface,
 } from '@opensoha/contracts/gen/ts/sohaapi'
 import { AdminTable } from '@/components/admin-table'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag } from '@/components/status-tag'
 import { useI18n } from '@/i18n'
 import type { LocaleCode } from '@/i18n'
@@ -69,9 +70,11 @@ function join(values?: string[]) {
 
 export function EndpointDeviceDetailDrawer({
   device,
+  canClose,
   onClose,
 }: {
   device: EndpointDevice | null
+  canClose?: () => boolean
   onClose: () => void
 }) {
   const { localeCode, t } = useI18n()
@@ -220,7 +223,16 @@ export function EndpointDeviceDetailDrawer({
   ]
 
   return (
-    <Drawer destroyOnHidden open size="large" title={device.name} onClose={onClose}>
+    <SplitInspector
+      open
+      defaultWide
+      destroyOnHidden
+      width={400}
+      dataTestId="network-access-device-inspector"
+      title={device.name}
+      canClose={canClose}
+      onClose={onClose}
+    >
       <Tabs
         items={[
           {
@@ -260,6 +272,6 @@ export function EndpointDeviceDetailDrawer({
           },
         ]}
       />
-    </Drawer>
+    </SplitInspector>
   )
 }

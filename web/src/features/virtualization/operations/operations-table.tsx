@@ -1,18 +1,12 @@
+import { SplitInspector } from '@/components/split-card-drawer'
 import { ContextFeedback } from '@/components/context-feedback'
 import { WorkerReadiness } from '../clusters/worker-pools'
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { App, Button, Descriptions, Drawer, Popconfirm, Segmented, Space, Typography } from 'antd'
-import type { DrawerProps } from 'antd'
+import { App, Button, Descriptions, Popconfirm, Segmented, Space, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import type { Key } from 'react'
-import {
-  FileTextOutlined,
-  PoweroffOutlined,
-  ReloadOutlined,
-  SearchOutlined,
-} from '@ant-design/icons'
 import { hasAllowedAction } from '@/features/auth'
 import { getAIWorkbenchPathForMode } from '@/features/copilot'
 import { localeText, useI18n } from '@/i18n'
@@ -52,10 +46,9 @@ import type {
 } from '@/features/virtualization/virtualization-model'
 import '@/features/virtualization/virtualization-workbench.css'
 import type { VirtualizationOperation } from '@/features/virtualization/virtualization-types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
-
-const stableDrawerMotion = null as unknown as DrawerProps['motion']
 
 const tableEllipsis = { showTitle: false } as const
 
@@ -271,13 +264,13 @@ export function OperationsTable({
             items={[
               {
                 key: 'logs',
-                icon: <FileTextOutlined aria-hidden="true" />,
+                icon: <AnimatedIcon name="results" />,
                 label: localeText(localeCode, '查看日志', 'View logs'),
                 onClick: () => setSelectedOperation(record),
               },
               {
                 key: 'investigate',
-                icon: <SearchOutlined aria-hidden="true" />,
+                icon: <AnimatedIcon name="search" />,
                 label: localeText(localeCode, 'AI 调查', 'AI investigation'),
                 onClick: () =>
                   navigate(
@@ -293,7 +286,7 @@ export function OperationsTable({
                 ? [
                     {
                       key: 'vm',
-                      icon: <FileTextOutlined aria-hidden="true" />,
+                      icon: <AnimatedIcon name="results" />,
                       label: localeText(localeCode, '查看虚拟机', 'View virtual machine'),
                       onClick: () =>
                         navigate(
@@ -306,7 +299,7 @@ export function OperationsTable({
                 ? [
                     {
                       key: 'retry',
-                      icon: <ReloadOutlined aria-hidden="true" />,
+                      icon: <AnimatedIcon name="refresh-cw" />,
                       label: localeText(localeCode, '重试任务', 'Retry task'),
                       onClick: () => retryMutation.mutate(record.id),
                     },
@@ -317,7 +310,7 @@ export function OperationsTable({
                 ? [
                     {
                       key: 'cancel',
-                      icon: <PoweroffOutlined aria-hidden="true" />,
+                      icon: <AnimatedIcon name="power" />,
                       label: localeText(localeCode, '取消任务', 'Cancel task'),
                       danger: true,
                       onClick: () =>
@@ -523,10 +516,12 @@ export function OperationsTable({
         )}
         scroll={{ x: 1640 }}
       />
-      <Drawer
+      <SplitInspector
         title={localeText(localeCode, '任务日志', 'Task logs')}
-        size="large"
-        motion={stableDrawerMotion}
+        width={400}
+        defaultWide
+        destroyOnHidden
+        dataTestId="virtualization-operation-logs-inspector"
         open={Boolean(selectedOperation)}
         onClose={() => setSelectedOperation(null)}
       >
@@ -610,7 +605,7 @@ export function OperationsTable({
               ? localeText(localeCode, '日志加载中', 'Loading logs')
               : localeText(localeCode, '暂无日志', 'No logs'))}
         </pre>
-      </Drawer>
+      </SplitInspector>
     </>
   )
 }

@@ -1,5 +1,5 @@
 import type { StructuredJSONMap } from '@opensoha/contracts/gen/ts/sohaapi'
-import { operationModalStyles } from '@/components/modal-styles'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { App, Collapse, Form, Input, Modal, Select } from 'antd'
 import type { ReactNode } from 'react'
 import { useEffect } from 'react'
@@ -83,7 +83,7 @@ export function IdentityOutpostFormModal({
       open={open}
       title={editing ? `编辑 ${editing.name}` : '新建 Outpost'}
       width={720}
-      style={{ top: 32 }}
+      style={viewportModalStyle}
       styles={operationModalStyles}
       closable={!blocked}
       okButtonProps={{ disabled: blocked }}

@@ -1,3 +1,4 @@
+import { AmbientSkyCanvas } from '@/components/ambient-sky-canvas'
 import { ContextFeedback } from '@/components/context-feedback'
 import { ReadFeedback, useInlineApiError } from '@/components/request-feedback'
 import {
@@ -28,7 +29,8 @@ import {
 } from '@/utils/branding'
 import { readableQueryData } from '@/utils/query-feedback'
 import {
-  CheckCircleOutlined,
+  CheckOutlined,
+  DoubleRightOutlined,
   LockOutlined,
   MoonOutlined,
   SafetyCertificateOutlined,
@@ -40,8 +42,16 @@ import {
   WechatFilled,
 } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
-import { App, Button, Card, Divider, Form, Input, Slider, Spin, Typography } from 'antd'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { App, Button, Card, Divider, Form, Input, Spin, Typography } from 'antd'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import './login-page.css'
 
@@ -78,10 +88,6 @@ function getProviderIcon(type: string, iconUrl?: string) {
     return <SafetyCertificateOutlined />
   }
   return <UserOutlined />
-}
-
-function normalizeSliderValue(value: number | number[]) {
-  return Array.isArray(value) ? (value[0] ?? 0) : value
 }
 
 function routeLocationPath(
@@ -124,6 +130,14 @@ export function LoginPage() {
   const [loginError, setLoginError] = useState<Error | null>(null)
   useInlineApiError(loginError)
   const loginFence = useRef(false)
+  const isComposingRef = useRef(false)
+  const sliderTrackRef = useRef<HTMLDivElement>(null)
+  const sliderDragRef = useRef<{
+    pointerId: number
+    startX: number
+    maxTravel: number
+    value: number
+  } | null>(null)
   const [loading, setLoading] = useState(false)
   const [providerLoadingKey, setProviderLoadingKey] = useState<string | null>(null)
   const [checkingExistingSession, setCheckingExistingSession] = useState(
@@ -273,22 +287,50 @@ export function LoginPage() {
     }
   }, [accessToken, completeLoginNavigation, resolvePostLoginPath, returnTo, skipSessionRestore])
 
+  const sliderDisabled =
+    sliderVerified ||
+    loading ||
+    Boolean(providerLoadingKey) ||
+    (!readableQueryData(loginOptionsQuery) &&
+      (loginOptionsQuery.isLoading || loginOptionsQuery.isError))
+
   const resetSliderVerification = () => {
     setSliderValue(0)
     setSliderVerified(false)
   }
 
-  const handleSliderChange = (value: number | number[]) => {
-    const nextValue = normalizeSliderValue(value)
-    setSliderValue(nextValue)
-    if (nextValue < 98 && sliderVerified) {
-      setSliderVerified(false)
+  const handleSliderPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (sliderDisabled) return
+    const trackWidth = sliderTrackRef.current?.getBoundingClientRect().width || 300
+    const maxTravel = Math.max(1, trackWidth - 46)
+    sliderDragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      maxTravel,
+      value: sliderValue,
     }
+    event.currentTarget.setPointerCapture?.(event.pointerId)
   }
 
-  const handleSliderComplete = (value: number | number[]) => {
-    const nextValue = normalizeSliderValue(value)
-    if (nextValue >= 98) {
+  const handleSliderPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const drag = sliderDragRef.current
+    if (!drag || drag.pointerId !== event.pointerId || sliderDisabled) return
+    const nextValue = Math.min(
+      100,
+      Math.max(0, ((event.clientX - drag.startX) / drag.maxTravel) * 100),
+    )
+    drag.value = nextValue
+    setSliderValue(nextValue)
+  }
+
+  const handleSliderPointerEnd = (event: PointerEvent<HTMLDivElement>) => {
+    const drag = sliderDragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
+    sliderDragRef.current = null
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+    if (event.type === 'pointerup' && drag.value >= 98) {
       setSliderValue(100)
       setSliderVerified(true)
       return
@@ -296,7 +338,33 @@ export function LoginPage() {
     resetSliderVerification()
   }
 
+  const handleSliderKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (sliderDisabled) return
+    let nextValue: number | null = null
+    if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
+      nextValue = Math.min(100, Math.max(0, sliderValue + 20))
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
+      nextValue = Math.min(100, Math.max(0, sliderValue - 20))
+    } else if (event.key === 'Home') {
+      nextValue = 0
+    } else if (event.key === 'End') {
+      nextValue = 100
+    }
+    if (nextValue === null) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (nextValue >= 98) {
+      setSliderValue(100)
+      setSliderVerified(true)
+      return
+    }
+    setSliderValue(nextValue)
+  }
+
   const handleLogin = async (values: LoginFormValues) => {
+    if (isComposingRef.current) {
+      return
+    }
     if (
       loginFence.current ||
       providerLoadingKey ||
@@ -352,7 +420,7 @@ export function LoginPage() {
 
   return (
     <div className="soha-auth-shell">
-      <div className="soha-auth-aurora" aria-hidden="true" />
+      <AmbientSkyCanvas variant="login" />
       <Button
         type="text"
         className="soha-auth-theme-toggle"
@@ -417,7 +485,22 @@ export function LoginPage() {
                         (loginOptionsQuery.isLoading || loginOptionsQuery.isError))
                     }
                     layout="vertical"
+                    onCompositionEnd={() => {
+                      isComposingRef.current = false
+                    }}
+                    onCompositionStart={() => {
+                      isComposingRef.current = true
+                    }}
                     onFinish={handleLogin}
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === 'Enter' &&
+                        (isComposingRef.current || event.nativeEvent.isComposing)
+                      ) {
+                        event.preventDefault()
+                        event.stopPropagation()
+                      }
+                    }}
                   >
                     <Form.Item<LoginFormValues>
                       name="username"
@@ -449,37 +532,38 @@ export function LoginPage() {
 
                     {sliderVerificationEnabled ? (
                       <Form.Item>
-                        <div className={`soha-auth-slider ${sliderVerified ? 'is-verified' : ''}`}>
-                          <div className="soha-auth-slider-label">
-                            <span className="soha-auth-slider-label__icon">
-                              {sliderVerified ? (
-                                <CheckCircleOutlined />
-                              ) : (
-                                <SafetyCertificateOutlined />
-                              )}
-                            </span>
-                            <span>{sliderVerified ? '验证通过' : '拖动滑块完成验证'}</span>
-                          </div>
-                          <div className="soha-auth-slider-track-shell">
-                            <span className="soha-auth-slider-shine" />
-                            <span className="soha-auth-slider-track-copy">
-                              {sliderVerified ? '身份环境检查完成' : '按住滑块向右拖动'}
-                            </span>
-                          </div>
-                          <Slider
-                            className="soha-auth-slider-control"
-                            disabled={sliderVerified || loading}
-                            max={100}
-                            min={0}
-                            onChange={handleSliderChange}
-                            onChangeComplete={handleSliderComplete}
-                            step={1}
-                            tooltip={{ formatter: null }}
-                            value={sliderValue}
-                          />
-                          <div className="soha-auth-slider-footer">
-                            <span>{sliderVerified ? '可提交登录' : '滑到最右侧后解锁登录'}</span>
-                            <span>{sliderVerified ? '100%' : `${Math.round(sliderValue)}%`}</span>
+                        <div
+                          ref={sliderTrackRef}
+                          className={`soha-auth-slider${sliderVerified ? ' is-verified' : ''}${sliderDisabled && !sliderVerified ? ' is-disabled' : ''}`}
+                          style={
+                            {
+                              '--slider-progress': String(sliderVerified ? 1 : sliderValue / 100),
+                            } as CSSProperties
+                          }
+                        >
+                          <span aria-live="polite" className="soha-auth-slider-hint">
+                            {sliderVerified
+                              ? '验证通过'
+                              : sliderValue > 0
+                                ? `${Math.round(sliderValue)}%`
+                                : '向右滑动完成验证'}
+                          </span>
+                          <div
+                            aria-disabled={sliderDisabled}
+                            aria-label={sliderVerified ? '验证通过' : '拖动滑块完成验证'}
+                            aria-valuemax={100}
+                            aria-valuemin={0}
+                            aria-valuenow={sliderVerified ? 100 : Math.round(sliderValue)}
+                            className="soha-auth-slider-handle"
+                            role="slider"
+                            tabIndex={sliderDisabled ? -1 : 0}
+                            onKeyDown={handleSliderKeyDown}
+                            onPointerCancel={handleSliderPointerEnd}
+                            onPointerDown={handleSliderPointerDown}
+                            onPointerMove={handleSliderPointerMove}
+                            onPointerUp={handleSliderPointerEnd}
+                          >
+                            {sliderVerified ? <CheckOutlined /> : <DoubleRightOutlined />}
                           </div>
                         </div>
                       </Form.Item>

@@ -185,9 +185,6 @@ describe('Pod detail real-data panels', () => {
         zh
         expanded={[]}
         onExpand={vi.fn()}
-        onContainerAction={vi.fn()}
-        canLogs
-        canExec
         nodeLink="worker-a"
         namespaceLink="team-a"
         accountLink="runner"

@@ -1,5 +1,4 @@
 import { resourceComparisonRoutes } from './resource-comparison/routes'
-import { resourceMonitoringRoutes } from './resource-monitoring/routes'
 import { defineRoutes } from '@/routes/definitions'
 import { accessControlRoutes } from './access-control/routes'
 import { clusterResourceRoutes } from './cluster-resources/routes'
@@ -127,7 +126,6 @@ export const platformRouteManifests = [
   extensionRoutes,
   networkRoutes,
   resourceComparisonRoutes,
-  resourceMonitoringRoutes,
   storageRoutes,
   resourceCreationRoutes,
 ] as const

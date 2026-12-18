@@ -10,7 +10,7 @@
 
 .soha-log-summary {
   margin-bottom: 0 !important;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 
 .soha-log-actor-cell {
@@ -37,5 +37,25 @@
   display: block;
   max-width: 100%;
   min-width: 0;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  font-family: var(--soha-font-mono);
+}
+
+@container soha-stage (max-width: 650px) {
+  .soha-log-operation-cell,
+  .soha-log-actor-cell,
+  .soha-log-summary-cell,
+  .soha-log-request-cell {
+    width: auto;
+    max-width: 100%;
+  }
+}
+
+@container soha-inspector (max-width: 480px) {
+  .soha-log-operation-cell,
+  .soha-log-actor-cell,
+  .soha-log-summary-cell,
+  .soha-log-request-cell {
+    width: auto;
+    max-width: 100%;
+  }
 }

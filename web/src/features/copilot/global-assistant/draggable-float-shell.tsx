@@ -39,6 +39,7 @@ interface DraggableFloatShellProps {
   className?: string
   disabled?: boolean
   onDraggingChange?: (dragging: boolean) => void
+  pane6Slot?: string
   shellSize?: ShellSize
   snapToEdge?: boolean
   storageKey: string
@@ -60,9 +61,13 @@ function browserViewport(): ViewportRect {
 
 function availableViewport(): ViewportRect {
   const viewport = browserViewport()
-  const dockTop = document
-    .querySelector<HTMLElement>('.soha-realtime-session-dock:not([hidden]):not(.is-maximized)')
-    ?.getBoundingClientRect().top
+  const bottomCards = document.querySelectorAll<HTMLElement>(
+    '.soha-dock-card[data-placement="bottom"]:not([hidden]):not(.is-maximized)',
+  )
+  const dockTop = Math.min(
+    viewport.height,
+    ...Array.from(bottomCards, (card) => card.getBoundingClientRect().top),
+  )
   if (!dockTop || dockTop >= viewport.height) return viewport
   return { ...viewport, height: dockTop }
 }
@@ -149,6 +154,7 @@ export function DraggableFloatShell({
   className,
   disabled = false,
   onDraggingChange,
+  pane6Slot,
   shellSize = DEFAULT_SHELL_SIZE,
   snapToEdge = true,
   storageKey,
@@ -292,11 +298,13 @@ export function DraggableFloatShell({
   }, [disabled, position, shellSize, style])
 
   return (
+    // Marks floating assistant triggers for future Pane 6 rail migration while --soha-right-rail-width stays 0px.
     <div
       aria-live="polite"
       className={['soha-ai-global-float-shell', isDragging ? 'is-dragging' : '', className ?? '']
         .filter(Boolean)
         .join(' ')}
+      data-pane6-slot={pane6Slot}
       data-testid="soha-ai-global-float-shell"
       onClickCapture={(event) => {
         if (!suppressClickRef.current) return

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { App, Badge, Button, Modal, Popover, Space, Tag, Tabs, Typography } from 'antd'
-import { BellOutlined } from '@ant-design/icons'
+import { App, Badge, Button, Modal, Popover, Space, Tag, Tabs, Tooltip, Typography } from 'antd'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { HeaderActionButton } from '@/components/header-action-button'
 import { ManagementState } from '@/components/management-list'
 import { useAuthStore } from '@/stores/auth-store'
@@ -117,13 +117,13 @@ function AnnouncementList({
   )
 }
 
-export function AnnouncementBell() {
+export function AnnouncementBell({ compact = false }: { compact?: boolean } = {}) {
   const signedIn = useAuthStore((state) => state.isAuthenticated())
   const session = useAuthStore((state) => state.sessionGeneration)
-  return signedIn ? <SessionAnnouncementBell key={session} /> : null
+  return signedIn ? <SessionAnnouncementBell key={session} compact={compact} /> : null
 }
 
-function SessionAnnouncementBell() {
+function SessionAnnouncementBell({ compact = false }: { compact?: boolean }) {
   const { localeCode } = useI18n()
   const { message } = App.useApp()
   const queryClient = useQueryClient()
@@ -171,10 +171,33 @@ function SessionAnnouncementBell() {
     setModalID((current) => (current === announcementID ? null : current))
   }
 
+  const triggerLabel =
+    unreadCount > 0
+      ? localeCode === 'zh_CN'
+        ? `公告中心，${unreadCount} 条未读`
+        : `Announcements, ${unreadCount} unread`
+      : localeText(localeCode, '公告中心', 'Announcements')
+
+  const triggerButton = (
+    <HeaderActionButton
+      ariaLabel={triggerLabel}
+      className={
+        compact
+          ? 'soha-header-bell soha-dual-rail__wb-btn is-util soha-icon-trigger'
+          : 'soha-header-bell'
+      }
+      icon={
+        <Badge count={unreadCount} size="small" overflowCount={99}>
+          <AnimatedIcon name="bell" />
+        </Badge>
+      }
+    />
+  )
+
   return (
     <>
       <Popover
-        placement="bottomRight"
+        placement={compact ? 'rightBottom' : 'bottomRight'}
         trigger="click"
         content={
           <div style={{ width: 420, maxWidth: 'min(92vw, 420px)' }}>
@@ -228,21 +251,13 @@ function SessionAnnouncementBell() {
           </div>
         }
       >
-        <HeaderActionButton
-          ariaLabel={
-            unreadCount > 0
-              ? localeCode === 'zh_CN'
-                ? `公告中心，${unreadCount} 条未读`
-                : `Announcements, ${unreadCount} unread`
-              : localeText(localeCode, '公告中心', 'Announcements')
-          }
-          className="soha-header-bell"
-          icon={
-            <Badge count={unreadCount} size="small" overflowCount={99}>
-              <BellOutlined />
-            </Badge>
-          }
-        />
+        {compact ? (
+          <Tooltip placement="right" title={triggerLabel}>
+            {triggerButton}
+          </Tooltip>
+        ) : (
+          triggerButton
+        )}
       </Popover>
 
       <Modal

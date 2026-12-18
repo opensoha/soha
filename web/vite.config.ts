@@ -217,7 +217,14 @@ export default defineConfig(() => ({
     dedupe: ['react', 'react-dom'],
   },
   optimizeDeps: {
-    include: ['@visactor/react-vchart', '@visactor/vchart', '@xterm/addon-fit', '@xterm/xterm'],
+    include: [
+      '@visactor/react-vchart',
+      '@visactor/vchart',
+      '@xterm/addon-fit',
+      '@xterm/xterm',
+      // The YAML worker imports this CommonJS dependency outside Vite's application scan.
+      'monaco-yaml > path-browserify',
+    ],
     esbuildOptions: {
       target: 'esnext',
     },

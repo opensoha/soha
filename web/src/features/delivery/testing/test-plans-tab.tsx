@@ -1,16 +1,10 @@
 import { useMemo, useState } from 'react'
-import {
-  DeleteOutlined,
-  EditOutlined,
-  PlayCircleOutlined,
-  PlusOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   App,
   Button,
   Descriptions,
-  Drawer,
   Form,
   Input,
   InputNumber,
@@ -24,6 +18,7 @@ import {
 } from 'antd'
 import { ContextFeedback } from '@/components/context-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { formatDateTime } from '@/utils/time'
@@ -42,6 +37,7 @@ import {
   type DeliveryTestPlan,
   type DeliveryTestPlanInput,
 } from './api'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 const { Text } = Typography
 
@@ -352,20 +348,20 @@ export function TestPlansTab({
               {
                 key: 'run',
                 label: '运行',
-                icon: <PlayCircleOutlined />,
+                icon: <AnimatedIcon name="play-circle" />,
                 disabled: !record.enabled,
                 onClick: () => openTrigger(record),
               },
               {
                 key: 'edit',
                 label: '编辑',
-                icon: <EditOutlined />,
+                icon: <AnimatedIcon name="pencil" />,
                 onClick: () => openEdit(record),
               },
               {
                 key: 'delete',
                 label: '删除',
-                icon: <DeleteOutlined />,
+                icon: <AnimatedIcon name="trash-2" />,
                 danger: true,
                 onClick: () => deleteMutation.mutate(record.id),
               },
@@ -389,7 +385,7 @@ export function TestPlansTab({
           ]}
         />
         {canManage ? (
-          <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+          <Button type="primary" icon={<AnimatedIcon name="plus" />} onClick={openCreate}>
             新建测试计划
           </Button>
         ) : null}
@@ -414,6 +410,8 @@ export function TestPlansTab({
           setEditingPlan(undefined)
         }}
         onOk={() => void form.validateFields().then((values) => saveMutation.mutate(values))}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         <Form form={form} layout="vertical">
           <Form.Item name="applicationId" label="所属应用" rules={[{ required: true }]}>
@@ -487,11 +485,12 @@ export function TestPlansTab({
         </Form>
       </Modal>
 
-      <Drawer
+      <SplitInspector
+        width={440}
+        destroyOnHidden
         open={Boolean(runPlan)}
         title={runPlan ? `按环境与版本包运行 · ${runPlan.name}` : '运行测试计划'}
-        size="large"
-        destroyOnHidden
+        dataTestId="delivery-test-plan-run-inspector"
         onClose={() => {
           setRunPlan(undefined)
           setPreview(undefined)
@@ -499,7 +498,7 @@ export function TestPlansTab({
         extra={
           <Button
             type="primary"
-            icon={<PlayCircleOutlined />}
+            icon={<AnimatedIcon name="play-circle" />}
             disabled={!selectedEnvId || preview?.requiresSelection}
             loading={triggerMutation.isPending}
             onClick={() => triggerMutation.mutate()}
@@ -605,7 +604,7 @@ export function TestPlansTab({
             </Space>
           ) : null}
         </Space>
-      </Drawer>
+      </SplitInspector>
     </Space>
   )
 }

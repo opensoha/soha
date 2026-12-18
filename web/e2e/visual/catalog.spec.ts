@@ -10,7 +10,7 @@ for (const variant of [
     userName: 'browser-regression',
   },
 ])
-  test(`header keeps scope in the compact right action group (${variant.localeCode})`, async ({
+  test(`right-to-left responsive shell keeps zero top header and exposes scope controls (${variant.localeCode})`, async ({
     page,
     context,
     catalog,
@@ -24,82 +24,63 @@ for (const variant of [
       (state) => localStorage.setItem('soha-prefs', JSON.stringify({ state, version: 0 })),
       { ...prefs, themeId: 'soha' },
     )
-    await page.setViewportSize({ width: 990, height: 1000 })
+    await page.setViewportSize({ width: 1024, height: 1000 })
     await page.goto(`/extensions/apis/${catalog.data[0].group}`)
     await expect(page.getByText('sample-widget', { exact: true })).toBeVisible()
     const header = page.locator('.soha-header')
     const measurements = []
-    await expect(header.locator('.soha-header-right > .soha-header-context')).toHaveCount(1)
-    for (const width of [1440, 1201, 1200, 1141, 1132, 1020, 990, 769, 768, 640, 320, 714]) {
+    for (const width of [1440, 1200, 1024, 900, 780, 768, 640, 540, 480, 390, 320]) {
       await page.setViewportSize({ width, height: 1000 })
+      await expect(header).toHaveCount(0)
+      await expect(page.locator('.ant-breadcrumb')).toHaveCount(0)
       await expect
-        .poll(() => header.evaluate((e) => e.scrollWidth - e.clientWidth))
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth))
         .toBeLessThanOrEqual(1)
-      const boxes = await header.evaluate((e) => {
-        const rect = (selector: string) => {
-          const { x, y, width, height } = e.querySelector(selector)!.getBoundingClientRect()
-          return { x, y, width, height }
-        }
-        return {
-          main: rect('.soha-header-main'),
-          scope: rect('.soha-header-context'),
-          actions: rect('.soha-header-right'),
-          firstAction: rect('.soha-header-realtime-sessions'),
-          row: rect('.soha-header-top-row'),
-        }
-      })
-      measurements.push({ width, ...boxes })
-      if (width === 1440) {
-        expect(
-          Math.abs(boxes.main.height - boxes.actions.height),
-          'left and right header capsules share exact height at 1440px',
-        ).toBeLessThanOrEqual(1)
+
+      if (width >= 780) {
+        await expect(page.locator('.soha-dual-rail__k8s-nav:not(.is-overlay)')).toBeVisible()
+        await expect(
+          page.locator('.soha-dual-rail__k8s-nav .soha-k8s-nav__resize-handle'),
+        ).toBeVisible()
+      } else if (width >= 580) {
+        await expect(page.locator('.soha-dual-rail__left-col:not(.is-unpinned)')).toBeVisible()
+        await expect(page.locator('.soha-dual-rail__subnav')).toBeVisible()
+        await expect(page.locator('.soha-k8s-nav-toggle')).toBeVisible()
+      } else if (width >= 480) {
+        await expect(page.locator('.soha-dual-rail__left-edge-tab')).toBeVisible()
+        await expect(page.locator('.soha-dual-rail__subnav')).toBeVisible()
+        await expect(page.locator('.soha-k8s-nav-toggle')).toBeVisible()
+      } else {
+        await expect(page.locator('.soha-sider.is-subnav-hidden')).toHaveCount(1)
+        await expect(page.locator('.soha-dual-rail__left-edge-tab')).toBeVisible()
       }
-      if (
-        [990, 1020, 1132, 1141, 1200].includes(width) ||
-        (width === 714 && variant.localeCode === 'zh_CN')
-      ) {
-        expect(
-          Math.abs(
-            boxes.scope.y + boxes.scope.height / 2 - boxes.actions.y - boxes.actions.height / 2,
-          ),
-          `scope and tools share second row at ${width}px`,
-        ).toBeLessThanOrEqual(1)
-        expect(boxes.actions.height, `one tools row at ${width}px`).toBeLessThanOrEqual(38)
-        expect(
-          boxes.firstAction.x - boxes.scope.x - boxes.scope.width,
-          'shared 6px action gap',
-        ).toBeCloseTo(6, 1)
-      }
-      if (width > 768)
-        expect(
-          Math.abs(boxes.row.x + boxes.row.width - boxes.actions.x - boxes.actions.width),
-          'right group alignment',
-        ).toBeLessThanOrEqual(1)
-      for (const control of await header
-        .locator('button:visible, [role="combobox"]:visible')
-        .all()) {
-        const box = (await control.boundingBox())!
-        expect(box.x).toBeGreaterThanOrEqual(-1)
-        expect(box.x + box.width).toBeLessThanOrEqual(width + 1)
-      }
+
+      const siderBox = await page.locator('.soha-sider').boundingBox()
+      const mainBox = await page.locator('.soha-content').boundingBox()
+      measurements.push({ width, siderBox, mainBox })
     }
-    await info.attach('header-geometry', {
+    await info.attach('shell-geometry', {
       body: JSON.stringify(measurements),
       contentType: 'application/json',
     })
-    await page.screenshot({
-      path: info.outputPath('header-714.png'),
-      clip: { x: 0, y: 0, width: 714, height: 400 },
-    })
-    await page.setViewportSize({ width: 990, height: 1000 })
+    await page.setViewportSize({ width: 1280, height: 1000 })
     await page.goto('/workloads/deployments/api')
-    await expect(header.getByRole('combobox')).toHaveCount(2)
-    await verifyGeometry(page, header.getByRole('combobox').first())
-    await verifyGeometry(page, header.getByRole('combobox').last())
+    await expect(header).toHaveCount(0)
+    await expect(
+      page.locator('.soha-dual-rail__k8s-nav .soha-k8s-nav__resize-handle'),
+    ).toBeVisible()
+    await expect(page.locator('.soha-dual-rail__k8s-nav').getByRole('combobox')).toHaveCount(0)
+    await page.setViewportSize({ width: 640, height: 1000 })
+    await expect(header).toHaveCount(0)
+    await page.locator('.soha-k8s-nav-toggle').click()
+    const overlayNav = page.locator('.soha-dual-rail__k8s-nav.is-overlay.is-open')
+    await expect(overlayNav).toBeVisible()
+    await expect(overlayNav.getByRole('combobox')).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.soha-dual-rail__k8s-nav.is-overlay.is-open')).toHaveCount(0)
     await page.goto('/clusters')
-    await expect(header.getByRole('combobox')).toHaveCount(0)
-    await expect(header.locator('.soha-header-context')).toHaveCount(0)
+    await expect(page.locator('.soha-dual-rail__k8s-nav')).toHaveCount(0)
+    await expect(page.locator('.soha-k8s-hub__tile')).toHaveCount(1)
   })
 
 test('query keeps fitting fields visible and preserves hidden input across container resize', async ({
@@ -126,29 +107,24 @@ test('query keeps fitting fields visible and preserves hidden input across conta
   await page.setViewportSize({ width: 1141, height: 1000 })
   await page.goto(`/extensions/apis/${catalog.data[0].group}`)
   await expect(page.getByText('sample-widget', { exact: true })).toBeVisible()
-  const grid = page.locator('.soha-crd-instance-list .soha-management-query-grid')
-  const keyword = grid.getByPlaceholder('搜索实例 / 命名空间 / 摘要')
-  const namespace = grid.getByRole('combobox', { name: '选择资源命名空间', exact: true })
-  const more = grid.locator('.soha-management-query-more-button')
+  const header = page.locator('.soha-crd-instance-list .soha-admin-table-header')
+  const keyword = header.getByPlaceholder('搜索实例 / 命名空间 / 摘要')
+  const namespace = header.getByRole('combobox', { name: '选择命名空间', exact: true })
+  const more = header.locator('.soha-management-query-more-button')
   await expect(keyword).toBeVisible()
+  await expect(namespace).toBeVisible()
   await expect(more).toHaveCount(0)
-  const rows = await grid
-    .locator('.soha-management-query-field')
-    .evaluateAll((fields) => fields.map((e) => e.getBoundingClientRect().y))
-  expect(Math.abs(rows[0] - rows[1])).toBeLessThanOrEqual(1)
+  const nsBox = await header.locator('.soha-resource-namespace-select').boundingBox()
+  const kwBox = await header.locator('.soha-platform-search-input').boundingBox()
+  expect(nsBox && kwBox && Math.abs(nsBox.y - kwBox.y) <= 2).toBe(true)
   await keyword.fill('sample')
   const input = await keyword.elementHandle()
   await page.setViewportSize({ width: 990, height: 1000 })
   await expect(more).toHaveCount(0)
   await expect(keyword).toBeVisible()
   await page.setViewportSize({ width: 390, height: 1000 })
-  await expect(more).toHaveAttribute('aria-expanded', 'false')
-  await more.scrollIntoViewIfNeeded()
-  await verifyGeometry(page, more)
+  await verifyGeometry(page, keyword)
   await expect(namespace).toBeVisible()
-  await expect(keyword).toBeHidden()
-  await expect(keyword).toHaveCount(1)
-  await more.click()
   await expect(keyword).toBeVisible()
   await expect(keyword).toHaveValue('sample')
   await page.setViewportSize({ width: 1141, height: 1000 })

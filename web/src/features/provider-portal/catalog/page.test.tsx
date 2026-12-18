@@ -4,8 +4,9 @@ import { act } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { App as AntdApp } from 'antd'
 import { createRoot, type Root } from 'react-dom/client'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SplitCardDrawerHost, useSplitCardDrawerStore } from '@/components/split-card-drawer'
 import { I18nProvider } from '@/i18n'
 import { useAuthStore } from '@/stores/auth-store'
 import { usePreferencesStore } from '@/stores/preferences-store'
@@ -153,7 +154,7 @@ beforeEach(() => {
     },
   })
   Object.assign(permissionMocks.snapshot, structuredClone(defaultPermissionSnapshot))
-  usePreferencesStore.setState({ localeCode: 'en_US' })
+  usePreferencesStore.setState({ drawerPresentation: 'split-card', localeCode: 'en_US' })
   apiMocks.get.mockResolvedValue({ data: bootstrap })
 })
 
@@ -161,6 +162,7 @@ afterEach(async () => {
   await act(async () => {
     for (const root of mountedRoots.splice(0)) root.unmount()
   })
+  useSplitCardDrawerStore.getState().resetSplitCard()
   useAuthStore.getState().clearAuth()
   usePreferencesStore.setState({ localeCode: 'zh_CN' })
   window.localStorage.clear()
@@ -410,5 +412,86 @@ describe('Provider Portal catalog page (unified AppLayout stage)', () => {
     expect(container.textContent).not.toContain('标签')
     expect(container.textContent).toContain('全部')
     expect(container.textContent).not.toContain('全部标签')
+  })
+
+  it('opens application details inside the Pane 4 inspector and supports widening and full-page navigation', async () => {
+    apiMocks.get.mockImplementation(async (path: string) => {
+      if (path === '/portal/applications/app-1') {
+        return {
+          data: {
+            ...application,
+            launchUrl: 'https://ops.example.test',
+            providerId: 'provider-1',
+            lastLaunchedAt: '2026-01-02T00:00:00Z',
+            assignments: [{ id: 'assign-1', subjectId: 'hidden-role-assignment' }],
+          },
+        }
+      }
+      return { data: bootstrap }
+    })
+
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const root = createRoot(container)
+    mountedRoots.push(root)
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    await act(async () => {
+      root.render(
+        <AntdApp>
+          <QueryClientProvider client={queryClient}>
+            <MemoryRouter initialEntries={['/portal']}>
+              <I18nProvider>
+                <Routes>
+                  <Route
+                    path="/portal"
+                    element={
+                      <div className="soha-workspace-body">
+                        <SohaProviderPortalPage />
+                        <SplitCardDrawerHost />
+                      </div>
+                    }
+                  />
+                  <Route
+                    path="/portal/applications/:applicationId"
+                    element={<div data-testid="portal-full-detail-target">Full detail route</div>}
+                  />
+                </Routes>
+              </I18nProvider>
+            </MemoryRouter>
+          </QueryClientProvider>
+        </AntdApp>,
+      )
+    })
+    await flushAsyncWork()
+
+    const menu = await openApplicationMenu(container)
+    const detailsItem = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (item) => item.textContent?.trim() === 'Details',
+    )
+    expect(detailsItem).toBeDefined()
+    await act(async () => detailsItem?.click())
+    await flushAsyncWork()
+
+    const inspector = container.querySelector<HTMLElement>(
+      '[data-testid="portal-application-inspector"]',
+    )
+    expect(inspector).not.toBeNull()
+    expect(inspector?.hidden).toBe(false)
+    expect(apiMocks.get).toHaveBeenCalledWith('/portal/applications/app-1')
+    expect(inspector?.textContent).toContain('https://ops.example.test')
+    expect(inspector?.textContent).not.toContain('hidden-role-assignment')
+
+    const wideToggle = inspector?.querySelector<HTMLButtonElement>('.soha-split-card-drawer__mode-btn')
+    expect(wideToggle).not.toBeNull()
+    await act(async () => wideToggle?.click())
+    await flushAsyncWork()
+    expect(inspector?.classList.contains('is-wide')).toBe(true)
+
+    const fullButton = inspector?.querySelector<HTMLButtonElement>('button[aria-label="Open full details"]')
+    expect(fullButton).not.toBeNull()
+    await act(async () => fullButton?.click())
+    await flushAsyncWork()
+
+    expect(container.querySelector('[data-testid="portal-full-detail-target"]')).not.toBeNull()
   })
 })

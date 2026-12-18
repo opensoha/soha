@@ -1,5 +1,5 @@
 import { ContextFeedback } from '@/components/context-feedback'
-import { operationModalStyles } from '@/components/modal-styles'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
 import { MetadataTag, StatusTag, type MetadataTagTone } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
@@ -9,14 +9,7 @@ import { isApiError } from '@/services/api-error'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
-import {
-  ExclamationCircleOutlined,
-  HistoryOutlined,
-  ReloadOutlined,
-  RollbackOutlined,
-  SearchOutlined,
-  UndoOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import {
@@ -477,7 +470,7 @@ export function RuntimeConfigurationPage() {
               ? [
                   {
                     key: 'rollback',
-                    icon: <RollbackOutlined />,
+                    icon: <AnimatedIcon name="rotate-ccw" />,
                     label: '回滚到此版本',
                     disabled: editingBlocked,
                     onClick: () => handleRollback(record),
@@ -512,7 +505,7 @@ export function RuntimeConfigurationPage() {
                 <Tag color="blue">当前版本 v{observedSnapshot.version}</Tag>
               ) : null}
               {observedSnapshot?.pendingRestart ? (
-                <Tag color="warning" icon={<ExclamationCircleOutlined />}>
+                <Tag color="warning" icon={<AnimatedIcon name="alert-triangle" />}>
                   存在 {overview.pendingRestart} 项待重启配置
                 </Tag>
               ) : null}
@@ -530,7 +523,7 @@ export function RuntimeConfigurationPage() {
                 {
                   label: (
                     <Space size={4}>
-                      <HistoryOutlined />
+                      <AnimatedIcon name="history" />
                       <span>变更历史 ({historyRevisions.length})</span>
                     </Space>
                   ),
@@ -539,7 +532,7 @@ export function RuntimeConfigurationPage() {
               ]}
             />
             <Button
-              icon={<ReloadOutlined />}
+              icon={<AnimatedIcon name="refresh-cw" />}
               loading={snapshotQuery.isFetching}
               onClick={() => {
                 void snapshotQuery.refetch()
@@ -727,7 +720,7 @@ export function RuntimeConfigurationPage() {
                     <Input
                       allowClear
                       className="soha-runtime-filter-bar__search"
-                      prefix={<SearchOutlined />}
+                      prefix={<AnimatedIcon name="search" />}
                       placeholder="搜索配置项名称、Key（如 ai_gateway、logger）或说明"
                       value={keyword}
                       onChange={(e) => setKeyword(e.target.value)}
@@ -1001,7 +994,7 @@ export function RuntimeConfigurationPage() {
                                   {isChanged || hasDraftValue || isReset ? (
                                     <Button
                                       size="small"
-                                      icon={<UndoOutlined />}
+                                      icon={<AnimatedIcon name="undo-2" />}
                                       onClick={() => revertItemDraft(item.key)}
                                     >
                                       撤销修改
@@ -1068,6 +1061,8 @@ export function RuntimeConfigurationPage() {
         title="确认应用运行时配置变更"
         open={Boolean(applyReview)}
         width={680}
+        destroyOnHidden
+        style={viewportModalStyle}
         styles={operationModalStyles}
         okText="校验并应用"
         cancelText="取消"
@@ -1144,6 +1139,8 @@ export function RuntimeConfigurationPage() {
         title={`确认回滚至版本 v${rollbackReview?.revision.version ?? ''}`}
         open={Boolean(rollbackReview)}
         width={520}
+        destroyOnHidden
+        style={viewportModalStyle}
         styles={operationModalStyles}
         okText="确认回滚"
         okButtonProps={{ danger: true }}

@@ -15,14 +15,7 @@ import {
   Tag,
   Typography,
 } from 'antd'
-import {
-  PlayCircleOutlined,
-  RedoOutlined,
-  ReloadOutlined,
-  RollbackOutlined,
-  StopOutlined,
-  SyncOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { AdminTable } from '@/components/admin-table'
 import { ContextFeedback } from '@/components/context-feedback'
 import { ManagementState } from '@/components/management-list'
@@ -37,6 +30,7 @@ import type {
   DeliveryVMHostExecution,
   DeliveryVMRuntimeHost,
 } from '../types'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 const { Text } = Typography
 
@@ -355,7 +349,7 @@ export function VMServicePanel({
               <Space size={8} wrap>
                 <Button
                   size="small"
-                  icon={<ReloadOutlined />}
+                  icon={<AnimatedIcon name="refresh-cw" />}
                   loading={runtimeQuery.isFetching}
                   onClick={() => void runtimeQuery.refetch()}
                 >
@@ -365,7 +359,7 @@ export function VMServicePanel({
                   <Button
                     size="small"
                     type="primary"
-                    icon={<PlayCircleOutlined />}
+                    icon={<AnimatedIcon name="play-circle" />}
                     onClick={() => {
                       setDeployError(undefined)
                       setDeployOpen(true)
@@ -435,7 +429,7 @@ export function VMServicePanel({
                     {recoveryActions.includes('reprobe') ? (
                       <Button
                         size="small"
-                        icon={<SyncOutlined />}
+                        icon={<AnimatedIcon name="sync" />}
                         loading={reprobeMutation.isPending}
                         onClick={() =>
                           reprobeMutation.mutate({ deploymentId: latestDeployment.id })
@@ -448,7 +442,7 @@ export function VMServicePanel({
                       <Button
                         size="small"
                         type="primary"
-                        icon={<RedoOutlined />}
+                        icon={<AnimatedIcon name="rotate-cw" />}
                         loading={retryFailedMutation.isPending}
                         onClick={() =>
                           retryFailedMutation.mutate({
@@ -464,7 +458,7 @@ export function VMServicePanel({
                       <Button
                         size="small"
                         danger
-                        icon={<RollbackOutlined />}
+                        icon={<AnimatedIcon name="rotate-ccw" />}
                         loading={rollbackMutation.isPending}
                         onClick={() => {
                           modal.confirm({
@@ -488,7 +482,7 @@ export function VMServicePanel({
                       <Button
                         size="small"
                         danger
-                        icon={<StopOutlined />}
+                        icon={<AnimatedIcon name="circle-stop" />}
                         loading={cancelMutation.isPending}
                         onClick={() =>
                           cancelMutation.mutate({
@@ -631,7 +625,7 @@ export function VMServicePanel({
                           ? {
                               key: 'reprobe',
                               label: '补查该主机',
-                              icon: <SyncOutlined />,
+                              icon: <AnimatedIcon name="sync" />,
                               onClick: () =>
                                 reprobeMutation.mutate({
                                   deploymentId: latestDeployment.id,
@@ -645,7 +639,7 @@ export function VMServicePanel({
                           ? {
                               key: 'retry',
                               label: '重试该主机',
-                              icon: <RedoOutlined />,
+                              icon: <AnimatedIcon name="rotate-cw" />,
                               onClick: () =>
                                 retryFailedMutation.mutate({
                                   deploymentId: latestDeployment.id,
@@ -662,7 +656,7 @@ export function VMServicePanel({
                           ? {
                               key: 'rollback',
                               label: '回滚该主机',
-                              icon: <RollbackOutlined />,
+                              icon: <AnimatedIcon name="rotate-ccw" />,
                               danger: true,
                               onClick: () =>
                                 rollbackMutation.mutate({
@@ -692,6 +686,8 @@ export function VMServicePanel({
           setDeployError(undefined)
         }}
         onOk={() => void handleDeploySubmit()}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         <Space orientation="vertical" size={12} style={{ width: '100%' }}>
           {deployError ? <ContextFeedback type="error" showIcon title={deployError} /> : null}

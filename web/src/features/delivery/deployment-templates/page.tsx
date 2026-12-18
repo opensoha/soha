@@ -3,14 +3,7 @@ import { readableQueryData } from '@/utils/query-feedback'
 import { TemplateMigrationFields, migrationPolicyInput } from '../template-migration'
 import { lazy, Suspense, useState } from 'react'
 import { App, Button, Form, Input, Modal, Space, Switch, Tabs, Typography } from 'antd'
-import {
-  CopyOutlined,
-  DiffOutlined,
-  HistoryOutlined,
-  PlusOutlined,
-  StopOutlined,
-  UploadOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ManagementDataPage } from '@/components/management-data-page'
 import {
@@ -32,6 +25,7 @@ import { useUnsavedDocument } from '../documents/use-unsaved-document'
 import { TemplateUpdateEntry } from '../template-updates/entry'
 import { TemplateSourcesButton } from '../template-sources/entry'
 import { DocumentSourcePanel } from '../template-sources/source-panel'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 const SourceEditor = lazy(() =>
   import('../documents/source-editor').then((module) => ({
@@ -252,7 +246,7 @@ export function DeploymentTemplatesPage() {
                 <Button onClick={() => openEditor(undefined, false, true)}>新建 Helm 模板</Button>
               ) : null}
               {allowed('create') ? (
-                <Button type="primary" icon={<PlusOutlined />} onClick={() => openEditor()}>
+                <Button type="primary" icon={<AnimatedIcon name="plus" />} onClick={() => openEditor()}>
                   新建模板
                 </Button>
               ) : null}
@@ -311,14 +305,14 @@ export function DeploymentTemplatesPage() {
                     {
                       key: 'versions',
                       label: '已发布版本',
-                      icon: <HistoryOutlined />,
+                      icon: <AnimatedIcon name="history" />,
                       onClick: () => setVersionHistoryTargetId(item.id),
                     },
                     allowed('view')
                       ? {
                           key: 'updates',
                           label: '检查模板更新',
-                          icon: <DiffOutlined />,
+                          icon: <AnimatedIcon name="diff" />,
                           onClick: () => setUpdateCheckTargetId(item.id),
                         }
                       : null,
@@ -326,7 +320,7 @@ export function DeploymentTemplatesPage() {
                       ? {
                           key: 'copy',
                           label: '复制模板',
-                          icon: <CopyOutlined />,
+                          icon: <AnimatedIcon name="copy" />,
                           onClick: () => openEditor(item, true),
                         }
                       : null,
@@ -334,7 +328,7 @@ export function DeploymentTemplatesPage() {
                       ? {
                           key: 'publish',
                           label: '发布模板',
-                          icon: <UploadOutlined />,
+                          icon: <AnimatedIcon name="upload" />,
                           disabled: publish.isPending,
                           onClick: () => {
                             modal.confirm({
@@ -358,7 +352,7 @@ export function DeploymentTemplatesPage() {
                       ? {
                           key: 'deprecate',
                           label: '废弃模板',
-                          icon: <StopOutlined />,
+                          icon: <AnimatedIcon name="circle-stop" />,
                           danger: true,
                           disabled: deprecate.isPending,
                           onClick: () => {
@@ -419,6 +413,8 @@ export function DeploymentTemplatesPage() {
                 ) : null}
               </Space>
             }
+            style={viewportModalStyle}
+            styles={operationModalStyles}
           >
             {editor?.item ? (
               <DocumentSourcePanel kind="DeploymentTemplate" id={editor.item.id} />

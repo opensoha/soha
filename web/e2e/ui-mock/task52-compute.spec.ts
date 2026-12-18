@@ -1,6 +1,7 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { verifyGeometry } from '../fixtures/geometry'
+import { activeInspector, closeInspectorButton } from '../fixtures/shell'
 
 const stamp = '2026-10-14T00:00:00Z'
 const vm = {
@@ -427,10 +428,10 @@ test('task drawer uses fresh task detail and cancellation acceptance remains sep
 }) => {
   const { state, evidence } = await mocks(context, page)
   await page.goto('/compute/tasks/operations?domain=container_runtime&taskId=task-demo&view=logs')
-  const drawer = page.getByRole('dialog')
+  const drawer = activeInspector(page, 'compute-task-logs-inspector')
   await expect(drawer.getByText('sample task evidence')).toBeVisible()
   await expect(drawer.locator('.ant-descriptions')).toContainText('失败')
-  await page.getByRole('button', { name: '关闭', exact: true }).click()
+  await closeInspectorButton(drawer).click()
   state.detailStatus = 'running'
   await page.getByRole('button', { name: '更多操作：task-demo', exact: true }).click()
   await page

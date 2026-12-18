@@ -1,11 +1,11 @@
 import { ContextFeedback } from '@/components/context-feedback'
-import { operationModalStyles } from '@/components/modal-styles'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { useI18n } from '@/i18n'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
-import { PlusOutlined, StopOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type {
   NetworkAccessGrant,
   NetworkAccessGrantInput,
@@ -161,7 +161,7 @@ export function NetworkAccessGrantPane({ canCreate, canRevoke }: NetworkAccessGr
                     ? [
                         {
                           key: 'revoke',
-                          icon: <StopOutlined />,
+                          icon: <AnimatedIcon name="circle-stop" />,
                           label: t('networkAccess.grant.revoke', '吊销访问授权'),
                           danger: true,
                           disabled: operationBlocked,
@@ -217,7 +217,7 @@ export function NetworkAccessGrantPane({ canCreate, canRevoke }: NetworkAccessGr
           canCreate ? (
             <Button
               type="primary"
-              icon={<PlusOutlined />}
+              icon={<AnimatedIcon name="plus" />}
               onClick={openCreate}
               disabled={operationBlocked}
             >
@@ -229,7 +229,7 @@ export function NetworkAccessGrantPane({ canCreate, canRevoke }: NetworkAccessGr
 
       <Modal
         styles={operationModalStyles}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         centered
         destroyOnHidden
         mask={{ closable: false }}
@@ -318,7 +318,7 @@ export function NetworkAccessGrantPane({ canCreate, canRevoke }: NetworkAccessGr
 
       <Modal
         styles={operationModalStyles}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         destroyOnHidden
         cancelButtonProps={{ ...{ style: { display: 'none' } }, disabled: operationBlocked }}
         open={Boolean(secret) && !(grants.isEnabled !== false && queryAccessDenied(grants))}

@@ -15,13 +15,13 @@
 }
 
 .soha-mcp-card.ant-card {
-  border-color: var(--soha-border-color);
+  border-color: var(--soha-line);
   border-radius: var(--soha-radius-panel);
   box-shadow: none;
 }
 
 .soha-mcp-card.ant-card:hover {
-  border-color: var(--soha-border-color-strong);
+  border-color: var(--soha-border);
 }
 
 .soha-mcp-card.ant-card .ant-card-body {
@@ -41,7 +41,7 @@
   justify-content: center;
   border-radius: var(--soha-radius-control);
   color: var(--soha-primary);
-  background: var(--soha-primary-light-default);
+  background: color-mix(in srgb, var(--soha-primary) 10%, transparent);
   font-size: 16px;
 }
 
@@ -79,6 +79,42 @@
   .soha-mcp-card__content,
   .soha-mcp-card__stats {
     grid-column: 1 / -1;
+  }
+
+  .soha-mcp-card__stats {
+    align-items: flex-start;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+}
+
+@container soha-stage (max-width: 760px) {
+  .soha-mcp-toolbar {
+    align-items: stretch !important;
+    flex-direction: column;
+  }
+
+  .soha-mcp-card.ant-card .ant-card-body {
+    grid-template-columns: 32px minmax(0, 1fr);
+  }
+
+  .soha-mcp-card__content,
+  .soha-mcp-card__stats {
+    grid-column: 1 / -1;
+  }
+
+  .soha-mcp-card__stats {
+    align-items: flex-start;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+}
+
+@container soha-inspector (max-width: 480px) {
+  .soha-mcp-card.ant-card .ant-card-body {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .soha-mcp-card__stats {

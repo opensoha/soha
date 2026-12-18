@@ -1,4 +1,4 @@
-import { buildClusterScopedPath } from '@/features/platform/platform-scope-query'
+import { buildClusterListPath } from '@/features/platform/platform-scope-query'
 import { ApiError } from '@/services/api-error'
 import { api } from '@/services/api-client'
 import type { components, operations } from '@opensoha/contracts/gen/ts/sohaapi'
@@ -13,16 +13,14 @@ export type TLSRetryInput = components['schemas']['KubernetesTLSCertificateRetry
 export type TLSRetryReceipt = components['schemas']['KubernetesTLSCertificateRetryEnvelope']['data']
 
 export function listTLSCertificates(clusterId: string, filters: TLSFilters, signal?: AbortSignal) {
-  const { namespace, ...query } = filters
-  return api.getEnvelope<TLSPage>(
-    buildClusterScopedPath(
-      encodeURIComponent(clusterId),
-      'network/tls-certificates',
-      namespace,
-      query,
-    ),
-    { signal },
+  const { namespaces, ...query } = filters
+  const path = buildClusterListPath(
+    encodeURIComponent(clusterId),
+    'network/tls-certificates',
+    namespaces,
+    query,
   )
+  return api.getEnvelope<TLSPage>(path, { signal })
 }
 
 export async function retryTLSCertificate(

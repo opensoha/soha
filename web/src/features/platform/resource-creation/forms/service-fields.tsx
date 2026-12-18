@@ -1,4 +1,3 @@
-import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons'
 import { Button, Form, Input, InputNumber, Select, Space } from 'antd'
 import { useQuery } from '@tanstack/react-query'
 import { ReadFeedback } from '@/components/request-feedback'
@@ -7,6 +6,7 @@ import { toScopeKey } from '@/types'
 import { readableQueryData } from '@/utils/query-feedback'
 import { KeyValueFields } from './field-sections'
 import type { ServiceFormValues } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 function ServicePortFields({ showNodePort, editor }: { showNodePort: boolean; editor: boolean }) {
   return (
@@ -92,7 +92,7 @@ function ServicePortFields({ showNodePort, editor }: { showNodePort: boolean; ed
               const removeButton = (
                 <Button
                   aria-label="删除端口"
-                  icon={<MinusCircleOutlined />}
+                  icon={<AnimatedIcon name="minus-circle" />}
                   onClick={() => remove(field.name)}
                 />
               )
@@ -109,7 +109,7 @@ function ServicePortFields({ showNodePort, editor }: { showNodePort: boolean; ed
               )
             })}
             <Button
-              icon={<PlusOutlined />}
+              icon={<AnimatedIcon name="plus" />}
               onClick={() => add({ port: 80, targetPort: 8080, protocol: 'TCP' })}
             >
               添加端口

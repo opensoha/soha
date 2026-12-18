@@ -21,9 +21,12 @@ const connectorEventSinkMaxBodyBytes = 1 << 20
 
 func (h *clusterEventResourceHandler) ListClusterEvents(c *gin.Context) {
 	principal := apiMiddleware.PrincipalFromContext(c)
-	namespace := c.Query("namespace")
+	namespaces, ok := parseListNamespaces(c)
+	if !ok {
+		return
+	}
 	limit := parseLimit(c.Query("limit"), 20)
-	items, err := h.service.ListClusterEvents(c.Request.Context(), principal, c.Param("clusterID"), namespace, limit)
+	items, err := h.service.ListClusterEvents(c.Request.Context(), principal, c.Param("clusterID"), namespaces, limit)
 	if err != nil {
 		writeError(c, err)
 		return

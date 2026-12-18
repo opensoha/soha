@@ -613,7 +613,7 @@ export const deliveryApi = {
       unwrap(
         api.get<ApiResponse<HelmReleaseCandidate[]>>(
           withQuery(`/clusters/${segment(clusterId)}/helm/releases`, {
-            namespace: namespace.trim(),
+            namespaces: namespace.trim(),
           }),
         ),
       ),

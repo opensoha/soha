@@ -36,7 +36,7 @@
   font-size: 12px;
 }
 .soha-deployment-warning {
-  color: var(--soha-warning);
+  color: var(--soha-amber);
 }
 .soha-deployment-toolbar > .ant-select {
   flex: 1 1 220px;

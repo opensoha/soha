@@ -1,13 +1,7 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { tableColumnPresets } from '@/utils/table-columns'
-import {
-  CheckCircleOutlined,
-  CloudUploadOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  LinkOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -204,7 +198,7 @@ export function SourcesPanel({ id, canUpdate }: { id: string; canUpdate: boolean
                 items={[
                   {
                     key: 'publish',
-                    icon: <CloudUploadOutlined />,
+                    icon: <AnimatedIcon name="cloud-upload" />,
                     label: '发布',
                     onClick: () => setTarget(s),
                   },
@@ -212,7 +206,7 @@ export function SourcesPanel({ id, canUpdate }: { id: string; canUpdate: boolean
                     ? [
                         {
                           key: 'edit',
-                          icon: <EditOutlined />,
+                          icon: <AnimatedIcon name="pencil" />,
                           label: '编辑',
                           disabled: busy,
                           onClick: () => edit(s),
@@ -220,7 +214,7 @@ export function SourcesPanel({ id, canUpdate }: { id: string; canUpdate: boolean
                         { type: 'divider' as const },
                         {
                           key: 'delete',
-                          icon: <DeleteOutlined />,
+                          icon: <AnimatedIcon name="trash-2" />,
                           label: '删除',
                           danger: true,
                           disabled: busy,
@@ -501,14 +495,14 @@ export function SourcesPanel({ id, canUpdate }: { id: string; canUpdate: boolean
                     ? [
                         {
                           key: 'configure',
-                          icon: <LinkOutlined />,
+                          icon: <AnimatedIcon name="link" />,
                           label: <Link to="/network-access/mihomo-profiles">配置员工 Mihomo</Link>,
                         },
                       ]
                     : [
                         {
                           key: 'activate',
-                          icon: <CheckCircleOutlined />,
+                          icon: <AnimatedIcon name="check-circle" />,
                           label: '激活',
                           disabled: !canUpdate || busy || b.state !== 'client_eligible',
                           onClick: () => {

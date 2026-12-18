@@ -1,5 +1,5 @@
 import { App, Button, Input, Space, Tag, Typography } from 'antd'
-import { DownloadOutlined, SearchOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
@@ -240,7 +240,7 @@ export function ArtifactInventoryView() {
           <Space wrap>
             <Input
               allowClear
-              prefix={<SearchOutlined />}
+              prefix={<AnimatedIcon name="search" />}
               value={search}
               placeholder="搜索文件、制品、应用或摘要"
               style={{ width: 280 }}
@@ -255,7 +255,7 @@ export function ArtifactInventoryView() {
               onChange={(event) => setTraceInput(event.target.value)}
               onPressEnter={() => openTrace(traceInput)}
             />
-            <Button icon={<SearchOutlined />} onClick={() => openTrace(traceInput)}>
+            <Button icon={<AnimatedIcon name="search" />} onClick={() => openTrace(traceInput)}>
               按 SHA-256 反查溯源
             </Button>
           </Space>
@@ -324,7 +324,7 @@ export function ArtifactInventoryView() {
                   {
                     key: 'trace',
                     label: '反查溯源',
-                    icon: <SearchOutlined />,
+                    icon: <AnimatedIcon name="search" />,
                     disabled: !row.sha256,
                     onClick: () => {
                       if (!row.sha256) return
@@ -334,7 +334,7 @@ export function ArtifactInventoryView() {
                   {
                     key: 'download',
                     label: '受权下载',
-                    icon: <DownloadOutlined />,
+                    icon: <AnimatedIcon name="download" />,
                     disabled: !row.artifactId || downloadingKey === key,
                     onClick: () => void downloadArtifact(row),
                   },

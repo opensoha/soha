@@ -1,3 +1,4 @@
+import { AnimatedIcon } from '@/components/animated-icon'
 import { ReadFeedback } from '@/components/request-feedback'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import type { AIGlobalAssistantAction, AIGlobalAssistantMessage } from '@/features/copilot'
@@ -7,13 +8,6 @@ import { pluginQueries } from '@/features/plugins'
 import { useAuthStore } from '@/stores/auth-store'
 import { usePreferencesStore } from '@/stores/preferences-store'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
-import {
-  ExclamationCircleOutlined,
-  ExpandAltOutlined,
-  HeartOutlined,
-  MessageOutlined,
-  SearchOutlined,
-} from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Popover } from 'antd'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -203,7 +197,7 @@ export function AssistantCompanionOverlay({
         <Button
           aria-label="摸摸宠物"
           disabled={disabled || interactionMutation.blocked || queryAccessDenied(profileQuery)}
-          icon={<HeartOutlined />}
+          icon={<AnimatedIcon name="heart" />}
           loading={interactionMutation.isPending}
           shape="circle"
           size="small"
@@ -212,7 +206,7 @@ export function AssistantCompanionOverlay({
         <Button
           aria-label="打开助手"
           disabled={disabled}
-          icon={<MessageOutlined />}
+          icon={<AnimatedIcon name="chat" />}
           shape="circle"
           size="small"
           onClick={onOpenAssistant}
@@ -220,14 +214,14 @@ export function AssistantCompanionOverlay({
         <Button
           aria-label="分析当前页面"
           disabled={disabled}
-          icon={<SearchOutlined />}
+          icon={<AnimatedIcon name="search" />}
           shape="circle"
           size="small"
           onClick={() => onAction('analyze-page')}
         />
         <Button
           aria-label="打开完整 AI Workbench"
-          icon={<ExpandAltOutlined />}
+          icon={<AnimatedIcon name="maximize-2" />}
           shape="circle"
           size="small"
           onClick={onOpenWorkbench}
@@ -246,7 +240,7 @@ export function AssistantCompanionOverlay({
           <Button
             className="soha-companion__feedback"
             size="small"
-            icon={<ExclamationCircleOutlined />}
+            icon={<AnimatedIcon name="alert-triangle" />}
             aria-label="查看宠物互动状态"
           >
             {interactionMutation.outcomeUnknown ? '互动待确认' : '查看状态'}
@@ -277,6 +271,7 @@ export function AssistantCompanionOverlay({
       className="soha-companion-shell"
       disabled={disabled}
       onDraggingChange={setDragging}
+      pane6Slot="global-assistant"
       shellSize={{ width: 176, height: 210 }}
       storageKey="soha.companion.float.position"
     >

@@ -4,7 +4,6 @@ import {
   Button,
   Card,
   Descriptions,
-  Drawer,
   Form,
   Modal,
   Popconfirm,
@@ -12,14 +11,8 @@ import {
   Tabs,
   Typography,
 } from 'antd'
-import {
-  ArrowLeftOutlined,
-  ArrowRightOutlined,
-  DeleteOutlined,
-  DiffOutlined,
-  EditOutlined,
-  PlusOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ContextFeedback } from '@/components/context-feedback'
@@ -32,6 +25,7 @@ import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { OverviewMetricCard } from '@/components/overview-visuals'
 import { MutationFeedback, ReadFeedback } from '@/components/request-feedback'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { queryAccessDenied, readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { hasPermission } from '@/features/auth'
@@ -217,9 +211,10 @@ export function ApplicationSettingsStage({
   }, [serviceModalVisible, settingsKey, searchParams, navigate])
 
   const requestSettingsChange = (proceed: () => void) => {
-    if (serviceModalVisible && serviceEditorCloseGuard.current)
+    if (serviceModalVisible && serviceEditorCloseGuard.current) {
+      if (document.querySelector('.ant-modal-confirm')) return
       serviceEditorCloseGuard.current(proceed)
-    else proceed()
+    } else proceed()
   }
   const leaveServiceEditor = () => {
     setServiceModalVisible(false)
@@ -612,7 +607,7 @@ export function ApplicationSettingsStage({
                       {
                         key: 'verify',
                         label: '测试验证',
-                        icon: <ArrowRightOutlined />,
+                        icon: <AnimatedIcon name="arrow-right" />,
                         onClick: () =>
                           setActiveTab('verification', environment.applicationEnvironmentId),
                       },
@@ -671,7 +666,7 @@ export function ApplicationSettingsStage({
                       {canCreateService ? (
                         <Button
                           type="primary"
-                          icon={<PlusOutlined />}
+                          icon={<AnimatedIcon name="plus" />}
                           onClick={() => openServiceModal()}
                         >
                           新建服务
@@ -722,7 +717,7 @@ export function ApplicationSettingsStage({
                                 {canUpdateService ? (
                                   <ManagementIconButton
                                     aria-label={`编辑服务 ${service.name}`}
-                                    icon={<EditOutlined />}
+                                    icon={<AnimatedIcon name="pencil" />}
                                     size="small"
                                     tooltip="编辑服务"
                                     onClick={() => openServiceModal(service)}
@@ -730,7 +725,7 @@ export function ApplicationSettingsStage({
                                 ) : null}
                                 <ManagementIconButton
                                   aria-label={`查看服务 ${service.name}`}
-                                  icon={<ArrowRightOutlined />}
+                                  icon={<AnimatedIcon name="arrow-right" />}
                                   size="small"
                                   tooltip="查看服务"
                                   onClick={() => setFocusedService(service.id)}
@@ -761,7 +756,7 @@ export function ApplicationSettingsStage({
                       canManageRepositories ? (
                         <Button
                           type="primary"
-                          icon={<PlusOutlined />}
+                          icon={<AnimatedIcon name="plus" />}
                           onClick={() => openRepositoryModal()}
                         >
                           添加仓库
@@ -811,14 +806,14 @@ export function ApplicationSettingsStage({
                                     {
                                       key: 'edit',
                                       label: '编辑代码仓库',
-                                      icon: <EditOutlined />,
+                                      icon: <AnimatedIcon name="pencil" />,
                                       onClick: () => openRepositoryModal(id),
                                     },
                                     { type: 'divider' },
                                     {
                                       key: 'delete',
                                       label: '删除代码仓库',
-                                      icon: <DeleteOutlined />,
+                                      icon: <AnimatedIcon name="trash-2" />,
                                       danger: true,
                                       onClick: () => {
                                         modal.confirm({
@@ -851,7 +846,7 @@ export function ApplicationSettingsStage({
                         managementState.canUpdateApplication ? (
                           <Button
                             type="primary"
-                            icon={<PlusOutlined />}
+                            icon={<AnimatedIcon name="plus" />}
                             onClick={() => openBuildSourceModal()}
                           >
                             添加构建
@@ -933,7 +928,7 @@ export function ApplicationSettingsStage({
                                           ? {
                                               key: 'adopt-template',
                                               label: '采用构建模板版本',
-                                              icon: <DiffOutlined />,
+                                              icon: <AnimatedIcon name="diff" />,
                                               onClick: () =>
                                                 setBuildTemplateUpdateTargetId(templateId),
                                             }
@@ -941,14 +936,14 @@ export function ApplicationSettingsStage({
                                         {
                                           key: 'edit',
                                           label: '编辑构建源',
-                                          icon: <EditOutlined />,
+                                          icon: <AnimatedIcon name="pencil" />,
                                           onClick: () => openBuildSourceModal(record),
                                         },
                                         { type: 'divider' },
                                         {
                                           key: 'delete',
                                           label: '删除构建源',
-                                          icon: <DeleteOutlined />,
+                                          icon: <AnimatedIcon name="trash-2" />,
                                           danger: true,
                                           disabled: buildLocked,
                                           onClick: () => {
@@ -1020,7 +1015,7 @@ export function ApplicationSettingsStage({
                     onClick={() => void managementState.bindingsQuery.refetch()}
                   />
                   {managementState.canCreateBinding ? (
-                    <Button type="primary" icon={<PlusOutlined />} onClick={openBindingCreate}>
+                    <Button type="primary" icon={<AnimatedIcon name="plus" />} onClick={openBindingCreate}>
                       新增环境
                     </Button>
                   ) : null}
@@ -1050,7 +1045,7 @@ export function ApplicationSettingsStage({
                         <Space size={4}>
                           <ManagementIconButton
                             aria-label="查看运行态"
-                            icon={<ArrowRightOutlined />}
+                            icon={<AnimatedIcon name="arrow-right" />}
                             size="small"
                             tooltip="运行态"
                             onClick={() => setActiveTab('services', record.id)}
@@ -1058,7 +1053,7 @@ export function ApplicationSettingsStage({
                           {managementState.canUpdateBinding ? (
                             <ManagementIconButton
                               aria-label="编辑绑定"
-                              icon={<EditOutlined />}
+                              icon={<AnimatedIcon name="pencil" />}
                               size="small"
                               tooltip="编辑"
                               onClick={() => openBindingEdit(record)}
@@ -1085,7 +1080,7 @@ export function ApplicationSettingsStage({
                               <ManagementIconButton
                                 aria-label="删除绑定"
                                 danger
-                                icon={<DeleteOutlined />}
+                                icon={<AnimatedIcon name="trash-2" />}
                                 size="small"
                                 tooltip="删除"
                               />
@@ -1291,15 +1286,16 @@ export function ApplicationSettingsStage({
       ) : null}
       <ReadFeedback query={detailQuery} label="应用配置" />
 
-      <Drawer
-        classNames={{ header: 'soha-settings-drawer-header' }}
-        className="soha-application-settings-drawer"
+      <SplitInspector
+        width={440}
+        defaultWide
+        destroyOnHidden
         title={
           <div className="soha-settings-drawer-title">
             {serviceModalVisible ? (
               <Button
                 type="text"
-                icon={<ArrowLeftOutlined />}
+                icon={<AnimatedIcon name="arrow-left" />}
                 aria-label="返回服务与构建"
                 onClick={() =>
                   requestSettingsChange(() => {
@@ -1320,10 +1316,8 @@ export function ApplicationSettingsStage({
             </Text>
           </div>
         }
-        closable={{ placement: 'end' }}
         open={Boolean(settingsKey) || serviceModalVisible}
-        size="min(1040px, 100vw)"
-        destroyOnHidden
+        dataTestId="delivery-app-settings-inspector"
         onClose={() =>
           requestSettingsChange(() => {
             setServiceModalVisible(false)
@@ -1405,7 +1399,7 @@ export function ApplicationSettingsStage({
             </Suspense>
           </section>
         </div>
-      </Drawer>
+      </SplitInspector>
       <Modal
         title={
           editingRepositoryId
@@ -1421,6 +1415,8 @@ export function ApplicationSettingsStage({
         onCancel={() => {
           closeRepositoryModal()
         }}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         <Form
           form={repositoryForm}
@@ -1481,6 +1477,8 @@ export function ApplicationSettingsStage({
           setBuildSourceDraft(null)
           buildSourceForm.resetFields()
         }}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         <MutationFeedback
           operations={[

@@ -2,18 +2,19 @@ import { ContextFeedback } from '@/components/context-feedback'
 import { ManagementState } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
+import { buildClusterListPath } from '@/features/platform/platform-scope-query'
 import { usePlatformMutation } from '@/features/platform/shared/use-platform-mutation'
 import { useI18n } from '@/i18n'
 import { api } from '@/services/api-client'
 import { toScopeKey, type ApiResponse } from '@/types'
 import { readableQueryData } from '@/utils/query-feedback'
-import { PlayCircleOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Select, Space, Spin, Typography } from 'antd'
 import { useEffect, useMemo, useState } from 'react'
 import { buildServiceDiagnosticCommand } from './diagnostics-model'
 import { serviceKeys } from './keys'
 import type { ServicePortMapping } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 interface PodSummary {
   name: string
@@ -48,7 +49,7 @@ export function ServiceDiagnosticsPanel({
     queryKey: serviceKeys.diagnosticPods(scope),
     queryFn: async () => {
       const response = await api.get<ApiResponse<PodSummary[]>>(
-        `/clusters/${encodeURIComponent(clusterId)}/workloads/pods?namespace=${encodeURIComponent(namespace)}`,
+        buildClusterListPath(encodeURIComponent(clusterId), 'workloads/pods', namespace),
       )
       return (response.data ?? []).filter((pod) => pod.phase === 'Running')
     },
@@ -144,7 +145,7 @@ export function ServiceDiagnosticsPanel({
         />
         <Button
           type="primary"
-          icon={<PlayCircleOutlined />}
+          icon={<AnimatedIcon name="play-circle" />}
           disabled={!podName || !port || podsQuery.isError}
           loading={probe.isPending}
           onClick={() => probe.mutate()}

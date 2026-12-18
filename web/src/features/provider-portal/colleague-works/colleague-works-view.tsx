@@ -1,5 +1,7 @@
+import { ContextFeedback } from '@/components/context-feedback'
 import { ManagementState } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag } from '@/components/status-tag'
 import {
   appHostingQueries,
@@ -15,6 +17,7 @@ import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import {
   ArrowLeftOutlined,
   ExportOutlined,
+  InfoCircleOutlined,
   ReloadOutlined,
   SearchOutlined,
   UserOutlined,
@@ -83,10 +86,12 @@ function AuthorSummaryCard({
 function ColleagueWorkCard({
   item,
   localeCode,
+  onInspect,
   onOpenAuthor,
 }: {
   item: PortalHostedAppItem
   localeCode: 'zh_CN' | 'en_US'
+  onInspect: (item: PortalHostedAppItem) => void
   onOpenAuthor: (userId: string) => void
 }) {
   const safeUrl = resolveSafeHostedAppUrl(item.url)
@@ -136,23 +141,34 @@ function ColleagueWorkCard({
           <Text type="secondary" style={{ fontSize: 12 }}>
             更新于 {formatPortalDateTime(item.updatedAt, localeCode)}
           </Text>
-          {safeUrl ? (
+          <Space size={6}>
             <Button
-              type="primary"
               size="small"
-              icon={<ExportOutlined />}
-              href={safeUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`打开应用 ${item.name}`}
+              type="text"
+              icon={<InfoCircleOutlined />}
+              aria-label={`查看作品详情 ${item.name}`}
+              onClick={() => onInspect(item)}
             >
-              打开应用
+              详情
             </Button>
-          ) : (
-            <Button size="small" disabled icon={<ExportOutlined />}>
-              链接不可用
-            </Button>
-          )}
+            {safeUrl ? (
+              <Button
+                type="primary"
+                size="small"
+                icon={<ExportOutlined />}
+                href={safeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`打开应用 ${item.name}`}
+              >
+                打开应用
+              </Button>
+            ) : (
+              <Button size="small" disabled icon={<ExportOutlined />}>
+                链接不可用
+              </Button>
+            )}
+          </Space>
         </div>
       </div>
     </article>
@@ -171,6 +187,7 @@ export function ColleagueWorksView({ authorId = '' }: { authorId?: string }) {
   const [keyword, setKeyword] = useState('')
   const [kindFilter, setKindFilter] = useState<ColleagueKindFilter>('all')
   const [offset, setOffset] = useState(0)
+  const [inspectedWorkId, setInspectedWorkId] = useState<string | null>(null)
 
   const normalizedAuthorId = authorId.trim()
   const catalogQuery = useQuery(
@@ -191,6 +208,8 @@ export function ColleagueWorksView({ authorId = '' }: { authorId?: string }) {
   const hasActiveFilter = Boolean(keyword.trim() || kindFilter !== 'all')
   const total = catalog?.total ?? 0
   const currentPage = Math.floor(offset / COLLEAGUE_WORKS_PAGE_SIZE) + 1
+  const inspectedWork = items.find((item) => item.id === inspectedWorkId) ?? null
+  const inspectedSafeUrl = inspectedWork ? resolveSafeHostedAppUrl(inspectedWork.url) : null
 
   useEffect(() => {
     setOffset(0)
@@ -356,6 +375,7 @@ export function ColleagueWorksView({ authorId = '' }: { authorId?: string }) {
                         key={item.id}
                         item={item}
                         localeCode={localeCode}
+                        onInspect={(work) => setInspectedWorkId(work.id)}
                         onOpenAuthor={openAuthorPage}
                       />
                     ))}
@@ -429,6 +449,105 @@ export function ColleagueWorksView({ authorId = '' }: { authorId?: string }) {
             )}
           </section>
         ) : null}
+
+      <SplitInspector
+        ariaLabel={inspectedWork ? `作品详情：${inspectedWork.name}` : '作品详情'}
+        dataTestId="colleague-work-inspector"
+        destroyOnHidden
+        footer={
+          inspectedWork ? (
+            <div className="soha-portal-inspector__footer">
+              {inspectedSafeUrl ? (
+                <Button
+                  type="primary"
+                  icon={<ExportOutlined />}
+                  href={inspectedSafeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  打开应用
+                </Button>
+              ) : (
+                <Button disabled icon={<ExportOutlined />}>
+                  链接不可用
+                </Button>
+              )}
+            </div>
+          ) : undefined
+        }
+        open={Boolean(inspectedWork)}
+        title={inspectedWork?.name ?? '作品详情'}
+        width={400}
+        onClose={() => setInspectedWorkId(null)}
+      >
+        {inspectedWork ? (
+          <div className="soha-portal-inspector">
+            <div className="soha-portal-inspector__tags">
+              <MetadataTag
+                tone={inspectedWork.kind === 'dynamic' ? 'purple' : 'blue'}
+                label={hostedAppKindLabel(inspectedWork.kind, true)}
+              />
+            </div>
+
+            <Paragraph style={{ marginBottom: 0 }}>
+              {inspectedWork.description || '作者暂未填写简介'}
+            </Paragraph>
+
+            <div className="soha-portal-inspector__identity">
+              <Avatar
+                size={36}
+                src={inspectedWork.author.avatarUrl || undefined}
+                icon={<UserOutlined />}
+              />
+              <div className="soha-portal-inspector__copy">
+                <button
+                  type="button"
+                  className="soha-portal-work-author-trigger"
+                  onClick={() => {
+                    const authorTarget = inspectedWork.author.userId
+                    setInspectedWorkId(null)
+                    openAuthorPage(authorTarget)
+                  }}
+                >
+                  {inspectedWork.author.displayName}
+                </button>
+                {inspectedWork.author.teamNames.length > 0 ? (
+                  <div className="soha-portal-inspector__tags">
+                    {inspectedWork.author.teamNames.map((team) => (
+                      <MetadataTag key={team} label={team} />
+                    ))}
+                  </div>
+                ) : (
+                  <Text type="secondary">未标注部门</Text>
+                )}
+              </div>
+            </div>
+
+            <div className="soha-portal-inspector__section">
+              <span className="soha-portal-inspector__section-title">最近更新</span>
+              <Text>{formatPortalDateTime(inspectedWork.updatedAt, localeCode)}</Text>
+            </div>
+
+            <div className="soha-portal-inspector__section">
+              <span className="soha-portal-inspector__section-title">固定 HTTPS 链接</span>
+              {inspectedSafeUrl ? (
+                <div className="soha-portal-url-capsule">
+                  <Text className="soha-portal-url" copyable>
+                    {inspectedSafeUrl}
+                  </Text>
+                </div>
+              ) : (
+                <ContextFeedback
+                  showIcon
+                  type="warning"
+                  title="链接不可用"
+                  description="当前作品未提供可安全访问的 HTTPS 链接。"
+                />
+              )}
+            </div>
+          </div>
+        ) : null}
+      </SplitInspector>
     </div>
   )
 }

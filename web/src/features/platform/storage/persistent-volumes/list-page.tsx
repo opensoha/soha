@@ -41,19 +41,6 @@ function claimLabel(record: PersistentVolume) {
   return identity ? `${identity.namespace}/${identity.name}` : record.claimRef
 }
 
-const DEFAULT_TEMPLATE = `apiVersion: v1
-kind: PersistentVolume
-metadata:
-  name: example-pv
-spec:
-  capacity:
-    storage: 10Gi
-  accessModes:
-    - ReadWriteOnce
-  persistentVolumeReclaimPolicy: Retain
-  hostPath:
-    path: /data/example-pv
-`
 
 export function StoragePvPage() {
   const { localeCode } = useI18n()
@@ -169,7 +156,6 @@ export function StoragePvPage() {
       onEdit={(record) => navigate(detailPath(record, true))}
       clusterScoped
       columns={columns}
-      createDefaultTemplate={DEFAULT_TEMPLATE}
       emptyLabel={{ zh_CN: '当前集群没有 PV', en_US: 'No PVs in this cluster' }}
       kind="PersistentVolume"
       listQuery={persistentVolumeQueries.list}

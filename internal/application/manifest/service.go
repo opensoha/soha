@@ -81,11 +81,17 @@ func (s *Service) List(ctx context.Context, principal domainidentity.Principal, 
 	if err != nil {
 		return domainmanifest.Page{}, err
 	}
-	applicationIDs, err := s.authorizedApplicationIDs(ctx, principal, filter.ApplicationID, cluster, filter.Namespace)
+	reader := *s
+	reader.authorizer = appaccess.SnapshotForRead(ctx, s.authorizer)
+	applicationIDs, authorizedNamespaces, err := reader.authorizedManifestListScope(ctx, principal, filter.ApplicationID, cluster, filter.Namespaces)
 	if err != nil {
 		return domainmanifest.Page{}, err
 	}
+	if len(filter.Namespaces) > 0 && (len(applicationIDs) == 0 || len(authorizedNamespaces) == 0) {
+		return domainmanifest.Page{Items: []domainmanifest.Package{}, Page: filter.Page, PageSize: filter.PageSize}, nil
+	}
 	filter.ApplicationIDs = applicationIDs
+	filter.Namespaces = authorizedNamespaces
 	page, err := s.repository.List(ctx, filter)
 	if err != nil {
 		return page, err
@@ -388,6 +394,70 @@ func normalizePagination(page, pageSize, legacyLimit int) (int, int) {
 		pageSize = 20
 	}
 	return page, pageSize
+}
+
+func (s *Service) authorizedManifestListScope(ctx context.Context, principal domainidentity.Principal, applicationID string, cluster *domaincluster.Connection, namespaces []string) ([]string, []string, error) {
+	if len(namespaces) <= 1 {
+		singleNS := ""
+		if len(namespaces) == 1 {
+			singleNS = namespaces[0]
+		}
+		apps, err := s.authorizedApplicationIDs(ctx, principal, applicationID, cluster, singleNS)
+		if err != nil {
+			return nil, nil, err
+		}
+		return apps, namespaces, nil
+	}
+	applicationID = strings.TrimSpace(applicationID)
+	if applicationID != "" {
+		app, err := s.applications.Get(ctx, principal, applicationID)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, ns := range namespaces {
+			if err := s.authorizeManifest(ctx, principal, domainaccess.ActionList, domainmanifest.Package{ApplicationID: app.ID}, app, cluster, "", ns, ""); err != nil {
+				return nil, nil, err
+			}
+		}
+		return []string{app.ID}, namespaces, nil
+	}
+	apps, err := s.applications.List(ctx, principal, domainapp.Filter{Limit: 10000})
+	if err != nil {
+		return nil, nil, err
+	}
+	appAllowedNS := make(map[string]map[string]struct{}, len(apps))
+	allowedNSSet := make(map[string]struct{}, len(namespaces))
+	for _, app := range apps {
+		if err := ctx.Err(); err != nil {
+			return nil, nil, err
+		}
+		nsSet := make(map[string]struct{}, len(namespaces))
+		for _, ns := range namespaces {
+			if err := s.authorizeManifest(ctx, principal, domainaccess.ActionList, domainmanifest.Package{ApplicationID: app.ID}, app, cluster, "", ns, ""); err == nil {
+				nsSet[ns] = struct{}{}
+				allowedNSSet[ns] = struct{}{}
+			}
+		}
+		if len(nsSet) > 0 {
+			appAllowedNS[app.ID] = nsSet
+		}
+	}
+	allowedNS := make([]string, 0, len(allowedNSSet))
+	for _, ns := range namespaces {
+		if _, ok := allowedNSSet[ns]; ok {
+			allowedNS = append(allowedNS, ns)
+		}
+	}
+	if len(allowedNS) == 0 {
+		return nil, nil, nil
+	}
+	allowedApps := make([]string, 0, len(apps))
+	for _, app := range apps {
+		if len(appAllowedNS[app.ID]) == len(allowedNS) {
+			allowedApps = append(allowedApps, app.ID)
+		}
+	}
+	return allowedApps, allowedNS, nil
 }
 
 func (s *Service) authorizedApplicationIDs(ctx context.Context, principal domainidentity.Principal, applicationID string, cluster *domaincluster.Connection, namespace string) ([]string, error) {

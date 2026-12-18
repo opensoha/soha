@@ -43,10 +43,12 @@ type TableProbe = {
 
 const fixtures = vi.hoisted(() => ({
   tables: [] as TableProbe[],
-  reads: [] as Array<{ action: string; clusterId: string }>,
+  reads: [] as Array<{ action: string; clusterId: string; namespace?: string | null }>,
   writes: [] as ApplyCustomResourceVariables[],
   relationships: [] as RelationshipProps[],
   instanceActions: ['view', 'update'],
+  instanceOverrides: {} as Partial<CRDResourceInstance>,
+  namespaces: ['monitoring'],
   apply: undefined as undefined | Promise<{ content: string }>,
   applyError: undefined as Error | undefined,
   definition: {
@@ -59,10 +61,10 @@ const fixtures = vi.hoisted(() => ({
   } as CRD,
 }))
 
-function recordRead(action: string, clusterId: string) {
+function recordRead(action: string, clusterId: string, namespace?: string | null) {
   if (!['cluster-a', 'cluster-b'].includes(clusterId))
     throw new Error(`Unknown cluster fixture: ${clusterId}`)
-  fixtures.reads.push({ action, clusterId })
+  fixtures.reads.push({ action, clusterId, ...(namespace !== undefined && { namespace }) })
 }
 
 vi.mock('./api', () => ({
@@ -70,15 +72,17 @@ vi.mock('./api', () => ({
     recordRead('catalog', clusterId)
     return [fixtures.definition]
   },
-  listCustomResources: async (clusterId: string, crd: CRD) => {
-    recordRead('resources', clusterId)
+  listCustomResources: async (clusterId: string, crd: CRD, namespace?: string | null) => {
+    recordRead('resources', clusterId, namespace)
     if (crd.name !== fixtures.definition.name) throw new Error(`Unknown CRD fixture: ${crd.name}`)
+    if (namespace && !namespace.split(',').includes('monitoring')) return []
     return [
       {
         name: 'same-name',
         namespace: 'monitoring',
         uid: `${clusterId}-uid`,
         allowedActions: fixtures.instanceActions,
+        ...fixtures.instanceOverrides,
       },
     ]
   },
@@ -125,7 +129,7 @@ vi.mock('@/features/platform/cluster-resources/queries', () => ({
   namespaceQueries: {
     list: (scope: { clusterId: string }) => ({
       queryKey: ['audit-namespaces', scope.clusterId],
-      queryFn: async () => [{ name: 'monitoring' }],
+      queryFn: async () => fixtures.namespaces.map((name) => ({ name })),
     }),
   },
 }))
@@ -316,10 +320,16 @@ describe('CRD target and navigation audit', () => {
     fixtures.writes = []
     fixtures.relationships = []
     fixtures.instanceActions = ['view', 'update']
+    fixtures.instanceOverrides = {}
+    fixtures.namespaces = ['monitoring']
     fixtures.apply = undefined
     fixtures.applyError = undefined
     vi.mocked(deleteCustomResource).mockReset()
-    usePlatformScopeStore.setState({ clusterId: 'cluster-a', namespace: null })
+    usePlatformScopeStore.setState({
+      clusterId: 'cluster-a',
+      namespace: null,
+      resourceNamespaces: {},
+    })
   })
   afterEach(async () => {
     await act(async () => root?.unmount())
@@ -371,6 +381,7 @@ describe('CRD target and navigation audit', () => {
     expect(
       fixtures.tables.at(-1)!.columns.find((column) => column.key === 'status')?.sortOrder,
     ).toBe('descend')
+    fixtures.instanceOverrides = record
     await button('same-name')
     expect(new URLSearchParams(router.state.location.search).get('resource')).toBe('same-name')
     expect(container.querySelector('.soha-crd-resource-detail')?.textContent).toContain(
@@ -389,15 +400,17 @@ describe('CRD target and navigation audit', () => {
       container.querySelector<HTMLButtonElement>('.soha-crd-namespace-filter')!.click()
     })
     await settle()
-    expect(usePlatformScopeStore.getState().namespace).toBe('monitoring')
+    expect(
+      usePlatformScopeStore.getState().resourceNamespaces['cluster-a::crd:widgets.quality.example'],
+    ).toEqual(['monitoring'])
     const params = new URLSearchParams(router.state.location.search)
     expect(Object.fromEntries(params)).toMatchObject({
       clusterId: 'cluster-a',
       kind: 'widgets.quality.example',
-      namespace: 'monitoring',
       tab: 'instances',
       q: 'keep',
     })
+    expect(params.has('namespace')).toBe(false)
     expect(params.has('resource')).toBe(false)
   })
 
@@ -410,6 +423,19 @@ describe('CRD target and navigation audit', () => {
       fixtures.reads.some((read) => read.action === 'yaml' && read.clusterId === 'cluster-a'),
     ).toBe(true)
     expect(fixtures.writes).toEqual([])
+  })
+
+  it('resolves a copied instance URL in its own namespace with a fresh list scope', async () => {
+    fixtures.namespaces = ['default', 'monitoring']
+    await render(resource.replace('&namespace=', ''))
+    await vi.waitFor(() =>
+      expect(container.querySelector('.soha-crd-resource-detail')?.textContent).toContain(
+        'same-name',
+      ),
+    )
+    expect(fixtures.reads.filter((read) => read.action === 'resources')).toEqual([
+      { action: 'resources', clusterId: 'cluster-a', namespace: 'monitoring' },
+    ])
   })
 
   it.each(['return to the list', 'keep a newer navigation'])(
@@ -460,7 +486,6 @@ describe('CRD target and navigation audit', () => {
         expect(Object.fromEntries(new URLSearchParams(router.state.location.search))).toEqual({
           clusterId: 'cluster-a',
           kind: 'widgets.quality.example',
-          namespace: '',
           tab: 'instances',
           q: 'quality',
         })
@@ -516,7 +541,6 @@ describe('CRD target and navigation audit', () => {
     expect(Object.fromEntries(search)).toEqual({
       clusterId: 'cluster-a',
       kind: 'widgets.quality.example',
-      namespace: '',
       q: 'quality',
       resource: 'same-name',
       resourceNamespace: 'monitoring',
@@ -537,7 +561,7 @@ describe('CRD target and navigation audit', () => {
       scopeMode: 'cluster',
     })
     expect(definitionPath).toBe(
-      `${detail}?clusterId=cluster-a&kind=widgets.quality.example&namespace=&q=quality&tab=definition`,
+      `${detail}?clusterId=cluster-a&kind=widgets.quality.example&q=quality&tab=definition`,
     )
     expect(fixtures.writes).toEqual([])
   })
@@ -602,8 +626,12 @@ describe('CRD target and navigation audit', () => {
     fixtures.apply = new Promise((resolve) => {
       release = resolve
     })
+    const combinedList = crdKeys.resources('cluster-a', fixtures.definition, 'default,monitoring')
+    const otherList = crdKeys.resources('cluster-a', fixtures.definition, 'default')
     try {
       await render()
+      client.setQueryData(combinedList, [])
+      client.setQueryData(otherList, [])
       await dirtyEditor()
       await button('Audit apply')
       await vi.waitFor(() => expect(fixtures.writes).toHaveLength(1))
@@ -629,6 +657,8 @@ describe('CRD target and navigation audit', () => {
       release?.({ content: 'apiVersion: quality.example/v1\nkind: Widget\n' })
       await settle()
     }
+    expect(client.getQueryState(combinedList)?.isInvalidated).toBe(true)
+    expect(client.getQueryState(otherList)?.isInvalidated).toBe(false)
   })
 
   it('warns on browser unload for a dirty creation modal as well as an existing resource', async () => {
@@ -725,7 +755,10 @@ describe('CRD target and navigation audit', () => {
   })
 
   it('keeps a creation draft in its opening namespace when the shared list namespace changes', async () => {
-    usePlatformScopeStore.setState({ namespace: 'monitoring' })
+    usePlatformScopeStore.setState({
+      namespace: 'monitoring',
+      resourceNamespaces: { 'cluster-a::crd:widgets.quality.example': ['monitoring'] },
+    })
     await render('?clusterId=cluster-a&kind=widgets.quality.example&tab=instances')
     await button('新建实例')
     await vi.waitFor(() =>
@@ -757,7 +790,10 @@ describe('CRD target and navigation audit', () => {
     fixtures.apply = new Promise((resolve) => {
       release = resolve
     })
-    usePlatformScopeStore.setState({ namespace: 'monitoring' })
+    usePlatformScopeStore.setState({
+      namespace: 'monitoring',
+      resourceNamespaces: { 'cluster-a::crd:widgets.quality.example': ['monitoring'] },
+    })
     try {
       await render('?clusterId=cluster-a&kind=widgets.quality.example&tab=instances')
       await button('新建实例')

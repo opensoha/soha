@@ -11,12 +11,7 @@ import { ReadFeedback } from '@/components/request-feedback'
 import { BooleanTag, MetadataTag } from '@/components/status-tag'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
-import {
-  CloudDownloadOutlined,
-  ImportOutlined,
-  ReloadOutlined,
-  SettingOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery } from '@tanstack/react-query'
 import {
   Button,
@@ -297,7 +292,7 @@ function PluginMarketplaceCard({
         </Text>
         {plugin.installed ? (
           <Button
-            icon={<SettingOutlined />}
+            icon={<AnimatedIcon name="settings" />}
             onClick={() => navigate(installedDetailPath(plugin.id))}
           >
             管理
@@ -311,7 +306,7 @@ function PluginMarketplaceCard({
               Boolean(plugin.repositoryUrl && !plugin.sourceId)
             }
             title={requiresRepository ? '可执行插件需要经过仓库签名 Release 预览' : undefined}
-            icon={<CloudDownloadOutlined />}
+            icon={<AnimatedIcon name="cloud-download" />}
             loading={installLoading}
             onClick={() => onInstall(plugin)}
           >
@@ -447,7 +442,7 @@ export function PluginMarketplacePage() {
               <Tooltip title="刷新插件列表">
                 <Button
                   aria-label="刷新插件列表"
-                  icon={<ReloadOutlined />}
+                  icon={<AnimatedIcon name="refresh-cw" />}
                   loading={activeQuery.isFetching || (canReadUpdates && updatesQuery.isFetching)}
                   onClick={refreshVisiblePlugins}
                 />
@@ -592,7 +587,7 @@ export function PluginMarketplacePage() {
               }
             >
               <Button
-                icon={<ImportOutlined />}
+                icon={<AnimatedIcon name="import" />}
                 disabled={!canInstallPlugin(snapshot) || repositoryInstallAction.blocked}
                 onClick={repositoryInstallAction.open}
               >

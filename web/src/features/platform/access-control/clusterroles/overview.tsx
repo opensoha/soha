@@ -1,5 +1,4 @@
 import { Button, Card, Tooltip } from 'antd'
-import { QuestionCircleOutlined } from '@ant-design/icons'
 import { useI18n } from '@/i18n'
 import { AdminTable } from '@/components/admin-table'
 import { formatDateTime } from '@/utils/time'
@@ -11,6 +10,7 @@ import {
 } from '../../workloads/shared/workload-overview'
 import type { ClusterRoleConfiguration, PolicyRule } from './detail-model'
 import type { ClusterRoleDetail } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 export function ClusterRoleOverview({
   detail,
@@ -123,7 +123,7 @@ export function ClusterRoleOverview({
               <Button
                 type="text"
                 size="small"
-                icon={<QuestionCircleOutlined />}
+                icon={<AnimatedIcon name="circle-help" />}
                 aria-label={zh ? '聚合配置说明' : 'About aggregation'}
               />
             </Tooltip>

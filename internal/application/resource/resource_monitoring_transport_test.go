@@ -12,6 +12,7 @@ import (
 	"time"
 
 	cr "github.com/opensoha/soha/contracts/resource"
+	appaccess "github.com/opensoha/soha/internal/application/access"
 	domaincluster "github.com/opensoha/soha/internal/domain/cluster"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	agentinfra "github.com/opensoha/soha/internal/infrastructure/agent"
@@ -27,7 +28,7 @@ func (f *monitoringDirectFixture) ResourceMonitoringInventory(context.Context, s
 	return f.snapshot, nil
 }
 
-func TestResourceMonitoringConnectionAndMetricTransportMatrix(t *testing.T) {
+func TestNodeMetricsConnectionAndMetricTransportMatrix(t *testing.T) {
 	for _, test := range []struct {
 		mode      domaincluster.ConnectionMode
 		transport string
@@ -55,11 +56,11 @@ func TestResourceMonitoringConnectionAndMetricTransportMatrix(t *testing.T) {
 			defer agentServer.Close()
 			connection := domaincluster.Connection{Summary: domaincluster.Summary{ID: "c", ConnectionMode: test.mode}, Metadata: map[string]any{"endpoint": agentServer.URL, "token": "fixture-token", "prometheus_url": prometheus.URL, "prometheus_cluster_label": "cluster", "prometheus_transport": test.transport}}
 			resolver := stubConnectionResolver{connection: connection}
-			access := &resourceAccess{resolver: resolver, authorizer: exactPermissionAuthorizer{"platform.nodes.view": true, "platform.resource-monitoring.conntrack.view": true}, audit: discardAuditRecorder{}}
+			access := &resourceAccess{resolver: resolver, authorizer: exactPermissionAuthorizer{appaccess.PermPlatformNodesView: true, appaccess.PermPlatformNodesMetricsView: true}, audit: discardAuditRecorder{}}
 			registry := agentinfra.NewRegistry(time.Second)
 			direct := &monitoringDirectFixture{snapshot: snapshot}
 			inventory := &Inventory{resourceAccess: access, monitoringDirect: direct, monitoringAgent: func(c domaincluster.Connection) (MonitoringInventoryAgent, error) { return registry.ClientFor(c) }, metricsSupport: &metricsSupport{resourceAccess: access, resolver: resolver, httpClient: prometheus.Client(), agent: func(c domaincluster.Connection) (PrometheusAgent, error) { return registry.ClientFor(c) }}}
-			result, err := inventory.GetResourceMonitoring(context.Background(), domainidentity.Principal{}, "c", cr.ResourceMonitoringQuery{View: "conntrack", From: "2026-10-19T00:00:00Z", To: "2026-10-19T00:01:00Z"})
+			result, err := inventory.GetNodeMetrics(t.Context(), domainidentity.Principal{}, "c", cr.NodeMetricsQuery{From: "2026-10-19T00:00:00Z", To: "2026-10-19T00:01:00Z"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -68,7 +69,7 @@ func TestResourceMonitoringConnectionAndMetricTransportMatrix(t *testing.T) {
 			}
 			valid := false
 			for _, panel := range result.Panels {
-				if panel.Key == "conntrack.entries" && len(panel.Series) == 1 && panel.Series[0].Latest != nil && *panel.Series[0].Latest == 3 {
+				if panel.Key == "tcp.established" && panel.Unit == "count" && len(panel.Series) == 1 && panel.Series[0].Latest != nil && *panel.Series[0].Latest == 3 {
 					valid = true
 				}
 			}
@@ -87,9 +88,6 @@ func monitoringTransportPayload(query string, start int64) map[string]any {
 	value := "3"
 	if strings.Contains(query, "timestamp(") {
 		value = "0"
-	}
-	if strings.Contains(query, "count_over_time(") {
-		value = "5"
 	}
 	return map[string]any{"status": "success", "data": map[string]any{"resultType": "matrix", "result": []any{map[string]any{"metric": labels, "values": [][]any{{start, value}}}}}}
 }

@@ -1,4 +1,4 @@
-import type { components } from '@opensoha/contracts/gen/ts/sohaapi'
+import type { components, operations } from '@opensoha/contracts/gen/ts/sohaapi'
 
 export type ManifestKustomizeOptions = components['schemas']['ManifestKustomizeOptions']
 export type ManifestDeliverySnapshot = components['schemas']['ManifestDeliverySnapshot']
@@ -53,16 +53,7 @@ export interface ManifestPackageInput {
   bindings: ManifestBinding[]
 }
 
-export interface ManifestFilter {
-  applicationId?: string
-  serviceId?: string
-  clusterId?: string
-  namespace?: string
-  search?: string
-  page?: number
-  pageSize?: number
-  limit?: number
-}
+export type ManifestFilter = NonNullable<operations['listManifestPackages']['parameters']['query']>
 
 export interface ManifestPage {
   items: ManifestPackage[]

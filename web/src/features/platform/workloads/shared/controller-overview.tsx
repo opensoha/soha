@@ -328,15 +328,7 @@ export function WorkloadJobsCard({
       width: 300,
       render: (name: string, job) =>
         canViewJobs ? (
-          <Link
-            to={buildWorkloadDetailPath(
-              'jobs',
-              name,
-              scope.namespace,
-              job.namespace,
-              scope.clusterId,
-            )}
-          >
+          <Link to={buildWorkloadDetailPath('jobs', name, job.namespace, scope.clusterId)}>
             {name}
           </Link>
         ) : (

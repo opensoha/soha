@@ -1,5 +1,4 @@
 import { ContextFeedback } from '@/components/context-feedback'
-import { QuestionCircleOutlined } from '@ant-design/icons'
 import { Button, Card, Tooltip } from 'antd'
 import { Link } from 'react-router-dom'
 import { StatusTag } from '@/components/status-tag'
@@ -14,6 +13,7 @@ import {
 } from '../../workloads/shared/workload-overview'
 import type { PersistentVolumeDetail } from './types'
 import type { PvConfiguration } from './detail-model'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 export function PvOverview({
   detail,
@@ -37,7 +37,7 @@ export function PvOverview({
         <Button
           type="text"
           size="small"
-          icon={<QuestionCircleOutlined />}
+          icon={<AnimatedIcon name="circle-help" />}
           aria-label={`${label}${zh ? '说明' : ' information'}`}
         />
       </Tooltip>

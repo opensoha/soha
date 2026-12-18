@@ -1,4 +1,4 @@
-import { buildClusterScopedPath } from '@/features/platform/platform-scope-query'
+import { buildClusterListPath, buildClusterScopedPath } from '@/features/platform/platform-scope-query'
 import type { ScopeKey } from '@/types'
 import { normalizeWorkloadScope, requireWorkloadClusterId } from './scope'
 import type { WorkloadKind } from './types'
@@ -27,7 +27,12 @@ function workloadPath(
 }
 
 export function buildWorkloadListPath(kind: WorkloadKind, scope: ScopeKey) {
-  return workloadPath(kind, scope)
+  const normalizedScope = normalizeWorkloadScope(scope)
+  return buildClusterListPath(
+    requireWorkloadClusterId(normalizedScope),
+    `workloads/${kind}`,
+    normalizedScope.namespace,
+  )
 }
 
 export function buildWorkloadItemPath(
@@ -74,7 +79,7 @@ export function buildWorkloadActionPath(kind: WorkloadKind, scope: ScopeKey, act
 
 export function buildWorkloadEventsPath(scope: ScopeKey, limit: number) {
   const normalizedScope = normalizeWorkloadScope(scope)
-  return buildClusterScopedPath(
+  return buildClusterListPath(
     requireWorkloadClusterId(normalizedScope),
     'events',
     normalizedScope.namespace,

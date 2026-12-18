@@ -5,21 +5,22 @@ import {
   ManagementState,
   ManagementTableToolbar,
 } from '@/components/management-list'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
-import { DeleteOutlined, EyeOutlined, PlusOutlined, SyncOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import {
   App,
   Button,
   Card,
-  Drawer,
   Form,
   Input,
   Modal,
@@ -194,7 +195,7 @@ export function KnowledgeCenterPage() {
             {
               key: 'view',
               label: '查看知识库',
-              icon: <EyeOutlined />,
+              icon: <AnimatedIcon name="eye" />,
               disabled: blocked,
               onClick: () => setSelectedBase(record),
             },
@@ -204,7 +205,7 @@ export function KnowledgeCenterPage() {
                   {
                     key: 'delete',
                     label: '删除知识库',
-                    icon: <DeleteOutlined />,
+                    icon: <AnimatedIcon name="trash-2" />,
                     danger: true,
                     disabled: blocked,
                     onClick: () =>
@@ -314,7 +315,7 @@ export function KnowledgeCenterPage() {
           <ManagementTableToolbar>
             <Button
               type="primary"
-              icon={<PlusOutlined />}
+              icon={<AnimatedIcon name="plus" />}
               disabled={blocked}
               onClick={() => {
                 createMutation.reset()
@@ -371,6 +372,8 @@ export function KnowledgeCenterPage() {
         cancelText="取消"
         confirmLoading={createMutation.isPending}
         destroyOnHidden
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         onCancel={() => {
           if (!blocked) {
             setCreateOpen(false)
@@ -413,18 +416,19 @@ export function KnowledgeCenterPage() {
           </Form.Item>
         </Form>
       </Modal>
-      <Drawer
+      <SplitInspector
         open={Boolean(selectedBase)}
         title={selectedBase?.name || '知识库详情'}
-        size="large"
-        closable={!blocked}
-        keyboard={!blocked}
-        mask={{ closable: !blocked }}
+        width={400}
+        defaultWide
+        canClose={() => !blocked}
+        dataTestId="copilot-knowledge-detail-inspector"
+        ariaLabel={selectedBase?.name || '知识库详情'}
         destroyOnHidden
         extra={
           canUpdateBase ? (
             <Button
-              icon={<PlusOutlined />}
+              icon={<AnimatedIcon name="plus" />}
               disabled={blocked}
               onClick={() => {
                 createSourceMutation.reset()
@@ -472,7 +476,7 @@ export function KnowledgeCenterPage() {
                           {canOperateIngestion ? (
                             <Button
                               type="text"
-                              icon={<SyncOutlined />}
+                              icon={<AnimatedIcon name="sync" />}
                               aria-label={`同步来源 ${item.name}`}
                               loading={
                                 syncSourceMutation.isPending &&
@@ -578,7 +582,7 @@ export function KnowledgeCenterPage() {
             },
           ]}
         />
-      </Drawer>
+      </SplitInspector>
       <Modal
         open={sourceOpen}
         closable={!blocked}
@@ -592,6 +596,8 @@ export function KnowledgeCenterPage() {
         width={720}
         confirmLoading={createSourceMutation.isPending}
         destroyOnHidden
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         onCancel={() => {
           if (!blocked) {
             setSourceOpen(false)
@@ -628,7 +634,7 @@ export function KnowledgeCenterPage() {
                         <Button
                           danger
                           type="text"
-                          icon={<DeleteOutlined />}
+                          icon={<AnimatedIcon name="trash-2" />}
                           aria-label={`移除文档 ${index + 1}`}
                           disabled={blocked}
                           onClick={() => remove(field.name)}
@@ -662,7 +668,7 @@ export function KnowledgeCenterPage() {
                     </Form.Item>
                   </Card>
                 ))}
-                <Button icon={<PlusOutlined />} disabled={blocked} onClick={() => add()}>
+                <Button icon={<AnimatedIcon name="plus" />} disabled={blocked} onClick={() => add()}>
                   添加文档
                 </Button>
               </Space>

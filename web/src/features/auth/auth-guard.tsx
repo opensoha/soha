@@ -35,7 +35,7 @@ function AuthRestoringState({ unavailable }: { unavailable: boolean }) {
   )
 }
 
-export function AuthGuard() {
+export function AuthGuard({ inInspector = false }: { inInspector?: boolean }) {
   const location = useLocation()
   const queryClient = useQueryClient()
   const accessToken = useAuthStore((s) => s.accessToken)
@@ -119,6 +119,8 @@ export function AuthGuard() {
     )?.data
   const currentRoute = getRouteMeta(location.pathname)
   if (!canAccessRoute(currentRoute, snapshot)) {
+    if (inInspector) return <ManagementState compact kind="no-permission" />
+
     const preferredWorkspace = findPreferredWorkspace(snapshot, currentWorkspace, roles)
     const fallbackPath = findFirstAccessiblePath(snapshot, preferredWorkspace)
     if (fallbackPath && fallbackPath !== location.pathname) {

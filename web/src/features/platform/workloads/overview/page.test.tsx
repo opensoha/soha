@@ -17,6 +17,7 @@ const testState = vi.hoisted(() => ({
   resourceError: null as Error | null,
   resourceData: [] as unknown[] | undefined,
   fetchingKey: '',
+  selectedNamespaces: ['team-a'],
   permissionKeys: ['platform.workloads.overview.view', 'platform.pods.view'],
 }))
 
@@ -27,19 +28,21 @@ vi.mock('@tanstack/react-query', async (importOriginal) => ({
     const refetch = testState.refetches.get(queryKey) ?? vi.fn()
     testState.refetches.set(queryKey, refetch)
     return {
-      data: queryKey.includes('security-posture')
-        ? {
-            clusterId: 'cluster-a',
-            provider: 'kubescape',
-            status: 'unsupported',
-            generatedAt: '2026-08-23T08:00:00Z',
-            counts: { critical: 0, high: 0, medium: 0, low: 0, unknown: 0 },
-            findings: [],
-            warnings: [],
-          }
-        : queryKey.includes('events')
-          ? testState.events
-          : testState.resourceData,
+      data: queryKey.includes('"namespaces"')
+        ? [{ name: 'default' }, { name: 'team-a' }]
+        : queryKey.includes('security-posture')
+          ? {
+              clusterId: 'cluster-a',
+              provider: 'kubescape',
+              status: 'unsupported',
+              generatedAt: '2026-08-23T08:00:00Z',
+              counts: { critical: 0, high: 0, medium: 0, low: 0, unknown: 0 },
+              findings: [],
+              warnings: [],
+            }
+          : queryKey.includes('events')
+            ? testState.events
+            : testState.resourceData,
       isEnabled: options.enabled !== false,
       error: testState.resourceError,
       isError: Boolean(testState.resourceError),
@@ -60,7 +63,12 @@ vi.mock('@/features/auth', async (importOriginal) => ({
   }),
 }))
 vi.mock('@/stores/platform-scope-store', () => ({
-  usePlatformScopeStore: () => ({ clusterId: 'cluster-a', namespace: 'team-a' }),
+  usePlatformScopeStore: () => ({
+    clusterId: 'cluster-a',
+    namespace: 'team-a',
+    resourceNamespaces: { 'cluster-a::workloads:overview': testState.selectedNamespaces },
+    setResourceNamespaces: vi.fn(),
+  }),
 }))
 vi.mock('@/i18n', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/i18n')>()),
@@ -111,7 +119,19 @@ vi.mock('../shared/list-controls', () => ({
   WorkloadTableSummary: () => null,
 }))
 
-beforeEach(() => vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true))
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn().mockReturnValue({
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+    }),
+  )
+})
 afterEach(() => {
   vi.unstubAllGlobals()
   document.body.innerHTML = ''
@@ -120,6 +140,7 @@ afterEach(() => {
   testState.resourceError = null
   testState.resourceData = []
   testState.fetchingKey = ''
+  testState.selectedNamespaces = ['team-a']
   testState.events = []
   testState.permissionKeys = ['platform.workloads.overview.view', 'platform.pods.view']
   vi.clearAllMocks()
@@ -168,7 +189,10 @@ describe('workloads overview permissions', () => {
     expect(
       vi
         .mocked(useQuery)
-        .mock.calls.slice(0, 8)
+        .mock.calls.filter(
+          ([options]) => !JSON.stringify(options.queryKey).includes('"namespaces"'),
+        )
+        .slice(0, 8)
         .map(([options]) => options.enabled),
     ).toEqual([false, true, false, false, false, false, true, true])
     expect(container.textContent).toContain('Pods')
@@ -259,10 +283,15 @@ it('refreshes only enabled reads and filters the returned events without paginat
     { name: 'warning', type: 'Warning', involvedName: 'warning', involvedKind: 'Pod' },
   ]
   const { container, root } = renderPage()
-  const reads = vi
-    .mocked(useQuery)
-    .mock.results.slice(0, 7)
-    .map((result) => result.value)
+  const useQueryMock = vi.mocked(useQuery)
+  const reads = useQueryMock.mock.calls
+    .map((args, idx) => ({
+      isNamespaces: JSON.stringify(args[0].queryKey).includes('"namespaces"'),
+      result: useQueryMock.mock.results[idx]?.value,
+    }))
+    .filter((entry) => !entry.isNamespaces)
+    .slice(0, 7)
+    .map((entry) => entry.result)
   const refresh = [...container.querySelectorAll('button')].find(
     (button) => button.textContent === '刷新概览',
   )!
@@ -275,5 +304,21 @@ it('refreshes only enabled reads and filters the returned events without paginat
   expect(testState.adminTableProps?.dataSource).toEqual([testState.events[1]])
   expect(testState.adminTableProps?.pagination).toBe(false)
   expect(testState.adminTableProps?.virtual).toBe(true)
+  act(() => root.unmount())
+})
+
+it('queries events with all selected namespaces', () => {
+  testState.selectedNamespaces = ['default', 'team-a']
+  const { root } = renderPage()
+  const eventQueries = vi.mocked(useQuery).mock.calls.filter(([options]) =>
+    options.queryKey?.includes('events'),
+  )
+  expect(eventQueries.length).toBeGreaterThan(0)
+  for (const [options] of eventQueries) {
+    expect(options.queryKey).toContainEqual({
+      clusterId: 'cluster-a',
+      namespace: 'default,team-a',
+    })
+  }
   act(() => root.unmount())
 })

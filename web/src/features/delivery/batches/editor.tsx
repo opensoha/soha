@@ -15,14 +15,7 @@ import {
   Tabs,
   Typography,
 } from 'antd'
-import {
-  ArrowDownOutlined,
-  ArrowUpOutlined,
-  CopyOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  PlusOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { AdminTable } from '@/components/admin-table'
@@ -528,7 +521,7 @@ export function DeliveryBatchEditor({
           toolbarExtra={
             !quick && canTrigger ? (
               <Button
-                icon={<PlusOutlined />}
+                icon={<AnimatedIcon name="plus" />}
                 disabled={busy || !canEdit || definition.targets.length >= 200}
                 onClick={() => setEditing(newDeliveryTarget())}
               >
@@ -639,7 +632,7 @@ export function DeliveryBatchEditor({
                           {
                             key: 'adjust',
                             label: '调整',
-                            icon: <EditOutlined />,
+                            icon: <AnimatedIcon name="pencil" />,
                             disabled: busy || unknown || !canEdit,
                             onClick: () => setEditing(item),
                           },
@@ -648,7 +641,7 @@ export function DeliveryBatchEditor({
                           {
                             key: 'move-up',
                             label: `上移第 ${index + 1} 项`,
-                            icon: <ArrowUpOutlined />,
+                            icon: <AnimatedIcon name="arrow-up" />,
                             disabled: busy || !canEdit || index - 1 < 0,
                             onClick: () => {
                               const targets = [...definition.targets]
@@ -662,7 +655,7 @@ export function DeliveryBatchEditor({
                           {
                             key: 'move-down',
                             label: `下移第 ${index + 1} 项`,
-                            icon: <ArrowDownOutlined />,
+                            icon: <AnimatedIcon name="arrow-down" />,
                             disabled: busy || !canEdit || index + 1 >= definition.targets.length,
                             onClick: () => {
                               const targets = [...definition.targets]
@@ -676,7 +669,7 @@ export function DeliveryBatchEditor({
                           {
                             key: 'duplicate',
                             label: `复制第 ${index + 1} 项到其他环境`,
-                            icon: <CopyOutlined />,
+                            icon: <AnimatedIcon name="copy" />,
                             disabled: busy || !canEdit || definition.targets.length >= 200,
                             onClick: () =>
                               setEditing({
@@ -691,7 +684,7 @@ export function DeliveryBatchEditor({
                           {
                             key: 'remove',
                             label: `移除第 ${index + 1} 项`,
-                            icon: <DeleteOutlined />,
+                            icon: <AnimatedIcon name="trash-2" />,
                             danger: true,
                             disabled: busy || unknown || !canEdit,
                             onClick: () =>

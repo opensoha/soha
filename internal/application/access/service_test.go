@@ -55,6 +55,20 @@ func TestPermissionCatalogDropsGlobalMonitoringSettingsPermissions(t *testing.T)
 	}
 }
 
+func TestNodeMetricsPermissionReplacesResourceMonitoring(t *testing.T) {
+	keys := allPermissionKeys()
+	if !slices.Contains(keys, PermPlatformNodesMetricsView) ||
+		slices.ContainsFunc(keys, func(key string) bool { return strings.HasPrefix(key, "platform.resource-monitoring.") }) {
+		t.Fatalf("unexpected node metrics or retired permission definitions: %v", keys)
+	}
+	for _, role := range BuiltinRoleIDs() {
+		want := role == "admin" || role == "ops" || role == "readonly"
+		if got := slices.Contains(DefaultPermissionKeysForRole(role), PermPlatformNodesMetricsView); got != want {
+			t.Errorf("role %s metrics permission = %t, want %t", role, got, want)
+		}
+	}
+}
+
 func TestCanonicalPermissionCatalogMatchesBackendKeys(t *testing.T) {
 	catalog, err := loadPermissionCatalog()
 	if err != nil {

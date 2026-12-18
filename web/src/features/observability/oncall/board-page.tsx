@@ -1,6 +1,8 @@
 import { AdminTable } from '@/components/admin-table'
 import { ManagementIconButton, ManagementState } from '@/components/management-list'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
@@ -8,7 +10,6 @@ import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
-import { EditOutlined, ReloadOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { CalendarProps, TableProps } from 'antd'
 import {
@@ -20,7 +21,6 @@ import {
   Card,
   Col,
   Descriptions,
-  Drawer,
   Form,
   Modal,
   Row,
@@ -53,6 +53,7 @@ import {
 import { observabilityOncallMutations } from './mutations'
 import { observabilityOncallQueries } from './queries'
 import type { OnCallBoardView, OnCallRotation, OnCallRotationPayload, OnCallTask } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 
@@ -250,7 +251,7 @@ export function OnCallBoardPage() {
         <ManagementIconButton
           aria-label="刷新值班板"
           tooltip="刷新值班板"
-          icon={<ReloadOutlined />}
+          icon={<AnimatedIcon name="refresh-cw" />}
           loading={schedulesQuery.isFetching || rotationsQuery.isFetching}
           onClick={() => {
             void schedulesQuery.refetch()
@@ -456,7 +457,7 @@ export function OnCallBoardPage() {
                               {
                                 key: 'edit',
                                 label: '编辑覆盖记录',
-                                icon: <EditOutlined />,
+                                icon: <AnimatedIcon name="pencil" />,
                                 disabled: updateRotationOverride.blocked || denied,
                                 onClick: () => openOverride(dayjs(record.date)),
                               },
@@ -482,7 +483,7 @@ export function OnCallBoardPage() {
             extra={
               <ManagementIconButton
                 aria-label="刷新待响应任务"
-                icon={<ReloadOutlined />}
+                icon={<AnimatedIcon name="refresh-cw" />}
                 loading={tasksQuery.isFetching}
                 tooltip="刷新待响应任务"
                 onClick={() => void tasksQuery.refetch()}
@@ -505,11 +506,13 @@ export function OnCallBoardPage() {
         </>
       )}
 
-      <Drawer
-        title={drawerDate ? `${drawerDate.format('YYYY-MM-DD ddd')} 值班详情` : '值班详情'}
-        open={Boolean(drawerDate) && !denied}
+      <SplitInspector
+        dataTestId="oncall-day-inspector"
+        destroyOnHidden
         onClose={() => setDrawerDate(null)}
-        size={420}
+        open={Boolean(drawerDate) && !denied}
+        title={drawerDate ? `${drawerDate.format('YYYY-MM-DD ddd')} 值班详情` : '值班详情'}
+        width={400}
       >
         {drawerDate && drawerAssignment ? (
           <Space orientation="vertical" size={16} style={{ width: '100%' }}>
@@ -546,7 +549,7 @@ export function OnCallBoardPage() {
               <Space>
                 <Button
                   type="primary"
-                  icon={<EditOutlined />}
+                  icon={<AnimatedIcon name="pencil" />}
                   disabled={
                     updateRotationOverride.blocked || denied || !readableQueryData(rotationsQuery)
                   }
@@ -561,11 +564,12 @@ export function OnCallBoardPage() {
             ) : null}
           </Space>
         ) : null}
-      </Drawer>
+      </SplitInspector>
 
       <Modal
         className="soha-observability-modal"
-        style={{ top: 32 }}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         classNames={{
           body: 'soha-observability-modal-body',
           header: 'soha-observability-modal-header',

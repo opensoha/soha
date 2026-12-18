@@ -28,8 +28,10 @@
 .soha-access-users-layout {
   display: grid;
   grid-template-columns: minmax(220px, 260px) minmax(360px, 1fr);
-  gap: 16px;
+  gap: 0;
   align-items: stretch;
+  flex: 1 1 auto;
+  margin-bottom: calc(var(--soha-content-pad-y, 14px) * -1);
 }
 
 .soha-access-org-panel,
@@ -38,9 +40,11 @@
 }
 
 .soha-access-users-panel {
+  --soha-band-px: 16px;
+  --soha-page-gap: 0px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 0;
 }
 
 .soha-access-users-panel > .soha-management-table-shell {
@@ -50,10 +54,11 @@
 .soha-access-org-panel {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--soha-border-color);
-  background: var(--soha-bg-surface);
-  border-radius: var(--soha-radius-panel);
-  padding: 14px;
+  border: 0;
+  border-right: 1px solid var(--soha-line);
+  background: transparent;
+  border-radius: 0;
+  padding: 14px 16px;
 }
 
 .soha-access-org-panel-header {
@@ -90,18 +95,18 @@
   flex-wrap: wrap;
   gap: 12px;
   margin-bottom: 8px;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: 12px;
 }
 
 .soha-role-permission-browser-grid {
   display: grid;
   grid-template-columns: minmax(170px, 0.8fr) minmax(240px, 1.1fr) minmax(280px, 1.35fr);
-  height: clamp(260px, 38vh, 340px);
+  height: clamp(260px, 38dvh, 340px);
   overflow: hidden;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-line);
   border-radius: var(--soha-radius-panel);
-  background: var(--soha-bg-surface);
+  background: var(--soha-paper);
 }
 
 .soha-role-permission-browser-pane {
@@ -112,7 +117,7 @@
 }
 
 .soha-role-permission-browser-pane + .soha-role-permission-browser-pane {
-  border-left: 1px solid var(--soha-border-color);
+  border-left: 1px solid var(--soha-line);
 }
 
 .soha-role-permission-browser-pane-header {
@@ -122,8 +127,8 @@
   justify-content: space-between;
   gap: 8px;
   padding: 7px 10px;
-  border-bottom: 1px solid var(--soha-border-color);
-  color: var(--soha-text-secondary);
+  border-bottom: 1px solid var(--soha-line);
+  color: var(--soha-muted);
   font-size: 12px;
   font-weight: 600;
 }
@@ -146,7 +151,7 @@
 
 .soha-role-permission-browser-row:hover,
 .soha-role-permission-browser-row.is-active {
-  background: var(--soha-menu-item-selected-bg);
+  background: var(--soha-nav-active-bg);
 }
 
 .soha-role-permission-browser-row-button {
@@ -157,7 +162,7 @@
   gap: 6px;
   padding: 4px 0;
   border: 0;
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
   background: transparent;
   cursor: pointer;
   text-align: left;
@@ -179,8 +184,8 @@
 
 .soha-role-permission-browser-count {
   flex: 0 0 auto;
-  color: var(--soha-text-tertiary);
-  font-size: 11px;
+  color: var(--soha-muted);
+  font-size: 12px;
   font-weight: 400;
 }
 
@@ -220,12 +225,12 @@
 }
 
 .soha-role-permission-browser-pane-body.is-actions-list .ant-checkbox-wrapper:hover {
-  background: var(--soha-bg-surface-muted);
+  background: var(--soha-slot);
 }
 
 .soha-role-permission-browser-empty {
   padding: 20px 8px;
-  color: var(--soha-text-tertiary);
+  color: var(--soha-muted);
   text-align: center;
 }
 
@@ -261,7 +266,7 @@
 .soha-access-compact-tags-trigger:focus-visible {
   outline: 2px solid var(--soha-primary);
   outline-offset: 2px;
-  border-radius: var(--soha-radius-sm, 4px);
+  border-radius: var(--soha-radius-xs);
 }
 
 .soha-access-compact-tag,
@@ -301,9 +306,14 @@
     grid-template-columns: 1fr;
   }
 
+  .soha-access-org-panel {
+    border-right: 0;
+    border-bottom: 1px solid var(--soha-line);
+  }
+
   .soha-role-permission-browser-grid {
     grid-template-columns: 1fr;
-    height: clamp(300px, 46vh, 380px);
+    height: clamp(300px, 46dvh, 380px);
   }
 
   .soha-role-permission-browser-pane {
@@ -347,10 +357,59 @@
 }
 
 .soha-access-mutation-status {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 
 .soha-access-mutation-buttons {
   margin-inline-start: auto;
   white-space: nowrap;
+}
+
+@container soha-stage (max-width: 760px) {
+  .soha-access-users-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .soha-access-org-panel {
+    border-right: 0;
+    border-bottom: 1px solid var(--soha-line);
+  }
+
+  .soha-role-permission-browser-grid {
+    grid-template-columns: 1fr;
+    height: clamp(300px, 46dvh, 380px);
+  }
+
+  .soha-role-permission-browser-pane {
+    display: none;
+  }
+
+  .soha-role-permission-browser-grid.is-stage-workbenches .is-workbenches,
+  .soha-role-permission-browser-grid.is-stage-menus .is-menus,
+  .soha-role-permission-browser-grid.is-stage-actions .is-actions {
+    display: flex;
+  }
+
+  .soha-role-permission-browser-pane + .soha-role-permission-browser-pane {
+    border-left: 0;
+  }
+
+  .soha-role-permission-browser-back {
+    display: inline-flex;
+  }
+}
+
+@container soha-inspector (max-width: 480px) {
+  .soha-access-users-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .soha-access-org-panel {
+    border-right: 0;
+    border-bottom: 1px solid var(--soha-line);
+  }
+
+  .soha-access-compact-tags {
+    max-width: 100%;
+  }
 }

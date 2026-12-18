@@ -10,7 +10,7 @@ import { ClusterNamespacesPage } from './namespaces-list-page'
 import { ClusterNodesPage } from './nodes-list-page'
 import { clusterResourceKeys } from './keys'
 import { toClusterScope } from './scope'
-import { monitoringKeys } from '../resource-monitoring/keys'
+import { monitoringKeys } from '../node-metrics/keys'
 
 const testState = vi.hoisted(() => ({
   t: (_key: string, fallback?: string) => fallback ?? _key,
@@ -333,12 +333,11 @@ describe('cluster resource list pages', () => {
 
   it('updates node monitoring columns and sorters on metrics and permission changes', async () => {
     testState.scope.clusterId = 'cluster-a'
-    testState.permissions = ['platform.nodes.view', 'platform.resource-monitoring.overview.view']
-    testState.responses['/clusters/cluster-a/infrastructure/nodes'] = [
-      { name: 'node-a' },
-      { name: 'node-b' },
-    ]
-    const nodeRef = { clusterId: 'cluster-a', name: 'node-a' }
+    testState.permissions = ['platform.nodes.view', 'platform.nodes.metrics.view']
+    const firstNode = { name: 'node-a', uid: 'node-a-uid' }
+    const secondNode = { name: 'node-b', uid: 'node-b-uid' }
+    testState.responses['/clusters/cluster-a/infrastructure/nodes'] = [firstNode, secondNode]
+    const nodeRef = { ...firstNode, clusterId: 'cluster-a', kind: 'Node' }
     const metric = {
       clusterId: 'cluster-a',
       nodes: [{ nodeRef, quality: 'valid', capacity: { cpuCores: 4 } }],
@@ -346,21 +345,20 @@ describe('cluster resource list pages', () => {
         {
           key: 'host.cpu.used',
           quality: 'valid',
-          series: [{ nodeRef, quality: 'valid', latest: 1 }],
+          series: [{ nodeRef, metricKey: 'host.cpu.used', quality: 'valid', latest: 1 }],
         },
       ],
     }
     testState.responses[
-      '/clusters/cluster-a/resource-monitoring?view=overview&rangeMinutes=15&stepSeconds=60'
+      '/clusters/cluster-a/infrastructure/node-metrics?rangeMinutes=15&stepSeconds=60'
     ] = metric
     await renderPage(<ClusterNodesPage />)
     await flushQueries()
     const before = tablePropsMock.mock.calls.at(-1)![0]
     const cpu = (props: typeof before) =>
       props.columns.find((column: { key?: string }) => column.key === 'hostCpu')
-    expect(cpu(before).render(undefined, { name: 'node-a' }).props.usage.value).toBe(1)
+    expect(cpu(before).render(undefined, firstNode).props.usage.value).toBe(1)
     const monitoringKey = monitoringKeys.view('', '@undefined', 'cluster-a', {
-      view: 'overview',
       rangeMinutes: 15,
       stepSeconds: 60,
     })
@@ -373,14 +371,14 @@ describe('cluster resource list pages', () => {
     await flushQueries()
     const updated = tablePropsMock.mock.calls.at(-1)![0]
     expect(updated.columns).not.toBe(before.columns)
-    expect(cpu(updated).render(undefined, { name: 'node-a' }).props.usage.value).toBe(2)
-    expect(cpu(updated).sorter({ name: 'node-a' }, { name: 'node-b' })).toBeGreaterThan(0)
+    expect(cpu(updated).render(undefined, firstNode).props.usage.value).toBe(2)
+    expect(cpu(updated).sorter(firstNode, secondNode)).toBeGreaterThan(0)
     testState.permissions = ['platform.nodes.view']
     await renderCurrentPage(<ClusterNodesPage />)
     await flushQueries()
     const denied = tablePropsMock.mock.calls.at(-1)![0]
     expect(denied.columns).not.toBe(updated.columns)
-    const cell = cpu(denied).render(undefined, { name: 'node-a' })
+    const cell = cpu(denied).render(undefined, firstNode)
     expect(cell.props.canRead).toBe(false)
     expect(cell.props.usage.value).toBeNull()
   })
@@ -480,18 +478,13 @@ describe('cluster resource list pages', () => {
     expect(document.body.textContent).toContain('maintenance=task113:NoSchedule')
   })
 
-  it('provides density and refresh through the shared namespace table toolbar', async () => {
+  it('renders refresh without a density button through the shared namespace table toolbar', async () => {
     testState.scope.clusterId = 'cluster-a'
     const namespaces = await renderPage(<ClusterNamespacesPage />)
 
-    expect(namespaces.querySelector('[aria-label="切换表格密度"]')).not.toBeNull()
+    expect(namespaces.querySelector('[aria-label="切换表格密度"]')).toBeNull()
     expect(namespaces.querySelector('[aria-label="刷新"]')).not.toBeNull()
     expect(namespaces.querySelector('[data-table-size="small"]')).not.toBeNull()
-
-    await act(async () => {
-      ;(namespaces.querySelector('[aria-label="切换表格密度"]') as HTMLButtonElement).click()
-    })
-    expect(namespaces.querySelector('[data-table-size="middle"]')).not.toBeNull()
   })
 
   it('renders node and namespace mutations only when their permissions are allowed', async () => {
@@ -544,6 +537,7 @@ describe('cluster resource list pages', () => {
       document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-default')!.click(),
     )
     expect(apiMocks.delete).not.toHaveBeenCalled()
-    expect(writableNamespaces.textContent).toContain('Create')
+    expect(writableNamespaces.textContent).not.toContain('Create')
+    expect(writableNamespaces.querySelector('[aria-label="创建命名空间"]')).toBeNull()
   })
 })

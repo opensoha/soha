@@ -37,13 +37,7 @@ export function ReplicaSetDetailOverview({
     revision = replicaSetRevision(detail),
     state = replicaSetTemplateState(detail, ownerHistory, parentStatus)
   const parentPath = owner
-    ? buildWorkloadDetailPath(
-        'deployments',
-        owner.name,
-        scope.namespace,
-        owner.namespace,
-        scope.clusterId,
-      )
+    ? buildWorkloadDetailPath('deployments', owner.name, owner.namespace, scope.clusterId)
     : undefined
   const labels = {
     current: zh ? 'Deployment 当前修订' : 'Current Deployment revision',

@@ -81,24 +81,21 @@ function mixHex(a: Color, b: Color, t: number): string {
   return `#${a.clone().lerp(b, t).getHexString()}`
 }
 
-function computePalette(
-  root: HTMLElement,
-  gradientStops: [string, string, string],
-): SpaceThemePalette {
+function computePalette(root: HTMLElement): SpaceThemePalette {
   const style = getComputedStyle(root)
   const isDark = root.getAttribute('data-theme-mode') === 'dark'
 
-  const canvas = readCssColor(style, '--soha-bg-canvas', isDark ? '#0b0e13' : '#f5f5f7')
-  const surface = readCssColor(style, '--soha-bg-surface', isDark ? '#141923' : '#ffffff')
+  const canvas = readCssColor(style, '--soha-bg-canvas', isDark ? '#0a0a0a' : '#fafafa')
+  const surface = readCssColor(style, '--soha-bg-surface', isDark ? '#141414' : '#ffffff')
   const surfaceElevated = readCssColor(
     style,
     '--soha-bg-surface-elevated',
-    isDark ? '#1c2331' : '#ffffff',
+    isDark ? '#1f1f1f' : '#ffffff',
   )
-  const ink = readCssColor(style, '--soha-text-primary', isDark ? '#e8eef8' : '#18212f')
-  const muted = readCssColor(style, '--soha-text-tertiary', isDark ? '#7b879a' : '#7b8594')
-  const primary = readCssColor(style, '--soha-primary', isDark ? '#6366f1' : '#364fc7')
-  const primaryHover = readCssColor(style, '--soha-primary-hover', isDark ? '#818cf8' : '#4c6ef5')
+  const ink = readCssColor(style, '--soha-text-primary', isDark ? '#fafafa' : '#171717')
+  const muted = readCssColor(style, '--soha-text-tertiary', isDark ? '#a1a1a1' : '#666666')
+  const primary = readCssColor(style, '--soha-primary', isDark ? '#1668dc' : '#1677ff')
+  const primaryHover = readCssColor(style, '--soha-primary-hover', isDark ? '#3c89e8' : '#4096ff')
   const teal = readCssColor(style, '--soha-accent-teal', isDark ? '#2dd4bf' : '#0f766e')
   const cyan = readCssColor(style, '--soha-accent-cyan', isDark ? '#38bdf8' : '#0284c7')
   const violet = readCssColor(style, '--soha-accent-violet', isDark ? '#a78bfa' : '#6d28d9')
@@ -106,8 +103,8 @@ function computePalette(
   const warning = readCssColor(style, '--soha-warning', isDark ? '#fbbf24' : '#a66c1e')
   const danger = readCssColor(style, '--soha-danger', isDark ? '#f87171' : '#bf5230')
 
-  const stopB = new Color(gradientStops[1] || `#${cyan.getHexString()}`)
-  const stopC = new Color(gradientStops[2] || `#${violet.getHexString()}`)
+  const stopB = readCssColor(style, '--soha-sky-c2', isDark ? '#3c89e8' : '#4096ff')
+  const stopC = readCssColor(style, '--soha-sky-c3', isDark ? '#22d3ee' : '#38bdf8')
   const warmWood = new Color(isDark ? '#4a433b' : '#e6dfd5')
   const coolSteel = new Color(isDark ? '#2a3548' : '#2c3544')
   const darkSlate = new Color(isDark ? '#182234' : '#1e2633')
@@ -214,7 +211,6 @@ export function useSpaceTheme(): SpaceThemePalette {
   const accentColor = usePreferencesStore((s) => s.accentColor)
   const lightCanvasColor = usePreferencesStore((s) => s.lightCanvasColor)
   const darkCanvasColor = usePreferencesStore((s) => s.darkCanvasColor)
-  const overviewGradientStops = usePreferencesStore((s) => s.overviewGradientStops)
   const [domTick, setDomTick] = useState(0)
 
   useEffect(() => {
@@ -235,6 +231,6 @@ export function useSpaceTheme(): SpaceThemePalette {
     void lightCanvasColor
     void darkCanvasColor
     void domTick
-    return computePalette(document.documentElement, overviewGradientStops)
-  }, [themeMode, accentColor, lightCanvasColor, darkCanvasColor, overviewGradientStops, domTick])
+    return computePalette(document.documentElement)
+  }, [themeMode, accentColor, lightCanvasColor, darkCanvasColor, domTick])
 }

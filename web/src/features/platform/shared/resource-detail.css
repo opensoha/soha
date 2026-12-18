@@ -1,21 +1,21 @@
 .soha-k8s-detail-header {
   min-width: 0;
   padding: 0;
-  border-radius: var(--soha-radius-lg);
-  border: 1px solid var(--soha-border-color);
-  background: var(--soha-bg-surface);
-  box-shadow: 0 8px 24px -18px rgba(15, 23, 42, 0.12);
+  border-radius: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
   overflow: hidden;
 }
 
 .soha-k8s-detail-header:has(+ .soha-resource-tabs) {
   border-bottom: 0;
-  border-radius: var(--soha-radius-lg) var(--soha-radius-lg) 0 0;
+  border-radius: 0;
   box-shadow: none;
 }
 
 :root[data-theme-mode='dark'] .soha-k8s-detail-header {
-  box-shadow: 0 12px 28px -18px rgba(0, 0, 0, 0.45);
+  box-shadow: none;
 }
 
 :root[data-theme-mode='dark'] .soha-k8s-detail-header:has(+ .soha-resource-tabs) {
@@ -24,26 +24,14 @@
 
 .soha-k8s-detail-header-surface {
   min-width: 0;
-  padding: 16px 20px 14px;
-  border-radius: inherit;
+  padding: 2px 0 12px;
+  border-radius: 0;
   border: 0;
-  background:
-    radial-gradient(
-      circle at 100% 0%,
-      color-mix(in srgb, var(--soha-primary) 6%, transparent),
-      transparent 44%
-    ),
-    var(--soha-bg-surface);
+  background: transparent;
 }
 
 :root[data-theme-mode='dark'] .soha-k8s-detail-header-surface {
-  background:
-    radial-gradient(
-      circle at 100% 0%,
-      color-mix(in srgb, var(--soha-primary) 12%, transparent),
-      transparent 48%
-    ),
-    var(--soha-bg-surface);
+  background: transparent;
 }
 
 .soha-k8s-detail-title-row,
@@ -69,14 +57,14 @@
   width: 32px;
   min-width: 32px;
   height: 32px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-control);
-  background: var(--soha-bg-surface);
+  background: var(--soha-paper);
 }
 
 .soha-k8s-detail-actions .soha-kubernetes-actions-trigger.ant-btn:hover {
-  border-color: color-mix(in srgb, var(--soha-primary) 42%, var(--soha-border-color));
-  background: color-mix(in srgb, var(--soha-primary) 6%, var(--soha-bg-surface));
+  border-color: color-mix(in srgb, var(--soha-primary) 42%, var(--soha-border));
+  background: color-mix(in srgb, var(--soha-primary) 6%, var(--soha-paper));
 }
 
 .soha-k8s-detail-back {
@@ -87,9 +75,9 @@
   align-items: center;
   justify-content: center;
   border-radius: var(--soha-radius-control);
-  border: 1px solid var(--soha-border-color);
-  background: var(--soha-fill-weak);
-  color: var(--soha-text-secondary);
+  border: 1px solid var(--soha-border);
+  background: var(--soha-slot);
+  color: var(--soha-muted);
   transition:
     color 0.16s ease,
     border-color 0.16s ease,
@@ -97,8 +85,8 @@
 }
 
 .soha-k8s-detail-back:hover {
-  border-color: color-mix(in srgb, var(--soha-primary) 42%, var(--soha-border-color));
-  background: color-mix(in srgb, var(--soha-primary) 8%, var(--soha-bg-surface));
+  border-color: color-mix(in srgb, var(--soha-primary) 42%, var(--soha-border));
+  background: color-mix(in srgb, var(--soha-primary) 8%, var(--soha-paper));
   color: var(--soha-primary);
 }
 
@@ -109,15 +97,15 @@
   height: 24px;
   padding: 0 9px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--soha-primary) 11%, var(--soha-bg-surface));
+  background: color-mix(in srgb, var(--soha-primary) 11%, var(--soha-paper));
   color: var(--soha-primary);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.01em;
 }
 
 :root[data-theme-mode='dark'] .soha-k8s-detail-kind-pill {
-  background: color-mix(in srgb, var(--soha-primary) 20%, var(--soha-bg-surface));
+  background: color-mix(in srgb, var(--soha-primary) 20%, var(--soha-paper));
 }
 
 .soha-k8s-detail-title h1 {
@@ -144,7 +132,7 @@
   flex-wrap: wrap;
   gap: 8px;
   font-size: var(--soha-font-size-supporting);
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 
 .soha-k8s-detail-meta .ant-tag {
@@ -157,8 +145,8 @@
   min-height: 24px;
   padding: 2px 9px;
   border-radius: 999px;
-  background: var(--soha-fill-weak);
-  color: var(--soha-text-secondary);
+  background: var(--soha-slot);
+  color: var(--soha-muted);
 }
 
 .soha-k8s-detail-page {
@@ -173,13 +161,14 @@
 }
 
 .soha-k8s-detail-page > .soha-resource-tabs > .ant-tabs-nav {
-  padding: 0 20px;
+  padding: 0;
   min-height: 42px;
-  border: 1px solid var(--soha-border-color);
-  border-top: 1px solid var(--soha-hairline);
-  border-radius: 0 0 var(--soha-radius-lg) var(--soha-radius-lg);
-  background: color-mix(in srgb, var(--soha-bg-surface-soft) 72%, var(--soha-bg-surface));
-  box-shadow: 0 8px 20px -18px rgba(15, 23, 42, 0.16);
+  border: 0;
+  border-top: 1px solid var(--soha-line);
+  border-bottom: 1px solid var(--soha-line);
+  border-radius: 0;
+  background: var(--soha-paper);
+  box-shadow: none;
   margin-bottom: 0;
   position: sticky;
   top: 0;
@@ -187,8 +176,8 @@
 }
 
 :root[data-theme-mode='dark'] .soha-k8s-detail-page > .soha-resource-tabs > .ant-tabs-nav {
-  background: color-mix(in srgb, var(--soha-bg-surface) 92%, var(--soha-bg-base));
-  box-shadow: 0 12px 24px -18px rgba(0, 0, 0, 0.48);
+  background: var(--soha-paper);
+  box-shadow: none;
 }
 
 .soha-k8s-detail-page > .soha-resource-tabs > .ant-tabs-nav::before {
@@ -228,11 +217,11 @@
 .soha-k8s-detail-summary > div {
   padding: 12px 14px;
   border-radius: var(--soha-radius-control);
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
 }
 
 .soha-k8s-detail-summary dt {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: var(--soha-font-size-supporting);
 }
 
@@ -266,7 +255,7 @@
 
 @media (max-width: 600px) {
   .soha-k8s-detail-header-surface {
-    padding: 14px 12px;
+    padding: 2px 0 12px;
   }
 
   .soha-k8s-detail-actions {
@@ -274,6 +263,20 @@
   }
 
   .soha-k8s-detail-page > .soha-resource-tabs > .ant-tabs-nav {
-    padding-inline: 12px;
+    padding-inline: 0;
+  }
+}
+
+@container soha-stage (max-width: 540px) {
+  .soha-k8s-detail-header-surface {
+    padding: 2px 0 12px;
+  }
+
+  .soha-k8s-detail-actions {
+    width: 100%;
+  }
+
+  .soha-k8s-detail-page > .soha-resource-tabs > .ant-tabs-nav {
+    padding-inline: 0;
   }
 }

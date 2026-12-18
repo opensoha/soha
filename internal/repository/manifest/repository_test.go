@@ -44,6 +44,27 @@ func TestListAppliesAuthorizedApplicationsAndPagination(t *testing.T) {
 	}
 }
 
+func TestListFiltersSingleNamespaceAndClusterInSameBinding(t *testing.T) {
+	repository, mock := newManifestRepository(t)
+	binding := `[{"clusterId":"cluster-1","namespace":"ns-a"}]`
+	mock.ExpectQuery(`SELECT COUNT\(\*\) FROM manifest_packages WHERE archived_at IS NULL AND bindings @> \$1::jsonb`).
+		WithArgs(binding).
+		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
+	mock.ExpectQuery(`FROM manifest_packages WHERE archived_at IS NULL AND bindings @> \$1::jsonb ORDER BY updated_at DESC LIMIT \$2 OFFSET \$3`).
+		WithArgs(binding, 20, 0).
+		WillReturnRows(sqlmock.NewRows([]string{"id"}))
+
+	page, err := repository.List(t.Context(), domainmanifest.Filter{
+		ClusterID: "cluster-1", Namespaces: []string{"ns-a"},
+	})
+	if err != nil || page.Total != 0 || len(page.Items) != 0 {
+		t.Fatalf("page = %+v, err = %v", page, err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestUpdateSourceReturnsConflictForStaleGeneration(t *testing.T) {
 	repository, mock := newManifestRepository(t)
 	now := time.Now().UTC()
@@ -354,4 +375,46 @@ func expectManifestPackageFence(mock sqlmock.Sqlmock, packageID, appID string, e
 	read()
 	mock.ExpectExec(`SELECT pg_advisory_xact_lock`).WithArgs("service-references:" + appID).WillReturnResult(sqlmock.NewResult(0, 1))
 	read()
+}
+
+func TestListAppliesMultiNamespaceFilterWithAndWithoutCluster(t *testing.T) {
+	repository, mock := newManifestRepository(t)
+	now := time.Now().UTC()
+
+	// With clusterID
+	mock.ExpectQuery(`SELECT COUNT\(\*\) FROM manifest_packages WHERE archived_at IS NULL AND EXISTS \(SELECT 1 FROM jsonb_array_elements\(bindings\) AS binding WHERE binding->>'clusterId' = \$1 AND binding->>'namespace' IN \(\$2,\$3\)\)`).
+		WithArgs("cluster-1", "default", "kube-system").
+		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(1))
+	mock.ExpectQuery(`SELECT id, name, description, application_id, COALESCE\(service_id, ''\), business_line_id, renderer, status, current_revision, files, bindings, created_by, updated_by, created_at, updated_at FROM manifest_packages WHERE archived_at IS NULL AND EXISTS \(SELECT 1 FROM jsonb_array_elements\(bindings\) AS binding WHERE binding->>'clusterId' = \$1 AND binding->>'namespace' IN \(\$2,\$3\)\) ORDER BY updated_at DESC LIMIT \$4 OFFSET \$5`).
+		WithArgs("cluster-1", "default", "kube-system", 20, 0).
+		WillReturnRows(sqlmock.NewRows([]string{
+			"id", "name", "description", "application_id", "service_id", "business_line_id", "renderer", "status", "current_revision", "files", "bindings", "created_by", "updated_by", "created_at", "updated_at",
+		}).AddRow("manifest-1", "Core", "", "app-1", "", "line-1", domainmanifest.RendererRaw, domainmanifest.StatusDraft, 0, `[]`, `[]`, "admin", "admin", now, now))
+
+	page, err := repository.List(context.Background(), domainmanifest.Filter{
+		ClusterID: "cluster-1", Namespaces: []string{"default", "kube-system"}, Page: 1, PageSize: 20,
+	})
+	if err != nil || page.Total != 1 || len(page.Items) != 1 {
+		t.Fatalf("with clusterID: page=%+v err=%v", page, err)
+	}
+
+	// Without clusterID
+	mock.ExpectQuery(`SELECT COUNT\(\*\) FROM manifest_packages WHERE archived_at IS NULL AND EXISTS \(SELECT 1 FROM jsonb_array_elements\(bindings\) AS binding WHERE binding->>'namespace' IN \(\$1,\$2\)\)`).
+		WithArgs("ns-a", "ns-b").
+		WillReturnRows(sqlmock.NewRows([]string{"count"}).AddRow(0))
+	mock.ExpectQuery(`SELECT id, name, description, application_id, COALESCE\(service_id, ''\), business_line_id, renderer, status, current_revision, files, bindings, created_by, updated_by, created_at, updated_at FROM manifest_packages WHERE archived_at IS NULL AND EXISTS \(SELECT 1 FROM jsonb_array_elements\(bindings\) AS binding WHERE binding->>'namespace' IN \(\$1,\$2\)\) ORDER BY updated_at DESC LIMIT \$3 OFFSET \$4`).
+		WithArgs("ns-a", "ns-b", 20, 0).
+		WillReturnRows(sqlmock.NewRows([]string{
+			"id", "name", "description", "application_id", "service_id", "business_line_id", "renderer", "status", "current_revision", "files", "bindings", "created_by", "updated_by", "created_at", "updated_at",
+		}))
+
+	page2, err := repository.List(context.Background(), domainmanifest.Filter{
+		Namespaces: []string{"ns-a", "ns-b"}, Page: 1, PageSize: 20,
+	})
+	if err != nil || page2.Total != 0 || len(page2.Items) != 0 {
+		t.Fatalf("without clusterID: page=%+v err=%v", page2, err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("unmet SQL expectations: %v", err)
+	}
 }

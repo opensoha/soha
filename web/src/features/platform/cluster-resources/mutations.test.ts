@@ -5,7 +5,6 @@ import { namespaceMutations, nodeMutations } from './mutations'
 
 const apiMocks = vi.hoisted(() => ({
   applyNodeYAML: vi.fn(),
-  createNamespace: vi.fn(),
   deleteNamespace: vi.fn(),
   deleteNode: vi.fn(),
   drainNode: vi.fn(),
@@ -93,15 +92,16 @@ describe('cluster resource mutation options', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: clusterResourceKeys.nodeLists() })
   })
 
-  it('invalidates the namespace list after creation', async () => {
+  it('invalidates the namespace list after an update', async () => {
     const variables = {
       scope,
+      name: 'team-a',
       input: { name: 'team-a', labels: {}, annotations: {} },
     }
-    apiMocks.createNamespace.mockResolvedValueOnce(variables.input)
+    apiMocks.updateNamespace.mockResolvedValueOnce(variables.input)
     const queryClient = new QueryClient()
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue()
-    const observer = new MutationObserver(queryClient, namespaceMutations.create(queryClient))
+    const observer = new MutationObserver(queryClient, namespaceMutations.update(queryClient))
 
     await observer.mutate(variables)
 

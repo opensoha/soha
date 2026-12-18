@@ -26,13 +26,7 @@ export function WorkloadsReplicationControllersPage() {
       render: (name: string, record) => (
         <ResourceNameLink
           name={name}
-          to={buildWorkloadDetailPath(
-            'replicationcontrollers',
-            name,
-            null,
-            record.namespace,
-            clusterId,
-          )}
+          to={buildWorkloadDetailPath('replicationcontrollers', name, record.namespace, clusterId)}
           onNavigate={navigate}
         />
       ),

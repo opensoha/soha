@@ -18,6 +18,7 @@ import {
 } from './release-targets'
 import { manifestQueries } from './manifests/queries'
 import type { ApplicationEnvironment, BuildSource, DeliveryApplication } from './types'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 export function summarizeBuildSource(source?: BuildSource) {
   if (!source) return '-'
@@ -516,6 +517,8 @@ export function ApplicationCenterModals({ state }: { state: ApplicationCenterSta
         footer={null}
         destroyOnHidden
         width={720}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         <ApplicationForm
           key={state.editingApp?.id ?? 'new'}
@@ -538,6 +541,8 @@ export function ApplicationCenterModals({ state }: { state: ApplicationCenterSta
         footer={null}
         destroyOnHidden
         width={640}
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         <Form
           form={state.bindingForm}

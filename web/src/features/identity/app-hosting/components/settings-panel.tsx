@@ -1,13 +1,12 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { ManagementRefreshButton, ManagementState } from '@/components/management-list'
-import { operationModalStyles } from '@/components/modal-styles'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
 import { StatusTag } from '@/components/status-tag'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { systemIntegrationQueries, type SystemIntegrationCategory } from '@/features/settings'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
-import { CopyOutlined, KeyOutlined, SaveOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   App,
@@ -39,6 +38,7 @@ import {
   type GovernanceDraft,
   governanceDraftError,
 } from './governance-fields'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 
@@ -549,7 +549,7 @@ export function GovernanceSettingsPanel({
                   <Button
                     disabled={!canManage || operationBlocked}
                     htmlType="submit"
-                    icon={<SaveOutlined />}
+                    icon={<AnimatedIcon name="save" />}
                     loading={updateSettingsMutation.isPending}
                     type="primary"
                   >
@@ -587,7 +587,7 @@ export function GovernanceSettingsPanel({
                 <Button
                   danger={Boolean(visibleSettings?.gatewayTokenConfigured)}
                   disabled={!canManage || operationBlocked}
-                  icon={<KeyOutlined />}
+                  icon={<AnimatedIcon name="key" />}
                   onClick={() => setRotateConfirmOpen(true)}
                 >
                   轮换网关令牌
@@ -603,7 +603,7 @@ export function GovernanceSettingsPanel({
         destroyOnHidden
         mask={{ closable: false }}
         open={rotateConfirmOpen}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         styles={operationModalStyles}
         title="确认轮换应用网关内部令牌"
         width={520}
@@ -668,13 +668,13 @@ export function GovernanceSettingsPanel({
         destroyOnHidden
         mask={{ closable: false }}
         open={Boolean(rotatedSecret)}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         styles={operationModalStyles}
         title="新网关内部令牌（仅展示一次）"
         width={580}
         footer={
           <Space>
-            <Button icon={<CopyOutlined />} onClick={() => void handleCopyToken()}>
+            <Button icon={<AnimatedIcon name="copy" />} onClick={() => void handleCopyToken()}>
               复制令牌
             </Button>
             <Button type="primary" onClick={clearRotatedSecret}>

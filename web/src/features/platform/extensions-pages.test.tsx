@@ -50,12 +50,40 @@ const apiGetMock = vi.hoisted(() =>
 )
 const apiPutMock = vi.hoisted(() => vi.fn())
 
+let cachedScopeKey = ''
+let cachedResourceNamespaces: Record<string, string[] | 'all'> = {}
+let cachedScopeRef = testState.scope as typeof testState.scope & {
+  resourceNamespaces: Record<string, string[] | 'all'>
+  setResourceNamespaces: ReturnType<typeof vi.fn>
+}
+function getTestScope() {
+  const { clusterId, namespace } = testState.scope
+  const key = `${clusterId ?? ''}::${namespace ?? ''}`
+  if (key !== cachedScopeKey || !cachedScopeRef) {
+    cachedScopeKey = key
+    const val: string[] | 'all' = namespace ? [namespace] : 'all'
+    cachedResourceNamespaces = clusterId
+      ? {
+          [`${clusterId}::helm:releases`]: val,
+          [`${clusterId}::crd:widgets.example.io`]: val,
+        }
+      : {}
+    cachedScopeRef = Object.assign(testState.scope, {
+      resourceNamespaces: cachedResourceNamespaces,
+      setResourceNamespaces: vi.fn(),
+    })
+  }
+  return cachedScopeRef
+}
+
 vi.mock('@/stores/platform-scope-store', () => ({
   usePlatformScopeStore: Object.assign(
-    (selector?: (state: typeof testState.scope) => unknown) =>
-      selector ? selector(testState.scope) : testState.scope,
+    (selector?: (state: ReturnType<typeof getTestScope>) => unknown) => {
+      const scope = getTestScope()
+      return selector ? selector(scope) : scope
+    },
     {
-      getState: () => testState.scope,
+      getState: () => getTestScope(),
       subscribe: () => () => {},
     },
   ),
@@ -319,7 +347,7 @@ function widgetResponses(actions: string[] = ['view', 'update']) {
     '/clusters/capabilities': [
       { key: 'custom.resources', direct: { status: 'available' }, agent: { status: 'available' } },
     ],
-    '/clusters/cluster-a/extensions/crds/widgets.example.io/resources?namespace=team-a&version=v1':
+    '/clusters/cluster-a/extensions/crds/widgets.example.io/resources?namespaces=team-a&version=v1':
       [
         {
           name: 'widget-a',
@@ -458,11 +486,11 @@ describe('CRD catalog page', () => {
     expect(container.querySelector('[data-testid="pagination-summary"]')).toBeNull()
 
     const header = container.querySelector('[data-testid="header-extra"]')!
-    const headerButtons = Array.from(header.querySelectorAll('button:not([role="switch"])')).map(
+    const headerButtons = Array.from(header.querySelectorAll('button')).map(
       (button) => button.textContent?.trim() || button.getAttribute('aria-label'),
     )
-    expect(headerButtons).toEqual(['切换表格密度', '刷新'])
-    expect(header.querySelectorAll('button[role="switch"]')).toHaveLength(1)
+    expect(headerButtons).toEqual(['自动刷新设置：每 15 秒自动刷新', '刷新'])
+    expect(header.querySelector('[role="switch"]')).toBeNull()
 
     expect(container.textContent).toContain('API Group')
     expect(container.textContent).toContain('CRD Names')
@@ -484,7 +512,7 @@ describe('CRD catalog page', () => {
 
   it('keeps Helm release list filters in the query card and uses shared continuous browsing', async () => {
     setResponses({
-      '/clusters/cluster-a/helm/releases?namespace=team-a': [
+      '/clusters/cluster-a/helm/releases?namespaces=team-a': [
         {
           name: 'ingress-nginx',
           namespace: 'team-a',
@@ -520,11 +548,11 @@ describe('CRD catalog page', () => {
     expect(container.querySelector('[data-testid="pagination-summary"]')).toBeNull()
 
     const header = container.querySelector('[data-testid="header-extra"]')!
-    const headerButtons = Array.from(header.querySelectorAll('button:not([role="switch"])')).map(
+    const headerButtons = Array.from(header.querySelectorAll('button')).map(
       (button) => button.textContent?.trim() || button.getAttribute('aria-label'),
     )
-    expect(headerButtons).toEqual(['切换表格密度', '刷新'])
-    expect(header.querySelectorAll('button[role="switch"]')).toHaveLength(1)
+    expect(headerButtons).toEqual(['自动刷新设置：每 15 秒自动刷新', '刷新'])
+    expect(header.querySelector('[role="switch"]')).toBeNull()
 
     const input = container.querySelector(
       'input[placeholder="搜索 Release / Namespace / Chart / 状态 / 版本"]',
@@ -577,7 +605,7 @@ describe('CRD catalog page', () => {
           },
         },
       ],
-      '/clusters/cluster-a/helm/releases?namespace=team-a': [
+      '/clusters/cluster-a/helm/releases?namespaces=team-a': [
         {
           name: 'ingress-nginx',
           namespace: 'team-a',
@@ -614,7 +642,7 @@ describe('CRD catalog page', () => {
   it('hides the Helm action column when values and mutation permissions are absent', async () => {
     testState.permissions = ['platform.helm.view']
     setResponses({
-      '/clusters/cluster-a/helm/releases?namespace=team-a': [
+      '/clusters/cluster-a/helm/releases?namespaces=team-a': [
         {
           name: 'read-only-release',
           namespace: 'team-a',
@@ -680,7 +708,7 @@ describe('CRD catalog page', () => {
             scope: 'Namespaced',
           },
         ],
-        '/clusters/cluster-a/extensions/crds/widgets.example.io/resources?namespace=team-a&version=v1':
+        '/clusters/cluster-a/extensions/crds/widgets.example.io/resources?namespaces=team-a&version=v1':
           empty
             ? []
             : [
@@ -709,7 +737,7 @@ describe('CRD catalog page', () => {
       expect(apiGetMock.mock.calls.map(([path]) => path)).toContain('/clusters/capabilities')
       expect(container.querySelector('.soha-crd-kind-directory')?.textContent).toContain('Widget')
       expect(apiGetMock.mock.calls.map(([path]) => testState.normalizePath(path))).toContain(
-        '/clusters/cluster-a/extensions/crds/widgets.example.io/resources?namespace=team-a&version=v1',
+        '/clusters/cluster-a/extensions/crds/widgets.example.io/resources?namespaces=team-a&version=v1',
       )
       await act(async () => {
         await new Promise((resolve) => window.setTimeout(resolve, 20))
@@ -759,7 +787,7 @@ describe('CRD catalog page', () => {
     await openInstanceYaml(container)
     await waitForEditor(container)
     testState.responses[
-      '/clusters/cluster-a/extensions/crds/widgets.example.io/resources?namespace=team-a&version=v1'
+      '/clusters/cluster-a/extensions/crds/widgets.example.io/resources?namespaces=team-a&version=v1'
     ] = new ApiError(403, 'denied')
     await act(async () => {
       await client.invalidateQueries({ predicate: (query) => query.queryKey.includes('resources') })
@@ -782,7 +810,7 @@ describe('CRD catalog page', () => {
     )
     await vi.waitFor(() => expect(container.textContent).toContain('widget-a'))
     testState.responses[
-      '/clusters/cluster-a/extensions/crds/widgets.example.io/resources?namespace=team-a&version=v1'
+      '/clusters/cluster-a/extensions/crds/widgets.example.io/resources?namespaces=team-a&version=v1'
     ] = new Error('temporary instance read error')
     await act(async () => {
       await client.invalidateQueries({ predicate: (query) => query.queryKey.includes('resources') })
@@ -917,7 +945,7 @@ describe('CRD catalog page', () => {
     }
     testState.responses['/clusters/cluster-a/extensions/crds'] = [widgetCRD, otherCRD]
     testState.responses[
-      '/clusters/cluster-a/extensions/crds/widgets.example.io/resources?namespace=team-a&version=v1'
+      '/clusters/cluster-a/extensions/crds/widgets.example.io/resources?namespaces=team-a&version=v1'
     ] = [
       ...Array.from({ length: 20 }, (_, index) => ({
         name: `sample-${String(index + 1).padStart(2, '0')}`,
@@ -1010,7 +1038,7 @@ describe('CRD catalog page', () => {
   it('shows a persistent instance-list error instead of treating it as an empty collection', async () => {
     widgetResponses()
     testState.responses[
-      '/clusters/cluster-a/extensions/crds/widgets.example.io/resources?namespace=team-a&version=v1'
+      '/clusters/cluster-a/extensions/crds/widgets.example.io/resources?namespaces=team-a&version=v1'
     ] = new Error('Agent list unavailable')
     const container = await renderWithProviders(
       <CRDKindWorkspace crd={widgetCRD} kinds={[widgetCRD]} onKindSelect={vi.fn()} />,
@@ -1154,7 +1182,7 @@ describe('CRD catalog page', () => {
       'input[placeholder="搜索 Chart / 版本 / 描述 / 关键词 / 维护者"]',
     )!
     expect(input).not.toBeNull()
-    expect(input.closest('[data-testid="admin-table"]')).toBeNull()
+    expect(input.closest('[data-testid="table-title"]')).not.toBeNull()
     expect(container.querySelector('[data-testid="pagination-summary"]')?.textContent).toContain(
       '当前 1-2 / 总计 17,043 条',
     )
@@ -1163,7 +1191,7 @@ describe('CRD catalog page', () => {
     const toolbarButtons = Array.from(
       container.querySelectorAll('[data-testid="header-extra"] button'),
     ).map((button) => button.textContent?.trim() || button.getAttribute('aria-label'))
-    expect(toolbarButtons).toEqual(['Chart 目录来源与范围', '切换表格密度', '刷新'])
+    expect(toolbarButtons).toEqual(['Chart 目录来源与范围', '刷新'])
 
     await act(async () =>
       container
@@ -1237,7 +1265,7 @@ describe('CRD catalog page', () => {
     const container = await renderWithProviders(
       <CRDKindWorkspace crd={widgetCRD} kinds={[widgetCRD]} onKindSelect={() => undefined} />,
     )
-    expect(container.querySelector('[aria-label="选择资源命名空间"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="选择命名空间"]')).not.toBeNull()
     expect(apiGetMock.mock.calls.map(([path]) => path)).toContain('/clusters/cluster-a/namespaces')
     expect(container.querySelector<HTMLButtonElement>('[aria-label="新建实例"]')?.disabled).toBe(
       true,

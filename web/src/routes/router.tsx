@@ -48,8 +48,16 @@ function renderRouteElement(definition: ResolvedAppRouteDefinition) {
   )
 }
 
-export function renderRegisteredRoutes(shell: AppRouteShell) {
-  return getRegisteredRoutesByShell(shell).flatMap((definition) => [
+export function renderRegisteredRoutes(
+  shell: AppRouteShell,
+  options?: {
+    filter?: (definition: ResolvedAppRouteDefinition) => boolean
+  },
+) {
+  const definitions = options?.filter
+    ? getRegisteredRoutesByShell(shell).filter(options.filter)
+    : getRegisteredRoutesByShell(shell)
+  return definitions.flatMap((definition) => [
     <Route
       key={definition.meta.id}
       path={definition.meta.path}

@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react'
 import { Button, type ModalProps } from 'antd'
+import { operationModalStyles } from '@/components/modal-styles'
 import { OperationFeedback } from '@/components/request-feedback'
 import { localeText, useI18n } from '@/i18n'
 import { writeOutcomeUnknown } from '@/utils/query-feedback'
 
 export const accessMutationModalStyles: ModalProps['styles'] = {
+  ...operationModalStyles,
   container: {
     display: 'flex',
     flexDirection: 'column',
@@ -22,6 +24,7 @@ export const accessMutationModalStyles: ModalProps['styles'] = {
     minHeight: 0,
     maxHeight: 'calc(100dvh - 300px)',
     overflowY: 'auto',
+    overscrollBehavior: 'contain',
     scrollbarGutter: 'stable',
   },
   footer: {

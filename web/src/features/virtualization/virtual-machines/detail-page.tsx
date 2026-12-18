@@ -23,16 +23,6 @@ import {
   Typography,
   theme,
 } from 'antd'
-import {
-  CopyOutlined,
-  DeleteOutlined,
-  FileSearchOutlined,
-  PlayCircleOutlined,
-  PoweroffOutlined,
-  ReloadOutlined,
-  DesktopOutlined,
-  AreaChartOutlined,
-} from '@ant-design/icons'
 import { hasAllowedAction } from '@/features/auth'
 import { ComputeRelationsPanel } from '@/features/compute'
 import { getAIWorkbenchPathForMode, useAIPageContext } from '@/features/copilot'
@@ -71,6 +61,7 @@ import {
   vmRecordMatchesAction,
 } from './operation-feedback-model'
 import './detail-page.css'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 
@@ -382,7 +373,7 @@ export function VirtualizationVmDetailPage() {
           <div className="soha-vrt-vm-detail-identity">
             <div className="soha-vm-identity-heading">
               <span className="soha-vm-object-icon">
-                <DesktopOutlined aria-hidden="true" />
+                <AnimatedIcon name="desktop" />
               </span>
               <div className="soha-vrt-vm-detail-title">
                 <div className="soha-vm-title-line">
@@ -399,7 +390,7 @@ export function VirtualizationVmDetailPage() {
             <Flex className="soha-vrt-vm-detail-actions" gap={8} wrap>
               {canRunAction('start') ? (
                 <Button
-                  icon={<PlayCircleOutlined />}
+                  icon={<AnimatedIcon name="play-circle" />}
                   aria-label={localeText(localeCode, '启动', 'Start')}
                   disabled={powerBlocked || powerMutation.isPending}
                   loading={powerMutation.isPending && powerMutation.variables?.action === 'start'}
@@ -420,7 +411,7 @@ export function VirtualizationVmDetailPage() {
                   onConfirm={() => submitPower('stop')}
                 >
                   <Button
-                    icon={<PoweroffOutlined />}
+                    icon={<AnimatedIcon name="power" />}
                     aria-label={localeText(localeCode, '停止', 'Stop')}
                     disabled={powerBlocked || powerMutation.isPending}
                     loading={powerMutation.isPending && powerMutation.variables?.action === 'stop'}
@@ -440,7 +431,7 @@ export function VirtualizationVmDetailPage() {
                   onConfirm={() => submitPower('restart')}
                 >
                   <Button
-                    icon={<ReloadOutlined />}
+                    icon={<AnimatedIcon name="refresh-cw" />}
                     aria-label={localeText(localeCode, '重启', 'Restart')}
                     disabled={powerBlocked || powerMutation.isPending}
                     loading={
@@ -453,7 +444,7 @@ export function VirtualizationVmDetailPage() {
               ) : null}
               {canCreateVMs && vm.provider === 'pve' ? (
                 <Button
-                  icon={<CopyOutlined />}
+                  icon={<AnimatedIcon name="copy" />}
                   onClick={() =>
                     navigate(`/compute/virtualization/vms?clone=${encodeURIComponent(vm.id)}`)
                   }
@@ -462,7 +453,7 @@ export function VirtualizationVmDetailPage() {
                 </Button>
               ) : null}
               <Button
-                icon={<ReloadOutlined />}
+                icon={<AnimatedIcon name="refresh-cw" />}
                 aria-label={localeText(localeCode, '刷新', 'Refresh')}
                 aria-description={localeText(
                   localeCode,
@@ -498,7 +489,7 @@ export function VirtualizationVmDetailPage() {
                 >
                   <Button
                     danger
-                    icon={<DeleteOutlined />}
+                    icon={<AnimatedIcon name="trash-2" />}
                     aria-label={localeText(localeCode, '删除', 'Delete')}
                     disabled={powerBlocked || powerMutation.isPending}
                     loading={
@@ -658,7 +649,7 @@ export function VirtualizationVmDetailPage() {
                       className="soha-vm-entry"
                       aria-label={localeText(localeCode, '运行监测入口', 'Metrics entry')}
                     >
-                      <AreaChartOutlined aria-hidden="true" />
+                      <AnimatedIcon name="area-chart" />
                       <div>
                         <h2>{localeText(localeCode, '运行监测', 'Runtime metrics')}</h2>
                         <p>
@@ -683,7 +674,7 @@ export function VirtualizationVmDetailPage() {
                       className="soha-vm-entry"
                       aria-label={localeText(localeCode, '控制台入口', 'Console entry')}
                     >
-                      <DesktopOutlined aria-hidden="true" />
+                      <AnimatedIcon name="desktop" />
                       <div>
                         <h2>{localeText(localeCode, 'VNC 控制台', 'VNC console')}</h2>
                         <p>
@@ -1006,13 +997,13 @@ export function VirtualizationVmDetailPage() {
                           items={[
                             {
                               key: 'evidence',
-                              icon: <FileSearchOutlined aria-hidden="true" />,
+                              icon: <AnimatedIcon name="file-search" />,
                               label: localeText(localeCode, '查看任务证据', 'View task evidence'),
                               onClick: () => setTrackedOperation({ ...record, vmId }),
                             },
                             {
                               key: 'investigate',
-                              icon: <PlayCircleOutlined aria-hidden="true" />,
+                              icon: <AnimatedIcon name="play-circle" />,
                               label: localeText(localeCode, '发起 AI 调查', 'Start AI investigation'),
                               onClick: () =>
                                 navigate(

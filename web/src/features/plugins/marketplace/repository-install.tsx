@@ -1,6 +1,6 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { useInlineApiError } from '@/components/request-feedback'
-import { operationModalStyles } from '@/components/modal-styles'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button, Descriptions, Form, Input, Modal, Select, Space, Typography } from 'antd'
@@ -259,8 +259,9 @@ export function useRepositoryInstallAction(canTrustPublisher: boolean) {
         open={open}
         title="从仓库安装插件"
         width={760}
+        destroyOnHidden
         styles={operationModalStyles}
-        style={{ top: 32 }}
+        style={viewportModalStyle}
         closable={!mutation.blocked}
         keyboard={!mutation.blocked}
         mask={{ closable: false }}

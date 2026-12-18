@@ -3,6 +3,7 @@ import { act } from 'react'
 import { App } from 'antd'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider, type UseQueryResult } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import type { NetworkResourceRecord } from './types'
 import { NetworkResourceListPage } from './list-page'
@@ -30,9 +31,6 @@ vi.mock('@/features/platform/shared/use-kubernetes-resource-actions', async (ori
     },
   }
 })
-vi.mock('@/features/platform/resource-creation/components/create-entry', () => ({
-  CreateEntry: () => null,
-}))
 vi.mock('@/features/copilot', () => ({
   useAIPageContext: () => undefined,
   encodeAIContextForElement: () => 'context',
@@ -90,22 +88,24 @@ it('retains table references on query refresh and re-evaluates row permissions, 
       root.render(
         <App>
           <QueryClientProvider client={client}>
-            <NetworkResourceListPage
-              kind="services"
-              columns={columns}
-              query={query}
-              onEdit={onEdit}
-              deletable={deletable}
-              buildAIPageContext={() => ({
-                sourceWorkbench: 'platform',
-                sourceRoute: '/network/services',
-              })}
-              emptyDescription={{ zh_CN: 'Empty', en_US: 'Empty' }}
-              noMatchDescription={{ zh_CN: 'None', en_US: 'None' }}
-              searchPlaceholder={{ zh_CN: 'Search', en_US: 'Search' }}
-              searchValues={searchValues}
-              refreshControl={<span />}
-            />
+            <MemoryRouter>
+              <NetworkResourceListPage
+                kind="services"
+                columns={columns}
+                query={query}
+                onEdit={onEdit}
+                deletable={deletable}
+                buildAIPageContext={() => ({
+                  sourceWorkbench: 'platform',
+                  sourceRoute: '/network/services',
+                })}
+                emptyDescription={{ zh_CN: 'Empty', en_US: 'Empty' }}
+                noMatchDescription={{ zh_CN: 'None', en_US: 'None' }}
+                searchPlaceholder={{ zh_CN: 'Search', en_US: 'Search' }}
+                searchValues={searchValues}
+                refreshControl={<span />}
+              />
+            </MemoryRouter>
           </QueryClientProvider>
         </App>,
       )

@@ -34,22 +34,18 @@
 
 .soha-cli-device-bezel {
   width: min(100%, 448px);
-  padding: 6px;
-  border-radius: calc(var(--soha-radius-lg, 14px) + 8px);
-  border: 1px solid var(--soha-hairline-strong);
-  background: var(--soha-bezel-bg, rgba(255, 255, 255, 0.65));
-  box-shadow:
-    0 28px 64px -22px rgba(15, 23, 42, 0.14),
-    0 1px 0 rgba(255, 255, 255, 0.85) inset;
-  backdrop-filter: blur(20px);
+  padding: 0;
+  border-radius: var(--soha-radius-lg, 12px);
+  border: 1px solid var(--soha-border);
+  background: var(--soha-panel-surface, var(--soha-paper));
+  box-shadow: var(--soha-shadow-float);
+  backdrop-filter: none;
 }
 
 :root[data-theme-mode='dark'] .soha-cli-device-bezel {
-  background: rgba(255, 255, 255, 0.03);
-  border-color: rgba(255, 255, 255, 0.08);
-  box-shadow:
-    0 32px 70px -20px rgba(0, 0, 0, 0.65),
-    0 1px 0 rgba(255, 255, 255, 0.05) inset;
+  background: var(--soha-panel-surface, var(--soha-paper));
+  border-color: var(--soha-border);
+  box-shadow: var(--soha-shadow-float);
 }
 
 .soha-cli-device-content {
@@ -58,9 +54,9 @@
   display: grid;
   gap: 18px;
   padding: 28px 26px 24px;
-  border-radius: calc(var(--soha-radius-lg, 14px) + 2px);
-  background: var(--soha-bg-surface);
-  border: 1px solid var(--soha-border-color);
+  border-radius: var(--soha-radius-lg, 12px);
+  background: transparent;
+  border: none;
   overflow-wrap: anywhere;
 }
 

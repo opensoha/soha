@@ -4,6 +4,65 @@ import { Button, InputNumber, Select } from 'antd'
 type Preferences = { key?: string; widths: Record<string, number>; visible?: string[] }
 export type LayoutColumn = { id: string; label: string; width: number; min: number }
 
+export function fitColumnWidths(
+  columns: Array<{ id: string; width: number; min: number }>,
+  availableWidth: number,
+  maxWidth = 800,
+): Record<string, number> {
+  if (columns.length === 0) return {}
+  const base = columns.map((c) => {
+    const min = Math.max(40, Math.round(c.min))
+    const clamped = Math.max(min, Math.min(maxWidth, Math.round(c.width)))
+    return { id: c.id, min, width: clamped }
+  })
+  if (!Number.isFinite(availableWidth) || availableWidth <= 0) {
+    return Object.fromEntries(base.map((c) => [c.id, c.width]))
+  }
+  const target = Math.floor(availableWidth)
+  const sumBase = base.reduce((acc, c) => acc + c.width, 0)
+  if (sumBase === target) {
+    return Object.fromEntries(base.map((c) => [c.id, c.width]))
+  }
+  if (sumBase < target) {
+    const growCap = base.reduce((acc, c) => acc + (maxWidth - c.width), 0)
+    const delta = Math.min(target - sumBase, growCap)
+    if (delta <= 0) return Object.fromEntries(base.map((c) => [c.id, c.width]))
+    const weightSum = base.reduce((acc, c) => acc + (c.width < maxWidth ? c.width : 0), 0)
+    const out = base.map((c) => {
+      if (c.width >= maxWidth || weightSum <= 0) return c.width
+      return Math.min(maxWidth, c.width + Math.floor((delta * c.width) / weightSum))
+    })
+    let rem = delta - out.reduce((acc, w, i) => acc + (w - base[i].width), 0)
+    for (let i = 0; i < out.length && rem > 0; i += 1) {
+      const room = maxWidth - out[i]
+      if (room > 0) {
+        const add = Math.min(room, rem)
+        out[i] += add
+        rem -= add
+      }
+    }
+    return Object.fromEntries(base.map((c, i) => [c.id, out[i]]))
+  }
+  const shrinkCap = base.reduce((acc, c) => acc + (c.width - c.min), 0)
+  const delta = Math.min(sumBase - target, shrinkCap)
+  if (delta <= 0) return Object.fromEntries(base.map((c) => [c.id, c.width]))
+  const out = base.map((c) => {
+    const room = c.width - c.min
+    if (room <= 0 || shrinkCap <= 0) return c.width
+    return Math.max(c.min, c.width - Math.floor((delta * room) / shrinkCap))
+  })
+  let rem = delta - out.reduce((acc, w, i) => acc + (base[i].width - w), 0)
+  for (let i = 0; i < out.length && rem > 0; i += 1) {
+    const room = out[i] - base[i].min
+    if (room > 0) {
+      const sub = Math.min(room, rem)
+      out[i] -= sub
+      rem -= sub
+    }
+  }
+  return Object.fromEntries(base.map((c, i) => [c.id, out[i]]))
+}
+
 function read(key?: string): Preferences {
   try {
     const value = key

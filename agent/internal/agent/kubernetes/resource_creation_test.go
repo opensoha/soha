@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -87,7 +88,42 @@ func TestPreflightResourceCreateStripsClusterScopedNamespace(t *testing.T) {
 	}
 }
 
+func TestGenericNamespaceCreatePreservesMetadataAndOwnershipGate(t *testing.T) {
+	for _, test := range []struct {
+		name, labels string
+		ready        bool
+	}{
+		{name: "ordinary labels", labels: "    env: test\n", ready: true},
+		{name: "external owner", labels: "    kustomize.toolkit.fluxcd.io/name: external\n    kustomize.toolkit.fluxcd.io/namespace: flux-system\n"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			client, actions := newResourceCreationTestClient(t)
+			content := "apiVersion: v1\nkind: Namespace\nmetadata:\n  name: team\n  annotations:\n    purpose: validation\n  labels:\n" + test.labels
+			scope := domainresource.KubernetesResourceScopeModeCluster
+			document := domainresource.KubernetesResourceAgentCreateDocument{
+				Document:    domainresource.KubernetesResourceDocument{APIVersion: "v1", Kind: "Namespace", Name: "team", ScopeMode: scope, ContentHash: contentHash(content)},
+				ResourceRef: domainresource.KubernetesResourceRef{ClusterID: "agent-cluster", APIVersion: "v1", Kind: "Namespace", Name: "team", ScopeMode: scope},
+				Content:     content,
+			}
+			result := client.PreflightResourceCreate(t.Context(), resourceCreateRequest(document))
+			if result.Ready != test.ready {
+				t.Fatalf("preflight = %+v, want ready=%v", result, test.ready)
+			}
+			if !test.ready {
+				if len(*actions) != 0 {
+					t.Fatalf("external ownership labels reached the Kubernetes API: %+v", *actions)
+				}
+				return
+			}
+			if len(*actions) != 1 || (*actions)[0].namespace != "" || (*actions)[0].labels["env"] != "test" || (*actions)[0].annotations["purpose"] != "validation" {
+				t.Fatalf("cluster-scoped create lost Namespace metadata: %+v", *actions)
+			}
+		})
+	}
+}
+
 func TestCreateResourcesPreflightsAllDocumentsBeforeWriting(t *testing.T) {
+	const rawDiagnostic = `strict decoding error: unknown field "private-field-example"`
 	client, actions := newResourceCreationTestClient(t)
 	calls := 0
 	fakeDynamic, ok := client.dynamic.(*dynamicfake.FakeDynamicClient)
@@ -105,7 +141,7 @@ func TestCreateResourcesPreflightsAllDocumentsBeforeWriting(t *testing.T) {
 			t.Fatal("expected *unstructured.Unstructured fixture")
 		}
 		if object.GetName() == "denied" {
-			return true, nil, errors.New("dry-run rejected")
+			return true, nil, apierrors.NewBadRequest(rawDiagnostic)
 		}
 		return true, create.GetObject(), nil
 	})
@@ -117,6 +153,9 @@ func TestCreateResourcesPreflightsAllDocumentsBeforeWriting(t *testing.T) {
 
 	if result.Status != domainresource.KubernetesResourceCreateBatchStatusFailed || result.Items[0].Status != domainresource.KubernetesResourceCreateResultStatusNotStarted || result.Items[1].Status != domainresource.KubernetesResourceCreateResultStatusFailed {
 		t.Fatalf("CreateResources() = %#v, want zero writes after failed preflight", result)
+	}
+	if failure := result.Items[1].Error; failure == nil || strings.Contains(failure.Message, "private-field-example") {
+		t.Fatalf("create validation diagnostic exposed raw cluster details: %#v", failure)
 	}
 	if calls != 2 || len(*actions) != 0 {
 		t.Fatalf("create calls = %d recorded=%#v, want only two preflight calls", calls, *actions)
@@ -151,6 +190,9 @@ func TestCreateResourcesReturnsOnlyPersistentResponseUID(t *testing.T) {
 				}
 				if create.GetCreateOptions().FieldManager != resourceEditFieldManager {
 					t.Fatalf("create manager = %q; YAML edits would conflict with creation", create.GetCreateOptions().FieldManager)
+				}
+				if got := create.GetCreateOptions().FieldValidation; got != metav1.FieldValidationStrict {
+					t.Fatalf("field validation = %q, want Strict", got)
 				}
 				dryRun := len(create.GetCreateOptions().DryRun) > 0
 				dryRuns = append(dryRuns, dryRun)
@@ -201,7 +243,9 @@ func TestCreateResourcesRejectsMissingCreateResponse(t *testing.T) {
 }
 
 type recordedResourceCreate struct {
-	namespace string
+	namespace   string
+	labels      map[string]string
+	annotations map[string]string
 }
 
 func newResourceCreationTestClient(t *testing.T) (*Client, *[]recordedResourceCreate) {
@@ -219,7 +263,9 @@ func newResourceCreationTestClient(t *testing.T) (*Client, *[]recordedResourceCr
 			t.Fatal("expected *unstructured.Unstructured fixture")
 		}
 		object = object.DeepCopy()
-		actions = append(actions, recordedResourceCreate{namespace: action.GetNamespace()})
+		actions = append(actions, recordedResourceCreate{
+			namespace: action.GetNamespace(), labels: object.GetLabels(), annotations: object.GetAnnotations(),
+		})
 		return true, object, nil
 	})
 	discoveryClient := &fakediscovery.FakeDiscovery{Fake: &ktesting.Fake{}}
@@ -228,6 +274,7 @@ func newResourceCreationTestClient(t *testing.T) (*Client, *[]recordedResourceCr
 		APIResources: []metav1.APIResource{
 			{Name: "configmaps", SingularName: "configmap", Namespaced: true, Kind: "ConfigMap"},
 			{Name: "nodes", SingularName: "node", Namespaced: false, Kind: "Node"},
+			{Name: "namespaces", SingularName: "namespace", Namespaced: false, Kind: "Namespace"},
 		},
 	}}
 	return &Client{cfg: cfgpkg.KubernetesConfig{ID: "agent-cluster"}, dynamic: dynamicClient, discovery: discoveryClient}, &actions

@@ -1,13 +1,6 @@
 import { lazy, Suspense, useState } from 'react'
 import { Button, Card, Dropdown, Pagination, Segmented, Space, Typography } from 'antd'
-import {
-  EllipsisOutlined,
-  HistoryOutlined,
-  ImportOutlined,
-  PlayCircleOutlined,
-  PlusOutlined,
-  SettingOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
@@ -326,12 +319,12 @@ export function WorkflowCatalog() {
                   items: [
                     {
                       key: 'import',
-                      icon: <ImportOutlined />,
+                      icon: <AnimatedIcon name="import" />,
                       label: english ? 'Import file' : '导入文件',
                     },
                     {
                       key: 'new',
-                      icon: <PlusOutlined />,
+                      icon: <AnimatedIcon name="plus" />,
                       label: english ? 'New workflow' : '新建工作流',
                     },
                   ],
@@ -342,7 +335,7 @@ export function WorkflowCatalog() {
                 }}
                 trigger={['click']}
               >
-                <Button icon={<EllipsisOutlined />}>
+                <Button icon={<AnimatedIcon name="more-horizontal" />}>
                   {english ? 'Manage workflows' : '工作流管理'}
                 </Button>
               </Dropdown>
@@ -351,7 +344,7 @@ export function WorkflowCatalog() {
           {canManage || (canBuild && !viewingDefinitions) ? (
             <Button
               type="primary"
-              icon={<PlayCircleOutlined />}
+              icon={<AnimatedIcon name="play-circle" />}
               onClick={() => {
                 if (canManage) setSelectingTargets(true)
                 else setView('definitions')
@@ -425,20 +418,20 @@ export function WorkflowCatalog() {
                       <ManagementIconButton
                         aria-label={english ? 'View history' : '查看记录'}
                         tooltip={english ? 'View history' : '查看记录'}
-                        icon={<HistoryOutlined />}
+                        icon={<AnimatedIcon name="history" />}
                         onClick={() => navigate(definitionHistoryPath(card))}
                       />
                       <ManagementIconButton
                         aria-label={english ? 'Configure' : '配置'}
                         tooltip={english ? 'Configure' : '配置'}
-                        icon={<SettingOutlined />}
+                        icon={<AnimatedIcon name="settings" />}
                         loading={editId === card.sourceId && requestedWorkflow.isFetching}
                         onClick={() => openDefinition(card, false)}
                       />
                       {canRun && card.enabled ? (
                         <Button
                           type="primary"
-                          icon={<PlayCircleOutlined />}
+                          icon={<AnimatedIcon name="play-circle" />}
                           loading={editId === card.sourceId && requestedWorkflow.isFetching}
                           onClick={() => void openDefinition(card, true)}
                         >

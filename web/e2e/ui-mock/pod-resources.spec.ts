@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { baselineResponse } from '../fixtures/baseline-data'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
+import { switchThemeMode } from '../fixtures/shell'
 
 const pods = [
   {
@@ -101,7 +102,7 @@ for (const theme of ['light', 'dark']) {
     const bar = (pod: string, resource: 'CPU' | '内存') =>
       page.getByRole('button', { name: new RegExp(`^${pod} · ${resource} ·`) })
     await expect(bar('normal', 'CPU')).toHaveCount(1)
-    if (theme === 'dark') await page.getByLabel('切换到深色模式').click()
+    if (theme === 'dark') await switchThemeMode(page, 'dark')
     for (const [pod, tone] of [
       ['normal', 'success'],
       ['warning', 'warning'],
@@ -138,7 +139,7 @@ for (const theme of ['light', 'dark']) {
     expect(colors).toHaveLength(3)
     for (const width of [1440, 900]) {
       await page.setViewportSize({ width, height: 1000 })
-      if (width === 900) await page.getByRole('button', { name: '收起侧栏', exact: true }).click()
+      if (width === 900) await expect(page.locator('.soha-sider')).toHaveClass(/is-rail-only/)
       const geometry = await page.locator('.soha-pod-resource-limit-cell').evaluateAll((cells) =>
         cells.map((node) => {
           const cell = node.getBoundingClientRect()
@@ -198,7 +199,7 @@ for (const theme of ['light', 'dark']) {
         '以限额为比例基准',
       )
     }
-    await page.mouse.move(0, 0)
+    await page.mouse.move(720, 4)
     await bar('warning', 'CPU').focus()
     await bar('warning', 'CPU').press('Tab')
     await expect(bar('warning', '内存')).toBeFocused()

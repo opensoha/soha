@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
+import { activeInspector } from '../fixtures/shell'
 import { task114Response } from '../fixtures/task114-delivery'
 
 for (const height of [1206, 800]) {
@@ -103,7 +104,7 @@ for (const width of [1440, 390]) {
       'true',
     )
     await expect(page.locator('.soha-service-metrics')).toContainText('order-api-pod-0')
-    await expect(page.locator('.ant-drawer-open')).toHaveCount(0)
+    await expect(activeInspector(page)).toHaveCount(0)
     await page
       .getByRole('navigation', { name: '选择环境', exact: true })
       .getByRole('button', { name: /生产环境/ })

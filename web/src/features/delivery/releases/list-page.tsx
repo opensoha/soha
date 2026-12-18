@@ -1,4 +1,4 @@
-import { ArrowRightOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { Button } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { useQuery } from '@tanstack/react-query'
@@ -58,7 +58,7 @@ export function ReleasesPage() {
             {
               key: 'detail',
               label: '查看发布详情',
-              icon: <ArrowRightOutlined />,
+              icon: <AnimatedIcon name="arrow-right" />,
               onClick: () => navigate(`/releases/${record.id}`),
             },
           ]}

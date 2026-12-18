@@ -12,25 +12,26 @@
 }
 
 [data-workbench='platform'] .soha-management-query-card.ant-card {
-  border: 1px solid var(--soha-border-color) !important;
-  border-radius: var(--soha-radius-panel) !important;
-  background: var(--soha-bg-surface) !important;
-  box-shadow: 0 4px 14px -8px rgba(15, 23, 42, 0.06) !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--soha-line) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
 }
 
 :root[data-theme-mode='dark'] [data-workbench='platform'] .soha-management-query-card.ant-card {
-  box-shadow: 0 8px 22px -12px rgba(0, 0, 0, 0.42) !important;
+  box-shadow: none !important;
 }
 
 [data-workbench='platform'] .soha-management-query-card .ant-card-body {
-  padding: 10px 16px !important;
+  padding: 10px var(--soha-band-px, 0px) !important;
 }
 
 [data-workbench='platform']
   .soha-admin-table-shell.is-panel
   :is(.soha-admin-table-header, .soha-admin-table-toolbar) {
   min-height: 48px;
-  padding: 8px 16px;
+  padding: 8px var(--soha-band-px, 0px);
   box-sizing: border-box;
   align-items: center;
 }
@@ -129,9 +130,9 @@
 .soha-platform-table th.ant-table-cell-fix-right,
 .soha-platform-table th.ant-table-cell-fix-right-first,
 .soha-platform-table th.ant-table-cell-fix-right-last {
-  border-left: 1px solid var(--soha-border-color) !important;
+  border-left: 1px solid var(--soha-border) !important;
   box-shadow: none !important;
-  background: var(--soha-bg-surface) !important;
+  background: var(--soha-paper) !important;
   background-clip: padding-box;
 }
 
@@ -144,7 +145,7 @@
 .soha-platform-table th.ant-table-cell-fix-left-first,
 .soha-platform-table th.ant-table-cell-fix-left-last {
   border-left: none !important;
-  border-right: 1px solid var(--soha-border-color) !important;
+  border-right: 1px solid var(--soha-border) !important;
 }
 
 .soha-platform-table .ant-table-cell-fix-end-shadow::before,
@@ -221,7 +222,7 @@
 .soha-platform-table .ant-table-thead > tr > th.ant-table-cell-fix-right,
 .soha-platform-table .ant-table-thead > tr > th.ant-table-cell-fix-right-first,
 .soha-platform-table .ant-table-thead > tr > th.ant-table-cell-fix-right-last {
-  background: var(--soha-capsule-head-bg, var(--soha-bg-surface-muted)) !important;
+  background: var(--soha-capsule-head-bg, var(--soha-slot)) !important;
 }
 
 .soha-platform-table .ant-table-tbody > tr:hover > td.ant-table-cell-fix-start,
@@ -232,7 +233,7 @@
 .soha-platform-table .ant-table-tbody > tr:hover > td.ant-table-cell-fix-right,
 .soha-platform-table .ant-table-tbody > tr:hover > td.ant-table-cell-fix-right-first,
 .soha-platform-table .ant-table-tbody > tr:hover > td.ant-table-cell-fix-right-last {
-  background: color-mix(in srgb, var(--soha-primary) 3.5%, var(--soha-bg-surface)) !important;
+  background: color-mix(in srgb, var(--soha-primary) 3.5%, var(--soha-paper)) !important;
 }
 
 .soha-platform-table .ant-table-cell-fix-start::after,
@@ -300,7 +301,7 @@
 }
 
 .soha-workload-metadata-title {
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
   font-size: 13px;
   line-height: 20px;
 }
@@ -320,7 +321,7 @@
   gap: 10px;
   padding: 7px 12px;
   border-radius: var(--soha-radius-control);
-  background: var(--soha-fill-weak);
+  background: var(--soha-slot);
   cursor: default;
 }
 
@@ -336,7 +337,7 @@
   flex: 0 1 auto;
   max-width: 50%;
   overflow: hidden;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
   text-overflow: ellipsis;
 }
@@ -344,7 +345,7 @@
 .soha-workload-kv-value {
   flex: 1 1 0;
   overflow: hidden;
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
   text-overflow: ellipsis;
 }
 
@@ -355,6 +356,18 @@
 }
 
 @media (max-width: 768px) {
+  .soha-workload-kv-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container soha-stage (max-width: 650px) {
+  .soha-workload-kv-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container soha-inspector (max-width: 480px) {
   .soha-workload-kv-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -380,10 +393,14 @@
 
 /* K8s resource counts share the approved Pods supporting-text hierarchy. */
 .soha-kubernetes-resource-count {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: var(--soha-font-size-supporting);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
+}
+
+.soha-kubernetes-resource-count > .soha-animated-icon {
+  margin-inline-end: 5px;
 }
 
 .soha-kubernetes-action-menu-label {
@@ -394,7 +411,7 @@
 
 .soha-kubernetes-action-menu-reason {
   overflow-wrap: anywhere;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: var(--soha-font-size-supporting);
   line-height: var(--soha-line-height-supporting);
   white-space: normal;
@@ -407,7 +424,7 @@
   gap: 8px;
   min-width: 0;
   max-width: 100%;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
   font-size: var(--soha-font-size-supporting);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
@@ -431,4 +448,326 @@
 
 .soha-kubernetes-actions-column {
   --soha-table-actions-column-width: 64px;
+}
+
+.soha-resource-name-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.soha-resource-name-cell > :first-child {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.soha-resource-namespace-select.ant-select {
+  min-width: 170px;
+  max-width: 280px;
+  height: 32px;
+  min-height: 32px;
+  align-items: center;
+  background: var(--soha-paper);
+}
+
+.soha-resource-namespace-select .ant-select-prefix {
+  display: inline-flex;
+  align-items: center;
+  color: var(--soha-muted);
+  margin-inline-end: 6px;
+}
+
+.soha-resource-namespace-select .ant-select-content {
+  flex-wrap: nowrap;
+  align-items: center;
+  min-width: 0;
+}
+
+.soha-resource-namespace-select .ant-select-content-item {
+  display: inline-flex;
+  align-items: center;
+}
+
+.soha-resource-namespace-select .ant-select-selection-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  line-height: 20px;
+  margin-block: 0;
+  padding-inline: 7px;
+  border: 1px solid var(--soha-border);
+  border-radius: calc(var(--soha-radius-control, 6px) - 1px);
+  background: var(--soha-slot);
+  color: var(--soha-muted);
+  font-size: 12px;
+  font-weight: 500;
+  box-sizing: border-box;
+}
+
+.soha-resource-namespace-select .soha-resource-ns-tag.is-all {
+  color: var(--soha-text);
+}
+
+.soha-resource-namespace-select .soha-resource-ns-tag:not(.is-all) {
+  padding-inline: 7px 4px;
+  border-color: var(--soha-nav-active-border);
+  background: var(--soha-nav-active-bg);
+  color: var(--soha-nav-active-ink);
+}
+
+.soha-resource-namespace-select .soha-resource-ns-tag .ant-select-selection-item-content {
+  margin-inline-end: 0;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.soha-resource-namespace-select .soha-resource-ns-tag__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  opacity: 0.72;
+  cursor: pointer;
+}
+
+.soha-resource-namespace-select .soha-resource-ns-tag__close:hover {
+  opacity: 1;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.soha-resource-namespace-select .soha-resource-ns-tag__close svg {
+  width: 11px;
+  height: 11px;
+}
+
+.soha-resource-namespace-popup .ant-select-item-option {
+  padding: 0;
+}
+
+.soha-resource-namespace-popup .ant-select-item-option-content {
+  width: 100%;
+}
+
+.soha-resource-ns-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+.soha-resource-ns-option.is-all {
+  border-bottom: 1px solid var(--soha-line);
+}
+
+.soha-resource-ns-option__check {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.soha-resource-ns-option__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+/* Unified single-bar K8s header, regex search, and compact auto-refresh popover */
+[data-workbench='platform'] .soha-admin-table-shell.is-panel > .soha-admin-table-header {
+  min-height: 44px;
+  padding: 6px var(--soha-band-px, 0px);
+  gap: 8px;
+}
+
+.soha-platform-search-input {
+  width: clamp(192px, 16vw, 224px);
+  min-width: 160px;
+  max-width: 100%;
+  background: var(--soha-paper);
+}
+
+.soha-platform-search-input .ant-input-prefix {
+  color: var(--soha-muted);
+}
+
+.soha-regex-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  min-width: 24px;
+  padding: 0 5px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--soha-muted);
+  font-family: var(--soha-font-mono);
+  font-size: 12px;
+  line-height: 20px;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
+}
+
+.soha-regex-toggle:hover {
+  color: var(--soha-ink);
+  background: var(--soha-slot);
+}
+
+.soha-regex-toggle.is-active {
+  border-color: var(--soha-nav-active-border);
+  background: var(--soha-nav-active-bg);
+  color: var(--soha-nav-active-ink);
+}
+
+.soha-regex-toggle.is-invalid {
+  border-color: var(--soha-red);
+  color: var(--soha-red);
+}
+
+.soha-auto-refresh-trigger.ant-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
+.soha-auto-refresh-popover {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 200px;
+}
+
+.soha-auto-refresh-popover__status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.soha-auto-refresh-popover__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+[data-workbench='platform']
+  .soha-admin-table-shell.is-panel:has(> .soha-admin-table-header)
+  > .soha-admin-table.ant-table-wrapper
+  .ant-table-thead
+  > tr:first-child
+  > th {
+  border-top: 1px solid var(--soha-line) !important;
+}
+
+.soha-kubernetes-resource-table .soha-namespace-scope-tag.ant-tag {
+  padding-inline: 0 !important;
+  border-color: transparent !important;
+  background: transparent !important;
+  color: var(--soha-muted) !important;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.soha-kubernetes-resource-table .soha-status-tag.ant-tag,
+:root[data-theme-mode='dark'] .soha-kubernetes-resource-table .soha-status-tag.ant-tag {
+  height: 22px;
+  line-height: 20px;
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: none;
+  border-color: transparent !important;
+}
+
+.soha-kubernetes-resource-table
+  .soha-status-tag.ant-tag:is(.ant-tag-default, .ant-tag-success, .ant-tag-cyan, .ant-tag-lime),
+:root[data-theme-mode='dark']
+  .soha-kubernetes-resource-table
+  .soha-status-tag.ant-tag:is(.ant-tag-default, .ant-tag-success, .ant-tag-cyan, .ant-tag-lime) {
+  padding-inline: 0 !important;
+  border-color: transparent !important;
+  background: transparent !important;
+}
+
+.soha-kubernetes-resource-table
+  .soha-status-tag.ant-tag:is(
+    .ant-tag-processing,
+    .ant-tag-geekblue,
+    .ant-tag-warning,
+    .ant-tag-gold,
+    .ant-tag-error,
+    .ant-tag-volcano
+  ),
+:root[data-theme-mode='dark']
+  .soha-kubernetes-resource-table
+  .soha-status-tag.ant-tag:is(
+    .ant-tag-processing,
+    .ant-tag-geekblue,
+    .ant-tag-warning,
+    .ant-tag-gold,
+    .ant-tag-error,
+    .ant-tag-volcano
+  ) {
+  padding-inline: 8px !important;
+  border-color: transparent !important;
+}
+
+.soha-table-mono-num {
+  font-family: var(--soha-font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--soha-ink);
+}
+
+.soha-table-meta-text {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--soha-muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .soha-kubernetes-resource-table .soha-table-actions-column .ant-btn {
+    opacity: 0.38;
+    transition: opacity 0.16s ease;
+  }
+
+  .soha-kubernetes-resource-table
+    :is(.ant-table-row:hover, .ant-table-row:focus-within, .soha-table-row-inspected)
+    .soha-table-actions-column
+    .ant-btn,
+  .soha-kubernetes-resource-table .soha-table-actions-column .ant-btn:focus-visible,
+  .soha-kubernetes-resource-table .soha-table-actions-column .ant-btn[aria-expanded='true'] {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 640px) {
+  .soha-platform-search-input,
+  .soha-resource-namespace-select.ant-select {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: 100%;
+  }
 }

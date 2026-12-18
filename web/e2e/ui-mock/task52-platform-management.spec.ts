@@ -1,6 +1,7 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { verifyGeometry } from '../fixtures/geometry'
+import { switchThemeMode } from '../fixtures/shell'
 
 const root = '/api/v1/clusters/cluster-a'
 const configMapRefresh = '刷新 ConfigMaps'
@@ -299,7 +300,7 @@ async function platformMocks(context: BrowserContext, page: Page) {
       const list = lists.find((item) => path === root + item.path)
       if (list) {
         if (list.path !== '/infrastructure/nodes')
-          expect(url.searchParams.get('namespace')).toBe('monitoring')
+          expect(url.searchParams.get('namespaces')).toBe('monitoring')
         return {
           body: {
             data:
@@ -385,7 +386,7 @@ for (const theme of ['light', 'dark']) {
   }) => {
     const { state, evidence } = await platformMocks(context, page)
     await page.goto('/configuration/configmaps')
-    if (theme === 'dark') await page.getByLabel('切换到深色模式').click()
+    if (theme === 'dark') await switchThemeMode(page, 'dark')
     const table = page.locator('.soha-kubernetes-resource-table')
     const header = table.locator('.ant-table-thead th').first()
     const cell = table
@@ -804,7 +805,7 @@ test('Task117 namespace navigation and destructive confirmation stay distinct', 
   await menu.getByRole('menuitem', { name: 'Helm', exact: true }).click()
   await expect(page).toHaveURL('/helm/releases?clusterId=cluster-a&namespace=monitoring')
   await expect(page.getByText('ingress-controller', { exact: true })).toBeVisible()
-  expect(evidence.requests).toContain(root + '/helm/releases?namespace=monitoring')
+  expect(evidence.requests).toContain(root + '/helm/releases?namespaces=monitoring')
   expect(state.writes).toEqual([])
   verifyBrowserEvidence(evidence)
 })

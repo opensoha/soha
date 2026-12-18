@@ -31,7 +31,7 @@ func (i *Inventory) queryMonitoringDefinitions(ctx context.Context, clusterID st
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 4)
-	// Each response is at most 1 MiB; at most 20 template requests are issued per view.
+	// Per-response limits and the fixed metric set bound aggregate Prometheus reads.
 	for _, definition := range definitions {
 		wg.Add(1)
 		go func(definition monitoringDefinition) {

@@ -9,6 +9,7 @@ import { deliveryQueries } from '../queries'
 import { manifestQueries } from '../manifests'
 import type { ApplicationRuntimeWorkload } from '../types'
 import './workspace.css'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 export function ServiceResourceModal({
   applicationId,
@@ -32,6 +33,8 @@ export function ServiceResourceModal({
       title={mode === 'resources' ? '资源清单' : '关联资源'}
       footer={null}
       onCancel={onClose}
+      style={viewportModalStyle}
+      styles={operationModalStyles}
     >
       {!canView ? (
         <ManagementState compact kind="no-permission" />

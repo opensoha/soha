@@ -8,25 +8,14 @@ import {
 } from '@/components/modal-styles'
 import { OverviewMetricCard, type OverviewMetricItem } from '@/components/overview-visuals'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
-import {
-  ClockCircleOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  EyeOutlined,
-  FileTextOutlined,
-  NotificationOutlined,
-  PauseCircleOutlined,
-  PlusOutlined,
-  PushpinOutlined,
-  SendOutlined,
-  TeamOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type {
   AnnouncementReceipt,
   AnnouncementReceiptState,
@@ -38,7 +27,6 @@ import {
   Card,
   DatePicker,
   Descriptions,
-  Drawer,
   Form,
   Input,
   Modal,
@@ -216,7 +204,7 @@ export function AnnouncementsPage() {
       label: '已发布',
       value: readableQueryData(announcementQuery) ? announcementSummary.published : '-',
       helper: '当前对用户可见的公告',
-      icon: <NotificationOutlined />,
+      icon: <AnimatedIcon name="megaphone" />,
       tone: 'success',
     },
     {
@@ -224,14 +212,14 @@ export function AnnouncementsPage() {
       label: '草稿',
       value: readableQueryData(announcementQuery) ? announcementSummary.draft : '-',
       helper: '仍在编辑，尚未推送',
-      icon: <FileTextOutlined />,
+      icon: <AnimatedIcon name="results" />,
     },
     {
       key: 'scheduled',
       label: '待生效',
       value: readableQueryData(announcementQuery) ? announcementSummary.scheduled : '-',
       helper: '已配置时间窗，等待生效',
-      icon: <ClockCircleOutlined />,
+      icon: <AnimatedIcon name="clock" />,
       tone: 'warning',
     },
     {
@@ -239,7 +227,7 @@ export function AnnouncementsPage() {
       label: '置顶公告',
       value: readableQueryData(announcementQuery) ? announcementSummary.sticky : '-',
       helper: '优先出现在用户端弹窗与铃铛中',
-      icon: <PushpinOutlined />,
+      icon: <AnimatedIcon name="pin" />,
     },
   ] satisfies OverviewMetricItem[]
 
@@ -262,26 +250,30 @@ export function AnnouncementsPage() {
         {
           key: 'receipts',
           label: '阅读情况',
-          icon: <TeamOutlined />,
+          icon: <AnimatedIcon name="users" />,
           onClick: () => {
             setReceiptState('all')
             setReceiptKeyword('')
             setReceiptPage(1)
+            setPreviewing(null)
             setReceiptTarget(record)
           },
         },
         {
           key: 'preview',
           label: '预览',
-          icon: <EyeOutlined />,
-          onClick: () => setPreviewing(record),
+          icon: <AnimatedIcon name="eye" />,
+          onClick: () => {
+            setReceiptTarget(null)
+            setPreviewing(record)
+          },
         },
         ...(canUpdateAnnouncement
           ? [
               {
                 key: 'edit',
                 label: '编辑',
-                icon: <EditOutlined />,
+                icon: <AnimatedIcon name="pencil" />,
                 disabled: blocked,
                 onClick: () => {
                   setEditing(record)
@@ -296,7 +288,7 @@ export function AnnouncementsPage() {
               {
                 key: 'publish',
                 label: '发布',
-                icon: <SendOutlined />,
+                icon: <AnimatedIcon name="send" />,
                 disabled: blocked,
                 onClick: () => publishMutation.mutate(record.id),
               },
@@ -307,7 +299,7 @@ export function AnnouncementsPage() {
               {
                 key: 'withdraw',
                 label: '撤回',
-                icon: <PauseCircleOutlined />,
+                icon: <AnimatedIcon name="pause-circle" />,
                 disabled: blocked,
                 onClick: () => withdrawMutation.mutate(record.id),
               },
@@ -319,7 +311,7 @@ export function AnnouncementsPage() {
               {
                 key: 'delete',
                 label: '删除',
-                icon: <DeleteOutlined />,
+                icon: <AnimatedIcon name="trash-2" />,
                 danger: true,
                 disabled: blocked,
                 onClick: () => {
@@ -363,7 +355,7 @@ export function AnnouncementsPage() {
           <Space size={8}>
             {canCreateAnnouncement ? (
               <Button
-                icon={<PlusOutlined />}
+                icon={<AnimatedIcon name="plus" />}
                 disabled={blocked}
                 type="primary"
                 size="small"
@@ -406,7 +398,10 @@ export function AnnouncementsPage() {
                           <Button
                             type="link"
                             className="soha-system-linklike"
-                            onClick={() => setPreviewing(record)}
+                            onClick={() => {
+                              setReceiptTarget(null)
+                              setPreviewing(record)
+                            }}
                           >
                             {record.title}
                           </Button>
@@ -572,11 +567,14 @@ export function AnnouncementsPage() {
           </Form.Item>
         </Form>
       </Modal>
-      <Drawer
+      <SplitInspector
         title={previewing?.title || '公告详情'}
+        ariaLabel={previewing?.title || '公告详情'}
+        dataTestId="system-announcement-preview-inspector"
         open={!denied && Boolean(previewing)}
         onClose={() => setPreviewing(null)}
-        size={560}
+        width={400}
+        defaultWide
         destroyOnHidden
       >
         {previewing ? (
@@ -621,12 +619,15 @@ export function AnnouncementsPage() {
             </Card>
           </Space>
         ) : null}
-      </Drawer>
-      <Drawer
+      </SplitInspector>
+      <SplitInspector
         title="阅读情况"
+        ariaLabel="阅读情况"
+        dataTestId="system-announcement-receipts-inspector"
         open={!denied && Boolean(receiptTarget)}
         onClose={() => setReceiptTarget(null)}
-        size={560}
+        width={400}
+        defaultWide
         destroyOnHidden
       >
         <Space orientation="vertical" size={12} style={{ width: '100%' }}>
@@ -715,7 +716,7 @@ export function AnnouncementsPage() {
             )}
           </Spin>
         </Space>
-      </Drawer>
+      </SplitInspector>
     </div>
   )
 }

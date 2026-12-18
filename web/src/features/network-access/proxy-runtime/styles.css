@@ -8,7 +8,7 @@
 .soha-server-proxy-identity h1,
 .soha-server-proxy-actions h2 {
   margin: 0;
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
 }
 
 .soha-server-proxy-list-title,
@@ -32,9 +32,9 @@
 
 .soha-server-proxy-head {
   padding: 18px 20px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-panel);
-  background: var(--soha-bg-surface);
+  background: var(--soha-paper);
 }
 
 .soha-server-proxy-identity {
@@ -45,8 +45,8 @@
 
 .soha-server-proxy-eyebrow,
 .soha-server-proxy-picker > span {
-  color: var(--soha-text-secondary);
-  font-size: var(--soha-font-size-supporting);
+  color: var(--soha-muted);
+  font-size: 12px;
 }
 
 .soha-server-proxy-meta {
@@ -83,11 +83,11 @@
 
 .soha-server-proxy-metrics span,
 .soha-server-proxy-metrics small {
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 
 .soha-server-proxy-metrics strong {
-  color: var(--soha-text-primary);
+  color: var(--soha-text);
   font-size: var(--soha-font-size-summary);
   line-height: 1.3;
   font-weight: 600;
@@ -140,9 +140,9 @@
 }
 .soha-proxy-workspace-editor {
   padding: 20px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-panel);
-  background: var(--soha-bg-surface);
+  background: var(--soha-paper);
 }
 .soha-proxy-workspace-fields {
   display: grid;
@@ -167,4 +167,35 @@
 }
 .soha-proxy-workspace-editor {
   min-width: 0;
+}
+
+@container soha-stage (max-width: 810px) {
+  .soha-server-proxy-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container soha-stage (max-width: 650px) {
+  .soha-server-proxy-head,
+  .soha-server-proxy-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .soha-server-proxy-picker {
+    width: 100%;
+  }
+}
+
+@container soha-stage (max-width: 440px) {
+  .soha-server-proxy-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container soha-inspector (max-width: 480px) {
+  .soha-server-proxy-metrics,
+  .soha-proxy-workspace-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

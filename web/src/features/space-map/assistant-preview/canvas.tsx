@@ -29,8 +29,8 @@ interface LayoutEdge {
 
 const VIEW_W = 860
 const VIEW_H = 520
-const NODE_W = 168
-const NODE_H = 54
+const NODE_W = 184
+const NODE_H = 58
 
 function buildCommunicationLayout(
   graph: VisitScene,
@@ -69,7 +69,7 @@ function buildCommunicationLayout(
 
     nodePos.set(primaryId, {
       id: primaryId,
-      x: 112,
+      x: 118,
       y: centerY,
       w: NODE_W,
       h: NODE_H,
@@ -85,7 +85,7 @@ function buildCommunicationLayout(
       const y = count === 1 ? centerY : startY + (spanY * idx) / (count - 1)
       nodePos.set(node.id, {
         id: node.id,
-        x: 742,
+        x: 738,
         y,
         w: NODE_W,
         h: NODE_H,
@@ -145,9 +145,9 @@ function buildCommunicationLayout(
     }
 
     const hasMid = midIds.length > 0
-    placeCol(leftIds, hasMid ? 124 : 168, 'tx')
+    placeCol(leftIds, hasMid ? 120 : 168, 'tx')
     placeCol(midIds, VIEW_W / 2, 'hub')
-    placeCol(rightIds, hasMid ? VIEW_W - 124 : VIEW_W - 168, 'rx')
+    placeCol(rightIds, hasMid ? VIEW_W - 120 : VIEW_W - 168, 'rx')
   }
 
   const edges: LayoutEdge[] = []
@@ -173,8 +173,8 @@ function buildCommunicationLayout(
       const goingRight = dst.x > src.x
       const sx = goingRight ? src.x + src.w / 2 : src.x - src.w / 2
       const tx = goingRight ? dst.x - dst.w / 2 : dst.x + dst.w / 2
-      const bxIn = goingRight ? exchangeBus.x - 42 : exchangeBus.x + 42
-      const bxOut = goingRight ? exchangeBus.x + 42 : exchangeBus.x - 42
+      const bxIn = goingRight ? exchangeBus.x - 48 : exchangeBus.x + 48
+      const bxOut = goingRight ? exchangeBus.x + 48 : exchangeBus.x - 48
       const sy = src.y + offset * 0.4
       const ty = dst.y + offset * 0.4
       const busTapY = exchangeBus.y + (ty - exchangeBus.y) * 0.42
@@ -432,7 +432,7 @@ export function AssistantCanvas({
                   const weight = 1.6 + (edge.count / maxCount) * 1.8
                   const duration = `${Math.max(1.8, 3.6 - (edge.count / maxCount) * 1.4).toFixed(2)}s`
                   const countText = text(`${edge.count} 次`, `${edge.count}×`)
-                  const pillW = Math.max(40, countText.length * 9 + 14)
+                  const pillW = Math.max(44, countText.length * 10 + 16)
 
                   return (
                     <g
@@ -478,10 +478,10 @@ export function AssistantCanvas({
                       <g transform={`translate(${edge.labelX}, ${edge.labelY})`}>
                         <rect
                           x={-pillW / 2}
-                          y={-11}
+                          y={-12}
                           width={pillW}
-                          height={22}
-                          rx={11}
+                          height={24}
+                          rx={12}
                           className="soha-comm-edge__pill"
                         />
                         <text
@@ -503,9 +503,9 @@ export function AssistantCanvas({
                   transform={`translate(${layout.exchangeBus.x}, ${layout.exchangeBus.y})`}
                 >
                   <rect
-                    x={-42}
+                    x={-48}
                     y={-layout.exchangeBus.h / 2}
-                    width={84}
+                    width={96}
                     height={layout.exchangeBus.h}
                     rx={12}
                     className="soha-comm-bus__body"
@@ -601,16 +601,16 @@ export function AssistantCanvas({
                           className="soha-comm-node__port is-tx"
                         />
                       )}
-                      <circle cx={15} cy={18} r={3.5} className="soha-comm-node__dot" />
-                      <text x={25} y={22} className="soha-comm-node__name">
+                      <circle cx={15} cy={19} r={3.5} className="soha-comm-node__dot" />
+                      <text x={25} y={23} className="soha-comm-node__name">
                         {shortLabel}
                       </text>
-                      <text x={14} y={41} className="soha-comm-node__role">
+                      <text x={14} y={43} className="soha-comm-node__role">
                         {roleTag}
                       </text>
                       <text
                         x={node.w - 12}
-                        y={41}
+                        y={43}
                         textAnchor="end"
                         className="soha-comm-node__stat"
                       >

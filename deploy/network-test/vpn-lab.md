@@ -26,20 +26,22 @@ python3 deploy/network-test/vpn-lab.py up
 
 ## 安装本机组件
 
-先按 soha-app README 构建并安装带 helper 的 App。以下命令在本机终端执行，需要 macOS 管理员密码；不要把密码发到聊天或写进脚本。
+先按 [Soha Connect README](https://github.com/opensoha/soha-connect#readme) 构建并安装带 helper 的 App。以下命令供本地临时签名的实验包使用，需要在本机终端输入 macOS 管理员密码。请勿将密码发到聊天或写进脚本。
 
 ```sh
 # enrollment 只在十分钟内有效。首次安装前刷新实验配置：
 python3 deploy/network-test/vpn-lab.py seed
-sudo /bin/sh /Applications/Soha.app/Contents/Resources/install-network-service.sh \
+sudo /bin/sh "/Applications/Soha Connect.app/Contents/Resources/install-network-service.sh" --development-adhoc \
   "$HOME/.local/share/opensoha-vpn-lab/endpoint-provision"
 ```
 
 安装器拒绝覆盖已配置的设备身份。常规 helper 更新不传 provisioning 目录：
 
 ```sh
-sudo /bin/sh /Applications/Soha.app/Contents/Resources/install-network-service.sh
+sudo /bin/sh "/Applications/Soha Connect.app/Contents/Resources/install-network-service.sh" --development-adhoc
 ```
+
+实验包不能覆盖 Developer ID 签名安装。首次安装正式签名包时，将 `--development-adhoc` 替换为 `--team-id YOUR_TEAM_ID`，团队 ID 从可信发布说明获取。后续同团队签名更新可省略该选项。
 
 在 App「设置」把服务器切到 `http://127.0.0.1:18080`，使用实验账号登录。进入 VPN，应看到组织分配的“macOS 原生 VPN · Docker 实验网”，支持 Auto 和手动选择实验入口。
 

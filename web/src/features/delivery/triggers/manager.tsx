@@ -3,7 +3,7 @@ import { useOperationMutation } from '@/components/use-operation-mutation'
 import { readableQueryData } from '@/utils/query-feedback'
 import { useState } from 'react'
 import { Button, Modal, Space, Switch, Typography } from 'antd'
-import { HistoryOutlined, SettingOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { AdminTable } from '@/components/admin-table'
@@ -18,6 +18,7 @@ import { deliveryMutations } from '../mutations'
 import type { DeliveryTrigger, DeliveryTriggerEvent, DeliveryTriggerWebhook } from '../types'
 import { triggerInput, triggerReasonLabels } from './model'
 import { TriggerEditor } from './editor'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 export interface TriggerTarget {
   targetKind: 'template_source' | 'workflow'
@@ -147,13 +148,13 @@ export function DeliveryTriggerManager(target: TriggerTarget & { readOnly?: bool
                     {
                       key: 'history',
                       label: '记录',
-                      icon: <HistoryOutlined />,
+                      icon: <AnimatedIcon name="history" />,
                       onClick: () => setHistory(item),
                     },
                     {
                       key: 'edit',
                       label: '配置',
-                      icon: <SettingOutlined />,
+                      icon: <AnimatedIcon name="settings" />,
                       disabled: !allowed('update') || triggers.isError,
                       onClick: () => setEditing({ item }),
                     },
@@ -200,7 +201,7 @@ function TriggerHistory({ item, onClose }: { item: DeliveryTrigger; onClose: () 
   const events = useQuery(deliveryQueries.triggers.events(item.id, offset))
   const items = readableQueryData(events)
   return (
-    <Modal open title={`${item.name} · 触发记录`} width={1000} footer={null} onCancel={onClose}>
+    <Modal open title={`${item.name} · 触发记录`} width={1000} footer={null} onCancel={onClose} style={viewportModalStyle} styles={operationModalStyles}>
       <ReadFeedback query={events} label="触发记录" />
       {events.isError && !items ? null : (
         <AdminTable

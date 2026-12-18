@@ -420,7 +420,7 @@ func newPlatformTestContext(method, target, body string, params gin.Params) (*gi
 func TestPlatformListPodsPassesScopeAndPrincipal(t *testing.T) {
 	resources := newStubPlatformResourceService()
 	handler := newTestPlatformHandler(nil, resources, nil, nil, nil)
-	ctx, recorder := newPlatformTestContext(http.MethodGet, "/api/v1/clusters/cluster-a/workloads/pods?namespace=team-a", "", gin.Params{{Key: "clusterID", Value: "cluster-a"}})
+	ctx, recorder := newPlatformTestContext(http.MethodGet, "/api/v1/clusters/cluster-a/workloads/pods?namespaces=team-a", "", gin.Params{{Key: "clusterID", Value: "cluster-a"}})
 
 	handler.ListPods(ctx)
 

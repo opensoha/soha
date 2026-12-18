@@ -86,17 +86,19 @@ func normalizeSubjectAccessReviewInput(input domainresource.SubjectAccessReviewI
 }
 
 func (r *RBAC) ListServiceAccounts(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string) ([]domainresource.ServiceAccountView, error) {
-	return listRoutedModeResources(ctx, r.resourceAccess, principal, namespacedListRequest(clusterID, namespace, "ServiceAccount", "serviceaccounts"), r.rbacAgentClient, r.directRBAC,
-		func(client RBACAgent) ([]domainresource.ServiceAccountView, error) {
-			return client.ListServiceAccounts(ctx, namespace)
-		},
-		func(direct DirectRBACReader) ([]domainresource.ServiceAccountView, error) {
-			return direct.ListServiceAccounts(ctx, clusterID, namespace)
-		},
-		func(item domainresource.ServiceAccountView) string { return item.Namespace },
-		func(item domainresource.ServiceAccountView) []string { return item.AllowedActions },
-		func(item *domainresource.ServiceAccountView, actions []string) { item.AllowedActions = actions },
-	)
+	return listInNamespaces(ctx, namespace, func(ns string) ([]domainresource.ServiceAccountView, error) {
+		return listRoutedModeResources(ctx, r.resourceAccess, principal, namespacedListRequest(clusterID, ns, "ServiceAccount", "serviceaccounts"), r.rbacAgentClient, r.directRBAC,
+			func(client RBACAgent) ([]domainresource.ServiceAccountView, error) {
+				return client.ListServiceAccounts(ctx, ns)
+			},
+			func(direct DirectRBACReader) ([]domainresource.ServiceAccountView, error) {
+				return direct.ListServiceAccounts(ctx, clusterID, ns)
+			},
+			func(item domainresource.ServiceAccountView) string { return item.Namespace },
+			func(item domainresource.ServiceAccountView) []string { return item.AllowedActions },
+			func(item *domainresource.ServiceAccountView, actions []string) { item.AllowedActions = actions },
+		)
+	})
 }
 
 func (r *RBAC) GetServiceAccountDetail(ctx context.Context, principal domainidentity.Principal, clusterID, namespace, name string) (domainresource.ServiceAccountDetailView, error) {
@@ -112,15 +114,17 @@ func (r *RBAC) GetServiceAccountDetail(ctx context.Context, principal domainiden
 }
 
 func (r *RBAC) ListRoles(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string) ([]domainresource.RoleView, error) {
-	return listRoutedModeResources(ctx, r.resourceAccess, principal, namespacedListRequest(clusterID, namespace, "Role", "roles"), r.rbacAgentClient, r.directRBAC,
-		func(client RBACAgent) ([]domainresource.RoleView, error) { return client.ListRoles(ctx, namespace) },
-		func(direct DirectRBACReader) ([]domainresource.RoleView, error) {
-			return direct.ListRoles(ctx, clusterID, namespace)
-		},
-		func(item domainresource.RoleView) string { return item.Namespace },
-		func(item domainresource.RoleView) []string { return item.AllowedActions },
-		func(item *domainresource.RoleView, actions []string) { item.AllowedActions = actions },
-	)
+	return listInNamespaces(ctx, namespace, func(ns string) ([]domainresource.RoleView, error) {
+		return listRoutedModeResources(ctx, r.resourceAccess, principal, namespacedListRequest(clusterID, ns, "Role", "roles"), r.rbacAgentClient, r.directRBAC,
+			func(client RBACAgent) ([]domainresource.RoleView, error) { return client.ListRoles(ctx, ns) },
+			func(direct DirectRBACReader) ([]domainresource.RoleView, error) {
+				return direct.ListRoles(ctx, clusterID, ns)
+			},
+			func(item domainresource.RoleView) string { return item.Namespace },
+			func(item domainresource.RoleView) []string { return item.AllowedActions },
+			func(item *domainresource.RoleView, actions []string) { item.AllowedActions = actions },
+		)
+	})
 }
 
 func (r *RBAC) GetRoleDetail(ctx context.Context, principal domainidentity.Principal, clusterID, namespace, name string) (domainresource.RoleDetailView, error) {
@@ -136,17 +140,19 @@ func (r *RBAC) GetRoleDetail(ctx context.Context, principal domainidentity.Princ
 }
 
 func (r *RBAC) ListRoleBindings(ctx context.Context, principal domainidentity.Principal, clusterID, namespace string) ([]domainresource.RoleBindingView, error) {
-	return listRoutedModeResources(ctx, r.resourceAccess, principal, namespacedListRequest(clusterID, namespace, "RoleBinding", "rolebindings"), r.rbacAgentClient, r.directRBAC,
-		func(client RBACAgent) ([]domainresource.RoleBindingView, error) {
-			return client.ListRoleBindings(ctx, namespace)
-		},
-		func(direct DirectRBACReader) ([]domainresource.RoleBindingView, error) {
-			return direct.ListRoleBindings(ctx, clusterID, namespace)
-		},
-		func(item domainresource.RoleBindingView) string { return item.Namespace },
-		func(item domainresource.RoleBindingView) []string { return item.AllowedActions },
-		func(item *domainresource.RoleBindingView, actions []string) { item.AllowedActions = actions },
-	)
+	return listInNamespaces(ctx, namespace, func(ns string) ([]domainresource.RoleBindingView, error) {
+		return listRoutedModeResources(ctx, r.resourceAccess, principal, namespacedListRequest(clusterID, ns, "RoleBinding", "rolebindings"), r.rbacAgentClient, r.directRBAC,
+			func(client RBACAgent) ([]domainresource.RoleBindingView, error) {
+				return client.ListRoleBindings(ctx, ns)
+			},
+			func(direct DirectRBACReader) ([]domainresource.RoleBindingView, error) {
+				return direct.ListRoleBindings(ctx, clusterID, ns)
+			},
+			func(item domainresource.RoleBindingView) string { return item.Namespace },
+			func(item domainresource.RoleBindingView) []string { return item.AllowedActions },
+			func(item *domainresource.RoleBindingView, actions []string) { item.AllowedActions = actions },
+		)
+	})
 }
 
 func (r *RBAC) ListRoleBindingsForServiceAccount(ctx context.Context, principal domainidentity.Principal, clusterID, namespace, name string) ([]domainresource.RoleBindingView, error) {

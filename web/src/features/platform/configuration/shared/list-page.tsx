@@ -8,9 +8,6 @@ import {
 import { KubernetesResourceTable } from '@/features/platform/shared/kubernetes-resource-table'
 import { ManagementDataPage } from '@/components/management-data-page'
 import {
-  ManagementDensityButton,
-  ManagementKeywordField,
-  ManagementQueryActions,
   ManagementRefreshButton,
   ManagementState,
   ManagementTableToolbar,
@@ -19,7 +16,6 @@ import { ResourceNameLink } from '@/features/platform/shared/resource-table-cell
 import { hasAllowedAction, hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { WorkloadRefresh, useWorkloadRefresh } from '../../workloads/shared/workload-refresh'
 import { encodeAIContextForElement, useAIPageContext } from '@/features/copilot'
-import { CreateEntry } from '@/features/platform/resource-creation/components/create-entry'
 import {
   platformResourceTarget,
   usePlatformMutation,
@@ -27,11 +23,20 @@ import {
 import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
 import { toScopeKey } from '@/types'
+import { ResourceNamespaceSelect } from '@/features/platform/shared/resource-namespace-select'
+import { ResourceSearchInput } from '@/features/platform/shared/resource-search-input'
+import {
+  matchesCompiledSearch,
+  useResourceSearch,
+} from '@/features/platform/shared/resource-search'
+import {
+  ResourceNamespaceProvider,
+  useResourceNamespaces,
+} from '@/features/platform/shared/use-resource-namespaces'
 import { readableQueryData } from '@/utils/query-feedback'
-import { DeleteOutlined, FormOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react'
+import { memo, useCallback, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import '../styles.css'
 import { configurationMutations } from './mutations'
@@ -42,6 +47,7 @@ import type {
   ConfigurationResourceRecord,
   ConfigurationScopeMode,
 } from './types'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const EMPTY_ITEMS: never[] = []
 const TABLE_SCROLL = { x: 'max-content' } as const
@@ -58,17 +64,6 @@ const CONFIGURATION_ENTITY_KINDS: Record<ConfigurationKind, string> = {
   leases: 'Lease',
   mutatingwebhookconfigurations: 'MutatingWebhookConfiguration',
   validatingwebhookconfigurations: 'ValidatingWebhookConfiguration',
-}
-
-function normalizeKeyword(value: string) {
-  return value.trim().toLowerCase()
-}
-
-function matchesKeyword(record: ConfigurationResourceRecord, keyword: string) {
-  if (!keyword) return true
-  return [record.name, record.namespace ?? ''].some((value) =>
-    value.toLowerCase().includes(keyword),
-  )
 }
 
 export const ConfigurationNameLink = memo(function ConfigurationNameLink({
@@ -99,34 +94,32 @@ export const ConfigurationNameLink = memo(function ConfigurationNameLink({
 
 export function ConfigurationResourceListPage<T extends ConfigurationResourceRecord>({
   columns,
-  defaultTemplate,
   emptyDescription,
   kind,
   label,
   onEdit,
   scopeMode = 'namespace',
-  singularLabel,
   permissionKey,
   autoRefresh = false,
 }: {
   columns: TableColumnsType<T>
-  defaultTemplate?: string
   emptyDescription: { en_US: string; zh_CN: string }
   kind: ConfigurationKind
   label: string
   onEdit?: (record: T) => void
   scopeMode?: ConfigurationScopeMode
-  singularLabel?: string
   permissionKey?: string
   autoRefresh?: boolean
 }) {
   const { localeCode } = useI18n()
-  const { clusterId, namespace } = usePlatformScopeStore()
+  const { clusterId } = usePlatformScopeStore()
+  const resourceNamespace = useResourceNamespaces(`configuration:${kind}`, {
+    enabled: scopeMode === 'namespace',
+  })
+  const activeNamespacesKey = scopeMode === 'namespace' ? resourceNamespace.namespacesParam : null
   const queryClient = useQueryClient()
-  const [searchKeyword, setSearchKeyword] = useState('')
-  const [tableSize, setTableSize] = useState<'small' | 'middle'>('small')
-  const deferredSearchKeyword = useDeferredValue(searchKeyword)
-  const scope = toScopeKey(clusterId, scopeMode === 'namespace' ? namespace : null)
+  const search = useResourceSearch()
+  const scope = toScopeKey(clusterId, activeNamespacesKey)
   const refresh = useWorkloadRefresh()
   const permissions = readableQueryData(usePermissionSnapshot())?.data
   const canRead = !permissionKey || hasPermission(permissions, `${permissionKey}.view`)
@@ -143,10 +136,12 @@ export function ConfigurationResourceListPage<T extends ConfigurationResourceRec
   })
   const platformWriteBlocked = removeMutation.blocked
   const rawItems = canRead ? (visibleQueryData ?? EMPTY_ITEMS) : EMPTY_ITEMS
-  const normalizedKeyword = normalizeKeyword(deferredSearchKeyword)
   const filteredItems = useMemo(
-    () => rawItems.filter((item) => matchesKeyword(item, normalizedKeyword)),
-    [normalizedKeyword, rawItems],
+    () =>
+      rawItems.filter((item) =>
+        matchesCompiledSearch([item.name, item.namespace ?? ''], search.compiled),
+      ),
+    [rawItems, search.compiled],
   )
   const effectiveEmptyDescription = !clusterId
     ? localeCode === 'zh_CN'
@@ -156,21 +151,19 @@ export function ConfigurationResourceListPage<T extends ConfigurationResourceRec
       ? localeCode === 'zh_CN'
         ? '没有权限查看配置资源'
         : 'Permission required to view resources'
-      : normalizedKeyword && rawItems.length > 0
+      : search.compiled.query && !search.compiled.invalid && rawItems.length > 0
         ? localeCode === 'zh_CN'
           ? `没有匹配的 ${label}`
           : `No matching ${label}`
         : emptyDescription[localeCode]
-  const densityLabel = localeCode === 'zh_CN' ? '切换表格密度' : 'Toggle table density'
-  const canCreate = Boolean(defaultTemplate && singularLabel)
-  const entityKind = singularLabel || CONFIGURATION_ENTITY_KINDS[kind]
+  const entityKind = CONFIGURATION_ENTITY_KINDS[kind]
   useAIPageContext({
     sourceWorkbench: 'platform',
     sourceTitle: label,
     entityKind,
     clusterId: clusterId || undefined,
-    namespace: scopeMode === 'namespace' ? namespace || undefined : undefined,
-    visibleFilters: { keyword: searchKeyword || undefined },
+    namespace: activeNamespacesKey || undefined,
+    visibleFilters: { keyword: search.keyword || undefined },
     pinnedData: { itemCount: rawItems.length },
   })
   const searchDimensions = scopeMode === 'namespace' ? '名称 / 命名空间' : '名称'
@@ -194,7 +187,7 @@ export function ConfigurationResourceListPage<T extends ConfigurationResourceRec
               {
                 key: 'edit',
                 label: localeCode === 'zh_CN' ? '编辑' : 'Edit',
-                icon: <FormOutlined />,
+                icon: <AnimatedIcon name="file-pen" />,
                 disabled: platformWriteBlocked,
                 run: () => onEdit(record),
               },
@@ -206,7 +199,7 @@ export function ConfigurationResourceListPage<T extends ConfigurationResourceRec
               {
                 key: 'delete',
                 label: localeCode === 'zh_CN' ? '删除' : 'Delete',
-                icon: <DeleteOutlined />,
+                icon: <AnimatedIcon name="trash-2" />,
                 danger: true,
                 disabled: platformWriteBlocked,
                 loading:
@@ -239,7 +232,7 @@ export function ConfigurationResourceListPage<T extends ConfigurationResourceRec
   )
   const resourceActions = useKubernetesResourceActions<T>({
     resourceKey: `configuration:${kind}`,
-    scopeKey: JSON.stringify([clusterId, namespace, kind]),
+    scopeKey: JSON.stringify([clusterId, activeNamespacesKey, kind]),
     resourceLabel: entityKind,
     records: rawItems,
     getName: getResourceName,
@@ -278,44 +271,45 @@ export function ConfigurationResourceListPage<T extends ConfigurationResourceRec
   )
 
   return (
-    <>
+    <ResourceNamespaceProvider value={resourceNamespace.contextValue}>
       {resourceActions.confirmation}
       {!resourceActions.isConfirming && removeMutation.feedback}
       <ManagementDataPage
-        query={{
-          onFinish: () => undefined,
-          actions: (
-            <ManagementQueryActions
-              disabledReset={!searchKeyword.trim()}
-              resetLabel={localeCode === 'zh_CN' ? '重置' : 'Reset'}
-              submitLabel={localeCode === 'zh_CN' ? '查询' : 'Search'}
-              onReset={() => setSearchKeyword('')}
-            />
-          ),
-          children: (
-            <ManagementKeywordField
-              label={localeCode === 'zh_CN' ? '关键词' : 'Keyword'}
-              value={searchKeyword}
-              onChange={setSearchKeyword}
-              placeholder={
-                localeCode === 'zh_CN'
-                  ? `搜索 ${label} ${searchDimensions}`
-                  : `Search ${label} ${englishSearchDimensions}`
-              }
-              inputProps={{
-                className: 'soha-platform-compact-field soha-workload-search-input',
-                size: 'small',
-              }}
-            />
-          ),
-        }}
         tableNode={
           <KubernetesResourceTable
             resourceKey={`configuration:${kind}`}
             resourceLabel={label}
             allRows={rawItems}
-            filterKey={normalizedKeyword}
+            filterKey={search.filterKey}
             scopeMode={scopeMode}
+            toolbarLeading={
+              <>
+                {scopeMode === 'namespace' ? (
+                  <ResourceNamespaceSelect
+                    bare
+                    clusterId={clusterId}
+                    selectedList={resourceNamespace.selectedList}
+                    isAll={resourceNamespace.isAll}
+                    namespaces={resourceNamespace.namespaces}
+                    namespacesLoading={resourceNamespace.namespacesLoading}
+                    onChange={resourceNamespace.setSelection}
+                  />
+                ) : null}
+                <ResourceSearchInput
+                  value={search.keyword}
+                  onChange={search.setKeyword}
+                  regexMode={search.regexMode}
+                  onRegexModeChange={search.setRegexMode}
+                  invalid={search.compiled.invalid}
+                  invalidMessage={search.compiled.error}
+                  placeholder={
+                    localeCode === 'zh_CN'
+                      ? `搜索 ${label} ${searchDimensions}`
+                      : `Search ${label} ${englishSearchDimensions}`
+                  }
+                />
+              </>
+            }
             error={query.isEnabled === false ? null : query.error}
             hasReadData={query.data !== undefined}
             onRetry={query.isEnabled === false ? undefined : () => query.refetch()}
@@ -324,29 +318,6 @@ export function ConfigurationResourceListPage<T extends ConfigurationResourceRec
             columnSettingPlacement={'header'}
             headerExtra={
               <ManagementTableToolbar>
-                {canCreate ? (
-                  <CreateEntry
-                    context={{
-                      clusterId: clusterId || '',
-                      defaultNamespace:
-                        scopeMode === 'namespace' ? namespace || undefined : undefined,
-                      expectedKind: singularLabel,
-                      resourceGroup: 'configuration',
-                      scopeMode,
-                      source: 'list',
-                    }}
-                    defaultTemplate={defaultTemplate || ''}
-                    label={singularLabel || label}
-                  />
-                ) : null}
-                <ManagementDensityButton
-                  aria-label={densityLabel}
-                  title={densityLabel}
-                  tooltip={densityLabel}
-                  onClick={() =>
-                    setTableSize((current) => (current === 'middle' ? 'small' : 'middle'))
-                  }
-                />
                 {autoRefresh ? (
                   <WorkloadRefresh
                     compact
@@ -376,11 +347,11 @@ export function ConfigurationResourceListPage<T extends ConfigurationResourceRec
             loading={query.isLoading}
             localSorting={true}
             empty={empty}
-            tableSize={tableSize}
+            tableSize="small"
             scroll={TABLE_SCROLL}
           />
         }
       />
-    </>
+    </ResourceNamespaceProvider>
   )
 }

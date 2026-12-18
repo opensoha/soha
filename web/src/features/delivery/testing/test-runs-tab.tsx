@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
-import { CheckCircleOutlined, ExportOutlined, WarningOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   App,
   Button,
   Checkbox,
   Descriptions,
-  Drawer,
   Input,
   Select,
   Space,
@@ -16,6 +15,7 @@ import {
 } from 'antd'
 import { ContextFeedback } from '@/components/context-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { StatusTag } from '@/components/status-tag'
 import { formatDateTime } from '@/utils/time'
 import { DeliveryTable } from '../delivery-table'
@@ -34,14 +34,14 @@ const { Text } = Typography
 export function TestRunVerdictTag({ run }: { run: Pick<DeliveryTestRun, 'status' | 'verdictScope'> }) {
   if (run.status === 'passed' && run.verdictScope === 'promotion_eligible') {
     return (
-      <Tag color="success" icon={<CheckCircleOutlined />}>
+      <Tag color="success" icon={<AnimatedIcon name="check-circle" />}>
         可晋级通过（已证实实测版本）
       </Tag>
     )
   }
   if (run.status === 'passed') {
     return (
-      <Tag color="warning" icon={<WarningOutlined />}>
+      <Tag color="warning" icon={<AnimatedIcon name="alert-triangle" />}>
         调试通过（仅排障）
       </Tag>
     )
@@ -220,12 +220,13 @@ export function TestRunsTab({
         dataSource={runsQuery.data ?? []}
       />
 
-      <Drawer
+      <SplitInspector
+        width={440}
+        destroyOnHidden
         open={Boolean(activeRunId)}
         title={activeRun ? `测试执行详情 · ${activeRun.id}` : '测试执行详情'}
-        size="large"
-        destroyOnHidden
         onClose={closeRun}
+        dataTestId="delivery-test-run-inspector"
       >
         {activeRun ? (
           <Space orientation="vertical" size={16} style={{ width: '100%' }}>
@@ -234,7 +235,7 @@ export function TestRunsTab({
               {activeRun.reportArtifactId ? (
                 <Button
                   size="small"
-                  icon={<ExportOutlined />}
+                  icon={<AnimatedIcon name="external-link" />}
                   href={deliveryTestApi.reportPreviewUrl(activeRun.id)}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -378,7 +379,7 @@ export function TestRunsTab({
             ) : null}
           </Space>
         ) : null}
-      </Drawer>
+      </SplitInspector>
     </Space>
   )
 }

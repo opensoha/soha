@@ -7,6 +7,7 @@ import {
   ManagementTableToolbar,
   useManagementTextFilter,
 } from '@/components/management-list'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
@@ -18,13 +19,7 @@ import { useAuthStore } from '@/stores/auth-store'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { createUUID } from '@/utils/uuid'
-import {
-  DeleteOutlined,
-  EditOutlined,
-  PlayCircleOutlined,
-  PlusOutlined,
-  RobotOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   App,
@@ -612,7 +607,7 @@ function AIOperationsContent({ userId }: { userId: string }) {
                     <ManagementTableToolbar>
                       <Button
                         type="primary"
-                        icon={<PlusOutlined />}
+                        icon={<AnimatedIcon name="plus" />}
                         onClick={openCreateTask}
                         disabled={blocked || !canCreateInspection}
                         title={
@@ -701,14 +696,14 @@ function AIOperationsContent({ userId }: { userId: string }) {
                             {
                               key: 'edit',
                               label: '编辑',
-                              icon: <EditOutlined />,
+                              icon: <AnimatedIcon name="pencil" />,
                               disabled: blocked || !canUpdateInspection,
                               onClick: () => openEditTask(record),
                             },
                             {
                               key: 'execute',
                               label: '立即执行',
-                              icon: <PlayCircleOutlined />,
+                              icon: <AnimatedIcon name="play-circle" />,
                               disabled: blocked || !canRunInspection,
                               onClick: () => void executeInspection(record),
                             },
@@ -716,7 +711,7 @@ function AIOperationsContent({ userId }: { userId: string }) {
                             {
                               key: 'delete',
                               label: '删除',
-                              icon: <DeleteOutlined />,
+                              icon: <AnimatedIcon name="trash-2" />,
                               danger: true,
                               disabled: blocked || !canDeleteInspection,
                               onClick: () =>
@@ -866,7 +861,7 @@ function AIOperationsContent({ userId }: { userId: string }) {
                             {
                               key: 'create-session',
                               label: '创建 AI 会话',
-                              icon: <RobotOutlined />,
+                              icon: <AnimatedIcon name="bot" />,
                               disabled: blocked || !canCreateSessionFromRun,
                               extra: !canCreateSessionFromRun
                                 ? !canViewAI
@@ -921,7 +916,7 @@ function AIOperationsContent({ userId }: { userId: string }) {
                     <ManagementTableToolbar>
                       <Button
                         type="primary"
-                        icon={<PlusOutlined />}
+                        icon={<AnimatedIcon name="plus" />}
                         onClick={openCreatePolicy}
                         disabled={blocked || !canUpdateAISettings}
                         title={canUpdateAISettings ? undefined : '缺少 settings.ai.update 权限'}
@@ -1006,7 +1001,7 @@ function AIOperationsContent({ userId }: { userId: string }) {
                             {
                               key: 'edit',
                               label: '编辑',
-                              icon: <EditOutlined />,
+                              icon: <AnimatedIcon name="pencil" />,
                               disabled: blocked || !canUpdateAISettings,
                               onClick: () => openEditPolicy(record),
                             },
@@ -1014,7 +1009,7 @@ function AIOperationsContent({ userId }: { userId: string }) {
                             {
                               key: 'delete',
                               label: '删除',
-                              icon: <DeleteOutlined />,
+                              icon: <AnimatedIcon name="trash-2" />,
                               danger: true,
                               disabled: blocked || !canUpdateAISettings,
                               onClick: () =>
@@ -1061,6 +1056,9 @@ function AIOperationsContent({ userId }: { userId: string }) {
             blocked || tasksDenied || (editingTask ? !canUpdateInspection : !canCreateInspection),
         }}
         width={640}
+        destroyOnHidden
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         {createTaskMutation.feedback}
         {updateTaskMutation.feedback}
@@ -1253,6 +1251,9 @@ function AIOperationsContent({ userId }: { userId: string }) {
         confirmLoading={policySaving}
         okButtonProps={{ disabled: blocked || policiesDenied || !canUpdateAISettings }}
         width={680}
+        destroyOnHidden
+        style={viewportModalStyle}
+        styles={operationModalStyles}
       >
         {createPolicyMutation.feedback}
         {updatePolicyMutation.feedback}

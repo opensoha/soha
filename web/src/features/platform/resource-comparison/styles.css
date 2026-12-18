@@ -14,9 +14,9 @@
 
 .soha-resource-comparison-surface {
   padding: 18px 20px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-lg);
-  background: var(--soha-bg-surface);
+  background: var(--soha-paper);
 }
 
 .soha-resource-comparison {
@@ -46,9 +46,9 @@
 .soha-resource-comparison-empty {
   min-width: 0;
   padding: 14px 16px;
-  border: 1px solid var(--soha-border-color);
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-panel);
-  background: var(--soha-bg-surface-soft);
+  background: var(--soha-slot);
 }
 
 .soha-resource-comparison-side h3 {
@@ -71,12 +71,12 @@
 
 .soha-resource-comparison-empty {
   text-align: center;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 
 .soha-resource-comparison-rules {
   overflow-wrap: anywhere;
-  color: var(--soha-text-secondary);
+  color: var(--soha-muted);
 }
 
 .soha-resource-comparison-rules summary {
@@ -90,6 +90,17 @@
 }
 
 @media (max-width: 460px) {
+  .soha-resource-comparison-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container soha-stage (max-width: 650px) {
+  .soha-resource-comparison-sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container soha-stage (max-width: 440px) {
   .soha-resource-comparison-fields {
     grid-template-columns: minmax(0, 1fr);
   }

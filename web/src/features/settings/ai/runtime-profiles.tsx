@@ -1,3 +1,4 @@
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { ReadFeedback } from '@/components/request-feedback'
 import { StatusTag } from '@/components/status-tag'
 import { useOperationMutation } from '@/components/use-operation-mutation'
@@ -205,6 +206,9 @@ export function RuntimeProfilesSettings({
       <Modal
         title={editor ? `发布运行配置 · ${editor.id}` : '发布运行配置'}
         open={Boolean(editor) && canManage}
+        destroyOnHidden
+        style={viewportModalStyle}
+        styles={operationModalStyles}
         footer={null}
         onCancel={() => {
           if (!publish.isPending) setEditor(undefined)

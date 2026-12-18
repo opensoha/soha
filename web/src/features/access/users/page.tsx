@@ -1,4 +1,6 @@
+import { viewportModalStyle } from '@/components/modal-styles'
 import { MutationFeedback, OperationFeedback, ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
 import { useAccessResourceCrud } from '../shared/use-resource-crud'
 import { AccessMutationFooter, accessMutationModalStyles } from '../shared/mutation-footer'
@@ -9,6 +11,7 @@ import {
   Avatar,
   Button,
   Col,
+  Descriptions,
   Form,
   Input,
   Modal,
@@ -19,15 +22,7 @@ import {
   Tree,
   Typography,
 } from 'antd'
-import {
-  ApartmentOutlined,
-  DeleteOutlined,
-  EditOutlined,
-  FolderOpenOutlined,
-  SwapOutlined,
-  PlusOutlined,
-  SafetyCertificateOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type { TableColumnsType } from 'antd'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AdminTable } from '@/components/admin-table'
@@ -95,6 +90,7 @@ export function AccessUsersPage() {
   const canViewScopeGrants = hasPermission(snapshot, 'access.scope-grants.view')
   const [form] = Form.useForm<Record<string, unknown>>()
   const [grantUser, setGrantUser] = useState<AccessUser | null>(null)
+  const [inspectedUser, setInspectedUser] = useState<AccessUser | null>(null)
   const sessionGeneration = useAuthStore((state) => state.sessionGeneration)
   const [inheritance, setInheritance] = useState<{ ownerId: string; session: number } | null>(null)
   const [searchText, setSearchText] = useState('')
@@ -256,19 +252,15 @@ export function AccessUsersPage() {
       title: '用户名',
       dataIndex: 'username',
       width: 132,
-      render: (value: string, record: AccessUser) =>
-        canUpdateUsers ? (
-          <Button
-            type="link"
-            disabled={crud.saveBlocked && editing?.id !== record.id}
-            style={{ padding: 0, height: 'auto', fontWeight: 600 }}
-            onClick={() => crud.openEdit(record)}
-          >
-            {value || '-'}
-          </Button>
-        ) : (
-          <Text strong>{value || '-'}</Text>
-        ),
+      render: (value: string, record: AccessUser) => (
+        <Button
+          type="link"
+          style={{ padding: 0, height: 'auto', fontWeight: 600 }}
+          onClick={() => setInspectedUser(record)}
+        >
+          {value || '-'}
+        </Button>
+      ),
     },
     {
       title: '显示名',
@@ -338,7 +330,7 @@ export function AccessUsersPage() {
                   {
                     key: 'grants',
                     label: '授权范围',
-                    icon: <FolderOpenOutlined />,
+                    icon: <AnimatedIcon name="folder" />,
                     onClick: () => setGrantUser(record),
                   },
                 ]
@@ -348,7 +340,7 @@ export function AccessUsersPage() {
                   {
                     key: 'edit',
                     label: '编辑',
-                    icon: <EditOutlined />,
+                    icon: <AnimatedIcon name="pencil" />,
                     disabled: crud.saveBlocked && editing?.id !== record.id,
                     onClick: () => crud.openEdit(record),
                   },
@@ -359,7 +351,7 @@ export function AccessUsersPage() {
                   {
                     key: 'dispose-heya',
                     label: '处置 Heya 资产',
-                    icon: <SwapOutlined />,
+                    icon: <AnimatedIcon name="arrow-left-right" />,
                     onClick: () =>
                       setInheritance({ ownerId: record.id, session: sessionGeneration }),
                   },
@@ -371,7 +363,7 @@ export function AccessUsersPage() {
                   {
                     key: 'reset-mfa',
                     label: '重置 MFA',
-                    icon: <SafetyCertificateOutlined />,
+                    icon: <AnimatedIcon name="shield-check" />,
                     danger: true,
                     disabled:
                       resetMFAMutation.isPending || writeOutcomeUnknown(resetMFAMutation.error),
@@ -414,7 +406,7 @@ export function AccessUsersPage() {
                   {
                     key: 'delete',
                     label: '删除',
-                    icon: <DeleteOutlined />,
+                    icon: <AnimatedIcon name="trash-2" />,
                     danger: true,
                     disabled: crud.deleteBlocked,
                     onClick: () => {
@@ -451,7 +443,7 @@ export function AccessUsersPage() {
         <section className="soha-access-org-panel">
           <div className="soha-access-org-panel-header">
             <Space size={8}>
-              <ApartmentOutlined />
+              <AnimatedIcon name="network" />
               <Text strong>公司组织</Text>
             </Space>
             <MetadataTag label={readableQueryData(usersQuery)?.length ?? '—'} />
@@ -573,7 +565,7 @@ export function AccessUsersPage() {
                   <Button
                     aria-label={crud.saveBlocked ? '查看待核对草稿' : '添加用户'}
                     disabled={readableQueryData(usersQuery) === undefined}
-                    icon={<PlusOutlined />}
+                    icon={<AnimatedIcon name="plus" />}
                     type="primary"
                     onClick={crud.openCreate}
                   >
@@ -646,7 +638,7 @@ export function AccessUsersPage() {
         cancelButtonProps={{ disabled: crud.isSaving, 'aria-label': '取消' }}
         closable={{ disabled: crud.isSaving }}
         keyboard={!crud.isSaving}
-        style={{ top: 32, marginTop: 0 }}
+        style={viewportModalStyle}
         footer={(buttons) => (
           <AccessMutationFooter
             error={crud.saveError}
@@ -762,6 +754,136 @@ export function AccessUsersPage() {
         title={grantUser ? `用户授权范围: ${getUserLabel(grantUser)}` : '用户授权范围'}
         onClose={() => setGrantUser(null)}
       />
+      <SplitInspector
+        open={Boolean(inspectedUser)}
+        width={400}
+        destroyOnHidden
+        dataTestId="access-user-inspector"
+        ariaLabel={inspectedUser ? `用户详情 · ${getUserLabel(inspectedUser)}` : '用户详情'}
+        title={inspectedUser ? `用户详情 · ${getUserLabel(inspectedUser)}` : '用户详情'}
+        onClose={() => setInspectedUser(null)}
+        extra={
+          inspectedUser && canUpdateUsers ? (
+            <Button
+              size="small"
+              disabled={crud.saveBlocked && editing?.id !== inspectedUser.id}
+              onClick={() => {
+                setInspectedUser(null)
+                crud.openEdit(inspectedUser)
+              }}
+            >
+              编辑
+            </Button>
+          ) : undefined
+        }
+      >
+        {inspectedUser ? (
+          <Descriptions
+            bordered
+            size="small"
+            column={1}
+            items={[
+              {
+                key: 'id',
+                label: '用户 ID',
+                children: <Text copyable>{inspectedUser.id}</Text>,
+              },
+              {
+                key: 'username',
+                label: '用户名',
+                children: inspectedUser.username || '-',
+              },
+              {
+                key: 'displayName',
+                label: '显示名',
+                children: inspectedUser.displayName || '-',
+              },
+              {
+                key: 'email',
+                label: '邮箱',
+                children: inspectedUser.email || '-',
+              },
+              {
+                key: 'status',
+                label: '状态',
+                children: <StatusTag value={inspectedUser.status} />,
+              },
+              {
+                key: 'lastLoginAt',
+                label: '最近登录',
+                children: inspectedUser.lastLoginAt || '-',
+              },
+              {
+                key: 'loginSources',
+                label: '登录源',
+                children: inspectedUser.loginSources?.length ? (
+                  <Space size={[4, 4]} wrap>
+                    {inspectedUser.loginSources.map((source) => (
+                      <MetadataTag
+                        key={`${source.type}:${source.providerId || ''}`}
+                        tone={loginProviderTagColor(source.type)}
+                        label={loginProviderLabel(source.type)}
+                      />
+                    ))}
+                  </Space>
+                ) : (
+                  '-'
+                ),
+              },
+              {
+                key: 'roles',
+                label: '角色',
+                children: renderCompactMappedTags(
+                  inspectedUser.roles,
+                  roleMap,
+                  '未绑定',
+                  6,
+                  '角色',
+                  'purple',
+                ),
+              },
+              {
+                key: 'teams',
+                label: '组织',
+                children: renderCompactMappedTags(
+                  inspectedUser.teams,
+                  teamMap,
+                  '未绑定',
+                  6,
+                  '组织',
+                  'cyan',
+                ),
+              },
+              {
+                key: 'projects',
+                label: '项目',
+                children: inspectedUser.projects?.length ? (
+                  <Space size={4} wrap>
+                    {inspectedUser.projects.map((project) => (
+                      <MetadataTag key={project} label={project} />
+                    ))}
+                  </Space>
+                ) : (
+                  '-'
+                ),
+              },
+              {
+                key: 'tags',
+                label: '标签',
+                children: inspectedUser.tags?.length ? (
+                  <Space size={4} wrap>
+                    {inspectedUser.tags.map((tag) => (
+                      <MetadataTag key={tag} label={tag} />
+                    ))}
+                  </Space>
+                ) : (
+                  '-'
+                ),
+              },
+            ]}
+          />
+        ) : null}
+      </SplitInspector>
     </div>
   )
 }

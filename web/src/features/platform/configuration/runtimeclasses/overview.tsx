@@ -3,7 +3,6 @@ import { MetadataTag } from '@/components/status-tag'
 import { TableCellText } from '@/components/table-cell-content'
 import { useI18n } from '@/i18n'
 import { formatDateTime } from '@/utils/time'
-import { QuestionCircleOutlined } from '@ant-design/icons'
 import { Button, Card, Tooltip, Typography, type TableColumnsType } from 'antd'
 import {
   WorkloadOverview,
@@ -12,6 +11,7 @@ import {
 } from '../../workloads/shared/workload-overview'
 import { formatResourceQuantity, parseResourceQuantity } from '../shared/resource-quantity'
 import type { RuntimeClassDetail } from './runtime-model'
+import { AnimatedIcon } from '@/components/animated-icon'
 function Help({ title, help }: { title: string; help: string }) {
   return (
     <span className="soha-runtime-card-title">
@@ -20,7 +20,7 @@ function Help({ title, help }: { title: string; help: string }) {
         <Button
           size="small"
           type="text"
-          icon={<QuestionCircleOutlined />}
+          icon={<AnimatedIcon name="circle-help" />}
           aria-label={title + ' info'}
         />
       </Tooltip>

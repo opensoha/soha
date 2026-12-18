@@ -1,4 +1,5 @@
 import { ContextFeedback } from '@/components/context-feedback'
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { OperationalPlanModal } from '@/components/operational-plan-modal'
 import { ReadFeedback } from '@/components/request-feedback'
 import type { ServiceFormValues } from '@/features/platform/resource-creation/forms'
@@ -152,8 +153,16 @@ export function ServiceEditModal({
         title={isChinese ? `编辑 Service · ${service.name}` : `Edit Service · ${service.name}`}
         className="soha-service-editor"
         width="min(980px, calc(100vw - 32px))"
-        style={{ top: 32 }}
-        styles={{ body: { maxHeight: 'calc(100dvh - 200px)', overflowY: 'auto' } }}
+        style={viewportModalStyle}
+        styles={{
+          ...operationModalStyles,
+          body: {
+            minHeight: 0,
+            overflowY: 'auto',
+            overscrollBehavior: 'contain',
+            maxHeight: 'calc(100dvh - 200px)',
+          },
+        }}
         destroyOnHidden
         mask={{ closable: false }}
         closable={!platformWriteBlocked}

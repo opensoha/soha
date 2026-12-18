@@ -23,7 +23,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button } from 'antd'
 import { useEffect, useMemo, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useIsCurrentDetailTarget, useWorkloadDetailScope } from '../../workloads/shared/detail-scope'
+import {
+  useIsCurrentDetailTarget,
+  useWorkloadDetailScope,
+} from '../../workloads/shared/detail-scope'
 import { WorkloadRefresh, useWorkloadRefresh } from '../../workloads/shared/workload-refresh'
 import { ConfigurationDetailShell } from './detail-shell'
 import { configurationMutations } from './mutations'
@@ -287,13 +290,6 @@ function YAMLDetailContent<T extends ConfigurationDetailBase>({
                       client.invalidateQueries({ queryKey: options.queryKey }),
                       client.invalidateQueries({ queryKey: listOptions.queryKey }),
                     ])
-                  }
-                  beforeRefresh={
-                    canEdit ? (
-                      <Button disabled={blocked} onClick={() => setTab('yaml')}>
-                        {zh ? '编辑 YAML' : 'Edit YAML'}
-                      </Button>
-                    ) : undefined
                   }
                 />
                 {canDelete ? (

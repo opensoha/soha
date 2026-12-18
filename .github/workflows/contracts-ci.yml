@@ -161,7 +161,7 @@ jobs:
       fail-fast: false
       matrix:
         consumer:
-          - soha-app
+          - soha-connect
     steps:
       - name: Validate Contracts candidate SHA
         working-directory: .
@@ -225,7 +225,7 @@ jobs:
         run: |
           [[ "$CONSUMER_SHA" =~ ^[a-f0-9]{40}$ ]] || exit 1
           case "$CONSUMER" in
-            soha-app) test "$CONSUMER_REPOSITORY" = opensoha/soha-app ;;
+            soha-connect) test "$CONSUMER_REPOSITORY" = opensoha/soha-connect ;;
             *) exit 1 ;;
           esac
       - uses: actions/checkout@v7

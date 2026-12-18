@@ -2,7 +2,7 @@ import type { ApplicationServiceDirectoryItem } from '@opensoha/contracts/gen/ts
 import { useState, type ReactNode } from 'react'
 import { Button, Card, Segmented, Typography } from 'antd'
 import './service-cards.css'
-import { DeploymentUnitOutlined, RocketOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { AdminTable } from '@/components/admin-table'
 import { ManagementState } from '@/components/management-list'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
@@ -117,7 +117,7 @@ export function ServiceCards({
       title={card.name}
       onClick={() => onSelect(card.id)}
     >
-      <DeploymentUnitOutlined aria-hidden="true" />
+      <AnimatedIcon name="blocks" />
       <strong>{card.name}</strong>
     </button>
   )
@@ -158,7 +158,7 @@ export function ServiceCards({
               ? {
                   key: 'configure',
                   label: '构建与更新',
-                  icon: <RocketOutlined />,
+                  icon: <AnimatedIcon name="rocket" />,
                   onClick: () => onConfigure(card.id),
                 }
               : null,

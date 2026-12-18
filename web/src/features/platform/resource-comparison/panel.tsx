@@ -365,7 +365,7 @@ function ComparisonWorkspace({
               <K8sYamlEditor
                 key={JSON.stringify([sessionGeneration, kind, left.confirmed, right.confirmed])}
                 readOnly
-                comparisonMode
+                mode="comparison"
                 original={left.result.content}
                 value={right.result.content}
                 editorHeight={editorHeight}

@@ -11,13 +11,6 @@ import { storageClassMutations } from './mutations'
 import { storageClassQueries } from './queries'
 import type { StorageClass } from './types'
 
-const DEFAULT_TEMPLATE = `apiVersion: storage.k8s.io/v1
-kind: StorageClass
-metadata:
-  name: example-storage-class
-provisioner: kubernetes.io/no-provisioner
-volumeBindingMode: WaitForFirstConsumer
-`
 
 export function StorageClassesPage() {
   const { localeCode } = useI18n()
@@ -78,7 +71,6 @@ export function StorageClassesPage() {
       onEdit={(record) => navigate(detailPath(record.name, true))}
       clusterScoped
       columns={columns}
-      createDefaultTemplate={DEFAULT_TEMPLATE}
       emptyLabel={{
         zh_CN: '当前集群没有 StorageClass',
         en_US: 'No storage classes in this cluster',

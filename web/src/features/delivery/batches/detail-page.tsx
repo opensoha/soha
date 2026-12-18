@@ -1,11 +1,12 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { lazy, Suspense, useRef, useState } from 'react'
-import { Button, Descriptions, Drawer, Popconfirm, Space, Typography } from 'antd'
+import { Button, Descriptions, Popconfirm, Space, Typography } from 'antd'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AdminTable } from '@/components/admin-table'
 import { ManagementState } from '@/components/management-list'
 import { OperationFeedback, ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
 import { StatusTag } from '@/components/status-tag'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
@@ -187,7 +188,9 @@ export function DeliveryBatchDetailPage() {
   const query = useQuery(deliveryQueries.batches.detail(batchId, canView))
   const queryClient = useQueryClient()
   const cancel = useMutation(deliveryMutations.batches.cancel(queryClient))
+  const navigate = useNavigate()
   const [search, setSearch] = useSearchParams()
+  const [retry, setRetry] = useState(false)
   const updateSelection = (values: Record<string, string | undefined>) =>
     setSearch(
       (current) => {
@@ -201,14 +204,21 @@ export function DeliveryBatchDetailPage() {
       { replace: true },
     )
   const planId = search.get('planId') || undefined
-  const setPlanId = (id?: string) => updateSelection({ planId: id })
+  const setPlanId = (id?: string) => {
+    if (id) {
+      setRetry(false)
+      updateSelection({ planId: id, evidenceKind: undefined, evidenceId: undefined })
+    } else {
+      updateSelection({ planId: undefined })
+    }
+  }
   const evidenceKind = search.get('evidenceKind')
   const evidenceId = search.get('evidenceId') || ''
-  const onEvidence = (kind: string, id: string) =>
-    updateSelection({ evidenceKind: kind, evidenceId: id })
+  const onEvidence = (kind: string, id: string) => {
+    setRetry(false)
+    updateSelection({ planId: undefined, evidenceKind: kind, evidenceId: id })
+  }
   const selectedTarget = search.get('targetId') || ''
-
-  const [retry, setRetry] = useState(false)
   const cancelSubmitting = useRef(false)
   const cancelLocked = cancel.isPending || writeOutcomeUnknown(cancel.error)
   const batch = readableQueryData(query)
@@ -258,7 +268,18 @@ export function DeliveryBatchDetailPage() {
                 label="重新比较未完成项"
               />
             ) : (
-              <Button onClick={() => setRetry(true)}>按参数重跑整个流程</Button>
+              <Button
+                onClick={() => {
+                  updateSelection({
+                    planId: undefined,
+                    evidenceKind: undefined,
+                    evidenceId: undefined,
+                  })
+                  setRetry(true)
+                }}
+              >
+                按参数重跑整个流程
+              </Button>
             )
           ) : null}
           {canTrigger && !batch.partialView && !isBatchTerminal(batch.status) ? (
@@ -454,8 +475,11 @@ export function DeliveryBatchDetailPage() {
       (evidenceKind === 'execution_task' ||
         evidenceKind === 'build' ||
         evidenceKind === 'release_bundle') ? (
-        <Drawer
-          open
+        <SplitInspector
+          width={440}
+          defaultWide
+          destroyOnHidden
+          open={!planId && !retry}
           title={
             evidenceKind === 'build'
               ? '构建明细'
@@ -463,15 +487,24 @@ export function DeliveryBatchDetailPage() {
                 ? '任务日志与结果'
                 : '产物'
           }
-          size={880}
+          onOpenFull={() =>
+            navigate(
+              evidenceKind === 'build'
+                ? `/builds/${encodeURIComponent(evidenceId)}`
+                : evidenceKind === 'execution_task'
+                  ? `/delivery/execution-tasks/${encodeURIComponent(evidenceId)}`
+                  : `/delivery/release-bundles/${encodeURIComponent(evidenceId)}`,
+            )
+          }
           onClose={() => updateSelection({ evidenceKind: undefined, evidenceId: undefined })}
+          dataTestId="delivery-batch-evidence-inspector"
         >
           <Suspense fallback={<ManagementState kind="loading" />}>
             <RuntimeDetailContent kind={evidenceKind} recordId={evidenceId} embedded />
           </Suspense>
-        </Drawer>
+        </SplitInspector>
       ) : null}
-      {planId ? <DeliveryBatchPlanDrawer id={planId} onClose={() => setPlanId(undefined)} /> : null}
+      {planId && !retry ? <DeliveryBatchPlanDrawer id={planId} onClose={() => setPlanId(undefined)} /> : null}
       {retry ? (
         <DeliveryBatchEditor
           initialDefinition={batch.definition}

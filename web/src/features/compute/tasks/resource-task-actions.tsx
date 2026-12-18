@@ -1,5 +1,4 @@
 import { App, Popconfirm, Space, Typography } from 'antd'
-import { FileTextOutlined, RedoOutlined, StopOutlined } from '@ant-design/icons'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import type { ComputeTaskView } from '@opensoha/contracts/gen/ts/sohaapi'
@@ -8,6 +7,7 @@ import { StatusTag } from '@/components/status-tag'
 import { localeText, useI18n } from '@/i18n'
 import { ComputeMutationFeedback } from '../feedback'
 import { computeMutations } from '../mutations'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 const { Text } = Typography
 
@@ -75,7 +75,7 @@ export function ResourceTaskActions({
             aria-label={localeText(localeCode, '查看最近任务日志', 'View latest task logs')}
             size="small"
             tooltip={localeText(localeCode, '查看日志', 'View logs')}
-            icon={<FileTextOutlined />}
+            icon={<AnimatedIcon name="results" />}
             onClick={openLogs}
           />
         ) : null}
@@ -89,7 +89,7 @@ export function ResourceTaskActions({
               size="small"
               danger
               tooltip={localeText(localeCode, '取消', 'Cancel')}
-              icon={<StopOutlined />}
+              icon={<AnimatedIcon name="circle-stop" />}
               disabled={cancelMutation.isPending || retryMutation.isPending}
               loading={cancelMutation.isPending}
             />
@@ -104,7 +104,7 @@ export function ResourceTaskActions({
               aria-label={localeText(localeCode, '重试最近任务', 'Retry latest task')}
               size="small"
               tooltip={localeText(localeCode, '重试', 'Retry')}
-              icon={<RedoOutlined />}
+              icon={<AnimatedIcon name="rotate-cw" />}
               disabled={cancelMutation.isPending || retryMutation.isPending}
               loading={retryMutation.isPending}
             />

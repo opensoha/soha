@@ -7,16 +7,13 @@ import (
 	domainmenu "github.com/opensoha/soha/internal/domain/menu"
 )
 
-func TestResourceMonitoringMenusRequireWorkbenchNodeAndExactView(t *testing.T) {
-	for _, view := range []string{"overview", "cpu", "memory", "conntrack", "pods"} {
-		item := domainmenu.Record{ID: "resource-monitoring-" + view, Path: "/resource-monitoring/" + view}
-		permission := "platform.resource-monitoring." + view + ".view"
-		if isVisibleByPermissions(item, []string{appaccess.PermWorkbenchPlatformView, permission}) || isVisibleByPermissions(item, []string{appaccess.PermPlatformNodesView, permission}) {
-			t.Fatal("monitoring menu omitted a prerequisite")
-		}
-		if !isVisibleByPermissions(item, []string{appaccess.PermWorkbenchPlatformView, appaccess.PermPlatformNodesView, permission}) {
-			t.Fatal("authorized monitoring menu hidden")
-		}
+func TestNodeMenuRequiresNodeBrowsePermission(t *testing.T) {
+	item := domainmenu.Record{ID: "cluster-resources-nodes", Path: "/cluster-resources/nodes"}
+	if isVisibleByPermissions(item, []string{appaccess.PermWorkbenchPlatformView, appaccess.PermPlatformNodesMetricsView}) {
+		t.Fatal("metrics permission granted node browsing")
+	}
+	if !isVisibleByPermissions(item, []string{appaccess.PermWorkbenchPlatformView, appaccess.PermPlatformNodesView}) {
+		t.Fatal("node browse access unexpectedly requires metrics permission")
 	}
 }
 

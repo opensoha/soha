@@ -3,6 +3,7 @@ import { ResourceNameLink } from '@/features/platform/shared/resource-table-cell
 import { ReadFeedback } from '@/components/request-feedback'
 import { useI18n } from '@/i18n'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
+import { useResourceNamespaceParam } from '@/features/platform/shared/use-resource-namespaces'
 import { toScopeKey } from '@/types'
 import { formatAgeSeconds } from '@/utils/time'
 import { useQuery } from '@tanstack/react-query'
@@ -19,7 +20,8 @@ import type { ReferenceGrant } from './types'
 
 export function NetworkReferenceGrantsPage() {
   const { localeCode } = useI18n()
-  const { clusterId, namespace } = usePlatformScopeStore()
+  const { clusterId } = usePlatformScopeStore()
+  const namespace = useResourceNamespaceParam('network:referencegrants')
   const navigate = useNavigate()
   const permissions = readableQueryData(usePermissionSnapshot())?.data
   const permitted = (action: string) =>

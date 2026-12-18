@@ -9,7 +9,6 @@ import { useAIPageContext } from '@/features/copilot'
 import { readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
-import { DeleteOutlined, EyeOutlined, ImportOutlined } from '@ant-design/icons'
 import type { ObservabilityDashboard } from '@opensoha/contracts/gen/ts/sohaapi'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableProps } from 'antd'
@@ -20,6 +19,7 @@ import { ImportDashboardModal } from './import-modal'
 import { observabilityDashboardMutations } from './mutations'
 import { observabilityDashboardQueries } from './queries'
 import './styles.css'
+import { AnimatedIcon } from '@/components/animated-icon'
 
 export function ObservabilityDashboardsPage() {
   const { modal } = App.useApp()
@@ -133,7 +133,7 @@ export function ObservabilityDashboardsPage() {
             {
               key: 'open',
               label: '打开仪表盘',
-              icon: <EyeOutlined />,
+              icon: <AnimatedIcon name="eye" />,
               onClick: () =>
                 navigate(`/monitoring-workbench/dashboards/${encodeURIComponent(record.id)}`),
             },
@@ -143,7 +143,7 @@ export function ObservabilityDashboardsPage() {
                   {
                     key: 'delete',
                     label: '删除仪表盘',
-                    icon: <DeleteOutlined />,
+                    icon: <AnimatedIcon name="trash-2" />,
                     danger: true,
                     disabled: deleteMutation.blocked,
                     onClick: () => {
@@ -193,7 +193,7 @@ export function ObservabilityDashboardsPage() {
             <ManagementTableToolbar>
               <Button
                 aria-label="导入仪表盘"
-                icon={<ImportOutlined />}
+                icon={<AnimatedIcon name="import" />}
                 type="primary"
                 onClick={() => setImportOpen(true)}
               >

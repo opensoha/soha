@@ -81,7 +81,7 @@ vi.mock('@/features/auth', () => ({
         permissionKeys: [
           'platform.clusters.view',
           'platform.nodes.view',
-          'platform.resource-monitoring.overview.view',
+          'platform.nodes.metrics.view',
         ],
       },
     },
@@ -160,7 +160,7 @@ beforeEach(() => {
     'platform.clusters.view',
     'platform.clusters.update',
     'platform.nodes.view',
-    'platform.resource-monitoring.overview.view',
+    'platform.nodes.metrics.view',
   ])
 })
 afterEach(async () => {
@@ -344,7 +344,7 @@ describe('cluster detail page', () => {
     )
     expect(checkButton).toBeDefined()
     expect(checkButton?.disabled).toBe(true)
-    expect(apiGetMock.mock.calls.some(([path]) => path.includes('/resource-monitoring'))).toBe(
+    expect(apiGetMock.mock.calls.some(([path]) => path.includes('/infrastructure/node-metrics'))).toBe(
       false,
     )
   })

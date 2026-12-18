@@ -1,12 +1,6 @@
 import { useState } from 'react'
 import { FloatButton } from 'antd'
-import {
-  ExpandAltOutlined,
-  HighlightOutlined,
-  MessageOutlined,
-  RobotOutlined,
-  SearchOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type { AIGlobalAssistantAction } from './ai-context'
 import { DraggableFloatShell } from './draggable-float-shell'
 
@@ -31,13 +25,13 @@ export function AIFloatButton({
   const tooltip = disabled ? '没有 AI 助手权限' : 'AI 助手'
 
   return (
-    <DraggableFloatShell storageKey="soha.ai.global.float.position">
+    <DraggableFloatShell pane6Slot="global-assistant" storageKey="soha.ai.global.float.position">
       <FloatButton.Group
         badge={running ? { dot: true, color: 'processing' } : undefined}
         className="soha-ai-float-button"
-        closeIcon={<RobotOutlined />}
+        closeIcon={<AnimatedIcon name="bot" />}
         disabled={disabled}
-        icon={<RobotOutlined />}
+        icon={<AnimatedIcon name="bot" />}
         open={open}
         placement="top"
         shape="circle"
@@ -47,7 +41,7 @@ export function AIFloatButton({
         onOpenChange={setOpen}
       >
         <FloatButton
-          icon={<MessageOutlined />}
+          icon={<AnimatedIcon name="chat" />}
           tooltip="打开助手"
           onClick={() => {
             onOpenAssistant()
@@ -55,7 +49,7 @@ export function AIFloatButton({
           }}
         />
         <FloatButton
-          icon={<SearchOutlined />}
+          icon={<AnimatedIcon name="search" />}
           tooltip="分析当前页面"
           onClick={() => {
             onAction('analyze-page')
@@ -64,7 +58,7 @@ export function AIFloatButton({
         />
         <FloatButton
           disabled={!hasSelection}
-          icon={<HighlightOutlined />}
+          icon={<AnimatedIcon name="highlighter" />}
           tooltip={hasSelection ? '分析选中内容' : '先选中页面文本'}
           onClick={() => {
             onAction('troubleshoot-selection')
@@ -72,7 +66,7 @@ export function AIFloatButton({
           }}
         />
         <FloatButton
-          icon={<ExpandAltOutlined />}
+          icon={<AnimatedIcon name="maximize-2" />}
           tooltip="打开完整 AI Workbench"
           onClick={() => {
             onOpenWorkbench()

@@ -1,3 +1,4 @@
+import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { Button, Modal, Spin } from 'antd'
 import { lazy, Suspense, useState } from 'react'
 import { useI18n } from '@/i18n'
@@ -19,6 +20,8 @@ export function WorkloadFinOpsEntry({ kind, target }: { kind: FinOpsKind; target
           title={label}
           footer={null}
           width="min(960px, calc(100vw - 32px))"
+          style={viewportModalStyle}
+          styles={operationModalStyles}
           onCancel={() => setOpen(false)}
         >
           <Suspense fallback={<Spin />}>

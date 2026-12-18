@@ -285,17 +285,6 @@ export function IngressClassDetailPage() {
                   queries={activeQueries}
                   resourceLabel="IngressClass"
                   onRefresh={() => Promise.all(activeQueries.map((q) => q.refetch()))}
-                  beforeRefresh={
-                    canUpdate ? (
-                      <Button
-                        aria-label={zh ? '编辑 IngressClass' : 'Edit IngressClass'}
-                        disabled={remove.blocked}
-                        onClick={() => setTab('yaml')}
-                      >
-                        {zh ? '编辑' : 'Edit'}
-                      </Button>
-                    ) : undefined
-                  }
                 />
                 {canDelete && (
                   <Button

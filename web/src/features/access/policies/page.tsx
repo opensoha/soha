@@ -1,4 +1,7 @@
+import { AnimatedIcon } from '@/components/animated-icon'
+import { viewportModalStyle } from '@/components/modal-styles'
 import { MutationFeedback, ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
 import { useMemo, useState } from 'react'
 import {
@@ -6,6 +9,7 @@ import {
   Button,
   Col,
   Collapse,
+  Descriptions,
   Divider,
   Form,
   Input,
@@ -17,12 +21,6 @@ import {
   Tooltip,
   Typography,
 } from 'antd'
-import {
-  DeleteOutlined,
-  EditOutlined,
-  PlusOutlined,
-  QuestionCircleOutlined,
-} from '@ant-design/icons'
 import type { TableColumnsType } from 'antd'
 import { useQuery } from '@tanstack/react-query'
 import { ManagementState, useManagementTextFilter } from '@/components/management-list'
@@ -68,6 +66,7 @@ export function AccessPoliciesPage() {
     invalidate: invalidateAccessPolicies,
   })
   const [searchKeyword, setSearchKeyword] = useState('')
+  const [inspectedPolicy, setInspectedPolicy] = useState<AccessPolicy | null>(null)
   const rolesQuery = useQuery(accessQueries.roles(canViewRoles))
   const teamsQuery = useQuery(accessQueries.teams(canViewTeams))
   const roleMap = useMemo(
@@ -110,19 +109,15 @@ export function AccessPoliciesPage() {
     {
       title: '策略名称',
       dataIndex: 'name',
-      render: (value: string, record: AccessPolicy) =>
-        canUpdatePolicies ? (
-          <Button
-            type="link"
-            disabled={crud.saveBlocked && crud.editing?.id !== record.id}
-            style={{ padding: 0, height: 'auto', fontWeight: 600 }}
-            onClick={() => crud.openEdit(record)}
-          >
-            {value}
-          </Button>
-        ) : (
-          <Text strong>{value}</Text>
-        ),
+      render: (value: string, record: AccessPolicy) => (
+        <Button
+          type="link"
+          style={{ padding: 0, height: 'auto', fontWeight: 600 }}
+          onClick={() => setInspectedPolicy(record)}
+        >
+          {value}
+        </Button>
+      ),
     },
     { title: '效果', dataIndex: 'effect', render: (value: string) => <StatusTag value={value} /> },
     { title: '优先级', dataIndex: 'priority' },
@@ -159,7 +154,7 @@ export function AccessPoliciesPage() {
                   {
                     key: 'edit',
                     label: '编辑',
-                    icon: <EditOutlined />,
+                    icon: <AnimatedIcon name="pencil" />,
                     disabled: crud.saveBlocked && crud.editing?.id !== record.id,
                     onClick: () => crud.openEdit(record),
                   },
@@ -171,7 +166,7 @@ export function AccessPoliciesPage() {
                   {
                     key: 'delete',
                     label: '删除',
-                    icon: <DeleteOutlined />,
+                    icon: <AnimatedIcon name="trash-2" />,
                     danger: true,
                     disabled: crud.deleteBlocked,
                     onClick: () => {
@@ -282,7 +277,7 @@ export function AccessPoliciesPage() {
             aria-label={crud.saveBlocked ? '查看待核对草稿' : '添加策略'}
             disabled={readableQueryData(crud.query) === undefined}
             size="small"
-            icon={<PlusOutlined />}
+            icon={<AnimatedIcon name="plus" />}
             type="primary"
             onClick={crud.openCreate}
           >
@@ -366,7 +361,7 @@ export function AccessPoliciesPage() {
         closable={{ disabled: crud.isSaving }}
         keyboard={!crud.isSaving}
         styles={accessMutationModalStyles}
-        style={{ top: 32, marginTop: 0 }}
+        style={viewportModalStyle}
         footer={(buttons) => (
           <AccessMutationFooter
             error={crud.saveError}
@@ -444,7 +439,14 @@ export function AccessPoliciesPage() {
                   <Space size={4}>
                     优先级
                     <Tooltip title="数值越大越先匹配，命中第一条策略后停止继续匹配">
-                      <QuestionCircleOutlined aria-label="优先级说明" />
+                      <span
+                        className="soha-icon-trigger"
+                        aria-label="优先级说明"
+                        tabIndex={0}
+                        style={{ display: 'inline-flex', alignItems: 'center' }}
+                      >
+                        <AnimatedIcon name="circle-help" />
+                      </span>
                     </Tooltip>
                   </Space>
                 }
@@ -557,6 +559,100 @@ export function AccessPoliciesPage() {
           />
         </Form>
       </Modal>
+      <SplitInspector
+        open={Boolean(inspectedPolicy)}
+        width={400}
+        destroyOnHidden
+        dataTestId="access-policy-inspector"
+        ariaLabel={inspectedPolicy ? `策略详情 · ${inspectedPolicy.name}` : '策略详情'}
+        title={inspectedPolicy ? `策略详情 · ${inspectedPolicy.name}` : '策略详情'}
+        onClose={() => setInspectedPolicy(null)}
+        extra={
+          inspectedPolicy && canUpdatePolicies ? (
+            <Button
+              size="small"
+              disabled={crud.saveBlocked && crud.editing?.id !== inspectedPolicy.id}
+              onClick={() => {
+                setInspectedPolicy(null)
+                crud.openEdit(inspectedPolicy)
+              }}
+            >
+              编辑
+            </Button>
+          ) : undefined
+        }
+      >
+        {inspectedPolicy ? (
+          <Descriptions
+            bordered
+            size="small"
+            column={1}
+            items={[
+              {
+                key: 'id',
+                label: '策略 ID',
+                children: <Text copyable>{inspectedPolicy.id}</Text>,
+              },
+              {
+                key: 'name',
+                label: '策略名称',
+                children: inspectedPolicy.name || '-',
+              },
+              {
+                key: 'effect',
+                label: '效果',
+                children: <StatusTag value={inspectedPolicy.effect} />,
+              },
+              {
+                key: 'priority',
+                label: '优先级',
+                children: String(inspectedPolicy.priority ?? 0),
+              },
+              {
+                key: 'subjects',
+                label: '主体',
+                children: buildPolicySubjectsSummary(inspectedPolicy, roleMap, teamMap),
+              },
+              {
+                key: 'targets',
+                label: '目标',
+                children: buildPolicyTargetsSummary(inspectedPolicy, teamMap),
+              },
+              {
+                key: 'actions',
+                label: '动作',
+                children: renderCompactMappedTags(
+                  inspectedPolicy.actions,
+                  {},
+                  '未配置',
+                  6,
+                  '动作',
+                ),
+              },
+              {
+                key: 'conditions',
+                label: '请求来源 / 审批状态',
+                children:
+                  [
+                    inspectedPolicy.conditions?.sources?.length
+                      ? `来源: ${inspectedPolicy.conditions.sources.join(', ')}`
+                      : '',
+                    inspectedPolicy.conditions?.approvalStates?.length
+                      ? `审批: ${inspectedPolicy.conditions.approvalStates.join(', ')}`
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') || '-',
+              },
+              {
+                key: 'reason',
+                label: '原因',
+                children: inspectedPolicy.reason || '-',
+              },
+            ]}
+          />
+        ) : null}
+      </SplitInspector>
     </AccessManagementTablePage>
   )
 }

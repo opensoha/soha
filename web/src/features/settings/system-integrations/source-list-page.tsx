@@ -13,7 +13,7 @@ import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
-import { DeleteOutlined, EditOutlined, PlusOutlined, ThunderboltOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
 import { App, Button, Space, Switch, Typography } from 'antd'
@@ -144,14 +144,14 @@ export function SourceConnectionsPage() {
             {
               key: 'test',
               label: '测试连接',
-              icon: <ThunderboltOutlined />,
+              icon: <AnimatedIcon name="zap" />,
               disabled: !canTest || !row.enabled || blocked,
               onClick: () => testMutation.mutate(row.id),
             },
             {
               key: 'edit',
               label: '编辑',
-              icon: <EditOutlined />,
+              icon: <AnimatedIcon name="pencil" />,
               onClick: () => navigate(`/settings/source-control/${row.id}`),
             },
             ...(canDelete
@@ -160,7 +160,7 @@ export function SourceConnectionsPage() {
                   {
                     key: 'delete',
                     label: '删除',
-                    icon: <DeleteOutlined />,
+                    icon: <AnimatedIcon name="trash-2" />,
                     danger: true,
                     disabled: blocked,
                     onClick: () => {
@@ -225,7 +225,7 @@ export function SourceConnectionsPage() {
           <ManagementTableToolbar>
             {canCreate ? (
               <Button
-                icon={<PlusOutlined />}
+                icon={<AnimatedIcon name="plus" />}
                 type="primary"
                 onClick={() => navigate('/settings/source-control/new')}
               >

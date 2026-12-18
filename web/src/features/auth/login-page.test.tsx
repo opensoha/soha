@@ -12,6 +12,7 @@ import {
   fetchAuthProviders,
   fetchLoginOptions,
   fetchPermissionSnapshot,
+  loginWithPassword,
   restoreAuthSession,
 } from '@/features/auth/auth-api'
 import { authKeys } from '@/features/auth/keys'
@@ -218,7 +219,7 @@ describe('login page', () => {
     )
   })
 
-  it('shows the official wordmark above the single login form without particles', async () => {
+  it('shows the official wordmark above the single login form with ambient sky canvas', async () => {
     const container = await renderLoginPage()
 
     expect(container.querySelector('main header h1 img')).toMatchObject({
@@ -228,7 +229,9 @@ describe('login page', () => {
     expect(container.querySelectorAll('h1')).toHaveLength(1)
     expect(container.querySelector('main header p')?.textContent).toBe('让平台协作更简单')
     expect(container.querySelectorAll('form')).toHaveLength(1)
-    expect(container.querySelector('canvas')).toBeNull()
+    const skyCanvas = container.querySelector('canvas[data-testid="ambient-sky-login"]')
+    expect(skyCanvas).not.toBeNull()
+    expect(skyCanvas?.getAttribute('aria-hidden')).toBe('true')
     expect(container.querySelector('.soha-auth-provider-list')).toBeNull()
   })
 
@@ -377,14 +380,80 @@ describe('login page', () => {
     expect(container.querySelector(`label[for="${password?.id}"]`)?.textContent).toBe('密码')
   })
 
-  it('retains required slider verification before submitting a password', async () => {
+  it('retains required slider verification and supports 20% arrow-key stepping', async () => {
     vi.mocked(fetchLoginOptions).mockResolvedValue({ verification: { sliderEnabled: true } })
 
     const container = await renderLoginPage({ prefetchLoginOptions: true })
 
-    expect(container.textContent).toContain('拖动滑块完成验证')
-    expect(container.querySelector('[role="slider"]')).not.toBeNull()
+    expect(container.textContent).toContain('向右滑动完成验证')
+    const sliders = container.querySelectorAll<HTMLElement>('[role="slider"]')
+    expect(sliders).toHaveLength(1)
+    expect(container.querySelector('.ant-slider')).toBeNull()
+    const sliderHandle = sliders[0]
+    expect(container.querySelector('.soha-auth-slider-hint')?.getAttribute('aria-live')).toBe(
+      'polite',
+    )
     expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true)
+
+    for (let step = 0; step < 2; step += 1) {
+      await act(async () => {
+        sliderHandle.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+        )
+      })
+      await flushReact()
+    }
+    expect(sliderHandle.getAttribute('aria-valuenow')).toBe('40')
+    expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true)
+
+    for (let step = 0; step < 3; step += 1) {
+      await act(async () => {
+        sliderHandle.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }),
+        )
+      })
+      await flushReact()
+    }
+
+    expect(container.textContent).toContain('验证通过')
+    expect(sliderHandle.getAttribute('aria-valuenow')).toBe('100')
+    expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false)
+  })
+
+  it('prevents Enter submission while an IME composition session is active', async () => {
+    const container = await renderLoginPage()
+    const username = container.querySelector<HTMLInputElement>('input[autocomplete="username"]')
+    const password = container.querySelector<HTMLInputElement>('input[autocomplete="current-password"]')
+    expect(username).not.toBeNull()
+    expect(password).not.toBeNull()
+
+    const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+    await act(async () => {
+      valueSetter?.call(username, 'admin')
+      username?.dispatchEvent(new Event('input', { bubbles: true }))
+      valueSetter?.call(password, 'secret')
+      password?.dispatchEvent(new Event('input', { bubbles: true }))
+      username?.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+    })
+    await flushReact()
+
+    const enterDuringIme = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+    })
+    await act(async () => {
+      username?.dispatchEvent(enterDuringIme)
+    })
+    await flushReact()
+
+    expect(enterDuringIme.defaultPrevented).toBe(true)
+    expect(loginWithPassword).not.toHaveBeenCalled()
+
+    await act(async () => {
+      username?.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
+    })
+    await flushReact()
   })
 
   it('disables submission when login options fail before any successful read', async () => {

@@ -28,6 +28,7 @@ export const directorySyncQueries = {
         query.state.data?.some((run) => run.status === 'queued' || run.status === 'running')
           ? 3000
           : false,
+      refetchIntervalInBackground: false,
     }),
   runtimeStatus: (connectionId: string) =>
     queryOptions({
@@ -35,6 +36,7 @@ export const directorySyncQueries = {
       queryFn: () => directorySyncApi.getRuntimeStatus(connectionId),
       enabled: Boolean(connectionId),
       refetchInterval: (query) => (query.state.status === 'error' ? false : 5000),
+      refetchIntervalInBackground: false,
     }),
   events: (connectionId: string) =>
     queryOptions({
@@ -42,6 +44,7 @@ export const directorySyncQueries = {
       queryFn: () => directorySyncApi.listEvents(connectionId),
       enabled: Boolean(connectionId),
       refetchInterval: (query) => (query.state.status === 'error' ? false : 5000),
+      refetchIntervalInBackground: false,
     }),
   conflicts: (enabled = true) =>
     queryOptions({

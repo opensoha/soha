@@ -1,7 +1,7 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { useRef, useState } from 'react'
 import { App, Button, Card, Descriptions, Space, Tag, Typography } from 'antd'
-import { LockOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { ManagementState } from '@/components/management-list'
@@ -96,7 +96,7 @@ export function ServiceDeliveryForm({
         <ContextFeedback
           type="warning"
           showIcon
-          icon={<LockOutlined />}
+          icon={<AnimatedIcon name="lock" />}
           title="环境安全下限已生效"
           description={
             <Space orientation="vertical" size={4} style={{ width: '100%' }}>

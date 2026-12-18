@@ -2,13 +2,7 @@ import { ContextFeedback } from '@/components/context-feedback'
 import { useDocumentHidden } from '@/utils/use-document-hidden'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { App, Button, Card, Collapse, Descriptions, Space, Typography, theme } from 'antd'
-import {
-  ArrowLeftOutlined,
-  CheckOutlined,
-  ClockCircleOutlined,
-  CloseOutlined,
-  ReloadOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { StatusTag } from '@/components/status-tag'
@@ -212,11 +206,11 @@ export function WorkflowExecutionDetail({
           </Text>
         </div>
         <Space wrap>
-          <Button icon={<ArrowLeftOutlined />} onClick={onBack}>
+          <Button icon={<AnimatedIcon name="arrow-left" />} onClick={onBack}>
             返回列表
           </Button>
           <Button
-            icon={<ReloadOutlined />}
+            icon={<AnimatedIcon name="refresh-cw" />}
             loading={refreshing}
             onClick={() => void onRefresh().catch(() => {})}
           >
@@ -260,11 +254,11 @@ export function WorkflowExecutionDetail({
         <div className="soha-execution-feedback-main" role="status" aria-live="polite">
           <span className={`soha-execution-state-mark is-${state.tone}`} aria-hidden="true">
             {state.tone === 'success' ? (
-              <CheckOutlined />
+              <AnimatedIcon name="check" />
             ) : state.tone === 'error' ? (
-              <CloseOutlined />
+              <AnimatedIcon name="x" />
             ) : (
-              <ClockCircleOutlined />
+              <AnimatedIcon name="clock" />
             )}
           </span>
           <div>
@@ -334,9 +328,9 @@ export function WorkflowExecutionDetail({
                   >
                     <span className="soha-execution-node-marker" aria-hidden="true">
                       {stage.state.tone === 'success' ? (
-                        <CheckOutlined />
+                        <AnimatedIcon name="check" />
                       ) : stage.state.tone === 'error' ? (
-                        <CloseOutlined />
+                        <AnimatedIcon name="x" />
                       ) : (
                         index + 1
                       )}

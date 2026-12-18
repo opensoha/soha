@@ -116,8 +116,7 @@ test('U07: multiple kinds switch the exact scoped resource request', async ({
   expect(
     evidence.requests.some(
       (url) =>
-        url.includes(`/widgets.${definitions[0].group}/resources`) &&
-        url.includes('namespace=monitoring'),
+        url.includes(`/widgets.${definitions[0].group}/resources?namespaces=monitoring`),
     ),
   ).toBe(true)
 })
@@ -274,7 +273,7 @@ test('instance namespace selection changes exact list and access requests withou
     .poll(() =>
       evidence.requests.some(
         (url) =>
-          url.includes(`/widgets.${definitions[0].group}/resources`) && !url.includes('namespace='),
+          url.includes(`/widgets.${definitions[0].group}/resources?`) && !url.includes('namespaces='),
       ),
     )
     .toBe(true)
@@ -308,5 +307,5 @@ test('a cluster-scoped kind hides the namespace picker and ignores its filter', 
     url.includes(`/clusterwidgets.${definitions[0].group}/resources`),
   )
   expect(requests).toHaveLength(1)
-  expect(requests[0]).not.toContain('namespace=')
+  expect(requests[0]).not.toContain('namespaces=')
 })

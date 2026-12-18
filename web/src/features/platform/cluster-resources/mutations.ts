@@ -1,7 +1,6 @@
 import { mutationOptions, type QueryClient } from '@tanstack/react-query'
 import {
   applyNodeYAML,
-  createNamespace,
   deleteNamespace,
   deleteNode,
   drainNode,
@@ -69,12 +68,6 @@ export const nodeMutations = {
 }
 
 export const namespaceMutations = {
-  create: (queryClient: QueryClient) =>
-    mutationOptions({
-      mutationKey: [...clusterResourceKeys.namespaces(), 'create'] as const,
-      mutationFn: createNamespace,
-      onSuccess: () => invalidateNamespaceCaches(queryClient),
-    }),
   update: (queryClient: QueryClient) =>
     mutationOptions({
       mutationKey: [...clusterResourceKeys.namespaces(), 'update'] as const,

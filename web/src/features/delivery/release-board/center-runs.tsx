@@ -1,10 +1,5 @@
 import { useState } from 'react'
-import {
-  ArrowRightOutlined,
-  CheckOutlined,
-  ClockCircleOutlined,
-  CloseOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { Link } from 'react-router-dom'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
@@ -51,19 +46,19 @@ function StageMarker({ stage, position }: { stage: WorkflowCenterStage; position
   if (isDeliveryReadyStatus(stage.status))
     return (
       <span className="soha-workflow-stage__marker is-complete">
-        <CheckOutlined />
+        <AnimatedIcon name="check" />
       </span>
     )
   if (isDeliveryFailureStatus(stage.status))
     return (
       <span className="soha-workflow-stage__marker is-failed">
-        <CloseOutlined />
+        <AnimatedIcon name="x" />
       </span>
     )
   if (stage.status === 'running' || centerRunPhase(stage.status) === 'approval')
     return (
       <span className="soha-workflow-stage__marker is-current">
-        <ClockCircleOutlined />
+        <AnimatedIcon name="clock" />
       </span>
     )
   return <span className="soha-workflow-stage__marker">{position}</span>
@@ -134,7 +129,7 @@ function TargetStages({ target }: { target: WorkflowCenterTarget }) {
                   </Link>
                 ))}
               <Link to={selected.href}>
-                {english ? 'Open stage details' : '查看阶段详情'} <ArrowRightOutlined />
+                {english ? 'Open stage details' : '查看阶段详情'} <AnimatedIcon name="arrow-right" />
               </Link>
               {selected.releaseBundleId &&
               hasPermission(permissions, 'delivery.release-bundles.view') ? (
@@ -232,7 +227,7 @@ function RunDetail({ run }: { run: WorkflowCenterRun }) {
         {target ? <TargetStages key={target.id} target={target} /> : null}
         <div className="soha-workflow-center__links">
           <Link to={run.href}>
-            {english ? 'Open execution details' : '查看执行详情'} <ArrowRightOutlined />
+            {english ? 'Open execution details' : '查看执行详情'} <AnimatedIcon name="arrow-right" />
           </Link>
         </div>
       </div>
