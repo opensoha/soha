@@ -9,6 +9,7 @@ import { SplitInspector } from '@/components/split-card-drawer'
 import { readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
 import { StatusTag } from '@/components/status-tag'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
+import { DockerOperationLogViewer } from '@/features/docker'
 import { templateUpdateQueries } from '../template-updates/queries'
 import { TemplateAdoptionDiff } from '../template-updates/diff'
 import { deliveryQueries } from '../queries'
@@ -33,7 +34,11 @@ export function DeliveryBatchPlanDrawer({ id, onClose }: { id: string; onClose: 
   const submitting = useRef(false)
   const locked = decision.isPending || writeOutcomeUnknown(decision.error)
   const [comment, setComment] = useState('')
-  useEffect(() => setComment(''), [id])
+  const [expandedOpId, setExpandedOpId] = useState<string | null>(null)
+  useEffect(() => {
+    setComment('')
+    setExpandedOpId(null)
+  }, [id])
   const plan = readableQueryData(query)
   const referenceImpact = usePlanReferenceImpact(plan)
   const migrations = planMigrations(plan)
@@ -201,79 +206,126 @@ export function DeliveryBatchPlanDrawer({ id, onClose }: { id: string; onClose: 
             {configurationOnly && templateCandidate ? (
               <TemplateAdoptionDiff candidate={templateCandidate} />
             ) : null}
-            {plan.dockerSnapshots?.map((snapshot) => (
-              <Card key={snapshot.targetId} size="small" title="Docker / Compose 部署">
-                <Descriptions
-                  size="small"
-                  column={1}
-                  items={[
-                    { key: 'host', label: '主机', children: snapshot.hostId },
-                    {
-                      key: 'project',
-                      label: '项目',
-                      children: (
-                        <Link
-                          to={`/compute/runtimes/projects/${encodeURIComponent(snapshot.projectId)}`}
-                        >
-                          {snapshot.projectId}
-                        </Link>
-                      ),
-                    },
-                    {
-                      key: 'config',
-                      label: '原项目配置摘要',
-                      children: (
-                        <Typography.Text code copyable>
-                          {snapshot.projectDigest}
-                        </Typography.Text>
-                      ),
-                    },
-                    {
-                      key: 'rendered',
-                      label: '本次部署配置摘要',
-                      children: (
-                        <Typography.Text code copyable>
-                          {snapshot.renderedDigest}
-                        </Typography.Text>
-                      ),
-                    },
-                    {
-                      key: 'preflight',
-                      label: '预检',
-                      children: (
-                        <Link
-                          to={`/compute/tasks/operations?domain=docker&view=logs&taskId=${encodeURIComponent(snapshot.preflightOperationId)}`}
-                        >
-                          预检日志与结果
-                        </Link>
-                      ),
-                    },
-                    {
-                      key: 'deploy',
-                      label: '部署操作标识',
-                      children: (
-                        <Typography.Text code copyable>
-                          {snapshot.deployOperationId}
-                        </Typography.Text>
-                      ),
-                    },
-                  ]}
-                />
-                <details>
-                  <summary>固定镜像（{Object.keys(snapshot.images).length}）</summary>
-                  <ul>
-                    {Object.entries(snapshot.images).map(([name, image]) => (
-                      <li key={name}>
-                        {name} ·{' '}
-                        <Typography.Text code copyable>
-                          {image}
-                        </Typography.Text>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              </Card>
-            ))}
+            {plan.dockerSnapshots?.map((snapshot) => {
+              const showExpanded =
+                expandedOpId !== null &&
+                (expandedOpId === snapshot.preflightOperationId ||
+                  expandedOpId === snapshot.deployOperationId)
+              return (
+                <Card key={snapshot.targetId} size="small" title="Docker / Compose 部署">
+                  <Descriptions
+                    size="small"
+                    column={1}
+                    items={[
+                      { key: 'host', label: '主机', children: snapshot.hostId },
+                      {
+                        key: 'project',
+                        label: '项目',
+                        children: (
+                          <Link
+                            to={`/compute/runtimes/projects/${encodeURIComponent(snapshot.projectId)}`}
+                          >
+                            {snapshot.projectId}
+                          </Link>
+                        ),
+                      },
+                      {
+                        key: 'config',
+                        label: '原项目配置摘要',
+                        children: (
+                          <Typography.Text code copyable>
+                            {snapshot.projectDigest}
+                          </Typography.Text>
+                        ),
+                      },
+                      {
+                        key: 'rendered',
+                        label: '本次部署配置摘要',
+                        children: (
+                          <Typography.Text code copyable>
+                            {snapshot.renderedDigest}
+                          </Typography.Text>
+                        ),
+                      },
+                      {
+                        key: 'preflight',
+                        label: '预检',
+                        children: (
+                          <Space size={4} wrap>
+                            <Typography.Text code copyable>
+                              {snapshot.preflightOperationId}
+                            </Typography.Text>
+                            {snapshot.preflightOperationId ? (
+                              <Button
+                                type="link"
+                                size="small"
+                                onClick={() =>
+                                  setExpandedOpId((current) =>
+                                    current === snapshot.preflightOperationId
+                                      ? null
+                                      : snapshot.preflightOperationId,
+                                  )
+                                }
+                              >
+                                {expandedOpId === snapshot.preflightOperationId
+                                  ? '收起日志'
+                                  : '查看日志'}
+                              </Button>
+                            ) : null}
+                          </Space>
+                        ),
+                      },
+                      {
+                        key: 'deploy',
+                        label: '部署操作标识',
+                        children: (
+                          <Space size={4} wrap>
+                            <Typography.Text code copyable>
+                              {snapshot.deployOperationId}
+                            </Typography.Text>
+                            {snapshot.deployOperationId ? (
+                              <Button
+                                type="link"
+                                size="small"
+                                onClick={() =>
+                                  setExpandedOpId((current) =>
+                                    current === snapshot.deployOperationId
+                                      ? null
+                                      : snapshot.deployOperationId,
+                                  )
+                                }
+                              >
+                                {expandedOpId === snapshot.deployOperationId
+                                  ? '收起日志'
+                                  : '查看日志'}
+                              </Button>
+                            ) : null}
+                          </Space>
+                        ),
+                      },
+                    ]}
+                  />
+                  {showExpanded && expandedOpId ? (
+                    <div className="soha-mt-sm">
+                      <DockerOperationLogViewer operationId={expandedOpId} compact />
+                    </div>
+                  ) : null}
+                  <details>
+                    <summary>固定镜像（{Object.keys(snapshot.images).length}）</summary>
+                    <ul>
+                      {Object.entries(snapshot.images).map(([name, image]) => (
+                        <li key={name}>
+                          {name} ·{' '}
+                          <Typography.Text code copyable>
+                            {image}
+                          </Typography.Text>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                </Card>
+              )
+            })}
             {plan.helmSnapshots?.map((snapshot) => (
               <Card
                 key={snapshot.targetId}

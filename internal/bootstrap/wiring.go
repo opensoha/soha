@@ -1275,8 +1275,6 @@ func newDeliveryServices(lifecycleCtx context.Context, cfg cfgpkg.Config, infra 
 		VirtualizationEnabled: cfg.Modules.Virtualization.Enabled,
 		RuntimeEnabled:        cfg.Modules.Docker.Enabled,
 		ModuleState:           core.runtimeConfigService,
-		VirtualizationTasks:   computeVirtualizationTaskController{service: virtualizationService},
-		RuntimeTasks:          computeRuntimeTaskController{service: dockerService},
 		VirtualizationControl: computeVirtualizationController{service: virtualizationService},
 		RuntimeControl:        dockerService,
 	})
@@ -1899,7 +1897,7 @@ func newDockerHandler(service *appdocker.Service, terminals *appdocker.NativeTer
 		NativeTerminals:    terminals,
 		Configuration:      service,
 		Hosts:              service, HostInstallation: service, Projects: service, ProjectRuntime: service,
-		ProjectStorage: service, Services: service, PortMappings: service, Templates: service,
+		ProjectStorage: service, Services: service, PortMappings: service,
 		Operations: service, RunnerOperations: service, Planning: service, Identities: service,
 	}, keys)
 }

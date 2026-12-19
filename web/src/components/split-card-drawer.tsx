@@ -1,9 +1,12 @@
 import { Button, Drawer, Tooltip } from 'antd'
 import {
+  createContext,
   useCallback,
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -51,6 +54,32 @@ export interface SplitInspectorProps {
   ariaLabel?: string
   dataTestId?: string
   destroyOnHidden?: boolean
+}
+
+export interface SplitInspectorContextValue {
+  inSplitInspector: boolean
+  isWide: boolean
+  setWide: (wide: boolean) => void
+  toggleWide: () => void
+  openFull?: () => void
+  requestClose: () => void
+}
+
+const DEFAULT_SPLIT_INSPECTOR_CONTEXT: SplitInspectorContextValue = {
+  inSplitInspector: false,
+  isWide: false,
+  setWide: () => {},
+  toggleWide: () => {},
+  openFull: undefined,
+  requestClose: () => {},
+}
+
+const SplitInspectorContext = createContext<SplitInspectorContextValue>(
+  DEFAULT_SPLIT_INSPECTOR_CONTEXT,
+)
+
+export function useSplitInspectorContext() {
+  return useContext(SplitInspectorContext)
 }
 
 interface SplitCardDrawerState {
@@ -387,7 +416,30 @@ export function SplitInspector({
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [handleRequestClose, isDocked])
 
+  const toggleWide = useCallback(() => setWide((current) => !current), [])
+  const inspectorContextValue = useMemo<SplitInspectorContextValue>(
+    () => ({
+      inSplitInspector: true,
+      isWide: wide,
+      setWide,
+      toggleWide,
+      openFull: onOpenFull,
+      requestClose: handleRequestClose,
+    }),
+    [handleRequestClose, onOpenFull, toggleWide, wide],
+  )
+
   if (!isSessionActive) return null
+
+  const wideLabel = wide
+    ? localeCode === 'zh_CN'
+      ? '恢复默认宽度'
+      : 'Restore default width'
+    : localeCode === 'zh_CN'
+      ? '加宽分栏'
+      : 'Widen inspector'
+  const resolvedFullLabel =
+    fullLabel ?? (localeCode === 'zh_CN' ? '打开完整详情页' : 'Open full details')
 
   const floatingDrawer = useFloatingDrawer ? (
     <Drawer
@@ -399,15 +451,28 @@ export function SplitInspector({
       extra={
         <div className="soha-split-card-drawer__actions">
           {extra}
+          {!effectiveIsPhone ? (
+            <Tooltip title={wideLabel}>
+              <Button
+                type="text"
+                size="small"
+                className="soha-split-card-drawer__mode-btn soha-icon-trigger"
+                icon={
+                  wide ? <AnimatedIcon name="minimize-2" /> : <AnimatedIcon name="maximize-2" />
+                }
+                aria-label={wideLabel}
+                aria-pressed={wide}
+                onClick={toggleWide}
+              />
+            </Tooltip>
+          ) : null}
           {onOpenFull ? (
             <Button
               type="text"
               size="small"
               className="soha-split-card-drawer__full-btn soha-icon-trigger"
               icon={<AnimatedIcon name="maximize" />}
-              aria-label={
-                fullLabel ?? (localeCode === 'zh_CN' ? '打开完整详情页' : 'Open full details')
-              }
+              aria-label={resolvedFullLabel}
               onClick={onOpenFull}
             />
           ) : null}
@@ -433,16 +498,6 @@ export function SplitInspector({
     </Drawer>
   ) : null
 
-  const wideLabel = wide
-    ? localeCode === 'zh_CN'
-      ? '恢复默认宽度'
-      : 'Restore default width'
-    : localeCode === 'zh_CN'
-      ? '加宽分栏'
-      : 'Widen inspector'
-  const resolvedFullLabel =
-    fullLabel ?? (localeCode === 'zh_CN' ? '打开完整详情页' : 'Open full details')
-
   const dockedDrawer =
     isDocked && isActivePortal && portalContainer
       ? createPortal(
@@ -465,7 +520,7 @@ export function SplitInspector({
                     }
                     aria-label={wideLabel}
                     aria-pressed={wide}
-                    onClick={() => setWide((current) => !current)}
+                    onClick={toggleWide}
                   />
                 </Tooltip>
                 {onOpenFull ? (
@@ -504,7 +559,13 @@ export function SplitInspector({
     <>
       {floatingDrawer}
       {dockedDrawer}
-      {contentContainer && createPortal(children, contentContainer)}
+      {contentContainer &&
+        createPortal(
+          <SplitInspectorContext.Provider value={inspectorContextValue}>
+            {children}
+          </SplitInspectorContext.Provider>,
+          contentContainer,
+        )}
     </>
   )
 }

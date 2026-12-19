@@ -122,6 +122,14 @@ func (s *Service) executeAssetSync(ctx context.Context, task domainvirtualizatio
 	vmCount := 0
 	imageCount := 0
 	flavorCount := 0
+	existingVMs := make(map[string]domainvirtualization.VM)
+	if currentVMs, listErr := s.vms.ListVMs(ctx, domainvirtualization.VMFilter{ConnectionID: connection.ID, Limit: 2000}); listErr == nil {
+		for _, existing := range currentVMs {
+			if key := strings.TrimSpace(existing.ExternalID); key != "" {
+				existingVMs[key] = existing
+			}
+		}
+	}
 	for _, asset := range result.Assets {
 		if s.taskCanceled(ctx, task.ID) {
 			return runtimeobs.OutcomeCanceled, nil
@@ -129,7 +137,11 @@ func (s *Service) executeAssetSync(ctx context.Context, task domainvirtualizatio
 		_ = s.taskQueue.HeartbeatTask(ctx, task.ID, s.workerID, time.Now().UTC())
 		switch strings.ToLower(asset.Type) {
 		case "virtualmachine", "virtualmachineinstance", "qemu", "vm":
-			if _, err := s.vms.UpsertVM(ctx, vmFromAsset(connection, asset)); err != nil {
+			vm := vmFromAsset(connection, asset)
+			if prev, ok := existingVMs[strings.TrimSpace(vm.ExternalID)]; ok {
+				vm.Labels = domainvirtualization.PreserveSohaLabels(prev.Labels, vm.Labels)
+			}
+			if _, err := s.vms.UpsertVM(ctx, vm); err != nil {
 				_ = s.taskLogs.CreateTaskLog(ctx, domainvirtualization.TaskLog{TaskID: task.ID, LogLevel: "error", Message: err.Error()})
 				continue
 			}
@@ -331,6 +343,9 @@ func (s *Service) finishVMCreate(ctx context.Context, task domainvirtualization.
 		delete(current.Result, "cancellationConfirmed")
 	}
 	_, err = s.tasks.UpdateTask(context.WithoutCancel(ctx), current)
+	if err == nil && current.Status == TaskStatusCanceled {
+		s.recordOperation(ctx, s.workerPrincipal, "virtualization.worker.vm_create", firstNonEmpty(current.VMID, current.ID), firstNonEmpty(current.VMID, current.TaskKind), TaskStatusCanceled, "virtual machine creation canceled", map[string]any{"taskId": current.ID, "connectionId": current.ConnectionID, "vmId": current.VMID, "taskKind": current.TaskKind, "status": TaskStatusCanceled})
+	}
 	return err
 }
 
@@ -581,7 +596,7 @@ func (s *Service) failTask(ctx context.Context, task domainvirtualization.Task, 
 	if isUnsupported(err) {
 		result = "unsupported"
 	}
-	s.recordOperation(ctx, s.workerPrincipal, "virtualization.worker."+task.TaskKind, task.ConnectionID, task.TaskKind, result, "virtualization worker task failed", map[string]any{"taskId": task.ID, "error": message})
+	s.recordOperation(ctx, s.workerPrincipal, "virtualization.worker."+task.TaskKind, firstNonEmpty(task.VMID, task.ConnectionID, task.ID), task.TaskKind, result, "virtualization worker task failed", map[string]any{"taskId": task.ID, "connectionId": task.ConnectionID, "vmId": task.VMID, "taskKind": task.TaskKind, "status": task.Status, "error": message})
 }
 
 func applyVMActionFailure(task *domainvirtualization.Task, err error) {
@@ -634,7 +649,7 @@ func (s *Service) sweepTimedOutTasks(ctx context.Context) {
 		})
 		_, _ = s.tasks.UpdateTask(ctx, task)
 		_ = s.taskLogs.CreateTaskLog(ctx, domainvirtualization.TaskLog{TaskID: task.ID, LogLevel: "warn", Message: fmt.Sprintf("task timed out after %d seconds", effectiveTimeoutSeconds(task))})
-		s.recordOperation(ctx, s.workerPrincipal, "virtualization.worker.timeout", task.ID, task.TaskKind, TaskStatusTimeout, "virtualization worker task timed out", map[string]any{"taskId": task.ID})
+		s.recordOperation(ctx, s.workerPrincipal, "virtualization.worker.timeout", firstNonEmpty(task.VMID, task.ConnectionID, task.ID), task.TaskKind, TaskStatusTimeout, "virtualization worker task timed out", map[string]any{"taskId": task.ID, "connectionId": task.ConnectionID, "vmId": task.VMID, "taskKind": task.TaskKind, "status": TaskStatusTimeout})
 	}
 }
 

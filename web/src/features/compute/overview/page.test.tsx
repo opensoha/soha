@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useQuery } from '@tanstack/react-query'
 import { I18nProvider } from '@/i18n'
 import { usePreferencesStore } from '@/stores/preferences-store'
+import { usePlatformSplitDetailStore } from '@/stores/platform-split-detail-store'
 import { ComputeOverviewPage } from './page'
 
 const testState = vi.hoisted(() => ({
@@ -31,20 +32,14 @@ vi.mock('@/features/copilot', () => ({ useAIPageContext: vi.fn() }))
 vi.mock('./provider-instances-panel', () => ({
   ProviderInstancesPanel: ({
     canDiscover,
-    canViewTask,
     canTest,
     localeCode,
   }: {
     canDiscover: boolean
-    canViewTask: boolean
     canTest: boolean
     localeCode: 'zh_CN' | 'en_US'
   }) => (
-    <div
-      data-can-view-task={String(canViewTask)}
-      data-can-discover={String(canDiscover)}
-      data-can-test={String(canTest)}
-    >
+    <div data-can-discover={String(canDiscover)} data-can-test={String(canTest)}>
       {localeCode === 'zh_CN' ? '提供方实例' : 'Provider instances'}
     </div>
   ),
@@ -101,6 +96,7 @@ afterEach(() => {
     'docker.projects.view',
   ]
   usePreferencesStore.setState({ localeCode: 'zh_CN' })
+  usePlatformSplitDetailStore.getState().clear()
 })
 
 function LocationProbe() {
@@ -164,24 +160,6 @@ describe('compute overview page', () => {
 
     expect(panel?.getAttribute('data-can-test')).toBe('true')
     expect(panel?.getAttribute('data-can-discover')).toBe('true')
-  })
-
-  it.each([
-    ['docker.operations.view', 'false'],
-    ['virtualization.sync.view', 'true'],
-  ])('gates Provider task evidence by its own domain (%s)', (permission, expected) => {
-    testState.permissionKeys = [permission, 'virtualization.sync.sync']
-    vi.mocked(useQuery).mockReturnValue({
-      data: undefined,
-      isError: false,
-      isLoading: false,
-      isFetching: false,
-      refetch: vi.fn(),
-    } as never)
-    const container = render(<ComputeOverviewPage />)
-    expect(
-      container.querySelector('[data-can-view-task]')?.getAttribute('data-can-view-task'),
-    ).toBe(expected)
   })
 
   it('retries the overview query from its error state', async () => {
@@ -291,13 +269,11 @@ describe('compute overview page', () => {
     expect(text).not.toContain('优先处理不可用资源、接入异常与失败任务')
     expect(text).not.toContain('查看已加载计算提供方的激活代际与健康状态')
     expect(container.querySelector('.soha-overview-page')).not.toBeNull()
-    expect(container.querySelectorAll('.soha-overview-metric-card')).toHaveLength(4)
+    expect(container.querySelectorAll('.soha-overview-metric-card')).toHaveLength(3)
     expect(container.querySelector('a[href="/compute/virtualization/vms"]')).not.toBeNull()
-    expect(
-      container.querySelector('a[href="/compute/tasks/operations"] .soha-overview-metric-card'),
-    ).not.toBeNull()
-    expect(container.querySelector('a[href^="/compute/access"]')).toBeNull()
     expect(container.querySelector('a[href="/compute/virtualization/clusters"]')).not.toBeNull()
+    expect(container.querySelector('a[href^="/compute/access"]')).toBeNull()
+    expect(container.querySelector('a[href^="/compute/tasks"]')).toBeNull()
     expect(container.querySelector('.soha-compute-section')).toBeNull()
     const headings = [...container.querySelectorAll('h2')].map((heading) => heading.textContent)
     expect(headings).toEqual(['需要关注', '提供方概况'])
@@ -345,7 +321,8 @@ describe('compute overview page', () => {
     vi.mocked(useQuery).mockReturnValue({
       data: {
         data: {
-          tasks: { status: 'ok', summary: { queued: 1, running: 2, failed: 0 } },
+          runtimes: { status: 'ok', summary: { total: 1, available: 1, error: 0 } },
+          runtimeWorkloads: { status: 'ok', summary: { projects: 1, services: 2 } },
           attention: [],
           providerHealth: [],
           partial: false,
@@ -361,7 +338,7 @@ describe('compute overview page', () => {
 
     expect(container.querySelector('a[href^="/compute/virtualization"]')).toBeNull()
     expect(container.querySelector('a[href="/compute/runtimes/hosts"]')).not.toBeNull()
-    expect(container.querySelector('a[href="/compute/tasks/operations"]')).not.toBeNull()
+    expect(container.querySelector('a[href="/compute/runtimes/projects"]')).not.toBeNull()
   })
 
   it('renders the compute overview in English without Chinese UI labels', () => {
@@ -381,7 +358,6 @@ describe('compute overview page', () => {
           },
           runtimes: { status: 'ok', summary: { total: 1, available: 1, error: 0 } },
           runtimeWorkloads: { status: 'ok', summary: { projects: 1, services: 2, containers: 2 } },
-          tasks: { status: 'ok', summary: { queued: 1, running: 1, failed: 0 } },
           attention: [],
           providerHealth: [],
           partial: false,
@@ -456,7 +432,6 @@ describe('compute overview page', () => {
         summary: { vmsTotal: 0, vmsRunning: 0, vmsStopped: 0, vmsError: 0 },
       },
       runtimes: { status: 'unavailable', summary: { total: 0, available: 0, error: 0 } },
-      tasks: { status: 'ok' },
     })
     const container = render(<ComputeOverviewPage />)
     expect(
@@ -465,9 +440,6 @@ describe('compute overview page', () => {
     expect(
       container.querySelector('.soha-overview-metric-card.soha-compute-metric-hosts')?.textContent,
     ).toContain('运行时主机—')
-    expect(
-      container.querySelector('.soha-overview-metric-card.soha-compute-metric-tasks')?.textContent,
-    ).toContain('活跃任务—')
   })
 
   it('prioritizes critical attention and keeps its target intact', () => {
@@ -494,35 +466,59 @@ describe('compute overview page', () => {
     expect(rows).toHaveLength(2)
   })
 
-  it('opens the failed-task filter from the primary action below the summary', () => {
+  it('arms Compute Pane-4 split detail when clicking a runtime_host or vm attention row', () => {
     mockOverview({
-      tasks: {
-        status: 'degraded',
-        summary: { queued: 2, running: 3, failed: 4 },
-        warnings: [{ code: 'task_read_partial' }],
-      },
+      attention: [
+        {
+          code: 'runtime_host_unavailable',
+          severity: 'warning',
+          summary: 'Host needs attention',
+          resources: [{ kind: 'runtime_host', id: 'host-42', displayName: 'Edge Host 42' }],
+        },
+        {
+          code: 'vm_unhealthy',
+          severity: 'critical',
+          summary: 'VM needs attention',
+          resources: [{ kind: 'vm', id: 'vm-9', displayName: 'Worker VM 9' }],
+        },
+      ],
     })
+    const container = render(<ComputeOverviewPage />)
+    const vmLink = container.querySelector<HTMLAnchorElement>(
+      'a.soha-compute-attention-row[href="/compute/virtualization/vms/vm-9"]',
+    )
+    expect(vmLink).not.toBeNull()
+    act(() => {
+      vmLink!.click()
+    })
+    expect(usePlatformSplitDetailStore.getState().armedTarget).toBe(
+      '/compute/virtualization/vms/vm-9',
+    )
+    expect(usePlatformSplitDetailStore.getState().armedDomain).toBe('compute')
+
+    const hostLink = container.querySelector<HTMLAnchorElement>(
+      'a.soha-compute-attention-row[href="/compute/runtimes/hosts/host-42"]',
+    )
+    expect(hostLink).not.toBeNull()
+    act(() => {
+      hostLink!.click()
+    })
+    expect(usePlatformSplitDetailStore.getState().armedTarget).toBe(
+      '/compute/runtimes/hosts/host-42',
+    )
+    expect(usePlatformSplitDetailStore.getState().armedDomain).toBe('compute')
+  })
+
+  it('does not render a task-center footer on compute overview', () => {
+    mockOverview({})
     const container = render(
       <>
         <ComputeOverviewPage />
         <LocationProbe />
       </>,
     )
-    const button = container.querySelector<HTMLButtonElement>('.soha-compute-task-footer button')
-    expect(button?.textContent).toContain('查看失败任务')
-    expect(
-      container.querySelector(
-        '.soha-compute-task-footer a[href="/compute/tasks/operations?status=timeout"]',
-      )?.textContent,
-    ).toBe('查看超时任务')
-    expect(container.textContent).toContain('部分任务来源读取失败')
-    expect(
-      container.querySelector('.soha-overview-metric-card.soha-compute-metric-tasks')?.textContent,
-    ).toContain('活跃任务5')
-    act(() => button?.click())
-    expect(container.querySelector('output')?.textContent).toBe(
-      '/compute/tasks/operations?status=failed',
-    )
+    expect(container.querySelector('.soha-compute-task-footer')).toBeNull()
+    expect(container.querySelector('a[href^="/compute/tasks"]')).toBeNull()
   })
 
   it('retains previous data after refresh failure and exposes a retry', async () => {

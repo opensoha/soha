@@ -18,8 +18,6 @@ import type {
   DockerProjectVolumeFileList,
   DockerQuickCreateHostInput,
   DockerService,
-  DockerTemplate,
-  DockerTemplateInput,
 } from './docker-types'
 
 const BASE = '/docker'
@@ -131,18 +129,6 @@ export const dockerApi = {
     ),
   deletePort: (id: string) =>
     discard(api.delete<ApiResponse<void>>(`${BASE}/ports/${encodeURIComponent(id)}`)),
-  templates: (params: DockerListParams & { kind?: string; enabled?: boolean } = {}) =>
-    unwrap(
-      api.get<ApiResponse<DockerPage<DockerTemplate>>>(withQuery(`${BASE}/templates`, params)),
-    ),
-  createTemplate: (payload: DockerTemplateInput) =>
-    unwrap(api.post<ApiResponse<DockerTemplate>>(`${BASE}/templates`, payload)),
-  updateTemplate: (id: string, payload: DockerTemplateInput) =>
-    unwrap(
-      api.put<ApiResponse<DockerTemplate>>(`${BASE}/templates/${encodeURIComponent(id)}`, payload),
-    ),
-  deleteTemplate: (id: string) =>
-    discard(api.delete<ApiResponse<void>>(`${BASE}/templates/${encodeURIComponent(id)}`)),
   operations: (
     params: DockerListParams & {
       operationKind?: string

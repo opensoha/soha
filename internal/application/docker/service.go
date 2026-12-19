@@ -598,10 +598,8 @@ func (s *Service) DeleteProject(ctx context.Context, principal domainidentity.Pr
 }
 
 func (s *Service) PlanProjectDeploy(ctx context.Context, principal domainidentity.Principal, id string, input domaindocker.ProjectDeployInput) (domainoperation.Plan, error) {
-	for _, permission := range []string{appaccess.PermDockerProjectsView, appaccess.PermDockerTemplatesView} {
-		if err := s.authorize(ctx, principal, permission); err != nil {
-			return domainoperation.Plan{}, err
-		}
+	if err := s.authorize(ctx, principal, appaccess.PermDockerProjectsView); err != nil {
+		return domainoperation.Plan{}, err
 	}
 	project, action, err := s.prepareProjectDeploy(ctx, id, input.Action)
 	if err != nil {
@@ -988,68 +986,6 @@ func (s *Service) DeletePortMapping(ctx context.Context, principal domainidentit
 	return nil
 }
 
-func (s *Service) ListTemplates(ctx context.Context, principal domainidentity.Principal, filter domaindocker.TemplateFilter) (domaindocker.Page[domaindocker.Template], error) {
-	if err := s.authorize(ctx, principal, appaccess.PermDockerTemplatesView); err != nil {
-		return domaindocker.Page[domaindocker.Template]{}, err
-	}
-	items, err := s.repo.ListTemplates(ctx, filter)
-	if err != nil {
-		return domaindocker.Page[domaindocker.Template]{}, err
-	}
-	total, err := s.repo.CountTemplates(ctx, filter)
-	if err != nil {
-		return domaindocker.Page[domaindocker.Template]{}, err
-	}
-	return pageOf(items, total, filter.Page, filter.PageSize), nil
-}
-
-func (s *Service) CreateTemplate(ctx context.Context, principal domainidentity.Principal, input domaindocker.TemplateInput) (_ domaindocker.Template, retErr error) {
-	defer func() {
-		s.recordMutationFailure(ctx, principal, "docker.template.create", input.ID, input.Name, retErr, nil)
-	}()
-	if err := s.authorize(ctx, principal, appaccess.ManagedActionPermission(appaccess.PermDockerTemplatesManage, "create")); err != nil {
-		return domaindocker.Template{}, err
-	}
-	if strings.TrimSpace(input.Name) == "" {
-		return domaindocker.Template{}, fmt.Errorf("%w: template name is required", apperrors.ErrInvalidArgument)
-	}
-	item, err := s.repo.CreateTemplate(ctx, input)
-	if err != nil {
-		return domaindocker.Template{}, err
-	}
-	s.recordOperation(ctx, principal, "docker.template.create", item.ID, item.Name, "success", "created docker template", nil)
-	return item, nil
-}
-
-func (s *Service) UpdateTemplate(ctx context.Context, principal domainidentity.Principal, id string, input domaindocker.TemplateInput) (_ domaindocker.Template, retErr error) {
-	defer func() { s.recordMutationFailure(ctx, principal, "docker.template.update", id, input.Name, retErr, nil) }()
-	if err := s.authorize(ctx, principal, appaccess.ManagedActionPermission(appaccess.PermDockerTemplatesManage, "update")); err != nil {
-		return domaindocker.Template{}, err
-	}
-	if strings.TrimSpace(input.Name) == "" {
-		return domaindocker.Template{}, fmt.Errorf("%w: template name is required", apperrors.ErrInvalidArgument)
-	}
-	item, err := s.repo.UpdateTemplate(ctx, id, input)
-	if err != nil {
-		return domaindocker.Template{}, err
-	}
-	s.recordOperation(ctx, principal, "docker.template.update", item.ID, item.Name, "success", "updated docker template", nil)
-	return item, nil
-}
-
-func (s *Service) DeleteTemplate(ctx context.Context, principal domainidentity.Principal, id string) (retErr error) {
-	defer func() { s.recordMutationFailure(ctx, principal, "docker.template.delete", id, id, retErr, nil) }()
-	if err := s.authorize(ctx, principal, appaccess.ManagedActionPermission(appaccess.PermDockerTemplatesManage, "delete")); err != nil {
-		return err
-	}
-	current, _ := s.repo.GetTemplate(ctx, id)
-	if err := s.repo.DeleteTemplate(ctx, id); err != nil {
-		return err
-	}
-	s.recordOperation(ctx, principal, "docker.template.delete", id, firstNonEmpty(current.Name, id), "success", "deleted docker template", nil)
-	return nil
-}
-
 func (s *Service) ListOperations(ctx context.Context, principal domainidentity.Principal, filter domaindocker.OperationFilter) (domaindocker.Page[domaindocker.Operation], error) {
 	if err := s.authorize(ctx, principal, appaccess.PermDockerOperationsView); err != nil {
 		return domaindocker.Page[domaindocker.Operation]{}, err
@@ -1416,6 +1352,22 @@ func (s *Service) recordOperationCallback(ctx context.Context, input domaindocke
 		return domaindocker.Operation{}, err
 	}
 	s.recordOperation(ctx, principal, "docker.operation.callback", updated.ID, updated.OperationKind, "success", "accepted docker operation callback", map[string]any{"callbackStatus": status, "attemptCount": updated.AttemptCount})
+	if operationTerminal(status) {
+		terminalResult := status
+		if status == OperationStatusCompleted {
+			terminalResult = "success"
+		}
+		targetID := firstNonEmpty(updated.ProjectID, updated.ServiceID, updated.HostID, updated.ID)
+		s.recordOperation(ctx, principal, "docker.operation.terminal", targetID, updated.OperationKind, terminalResult, fmt.Sprintf("docker operation %s %s", updated.OperationKind, status), map[string]any{
+			"operationId":   updated.ID,
+			"operationKind": updated.OperationKind,
+			"hostId":        updated.HostID,
+			"projectId":     updated.ProjectID,
+			"serviceId":     updated.ServiceID,
+			"status":        status,
+			"error":         firstNonEmpty(stringValue(input.Payload, "error"), stringValue(input.Payload, "message")),
+		})
+	}
 	return domaindocker.WithOperationState(updated, time.Now().UTC()), nil
 }
 
@@ -1610,6 +1562,10 @@ func (s *Service) touchHostFromCallback(ctx context.Context, hostID, workerID, o
 		hostStatus = hostProvisionStatusForCallbackStatus(status)
 		config["hostProvisionStage"] = hostProvisionStageForCallbackStatus(status)
 		config["hostProvisionStatus"] = hostStatus
+	}
+	if fp := sanitizeHardwareFingerprint(payload["hardwareFingerprint"]); len(fp) > 0 {
+		fp["observedAt"] = time.Now().UTC().Format(time.RFC3339)
+		config["hardwareFingerprint"] = fp
 	}
 	_, _ = s.repo.TouchHostRuntime(ctx, hostID, domaindocker.HostInput{
 		Status:         hostStatus,
@@ -2136,6 +2092,9 @@ func validateHostInput(input domaindocker.HostInput) error {
 }
 
 func validateProjectInput(input domaindocker.ProjectInput) error {
+	if strings.EqualFold(strings.TrimSpace(input.SourceKind), "template") {
+		return fmt.Errorf("%w: template sourceKind is removed", apperrors.ErrInvalidArgument)
+	}
 	if strings.TrimSpace(input.HostID) == "" {
 		return fmt.Errorf("%w: hostId is required", apperrors.ErrInvalidArgument)
 	}
@@ -3240,6 +3199,44 @@ func bytesToGiB(value int64) int {
 		return 0
 	}
 	return int(value / (1024 * 1024 * 1024))
+}
+
+func sanitizeHardwareFingerprint(raw any) map[string]any {
+	input, ok := raw.(map[string]any)
+	if !ok || len(input) == 0 {
+		return nil
+	}
+	out := make(map[string]any)
+	for _, key := range []string{"productSerial", "productUuid", "productName", "sysVendor"} {
+		val := strings.TrimSpace(fmt.Sprint(input[key]))
+		if val == "" || val == "<nil>" || len(val) > 128 {
+			continue
+		}
+		out[key] = val
+	}
+	if rawMACs := stringSlice(input["macAddresses"]); len(rawMACs) > 0 {
+		seen := make(map[string]struct{}, len(rawMACs))
+		macs := make([]string, 0, len(rawMACs))
+		for _, mac := range rawMACs {
+			mac = strings.ToLower(strings.TrimSpace(mac))
+			if mac == "" || len(mac) > 32 {
+				continue
+			}
+			if _, exists := seen[mac]; exists {
+				continue
+			}
+			seen[mac] = struct{}{}
+			macs = append(macs, mac)
+			if len(macs) >= 32 {
+				break
+			}
+		}
+		if len(macs) > 0 {
+			slices.Sort(macs)
+			out["macAddresses"] = macs
+		}
+	}
+	return out
 }
 
 func stringSlice(raw any) []string {

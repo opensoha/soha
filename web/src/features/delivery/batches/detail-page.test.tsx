@@ -6,6 +6,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ApiError } from '@/services/api-error'
+import { api } from '@/services/api-client'
+import { SplitCardDrawerHost, useSplitCardDrawerStore } from '@/components/split-card-drawer'
 import { deliveryApi } from '../api'
 import { deliveryKeys } from '../keys'
 import type { DeliveryBatch, DeliveryPlan } from '../types'
@@ -330,21 +332,28 @@ beforeEach(() => {
 })
 afterEach(async () => {
   await act(async () => root.unmount())
+  useSplitCardDrawerStore.getState().resetSplitCard()
   client.clear()
   container.remove()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 async function render(content: ReactNode, path = '/delivery/batches/batch') {
+  useSplitCardDrawerStore.getState().resetSplitCard()
   await act(async () => {
     root.render(
       <ConfigProvider theme={{ token: { motion: false } }}>
         <QueryClientProvider client={client}>
           <MemoryRouter initialEntries={[path]}>
             <App>
-              <Routes>
-                <Route path="/delivery/batches/:batchId" element={content} />
-              </Routes>
+              <div className="soha-workspace-body">
+                <div className="soha-content">
+                  <Routes>
+                    <Route path="/delivery/batches/:batchId" element={content} />
+                  </Routes>
+                </div>
+                <SplitCardDrawerHost />
+              </div>
             </App>
           </MemoryRouter>
         </QueryClientProvider>
@@ -402,11 +411,15 @@ it('restores a build evidence drawer from a batch deep link', async () => {
         await new Promise((resolve) => setTimeout(resolve, 0))
       })
       expect(detail).toHaveBeenCalledWith('build', 'build-deep')
-      expect(document.querySelector('[role="dialog"]')?.textContent).toContain('build-deep')
+      expect(
+        document.querySelector('[data-testid="delivery-batch-evidence-inspector"]')?.textContent,
+      ).toContain('build-deep')
     },
     { timeout: 3000 },
   )
-  expect(document.querySelector('[role="dialog"]')?.textContent).not.toContain('返回列表')
+  expect(
+    document.querySelector('[data-testid="delivery-batch-evidence-inspector"]')?.textContent,
+  ).not.toContain('返回列表')
 })
 
 it('shows the frozen Helm rollback revision in batch history', async () => {
@@ -520,11 +533,8 @@ it('shows frozen plan evidence and submits approval for that plan without confir
   expect(document.body.textContent).toContain('frozen-commit')
   expect(document.body.textContent).toContain('approved-host')
   expect(document.body.textContent).toContain('app@sha256:docker-image')
-  expect(
-    document.querySelector(
-      'a[href="/compute/tasks/operations?domain=docker&view=logs&taskId=docker-preflight"]',
-    ),
-  ).not.toBeNull()
+  expect(document.body.textContent).toContain('docker-preflight')
+  expect(document.querySelector('a[href^="/compute/tasks/"]')).toBeNull()
   expect(document.body.textContent).toContain('image: app@sha256:frozen')
   expect(document.body.textContent).toContain('frozen GitOps child')
   expect(document.body.textContent).toContain('查看待应用资源（2）')
@@ -543,4 +553,108 @@ it('shows frozen plan evidence and submits approval for that plan without confir
   })
   expect(approval).toHaveBeenCalledWith('plan', { action: 'approve', comment: undefined })
   expect(confirm).not.toHaveBeenCalled()
+})
+
+it('opens Docker execution logs inline in delivery-batch-evidence-inspector and plan drawer', async () => {
+  vi.spyOn(deliveryApi.batches, 'detail').mockResolvedValue(batch)
+  vi.spyOn(api, 'get').mockImplementation(async (path: string) => {
+    if (path === '/modules') {
+      return {
+        data: [{ descriptor: { id: 'docker', name: 'Docker', defaultPath: '/docker' }, enabled: true }],
+      } as never
+    }
+    if (path === '/docker/operations/docker-op-1') {
+      return {
+        data: {
+          id: 'docker-op-1',
+          operationKind: 'project_deploy',
+          status: 'succeeded',
+          requestedBy: 'deployer',
+          operationState: { cancelable: false, retryable: false },
+        },
+      } as never
+    }
+    if (path === '/docker/operations/docker-op-1/logs') {
+      return {
+        data: [
+          {
+            id: 'log-1',
+            createdAt: '2026-09-12T00:00:00Z',
+            logLevel: 'info',
+            message: 'compose up finished cleanly',
+          },
+        ],
+      } as never
+    }
+    return { data: {} } as never
+  })
+
+  client.setQueryData(deliveryKeys.batches.detail('batch'), batch)
+  await render(
+    <DeliveryBatchDetailPage />,
+    '/delivery/batches/batch?evidenceKind=docker_operation&evidenceId=docker-op-1',
+  )
+  await vi.waitFor(
+    async () => {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10))
+      })
+      const inspector = document.querySelector('[data-testid="delivery-batch-evidence-inspector"]')
+      expect(inspector).not.toBeNull()
+      expect(inspector?.textContent).toContain('Docker 执行日志')
+      expect(inspector?.textContent).toContain('compose up finished cleanly')
+    },
+    { timeout: 3000 },
+  )
+  expect(document.querySelector('a[href^="/compute/tasks/"]')).toBeNull()
+
+  const plan: DeliveryPlan = {
+    id: 'plan-docker-logs',
+    source: 'delivery_batch',
+    status: 'draft',
+    applicationId: 'app',
+    applicationEnvironmentId: 'prod',
+    action: 'deploy',
+    riskLevel: 'medium',
+    requiresApproval: false,
+    createdAt: '2026-09-12T00:00:00Z',
+    updatedAt: '2026-09-12T00:00:00Z',
+    dockerSnapshots: [
+      {
+        deliveryPlanId: 'plan-docker-logs',
+        applicationId: 'app',
+        applicationEnvironmentId: 'prod',
+        serviceId: 'api',
+        targetId: 'docker-t1',
+        hostId: 'host-1',
+        projectId: 'project-1',
+        projectDigest: 'sha256:a',
+        renderedDigest: 'sha256:b',
+        releaseBundleId: 'bundle-1',
+        preflightOperationId: 'docker-op-1',
+        deployOperationId: 'docker-op-2',
+        expectedServices: ['api'],
+        images: { api: 'app@sha256:c' },
+      },
+    ],
+  }
+  client.setQueryData(deliveryKeys.plans.detail(plan.id), plan)
+  await render(<DeliveryBatchPlanDrawer id={plan.id} onClose={() => undefined} />)
+  const viewBtn = Array.from(document.querySelectorAll('button')).find((item) =>
+    item.textContent?.replace(/\s/g, '').includes('查看日志'),
+  )
+  expect(viewBtn).toBeDefined()
+  await act(async () => {
+    viewBtn!.click()
+  })
+  await vi.waitFor(
+    async () => {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10))
+      })
+      expect(document.body.textContent).toContain('compose up finished cleanly')
+    },
+    { timeout: 3000 },
+  )
+  expect(document.querySelector('a[href^="/compute/tasks/"]')).toBeNull()
 })

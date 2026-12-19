@@ -217,7 +217,6 @@ func TestCanonicalRouteMenusUseTheirRoutePermissions(t *testing.T) {
 		{id: "monitoring-workbench-oncall-settings", path: "/monitoring-workbench/oncall/settings", permission: appaccess.PermObserveOncallView},
 		{id: "docker-workbench-hosts", path: "/compute/runtimes/hosts", permission: appaccess.PermDockerHostsView},
 		{id: "docker-workbench-projects", path: "/compute/runtimes/projects", permission: appaccess.PermDockerProjectsView},
-		{id: "docker-workbench-templates", path: "/compute/runtimes/templates", permission: appaccess.PermDockerTemplatesView},
 		{id: "access-directory-sync", path: "/access/directory-sync", permission: appaccess.PermAccessDirectoryView},
 	}
 
@@ -235,26 +234,19 @@ func TestCanonicalRouteMenusUseTheirRoutePermissions(t *testing.T) {
 	}
 }
 
-func TestComputeTaskMenusUseCategoryPermissions(t *testing.T) {
-	tests := []struct {
-		id         string
-		permission string
+func TestRetiredComputeTaskAndTemplateMenusHaveNoVisibilityRules(t *testing.T) {
+	for _, tc := range []struct {
+		id   string
+		path string
 	}{
-		{id: "compute-workbench-tasks-operations", permission: appaccess.PermVirtualizationOperationsView},
-	}
-
-	for _, test := range tests {
-		t.Run(test.id, func(t *testing.T) {
-			item := domainmenu.Record{ID: test.id, Path: "/compute/tasks"}
-			if !isVisibleByPermissions(item, []string{appaccess.PermWorkbenchComputeView, test.permission}) {
-				t.Fatalf("%s should be visible with %s", test.id, test.permission)
-			}
-		})
-	}
-	for _, id := range []string{"compute-workbench-tasks-sync", "compute-workbench-tasks-build"} {
-		item := domainmenu.Record{ID: id, Path: "/compute/tasks"}
-		if isVisibleByPermissions(item, []string{appaccess.PermWorkbenchComputeView, appaccess.PermVirtualizationSyncManage, appaccess.PermDockerOperationsView}) {
-			t.Fatalf("legacy task menu %s must not have a visibility rule", id)
+		{id: "compute-workbench-tasks-operations", path: "/compute/tasks"},
+		{id: "compute-workbench-tasks-sync", path: "/compute/tasks"},
+		{id: "compute-workbench-tasks-build", path: "/compute/tasks"},
+		{id: "docker-workbench-templates", path: "/compute/runtimes/templates"},
+	} {
+		item := domainmenu.Record{ID: tc.id, Path: tc.path}
+		if isVisibleByPermissions(item, []string{appaccess.PermWorkbenchComputeView, appaccess.PermVirtualizationOperationsView, appaccess.PermVirtualizationSyncManage, appaccess.PermDockerOperationsView, appaccess.PermDockerProjectsView}) {
+			t.Fatalf("retired compute menu %s must not have a visibility rule", tc.id)
 		}
 	}
 }

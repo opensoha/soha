@@ -344,23 +344,6 @@
           "$ref": "#/components/schemas/ComputeResourceKind"
         }
       },
-      "ComputeTaskDomain": {
-        "in": "path",
-        "name": "domain",
-        "required": true,
-        "schema": {
-          "$ref": "#/components/schemas/ComputeTaskDomain"
-        }
-      },
-      "ComputeTaskID": {
-        "in": "path",
-        "name": "id",
-        "required": true,
-        "schema": {
-          "minLength": 1,
-          "type": "string"
-        }
-      },
       "ControlPlaneBackupID": {
         "in": "path",
         "name": "backupId",
@@ -15512,6 +15495,57 @@
           "ComputeAccessSourceTypeRuntimeHost"
         ]
       },
+      "ComputeActionReceipt": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "domain": {
+            "$ref": "#/components/schemas/ComputeDomain"
+          },
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "providerKey": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "target": {
+            "$ref": "#/components/schemas/ComputeResourceRef"
+          }
+        },
+        "required": [
+          "id",
+          "domain",
+          "providerKey",
+          "action",
+          "status"
+        ],
+        "type": "object"
+      },
+      "ComputeActionReceiptEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ComputeActionReceipt"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
       "ComputeAgentOverviewSection": {
         "additionalProperties": false,
         "properties": {
@@ -15676,8 +15710,7 @@
           "plugin_providers",
           "provider_read",
           "provider_write",
-          "relations",
-          "task_actions"
+          "relations"
         ],
         "type": "string",
         "x-enum-varnames": [
@@ -15685,8 +15718,7 @@
           "ComputeFeaturePluginProviders",
           "ComputeFeatureProviderRead",
           "ComputeFeatureProviderWrite",
-          "ComputeFeatureRelations",
-          "ComputeFeatureTaskActions"
+          "ComputeFeatureRelations"
         ]
       },
       "ComputeFreshness": {
@@ -15791,9 +15823,6 @@
           },
           "runtimeWorkloads": {
             "$ref": "#/components/schemas/ComputeRuntimeWorkloadOverviewSection"
-          },
-          "tasks": {
-            "$ref": "#/components/schemas/ComputeTaskOverviewSection"
           },
           "virtualization": {
             "$ref": "#/components/schemas/ComputeVirtualizationOverviewSection"
@@ -16303,6 +16332,7 @@
         "enum": [
           "connection",
           "cluster",
+          "node",
           "vm",
           "image",
           "flavor",
@@ -16311,13 +16341,13 @@
           "project",
           "container",
           "service",
-          "port",
-          "template"
+          "port"
         ],
         "type": "string",
         "x-enum-varnames": [
           "ComputeResourceKindConnection",
           "ComputeResourceKindCluster",
+          "ComputeResourceKindNode",
           "ComputeResourceKindVM",
           "ComputeResourceKindImage",
           "ComputeResourceKindFlavor",
@@ -16326,8 +16356,7 @@
           "ComputeResourceKindProject",
           "ComputeResourceKindContainer",
           "ComputeResourceKindService",
-          "ComputeResourceKindPort",
-          "ComputeResourceKindTemplate"
+          "ComputeResourceKindPort"
         ]
       },
       "ComputeResourceRef": {
@@ -16588,521 +16617,6 @@
           "ComputeSectionStatusDegraded",
           "ComputeSectionStatusUnavailable"
         ]
-      },
-      "ComputeTaskAction": {
-        "enum": [
-          "logs",
-          "cancel",
-          "retry"
-        ],
-        "type": "string",
-        "x-enum-varnames": [
-          "ComputeTaskActionLogs",
-          "ComputeTaskActionCancel",
-          "ComputeTaskActionRetry"
-        ]
-      },
-      "ComputeTaskCategory": {
-        "enum": [
-          "sync",
-          "build",
-          "lifecycle",
-          "operation"
-        ],
-        "type": "string",
-        "x-enum-varnames": [
-          "ComputeTaskCategorySync",
-          "ComputeTaskCategoryBuild",
-          "ComputeTaskCategoryLifecycle",
-          "ComputeTaskCategoryOperation"
-        ]
-      },
-      "ComputeTaskDomain": {
-        "enum": [
-          "virtualization",
-          "container_runtime"
-        ],
-        "type": "string",
-        "x-enum-varnames": [
-          "ComputeTaskDomainVirtualization",
-          "ComputeTaskDomainContainerRuntime"
-        ]
-      },
-      "ComputeTaskEnvelope": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/ComputeTaskView"
-          }
-        },
-        "required": [
-          "data"
-        ],
-        "type": "object"
-      },
-      "ComputeTaskFailure": {
-        "additionalProperties": false,
-        "properties": {
-          "code": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          },
-          "observedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "retryable": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "code"
-        ],
-        "type": "object"
-      },
-      "ComputeTaskHeartbeat": {
-        "additionalProperties": false,
-        "properties": {
-          "observedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/ComputeTaskHeartbeatStatus"
-          },
-          "timeoutSeconds": {
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "status"
-        ],
-        "type": "object"
-      },
-      "ComputeTaskHeartbeatStatus": {
-        "enum": [
-          "not_required",
-          "fresh",
-          "stale",
-          "unknown"
-        ],
-        "type": "string",
-        "x-enum-varnames": [
-          "ComputeTaskHeartbeatStatusNotRequired",
-          "ComputeTaskHeartbeatStatusFresh",
-          "ComputeTaskHeartbeatStatusStale",
-          "ComputeTaskHeartbeatStatusUnknown"
-        ]
-      },
-      "ComputeTaskListEnvelope": {
-        "additionalProperties": false,
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/ComputeTaskView"
-            },
-            "type": "array"
-          },
-          "nextCursor": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "items"
-        ],
-        "type": "object"
-      },
-      "ComputeTaskLog": {
-        "additionalProperties": false,
-        "properties": {
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "logLevel": {
-            "type": "string"
-          },
-          "message": {
-            "type": "string"
-          },
-          "payload": {
-            "description": "Compact JSON representation of optional source-domain log metadata.",
-            "type": "string"
-          },
-          "taskId": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "taskId",
-          "logLevel",
-          "message",
-          "createdAt"
-        ],
-        "type": "object"
-      },
-      "ComputeTaskLogListEnvelope": {
-        "additionalProperties": false,
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/ComputeTaskLog"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "items"
-        ],
-        "type": "object"
-      },
-      "ComputeTaskMutationRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "reason": {
-            "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "ComputeTaskOverviewSection": {
-        "additionalProperties": false,
-        "properties": {
-          "status": {
-            "$ref": "#/components/schemas/ComputeSectionStatus"
-          },
-          "summary": {
-            "$ref": "#/components/schemas/ComputeTaskSummary"
-          },
-          "warnings": {
-            "items": {
-              "$ref": "#/components/schemas/ComputeWarning"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "status"
-        ],
-        "type": "object"
-      },
-      "ComputeTaskResult": {
-        "additionalProperties": false,
-        "properties": {
-          "metadata": {
-            "items": {
-              "$ref": "#/components/schemas/ComputeMetadataEntry"
-            },
-            "type": "array"
-          },
-          "resources": {
-            "items": {
-              "$ref": "#/components/schemas/ComputeResourceRef"
-            },
-            "type": "array"
-          },
-          "status": {
-            "$ref": "#/components/schemas/ComputeTaskResultStatus"
-          },
-          "summary": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "status"
-        ],
-        "type": "object"
-      },
-      "ComputeTaskResultStatus": {
-        "enum": [
-          "accepted",
-          "succeeded",
-          "failed",
-          "unknown"
-        ],
-        "type": "string",
-        "x-enum-varnames": [
-          "ComputeTaskResultStatusAccepted",
-          "ComputeTaskResultStatusSucceeded",
-          "ComputeTaskResultStatusFailed",
-          "ComputeTaskResultStatusUnknown"
-        ]
-      },
-      "ComputeTaskStatus": {
-        "enum": [
-          "queued",
-          "running",
-          "succeeded",
-          "failed",
-          "canceled",
-          "timeout",
-          "unknown"
-        ],
-        "type": "string",
-        "x-enum-varnames": [
-          "ComputeTaskStatusQueued",
-          "ComputeTaskStatusRunning",
-          "ComputeTaskStatusSucceeded",
-          "ComputeTaskStatusFailed",
-          "ComputeTaskStatusCanceled",
-          "ComputeTaskStatusTimeout",
-          "ComputeTaskStatusUnknown"
-        ]
-      },
-      "ComputeTaskStreamEvent": {
-        "additionalProperties": false,
-        "properties": {
-          "message": {
-            "type": "string"
-          },
-          "observedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "sequence": {
-            "format": "int64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "task": {
-            "$ref": "#/components/schemas/ComputeTaskView"
-          },
-          "type": {
-            "$ref": "#/components/schemas/ComputeTaskStreamEventType"
-          }
-        },
-        "required": [
-          "type",
-          "observedAt"
-        ],
-        "type": "object"
-      },
-      "ComputeTaskStreamEventType": {
-        "enum": [
-          "snapshot",
-          "updated",
-          "heartbeat",
-          "terminal",
-          "error"
-        ],
-        "type": "string",
-        "x-enum-varnames": [
-          "ComputeTaskStreamEventTypeSnapshot",
-          "ComputeTaskStreamEventTypeUpdated",
-          "ComputeTaskStreamEventTypeHeartbeat",
-          "ComputeTaskStreamEventTypeTerminal",
-          "ComputeTaskStreamEventTypeError"
-        ]
-      },
-      "ComputeTaskSummary": {
-        "additionalProperties": false,
-        "properties": {
-          "failed": {
-            "minimum": 0,
-            "type": "integer"
-          },
-          "queued": {
-            "minimum": 0,
-            "type": "integer"
-          },
-          "running": {
-            "minimum": 0,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "queued",
-          "running",
-          "failed"
-        ],
-        "type": "object"
-      },
-      "ComputeTaskVerification": {
-        "additionalProperties": false,
-        "properties": {
-          "checkedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "resources": {
-            "items": {
-              "$ref": "#/components/schemas/ComputeResourceRef"
-            },
-            "type": "array"
-          },
-          "status": {
-            "$ref": "#/components/schemas/ComputeTaskVerificationStatus"
-          },
-          "summary": {
-            "type": "string"
-          },
-          "verifier": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "status"
-        ],
-        "type": "object"
-      },
-      "ComputeTaskVerificationStatus": {
-        "enum": [
-          "pending",
-          "verified",
-          "failed",
-          "unsupported",
-          "unknown"
-        ],
-        "type": "string",
-        "x-enum-varnames": [
-          "ComputeTaskVerificationStatusPending",
-          "ComputeTaskVerificationStatusVerified",
-          "ComputeTaskVerificationStatusFailed",
-          "ComputeTaskVerificationStatusUnsupported",
-          "ComputeTaskVerificationStatusUnknown"
-        ]
-      },
-      "ComputeTaskView": {
-        "additionalProperties": false,
-        "properties": {
-          "approvalRef": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "attemptCount": {
-            "minimum": 0,
-            "type": "integer"
-          },
-          "auditRef": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "availableActions": {
-            "items": {
-              "$ref": "#/components/schemas/ComputeTaskAction"
-            },
-            "type": "array"
-          },
-          "cancelable": {
-            "type": "boolean"
-          },
-          "category": {
-            "$ref": "#/components/schemas/ComputeTaskCategory"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "domain": {
-            "$ref": "#/components/schemas/ComputeTaskDomain"
-          },
-          "errorCode": {
-            "type": "string"
-          },
-          "failure": {
-            "$ref": "#/components/schemas/ComputeTaskFailure"
-          },
-          "finishedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "heartbeat": {
-            "$ref": "#/components/schemas/ComputeTaskHeartbeat"
-          },
-          "id": {
-            "type": "string"
-          },
-          "kind": {
-            "type": "string"
-          },
-          "normalizedStatus": {
-            "$ref": "#/components/schemas/ComputeTaskStatus"
-          },
-          "pluginId": {
-            "type": "string"
-          },
-          "pluginVersion": {
-            "type": "string"
-          },
-          "progress": {
-            "maximum": 1,
-            "minimum": 0,
-            "type": "number"
-          },
-          "providerGeneration": {
-            "format": "int64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "providerKey": {
-            "type": "string"
-          },
-          "providerSource": {
-            "$ref": "#/components/schemas/ComputeProviderSource"
-          },
-          "rawStatus": {
-            "type": "string"
-          },
-          "requestedBy": {
-            "type": "string"
-          },
-          "resources": {
-            "items": {
-              "$ref": "#/components/schemas/ComputeResourceRef"
-            },
-            "type": "array"
-          },
-          "result": {
-            "$ref": "#/components/schemas/ComputeTaskResult"
-          },
-          "retryable": {
-            "type": "boolean"
-          },
-          "sourceId": {
-            "type": "string"
-          },
-          "sourceType": {
-            "type": "string"
-          },
-          "startedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "summary": {
-            "type": "string"
-          },
-          "verification": {
-            "$ref": "#/components/schemas/ComputeTaskVerification"
-          },
-          "worker": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "domain",
-          "sourceType",
-          "sourceId",
-          "kind",
-          "category",
-          "normalizedStatus",
-          "rawStatus",
-          "resources",
-          "attemptCount",
-          "cancelable",
-          "retryable",
-          "availableActions",
-          "createdAt"
-        ],
-        "type": "object"
       },
       "ComputeVirtualizationOverviewSection": {
         "additionalProperties": false,
@@ -28621,9 +28135,6 @@
           "team": {
             "type": "string"
           },
-          "templateId": {
-            "type": "string"
-          },
           "ttlSeconds": {
             "minimum": 0,
             "type": "integer"
@@ -28771,9 +28282,6 @@
             "type": "string"
           },
           "team": {
-            "type": "string"
-          },
-          "templateId": {
             "type": "string"
           },
           "ttlSeconds": {
@@ -29573,134 +29081,6 @@
         "required": [
           "data",
           "meta"
-        ],
-        "type": "object"
-      },
-      "DockerTemplate": {
-        "additionalProperties": false,
-        "properties": {
-          "composeContent": {
-            "type": "string"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "envContent": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "templateKind": {
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "variables": {
-            "$ref": "#/components/schemas/StructuredJSONMap"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "templateKind",
-          "enabled"
-        ],
-        "type": "object"
-      },
-      "DockerTemplateEnvelope": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/DockerTemplate"
-          }
-        },
-        "required": [
-          "data"
-        ],
-        "type": "object"
-      },
-      "DockerTemplateInput": {
-        "additionalProperties": false,
-        "properties": {
-          "composeContent": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "envContent": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "templateKind": {
-            "type": "string"
-          },
-          "variables": {
-            "$ref": "#/components/schemas/StructuredJSONMap"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "type": "object"
-      },
-      "DockerTemplatePage": {
-        "additionalProperties": false,
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/DockerTemplate"
-            },
-            "type": "array"
-          },
-          "page": {
-            "type": "integer"
-          },
-          "pageSize": {
-            "type": "integer"
-          },
-          "total": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "items",
-          "total",
-          "page",
-          "pageSize"
-        ],
-        "type": "object"
-      },
-      "DockerTemplatePageEnvelope": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/DockerTemplatePage"
-          }
-        },
-        "required": [
-          "data"
         ],
         "type": "object"
       },
@@ -131944,7 +131324,6 @@
             "docker.services.start",
             "docker.services.stop",
             "docker.services.view",
-            "docker.templates.view",
             "virtualization.clusters.test",
             "virtualization.clusters.view",
             "virtualization.flavors.view",
@@ -131993,7 +131372,6 @@
             "docker.ports.view",
             "docker.projects.view",
             "docker.services.view",
-            "docker.templates.view",
             "virtualization.clusters.view",
             "virtualization.flavors.view",
             "virtualization.images.view",
@@ -132136,11 +131514,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ComputeTaskEnvelope"
+                  "$ref": "#/components/schemas/ComputeActionReceiptEnvelope"
                 }
               }
             },
-            "description": "Read-only discovery accepted as a source-domain task. Normalized assets are persisted only by that domain task."
+            "description": "Read-only discovery accepted as a source-domain operation. Normalized assets are persisted only by that domain operation."
           },
           "400": {
             "$ref": "#/components/responses/ComputeError"
@@ -132207,16 +131585,6 @@
               }
             },
             "description": "Completed synchronous health check. Each request probes the connection and returns its current health; no task or task log is created. Idempotency-Key is accepted for request compatibility but does not replay an earlier check."
-          },
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ComputeTaskEnvelope"
-                }
-              }
-            },
-            "description": "Legacy health-check response retained for older servers. The task contains the completed result, never the Provider raw response."
           },
           "400": {
             "$ref": "#/components/responses/ComputeError"
@@ -132388,11 +131756,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ComputeTaskEnvelope"
+                  "$ref": "#/components/schemas/ComputeActionReceiptEnvelope"
                 }
               }
             },
-            "description": "Authorized white-listed action accepted after the source domain persists its task and Provider snapshot."
+            "description": "Authorized white-listed action accepted after the source domain persists its operation and Provider snapshot."
           },
           "400": {
             "$ref": "#/components/responses/ComputeError"
@@ -132469,363 +131837,6 @@
             "docker.services.view",
             "virtualization.clusters.view",
             "virtualization.vms.view"
-          ],
-          "mode": "any"
-        }
-      }
-    },
-    "/compute/tasks": {
-      "get": {
-        "operationId": "listComputeTasks",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "domain",
-            "required": false,
-            "schema": {
-              "$ref": "#/components/schemas/ComputeTaskDomain"
-            }
-          },
-          {
-            "in": "query",
-            "name": "providerKey",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "status",
-            "required": false,
-            "schema": {
-              "$ref": "#/components/schemas/ComputeTaskStatus"
-            }
-          },
-          {
-            "in": "query",
-            "name": "category",
-            "required": false,
-            "schema": {
-              "$ref": "#/components/schemas/ComputeTaskCategory"
-            }
-          },
-          {
-            "description": "Exact normalized resource kind referenced by the task.",
-            "in": "query",
-            "name": "resourceKind",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "Exact normalized resource identifier referenced by the task.",
-            "in": "query",
-            "name": "resourceId",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "description": "Stable task field used for server-side ordering. Unsupported values are rejected.",
-            "in": "query",
-            "name": "sortBy",
-            "required": false,
-            "schema": {
-              "default": "createdAt",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "sortOrder",
-            "required": false,
-            "schema": {
-              "default": "desc",
-              "enum": [
-                "asc",
-                "desc"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "$ref": "#/components/parameters/ComputeCursor"
-          },
-          {
-            "$ref": "#/components/parameters/ComputeLimit"
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ComputeTaskListEnvelope"
-                }
-              }
-            },
-            "description": "Stable cursor-paginated projection of virtualization and container runtime tasks."
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Compute"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "docker.operations.view",
-            "virtualization.operations.view",
-            "virtualization.sync.view"
-          ],
-          "mode": "any"
-        }
-      }
-    },
-    "/compute/tasks/{domain}/{id}": {
-      "get": {
-        "operationId": "getComputeTask",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/ComputeTaskDomain"
-          },
-          {
-            "$ref": "#/components/parameters/ComputeTaskID"
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ComputeTaskEnvelope"
-                }
-              }
-            },
-            "description": "Unified task detail with immutable Provider snapshot and source-domain action links."
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Compute"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "docker.operations.view",
-            "virtualization.operations.view",
-            "virtualization.sync.view"
-          ],
-          "mode": "any"
-        }
-      }
-    },
-    "/compute/tasks/{domain}/{id}/cancel": {
-      "post": {
-        "operationId": "cancelComputeTask",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/ComputeTaskDomain"
-          },
-          {
-            "$ref": "#/components/parameters/ComputeTaskID"
-          },
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ComputeTaskMutationRequest"
-              }
-            }
-          },
-          "required": false
-        },
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ComputeTaskEnvelope"
-                }
-              }
-            },
-            "description": "Cancellation delegated to the source domain after permission and task-state checks."
-          },
-          "403": {
-            "$ref": "#/components/responses/ComputeError"
-          },
-          "404": {
-            "$ref": "#/components/responses/ComputeError"
-          },
-          "409": {
-            "$ref": "#/components/responses/ComputeError"
-          }
-        },
-        "tags": [
-          "Compute"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "docker.operations.cancel",
-            "virtualization.operations.cancel"
-          ],
-          "mode": "any"
-        }
-      }
-    },
-    "/compute/tasks/{domain}/{id}/logs": {
-      "get": {
-        "operationId": "listComputeTaskLogs",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/ComputeTaskDomain"
-          },
-          {
-            "$ref": "#/components/parameters/ComputeTaskID"
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ComputeTaskLogListEnvelope"
-                }
-              }
-            },
-            "description": "Chronological normalized log entries delegated from the task source domain."
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Compute"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "docker.operations.view",
-            "virtualization.operations.view"
-          ],
-          "mode": "any"
-        }
-      }
-    },
-    "/compute/tasks/{domain}/{id}/retry": {
-      "post": {
-        "description": "Retry an asynchronous operation when its returned state permits it. Historical connection_test, port_reserve and service_action logs records remain readable but cannot be requeued; use their direct check, metadata or log query APIs instead.",
-        "operationId": "retryComputeTask",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/ComputeTaskDomain"
-          },
-          {
-            "$ref": "#/components/parameters/ComputeTaskID"
-          },
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ComputeTaskMutationRequest"
-              }
-            }
-          },
-          "required": false
-        },
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ComputeTaskEnvelope"
-                }
-              }
-            },
-            "description": "Retry delegated to the source domain and returned as a new task with a new immutable Provider snapshot."
-          },
-          "400": {
-            "$ref": "#/components/responses/ComputeError"
-          },
-          "403": {
-            "$ref": "#/components/responses/ComputeError"
-          },
-          "404": {
-            "$ref": "#/components/responses/ComputeError"
-          },
-          "409": {
-            "$ref": "#/components/responses/ComputeError"
-          }
-        },
-        "tags": [
-          "Compute"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "docker.operations.retry",
-            "virtualization.operations.retry"
-          ],
-          "mode": "any"
-        }
-      }
-    },
-    "/compute/tasks/{domain}/{id}/stream": {
-      "get": {
-        "description": "Server-sent events containing ComputeTaskStreamEvent JSON values. The stream emits an initial snapshot and closes after a terminal task state.",
-        "operationId": "streamComputeTask",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/ComputeTaskDomain"
-          },
-          {
-            "$ref": "#/components/parameters/ComputeTaskID"
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "text/event-stream": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Authenticated task stream established."
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Compute"
-        ],
-        "x-soha-implementation-status": "implemented",
-        "x-soha-permissions": {
-          "keys": [
-            "docker.operations.view",
-            "virtualization.operations.view",
-            "virtualization.sync.view"
           ],
           "mode": "any"
         }
@@ -146511,6 +145522,24 @@
           },
           {
             "in": "query",
+            "name": "sortBy",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sortOrder",
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "schema": {
               "minimum": 1,
@@ -147267,6 +146296,50 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "sortBy",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sortOrder",
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -147627,6 +146700,50 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "sortBy",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sortOrder",
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -147856,6 +146973,24 @@
             "in": "query",
             "name": "environment",
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sortBy",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sortOrder",
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
               "type": "string"
             }
           },
@@ -149118,8 +148253,7 @@
           "name": "docker.projects.deploy.plan",
           "permissionKeys": [
             "ai.gateway.invoke",
-            "docker.projects.view",
-            "docker.templates.view"
+            "docker.projects.view"
           ],
           "requiresApproval": false,
           "riskLevel": "analyze"
@@ -149127,8 +148261,7 @@
         "x-soha-implementation-status": "implemented",
         "x-soha-permissions": {
           "keys": [
-            "docker.projects.view",
-            "docker.templates.view"
+            "docker.projects.view"
           ],
           "mode": "all"
         }
@@ -150192,6 +149325,57 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sortBy",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sortOrder",
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -150295,223 +149479,6 @@
             "docker.services.stop"
           ],
           "mode": "resource"
-        }
-      }
-    },
-    "/docker/templates": {
-      "get": {
-        "operationId": "listDockerTemplates",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "kind",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "search",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "enabled",
-            "schema": {
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DockerTemplatePageEnvelope"
-                }
-              }
-            },
-            "description": "Docker templates page."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "summary": "List Docker compose templates.",
-        "tags": [
-          "Docker"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "docker.templates.view"
-          ],
-          "mode": "all"
-        }
-      },
-      "post": {
-        "operationId": "createDockerTemplate",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DockerTemplateInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DockerTemplateEnvelope"
-                }
-              }
-            },
-            "description": "Created Docker template."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "summary": "Create a Docker compose template.",
-        "tags": [
-          "Docker"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "docker.templates.create"
-          ],
-          "mode": "all"
-        }
-      }
-    },
-    "/docker/templates/{templateID}": {
-      "delete": {
-        "operationId": "deleteDockerTemplate",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "templateID",
-            "required": true,
-            "schema": {
-              "minLength": 1,
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OperationStatusResponse"
-                }
-              }
-            },
-            "description": "Docker template deleted."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "summary": "Delete a Docker compose template.",
-        "tags": [
-          "Docker"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "docker.templates.delete"
-          ],
-          "mode": "all"
-        }
-      },
-      "put": {
-        "operationId": "updateDockerTemplate",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "templateID",
-            "required": true,
-            "schema": {
-              "minLength": 1,
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DockerTemplateInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DockerTemplateEnvelope"
-                }
-              }
-            },
-            "description": "Updated Docker template."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "summary": "Update a Docker compose template.",
-        "tags": [
-          "Docker"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "docker.templates.update"
-          ],
-          "mode": "all"
         }
       }
     },
@@ -176817,6 +175784,24 @@
           },
           {
             "in": "query",
+            "name": "sortBy",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sortOrder",
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "schema": {
               "minimum": 1,
@@ -177049,6 +176034,24 @@
             "in": "query",
             "name": "search",
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sortBy",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sortOrder",
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
               "type": "string"
             }
           },
@@ -178072,8 +177075,47 @@
           },
           {
             "in": "query",
+            "name": "owner",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "team",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "env",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "search",
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sortBy",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sortOrder",
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
               "type": "string"
             }
           },

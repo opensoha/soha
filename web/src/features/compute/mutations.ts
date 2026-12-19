@@ -6,15 +6,9 @@ import type {
   ComputeProviderReadRequest,
   ComputeResourceActionRequest,
   ComputeResourceKind,
-  ComputeTaskDomain,
 } from '@opensoha/contracts/gen/ts/sohaapi'
 import { computeApi } from './api'
 import { computeKeys, computeMutationKeys } from './keys'
-
-export interface ComputeTaskMutationVariables {
-  domain: ComputeTaskDomain
-  taskId: string
-}
 
 export interface ComputeProviderMutationVariables {
   domain: ComputeProviderDomain
@@ -31,25 +25,11 @@ export interface ComputeResourceActionVariables {
   input?: ComputeResourceActionRequest
 }
 
-export function invalidateComputeTaskQueries(queryClient: QueryClient) {
+export function invalidateComputeQueries(queryClient: QueryClient) {
   return queryClient.invalidateQueries({ queryKey: computeKeys.all })
 }
 
 export const computeMutations = {
-  cancelTask: (queryClient: QueryClient) =>
-    mutationOptions({
-      mutationKey: computeMutationKeys.task('cancel'),
-      mutationFn: ({ domain, taskId }: ComputeTaskMutationVariables) =>
-        computeApi.cancelTask(domain, taskId),
-      onSuccess: () => invalidateComputeTaskQueries(queryClient),
-    }),
-  retryTask: (queryClient: QueryClient) =>
-    mutationOptions({
-      mutationKey: computeMutationKeys.task('retry'),
-      mutationFn: ({ domain, taskId }: ComputeTaskMutationVariables) =>
-        computeApi.retryTask(domain, taskId),
-      onSuccess: () => invalidateComputeTaskQueries(queryClient),
-    }),
   checkProviderHealth: (queryClient: QueryClient) =>
     mutationOptions({
       mutationKey: computeMutationKeys.provider('health'),
@@ -60,7 +40,7 @@ export const computeMutations = {
           instanceRef,
           input as ComputeProviderReadRequest,
         ),
-      onSuccess: () => invalidateComputeTaskQueries(queryClient),
+      onSuccess: () => invalidateComputeQueries(queryClient),
     }),
   discoverProvider: (queryClient: QueryClient) =>
     mutationOptions({
@@ -72,13 +52,13 @@ export const computeMutations = {
           instanceRef,
           input as ComputeProviderDiscoverRequest,
         ),
-      onSuccess: () => invalidateComputeTaskQueries(queryClient),
+      onSuccess: () => invalidateComputeQueries(queryClient),
     }),
   executeResourceAction: (queryClient: QueryClient, action: string) =>
     mutationOptions({
       mutationKey: computeMutationKeys.resourceAction(action),
       mutationFn: ({ domain, kind, id, action: requestedAction, input }: ComputeResourceActionVariables) =>
         computeApi.executeResourceAction(domain, kind, id, requestedAction, input),
-      onSuccess: () => invalidateComputeTaskQueries(queryClient),
+      onSuccess: () => invalidateComputeQueries(queryClient),
     }),
 }

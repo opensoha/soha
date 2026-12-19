@@ -1,7 +1,7 @@
 {
   "schemaVersion": "authorization.opensoha.io/v1",
   "catalogVersion": "2.0.0",
-  "contentHash": "sha256:91ad1e5c5485db5210dbae9c3c9a91b9bae6a52d72adc6addd7bc6adeaa99dad",
+  "contentHash": "sha256:216ab3dede93d4319a8798a60b01bd7506d27a52d8ec3dccb30b7840f49b386f",
   "permissions": [
     {
       "key": "access.directory.create",
@@ -3126,70 +3126,6 @@
       "resource": "services",
       "action": "view",
       "displayName": "查看容器运行态",
-      "riskLevel": "read",
-      "scopeKinds": [
-        "workspace",
-        "project",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "active",
-      "assignable": true
-    },
-    {
-      "key": "docker.templates.create",
-      "domain": "docker",
-      "resource": "templates",
-      "action": "create",
-      "displayName": "创建Docker 模板",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "project",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "active",
-      "assignable": true
-    },
-    {
-      "key": "docker.templates.delete",
-      "domain": "docker",
-      "resource": "templates",
-      "action": "delete",
-      "displayName": "删除Docker 模板",
-      "riskLevel": "high",
-      "scopeKinds": [
-        "workspace",
-        "project",
-        "resource"
-      ],
-      "approvalPolicy": "eligible",
-      "status": "active",
-      "assignable": true
-    },
-    {
-      "key": "docker.templates.update",
-      "domain": "docker",
-      "resource": "templates",
-      "action": "update",
-      "displayName": "修改Docker 模板",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "workspace",
-        "project",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "active",
-      "assignable": true
-    },
-    {
-      "key": "docker.templates.view",
-      "domain": "docker",
-      "resource": "templates",
-      "action": "view",
-      "displayName": "查看 Docker 模板",
       "riskLevel": "read",
       "scopeKinds": [
         "workspace",

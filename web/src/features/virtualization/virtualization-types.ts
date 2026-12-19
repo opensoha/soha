@@ -108,6 +108,7 @@ export interface VirtualMachine {
   ipAddresses?: string[]
   network?: string
   config?: VirtualMachineConfig
+  labels?: Record<string, string>
   createdAt?: string
   updatedAt?: string
   allowedActions?: string[]
@@ -367,6 +368,11 @@ export interface VirtualizationListParams {
   provider?: string
   connectionId?: string
   status?: string
+  owner?: string
+  team?: string
+  env?: string
+  sortBy?: string
+  sortOrder?: 'asc' | 'desc'
 }
 
 export type VirtualizationImageCategory = 'catalog' | 'storage'

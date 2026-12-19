@@ -50,9 +50,15 @@ func (a tuiAPI) load(ctx context.Context, scope tuiScope, row *tuiRow) (tuiSnaps
 			value, err = a.delivery(ctx, tuiScope{section: "tasks"}, row)
 		default:
 			if row != nil {
-				value, err = a.client.GetComputeTask(ctx, ComputeTaskDomain(tuiString(row.value, "domain")), row.id)
+				domain := OperationDomain(tuiString(row.value, "domain"))
+				if !domain.Valid() {
+					domain = OperationDomainContainerRuntime
+				}
+				value, err = a.client.GetDomainOperation(ctx, domain, row.id)
 			} else {
-				value, err = a.client.ListComputeTasks(ctx, sohaapi.ListComputeTasksParams{Limit: 50, Cursor: sohaapi.ComputeCursor(scope.cursor)})
+				var out map[string]any
+				err = a.client.doJSON(ctx, http.MethodGet, "/api/v1/docker/operations?limit=50", a.client.Token, nil, nil, &out)
+				value = out
 			}
 		}
 	case 5:
@@ -221,9 +227,11 @@ func (a tuiAPI) mutate(ctx context.Context, scope tuiScope, row tuiRow, action s
 		err = executeDeliveryWorkbench(ctx, a.client, req)
 		return req.out, err
 	}
-	domain := ComputeTaskDomain(tuiString(row.value, "domain"))
-	input := ComputeTaskMutationRequest{Reason: "Requested in Soha TUI"}
-	return a.client.CancelComputeTaskWithKey(ctx, domain, row.id, computeIdempotencyKey(string(domain), row.id, "cancel", input), input)
+	domain := OperationDomain(tuiString(row.value, "domain"))
+	if !domain.Valid() {
+		domain = OperationDomainContainerRuntime
+	}
+	return a.client.CancelDomainOperation(ctx, domain, row.id, computeIdempotencyKey(string(domain), row.id, "cancel", map[string]string{"reason": "Requested in Soha TUI"}), "Requested in Soha TUI")
 }
 
 func (a tuiAPI) chat(ctx context.Context, session, key, content string, emit func(aiStreamOutput) error) error {

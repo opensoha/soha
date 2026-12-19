@@ -859,3 +859,47 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ─── Compute Route-Level Pane-4 Detail Surface Normalization ─── */
+.soha-split-detail-surface.is-compute-detail .soha-compute-detail-back {
+  display: none;
+}
+
+.soha-split-detail-surface.is-compute-detail h1 {
+  font-size: 16px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+.soha-split-detail-surface.is-compute-detail .soha-vm-identity-body {
+  padding: 0;
+}
+
+.soha-split-detail-surface.is-compute-detail .soha-vm-object-icon {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  font-size: 18px;
+}
+
+@container soha-inspector (max-width: 540px) {
+  .soha-split-detail-surface.is-compute-detail .soha-form-grid-2,
+  .soha-split-card-drawer__body .soha-form-grid-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.soha-compute-task-log-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.soha-compute-task-log-list > li {
+  padding-block: 8px;
+  border-bottom: 1px solid var(--soha-border);
+}
+
+.soha-compute-task-log-list > li:last-child {
+  border-bottom: 0;
+}

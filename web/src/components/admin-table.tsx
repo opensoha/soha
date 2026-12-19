@@ -214,6 +214,7 @@ export interface AdminTableProps {
   selectCurrentPageOnly?: boolean
   title?: ReactNode
   toolbar?: ReactNode
+  toolbarActions?: ReactNode
   toolbarExtra?: ReactNode
   viewportScroll?: boolean
   virtual?: boolean
@@ -435,6 +436,7 @@ export function AdminTable({
   selectCurrentPageOnly = false,
   title,
   toolbar,
+  toolbarActions,
   toolbarExtra,
   viewportScroll = false,
   virtual = false,
@@ -1156,11 +1158,12 @@ export function AdminTable({
       </>
     ) : null
   const resolvedToolbarExtra =
-    toolbarExtra || toolbarControls || toolbarColumnSetting ? (
+    toolbarExtra || toolbarControls || toolbarColumnSetting || toolbarActions ? (
       <>
         {toolbarExtra}
         {toolbarControls}
         {toolbarColumnSetting}
+        {toolbarActions}
       </>
     ) : null
 

@@ -3,10 +3,14 @@ import { SplitInspector } from '@/components/split-card-drawer'
 import { ContextFeedback } from '@/components/context-feedback'
 import { readableQueryData } from '@/utils/query-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
-import { ComputeMutationFeedback } from '@/features/compute'
+import {
+  ComputeListToolbar,
+  ComputeMutationFeedback,
+  computeSeverityRank,
+  matchesComputeSearch,
+} from '@/features/compute'
 import type { ConnectionCheckResult } from '@opensoha/contracts/gen/ts/sohaapi'
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   App,
@@ -14,20 +18,18 @@ import {
   Descriptions,
   Modal,
   Popconfirm,
-  Select,
   Space,
+  Tabs,
   Tooltip,
   Typography,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import type { Key } from 'react'
 import { formatDateTime } from '@/utils/time'
-import { computeQueries, latestTaskForResource, ResourceTaskActions } from '@/features/compute'
 import { localeText, useI18n } from '@/i18n'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { BooleanTag, MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
-import { ManagementQueryField, ManagementQueryPanel } from '@/components/management-list'
 import {
   virtualizationMutations,
   withVirtualizationMutationSuccess,
@@ -35,10 +37,8 @@ import {
 import { virtualizationQueries } from '@/features/virtualization/queries'
 import { useVirtualizationPermissions } from '@/features/virtualization/shared/use-virtualization-permissions'
 import { VirtualizationAdminTable } from '@/features/virtualization/shared/ui'
-import { TableCellText } from '@/components/table-cell-content'
+import { TableCellLink, TableCellText } from '@/components/table-cell-content'
 import {
-  ENABLED_FILTER_OPTIONS,
-  VIRTUALIZATION_PROVIDER_FILTER_OPTIONS,
   bulkActionSummary,
   clusterRiskScore,
   isAbnormalOperation,
@@ -50,10 +50,9 @@ import {
   providerLabel,
   riskReasons,
 } from '@/features/virtualization/virtualization-model'
-import type { EnabledFilter, ProviderFilter } from '@/features/virtualization/virtualization-model'
 import { VirtualizationConnectionStepModal } from './create-page'
-import { WorkerPoolsDrawer } from './worker-pools'
-import { CapacityPolicyDrawer } from './capacity-policy'
+import { WorkerPoolsPanel } from './worker-pools'
+import { CapacityPolicyPanel } from './capacity-policy'
 import '@/features/virtualization/virtualization-workbench.css'
 import type {
   VirtualizationCluster,
@@ -66,6 +65,8 @@ const { Text } = Typography
 
 const tableEllipsis = { showTitle: false } as const
 
+type ClusterInspectorTab = 'overview' | 'worker-pools' | 'capacity' | 'operations'
+
 function statusTag(value?: string) {
   if (!value) return <Text type="secondary">-</Text>
   return <StatusTag value={value} />
@@ -74,16 +75,6 @@ function statusTag(value?: string) {
 function tableTooltipText(value: unknown) {
   const text = String(value ?? '').trim() || '-'
   return <TableCellText className="soha-vrt-table-tooltip-text" value={text} />
-}
-
-function tableTooltipTextButton(value: unknown, onClick: () => void) {
-  const text = String(value ?? '').trim() || '-'
-  if (text === '-') return <span className="soha-vrt-table-tooltip-text">-</span>
-  return (
-    <button className="soha-vrt-table-text-button" type="button" onClick={onClick}>
-      <TableCellText value={text} />
-    </button>
-  )
 }
 
 function dependencySampleText(samples?: VirtualizationConnectionDeleteDependencies['vmSamples']) {
@@ -145,19 +136,13 @@ function ConnectionDeletePreview({
 }
 
 export function VirtualizationClustersPage() {
-  const navigate = useNavigate()
-  const [capacityConnection, setCapacityConnection] = useState<VirtualizationCluster | null>(null)
-  const [workerPoolConnection, setWorkerPoolConnection] = useState<VirtualizationCluster | null>(
-    null,
-  )
+  const [inspectedCluster, setInspectedCluster] = useState<{
+    id: string
+    tab: ClusterInspectorTab
+  } | null>(null)
   const [editing, setEditing] = useState<VirtualizationCluster | null>(null)
   const [editorOpen, setEditorOpen] = useState(false)
-  const [showOnlyAbnormal, setShowOnlyAbnormal] = useState(false)
-  const [enabledFilter, setEnabledFilter] = useState<EnabledFilter>('all')
-  const [providerFilter, setProviderFilter] = useState<ProviderFilter>('all')
-  const [showNeverSynced, setShowNeverSynced] = useState(false)
-  const [selectedConnectionOperation, setSelectedConnectionOperation] =
-    useState<VirtualizationOperation | null>(null)
+  const [search, setSearch] = useState('')
   const [selectedClusterRowKeys, setSelectedClusterRowKeys] = useState<React.Key[]>([])
   const [deletePreview, setDeletePreview] = useState<{
     cluster: VirtualizationCluster
@@ -170,7 +155,6 @@ export function VirtualizationClustersPage() {
     canDeleteClusters,
     canTestClusters,
     canSyncClusters,
-    canViewTasks,
     canViewVMOperations,
     canViewWorkerPools,
   } = useVirtualizationPermissions()
@@ -179,12 +163,11 @@ export function VirtualizationClustersPage() {
   const { localeCode } = useI18n()
   const clustersQuery = useQuery(virtualizationQueries.clusters(virtualizationModuleEnabled))
   const clusterOperationsQuery = useQuery(
-    virtualizationQueries.operations({}, virtualizationModuleEnabled && canViewVMOperations),
+    virtualizationQueries.operations(
+      {},
+      virtualizationModuleEnabled && canViewVMOperations && Boolean(inspectedCluster),
+    ),
   )
-  const computeTasksQuery = useQuery({
-    ...computeQueries.tasks({ domain: 'virtualization', limit: 100 }),
-    enabled: virtualizationModuleEnabled && canViewTasks,
-  })
   const deletePreviewMutation = useMutation(virtualizationMutations.clusterDeleteDependencies())
   const deleteMutation = useMutation({
     ...withVirtualizationMutationSuccess(virtualizationMutations.deleteCluster(queryClient), () => {
@@ -222,6 +205,7 @@ export function VirtualizationClustersPage() {
       },
     ),
   )
+
   function showTestResults(results: PromiseSettledResult<ConnectionCheckResult>[], ids: string[]) {
     modal.info({
       title: localeText(localeCode, '连接测试结果', 'Connection test results'),
@@ -258,70 +242,81 @@ export function VirtualizationClustersPage() {
       ),
     })
   }
+
+  function openInspector(cluster: VirtualizationCluster, tab: ClusterInspectorTab = 'overview') {
+    setEditorOpen(false)
+    setEditing(null)
+    setInspectedCluster({ id: cluster.id, tab })
+  }
+
   function openEditor(record?: VirtualizationCluster) {
+    setInspectedCluster(null)
     setEditing(record ?? null)
     setEditorOpen(true)
   }
 
+  const allClusters = readableQueryData(clustersQuery) ?? []
+  const activeCluster = useMemo(
+    () =>
+      inspectedCluster
+        ? (allClusters.find((item) => item.id === inspectedCluster.id) ?? null)
+        : null,
+    [allClusters, inspectedCluster],
+  )
+
   const clusterRows = useMemo(() => {
-    const records = readableQueryData(clustersQuery) ?? []
-    return [...records]
-      .filter((record) => !showOnlyAbnormal || riskReasons(record).length > 0)
-      .filter(
-        (record) =>
-          enabledFilter === 'all' ||
-          (enabledFilter === 'enabled' ? record.enabled !== false : record.enabled === false),
+    return [...allClusters]
+      .filter((record) =>
+        matchesComputeSearch(search, [
+          record.id,
+          record.name,
+          record.provider,
+          providerLabel(record.provider),
+          record.endpoint,
+          record.region,
+          record.kubernetesClusterId,
+          record.status,
+          record.health,
+          record.riskLevel,
+          record.enabled !== false ? '启用 enabled' : '禁用 停用 disabled',
+          record.lastSyncedAt ? '已同步 synced' : '未同步 never_synced',
+          riskReasons(record).length > 0 ? '异常 abnormal risk' : '正常 normal healthy',
+          record.description,
+          record.config,
+          riskReasons(record),
+        ]),
       )
-      .filter((record) => providerFilter === 'all' || record.provider === providerFilter)
-      .filter((record) => !showNeverSynced || !record.lastSyncedAt)
       .sort(
         (left, right) =>
           clusterRiskScore(left) - clusterRiskScore(right) || left.name.localeCompare(right.name),
       )
-  }, [
-    clustersQuery.data,
-    clustersQuery.error,
-    enabledFilter,
-    providerFilter,
-    showNeverSynced,
-    showOnlyAbnormal,
-  ])
+  }, [allClusters, search])
+
   const clusterOperations = canViewVMOperations
     ? (readableQueryData(clusterOperationsQuery) ?? [])
     : []
-  function operationsForConnection(connectionId?: string) {
+
+  function operationsForConnection(connectionId?: string): VirtualizationOperation[] {
     if (!connectionId) return []
-    return clusterOperations.filter((item) => item.connectionId === connectionId)
-  }
-
-  function failedSyncForConnection(connectionId?: string) {
-    return operationsForConnection(connectionId).find(
-      (item) => isSyncOperation(item) && isAbnormalOperation(item.status),
-    )
-  }
-
-  function latestAbnormalForConnection(connectionId?: string) {
-    return operationsForConnection(connectionId).find((item) => isAbnormalOperation(item.status))
-  }
-
-  function resetClusterFilters() {
-    setShowOnlyAbnormal(false)
-    setEnabledFilter('all')
-    setProviderFilter('all')
-    setShowNeverSynced(false)
+    const items = Array.isArray(clusterOperations) ? clusterOperations : []
+    return items.filter((item) => item.connectionId === connectionId)
   }
 
   const columns: ColumnsType<VirtualizationCluster> = [
     {
       title: localeText(localeCode, '名称', 'Name'),
       dataIndex: 'name',
-      render: tableTooltipText,
+      sorter: (left, right) => (left.name || '').localeCompare(right.name || ''),
+      render: (value: string, record) => (
+        <TableCellLink label={value || '-'} onClick={() => openInspector(record, 'overview')} />
+      ),
       ellipsis: tableEllipsis,
-      width: 160,
+      width: 168,
     },
     {
       title: localeText(localeCode, '提供方', 'Provider'),
       dataIndex: 'provider',
+      sorter: (left, right) => (left.provider || '').localeCompare(right.provider || ''),
       render: (value: string) => (
         <MetadataTag label={providerLabel(value)} tone={value === 'pve' ? 'gold' : 'blue'} />
       ),
@@ -329,6 +324,17 @@ export function VirtualizationClustersPage() {
     },
     {
       title: localeText(localeCode, '接入目标', 'Target'),
+      sorter: (left, right) => {
+        const l =
+          left.provider === 'kubevirt'
+            ? left.kubernetesClusterId || ''
+            : left.endpoint || ''
+        const r =
+          right.provider === 'kubevirt'
+            ? right.kubernetesClusterId || ''
+            : right.endpoint || ''
+        return l.localeCompare(r)
+      },
       render: (_value, record) =>
         tableTooltipText(
           record.provider === 'kubevirt'
@@ -341,11 +347,15 @@ export function VirtualizationClustersPage() {
     {
       title: localeText(localeCode, '健康', 'Health'),
       dataIndex: 'health',
+      sorter: (left, right) =>
+        computeSeverityRank(left.health || left.status) -
+        computeSeverityRank(right.health || right.status),
       render: (value, record) => statusTag(value || record.status),
       width: 96,
     },
     {
       title: localeText(localeCode, '风险', 'Risk'),
+      sorter: (left, right) => clusterRiskScore(left) - clusterRiskScore(right),
       render: (_value, record) => {
         const reasons = riskReasons(record).join(' / ') || localeText(localeCode, '正常', 'Normal')
         const value =
@@ -362,28 +372,6 @@ export function VirtualizationClustersPage() {
       width: 92,
     },
     {
-      ...tableColumnPresets.datetime,
-      title: localeText(localeCode, '最近同步', 'Last sync'),
-      dataIndex: 'lastSyncedAt',
-      render: formatDateTime,
-      width: 152,
-    },
-    {
-      ...tableColumnPresets.task,
-      title: localeText(localeCode, '最近任务', 'Latest task'),
-      render: (_value, record) => (
-        <ResourceTaskActions
-          task={latestTaskForResource(
-            canViewTasks ? (readableQueryData(computeTasksQuery)?.items ?? []) : [],
-            'connection',
-            record.id,
-          )}
-          resourceKind="connection"
-          resourceId={record.id}
-        />
-      ),
-    },
-    {
       ...tableColumnPresets.action,
       key: 'actions',
       title: localeText(localeCode, '操作', 'Actions'),
@@ -391,17 +379,19 @@ export function VirtualizationClustersPage() {
         <TableRowActionMenu
           targetLabel={record.name}
           items={[
+            {
+              key: 'details',
+              icon: <AnimatedIcon name="server" />,
+              label: localeText(localeCode, '查看详情', 'Inspect platform'),
+              onClick: () => openInspector(record, 'overview'),
+            },
             ...(record.provider === 'pve'
               ? [
                   {
                     key: 'capacity',
                     icon: <AnimatedIcon name="network" />,
                     label: localeText(localeCode, '容量与超分', 'Capacity & overcommit'),
-                    onClick: () => {
-                      setWorkerPoolConnection(null)
-                      setSelectedConnectionOperation(null)
-                      setCapacityConnection(record)
-                    },
+                    onClick: () => openInspector(record, 'capacity'),
                   },
                 ]
               : []),
@@ -411,11 +401,7 @@ export function VirtualizationClustersPage() {
                     key: 'worker-pools',
                     icon: <AnimatedIcon name="network" />,
                     label: localeText(localeCode, '节点池', 'Worker pools'),
-                    onClick: () => {
-                      setCapacityConnection(null)
-                      setSelectedConnectionOperation(null)
-                      setWorkerPoolConnection(record)
-                    },
+                    onClick: () => openInspector(record, 'worker-pools'),
                   },
                 ]
               : []),
@@ -472,19 +458,23 @@ export function VirtualizationClustersPage() {
       ),
     },
   ]
+
   const deletePendingTaskCount = deletePreview?.dependencies.pendingTaskCount ?? 0
   const deleteForceRequired = deletePreview?.dependencies.forceRequired === true
   const deleteBlocked = deletePendingTaskCount > 0
+
+  const activeOperations = activeCluster ? operationsForConnection(activeCluster.id) : []
+  const failedSync = activeOperations.find(
+    (item) => isSyncOperation(item) && isAbnormalOperation(item.status),
+  )
+  const latestAbnormal = activeOperations.find((item) => isAbnormalOperation(item.status))
+  const highlightedRowId = inspectedCluster?.id ?? (editorOpen ? editing?.id : undefined)
 
   return (
     <div className="soha-page soha-virtualization-page">
       <ReadFeedback
         query={clustersQuery}
         label={localeText(localeCode, '集群连接', 'Cluster connections')}
-      />
-      <ReadFeedback
-        query={computeTasksQuery}
-        label={localeText(localeCode, '连接任务', 'Connection tasks')}
       />
       <ComputeMutationFeedback
         operations={[
@@ -513,7 +503,6 @@ export function VirtualizationClustersPage() {
               ),
               taskId: syncMutation.data?.id,
               domain: 'virtualization',
-              canViewTask: canViewTasks,
             },
           },
           {
@@ -523,12 +512,11 @@ export function VirtualizationClustersPage() {
             receipt: {
               message: localeText(
                 localeCode,
-                '批量同步请求已提交，请在任务中心核对结果',
-                'Batch synchronization submitted; check tasks',
+                '批量同步请求已提交',
+                'Batch synchronization submitted',
               ),
               taskIds: batchSyncMutation.data?.map((operation) => operation.id),
               domain: 'virtualization',
-              canViewTask: canViewTasks,
             },
           },
           {
@@ -565,131 +553,36 @@ export function VirtualizationClustersPage() {
           )}
         </Typography.Text>
       ) : null}
-      {workerPoolConnection && (
-        <WorkerPoolsDrawer
-          key={workerPoolConnection.id}
-          connection={workerPoolConnection}
-          onClose={() => setWorkerPoolConnection(null)}
-        />
-      )}
-      {capacityConnection ? (
-        <CapacityPolicyDrawer
-          connection={capacityConnection}
-          canUpdate={canUpdateClusters}
-          onClose={() => setCapacityConnection(null)}
-        />
-      ) : null}
-      <div className="soha-vrt-query">
-        <ManagementQueryPanel
-          collapsible
-          actions={
-            <Button autoInsertSpace={false} onClick={resetClusterFilters}>
-              {localeText(localeCode, '重置', 'Reset')}
-            </Button>
-          }
-        >
-          <ManagementQueryField
-            label={localeText(localeCode, '健康', 'Health')}
-            minWidth={200}
-            width={200}
-          >
-            <Select
-              value={showOnlyAbnormal ? 'unhealthy' : 'all'}
-              options={[
-                { value: 'all', label: localeText(localeCode, '全部', 'All') },
-                {
-                  value: 'unhealthy',
-                  label: localeText(localeCode, '仅异常', 'Unhealthy only'),
-                },
-              ]}
-              onChange={(value) => setShowOnlyAbnormal(value === 'unhealthy')}
-            />
-          </ManagementQueryField>
-          <ManagementQueryField
-            label={localeText(localeCode, '启用状态', 'Enabled')}
-            minWidth={200}
-            width={200}
-          >
-            <Select
-              value={enabledFilter}
-              onChange={setEnabledFilter}
-              options={ENABLED_FILTER_OPTIONS.map((option) => ({
-                ...option,
-                label:
-                  option.value === 'all'
-                    ? localeText(localeCode, '全部', 'All')
-                    : option.value === 'enabled'
-                      ? localeText(localeCode, '仅启用', 'Enabled only')
-                      : localeText(localeCode, '仅禁用', 'Disabled only'),
-              }))}
-            />
-          </ManagementQueryField>
-          <ManagementQueryField
-            label={localeText(localeCode, '提供方', 'Provider')}
-            minWidth={200}
-            width={200}
-          >
-            <Select
-              value={providerFilter}
-              onChange={setProviderFilter}
-              options={VIRTUALIZATION_PROVIDER_FILTER_OPTIONS.map((option) => ({
-                ...option,
-                label:
-                  option.value === 'all' ? localeText(localeCode, '全部', 'All') : option.label,
-              }))}
-            />
-          </ManagementQueryField>
-          <ManagementQueryField
-            label={localeText(localeCode, '同步状态', 'Sync')}
-            minWidth={200}
-            width={200}
-          >
-            <Select
-              value={showNeverSynced ? 'never_synced' : 'all'}
-              options={[
-                { value: 'all', label: localeText(localeCode, '全部', 'All') },
-                {
-                  value: 'never_synced',
-                  label: localeText(localeCode, '未同步', 'Never synced'),
-                },
-              ]}
-              onChange={(value) => setShowNeverSynced(value === 'never_synced')}
-            />
-          </ManagementQueryField>
-        </ManagementQueryPanel>
-      </div>
       <VirtualizationAdminTable
-        empty={
-          clustersQuery.isError
-            ? localeText(localeCode, '数据读取失败，请先重试', 'Read failed; retry first')
-            : undefined
-        }
-        rowKey="id"
-        actions={
-          canCreateClusters ? (
-            <Button type="primary" icon={<AnimatedIcon name="plus" />} onClick={() => openEditor()}>
-              {localeText(localeCode, '新增连接', 'Add connection')}
-            </Button>
-          ) : null
+        localSorting
+        toolbar={
+          <ComputeListToolbar
+            inline
+            search={{
+              value: search,
+              onChange: setSearch,
+              placeholder: localeText(
+                localeCode,
+                '搜索平台、地址、区域或状态',
+                'Search platform, region, status',
+              ),
+            }}
+          />
         }
         toolbarExtra={
-          selectedClusterRowKeys.length > 0 ? (
-            <div className="soha-vrt-selection-bar">
-              <Text type="secondary">
-                {localeText(
-                  localeCode,
-                  `已选择 ${selectedClusterRowKeys.length} 个连接`,
-                  `${selectedClusterRowKeys.length} connections selected`,
-                )}
-              </Text>
-              <Space wrap>
+          <>
+            {selectedClusterRowKeys.length > 0 ? (
+              <Space size={6} wrap>
+                <Text type="secondary">
+                  {localeText(
+                    localeCode,
+                    `已选 ${selectedClusterRowKeys.length} 项`,
+                    `${selectedClusterRowKeys.length} selected`,
+                  )}
+                </Text>
                 {canTestClusters ? (
                   <Popconfirm
-                    title={localeText(
-                      localeCode,
-                      '确认批量测试连接？',
-                      'Test selected connections?',
-                    )}
+                    title={localeText(localeCode, '确认批量测试连接？', 'Test selected connections?')}
                     description={bulkActionSummary(
                       '将测试',
                       clusterRows
@@ -698,18 +591,18 @@ export function VirtualizationClustersPage() {
                     )}
                     onConfirm={() => batchTestMutation.mutate(selectedClusterRowKeys.map(String))}
                   >
-                    <Button loading={batchTestMutation.isPending} disabled={testMutation.isPending}>
+                    <Button
+                      size="small"
+                      loading={batchTestMutation.isPending}
+                      disabled={testMutation.isPending}
+                    >
                       {localeText(localeCode, '批量测试', 'Test selected')}
                     </Button>
                   </Popconfirm>
                 ) : null}
                 {canSyncClusters ? (
                   <Popconfirm
-                    title={localeText(
-                      localeCode,
-                      '确认批量同步连接？',
-                      'Sync selected connections?',
-                    )}
+                    title={localeText(localeCode, '确认批量同步连接？', 'Sync selected connections?')}
                     description={bulkActionSummary(
                       '将同步',
                       clusterRows
@@ -718,145 +611,264 @@ export function VirtualizationClustersPage() {
                     )}
                     onConfirm={() => batchSyncMutation.mutate(selectedClusterRowKeys.map(String))}
                   >
-                    <Button type="primary" loading={batchSyncMutation.isPending}>
+                    <Button size="small" type="primary" loading={batchSyncMutation.isPending}>
                       {localeText(localeCode, '批量同步', 'Sync selected')}
                     </Button>
                   </Popconfirm>
                 ) : null}
-                <Button onClick={() => setSelectedClusterRowKeys([])}>
-                  {localeText(localeCode, '清空选择', 'Clear selection')}
+                <Button size="small" onClick={() => setSelectedClusterRowKeys([])}>
+                  {localeText(localeCode, '清空', 'Clear')}
                 </Button>
               </Space>
-            </div>
+            ) : null}
+            <span className="soha-compute-toolbar__summary">
+              {localeText(localeCode, `共 ${clusterRows.length} 个`, `${clusterRows.length} total`)}
+            </span>
+          </>
+        }
+        showRefresh
+        refreshing={clustersQuery.isFetching}
+        onRefresh={() => {
+          void clustersQuery.refetch()
+        }}
+        primaryActions={
+          canCreateClusters ? (
+            <Button type="primary" icon={<AnimatedIcon name="plus" />} onClick={() => openEditor()}>
+              {localeText(localeCode, '新增平台', 'Add platform')}
+            </Button>
           ) : null
+        }
+        empty={
+          clustersQuery.isError
+            ? localeText(localeCode, '数据读取失败，请先重试', 'Read failed; retry first')
+            : undefined
+        }
+        rowKey="id"
+        rowClassName={(record: VirtualizationCluster) =>
+          highlightedRowId === record.id ? 'soha-table-row-inspected' : ''
         }
         rowSelection={{
           selectedRowKeys: selectedClusterRowKeys,
           onChange: (keys: Key[]) => setSelectedClusterRowKeys(keys),
         }}
-        refreshing={clustersQuery.isFetching || clusterOperationsQuery.isFetching}
-        onRefresh={() => {
-          void clustersQuery.refetch()
-          if (canViewVMOperations) void clusterOperationsQuery.refetch()
-          void computeTasksQuery.refetch()
-        }}
-        loading={clustersQuery.isLoading || clusterOperationsQuery.isLoading}
+        loading={clustersQuery.isLoading}
         dataSource={clusterRows}
         columns={columns}
         paginationSummary={localeText(
           localeCode,
-          localTableSummary(clusterRows.length, clustersQuery.data?.length ?? 0),
-          `${clusterRows.length} of ${clustersQuery.data?.length ?? 0}`,
+          localTableSummary(clusterRows.length, allClusters.length),
+          `${clusterRows.length} of ${allClusters.length}`,
         )}
-        expandable={{
-          expandedRowRender: (record: VirtualizationCluster) => {
-            const failedSync = failedSyncForConnection(record.id)
-            const latestAbnormal = latestAbnormalForConnection(record.id)
-            return (
-              <Descriptions
-                className="soha-vrt-connection-details"
-                size="small"
-                column={{ xs: 1, sm: 1, md: 2, lg: 2, xl: 2, xxl: 2 }}
-                bordered
-              >
-                <Descriptions.Item label="Endpoint / Cluster" span="filled">
-                  {record.provider === 'kubevirt'
-                    ? record.kubernetesClusterId || '-'
-                    : record.endpoint || '-'}
-                </Descriptions.Item>
-                <Descriptions.Item
-                  label={localeText(localeCode, '默认命名空间', 'Default namespace')}
-                >
-                  {record.defaultNamespace || '-'}
-                </Descriptions.Item>
-                <Descriptions.Item label={localeText(localeCode, '校验 TLS', 'Verify TLS')}>
-                  <BooleanTag
-                    value={record.verifyTls !== false}
-                    trueLabel={localeText(localeCode, '开启', 'On')}
-                    falseLabel={localeText(localeCode, '关闭', 'Off')}
-                  />
-                </Descriptions.Item>
-                <Descriptions.Item label={localeText(localeCode, '最近同步', 'Last sync')}>
-                  {formatDateTime(record.lastSyncedAt)}
-                </Descriptions.Item>
-                <Descriptions.Item label={localeText(localeCode, '区域', 'Region')}>
-                  {record.region || '-'}
-                </Descriptions.Item>
-                <Descriptions.Item label={localeText(localeCode, '风险等级', 'Risk level')}>
-                  <StatusTag value={record.riskLevel || 'normal'} />
-                </Descriptions.Item>
-                <Descriptions.Item label={localeText(localeCode, '凭证', 'Credentials')}>
-                  <BooleanTag
-                    value={record.credentialConfigured !== false}
-                    trueLabel={localeText(localeCode, '已配置', 'Configured')}
-                    falseLabel={localeText(localeCode, '未配置', 'Not configured')}
-                    falseColor="error"
-                  />
-                </Descriptions.Item>
-                <Descriptions.Item
-                  label={localeText(localeCode, '风险说明', 'Risk details')}
-                  span="filled"
-                >
-                  {riskReasons(record).join(' / ') || '正常'}
-                </Descriptions.Item>
-                {record.provider === 'kubevirt' ? (
-                  <>
-                    <Descriptions.Item label="Console Backend" span="filled">
-                      {String(record.config?.backendUrl || record.endpoint || '-')}
-                    </Descriptions.Item>
-                    <Descriptions.Item label="Prometheus" span="filled">
-                      {String(record.config?.prometheusUrl || '-')}
-                    </Descriptions.Item>
-                  </>
-                ) : (
-                  <>
-                    <Descriptions.Item label="PVE 默认节点">
-                      {String(record.config?.defaultNode || '-')}
-                    </Descriptions.Item>
-                    <Descriptions.Item label="PVE 默认存储">
-                      {String(record.config?.defaultStorage || '-')}
-                    </Descriptions.Item>
-                    <Descriptions.Item label="PVE 默认网桥">
-                      {String(record.config?.defaultBridge || '-')}
-                    </Descriptions.Item>
-                    <Descriptions.Item label="PVE Snippet Storage">
-                      {String(
-                        record.config?.defaultSnippetStorage ||
-                          record.config?.snippetStorage ||
-                          '-',
-                      )}
-                    </Descriptions.Item>
-                  </>
-                )}
-                <Descriptions.Item label="最近失败同步" span="filled">
-                  {failedSync
-                    ? tableTooltipTextButton(
-                        `${operationKindLabel(failedSync, localeCode)} · ${latestNonEmptyOperationMessage(failedSync)}`,
-                        () => {
-                          setCapacityConnection(null)
-                          setWorkerPoolConnection(null)
-                          setSelectedConnectionOperation(failedSync)
-                        },
-                      )
-                    : '-'}
-                </Descriptions.Item>
-                <Descriptions.Item label="最近异常任务" span="filled">
-                  {latestAbnormal
-                    ? tableTooltipTextButton(
-                        `${operationKindLabel(latestAbnormal, localeCode)} · ${latestNonEmptyOperationMessage(latestAbnormal)}`,
-                        () => {
-                          setCapacityConnection(null)
-                          setWorkerPoolConnection(null)
-                          setSelectedConnectionOperation(latestAbnormal)
-                        },
-                      )
-                    : '-'}
-                </Descriptions.Item>
-              </Descriptions>
-            )
-          },
-        }}
       />
+      <SplitInspector
+        open={Boolean(activeCluster) && !editorOpen}
+        width={520}
+        destroyOnHidden
+        dataTestId="virtualization-cluster-inspector"
+        title={activeCluster ? activeCluster.name : localeText(localeCode, '平台详情', 'Platform')}
+        extra={
+          activeCluster ? (
+            <Space size={6}>
+              {canTestClusters ? (
+                <Button
+                  size="small"
+                  loading={testMutation.isPending}
+                  onClick={() => testMutation.mutate(activeCluster.id)}
+                >
+                  {localeText(localeCode, '测试', 'Test')}
+                </Button>
+              ) : null}
+              {canSyncClusters ? (
+                <Button
+                  size="small"
+                  loading={syncMutation.isPending}
+                  onClick={() => syncMutation.mutate(activeCluster.id)}
+                >
+                  {localeText(localeCode, '同步', 'Sync')}
+                </Button>
+              ) : null}
+              {canUpdateClusters ? (
+                <Button
+                  size="small"
+                  icon={<AnimatedIcon name="pencil" />}
+                  onClick={() => openEditor(activeCluster)}
+                >
+                  {localeText(localeCode, '编辑', 'Edit')}
+                </Button>
+              ) : null}
+            </Space>
+          ) : undefined
+        }
+        onClose={() => setInspectedCluster(null)}
+      >
+        {activeCluster ? (
+          <Tabs
+            size="small"
+            activeKey={inspectedCluster?.tab ?? 'overview'}
+            onChange={(nextTab) =>
+              setInspectedCluster({ id: activeCluster.id, tab: nextTab as ClusterInspectorTab })
+            }
+            items={[
+              {
+                key: 'overview',
+                label: localeText(localeCode, '配置概览', 'Overview'),
+                children: (
+                  <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+                    <Descriptions size="small" column={1} bordered>
+                      <Descriptions.Item label={localeText(localeCode, '提供方', 'Provider')}>
+                        <MetadataTag
+                          label={providerLabel(activeCluster.provider)}
+                          tone={activeCluster.provider === 'pve' ? 'gold' : 'blue'}
+                        />
+                      </Descriptions.Item>
+                      <Descriptions.Item label="Endpoint / Cluster">
+                        {activeCluster.provider === 'kubevirt'
+                          ? activeCluster.kubernetesClusterId || '-'
+                          : activeCluster.endpoint || '-'}
+                      </Descriptions.Item>
+                      <Descriptions.Item
+                        label={localeText(localeCode, '默认命名空间', 'Default namespace')}
+                      >
+                        {activeCluster.defaultNamespace || '-'}
+                      </Descriptions.Item>
+                      <Descriptions.Item label={localeText(localeCode, '校验 TLS', 'Verify TLS')}>
+                        <BooleanTag
+                          value={activeCluster.verifyTls !== false}
+                          trueLabel={localeText(localeCode, '开启', 'On')}
+                          falseLabel={localeText(localeCode, '关闭', 'Off')}
+                        />
+                      </Descriptions.Item>
+                      <Descriptions.Item label={localeText(localeCode, '最近同步', 'Last sync')}>
+                        {formatDateTime(activeCluster.lastSyncedAt)}
+                      </Descriptions.Item>
+                      <Descriptions.Item label={localeText(localeCode, '区域', 'Region')}>
+                        {activeCluster.region || '-'}
+                      </Descriptions.Item>
+                      <Descriptions.Item label={localeText(localeCode, '风险等级', 'Risk level')}>
+                        <StatusTag value={activeCluster.riskLevel || 'normal'} />
+                      </Descriptions.Item>
+                      <Descriptions.Item label={localeText(localeCode, '凭证', 'Credentials')}>
+                        <BooleanTag
+                          value={activeCluster.credentialConfigured !== false}
+                          trueLabel={localeText(localeCode, '已配置', 'Configured')}
+                          falseLabel={localeText(localeCode, '未配置', 'Not configured')}
+                          falseColor="error"
+                        />
+                      </Descriptions.Item>
+                      <Descriptions.Item label={localeText(localeCode, '风险说明', 'Risk details')}>
+                        {riskReasons(activeCluster).join(' / ') ||
+                          localeText(localeCode, '正常', 'Normal')}
+                      </Descriptions.Item>
+                      {activeCluster.provider === 'kubevirt' ? (
+                        <>
+                          <Descriptions.Item label="Console Backend">
+                            {String(activeCluster.config?.backendUrl || activeCluster.endpoint || '-')}
+                          </Descriptions.Item>
+                          <Descriptions.Item label="Prometheus">
+                            {String(activeCluster.config?.prometheusUrl || '-')}
+                          </Descriptions.Item>
+                        </>
+                      ) : (
+                        <>
+                          <Descriptions.Item label="PVE 默认节点">
+                            {String(activeCluster.config?.defaultNode || '-')}
+                          </Descriptions.Item>
+                          <Descriptions.Item label="PVE 默认存储">
+                            {String(activeCluster.config?.defaultStorage || '-')}
+                          </Descriptions.Item>
+                          <Descriptions.Item label="PVE 默认网桥">
+                            {String(activeCluster.config?.defaultBridge || '-')}
+                          </Descriptions.Item>
+                          <Descriptions.Item label="PVE Snippet Storage">
+                            {String(
+                              activeCluster.config?.defaultSnippetStorage ||
+                                activeCluster.config?.snippetStorage ||
+                                '-',
+                            )}
+                          </Descriptions.Item>
+                        </>
+                      )}
+                      <Descriptions.Item label={localeText(localeCode, '描述', 'Description')}>
+                        {activeCluster.description || '-'}
+                      </Descriptions.Item>
+                      <Descriptions.Item
+                        label={localeText(localeCode, '最近失败同步', 'Latest failed sync')}
+                      >
+                        {failedSync
+                          ? `${operationKindLabel(failedSync, localeCode)} · ${latestNonEmptyOperationMessage(failedSync)}`
+                          : '-'}
+                      </Descriptions.Item>
+                      <Descriptions.Item
+                        label={localeText(localeCode, '最近异常任务', 'Latest abnormal task')}
+                      >
+                        {latestAbnormal
+                          ? `${operationKindLabel(latestAbnormal, localeCode)} · ${latestNonEmptyOperationMessage(latestAbnormal)}`
+                          : '-'}
+                      </Descriptions.Item>
+                    </Descriptions>
+                  </Space>
+                ),
+              },
+              ...(activeCluster.provider === 'pve' && canViewWorkerPools
+                ? [
+                    {
+                      key: 'worker-pools',
+                      label: localeText(localeCode, '节点池', 'Worker pools'),
+                      children: <WorkerPoolsPanel connection={activeCluster} />,
+                    },
+                  ]
+                : []),
+              ...(activeCluster.provider === 'pve'
+                ? [
+                    {
+                      key: 'capacity',
+                      label: localeText(localeCode, '容量策略', 'Capacity policy'),
+                      children: (
+                        <CapacityPolicyPanel
+                          connection={activeCluster}
+                          canUpdate={canUpdateClusters}
+                        />
+                      ),
+                    },
+                  ]
+                : []),
+              {
+                key: 'operations',
+                label: localeText(localeCode, '同步与任务', 'Sync & operations'),
+                children:
+                  activeOperations.length === 0 ? (
+                    <Text type="secondary">
+                      {localeText(localeCode, '暂无近期任务记录', 'No recent operation records')}
+                    </Text>
+                  ) : (
+                    <Space orientation="vertical" size="small" style={{ width: '100%' }}>
+                      {activeOperations.slice(0, 20).map((op) => (
+                        <ContextFeedback
+                          key={op.id}
+                          type={
+                            isAbnormalOperation(op.status)
+                              ? 'error'
+                              : op.status === 'completed'
+                                ? 'success'
+                                : 'info'
+                          }
+                          title={
+                            <Space size={8} wrap>
+                              <span>{operationKindLabel(op, localeCode)}</span>
+                              {statusTag(op.status)}
+                              <Text type="secondary">{formatDateTime(operationTime(op))}</Text>
+                            </Space>
+                          }
+                          description={latestNonEmptyOperationMessage(op) || op.id}
+                        />
+                      ))}
+                    </Space>
+                  ),
+              },
+            ]}
+          />
+        ) : null}
+      </SplitInspector>
       <Modal
         title={
           deletePreview
@@ -896,57 +908,6 @@ export function VirtualizationClustersPage() {
           setEditing(null)
         }}
       />
-      <SplitInspector
-        title={localeText(localeCode, '连接关联异常任务', 'Connection task issues')}
-        width={400}
-        defaultWide
-        destroyOnHidden
-        dataTestId="virtualization-cluster-operation-inspector"
-        open={Boolean(selectedConnectionOperation)}
-        onClose={() => setSelectedConnectionOperation(null)}
-      >
-        <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-          <Descriptions size="small" column={1} bordered>
-            <Descriptions.Item label={localeText(localeCode, '任务 ID', 'Task ID')}>
-              {selectedConnectionOperation?.id}
-            </Descriptions.Item>
-            <Descriptions.Item label={localeText(localeCode, '类型', 'Type')}>
-              {selectedConnectionOperation
-                ? operationKindLabel(selectedConnectionOperation, localeCode)
-                : '-'}
-            </Descriptions.Item>
-            <Descriptions.Item label={localeText(localeCode, '状态', 'Status')}>
-              {statusTag(selectedConnectionOperation?.status)}
-            </Descriptions.Item>
-            <Descriptions.Item label={localeText(localeCode, '连接', 'Connection')}>
-              {selectedConnectionOperation?.connectionId || '-'}
-            </Descriptions.Item>
-            <Descriptions.Item label={localeText(localeCode, '摘要', 'Summary')}>
-              {selectedConnectionOperation?.message || '-'}
-            </Descriptions.Item>
-            <Descriptions.Item label={localeText(localeCode, '开始时间', 'Started at')}>
-              {formatDateTime(
-                operationTime(selectedConnectionOperation || ({} as VirtualizationOperation)),
-              )}
-            </Descriptions.Item>
-          </Descriptions>
-          {selectedConnectionOperation?.message ? (
-            <ContextFeedback
-              type={isAbnormalOperation(selectedConnectionOperation.status) ? 'error' : 'info'}
-              title={selectedConnectionOperation.message}
-            />
-          ) : null}
-          <Button
-            onClick={() =>
-              navigate(
-                `/compute/tasks/operations?domain=virtualization&resourceKind=connection&resourceId=${encodeURIComponent(selectedConnectionOperation?.connectionId || '')}`,
-              )
-            }
-          >
-            {localeText(localeCode, '查看该连接全部任务', 'View all connection tasks')}
-          </Button>
-        </Space>
-      </SplitInspector>
     </div>
   )
 }

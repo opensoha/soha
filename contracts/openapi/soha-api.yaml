@@ -10193,7 +10193,12 @@ paths:
         - { name: connectionId, in: query, schema: { type: string } }
         - { name: namespace, in: query, schema: { type: string } }
         - { name: status, in: query, schema: { type: string } }
+        - { name: owner, in: query, schema: { type: string } }
+        - { name: team, in: query, schema: { type: string } }
+        - { name: env, in: query, schema: { type: string } }
         - { name: search, in: query, schema: { type: string } }
+        - { name: sortBy, in: query, schema: { type: string } }
+        - { name: sortOrder, in: query, schema: { type: string, enum: [ asc, desc ] } }
         - { name: page, in: query, schema: { type: integer, minimum: 1 } }
         - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 500 } }
         - { name: limit, in: query, schema: { type: integer, minimum: 0 } }
@@ -10388,6 +10393,8 @@ paths:
         - { name: category, in: query, schema: { type: string } }
         - { name: status, in: query, schema: { type: string } }
         - { name: search, in: query, schema: { type: string } }
+        - { name: sortBy, in: query, schema: { type: string } }
+        - { name: sortOrder, in: query, schema: { type: string, enum: [ asc, desc ] } }
         - { name: page, in: query, schema: { type: integer, minimum: 1 } }
         - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 500 } }
         - { name: limit, in: query, schema: { type: integer, minimum: 0 } }
@@ -10475,6 +10482,8 @@ paths:
         - { name: connectionId, in: query, schema: { type: string } }
         - { name: status, in: query, schema: { type: string } }
         - { name: search, in: query, schema: { type: string } }
+        - { name: sortBy, in: query, schema: { type: string } }
+        - { name: sortOrder, in: query, schema: { type: string, enum: [ asc, desc ] } }
         - { name: page, in: query, schema: { type: integer, minimum: 1 } }
         - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 500 } }
         - { name: limit, in: query, schema: { type: integer, minimum: 0 } }
@@ -11392,6 +11401,17 @@ paths:
           in: query
           schema:
             type: string
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+        - name: sortOrder
+          in: query
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
         - name: page
           in: query
           schema:
@@ -11495,7 +11515,7 @@ paths:
       operationId: planDockerProjectDeploy
       x-soha-permissions:
         mode: all
-        keys: [ docker.projects.view, docker.templates.view ]
+        keys: [ docker.projects.view ]
       x-soha-implementation-status: implemented
       x-soha-capability:
         name: docker.projects.deploy.plan
@@ -11504,7 +11524,6 @@ paths:
         permissionKeys:
           - ai.gateway.invoke
           - docker.projects.view
-          - docker.templates.view
       parameters:
         - $ref: "#/components/parameters/DockerProjectID"
       requestBody:
@@ -20767,7 +20786,6 @@ paths:
           - docker.services.start
           - docker.services.stop
           - docker.services.view
-          - docker.templates.view
           - virtualization.clusters.test
           - virtualization.clusters.view
           - virtualization.flavors.view
@@ -20804,7 +20822,6 @@ paths:
           - docker.ports.view
           - docker.projects.view
           - docker.services.view
-          - docker.templates.view
           - virtualization.clusters.view
           - virtualization.flavors.view
           - virtualization.images.view
@@ -20955,12 +20972,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ConnectionCheckResultEnvelope"
-        "202":
-          description: Legacy health-check response retained for older servers. The task contains the completed result, never the Provider raw response.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ComputeTaskEnvelope"
         "400":
           $ref: "#/components/responses/ComputeError"
         "403":
@@ -20991,11 +21002,11 @@ paths:
               $ref: "#/components/schemas/ComputeProviderDiscoverRequest"
       responses:
         "202":
-          description: Read-only discovery accepted as a source-domain task. Normalized assets are persisted only by that domain task.
+          description: Read-only discovery accepted as a source-domain operation. Normalized assets are persisted only by that domain operation.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ComputeTaskEnvelope"
+                $ref: "#/components/schemas/ComputeActionReceiptEnvelope"
         "400":
           $ref: "#/components/responses/ComputeError"
         "403":
@@ -21082,11 +21093,11 @@ paths:
               $ref: "#/components/schemas/ComputeResourceActionRequest"
       responses:
         "202":
-          description: Authorized white-listed action accepted after the source domain persists its task and Provider snapshot.
+          description: Authorized white-listed action accepted after the source domain persists its operation and Provider snapshot.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ComputeTaskEnvelope"
+                $ref: "#/components/schemas/ComputeActionReceiptEnvelope"
         "400":
           $ref: "#/components/responses/ComputeError"
         "403":
@@ -21098,199 +21109,6 @@ paths:
         "422":
           $ref: "#/components/responses/ComputeError"
         "503":
-          $ref: "#/components/responses/ComputeError"
-  /compute/tasks:
-    get:
-      tags: [ Compute ]
-      operationId: listComputeTasks
-      x-soha-permissions:
-        mode: any
-        keys: [ docker.operations.view, virtualization.operations.view, virtualization.sync.view ]
-      parameters:
-        - name: domain
-          in: query
-          required: false
-          schema:
-            $ref: "#/components/schemas/ComputeTaskDomain"
-        - name: providerKey
-          in: query
-          required: false
-          schema:
-            type: string
-        - name: status
-          in: query
-          required: false
-          schema:
-            $ref: "#/components/schemas/ComputeTaskStatus"
-        - name: category
-          in: query
-          required: false
-          schema:
-            $ref: "#/components/schemas/ComputeTaskCategory"
-        - name: resourceKind
-          in: query
-          required: false
-          schema:
-            type: string
-          description: Exact normalized resource kind referenced by the task.
-        - name: resourceId
-          in: query
-          required: false
-          schema:
-            type: string
-          description: Exact normalized resource identifier referenced by the task.
-        - name: sortBy
-          in: query
-          required: false
-          schema:
-            type: string
-            default: createdAt
-          description: Stable task field used for server-side ordering. Unsupported values are rejected.
-        - name: sortOrder
-          in: query
-          required: false
-          schema:
-            type: string
-            enum: [ asc, desc ]
-            default: desc
-        - $ref: "#/components/parameters/ComputeCursor"
-        - $ref: "#/components/parameters/ComputeLimit"
-      responses:
-        "200":
-          description: Stable cursor-paginated projection of virtualization and container runtime tasks.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ComputeTaskListEnvelope"
-        "403":
-          $ref: "#/components/responses/Error"
-  /compute/tasks/{domain}/{id}:
-    get:
-      tags: [ Compute ]
-      operationId: getComputeTask
-      x-soha-permissions:
-        mode: any
-        keys: [ docker.operations.view, virtualization.operations.view, virtualization.sync.view ]
-      parameters:
-        - $ref: "#/components/parameters/ComputeTaskDomain"
-        - $ref: "#/components/parameters/ComputeTaskID"
-      responses:
-        "200":
-          description: Unified task detail with immutable Provider snapshot and source-domain action links.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ComputeTaskEnvelope"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-  /compute/tasks/{domain}/{id}/logs:
-    get:
-      tags: [ Compute ]
-      operationId: listComputeTaskLogs
-      x-soha-permissions:
-        mode: any
-        keys: [ docker.operations.view, virtualization.operations.view ]
-      parameters:
-        - $ref: "#/components/parameters/ComputeTaskDomain"
-        - $ref: "#/components/parameters/ComputeTaskID"
-      responses:
-        "200":
-          description: Chronological normalized log entries delegated from the task source domain.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ComputeTaskLogListEnvelope"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-  /compute/tasks/{domain}/{id}/stream:
-    get:
-      tags: [ Compute ]
-      operationId: streamComputeTask
-      x-soha-permissions:
-        mode: any
-        keys: [ docker.operations.view, virtualization.operations.view, virtualization.sync.view ]
-      x-soha-implementation-status: implemented
-      description: Server-sent events containing ComputeTaskStreamEvent JSON values. The stream emits an initial snapshot and closes after a terminal task state.
-      parameters:
-        - $ref: "#/components/parameters/ComputeTaskDomain"
-        - $ref: "#/components/parameters/ComputeTaskID"
-      responses:
-        "200":
-          description: Authenticated task stream established.
-          content:
-            text/event-stream:
-              schema: { type: string }
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-  /compute/tasks/{domain}/{id}/cancel:
-    post:
-      tags: [ Compute ]
-      operationId: cancelComputeTask
-      x-soha-permissions:
-        mode: any
-        keys: [ docker.operations.cancel, virtualization.operations.cancel ]
-      parameters:
-        - $ref: "#/components/parameters/ComputeTaskDomain"
-        - $ref: "#/components/parameters/ComputeTaskID"
-        - $ref: "#/components/parameters/IdempotencyKey"
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ComputeTaskMutationRequest"
-      responses:
-        "202":
-          description: Cancellation delegated to the source domain after permission and task-state checks.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ComputeTaskEnvelope"
-        "403":
-          $ref: "#/components/responses/ComputeError"
-        "404":
-          $ref: "#/components/responses/ComputeError"
-        "409":
-          $ref: "#/components/responses/ComputeError"
-  /compute/tasks/{domain}/{id}/retry:
-    post:
-      tags: [ Compute ]
-      operationId: retryComputeTask
-      x-soha-permissions:
-        mode: any
-        keys: [ docker.operations.retry, virtualization.operations.retry ]
-      description: >-
-        Retry an asynchronous operation when its returned state permits it. Historical connection_test, port_reserve and service_action logs records remain readable but cannot be requeued; use their direct check, metadata or log query APIs instead.
-      parameters:
-        - $ref: "#/components/parameters/ComputeTaskDomain"
-        - $ref: "#/components/parameters/ComputeTaskID"
-        - $ref: "#/components/parameters/IdempotencyKey"
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ComputeTaskMutationRequest"
-      responses:
-        "202":
-          description: Retry delegated to the source domain and returned as a new task with a new immutable Provider snapshot.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ComputeTaskEnvelope"
-        "400":
-          $ref: "#/components/responses/ComputeError"
-        "403":
-          $ref: "#/components/responses/ComputeError"
-        "404":
-          $ref: "#/components/responses/ComputeError"
-        "409":
           $ref: "#/components/responses/ComputeError"
   /marketplace/index.json:
     get:
@@ -37309,6 +37127,17 @@ paths:
           in: query
           schema:
             type: string
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+        - name: sortOrder
+          in: query
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
         - name: page
           in: query
           schema:
@@ -37390,6 +37219,38 @@ paths:
           in: query
           schema:
             type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+        - name: sortOrder
+          in: query
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
       responses:
         "200":
           description: Docker inventory listing.
@@ -40608,6 +40469,11 @@ paths:
         - { name: serviceId, in: query, schema: { type: string } }
         - { name: status, in: query, schema: { type: string } }
         - { name: search, in: query, schema: { type: string } }
+        - { name: sortBy, in: query, schema: { type: string } }
+        - { name: sortOrder, in: query, schema: { type: string, enum: [ asc, desc ] } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }
       responses:
         "200":
           description: Docker port mappings page.
@@ -40684,94 +40550,6 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
-  /docker/templates:
-    get:
-      tags: [ Docker ]
-      operationId: listDockerTemplates
-      summary: List Docker compose templates.
-      x-soha-permissions:
-        mode: all
-        keys: [ docker.templates.view ]
-      parameters:
-        - { name: kind, in: query, schema: { type: string } }
-        - { name: search, in: query, schema: { type: string } }
-        - { name: enabled, in: query, schema: { type: boolean } }
-      responses:
-        "200":
-          description: Docker templates page.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/DockerTemplatePageEnvelope" }
-        "400": { $ref: "#/components/responses/Error" }
-        "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
-        "404": { $ref: "#/components/responses/Error" }
-    post:
-      tags: [ Docker ]
-      operationId: createDockerTemplate
-      summary: Create a Docker compose template.
-      x-soha-permissions:
-        mode: all
-        keys: [ docker.templates.create ]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/DockerTemplateInput" }
-      responses:
-        "201":
-          description: Created Docker template.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/DockerTemplateEnvelope" }
-        "400": { $ref: "#/components/responses/Error" }
-        "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
-        "404": { $ref: "#/components/responses/Error" }
-  /docker/templates/{templateID}:
-    put:
-      tags: [ Docker ]
-      operationId: updateDockerTemplate
-      summary: Update a Docker compose template.
-      x-soha-permissions:
-        mode: all
-        keys: [ docker.templates.update ]
-      parameters:
-        - { name: templateID, in: path, required: true, schema: { type: string, minLength: 1 } }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/DockerTemplateInput" }
-      responses:
-        "200":
-          description: Updated Docker template.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/DockerTemplateEnvelope" }
-        "400": { $ref: "#/components/responses/Error" }
-        "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
-        "404": { $ref: "#/components/responses/Error" }
-    delete:
-      tags: [ Docker ]
-      operationId: deleteDockerTemplate
-      summary: Delete a Docker compose template.
-      x-soha-permissions:
-        mode: all
-        keys: [ docker.templates.delete ]
-      parameters:
-        - { name: templateID, in: path, required: true, schema: { type: string, minLength: 1 } }
-      responses:
-        "200":
-          description: Docker template deleted.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/OperationStatusResponse" }
-        "400": { $ref: "#/components/responses/Error" }
-        "401": { $ref: "#/components/responses/Error" }
-        "403": { $ref: "#/components/responses/Error" }
-        "404": { $ref: "#/components/responses/Error" }
   /docker/operations:
     get:
       tags: [ Docker ]
@@ -40787,6 +40565,11 @@ paths:
         - { name: status, in: query, schema: { type: string } }
         - { name: operationKind, in: query, schema: { type: string } }
         - { name: search, in: query, schema: { type: string } }
+        - { name: sortBy, in: query, schema: { type: string } }
+        - { name: sortOrder, in: query, schema: { type: string, enum: [ asc, desc ] } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }
       responses:
         "200":
           description: Docker operations page.
@@ -41420,19 +41203,6 @@ components:
       schema:
         $ref: "#/components/schemas/ComputeResourceKind"
     ComputeResourceID:
-      name: id
-      in: path
-      required: true
-      schema:
-        type: string
-        minLength: 1
-    ComputeTaskDomain:
-      name: domain
-      in: path
-      required: true
-      schema:
-        $ref: "#/components/schemas/ComputeTaskDomain"
-    ComputeTaskID:
       name: id
       in: path
       required: true
@@ -47404,14 +47174,10 @@ components:
       type: string
       enum: [ virtualization, container_runtime ]
       x-enum-varnames: [ ComputeProviderDomainVirtualization, ComputeProviderDomainContainerRuntime ]
-    ComputeTaskDomain:
-      type: string
-      enum: [ virtualization, container_runtime ]
-      x-enum-varnames: [ ComputeTaskDomainVirtualization, ComputeTaskDomainContainerRuntime ]
     ComputeResourceKind:
       type: string
-      enum: [ connection, cluster, vm, image, flavor, agent_host, runtime_host, project, container, service, port, template ]
-      x-enum-varnames: [ ComputeResourceKindConnection, ComputeResourceKindCluster, ComputeResourceKindVM, ComputeResourceKindImage, ComputeResourceKindFlavor, ComputeResourceKindAgentHost, ComputeResourceKindRuntimeHost, ComputeResourceKindProject, ComputeResourceKindContainer, ComputeResourceKindService, ComputeResourceKindPort, ComputeResourceKindTemplate ]
+      enum: [ connection, cluster, node, vm, image, flavor, agent_host, runtime_host, project, container, service, port ]
+      x-enum-varnames: [ ComputeResourceKindConnection, ComputeResourceKindCluster, ComputeResourceKindNode, ComputeResourceKindVM, ComputeResourceKindImage, ComputeResourceKindFlavor, ComputeResourceKindAgentHost, ComputeResourceKindRuntimeHost, ComputeResourceKindProject, ComputeResourceKindContainer, ComputeResourceKindService, ComputeResourceKindPort ]
     ComputeProviderSource:
       type: string
       enum: [ builtin, plugin ]
@@ -47430,8 +47196,8 @@ components:
       x-enum-varnames: [ ComputeProviderActivationLevelDescriptor, ComputeProviderActivationLevelRead, ComputeProviderActivationLevelWrite ]
     ComputeFeatureID:
       type: string
-      enum: [ workbench, plugin_providers, provider_read, provider_write, relations, task_actions ]
-      x-enum-varnames: [ ComputeFeatureWorkbench, ComputeFeaturePluginProviders, ComputeFeatureProviderRead, ComputeFeatureProviderWrite, ComputeFeatureRelations, ComputeFeatureTaskActions ]
+      enum: [ workbench, plugin_providers, provider_read, provider_write, relations ]
+      x-enum-varnames: [ ComputeFeatureWorkbench, ComputeFeaturePluginProviders, ComputeFeatureProviderRead, ComputeFeatureProviderWrite, ComputeFeatureRelations ]
     ComputeRolloutStage:
       type: string
       enum: [ disabled, hidden, admin_preview, default ]
@@ -47522,14 +47288,6 @@ components:
         ports: { type: integer, minimum: 0 }
         expiring: { type: integer, minimum: 0 }
       additionalProperties: false
-    ComputeTaskSummary:
-      type: object
-      required: [ queued, running, failed ]
-      properties:
-        queued: { type: integer, minimum: 0 }
-        running: { type: integer, minimum: 0 }
-        failed: { type: integer, minimum: 0 }
-      additionalProperties: false
     ComputeVirtualizationOverviewSection:
       type: object
       required: [ status ]
@@ -47566,16 +47324,6 @@ components:
       properties:
         status: { $ref: "#/components/schemas/ComputeSectionStatus" }
         summary: { $ref: "#/components/schemas/ComputeRuntimeWorkloadSummary" }
-        warnings:
-          type: array
-          items: { $ref: "#/components/schemas/ComputeWarning" }
-      additionalProperties: false
-    ComputeTaskOverviewSection:
-      type: object
-      required: [ status ]
-      properties:
-        status: { $ref: "#/components/schemas/ComputeSectionStatus" }
-        summary: { $ref: "#/components/schemas/ComputeTaskSummary" }
         warnings:
           type: array
           items: { $ref: "#/components/schemas/ComputeWarning" }
@@ -47629,7 +47377,6 @@ components:
         agents: { $ref: "#/components/schemas/ComputeAgentOverviewSection" }
         runtimes: { $ref: "#/components/schemas/ComputeRuntimeOverviewSection" }
         runtimeWorkloads: { $ref: "#/components/schemas/ComputeRuntimeWorkloadOverviewSection" }
-        tasks: { $ref: "#/components/schemas/ComputeTaskOverviewSection" }
         attention:
           type: array
           items: { $ref: "#/components/schemas/ComputeAttention" }
@@ -47882,77 +47629,24 @@ components:
           type: array
           items: { $ref: "#/components/schemas/ComputeMetadataEntry" }
       additionalProperties: false
-    ComputeTaskMutationRequest:
+    ComputeActionReceipt:
       type: object
+      required: [ id, domain, providerKey, action, status ]
       properties:
-        reason:
-          type: string
-      additionalProperties: false
-    ComputeTaskCategory:
-      type: string
-      enum: [ sync, build, lifecycle, operation ]
-      x-enum-varnames: [ ComputeTaskCategorySync, ComputeTaskCategoryBuild, ComputeTaskCategoryLifecycle, ComputeTaskCategoryOperation ]
-    ComputeTaskStatus:
-      type: string
-      enum: [ queued, running, succeeded, failed, canceled, timeout, unknown ]
-      x-enum-varnames: [ ComputeTaskStatusQueued, ComputeTaskStatusRunning, ComputeTaskStatusSucceeded, ComputeTaskStatusFailed, ComputeTaskStatusCanceled, ComputeTaskStatusTimeout, ComputeTaskStatusUnknown ]
-    ComputeTaskAction:
-      type: string
-      enum: [ logs, cancel, retry ]
-      x-enum-varnames: [ ComputeTaskActionLogs, ComputeTaskActionCancel, ComputeTaskActionRetry ]
-    ComputeTaskHeartbeatStatus:
-      type: string
-      enum: [ not_required, fresh, stale, unknown ]
-      x-enum-varnames: [ ComputeTaskHeartbeatStatusNotRequired, ComputeTaskHeartbeatStatusFresh, ComputeTaskHeartbeatStatusStale, ComputeTaskHeartbeatStatusUnknown ]
-    ComputeTaskHeartbeat:
-      type: object
-      required: [ status ]
-      properties:
-        status: { $ref: "#/components/schemas/ComputeTaskHeartbeatStatus" }
-        observedAt: { type: string, format: date-time }
-        timeoutSeconds: { type: integer, minimum: 0 }
-      additionalProperties: false
-    ComputeTaskFailure:
-      type: object
-      required: [ code ]
-      properties:
-        code: { type: string, minLength: 1 }
-        message: { type: string }
-        retryable: { type: boolean }
-        observedAt: { type: string, format: date-time }
-      additionalProperties: false
-    ComputeTaskResultStatus:
-      type: string
-      enum: [ accepted, succeeded, failed, unknown ]
-      x-enum-varnames: [ ComputeTaskResultStatusAccepted, ComputeTaskResultStatusSucceeded, ComputeTaskResultStatusFailed, ComputeTaskResultStatusUnknown ]
-    ComputeTaskResult:
-      type: object
-      required: [ status ]
-      properties:
-        status: { $ref: "#/components/schemas/ComputeTaskResultStatus" }
+        id: { type: string, minLength: 1 }
+        domain: { $ref: "#/components/schemas/ComputeDomain" }
+        providerKey: { type: string }
+        action: { type: string }
+        status: { type: string }
         summary: { type: string }
-        resources:
-          type: array
-          items: { $ref: "#/components/schemas/ComputeResourceRef" }
-        metadata:
-          type: array
-          items: { $ref: "#/components/schemas/ComputeMetadataEntry" }
+        target: { $ref: "#/components/schemas/ComputeResourceRef" }
+        createdAt: { type: string, format: date-time }
       additionalProperties: false
-    ComputeTaskVerificationStatus:
-      type: string
-      enum: [ pending, verified, failed, unsupported, unknown ]
-      x-enum-varnames: [ ComputeTaskVerificationStatusPending, ComputeTaskVerificationStatusVerified, ComputeTaskVerificationStatusFailed, ComputeTaskVerificationStatusUnsupported, ComputeTaskVerificationStatusUnknown ]
-    ComputeTaskVerification:
+    ComputeActionReceiptEnvelope:
       type: object
-      required: [ status ]
+      required: [ data ]
       properties:
-        status: { $ref: "#/components/schemas/ComputeTaskVerificationStatus" }
-        checkedAt: { type: string, format: date-time }
-        verifier: { type: string }
-        summary: { type: string }
-        resources:
-          type: array
-          items: { $ref: "#/components/schemas/ComputeResourceRef" }
+        data: { $ref: "#/components/schemas/ComputeActionReceipt" }
       additionalProperties: false
     ConnectionCheckResult:
       type: object
@@ -47972,97 +47666,6 @@ components:
       required: [ data ]
       properties:
         data: { $ref: "#/components/schemas/ConnectionCheckResult" }
-      additionalProperties: false
-    ComputeTaskView:
-      type: object
-      required: [ id, domain, sourceType, sourceId, kind, category, normalizedStatus, rawStatus, resources, attemptCount, cancelable, retryable, availableActions, createdAt ]
-      properties:
-        id: { type: string }
-        domain: { $ref: "#/components/schemas/ComputeTaskDomain" }
-        sourceType: { type: string }
-        sourceId: { type: string }
-        providerKey: { type: string }
-        providerSource: { $ref: "#/components/schemas/ComputeProviderSource" }
-        pluginId: { type: string }
-        pluginVersion: { type: string }
-        providerGeneration: { type: integer, format: int64, minimum: 0 }
-        kind: { type: string }
-        category: { $ref: "#/components/schemas/ComputeTaskCategory" }
-        normalizedStatus: { $ref: "#/components/schemas/ComputeTaskStatus" }
-        rawStatus: { type: string }
-        resources:
-          type: array
-          items: { $ref: "#/components/schemas/ComputeResourceRef" }
-        requestedBy: { type: string }
-        worker: { type: string }
-        attemptCount: { type: integer, minimum: 0 }
-        cancelable: { type: boolean }
-        retryable: { type: boolean }
-        availableActions:
-          type: array
-          items: { $ref: "#/components/schemas/ComputeTaskAction" }
-        errorCode: { type: string }
-        progress: { type: number, minimum: 0, maximum: 1 }
-        heartbeat: { $ref: "#/components/schemas/ComputeTaskHeartbeat" }
-        failure: { $ref: "#/components/schemas/ComputeTaskFailure" }
-        result: { $ref: "#/components/schemas/ComputeTaskResult" }
-        verification: { $ref: "#/components/schemas/ComputeTaskVerification" }
-        auditRef: { type: string, minLength: 1 }
-        approvalRef: { type: string, minLength: 1 }
-        createdAt: { type: string, format: date-time }
-        startedAt: { type: string, format: date-time }
-        finishedAt: { type: string, format: date-time }
-        summary: { type: string }
-      additionalProperties: false
-    ComputeTaskListEnvelope:
-      type: object
-      required: [ items ]
-      properties:
-        items:
-          type: array
-          items: { $ref: "#/components/schemas/ComputeTaskView" }
-        nextCursor: { type: string }
-      additionalProperties: false
-    ComputeTaskEnvelope:
-      type: object
-      required: [ data ]
-      properties:
-        data: { $ref: "#/components/schemas/ComputeTaskView" }
-      additionalProperties: false
-    ComputeTaskStreamEventType:
-      type: string
-      enum: [ snapshot, updated, heartbeat, terminal, error ]
-      x-enum-varnames: [ ComputeTaskStreamEventTypeSnapshot, ComputeTaskStreamEventTypeUpdated, ComputeTaskStreamEventTypeHeartbeat, ComputeTaskStreamEventTypeTerminal, ComputeTaskStreamEventTypeError ]
-    ComputeTaskStreamEvent:
-      type: object
-      required: [ type, observedAt ]
-      properties:
-        type: { $ref: "#/components/schemas/ComputeTaskStreamEventType" }
-        observedAt: { type: string, format: date-time }
-        sequence: { type: integer, format: int64, minimum: 0 }
-        task: { $ref: "#/components/schemas/ComputeTaskView" }
-        message: { type: string }
-      additionalProperties: false
-    ComputeTaskLog:
-      type: object
-      required: [ id, taskId, logLevel, message, createdAt ]
-      properties:
-        id: { type: string }
-        taskId: { type: string }
-        logLevel: { type: string }
-        message: { type: string }
-        payload:
-          type: string
-          description: Compact JSON representation of optional source-domain log metadata.
-        createdAt: { type: string, format: date-time }
-      additionalProperties: false
-    ComputeTaskLogListEnvelope:
-      type: object
-      required: [ items ]
-      properties:
-        items:
-          type: array
-          items: { $ref: "#/components/schemas/ComputeTaskLog" }
       additionalProperties: false
     ErrorEnvelope:
       type: object
@@ -62894,7 +62497,6 @@ components:
         desiredState:
           type: string
           description: Legacy desired-state input. An omitted or empty value preserves the stored value during updates.
-        templateId: { type: string }
         ttlSeconds: { type: integer, minimum: 0 }
         labels:
           type: object
@@ -63384,7 +62986,6 @@ components:
         envContent: { type: string, maxLength: 1048576, x-soha-sensitive: true }
         status: { type: string }
         desiredState: { type: string }
-        templateId: { type: string }
         ttlSeconds: { type: integer, minimum: 0 }
         labels:
           type: object
@@ -89539,55 +89140,6 @@ components:
       required: [ data ]
       properties:
         data: { $ref: "#/components/schemas/DockerPortMappingPage" }
-    DockerTemplate:
-      type: object
-      additionalProperties: false
-      required: [ id, name, templateKind, enabled ]
-      properties:
-        id: { type: string }
-        name: { type: string }
-        description: { type: string }
-        templateKind: { type: string }
-        composeContent: { type: string }
-        envContent: { type: string }
-        variables: { $ref: "#/components/schemas/StructuredJSONMap" }
-        enabled: { type: boolean }
-        createdAt: { type: string, format: date-time }
-        updatedAt: { type: string, format: date-time }
-    DockerTemplateInput:
-      type: object
-      additionalProperties: false
-      required: [ name ]
-      properties:
-        id: { type: string }
-        name: { type: string }
-        description: { type: string }
-        templateKind: { type: string }
-        composeContent: { type: string }
-        envContent: { type: string }
-        variables: { $ref: "#/components/schemas/StructuredJSONMap" }
-        enabled: { type: boolean }
-    DockerTemplateEnvelope:
-      type: object
-      additionalProperties: false
-      required: [ data ]
-      properties:
-        data: { $ref: "#/components/schemas/DockerTemplate" }
-    DockerTemplatePage:
-      type: object
-      additionalProperties: false
-      required: [ items, total, page, pageSize ]
-      properties:
-        items: { type: array, items: { $ref: "#/components/schemas/DockerTemplate" } }
-        total: { type: integer }
-        page: { type: integer }
-        pageSize: { type: integer }
-    DockerTemplatePageEnvelope:
-      type: object
-      additionalProperties: false
-      required: [ data ]
-      properties:
-        data: { $ref: "#/components/schemas/DockerTemplatePage" }
     DockerOperationPage:
       type: object
       additionalProperties: false

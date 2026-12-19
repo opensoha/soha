@@ -1,9 +1,8 @@
-import type { ComputeProviderInstanceFilters, ComputeTaskFilters } from './api'
+import type { ComputeProviderInstanceFilters } from './api'
 import type {
   ComputeDomain,
   ComputeProviderDomain,
   ComputeResourceKind,
-  ComputeTaskDomain,
 } from '@opensoha/contracts/gen/ts/sohaapi'
 
 function clean<T extends object>(value: T) {
@@ -29,16 +28,11 @@ export const computeKeys = {
   resources: () => [...computeKeys.all, 'resources'] as const,
   resourceRelations: (domain: ComputeDomain, kind: ComputeResourceKind, id: string) =>
     [...computeKeys.resources(), domain, kind, id.trim(), 'relations', 'pages'] as const,
-  tasks: (filters: ComputeTaskFilters = {}) =>
-    [...computeKeys.all, 'tasks', clean(filters)] as const,
-  task: (domain: ComputeTaskDomain, taskId: string) =>
-    [...computeKeys.all, 'tasks', domain, taskId] as const,
-  taskLogs: (domain: ComputeTaskDomain, taskId: string) =>
-    [...computeKeys.task(domain, taskId), 'logs'] as const,
+  domainOperations: (domain: 'virtualization' | 'container_runtime') =>
+    [domain === 'virtualization' ? 'virtualization' : 'docker', 'operations'] as const,
 }
 
 export const computeMutationKeys = {
-  task: (action: 'cancel' | 'retry') => [...computeKeys.all, 'mutation', 'task', action] as const,
   provider: (action: 'health' | 'discover') =>
     [...computeKeys.all, 'mutation', 'provider', action] as const,
   resourceAction: (action: string) =>

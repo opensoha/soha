@@ -220,9 +220,9 @@ func TestRegisterComputeRoutesAlwaysRegistersStableSurface(t *testing.T) {
 		cfg  cfgpkg.Config
 		want int
 	}{
-		{name: "disabled", cfg: cfgpkg.Config{}, want: 17},
-		{name: "virtualization", cfg: cfgpkg.Config{Modules: cfgpkg.ModulesConfig{Virtualization: cfgpkg.ModuleToggleConfig{Enabled: true}}}, want: 17},
-		{name: "docker", cfg: cfgpkg.Config{Modules: cfgpkg.ModulesConfig{Docker: cfgpkg.ModuleToggleConfig{Enabled: true}}}, want: 17},
+		{name: "disabled", cfg: cfgpkg.Config{}, want: 11},
+		{name: "virtualization", cfg: cfgpkg.Config{Modules: cfgpkg.ModulesConfig{Virtualization: cfgpkg.ModuleToggleConfig{Enabled: true}}}, want: 11},
+		{name: "docker", cfg: cfgpkg.Config{Modules: cfgpkg.ModulesConfig{Docker: cfgpkg.ModuleToggleConfig{Enabled: true}}}, want: 11},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			router := gin.New()
@@ -249,11 +249,6 @@ func TestRegisterComputeRoutesAlwaysRegistersStableSurface(t *testing.T) {
 					"GET /api/v1/compute/resources/:domain/:kind/:id",
 					"GET /api/v1/compute/resources/:domain/:kind/:id/relations",
 					"POST /api/v1/compute/resources/:domain/:kind/:id/actions/:action",
-					"GET /api/v1/compute/tasks/:domain/:id",
-					"GET /api/v1/compute/tasks/:domain/:id/logs",
-					"GET /api/v1/compute/tasks/:domain/:id/stream",
-					"POST /api/v1/compute/tasks/:domain/:id/cancel",
-					"POST /api/v1/compute/tasks/:domain/:id/retry",
 				} {
 					if !slices.Contains(registered, route) {
 						t.Fatalf("missing route %s", route)

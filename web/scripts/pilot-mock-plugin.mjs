@@ -314,7 +314,6 @@ export function createPilotMockPlugin() {
               visibleMenuIds: [
                 'compute-workbench',
                 'compute-workbench-overview',
-                'compute-workbench-tasks-operations',
                 'virtualization-workbench',
                 'virtualization-workbench-vms',
                 'virtualization-workbench-clusters',
@@ -334,13 +333,6 @@ export function createPilotMockPlugin() {
                   labelZh: '总览',
                   labelEn: 'Overview',
                   iconKey: 'gauge',
-                },
-                {
-                  id: 'compute-workbench-tasks-operations',
-                  path: '/compute/tasks/operations',
-                  labelZh: '任务中心',
-                  labelEn: 'Task Center',
-                  iconKey: 'tasks',
                 },
                 {
                   id: 'virtualization-workbench',

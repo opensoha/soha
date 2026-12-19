@@ -73,17 +73,19 @@ func TestTailLogsDeduplicatesBoundary(t *testing.T) {
 func TestRunOperationGetWaitCancel(t *testing.T) {
 	waitCalls := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		status := "succeeded"
+		status := "completed"
+		domain := "virtualization"
 		switch {
-		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/compute/tasks/virtualization/get-1":
-		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/compute/tasks/container_runtime/wait-1":
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/virtualization/operations/get-1":
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/docker/operations/wait-1":
+			domain = "container_runtime"
 			waitCalls++
 			if waitCalls == 1 {
 				status = "running"
 			}
-		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/compute/tasks/virtualization/failed-1":
+		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/virtualization/operations/failed-1":
 			status = "failed"
-		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/compute/tasks/virtualization/cancel-1/cancel":
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v1/virtualization/operations/cancel-1/cancel":
 			var body map[string]any
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body["reason"] != "operator request" {
 				t.Fatalf("unexpected cancel body %#v, err=%v", body, err)
@@ -92,8 +94,8 @@ func TestRunOperationGetWaitCancel(t *testing.T) {
 		default:
 			t.Fatalf("unexpected request %s %s", r.Method, r.URL.Path)
 		}
-		id := strings.Split(strings.TrimSuffix(r.URL.Path, "/cancel"), "/")
-		writeJSON(t, w, map[string]any{"data": map[string]any{"id": id[len(id)-1], "domain": strings.Split(r.URL.Path, "/")[5], "normalizedStatus": status, "kind": "test"}})
+		parts := strings.Split(strings.TrimSuffix(r.URL.Path, "/cancel"), "/")
+		writeJSON(t, w, map[string]any{"data": map[string]any{"id": parts[len(parts)-1], "domain": domain, "status": status, "taskKind": "test"}})
 	}))
 	defer server.Close()
 	configPath := writeTestConfig(t, server.URL)

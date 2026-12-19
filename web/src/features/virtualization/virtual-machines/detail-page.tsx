@@ -6,7 +6,7 @@ import {
 } from '@/components/request-feedback'
 import { readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
 import { useDocumentHidden } from '@/utils/use-document-hidden'
-import { lazy, Suspense, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -24,7 +24,9 @@ import {
   theme,
 } from 'antd'
 import { hasAllowedAction } from '@/features/auth'
-import { ComputeRelationsPanel } from '@/features/compute'
+import { useSplitInspectorContext } from '@/components/split-card-drawer'
+import { useWorkbenchModuleEnabled } from '@/features/modules'
+import { ComputeInteractivePaneBar, ComputeRelationsPanel } from '@/features/compute'
 import { getAIWorkbenchPathForMode, useAIPageContext } from '@/features/copilot'
 import { localeText, useI18n } from '@/i18n'
 import { formatDateTime } from '@/utils/time'
@@ -60,6 +62,7 @@ import {
   vmRecordMatchesOperation,
   vmRecordMatchesAction,
 } from './operation-feedback-model'
+import { extractVmAssetLabels, hasVmAssetLabels } from './vm-labels'
 import './detail-page.css'
 import { AnimatedIcon } from '@/components/animated-icon'
 
@@ -131,10 +134,46 @@ function buildInvestigationPath(params: {
   return getAIWorkbenchPathForMode('root_cause', search)
 }
 
-export function VirtualizationVmDetailPage() {
+const VALID_VM_DETAIL_TABS = new Set([
+  'overview',
+  'relations',
+  'operations',
+  'logs',
+  'metrics',
+  'ssh',
+  'console',
+])
+
+function resolveVmDetailTab(
+  search: string,
+  allowed: { metrics: boolean; ssh: boolean; console: boolean },
+): string {
+  const params = new URLSearchParams(search)
+  const tab = params.get('tab')
+  if (tab && VALID_VM_DETAIL_TABS.has(tab)) {
+    if (tab === 'metrics' && !allowed.metrics) return 'overview'
+    if (tab === 'ssh' && !allowed.ssh) return 'overview'
+    if (tab === 'console' && !allowed.console) return 'overview'
+    return tab
+  }
+  const focus = params.get('focus')
+  if (focus === 'operations' || focus === 'logs') return focus
+  return 'overview'
+}
+
+export interface VirtualizationVmDetailPageProps {
+  /** Optional extension slot supplied when a separate asset module is enabled. */
+  assetContextSlot?: ReactNode
+}
+
+export function VirtualizationVmDetailPage({
+  assetContextSlot,
+}: VirtualizationVmDetailPageProps = {}) {
   const navigate = useNavigate()
   const { id } = useParams()
   const location = useLocation()
+  const { inSplitInspector } = useSplitInspectorContext()
+  const { moduleEnabled: assetModuleEnabled } = useWorkbenchModuleEnabled('asset')
   const pathParts = location.pathname.split('/').filter(Boolean)
   const vmId = id ?? decodeURIComponent(pathParts[pathParts.length - 1] ?? '')
   const {
@@ -165,13 +204,23 @@ export function VirtualizationVmDetailPage() {
   const [checkingPower, setCheckingPower] = useState(false)
   const powerLock = useRef(false)
   const [metricsRange, setMetricsRange] = useState(60)
-  const [activeTab, setActiveTab] = useState(() => {
-    const params = new URLSearchParams(location.search)
-    if (params.get('focus') === 'operations' || params.get('focus') === 'logs') {
-      return params.get('focus') || 'operations'
-    }
-    return 'overview'
-  })
+  const canShowSshTab = canConnectVMs || canManageVMAccess
+  const [activeTab, setActiveTab] = useState(() =>
+    resolveVmDetailTab(location.search, {
+      metrics: canViewMetrics,
+      ssh: canShowSshTab,
+      console: canAccessConsole,
+    }),
+  )
+  useEffect(() => {
+    setActiveTab(
+      resolveVmDetailTab(location.search, {
+        metrics: canViewMetrics,
+        ssh: canShowSshTab,
+        console: canAccessConsole,
+      }),
+    )
+  }, [canAccessConsole, canShowSshTab, canViewMetrics, location.search])
   const detailQuery = useQuery({
     ...virtualizationQueries.vmDetail(vmId, virtualizationModuleEnabled && Boolean(vmId)),
     retry: false,
@@ -387,120 +436,227 @@ export function VirtualizationVmDetailPage() {
             </div>
           </div>
           {vm ? (
-            <Flex className="soha-vrt-vm-detail-actions" gap={8} wrap>
-              {canRunAction('start') ? (
-                <Button
-                  icon={<AnimatedIcon name="play-circle" />}
-                  aria-label={localeText(localeCode, '启动', 'Start')}
-                  disabled={powerBlocked || powerMutation.isPending}
-                  loading={powerMutation.isPending && powerMutation.variables?.action === 'start'}
-                  type="primary"
-                  onClick={() => void submitPower('start')}
-                >
-                  {localeText(localeCode, '启动', 'Start')}
-                </Button>
-              ) : null}
-              {canRunAction('stop') ? (
-                <Popconfirm
-                  title={localeText(
-                    localeCode,
-                    `确认停止 ${vm.name}？`,
-                    'Stop this virtual machine?',
-                  )}
-                  disabled={powerBlocked || powerMutation.isPending}
-                  onConfirm={() => submitPower('stop')}
-                >
+            inSplitInspector ? (
+              <Flex className="soha-vrt-vm-detail-actions" gap={6} wrap>
+                {canRunAction('start') ? (
                   <Button
-                    icon={<AnimatedIcon name="power" />}
-                    aria-label={localeText(localeCode, '停止', 'Stop')}
+                    size="small"
+                    icon={<AnimatedIcon name="play-circle" />}
+                    aria-label={localeText(localeCode, '启动', 'Start')}
                     disabled={powerBlocked || powerMutation.isPending}
-                    loading={powerMutation.isPending && powerMutation.variables?.action === 'stop'}
+                    loading={powerMutation.isPending && powerMutation.variables?.action === 'start'}
+                    type="primary"
+                    onClick={() => void submitPower('start')}
                   >
-                    {localeText(localeCode, '停止', 'Stop')}
+                    {localeText(localeCode, '启动', 'Start')}
                   </Button>
-                </Popconfirm>
-              ) : null}
-              {canRunAction('restart') ? (
-                <Popconfirm
-                  title={localeText(
-                    localeCode,
-                    `确认重启 ${vm.name}？`,
-                    'Restart this virtual machine?',
-                  )}
-                  disabled={powerBlocked || powerMutation.isPending}
-                  onConfirm={() => submitPower('restart')}
-                >
-                  <Button
-                    icon={<AnimatedIcon name="refresh-cw" />}
-                    aria-label={localeText(localeCode, '重启', 'Restart')}
+                ) : canRunAction('stop') ? (
+                  <Popconfirm
+                    title={localeText(
+                      localeCode,
+                      `确认停止 ${vm.name}？`,
+                      'Stop this virtual machine?',
+                    )}
                     disabled={powerBlocked || powerMutation.isPending}
-                    loading={
-                      powerMutation.isPending && powerMutation.variables?.action === 'restart'
+                    onConfirm={() => submitPower('stop')}
+                  >
+                    <Button
+                      size="small"
+                      icon={<AnimatedIcon name="power" />}
+                      aria-label={localeText(localeCode, '停止', 'Stop')}
+                      disabled={powerBlocked || powerMutation.isPending}
+                      loading={powerMutation.isPending && powerMutation.variables?.action === 'stop'}
+                    >
+                      {localeText(localeCode, '停止', 'Stop')}
+                    </Button>
+                  </Popconfirm>
+                ) : null}
+                <Button
+                  size="small"
+                  icon={<AnimatedIcon name="refresh-cw" />}
+                  aria-label={localeText(localeCode, '刷新', 'Refresh')}
+                  loading={detailQuery.isFetching}
+                  onClick={() =>
+                    void refresh([
+                      {
+                        label: localeText(localeCode, '虚拟机详情', 'VM details'),
+                        refetch: detailQuery.refetch,
+                      },
+                    ])
+                  }
+                />
+                <TableRowActionMenu
+                  targetLabel={vm.name}
+                  items={[
+                    ...(canRunAction('restart')
+                      ? [
+                          {
+                            key: 'restart',
+                            icon: <AnimatedIcon name="refresh-cw" />,
+                            label: localeText(localeCode, '重启', 'Restart'),
+                            disabled: powerBlocked || powerMutation.isPending,
+                            onClick: () => void submitPower('restart'),
+                          },
+                        ]
+                      : []),
+                    ...(canCreateVMs && vm.provider === 'pve'
+                      ? [
+                          {
+                            key: 'clone',
+                            icon: <AnimatedIcon name="copy" />,
+                            label: localeText(localeCode, '克隆', 'Clone'),
+                            onClick: () =>
+                              navigate(`/compute/virtualization/vms?clone=${encodeURIComponent(vm.id)}`),
+                          },
+                        ]
+                      : []),
+                    {
+                      key: 'investigate',
+                      icon: <AnimatedIcon name="play-circle" />,
+                      label: localeText(localeCode, 'AI 排障', 'AI investigation'),
+                      onClick: () =>
+                        navigate(
+                          buildInvestigationPath({
+                            connectionId: vm.connectionId,
+                            vmId: vm.id,
+                            namespace: vm.namespace,
+                            workload: vm.name,
+                            timeRangeMinutes: 60,
+                          }),
+                        ),
+                    },
+                    ...(canDeleteVMs && hasAllowedAction(vm.allowedActions, 'delete')
+                      ? [
+                          { type: 'divider' as const },
+                          {
+                            key: 'delete',
+                            icon: <AnimatedIcon name="trash-2" />,
+                            label: localeText(localeCode, '删除', 'Delete'),
+                            danger: true,
+                            disabled: powerBlocked || powerMutation.isPending,
+                            onClick: () => void submitPower('delete'),
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
+              </Flex>
+            ) : (
+              <Flex className="soha-vrt-vm-detail-actions" gap={8} wrap>
+                {canRunAction('start') ? (
+                  <Button
+                    icon={<AnimatedIcon name="play-circle" />}
+                    aria-label={localeText(localeCode, '启动', 'Start')}
+                    disabled={powerBlocked || powerMutation.isPending}
+                    loading={powerMutation.isPending && powerMutation.variables?.action === 'start'}
+                    type="primary"
+                    onClick={() => void submitPower('start')}
+                  >
+                    {localeText(localeCode, '启动', 'Start')}
+                  </Button>
+                ) : null}
+                {canRunAction('stop') ? (
+                  <Popconfirm
+                    title={localeText(
+                      localeCode,
+                      `确认停止 ${vm.name}？`,
+                      'Stop this virtual machine?',
+                    )}
+                    disabled={powerBlocked || powerMutation.isPending}
+                    onConfirm={() => submitPower('stop')}
+                  >
+                    <Button
+                      icon={<AnimatedIcon name="power" />}
+                      aria-label={localeText(localeCode, '停止', 'Stop')}
+                      disabled={powerBlocked || powerMutation.isPending}
+                      loading={powerMutation.isPending && powerMutation.variables?.action === 'stop'}
+                    >
+                      {localeText(localeCode, '停止', 'Stop')}
+                    </Button>
+                  </Popconfirm>
+                ) : null}
+                {canRunAction('restart') ? (
+                  <Popconfirm
+                    title={localeText(
+                      localeCode,
+                      `确认重启 ${vm.name}？`,
+                      'Restart this virtual machine?',
+                    )}
+                    disabled={powerBlocked || powerMutation.isPending}
+                    onConfirm={() => submitPower('restart')}
+                  >
+                    <Button
+                      icon={<AnimatedIcon name="refresh-cw" />}
+                      aria-label={localeText(localeCode, '重启', 'Restart')}
+                      disabled={powerBlocked || powerMutation.isPending}
+                      loading={
+                        powerMutation.isPending && powerMutation.variables?.action === 'restart'
+                      }
+                    >
+                      {localeText(localeCode, '重启', 'Restart')}
+                    </Button>
+                  </Popconfirm>
+                ) : null}
+                {canCreateVMs && vm.provider === 'pve' ? (
+                  <Button
+                    icon={<AnimatedIcon name="copy" />}
+                    onClick={() =>
+                      navigate(`/compute/virtualization/vms?clone=${encodeURIComponent(vm.id)}`)
                     }
                   >
-                    {localeText(localeCode, '重启', 'Restart')}
+                    {localeText(localeCode, '克隆', 'Clone')}
                   </Button>
-                </Popconfirm>
-              ) : null}
-              {canCreateVMs && vm.provider === 'pve' ? (
+                ) : null}
                 <Button
-                  icon={<AnimatedIcon name="copy" />}
+                  icon={<AnimatedIcon name="refresh-cw" />}
+                  aria-label={localeText(localeCode, '刷新', 'Refresh')}
+                  aria-description={localeText(
+                    localeCode,
+                    '重新读取虚拟机详情和任务记录',
+                    'Read VM details and task records again',
+                  )}
+                  loading={detailQuery.isFetching}
                   onClick={() =>
-                    navigate(`/compute/virtualization/vms?clone=${encodeURIComponent(vm.id)}`)
+                    void refresh([
+                      {
+                        label: localeText(localeCode, '虚拟机详情', 'VM details'),
+                        refetch: detailQuery.refetch,
+                      },
+                    ])
                   }
                 >
-                  {localeText(localeCode, '克隆', 'Clone')}
+                  {localeText(localeCode, '刷新', 'Refresh')}
                 </Button>
-              ) : null}
-              <Button
-                icon={<AnimatedIcon name="refresh-cw" />}
-                aria-label={localeText(localeCode, '刷新', 'Refresh')}
-                aria-description={localeText(
-                  localeCode,
-                  '重新读取虚拟机详情和任务记录',
-                  'Read VM details and task records again',
-                )}
-                loading={detailQuery.isFetching}
-                onClick={() =>
-                  void refresh([
-                    {
-                      label: localeText(localeCode, '虚拟机详情', 'VM details'),
-                      refetch: detailQuery.refetch,
-                    },
-                  ])
-                }
-              >
-                {localeText(localeCode, '刷新', 'Refresh')}
-              </Button>
-              {canDeleteVMs && hasAllowedAction(vm.allowedActions, 'delete') ? (
-                <Popconfirm
-                  title={localeText(
-                    localeCode,
-                    `确认删除 ${vm.name}？`,
-                    'Delete this virtual machine?',
-                  )}
-                  description={localeText(
-                    localeCode,
-                    '该操作会删除 Provider 中的虚拟机资源，且无法撤销。',
-                    'This permanently deletes the virtual machine from the provider.',
-                  )}
-                  disabled={powerBlocked || powerMutation.isPending}
-                  onConfirm={() => submitPower('delete')}
-                >
-                  <Button
-                    danger
-                    icon={<AnimatedIcon name="trash-2" />}
-                    aria-label={localeText(localeCode, '删除', 'Delete')}
+                {canDeleteVMs && hasAllowedAction(vm.allowedActions, 'delete') ? (
+                  <Popconfirm
+                    title={localeText(
+                      localeCode,
+                      `确认删除 ${vm.name}？`,
+                      'Delete this virtual machine?',
+                    )}
+                    description={localeText(
+                      localeCode,
+                      '该操作会删除 Provider 中的虚拟机资源，且无法撤销。',
+                      'This permanently deletes the virtual machine from the provider.',
+                    )}
                     disabled={powerBlocked || powerMutation.isPending}
-                    loading={
-                      powerMutation.isPending && powerMutation.variables?.action === 'delete'
-                    }
+                    onConfirm={() => submitPower('delete')}
                   >
-                    {localeText(localeCode, '删除', 'Delete')}
-                  </Button>
-                </Popconfirm>
-              ) : null}
-            </Flex>
+                    <Button
+                      danger
+                      icon={<AnimatedIcon name="trash-2" />}
+                      aria-label={localeText(localeCode, '删除', 'Delete')}
+                      disabled={powerBlocked || powerMutation.isPending}
+                      loading={
+                        powerMutation.isPending && powerMutation.variables?.action === 'delete'
+                      }
+                    >
+                      {localeText(localeCode, '删除', 'Delete')}
+                    </Button>
+                  </Popconfirm>
+                ) : null}
+              </Flex>
+            )
           ) : null}
         </div>
         <div className="soha-vm-record-bar">
@@ -643,62 +799,6 @@ export function VirtualizationVmDetailPage() {
             label: localeText(localeCode, '概览', 'Overview'),
             children: (
               <div className="soha-detail-stack soha-vm-overview">
-                <div className="soha-vm-entry-grid">
-                  {canViewMetrics ? (
-                    <section
-                      className="soha-vm-entry"
-                      aria-label={localeText(localeCode, '运行监测入口', 'Metrics entry')}
-                    >
-                      <AnimatedIcon name="area-chart" />
-                      <div>
-                        <h2>{localeText(localeCode, '运行监测', 'Runtime metrics')}</h2>
-                        <p>
-                          {localeText(
-                            localeCode,
-                            isRunning
-                              ? '查看 CPU、内存和网络的实际用量与变化。'
-                              : 'VM 运行后可查看 Provider 指标。',
-                            isRunning
-                              ? 'Explore CPU, memory and network usage over time.'
-                              : 'Provider metrics are available while the VM is running.',
-                          )}
-                        </p>
-                      </div>
-                      <Button disabled={!isRunning} onClick={() => setActiveTab('metrics')}>
-                        {localeText(localeCode, '查看指标', 'View metrics')}
-                      </Button>
-                    </section>
-                  ) : null}
-                  {canAccessConsole ? (
-                    <section
-                      className="soha-vm-entry"
-                      aria-label={localeText(localeCode, '控制台入口', 'Console entry')}
-                    >
-                      <AnimatedIcon name="desktop" />
-                      <div>
-                        <h2>{localeText(localeCode, 'VNC 控制台', 'VNC console')}</h2>
-                        <p>
-                          {localeText(
-                            localeCode,
-                            isRunning
-                              ? '通过浏览器访问虚拟机桌面，查看运行情况。'
-                              : '虚拟机运行后可打开桌面控制台。',
-                            isRunning
-                              ? 'Access the VM desktop in your browser to inspect its runtime.'
-                              : 'The desktop console is available while the VM is running.',
-                          )}
-                        </p>
-                      </div>
-                      <Button
-                        disabled={!isRunning}
-                        type={isRunning ? 'primary' : 'default'}
-                        onClick={() => setActiveTab('console')}
-                      >
-                        {localeText(localeCode, '打开控制台', 'Open console')}
-                      </Button>
-                    </section>
-                  ) : null}
-                </div>
                 {latestAbnormalOperation ? (
                   <ContextFeedback
                     type="error"
@@ -903,6 +1003,67 @@ export function VirtualizationVmDetailPage() {
                       </Descriptions.Item>
                     </Descriptions>
                   </section>
+
+                  <section
+                    className="soha-vm-facts soha-vm-initialization"
+                    data-testid="vm-ownership-asset-card"
+                  >
+                    <h2>
+                      {localeText(localeCode, '归属与资产上下文', 'Ownership & asset context')}
+                    </h2>
+                    {hasVmAssetLabels(vm?.labels) ? (
+                      (() => {
+                        const labels = extractVmAssetLabels(vm?.labels)
+                        return (
+                          <Descriptions
+                            size="small"
+                            column={{ xs: 1, md: 2, xl: 3 }}
+                            classNames={{
+                              label: 'soha-vm-fact-label',
+                              content: 'soha-vm-fact-value',
+                            }}
+                          >
+                            <Descriptions.Item
+                              label={localeText(localeCode, '负责人', 'Owner')}
+                            >
+                              {labels.owner || '-'}
+                            </Descriptions.Item>
+                            <Descriptions.Item label={localeText(localeCode, '团队', 'Team')}>
+                              {labels.team || '-'}
+                            </Descriptions.Item>
+                            <Descriptions.Item
+                              label={localeText(localeCode, '环境', 'Environment')}
+                            >
+                              {labels.env || '-'}
+                            </Descriptions.Item>
+                            <Descriptions.Item label={localeText(localeCode, '用途', 'Purpose')}>
+                              {labels.purpose || '-'}
+                            </Descriptions.Item>
+                            <Descriptions.Item
+                              label={localeText(localeCode, '关联资产 ID', 'Asset ID')}
+                            >
+                              {labels.assetId ? (
+                                <Text copyable>{labels.assetId}</Text>
+                              ) : (
+                                '-'
+                              )}
+                            </Descriptions.Item>
+                          </Descriptions>
+                        )
+                      })()
+                    ) : (
+                      <Text type="secondary">
+                        {localeText(
+                          localeCode,
+                          '未配置归属标签（支持 soha.io/owner、soha.io/team、soha.io/env、soha.io/purpose、soha.io/asset-id）。',
+                          'No ownership labels configured (supports soha.io/owner, soha.io/team, soha.io/env, soha.io/purpose, soha.io/asset-id).',
+                        )}
+                      </Text>
+                    )}
+                    {assetModuleEnabled && assetContextSlot ? (
+                      <div style={{ marginTop: 12 }}>{assetContextSlot}</div>
+                    ) : null}
+                  </section>
                 </div>
                 <Collapse
                   size="small"
@@ -1067,94 +1228,131 @@ export function VirtualizationVmDetailPage() {
             ? {
                 key: 'metrics',
                 label: localeText(localeCode, '监控指标', 'Metrics'),
-                children: isRunning ? (
-                  activeTab === 'metrics' ? (
-                    <Suspense
-                      fallback={
-                        <Card size="small">
-                          <Spin
-                            description={localeText(
-                              localeCode,
-                              '正在加载监控指标...',
-                              'Loading metrics...',
-                            )}
-                          />
-                        </Card>
-                      }
-                    >
-                      <VMMetricsPanel
-                        range={metricsRange}
-                        vmId={vmId}
-                        onRangeChange={setMetricsRange}
-                      />
-                    </Suspense>
-                  ) : null
-                ) : (
-                  <Card size="small">
-                    <ManagementState
-                      bordered={false}
-                      compact
-                      kind="unsupported"
-                      title={localeText(
+                children: (
+                  <>
+                    <ComputeInteractivePaneBar
+                      hint={localeText(
                         localeCode,
-                        vmDisplayStatus === 'stopped' ? 'VM 未运行' : '当前记录未确认运行',
-                        vmDisplayStatus === 'stopped'
-                          ? 'VM is not running'
-                          : 'Runtime state is not confirmed by the current record',
-                      )}
-                      description={localeText(
-                        localeCode,
-                        'VM 进入运行状态后才能采集指标数据。',
-                        'Metrics are available while the VM is running.',
+                        '窄栏内可直接查看指标，也可加宽或整页打开。',
+                        'View metrics inline or widen / open full page.',
                       )}
                     />
-                  </Card>
+                    {isRunning ? (
+                      activeTab === 'metrics' ? (
+                        <Suspense
+                          fallback={
+                            <Card size="small">
+                              <Spin
+                                description={localeText(
+                                  localeCode,
+                                  '正在加载监控指标...',
+                                  'Loading metrics...',
+                                )}
+                              />
+                            </Card>
+                          }
+                        >
+                          <VMMetricsPanel
+                            range={metricsRange}
+                            vmId={vmId}
+                            onRangeChange={setMetricsRange}
+                          />
+                        </Suspense>
+                      ) : null
+                    ) : (
+                      <Card size="small">
+                        <ManagementState
+                          bordered={false}
+                          compact
+                          kind="unsupported"
+                          title={localeText(
+                            localeCode,
+                            vmDisplayStatus === 'stopped' ? 'VM 未运行' : '当前记录未确认运行',
+                            vmDisplayStatus === 'stopped'
+                              ? 'VM is not running'
+                              : 'Runtime state is not confirmed by the current record',
+                          )}
+                          description={localeText(
+                            localeCode,
+                            'VM 进入运行状态后才能采集指标数据。',
+                            'Metrics are available while the VM is running.',
+                          )}
+                        />
+                      </Card>
+                    )}
+                  </>
                 ),
               }
             : null,
           (canConnectVMs || canManageVMAccess) && vm
-            ? { key: 'ssh', label: 'SSH 登录', children: <VMAccessPanel vm={vm} /> }
+            ? {
+                key: 'ssh',
+                label: 'SSH 登录',
+                children: (
+                  <>
+                    <ComputeInteractivePaneBar
+                      hint={localeText(
+                        localeCode,
+                        '窄栏内可直接建立 SSH 会话，也可加宽或整页打开。',
+                        'Open SSH inline or widen / open full page.',
+                      )}
+                    />
+                    <VMAccessPanel vm={vm} />
+                  </>
+                ),
+              }
             : null,
           canAccessConsole
             ? {
                 key: 'console',
                 label: localeText(localeCode, '控制台', 'Console'),
-                children: isRunning ? (
-                  <Suspense
-                    fallback={
+                children: (
+                  <>
+                    <ComputeInteractivePaneBar
+                      hint={localeText(
+                        localeCode,
+                        '窄栏内可直接操作 VNC，也可加宽或整页打开。',
+                        'Operate VNC inline or widen / open full page.',
+                      )}
+                    />
+                    {isRunning ? (
+                      <Suspense
+                        fallback={
+                          <Card size="small">
+                            <Spin
+                              description={localeText(
+                                localeCode,
+                                '正在加载控制台...',
+                                'Loading console...',
+                              )}
+                            />
+                          </Card>
+                        }
+                      >
+                        <VMConsole vmId={vmId} />
+                      </Suspense>
+                    ) : (
                       <Card size="small">
-                        <Spin
+                        <ManagementState
+                          bordered={false}
+                          compact
+                          kind="unsupported"
+                          title={localeText(
+                            localeCode,
+                            vmDisplayStatus === 'stopped' ? 'VM 未运行' : '当前记录未确认运行',
+                            vmDisplayStatus === 'stopped'
+                              ? 'VM is not running'
+                              : 'Runtime state is not confirmed by the current record',
+                          )}
                           description={localeText(
                             localeCode,
-                            '正在加载控制台...',
-                            'Loading console...',
+                            'VM 进入运行状态后才能访问控制台。',
+                            'The console is available while the VM is running.',
                           )}
                         />
                       </Card>
-                    }
-                  >
-                    <VMConsole vmId={vmId} />
-                  </Suspense>
-                ) : (
-                  <Card size="small">
-                    <ManagementState
-                      bordered={false}
-                      compact
-                      kind="unsupported"
-                      title={localeText(
-                        localeCode,
-                        vmDisplayStatus === 'stopped' ? 'VM 未运行' : '当前记录未确认运行',
-                        vmDisplayStatus === 'stopped'
-                          ? 'VM is not running'
-                          : 'Runtime state is not confirmed by the current record',
-                      )}
-                      description={localeText(
-                        localeCode,
-                        'VM 进入运行状态后才能访问控制台。',
-                        'The console is available while the VM is running.',
-                      )}
-                    />
-                  </Card>
+                    )}
+                  </>
                 ),
               }
             : null,

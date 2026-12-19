@@ -1,7 +1,7 @@
 import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { verifyGeometry } from '../fixtures/geometry'
-import { switchThemeMode } from '../fixtures/shell'
+import { activeInspector, switchThemeMode } from '../fixtures/shell'
 
 const pagePath = '/compute/virtualization/vms/vm-task52-demo'
 const apiPath = '/api/v1/virtualization/vms/vm-task52-demo'
@@ -627,7 +627,7 @@ test('metric refresh retains range and cached series, then displays a real empty
   const { state, evidence } = await vmMocks(context, page)
   state.power = 'running'
   await page.goto(pagePath)
-  await page.getByRole('button', { name: '查看指标', exact: true }).click()
+  await page.getByRole('tab', { name: '监控指标', exact: true }).click()
   await expect(page.locator('.soha-vm-metric-grid canvas').first()).toBeVisible()
   const canvasMatchesSurface = () =>
     page
@@ -968,64 +968,67 @@ for (const theme of ['light', 'dark']) {
     state.power = 'running'
     await page.goto('/compute/virtualization/vms')
     await expect(page.locator('html')).toHaveAttribute('data-theme-mode', theme)
-    await expect(page.getByRole('link', { name: state.name, exact: true })).toBeVisible()
-    const row = page
-      .getByRole('row')
-      .filter({ has: page.getByRole('link', { name: state.name, exact: true }) })
-    await expect(row.locator('[title="pve-node-01"]')).toHaveClass(/soha-metadata-tag/)
-    await expect(row.locator('[title="研发资源池"]')).toHaveClass(/soha-metadata-tag/)
-    for (const value of ['运行中', '4 vCPU', '10.20.0.42']) {
-      const box = await row.getByText(value, { exact: value !== '4 vCPU' }).boundingBox()
-      expect(box).not.toBeNull()
-      expect(box!.x + box!.width).toBeLessThan(1440)
+    const card = page.getByTestId('vm-card-vm-task52-demo')
+    await expect(card).toBeVisible()
+    await expect(card).toContainText(state.name)
+    await expect(card).toContainText('pve-node-01')
+    await expect(card).toContainText('研发资源池')
+    for (const value of ['运行中', 'vCPU4', '10.20.0.42']) {
+      await expect(card).toContainText(value)
     }
     await page.screenshot({
       path: info.outputPath(`vm-design-list-${theme}.png`),
       fullPage: true,
       animations: 'disabled',
     })
+    await page.getByRole('button', { name: '表格视图' }).click()
+    const row = page
+      .getByRole('row')
+      .filter({ has: page.getByRole('link', { name: state.name, exact: true }) })
+    await expect(row).toBeVisible()
+    for (const value of ['运行中', '4 vCPU', '10.20.0.42']) {
+      const box = await row.getByText(value, { exact: value !== '4 vCPU' }).boundingBox()
+      expect(box).not.toBeNull()
+      expect(box!.x + box!.width).toBeLessThan(1440)
+    }
     await page.getByRole('button', { name: '创建虚拟机', exact: true }).click()
-    let dialog = page.getByRole('dialog', { name: '创建虚拟机', exact: true })
-    await expect(dialog.getByText('创建计算实例', { exact: true })).toBeVisible()
-    await dialog.getByRole('button', { name: '下一步', exact: true }).click({ trial: true })
+    let inspector = activeInspector(page, 'virtualization-vm-create-inspector')
+    await expect(inspector).toBeVisible()
+    await expect(inspector.getByText('创建计算实例', { exact: true })).toBeVisible()
+    await inspector.getByRole('button', { name: '下一步', exact: true }).click({ trial: true })
     await page.screenshot({
       path: info.outputPath(`vm-design-create-${theme}.png`),
       animations: 'disabled',
     })
-    await dialog.getByRole('button', { name: /^取\s*消$/ }).click()
+    await inspector.getByRole('button', { name: /^取\s*消$/ }).click()
     await page.getByRole('button', { name: `更多操作：${state.name}`, exact: true }).focus()
     await page.keyboard.press('Enter')
     await page.getByRole('menuitem', { name: '克隆虚拟机', exact: true }).click()
-    dialog = page.getByRole('dialog', { name: '克隆虚拟机', exact: true })
-    await expect(dialog.getByText('克隆来源', { exact: true })).toBeVisible()
-    await expect(dialog.getByRole('textbox', { name: /^\*?\s*名称$/ })).toHaveValue(
+    inspector = activeInspector(page, 'virtualization-vm-create-inspector')
+    await expect(inspector.getByText('克隆来源', { exact: true })).toBeVisible()
+    await expect(inspector.getByRole('textbox', { name: /^\*?\s*名称$/ })).toHaveValue(
       `${state.name}-clone`,
     )
-    await dialog.getByRole('button', { name: '下一步', exact: true }).click({ trial: true })
+    await inspector.getByRole('button', { name: '下一步', exact: true }).click({ trial: true })
     await page.screenshot({
       path: info.outputPath(`vm-design-clone-${theme}.png`),
       animations: 'disabled',
     })
-    await dialog.getByRole('button', { name: /^取\s*消$/ }).click()
+    await inspector.getByRole('button', { name: /^取\s*消$/ }).click()
     await page.getByRole('button', { name: `更多操作：${state.name}`, exact: true }).click()
     await page.getByRole('menuitem', { name: '调整虚拟机规格', exact: true }).click()
-    dialog = page.getByRole('dialog', { name: `调整规格：${state.name}`, exact: true })
-    await expect(dialog.getByText('当前配置', { exact: false })).toBeVisible()
-    await expect(dialog.getByRole('spinbutton', { name: /^\*?\s*CPU 核数$/ })).toHaveValue('4')
-    for (let step = 0; step < 4; step++) {
-      await dialog
-        .getByRole('button', { name: step < 3 ? '下一步' : '提交调整', exact: true })
-        .click({ trial: true })
-      await page.screenshot({
-        path: info.outputPath(`vm-design-resize-${step}-${theme}.png`),
-        animations: 'disabled',
-      })
-      if (step < 3) await dialog.getByRole('button', { name: '下一步', exact: true }).click()
-    }
-    await dialog.getByRole('button', { name: /^取\s*消$/ }).click()
+    inspector = activeInspector(page, 'virtualization-vm-resize-inspector')
+    await expect(inspector.getByText('当前配置', { exact: false })).toBeVisible()
+    await expect(inspector.getByRole('spinbutton', { name: /^\*?\s*CPU 核数$/ })).toHaveValue('4')
+    await inspector.getByRole('button', { name: '提交调整', exact: true }).click({ trial: true })
+    await page.screenshot({
+      path: info.outputPath(`vm-design-resize-${theme}.png`),
+      animations: 'disabled',
+    })
+    await inspector.getByRole('button', { name: /^取\s*消$/ }).click()
     await page.getByRole('button', { name: `更多操作：${state.name}`, exact: true }).click()
     await page.getByRole('menuitem', { name: '删除虚拟机', exact: true }).click()
-    dialog = page.getByRole('dialog', { name: `删除虚拟机：${state.name}`, exact: true })
+    const dialog = page.getByRole('dialog', { name: `删除虚拟机：${state.name}`, exact: true })
     await expect(dialog.getByText('从 Provider 删除虚拟机', { exact: true })).toBeVisible()
     await dialog.getByRole('button', { name: /^取\s*消$/ }).click()
     expect(state.writes).toEqual([])
@@ -1033,35 +1036,33 @@ for (const theme of ['light', 'dark']) {
   })
 }
 
-test('VM create and clone initialize before the previous modal finishes closing', async ({
+test('VM create and clone initialize cleanly across immediate reopen', async ({
   context,
   page,
 }) => {
   const { state, evidence } = await vmMocks(context, page)
   state.design = true
   await page.goto('/compute/virtualization/vms')
+  await expect(page.getByTestId('vm-card-vm-task52-demo')).toBeVisible()
+  await page.getByRole('button', { name: '表格视图' }).click()
   await expect(page.getByRole('link', { name: state.name, exact: true })).toBeVisible()
-  // Keep the closing form mounted to exercise immediate keyboard reopening.
-  await page.addStyleTag({
-    content:
-      '.ant-zoom-leave { animation-duration: 5s !important; } .ant-modal-wrap:has(.ant-zoom-leave) { pointer-events: none !important; }',
-  })
   const create = page.getByRole('button', { name: '创建虚拟机', exact: true })
   await create.click()
-  const dialog = page.getByRole('dialog')
-  const name = dialog.getByRole('textbox', { name: /^\*?\s*名称$/ })
+  const inspector = activeInspector(page, 'virtualization-vm-create-inspector')
+  const name = inspector.getByRole('textbox', { name: /^\*?\s*名称$/ })
   await name.fill('应当清理的创建草稿')
-  await dialog.getByRole('button', { name: /^取\s*消$/ }).click()
-  await expect(page.locator('#virtual-machine-create_name')).toHaveCount(1)
+  await inspector.getByRole('button', { name: /^取\s*消$/ }).click()
+  const discardBtn = page.getByRole('dialog').getByRole('button', { name: /放弃修改/ })
+  if ((await discardBtn.count()) > 0) await discardBtn.click()
   await page.getByRole('button', { name: `更多操作：${state.name}`, exact: true }).focus()
   await page.keyboard.press('Enter')
   await page.getByRole('menuitem', { name: '克隆虚拟机', exact: true }).click()
-  await expect(dialog.getByText('克隆来源', { exact: true })).toBeVisible()
+  await expect(inspector.getByText('克隆来源', { exact: true })).toBeVisible()
   await expect(name).toHaveValue(`${state.name}-clone`)
-  await dialog.getByRole('button', { name: /^取\s*消$/ }).click()
+  await inspector.getByRole('button', { name: /^取\s*消$/ }).click()
   await create.focus()
   await page.keyboard.press('Enter')
-  await expect(dialog.getByText('创建计算实例', { exact: true })).toBeVisible()
+  await expect(inspector.getByText('创建计算实例', { exact: true })).toBeVisible()
   await expect(name).toHaveValue('')
   expect(state.writes).toEqual([])
   verifyBrowserEvidence(evidence)
@@ -1081,6 +1082,7 @@ test('VM design narrow list forms preserve geometry and reduced motion', async (
   const create = page.getByRole('button', { name: '创建虚拟机', exact: true })
   await expect(create).toBeVisible()
   await verifyGeometry(page, create)
+  await page.getByRole('button', { name: '表格视图' }).click()
   const rowTrigger = page.getByRole('button', { name: `更多操作：${state.name}`, exact: true })
   await verifyGeometry(page, rowTrigger)
   await rowTrigger.click()
@@ -1089,19 +1091,20 @@ test('VM design narrow list forms preserve geometry and reduced motion', async (
   await expect(rowMenu.getByRole('menuitem', { name: '停止虚拟机', exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
   await create.click()
-  const dialog = page.getByRole('dialog')
-  await expect(dialog.getByText('创建计算实例', { exact: true })).toBeVisible()
-  await dialog.getByRole('button', { name: '下一步', exact: true }).click({ trial: true })
-  await verifyGeometry(page, dialog.getByRole('button', { name: '下一步', exact: true }))
+  const createInspector = activeInspector(page, 'virtualization-vm-create-inspector')
+  await expect(createInspector.getByText('创建计算实例', { exact: true })).toBeVisible()
+  await createInspector.getByRole('button', { name: '下一步', exact: true }).click({ trial: true })
+  await verifyGeometry(page, createInspector.getByRole('button', { name: '下一步', exact: true }))
   await page.screenshot({
     path: info.outputPath('vm-design-create-390.png'),
     animations: 'disabled',
   })
-  await dialog.getByRole('button', { name: /^取\s*消$/ }).click()
+  await createInspector.getByRole('button', { name: /^取\s*消$/ }).click()
   await page.getByRole('button', { name: `更多操作：${state.name}`, exact: true }).click()
   await page.getByRole('menuitem', { name: '调整虚拟机规格', exact: true }).click()
-  await dialog.getByRole('button', { name: '下一步', exact: true }).click({ trial: true })
-  await verifyGeometry(page, dialog.getByRole('button', { name: '下一步', exact: true }))
+  const resizeInspector = activeInspector(page, 'virtualization-vm-resize-inspector')
+  await resizeInspector.getByRole('button', { name: '提交调整', exact: true }).click({ trial: true })
+  await verifyGeometry(page, resizeInspector.getByRole('button', { name: '提交调整', exact: true }))
   await page.screenshot({
     path: info.outputPath('vm-design-resize-390.png'),
     animations: 'disabled',

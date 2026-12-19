@@ -640,10 +640,6 @@ func runtimeMutationSecuritySurface(method, path string) (nonPlatformMutationSec
 		entry := nonPlatformMutationEntry("ComputeResource", nonPlatformMutationAction(method, path), appaccess.PermWorkspaceResourceView, false)
 		entry.DynamicPermission = true
 		return entry, true
-	case strings.HasPrefix(path, "/api/v1/compute/tasks/"):
-		// The facade delegates the domain-specific manage permission, audit, and
-		// operation record to the virtualization or Docker application service.
-		return nonPlatformMutationEntry("ComputeTask", nonPlatformMutationAction(method, path), appaccess.PermWorkspaceResourceView, false), true
 	case strings.HasPrefix(path, "/api/v1/virtualization/clusters"):
 		action := nonPlatformMutationAction(method, path)
 		permissionKey := appaccess.ManagedActionPermission(appaccess.PermVirtualizationClustersManage, action)
@@ -706,8 +702,6 @@ func dockerRuntimeMutationSecuritySurface(method, path string) (nonPlatformMutat
 		return entry, true
 	case strings.HasPrefix(path, "/api/v1/docker/ports"):
 		return nonPlatformMutationEntry("DockerPortMapping", nonPlatformMutationAction(method, path), appaccess.PermDockerPortsManage, false), true
-	case strings.HasPrefix(path, "/api/v1/docker/templates"):
-		return nonPlatformMutationEntry("DockerTemplate", nonPlatformMutationAction(method, path), appaccess.PermDockerTemplatesManage, false), true
 	case strings.HasPrefix(path, "/api/v1/docker/operations/"):
 		return nonPlatformMutationEntry("DockerOperation", nonPlatformMutationAction(method, path), appaccess.PermDockerOperationsManage, false), true
 	}

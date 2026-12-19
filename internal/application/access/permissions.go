@@ -257,8 +257,6 @@ const (
 	PermDockerServicesManage                           = "docker.services.manage"
 	PermDockerPortsView                                = "docker.ports.view"
 	PermDockerPortsManage                              = "docker.ports.manage"
-	PermDockerTemplatesView                            = "docker.templates.view"
-	PermDockerTemplatesManage                          = "docker.templates.manage"
 	PermDockerOperationsView                           = "docker.operations.view"
 	PermDockerOperationsManage                         = "docker.operations.manage"
 	PermAccessUsersView                                = "access.users.view"
@@ -702,10 +700,6 @@ var opsRolePermissionKeys = []string{
 	"docker.ports.create",
 	"docker.ports.delete",
 	"docker.ports.update",
-	PermDockerTemplatesView,
-	"docker.templates.create",
-	"docker.templates.delete",
-	"docker.templates.update",
 	PermDockerOperationsView,
 	"docker.operations.cancel",
 	"docker.operations.claim",
@@ -881,7 +875,6 @@ var developerRolePermissionKeys = []string{
 	"docker.ports.create",
 	"docker.ports.delete",
 	"docker.ports.update",
-	PermDockerTemplatesView,
 	PermDockerOperationsView,
 }
 var testerRolePermissionKeys = []string{
@@ -981,7 +974,6 @@ var readonlyRolePermissionKeys = []string{
 	PermDockerProjectsView,
 	PermDockerServicesView,
 	PermDockerPortsView,
-	PermDockerTemplatesView,
 	PermDockerOperationsView,
 }
 var auditorRolePermissionKeys = []string{

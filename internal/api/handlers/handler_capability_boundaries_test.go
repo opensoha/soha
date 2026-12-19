@@ -35,7 +35,6 @@ func TestHandlerCapabilityInterfacesStayFocused(t *testing.T) {
 		"DockerProjectStorageService":     reflect.TypeOf((*DockerProjectStorageService)(nil)).Elem(),
 		"DockerServiceRuntimeService":     reflect.TypeOf((*DockerServiceRuntimeService)(nil)).Elem(),
 		"DockerPortMappingService":        reflect.TypeOf((*DockerPortMappingService)(nil)).Elem(),
-		"DockerTemplateService":           reflect.TypeOf((*DockerTemplateService)(nil)).Elem(),
 		"DockerOperationService":          reflect.TypeOf((*DockerOperationService)(nil)).Elem(),
 		"DockerRunnerOperationService":    reflect.TypeOf((*DockerRunnerOperationService)(nil)).Elem(),
 		"DeliveryApplicationService":      reflect.TypeOf((*DeliveryApplicationService)(nil)).Elem(),

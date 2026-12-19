@@ -33,24 +33,6 @@ tools:
     requiredScopes:
       - computeDomain
       - computeResource
-  - name: compute.tasks.list
-    description: List Compute Tasks
-    riskLevel: read
-    requiredScopes:
-      - computeDomain
-      - computeTask
-  - name: compute.tasks.get
-    description: Read Compute Task
-    riskLevel: read
-    requiredScopes:
-      - computeDomain
-      - computeTask
-  - name: compute.task_logs.list
-    description: List Compute Task Logs
-    riskLevel: read
-    requiredScopes:
-      - computeDomain
-      - computeTask
   - name: gateway.manifest.read
     description: Read Gateway Manifest
     riskLevel: read

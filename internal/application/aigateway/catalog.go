@@ -1248,34 +1248,6 @@ var operationsToolCatalog = []domainaigateway.ToolCapability{
 		}),
 	},
 	{
-		Name: "compute.tasks.list", Title: "List Compute Tasks", Description: "List permission-filtered virtualization and container runtime tasks.",
-		Domain: "compute", Action: "list", RiskLevel: domainaigateway.RiskLevelRead,
-		PermissionKeys: []string{appaccess.PermAIGatewayInvoke}, RequiredScopes: []string{"computeDomain", "computeTask"}, MCPAdapterID: "compute.v1", MCPToolName: "compute.tasks.list",
-		InputSchema: gatewayObjectSchema(nil, map[string]any{
-			"domain": gatewayStringSchema("Optional task domain."), "providerKey": gatewayStringSchema("Optional provider key."),
-			"status": gatewayStringSchema("Optional normalized task status."), "category": gatewayStringSchema("Optional task category."),
-			"resourceKind": gatewayStringSchema("Optional exact resource kind."), "resourceId": gatewayStringSchema("Optional exact resource id."),
-			"sortBy": gatewayStringSchema("Optional sort field."), "sortOrder": gatewayStringSchema("Optional asc or desc order."),
-			"cursor": gatewayStringSchema("Optional task cursor."), "limit": gatewayIntegerSchema("Maximum tasks to return."),
-		}),
-	},
-	{
-		Name: "compute.tasks.get", Title: "Read Compute Task", Description: "Read one normalized compute task and its verification state.",
-		Domain: "compute", Action: "read", RiskLevel: domainaigateway.RiskLevelRead,
-		PermissionKeys: []string{appaccess.PermAIGatewayInvoke}, RequiredScopes: []string{"computeDomain", "computeTask"}, MCPAdapterID: "compute.v1", MCPToolName: "compute.tasks.get",
-		InputSchema: gatewayObjectSchema([]string{"domain", "taskId"}, map[string]any{
-			"domain": gatewayStringSchema("Task domain."), "taskId": gatewayStringSchema("Task id."),
-		}),
-	},
-	{
-		Name: "compute.task_logs.list", Title: "List Compute Task Logs", Description: "Read redacted logs for one compute task.",
-		Domain: "compute", Action: "logs", RiskLevel: domainaigateway.RiskLevelRead,
-		PermissionKeys: []string{appaccess.PermAIGatewayInvoke}, RequiredScopes: []string{"computeDomain", "computeTask"}, MCPAdapterID: "compute.v1", MCPToolName: "compute.task_logs.list",
-		InputSchema: gatewayObjectSchema([]string{"domain", "taskId"}, map[string]any{
-			"domain": gatewayStringSchema("Task domain."), "taskId": gatewayStringSchema("Task id."),
-		}),
-	},
-	{
 		Name: "k8s.workloads.snapshot.generate", Title: "Generate Kubernetes Workload Snapshot", Description: "Generate a Job, CronJob, or image-following WorkloadCronJob manifest from a scoped workload pod template without creating resources.",
 		Domain: "k8s", Action: "generate", RiskLevel: domainaigateway.RiskLevelAnalyze,
 		PermissionKeys: []string{appaccess.PermAIGatewayInvoke}, RequiredScopes: []string{"cluster", "namespace"},
@@ -1311,7 +1283,7 @@ var operationsToolCatalog = []domainaigateway.ToolCapability{
 		Name: "docker.projects.deploy.plan", Title: "Plan Docker Project Deploy", Description: "Validate and summarize a Docker Compose project action without side effects.",
 		Version: "1", Execution: &domainaigateway.ToolExecutionContract{Mode: "sync", Idempotent: true},
 		Domain: "docker", Action: "plan", RiskLevel: domainaigateway.RiskLevelAnalyze,
-		PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermDockerProjectsView, appaccess.PermDockerTemplatesView}, RequiredScopes: []string{"dockerHost", "dockerProject"},
+		PermissionKeys: []string{appaccess.PermAIGatewayInvoke, appaccess.PermDockerProjectsView}, RequiredScopes: []string{"dockerHost", "dockerProject"},
 		MCPAdapterID: "docker.v1", MCPToolName: "docker.projects.deploy.plan", InputSchema: gatewayObjectSchema([]string{"projectId"}, gatewayDockerProjectDeployProperties()),
 		InputSemantics: []domainaigateway.CapabilityValueSemantic{{Path: "/projectId", Kind: "docker.project"}},
 	},
@@ -1942,10 +1914,10 @@ func defaultSkills() []domainaigateway.SkillCapability {
 			ID:             "compute-sre",
 			Name:           "Compute SRE",
 			Category:       "platform",
-			Description:    "Read-only compute overview, resource relation, task, and task-log diagnosis.",
-			CapabilityRefs: []string{"compute.overview.read", "compute.resources.read", "compute.resource_relations.list", "compute.tasks.list", "compute.tasks.get", "compute.task_logs.list"},
+			Description:    "Read-only compute overview and resource relation diagnosis.",
+			CapabilityRefs: []string{"compute.overview.read", "compute.resources.read", "compute.resource_relations.list"},
 			PermissionKeys: []string{appaccess.PermAIGatewayInvoke},
-			RequiredScopes: []string{"computeDomain", "computeResource", "computeTask"},
+			RequiredScopes: []string{"computeDomain", "computeResource"},
 		},
 		{
 			ID:             "k8s-resource-provisioner",

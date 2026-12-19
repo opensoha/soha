@@ -240,8 +240,8 @@ describe('role permission tree model', () => {
     ['virtualization.vms.power', 'virtualization-workbench-vms'],
     ['virtualization.vms.connect', 'virtualization-workbench-vms'],
     ['virtualization.vm_access.update', 'virtualization-workbench-vms'],
-    ['virtualization.operations.retry', 'compute-workbench-tasks-operations'],
-    ['virtualization.sync.sync', 'compute-workbench-tasks-operations'],
+    ['virtualization.operations.retry', 'virtualization-workbench-vms'],
+    ['virtualization.sync.sync', 'virtualization-workbench-clusters'],
     ['docker.services.files', 'docker-workbench-projects'],
     ['docker.dlp-appeals.review', 'docker-workbench-projects'],
     ['docker.dlp-events.view', 'docker-workbench-projects'],
@@ -255,7 +255,7 @@ describe('role permission tree model', () => {
     ['docker.dlp-policy.update', 'docker-workbench-projects'],
     ['docker.dlp-policy.view', 'docker-workbench-projects'],
     ['docker.ports.update', 'docker-workbench-projects'],
-    ['docker.operations.retry', 'compute-workbench-tasks-operations'],
+    ['docker.operations.retry', 'docker-workbench-hosts'],
   ])('places compute permission %s under its owning page', (permissionKey, routeID) => {
     expect(
       nodePath(buildRolePermissionTreeData(definitions), `permission:${permissionKey}`),

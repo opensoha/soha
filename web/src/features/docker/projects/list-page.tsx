@@ -1,45 +1,30 @@
-import { SplitInspector } from '@/components/split-card-drawer'
 import { readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
-import { ComputeOperationFeedback, ComputeMutationFeedback } from '@/features/compute'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Key, ReactNode } from 'react'
 import {
-  App,
-  Button,
-  Descriptions,
-  Form,
-  Input,
-  InputNumber,
-  Segmented,
-  Select,
-  Space,
-  Switch,
-  Tabs,
-  Typography,
-} from 'antd'
+  antdSortOrder,
+  ComputeListToolbar,
+  ComputeMutationFeedback,
+  ComputeSplitLink,
+  extractTableSort,
+  useComputeSplitSelection,
+} from '@/features/compute'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
+import type { Key } from 'react'
+import { App, Button, Form, Space, Tag, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from 'react-router-dom'
+import { UNSAFE_LocationContext, useNavigate, useSearchParams } from 'react-router-dom'
 import { accessQueries } from '@/features/access'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
-import {
-  ManagementKeywordField,
-  ManagementQueryActions,
-  ManagementQueryField,
-  ManagementQueryPanel,
-} from '@/components/management-list'
-import { StepFormModal } from '@/components/step-form-modal'
 import { OperationalPlanModal } from '@/components/operational-plan-modal'
 import { MetadataTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import type { OperationalPlan } from '@opensoha/contracts/gen/ts/sohaapi'
 import { createUUID } from '@/utils/uuid'
 import { tableColumnPresets } from '@/utils/table-columns'
-import { computeQueries, latestTaskForResource, ResourceTaskActions } from '@/features/compute'
 import { localeText, useI18n } from '@/i18n'
-import { formatStatusLabel } from '@/i18n/status'
 import { sourceControlApi, sourceControlQueries } from '@/features/settings'
+import { armComputeSplitDetail } from '@/stores/platform-split-detail-store'
 import { dockerApi } from '../docker-api'
 import { dockerQueries } from '../queries'
 import type {
@@ -49,7 +34,6 @@ import type {
   DockerService,
 } from '../docker-types'
 import {
-  ARCHITECTURE_OPTIONS,
   DEFAULT_COMPOSE,
   DEFAULT_CONTAINER_PORTS,
   DockerAdminTable,
@@ -67,18 +51,15 @@ import {
   useDockerPermissions,
 } from '../shared/ui'
 import { AnimatedIcon } from '@/components/animated-icon'
+import {
+  DockerContainerCreateInspector,
+  type ComposeProjectFormValues,
+  type ContainerStartFormValues,
+  type DockerContainerCreateFormValues,
+  type DockerDeployMode,
+} from './container-create-inspector'
 
 const { Text } = Typography
-const { TextArea } = Input
-
-type ContainerStartResourceFormValues = NonNullable<DockerContainerStartInput['resources']> & {
-  memoryMiB?: number
-  memoryReservationMiB?: number
-}
-
-interface ContainerStartFormValues extends Omit<DockerContainerStartInput, 'resources'> {
-  resources?: ContainerStartResourceFormValues
-}
 
 interface DockerProjectTreeRow {
   key: string
@@ -86,13 +67,6 @@ interface DockerProjectTreeRow {
   project: DockerProject
   service?: DockerService
   children?: DockerProjectTreeRow[]
-}
-
-interface ComposeProjectFormValues extends DockerProjectInput {
-  sourceConnectionId?: string
-  sourceRepositoryId?: string
-  sourceRevision?: string
-  sourcePath?: string
 }
 
 function isSingleContainerProject(project: DockerProject) {
@@ -103,15 +77,6 @@ function projectTypeLabel(project: DockerProject, localeCode: 'zh_CN' | 'en_US')
   return isSingleContainerProject(project)
     ? localeText(localeCode, '单容器', 'Single container')
     : 'Compose'
-}
-
-function QuickStartFormSection({ children, title }: { children: ReactNode; title: string }) {
-  return (
-    <section className="soha-docker-quick-form-section">
-      <h2>{title}</h2>
-      {children}
-    </section>
-  )
 }
 
 export function buildProjectPayload(values: ComposeProjectFormValues): DockerProjectInput {
@@ -230,26 +195,22 @@ export function buildContainerStartPayload(
 }
 
 function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const initialHostId = searchParams.get('hostId') || undefined
   const [filters, setFilters] = useState<DockerFilterState>({
     page: 1,
     pageSize: embedded ? 5 : 15,
+    ...(initialHostId ? { hostId: initialHostId } : {}),
   })
-  const [filterForm] = Form.useForm<DockerFilterState>()
-  const [form] = Form.useForm<ComposeProjectFormValues>()
-  const [containerForm] = Form.useForm<ContainerStartFormValues>()
+  const [form] = Form.useForm<DockerContainerCreateFormValues>()
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [deployMode, setDeployMode] = useState<DockerDeployMode>('single_container')
   const [currentStep, setCurrentStep] = useState(0)
-  const [containerStep, setContainerStep] = useState(0)
-  const [containerDrawerOpen, setContainerDrawerOpen] = useState(false)
   const [containerSourceKind, setContainerSourceKind] = useState<'image' | 'git_dockerfile'>(
     'image',
   )
-  const [containerReviewValues, setContainerReviewValues] = useState<
-    Partial<ContainerStartFormValues>
-  >({})
+  const [quickStartHostId, setQuickStartHostId] = useState<string | undefined>(undefined)
   const [editing, setEditing] = useState<DockerProject | null>(null)
-  const [inspectedProjectId, setInspectedProjectId] = useState<string | null>(null)
-  const handleInspectProject = useCallback((projectId: string) => setInspectedProjectId(projectId), [])
   const [deployPlan, setDeployPlan] = useState<{
     action: string
     idempotencyKey: string
@@ -258,6 +219,7 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
   } | null>(null)
   const {
     dockerModuleEnabled,
+    canViewHosts,
     canCreateProjects,
     canUpdateProjects,
     canDeleteProjects,
@@ -267,20 +229,19 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
     canStopServices,
     canRestartServices,
     canViewServices,
-    canViewServiceLogs,
-    canAccessServiceTerminal,
-    canViewOperations,
   } = useDockerPermissions()
   const { hosts, hostOptions } = useDockerOptions({
     includeProjects: false,
     includeServices: false,
   })
+  const { isResourceSelected } = useComputeSplitSelection('/compute/runtimes/projects')
+  const currentPathname = useContext(UNSAFE_LocationContext)?.location?.pathname ?? null
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { message, modal } = App.useApp()
   const { localeCode } = useI18n()
   const permissionSnapshot = usePermissionSnapshot().data?.data
-  const sourceKind = Form.useWatch('sourceKind', form) || 'inline_compose'
+  const composeSourceKind = Form.useWatch('composeSourceKind', form) || 'inline_compose'
   const sourceConnectionId = Form.useWatch('sourceConnectionId', form) || ''
   const sourceRepositoryId = Form.useWatch('sourceRepositoryId', form) || ''
   const canViewSourceControl = hasPermission(
@@ -289,33 +250,51 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
   )
   const canViewUsers = hasPermission(permissionSnapshot, 'access.users.view')
   const canViewTeams = hasPermission(permissionSnapshot, 'access.groups.view')
+  const canStartContainer = canCreateProjects && canDeployProjects && canCreatePorts
+
+  useEffect(() => {
+    const paramHostId = searchParams.get('hostId') || undefined
+    const shouldQuickStart = searchParams.get('quickStart') === '1'
+    if (paramHostId) {
+      setFilters((current) =>
+        current.hostId === paramHostId ? current : { ...current, hostId: paramHostId, page: 1 },
+      )
+    }
+    if (shouldQuickStart && canStartContainer) {
+      setEditing(null)
+      setQuickStartHostId(paramHostId)
+      setDeployMode('single_container')
+      setContainerSourceKind('image')
+      setCurrentStep(0)
+      setDrawerOpen(true)
+      const next = new URLSearchParams(searchParams)
+      next.delete('quickStart')
+      setSearchParams(next, { replace: true })
+    }
+  }, [canStartContainer, searchParams, setSearchParams])
+
   const projectsQuery = useQuery(dockerQueries.projects(filters, dockerModuleEnabled))
-  const templatesQuery = useQuery(
-    dockerQueries.templates(
-      { page: 1, pageSize: 200, enabled: true },
-      dockerModuleEnabled && drawerOpen && sourceKind === 'template',
+  const isComposeMode = drawerOpen && (Boolean(editing) || deployMode === 'compose')
+  const usersQuery = useQuery(accessQueries.users(isComposeMode && canViewUsers))
+  const teamsQuery = useQuery(accessQueries.teams(isComposeMode && canViewTeams))
+  const sourceConnectionsQuery = useQuery(
+    sourceControlQueries.connections(
+      isComposeMode && canViewSourceControl && composeSourceKind === 'git',
     ),
   )
-  const usersQuery = useQuery(accessQueries.users(drawerOpen && canViewUsers))
-  const teamsQuery = useQuery(accessQueries.teams(drawerOpen && canViewTeams))
-  const sourceConnectionsQuery = useQuery(
-    sourceControlQueries.connections(drawerOpen && canViewSourceControl && sourceKind === 'git'),
-  )
   const sourceRepositoriesQuery = useQuery(
-    sourceControlQueries.repositories(sourceConnectionId, drawerOpen && sourceKind === 'git'),
+    sourceControlQueries.repositories(
+      sourceConnectionId,
+      isComposeMode && canViewSourceControl && composeSourceKind === 'git',
+    ),
   )
   const sourceBranchesQuery = useQuery(
     sourceControlQueries.branches(
       sourceConnectionId,
       sourceRepositoryId,
-      drawerOpen && sourceKind === 'git',
+      isComposeMode && canViewSourceControl && composeSourceKind === 'git',
     ),
   )
-  const templates = normalizePage(templatesQuery.data, 1, 200).items
-  const tasksQuery = useQuery({
-    ...computeQueries.tasks({ domain: 'container_runtime', limit: 100 }),
-    enabled: dockerModuleEnabled && canViewOperations,
-  })
   const saveMutation = useMutation({
     mutationFn: async (values: ComposeProjectFormValues) => {
       let resolved = {
@@ -323,16 +302,6 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
         desiredState: editing?.desiredState,
         slug: editing?.slug,
         status: editing?.status,
-      }
-      if (values.sourceKind === 'template') {
-        const template = templates.find((item) => item.id === values.templateId)
-        if (!template?.composeContent) throw new Error('所选模板没有 Compose 配置')
-        resolved = {
-          ...resolved,
-          composeContent: template.composeContent,
-          envContent: template.envContent,
-          sourceRef: template.name,
-        }
       }
       if (values.sourceKind === 'git' && !canViewSourceControl && editing?.sourceKind === 'git') {
         resolved = {
@@ -379,8 +348,9 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
       dockerApi.startContainer(buildContainerStartPayload(values)),
     onSuccess: () => {
       message.success('单容器启动任务已提交')
-      setContainerDrawerOpen(false)
-      containerForm.resetFields()
+      setDrawerOpen(false)
+      setQuickStartHostId(undefined)
+      form.resetFields()
       refreshDocker(queryClient)
     },
   })
@@ -433,10 +403,6 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
     filters.page ?? 1,
     filters.pageSize ?? (embedded ? 5 : 15),
   )
-  const inspectedProject = useMemo(
-    () => page.items.find((item) => item.id === inspectedProjectId) ?? null,
-    [inspectedProjectId, page.items],
-  )
   const projectServiceQueries = useQueries({
     queries: page.items.map((project) =>
       dockerQueries.projectServices(
@@ -445,7 +411,6 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
       ),
     ),
   })
-  const canStartContainer = canCreateProjects && canDeployProjects && canCreatePorts
   const ownerOptions = (usersQuery.data ?? []).map((user) => ({
     value: user.username,
     label: user.displayName ? `${user.displayName} (${user.username})` : user.username,
@@ -465,17 +430,14 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
     value: branch.name,
     label: branch.defaultBranch ? `${branch.name}（默认）` : branch.name,
   }))
-  const templateOptions = templates.map((template) => ({
-    value: template.id,
-    label: template.name,
-  }))
   useEffect(() => {
-    if (sourceKind !== 'git' || sourceConnectionId || !sourceConnectionsQuery.data?.length) return
+    if (composeSourceKind !== 'git' || sourceConnectionId || !sourceConnectionsQuery.data?.length)
+      return
     const connection =
       sourceConnectionsQuery.data.find((item) => item.defaultConnection) ??
       sourceConnectionsQuery.data[0]
     form.setFieldValue('sourceConnectionId', connection?.id)
-  }, [form, sourceConnectionId, sourceConnectionsQuery.data, sourceKind])
+  }, [composeSourceKind, form, sourceConnectionId, sourceConnectionsQuery.data])
   const serviceActions = [
     { action: 'restart', allowed: canRestartServices, icon: <AnimatedIcon name="refresh-cw" /> },
     { action: 'start', allowed: canStartServices, icon: <AnimatedIcon name="play-circle" /> },
@@ -526,36 +488,63 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
         : next
     })
   }, [treeRows])
+
   const applyContainerHostDefaults = (hostID?: string) => {
     const host = hosts.find((item) => item.id === hostID)
     if (host?.architecture) {
-      containerForm.setFieldsValue({ architecture: host.architecture })
+      form.setFieldsValue({ architecture: host.architecture })
     }
   }
+
+  const createInitialValues = useMemo<Partial<DockerContainerCreateFormValues>>(() => {
+    if (editing) {
+      const values = projectFormValues(editing)
+      return {
+        ...values,
+        composeSourceKind: values.sourceKind || 'inline_compose',
+      }
+    }
+    return {
+      ...(quickStartHostId ? { hostId: quickStartHostId } : {}),
+      containerSourceKind: 'image',
+      composeSourceKind: 'inline_compose',
+      composeContent: DEFAULT_COMPOSE,
+      desiredState: 'running',
+      status: 'draft',
+      ttlSeconds: 600,
+      gitBuild: {
+        repositoryUrl: '',
+        ref: 'main',
+        dockerfilePath: 'Dockerfile',
+        contextDir: '.',
+        pull: false,
+        noCache: false,
+      },
+      architecture: 'amd64',
+      protocol: 'tcp',
+      exposureScope: 'internal',
+      restartPolicy: 'unless-stopped',
+      domainScheme: 'http',
+      domainTlsEnabled: false,
+      ports: DEFAULT_CONTAINER_PORTS,
+    }
+  }, [editing, quickStartHostId])
+
   const columns: ColumnsType<DockerProjectTreeRow> = [
     {
+      key: 'name',
       title: localeText(localeCode, '项目', 'Project'),
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'name'),
       fixed: 'left',
-      width: 168,
+      width: 184,
       render: (_value, record) =>
         record.kind === 'project' ? (
           <Space orientation="vertical" size={4}>
-            <Space size={4}>
-              <Link to={`/compute/runtimes/projects/${record.project.id}`}>
-                {record.project.name}
-              </Link>
-              <Button
-                type="text"
-                size="small"
-                icon={<AnimatedIcon name="eye" />}
-                aria-label={localeText(
-                  localeCode,
-                  `速览 ${record.project.name}`,
-                  `Inspect ${record.project.name}`,
-                )}
-                onClick={() => handleInspectProject(record.project.id)}
-              />
-            </Space>
+            <ComputeSplitLink
+              to={`/compute/runtimes/projects/${encodeURIComponent(record.project.id)}`}
+              label={record.project.name}
+            />
             <MetadataTag label={projectTypeLabel(record.project, localeCode)} tone="purple" />
           </Space>
         ) : (
@@ -563,7 +552,10 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
         ),
     },
     {
+      key: 'serviceName',
       title: localeText(localeCode, '服务', 'Service'),
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'serviceName'),
       width: 148,
       render: (_value, record) =>
         record.kind === 'service' && record.service ? (
@@ -581,13 +573,19 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
         ),
     },
     {
+      key: 'status',
       title: localeText(localeCode, '状态', 'Status'),
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'status'),
       width: 96,
       render: (_value, record) =>
         statusTag(record.kind === 'service' ? record.service?.status : record.project.status),
     },
     {
+      key: 'hostId',
       title: localeText(localeCode, '主机', 'Host'),
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'hostId'),
       width: 128,
       render: (_value, record) => {
         const hostId = record.kind === 'service' ? record.service?.hostId : record.project.hostId
@@ -595,7 +593,10 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
       },
     },
     {
+      key: 'image',
       title: localeText(localeCode, '镜像', 'Image'),
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'image'),
       width: 176,
       render: (_value, record) => {
         const image =
@@ -613,31 +614,16 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
       },
     },
     {
+      key: 'ports',
       title: localeText(localeCode, '端口', 'Ports'),
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'ports'),
       width: 164,
       render: (_value, record) =>
         record.kind === 'project' && isSingleContainerProject(record.project) ? (
           renderProjectPortSummary(record.project)
         ) : (
           <Text type="secondary">-</Text>
-        ),
-    },
-    {
-      ...tableColumnPresets.task,
-      title: localeText(localeCode, '最近任务', 'Latest task'),
-      render: (_value, record) =>
-        record.kind === 'service' ? (
-          <Text type="secondary">-</Text>
-        ) : (
-          <ResourceTaskActions
-            task={latestTaskForResource(
-              canViewOperations ? (readableQueryData(tasksQuery)?.items ?? []) : [],
-              'project',
-              record.project.id,
-            )}
-            resourceKind="project"
-            resourceId={record.project.id}
-          />
         ),
     },
     {
@@ -673,7 +659,11 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
                 key: 'details',
                 icon: <AnimatedIcon name="results" />,
                 label: localeText(localeCode, '查看容器详情', 'View container details'),
-                onClick: () => navigate(`/compute/runtimes/projects/${project.id}`),
+                onClick: () => {
+                  const target = `/compute/runtimes/projects/${encodeURIComponent(project.id)}`
+                  armComputeSplitDetail(target, undefined, currentPathname)
+                  navigate(target)
+                },
               },
               ...(canDeployProjects
                 ? [
@@ -722,6 +712,7 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
                         if (saveMutation.isPending) return
                         if (!writeOutcomeUnknown(saveMutation.error)) saveMutation.reset()
                         setEditing(project)
+                        setDeployMode('compose')
                         setCurrentStep(0)
                         setDrawerOpen(true)
                       },
@@ -762,83 +753,9 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
       },
     },
   ]
+
   return (
     <>
-      {!embedded ? (
-        <div className="soha-vrt-query">
-          <ManagementQueryPanel
-            form={filterForm}
-            actions={
-              <ManagementQueryActions
-                loading={projectsQuery.isFetching}
-                onReset={() => {
-                  filterForm.resetFields()
-                  setFilters({ page: 1, pageSize: filters.pageSize ?? (embedded ? 5 : 15) })
-                }}
-              />
-            }
-            onFinish={(values) => setFilters((current) => ({ ...current, ...values, page: 1 }))}
-          >
-            <ManagementKeywordField
-              placeholder={localeText(localeCode, '项目、Slug 或来源', 'Project, slug, or source')}
-            />
-            <ManagementQueryField
-              minWidth={180}
-              width={220}
-              name="hostId"
-              label={localeText(localeCode, '主机', 'Host')}
-            >
-              <Select
-                allowClear
-                showSearch={{ optionFilterProp: 'label' }}
-                placeholder={localeText(localeCode, '全部主机', 'All hosts')}
-                options={hostOptions}
-              />
-            </ManagementQueryField>
-            <ManagementQueryField
-              minWidth={132}
-              width={150}
-              name="status"
-              label={localeText(localeCode, '状态', 'Status')}
-            >
-              <Select
-                allowClear
-                placeholder={localeText(localeCode, '全部', 'All')}
-                options={['draft', 'defined', 'running', 'stopped', 'failed'].map((item) => ({
-                  value: item,
-                  label: formatStatusLabel(item, localeCode),
-                }))}
-              />
-            </ManagementQueryField>
-            <ManagementQueryField
-              minWidth={132}
-              width={150}
-              name="sourceKind"
-              label={localeText(localeCode, '类型', 'Type')}
-            >
-              <Select
-                allowClear
-                placeholder={localeText(localeCode, '全部', 'All')}
-                options={[
-                  { value: 'compose', label: 'Compose' },
-                  {
-                    value: 'single_container',
-                    label: localeText(localeCode, '单容器', 'Single container'),
-                  },
-                ]}
-              />
-            </ManagementQueryField>
-            <ManagementQueryField
-              minWidth={150}
-              width={180}
-              name="environment"
-              label={localeText(localeCode, '环境', 'Environment')}
-            >
-              <Input allowClear placeholder="dev / test" />
-            </ManagementQueryField>
-          </ManagementQueryPanel>
-        </div>
-      ) : null}
       {canViewServices
         ? projectServiceQueries.map((query, index) => (
             <ReadFeedback
@@ -855,10 +772,6 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
       <ReadFeedback
         query={projectsQuery}
         label={localeText(localeCode, '容器项目', 'Container projects')}
-      />
-      <ReadFeedback
-        query={tasksQuery}
-        label={localeText(localeCode, '容器任务', 'Container tasks')}
       />
       <ComputeMutationFeedback
         operations={[
@@ -887,7 +800,6 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
               ),
               taskId: containerStartMutation.data?.id,
               domain: 'container_runtime',
-              canViewTask: canViewOperations,
             },
           },
           {
@@ -908,7 +820,6 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
               ),
               taskId: deployMutation.data?.id,
               domain: 'container_runtime',
-              canViewTask: canViewOperations,
             },
           },
           {
@@ -923,18 +834,95 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
               ),
               taskId: serviceActionMutation.data?.id,
               domain: 'container_runtime',
-              canViewTask: canViewOperations,
             },
           },
         ]}
       />
       <DockerAdminTable
+        toolbar={
+          !embedded ? (
+            <ComputeListToolbar
+              inline
+              leadingExtra={
+                filters.hostId ? (
+                  <Tag
+                    closable
+                    onClose={(event) => {
+                      event.preventDefault()
+                      setFilters((current) => ({ ...current, hostId: undefined, page: 1 }))
+                      if (searchParams.has('hostId')) {
+                        const next = new URLSearchParams(searchParams)
+                        next.delete('hostId')
+                        setSearchParams(next, { replace: true })
+                      }
+                    }}
+                  >
+                    {localeText(localeCode, '主机', 'Host')}:{' '}
+                    {(canViewHosts
+                      ? hostOptions.find((item) => item.value === filters.hostId)?.label
+                      : undefined) || filters.hostId}
+                  </Tag>
+                ) : null
+              }
+              search={{
+                value: filters.search ?? '',
+                onChange: (value) =>
+                  setFilters((current) => ({ ...current, search: value || undefined, page: 1 })),
+                placeholder: localeText(
+                  localeCode,
+                  '搜索项目、主机、镜像或状态',
+                  'Search project, host, or image',
+                ),
+              }}
+            />
+          ) : undefined
+        }
+        toolbarExtra={
+          !embedded ? (
+            <span className="soha-compute-toolbar__summary">
+              {localeText(localeCode, `共 ${page.total} 项`, `${page.total} total`)}
+            </span>
+          ) : undefined
+        }
+        showRefresh={!embedded}
+        refreshing={projectsQuery.isFetching || projectServiceQueries.some((query) => query.isFetching)}
+        onRefresh={() => {
+          void projectsQuery.refetch()
+          projectServiceQueries.forEach((query) => void query.refetch())
+        }}
+        primaryActions={
+          !embedded && (canStartContainer || canCreateProjects) ? (
+            <Button
+              type="primary"
+              icon={<AnimatedIcon name="plus" />}
+              onClick={() => {
+                if (saveMutation.isPending || containerStartMutation.isPending) return
+                if (!writeOutcomeUnknown(saveMutation.error)) saveMutation.reset()
+                if (!writeOutcomeUnknown(containerStartMutation.error))
+                  containerStartMutation.reset()
+                setEditing(null)
+                setQuickStartHostId(filters.hostId)
+                setContainerSourceKind('image')
+                setDeployMode(canStartContainer ? 'single_container' : 'compose')
+                setCurrentStep(0)
+                setDrawerOpen(true)
+              }}
+            >
+              {localeText(localeCode, '新建容器', 'Create container')}
+            </Button>
+          ) : undefined
+        }
         empty={
           projectsQuery.isError
             ? localeText(localeCode, '数据读取失败，请先重试', 'Read failed; retry first')
             : undefined
         }
         rowKey="key"
+        rowClassName={(record: DockerProjectTreeRow) =>
+          record.kind === 'project' && isResourceSelected(record.project.id)
+            ? 'soha-table-row-inspected'
+            : ''
+        }
         expandable={{
           expandedRowKeys,
           onExpandedRowsChange: (keys: readonly Key[]) => setExpandedRowKeys(keys.map(String)),
@@ -944,50 +932,17 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
         loading={projectsQuery.isLoading || projectServiceQueries.some((query) => query.isLoading)}
         dataSource={treeRows}
         columns={columns}
-        pagination={pageTablePagination(page, embedded, setFilters)}
-        actions={
-          !embedded ? (
-            <>
-              {canStartContainer ? (
-                <Button
-                  type="primary"
-                  icon={<AnimatedIcon name="play-circle" />}
-                  onClick={() => {
-                    setContainerSourceKind('image')
-                    setContainerReviewValues({})
-                    setContainerStep(0)
-                    setContainerDrawerOpen(true)
-                  }}
-                >
-                  {localeText(localeCode, '快速启动', 'Quick start')}
-                </Button>
-              ) : null}
-              {canCreateProjects ? (
-                <Button
-                  type="primary"
-                  icon={<AnimatedIcon name="plus" />}
-                  onClick={() => {
-                    if (saveMutation.isPending) return
-                    if (!writeOutcomeUnknown(saveMutation.error)) saveMutation.reset()
-                    setEditing(null)
-                    setCurrentStep(0)
-                    setDrawerOpen(true)
-                  }}
-                >
-                  {localeText(localeCode, '创建 Compose', 'Create Compose project')}
-                </Button>
-              ) : null}
-            </>
-          ) : null
-        }
-        enableDensity={!embedded}
-        refreshing={projectsQuery.isFetching}
-        showColumnSettings={!embedded}
-        showRefresh={!embedded}
-        onRefresh={() => {
-          void projectsQuery.refetch()
-          projectServiceQueries.forEach((query) => void query.refetch())
+        onChange={(_pagination, _filters, sorter) => {
+          const next = extractTableSort(sorter)
+          setFilters((current) =>
+            current.sortBy === next.sortBy && current.sortOrder === next.sortOrder
+              ? current
+              : { ...current, sortBy: next.sortBy, sortOrder: next.sortOrder, page: 1 },
+          )
         }}
+        pagination={pageTablePagination(page, embedded, setFilters)}
+        enableDensity={!embedded}
+        showColumnSettings={!embedded}
       />
       <OperationalPlanModal
         confirmText={
@@ -1012,973 +967,60 @@ function ProjectsTable({ embedded = false }: { embedded?: boolean }) {
             : ''
         }
       />
-      <StepFormModal
-        feedback={
-          <ComputeOperationFeedback
-            label={localeText(localeCode, '保存项目', 'Save project')}
-            pending={saveMutation.isPending}
-            error={saveMutation.error}
-            target={saveMutation.variables?.name}
-          />
-        }
-        title={
-          editing
-            ? localeText(localeCode, '编辑 Compose 项目', 'Edit Compose project')
-            : localeText(localeCode, '创建 Compose 项目', 'Create Compose project')
-        }
-        current={currentStep}
-        form={form}
-        initialValues={
-          editing
-            ? projectFormValues(editing)
-            : {
-                composeContent: DEFAULT_COMPOSE,
-                desiredState: 'running',
-                status: 'draft',
-                sourceKind: 'inline_compose',
-                ttlSeconds: 600,
-              }
-        }
-        loading={saveMutation.isPending}
+      <DockerContainerCreateInspector
         open={drawerOpen}
-        onClose={() => {
-          if (!saveMutation.isPending) setDrawerOpen(false)
+        editing={editing}
+        deployMode={deployMode}
+        onDeployModeChange={setDeployMode}
+        canStartContainer={canStartContainer}
+        canCreateProjects={canCreateProjects}
+        currentStep={currentStep}
+        onCurrentStepChange={setCurrentStep}
+        form={form}
+        initialValues={createInitialValues}
+        containerSourceKind={containerSourceKind}
+        onContainerSourceKindChange={setContainerSourceKind}
+        composeSourceKind={composeSourceKind}
+        hostOptions={hostOptions}
+        onHostChange={applyContainerHostDefaults}
+        ownerOptions={ownerOptions}
+        teamOptions={teamOptions}
+        sourceConnectionOptions={sourceConnectionOptions}
+        sourceRepositoryOptions={sourceRepositoryOptions}
+        sourceRevisionOptions={sourceRevisionOptions}
+        sourceConnectionsLoading={sourceConnectionsQuery.isLoading}
+        sourceRepositoriesLoading={sourceRepositoriesQuery.isLoading}
+        sourceBranchesLoading={sourceBranchesQuery.isLoading}
+        canViewUsers={canViewUsers}
+        canViewTeams={canViewTeams}
+        canViewSourceControl={canViewSourceControl}
+        onSelectRepository={(repositoryId) => {
+          const repository = sourceRepositoriesQuery.data?.find((item) => item.id === repositoryId)
+          form.setFieldValue('sourceRevision', repository?.defaultBranch)
         }}
-        onCurrentChange={setCurrentStep}
-        onFinish={(values) => saveMutation.mutate(values)}
-        steps={[
-          {
-            title: localeText(localeCode, '基础信息', 'Basic information'),
-            fieldNames: ['name', 'hostId', 'description'],
-            children: (
-              <>
-                <Form.Item
-                  name="name"
-                  label={localeText(localeCode, '名称', 'Name')}
-                  rules={[{ required: true }]}
-                >
-                  <Input />
-                </Form.Item>
-                <Form.Item
-                  name="hostId"
-                  label={localeText(localeCode, 'Docker 主机', 'Docker host')}
-                  rules={[{ required: true }]}
-                >
-                  <Select showSearch={{ optionFilterProp: 'label' }} options={hostOptions} />
-                </Form.Item>
-                <Form.Item name="description" label={localeText(localeCode, '描述', 'Description')}>
-                  <TextArea rows={3} maxLength={1000} showCount />
-                </Form.Item>
-              </>
-            ),
-          },
-          {
-            title: localeText(localeCode, '项目设置', 'Project settings'),
-            fieldNames: ['environment', 'owner', 'team', 'ttlSeconds'],
-            children: (
-              <div className="soha-form-grid-2">
-                <Form.Item name="environment" label={localeText(localeCode, '环境', 'Environment')}>
-                  <Input />
-                </Form.Item>
-                <Form.Item name="owner" label={localeText(localeCode, '负责人', 'Owner')}>
-                  <Select
-                    allowClear
-                    disabled={!canViewUsers}
-                    showSearch={{ optionFilterProp: 'label' }}
-                    options={ownerOptions}
-                  />
-                </Form.Item>
-                <Form.Item name="team" label={localeText(localeCode, '团队', 'Team')}>
-                  <Select
-                    allowClear
-                    disabled={!canViewTeams}
-                    showSearch={{ optionFilterProp: 'label' }}
-                    options={teamOptions}
-                  />
-                </Form.Item>
-                <Form.Item
-                  name="ttlSeconds"
-                  label={localeText(localeCode, 'TTL 秒数', 'TTL seconds')}
-                  rules={[
-                    {
-                      required: true,
-                      message: localeText(localeCode, '请输入 TTL', 'Enter a TTL'),
-                    },
-                  ]}
-                >
-                  <InputNumber id="ttlSeconds" min={60} precision={0} className="soha-full-width" />
-                </Form.Item>
-              </div>
-            ),
-          },
-          {
-            title: localeText(localeCode, '部署来源', 'Deployment source'),
-            fieldNames:
-              sourceKind === 'template'
-                ? ['sourceKind', 'templateId']
-                : sourceKind === 'url'
-                  ? ['sourceKind', 'sourceRef']
-                  : sourceKind === 'git' && canViewSourceControl
-                    ? [
-                        'sourceKind',
-                        'sourceConnectionId',
-                        'sourceRepositoryId',
-                        'sourceRevision',
-                        'sourcePath',
-                      ]
-                    : ['sourceKind'],
-            children: (
-              <>
-                <Form.Item
-                  name="sourceKind"
-                  label={localeText(localeCode, '来源类型', 'Source type')}
-                  rules={[{ required: true }]}
-                >
-                  <Segmented
-                    block
-                    options={[
-                      {
-                        value: 'inline_compose',
-                        label: localeText(localeCode, '在线编辑', 'Inline editor'),
-                      },
-                      { value: 'url', label: localeText(localeCode, '在线获取', 'Remote URL') },
-                      {
-                        value: 'git',
-                        label: localeText(localeCode, 'Git 仓库', 'Git repository'),
-                        disabled: !canViewSourceControl && editing?.sourceKind !== 'git',
-                      },
-                      {
-                        value: 'template',
-                        label: localeText(localeCode, '项目模板', 'Project template'),
-                      },
-                    ]}
-                    onChange={(value) => {
-                      if (value === 'inline_compose') {
-                        form.setFieldsValue({
-                          sourceRef: undefined,
-                          sourceConnectionId: undefined,
-                          sourceRepositoryId: undefined,
-                          sourceRevision: undefined,
-                          sourcePath: undefined,
-                          templateId: undefined,
-                        })
-                      } else if (value === 'git') {
-                        form.setFieldsValue({ templateId: undefined, sourcePath: 'compose.yaml' })
-                      } else if (value === 'url') {
-                        form.setFieldsValue({
-                          sourceRef: undefined,
-                          sourceConnectionId: undefined,
-                          sourceRepositoryId: undefined,
-                          sourceRevision: undefined,
-                          sourcePath: undefined,
-                          templateId: undefined,
-                        })
-                      } else {
-                        form.setFieldsValue({
-                          sourceConnectionId: undefined,
-                          sourceRepositoryId: undefined,
-                          sourceRevision: undefined,
-                          sourcePath: undefined,
-                        })
-                      }
-                    }}
-                  />
-                </Form.Item>
-                {sourceKind === 'inline_compose' ? (
-                  <Tabs
-                    items={[
-                      {
-                        key: 'compose',
-                        label: 'Compose',
-                        children: (
-                          <Form.Item name="composeContent" preserve rules={[{ required: true }]}>
-                            <TextArea rows={14} spellCheck={false} />
-                          </Form.Item>
-                        ),
-                      },
-                      {
-                        key: 'env',
-                        label: '.env',
-                        children: (
-                          <Form.Item name="envContent" preserve>
-                            <TextArea rows={10} spellCheck={false} />
-                          </Form.Item>
-                        ),
-                      },
-                    ]}
-                  />
-                ) : null}
-                {sourceKind === 'url' ? (
-                  <Form.Item
-                    name="sourceRef"
-                    label="Compose URL"
-                    rules={[
-                      { required: true, message: '请输入 Compose URL' },
-                      { pattern: /^https:\/\//i, message: '仅支持 HTTPS URL' },
-                    ]}
-                  >
-                    <Input placeholder="https://example.com/compose.yaml" />
-                  </Form.Item>
-                ) : null}
-                {sourceKind === 'template' ? (
-                  <Form.Item
-                    name="templateId"
-                    label={localeText(localeCode, '项目模板', 'Project template')}
-                    rules={[{ required: true }]}
-                  >
-                    <Select
-                      showSearch={{ optionFilterProp: 'label' }}
-                      loading={templatesQuery.isLoading}
-                      options={templateOptions}
-                    />
-                  </Form.Item>
-                ) : null}
-                {sourceKind === 'git' && canViewSourceControl ? (
-                  <div className="soha-form-grid-2">
-                    <Form.Item
-                      name="sourceConnectionId"
-                      label={localeText(localeCode, '代码源', 'Source connection')}
-                      rules={[{ required: true }]}
-                    >
-                      <Select
-                        showSearch={{ optionFilterProp: 'label' }}
-                        loading={sourceConnectionsQuery.isLoading}
-                        options={sourceConnectionOptions}
-                        onChange={() =>
-                          form.setFieldsValue({
-                            sourceRepositoryId: undefined,
-                            sourceRevision: undefined,
-                          })
-                        }
-                      />
-                    </Form.Item>
-                    <Form.Item
-                      name="sourceRepositoryId"
-                      label={localeText(localeCode, 'Git 仓库', 'Git repository')}
-                      rules={[{ required: true }]}
-                    >
-                      <Select
-                        showSearch={{ optionFilterProp: 'label' }}
-                        loading={sourceRepositoriesQuery.isLoading}
-                        options={sourceRepositoryOptions}
-                        onChange={(repositoryId) => {
-                          const repository = sourceRepositoriesQuery.data?.find(
-                            (item) => item.id === repositoryId,
-                          )
-                          form.setFieldValue('sourceRevision', repository?.defaultBranch)
-                        }}
-                      />
-                    </Form.Item>
-                    <Form.Item
-                      name="sourceRevision"
-                      label={localeText(localeCode, '分支', 'Branch')}
-                      rules={[{ required: true }]}
-                    >
-                      <Select
-                        showSearch={{ optionFilterProp: 'label' }}
-                        loading={sourceBranchesQuery.isLoading}
-                        options={sourceRevisionOptions}
-                      />
-                    </Form.Item>
-                    <Form.Item
-                      name="sourcePath"
-                      label={localeText(localeCode, 'Compose 文件', 'Compose file')}
-                      rules={[{ required: true }]}
-                    >
-                      <Input placeholder="compose.yaml" />
-                    </Form.Item>
-                  </div>
-                ) : null}
-                {sourceKind === 'git' && !canViewSourceControl ? (
-                  <Form.Item label={localeText(localeCode, 'Git 来源', 'Git source')}>
-                    <Input value={editing?.sourceRef} disabled />
-                  </Form.Item>
-                ) : null}
-              </>
-            ),
-          },
-        ]}
-        submitText={localeText(localeCode, '保存', 'Save')}
-        width={780}
-      />
-      <StepFormModal
-        feedback={
-          <ComputeOperationFeedback
-            label={localeText(localeCode, '启动容器', 'Start container')}
-            pending={containerStartMutation.isPending}
-            error={containerStartMutation.error}
-            target={containerStartMutation.variables?.name}
-          />
+        pending={
+          deployMode === 'single_container' && !editing
+            ? containerStartMutation.isPending
+            : saveMutation.isPending
         }
-        title={localeText(localeCode, '快速启动 Docker 应用', 'Quick start Docker application')}
-        current={containerStep}
-        form={containerForm}
-        initialValues={{
-          sourceKind: 'image',
-          gitBuild: {
-            ref: 'main',
-            dockerfilePath: 'Dockerfile',
-            contextDir: '.',
-            pull: false,
-            noCache: false,
-          },
-          architecture: 'amd64',
-          protocol: 'tcp',
-          exposureScope: 'internal',
-          restartPolicy: 'unless-stopped',
-          domainScheme: 'http',
-          domainTlsEnabled: false,
-          ports: DEFAULT_CONTAINER_PORTS,
-        }}
-        loading={containerStartMutation.isPending}
-        open={containerDrawerOpen}
-        onClose={() => {
-          if (!containerStartMutation.isPending) setContainerDrawerOpen(false)
-        }}
-        onCurrentChange={(nextStep) => {
-          if (nextStep === 3) {
-            setContainerReviewValues(containerForm.getFieldsValue(true))
-          }
-          setContainerStep(nextStep)
-        }}
-        onFinish={(values) => containerStartMutation.mutate(values)}
-        steps={[
-          {
-            title: localeText(localeCode, '来源', 'Source'),
-            fieldNames: [
-              'sourceKind',
-              'name',
-              'hostId',
-              'image',
-              ['gitBuild', 'repositoryUrl'],
-              ['gitBuild', 'ref'],
-              ['gitBuild', 'dockerfilePath'],
-              ['gitBuild', 'contextDir'],
-            ],
-            children: (
-              <div className="soha-docker-quick-form">
-                <QuickStartFormSection title={localeText(localeCode, '来源方式', 'Source type')}>
-                  <Form.Item
-                    name="sourceKind"
-                    label={localeText(localeCode, '应用来源', 'Application source')}
-                    rules={[{ required: true }]}
-                  >
-                    <Segmented
-                      block
-                      onChange={(value) =>
-                        setContainerSourceKind(value as 'image' | 'git_dockerfile')
-                      }
-                      options={[
-                        {
-                          value: 'image',
-                          label: localeText(localeCode, '已有镜像', 'Existing image'),
-                          icon: <AnimatedIcon name="cloud" />,
-                        },
-                        {
-                          value: 'git_dockerfile',
-                          label: localeText(localeCode, 'Git 构建', 'Git build'),
-                          icon: <AnimatedIcon name="git-branch" />,
-                        },
-                      ]}
-                    />
-                  </Form.Item>
-                </QuickStartFormSection>
-                <QuickStartFormSection
-                  title={localeText(localeCode, '应用与目标', 'Application and target')}
-                >
-                  <div className="soha-form-grid-2">
-                    <Form.Item
-                      name="name"
-                      label={localeText(localeCode, '应用名称', 'Application name')}
-                      rules={[{ required: true }]}
-                    >
-                      <Input placeholder="preview-api" />
-                    </Form.Item>
-                    <Form.Item
-                      name="hostId"
-                      label={localeText(localeCode, 'Docker 主机', 'Docker host')}
-                      rules={[{ required: true }]}
-                    >
-                      <Select
-                        showSearch={{ optionFilterProp: 'label' }}
-                        options={hostOptions}
-                        onChange={applyContainerHostDefaults}
-                      />
-                    </Form.Item>
-                    <Form.Item
-                      name="architecture"
-                      label={localeText(localeCode, '架构', 'Architecture')}
-                    >
-                      <Select options={ARCHITECTURE_OPTIONS} />
-                    </Form.Item>
-                  </div>
-                </QuickStartFormSection>
-                <QuickStartFormSection
-                  title={localeText(localeCode, '镜像与构建', 'Image and build')}
-                >
-                  <Form.Item
-                    name="image"
-                    label={
-                      containerSourceKind === 'git_dockerfile'
-                        ? localeText(localeCode, '构建镜像', 'Build image')
-                        : localeText(localeCode, '镜像', 'Image')
-                    }
-                    rules={[{ required: true }]}
-                  >
-                    <Input
-                      placeholder={
-                        containerSourceKind === 'git_dockerfile'
-                          ? 'preview-api:git-main'
-                          : 'nginx:alpine'
-                      }
-                    />
-                  </Form.Item>
-                  {containerSourceKind === 'git_dockerfile' ? (
-                    <>
-                      <Form.Item
-                        name={['gitBuild', 'repositoryUrl']}
-                        label={localeText(localeCode, 'Git 仓库', 'Git repository')}
-                        rules={[
-                          { required: true },
-                          {
-                            pattern: /^(https?|ssh):\/\/[^\s]+$/i,
-                            message: localeText(
-                              localeCode,
-                              '请输入有效的仓库 URL',
-                              'Enter a valid repository URL',
-                            ),
-                          },
-                        ]}
-                      >
-                        <Input placeholder="https://github.com/org/repository.git" />
-                      </Form.Item>
-                      <div className="soha-form-grid-3">
-                        <Form.Item
-                          name={['gitBuild', 'ref']}
-                          label={localeText(
-                            localeCode,
-                            '分支 / Tag / Commit',
-                            'Branch / Tag / Commit',
-                          )}
-                          rules={[{ required: true }]}
-                        >
-                          <Input placeholder="main" />
-                        </Form.Item>
-                        <Form.Item
-                          name={['gitBuild', 'dockerfilePath']}
-                          label="Dockerfile"
-                          rules={[{ required: true }]}
-                        >
-                          <Input placeholder="Dockerfile" />
-                        </Form.Item>
-                        <Form.Item
-                          name={['gitBuild', 'contextDir']}
-                          label={localeText(localeCode, '构建目录', 'Build context')}
-                          rules={[{ required: true }]}
-                        >
-                          <Input placeholder="." />
-                        </Form.Item>
-                      </div>
-                      <div className="soha-form-grid-2">
-                        <Form.Item
-                          name={['gitBuild', 'pull']}
-                          label={localeText(
-                            localeCode,
-                            '拉取最新基础镜像',
-                            'Pull latest base image',
-                          )}
-                          valuePropName="checked"
-                        >
-                          <Switch />
-                        </Form.Item>
-                        <Form.Item
-                          name={['gitBuild', 'noCache']}
-                          label={localeText(localeCode, '禁用构建缓存', 'Disable build cache')}
-                          valuePropName="checked"
-                        >
-                          <Switch />
-                        </Form.Item>
-                      </div>
-                    </>
-                  ) : (
-                    <Form.Item
-                      name="imagePullPolicy"
-                      label={localeText(localeCode, '拉取策略', 'Pull policy')}
-                    >
-                      <Select
-                        allowClear
-                        options={['always', 'missing', 'never'].map((item) => ({
-                          value: item,
-                          label: item,
-                        }))}
-                      />
-                    </Form.Item>
-                  )}
-                </QuickStartFormSection>
-              </div>
-            ),
-          },
-          {
-            title: localeText(localeCode, '运行配置', 'Runtime configuration'),
-            fieldNames: ['restartPolicy', 'environmentVariables', 'resources'],
-            children: (
-              <>
-                <div className="soha-form-grid-2">
-                  <Form.Item
-                    name="restartPolicy"
-                    label={localeText(localeCode, '重启策略', 'Restart policy')}
-                  >
-                    <Select
-                      options={['unless-stopped', 'always', 'on-failure', 'no'].map((item) => ({
-                        value: item,
-                        label: item,
-                      }))}
-                    />
-                  </Form.Item>
-                  <Form.Item
-                    name="environment"
-                    label={localeText(localeCode, '环境', 'Environment')}
-                  >
-                    <Input />
-                  </Form.Item>
-                  <Form.Item name="owner" label={localeText(localeCode, '负责人', 'Owner')}>
-                    <Input />
-                  </Form.Item>
-                  <Form.Item name="team" label={localeText(localeCode, '团队', 'Team')}>
-                    <Input />
-                  </Form.Item>
-                  <Form.Item
-                    name="ttlSeconds"
-                    label={localeText(localeCode, 'TTL 秒数', 'TTL seconds')}
-                  >
-                    <InputNumber min={0} className="soha-full-width" />
-                  </Form.Item>
-                  <Form.Item name="command" label={localeText(localeCode, '启动命令', 'Command')}>
-                    <Input />
-                  </Form.Item>
-                  <Form.Item name="entrypoint" label="Entrypoint">
-                    <Input />
-                  </Form.Item>
-                </div>
-                <Form.List name="environmentVariables">
-                  {(fields, { add, remove }) => (
-                    <div className="soha-mb-md soha-stack-md">
-                      {fields.map((field, index) => (
-                        <div key={field.key} className="soha-docker-env-grid">
-                          <Form.Item
-                            name={[field.name, 'name']}
-                            label={
-                              index === 0 ? localeText(localeCode, '变量名', 'Variable') : undefined
-                            }
-                          >
-                            <Input placeholder="APP_ENV" />
-                          </Form.Item>
-                          <Form.Item
-                            name={[field.name, 'value']}
-                            label={
-                              index === 0 ? localeText(localeCode, '变量值', 'Value') : undefined
-                            }
-                          >
-                            <Input />
-                          </Form.Item>
-                          <Button
-                            className={index === 0 ? 'mt-8' : undefined}
-                            type="text"
-                            danger
-                            icon={<AnimatedIcon name="minus-circle" />}
-                            onClick={() => remove(field.name)}
-                          />
-                        </div>
-                      ))}
-                      <Button type="dashed" icon={<AnimatedIcon name="plus" />} onClick={() => add({})}>
-                        {localeText(localeCode, '添加环境变量', 'Add environment variable')}
-                      </Button>
-                    </div>
-                  )}
-                </Form.List>
-                <div className="soha-form-grid-3">
-                  <Form.Item
-                    name={['resources', 'cpus']}
-                    label={localeText(localeCode, 'CPU 限制', 'CPU limit')}
-                  >
-                    <InputNumber min={0} step={0.1} className="soha-full-width" />
-                  </Form.Item>
-                  <Form.Item
-                    name={['resources', 'memoryMiB']}
-                    label={localeText(localeCode, '内存限制 MiB', 'Memory limit MiB')}
-                  >
-                    <InputNumber min={0} className="soha-full-width" />
-                  </Form.Item>
-                  <Form.Item
-                    name={['resources', 'memoryReservationMiB']}
-                    label={localeText(localeCode, '内存预留 MiB', 'Memory reservation MiB')}
-                  >
-                    <InputNumber min={0} className="soha-full-width" />
-                  </Form.Item>
-                </div>
-                <Form.Item name="envContent" label=".env">
-                  <TextArea rows={7} spellCheck={false} placeholder="KEY=value" />
-                </Form.Item>
-              </>
-            ),
-          },
-          {
-            title: localeText(localeCode, '网络与存储', 'Network and storage'),
-            fieldNames: ['ports', 'volumes', 'network'],
-            children: (
-              <>
-                <Form.List name="ports">
-                  {(fields, { add, remove }) => (
-                    <div className="soha-mb-md soha-stack-md">
-                      {fields.map((field, index) => (
-                        <div key={field.key} className="soha-bordered-box">
-                          <div className="soha-mb-sm soha-row-between">
-                            <Text strong>
-                              {localeText(localeCode, `端口 ${index + 1}`, `Port ${index + 1}`)}
-                            </Text>
-                            {fields.length > 1 ? (
-                              <Button
-                                type="text"
-                                danger
-                                icon={<AnimatedIcon name="minus-circle" />}
-                                onClick={() => remove(field.name)}
-                              />
-                            ) : null}
-                          </div>
-                          <div className="soha-form-grid-4">
-                            <Form.Item
-                              name={[field.name, 'name']}
-                              label={localeText(localeCode, '名称', 'Name')}
-                            >
-                              <Input placeholder="http" />
-                            </Form.Item>
-                            <Form.Item
-                              name={[field.name, 'containerPort']}
-                              label={localeText(localeCode, '容器端口', 'Container port')}
-                              rules={[{ required: true }]}
-                            >
-                              <InputNumber min={1} max={65535} className="soha-full-width" />
-                            </Form.Item>
-                            <Form.Item
-                              name={[field.name, 'hostPort']}
-                              label={localeText(localeCode, '主机端口', 'Host port')}
-                              rules={[{ required: true }]}
-                            >
-                              <InputNumber min={1} max={65535} className="soha-full-width" />
-                            </Form.Item>
-                            <Form.Item
-                              name={[field.name, 'hostIp']}
-                              label={localeText(localeCode, '监听 IP', 'Listen IP')}
-                            >
-                              <Input placeholder="0.0.0.0" />
-                            </Form.Item>
-                            <Form.Item
-                              name={[field.name, 'protocol']}
-                              label={localeText(localeCode, '协议', 'Protocol')}
-                            >
-                              <Select
-                                options={[
-                                  { value: 'tcp', label: 'tcp' },
-                                  { value: 'udp', label: 'udp' },
-                                ]}
-                              />
-                            </Form.Item>
-                            <Form.Item
-                              name={[field.name, 'exposureScope']}
-                              label={localeText(localeCode, '暴露范围', 'Exposure')}
-                            >
-                              <Select
-                                options={['internal', 'vpn', 'public'].map((item) => ({
-                                  value: item,
-                                  label: item,
-                                }))}
-                              />
-                            </Form.Item>
-                            <Form.Item
-                              name={[field.name, 'domainName']}
-                              label={localeText(localeCode, '访问域名', 'Domain name')}
-                            >
-                              <Input placeholder="preview.internal.example.com" />
-                            </Form.Item>
-                            <Form.Item
-                              name={[field.name, 'domainScheme']}
-                              label={localeText(localeCode, '域名协议', 'Scheme')}
-                            >
-                              <Select
-                                options={[
-                                  { value: 'http', label: 'http' },
-                                  { value: 'https', label: 'https' },
-                                ]}
-                              />
-                            </Form.Item>
-                            <Form.Item
-                              name={[field.name, 'domainTlsEnabled']}
-                              label="TLS"
-                              valuePropName="checked"
-                            >
-                              <Switch />
-                            </Form.Item>
-                          </div>
-                        </div>
-                      ))}
-                      <Button
-                        type="dashed"
-                        icon={<AnimatedIcon name="plus" />}
-                        onClick={() =>
-                          add({
-                            hostIp: '0.0.0.0',
-                            protocol: 'tcp',
-                            exposureScope: 'internal',
-                            domainScheme: 'http',
-                            domainTlsEnabled: false,
-                          })
-                        }
-                      >
-                        {localeText(localeCode, '添加端口', 'Add port')}
-                      </Button>
-                    </div>
-                  )}
-                </Form.List>
-                <Form.List name="volumes">
-                  {(fields, { add, remove }) => (
-                    <div className="soha-mb-md soha-stack-md">
-                      {fields.map((field, index) => (
-                        <div key={field.key} className="soha-bordered-box">
-                          <div className="soha-mb-sm soha-row-between">
-                            <Text strong>
-                              {localeText(localeCode, `卷 ${index + 1}`, `Volume ${index + 1}`)}
-                            </Text>
-                            <Button
-                              type="text"
-                              danger
-                              icon={<AnimatedIcon name="minus-circle" />}
-                              onClick={() => remove(field.name)}
-                            />
-                          </div>
-                          <div className="soha-form-grid-4">
-                            <Form.Item
-                              name={[field.name, 'name']}
-                              label={localeText(localeCode, '名称', 'Name')}
-                            >
-                              <Input placeholder="data" />
-                            </Form.Item>
-                            <Form.Item
-                              name={[field.name, 'type']}
-                              label={localeText(localeCode, '类型', 'Type')}
-                            >
-                              <Select
-                                options={[
-                                  { value: 'bind', label: 'bind' },
-                                  { value: 'volume', label: 'volume' },
-                                ]}
-                              />
-                            </Form.Item>
-                            <Form.Item
-                              name={[field.name, 'source']}
-                              label={localeText(localeCode, '来源', 'Source')}
-                            >
-                              <Input
-                                placeholder={localeText(
-                                  localeCode,
-                                  '/data/app 或 app-data',
-                                  '/data/app or app-data',
-                                )}
-                              />
-                            </Form.Item>
-                            <Form.Item
-                              name={[field.name, 'target']}
-                              label={localeText(localeCode, '挂载路径', 'Mount path')}
-                            >
-                              <Input placeholder="/var/lib/app" />
-                            </Form.Item>
-                            <Form.Item
-                              name={[field.name, 'readOnly']}
-                              label={localeText(localeCode, '只读', 'Read-only')}
-                              valuePropName="checked"
-                            >
-                              <Switch />
-                            </Form.Item>
-                          </div>
-                        </div>
-                      ))}
-                      <Button
-                        type="dashed"
-                        icon={<AnimatedIcon name="plus" />}
-                        onClick={() => add({ type: 'bind', readOnly: false })}
-                      >
-                        {localeText(localeCode, '添加卷', 'Add volume')}
-                      </Button>
-                    </div>
-                  )}
-                </Form.List>
-                <Form.Item
-                  name="network"
-                  label={localeText(localeCode, '外部网络', 'External network')}
-                >
-                  <Input
-                    placeholder={localeText(
-                      localeCode,
-                      'traefik 或已有 Docker network',
-                      'traefik or an existing Docker network',
-                    )}
-                  />
-                </Form.Item>
-              </>
-            ),
-          },
-          {
-            title: localeText(localeCode, '确认启动', 'Review'),
-            children: (
-              <Descriptions
-                bordered
-                column={2}
-                size="small"
-                items={[
-                  {
-                    key: 'source',
-                    label: localeText(localeCode, '来源', 'Source'),
-                    children:
-                      containerSourceKind === 'git_dockerfile'
-                        ? localeText(localeCode, 'Git 构建', 'Git build')
-                        : localeText(localeCode, '已有镜像', 'Existing image'),
-                  },
-                  {
-                    key: 'name',
-                    label: localeText(localeCode, '应用', 'Application'),
-                    children: containerReviewValues.name || '-',
-                  },
-                  {
-                    key: 'host',
-                    label: localeText(localeCode, 'Docker 主机', 'Docker host'),
-                    children:
-                      hostOptions.find((item) => item.value === containerReviewValues.hostId)
-                        ?.label ||
-                      containerReviewValues.hostId ||
-                      '-',
-                  },
-                  {
-                    key: 'image',
-                    label:
-                      containerSourceKind === 'git_dockerfile'
-                        ? localeText(localeCode, '构建镜像', 'Build image')
-                        : localeText(localeCode, '镜像', 'Image'),
-                    children: containerReviewValues.image || '-',
-                  },
-                  ...(containerSourceKind === 'git_dockerfile'
-                    ? [
-                        {
-                          key: 'repository',
-                          label: localeText(localeCode, 'Git 仓库', 'Git repository'),
-                          children: containerReviewValues.gitBuild?.repositoryUrl || '-',
-                        },
-                        {
-                          key: 'ref',
-                          label: localeText(localeCode, '版本', 'Revision'),
-                          children: containerReviewValues.gitBuild?.ref || 'main',
-                        },
-                      ]
-                    : []),
-                  {
-                    key: 'ports',
-                    label: localeText(localeCode, '端口', 'Ports'),
-                    children: localeText(
-                      localeCode,
-                      `${containerReviewValues.ports?.length || 0} 项`,
-                      `${containerReviewValues.ports?.length || 0}`,
-                    ),
-                  },
-                  {
-                    key: 'volumes',
-                    label: localeText(localeCode, '卷', 'Volumes'),
-                    children: localeText(
-                      localeCode,
-                      `${containerReviewValues.volumes?.length || 0} 项`,
-                      `${containerReviewValues.volumes?.length || 0}`,
-                    ),
-                  },
-                ]}
-              />
-            ),
-          },
-        ]}
-        submitText={localeText(localeCode, '启动', 'Start')}
-        width={820}
-      />
-      <SplitInspector
-        title={inspectedProject?.name}
-        width={400}
-        destroyOnHidden
-        open={Boolean(inspectedProject)}
-        onOpenFull={
-          inspectedProject
-            ? () => navigate(`/compute/runtimes/projects/${encodeURIComponent(inspectedProject.id)}`)
-            : undefined
+        error={
+          deployMode === 'single_container' && !editing
+            ? containerStartMutation.error
+            : saveMutation.error
         }
-        onClose={() => setInspectedProjectId(null)}
-        dataTestId="docker-project-inspector"
-      >
-        {inspectedProject ? (
-          <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-            <Descriptions
-              size="small"
-              column={1}
-              items={[
-                {
-                  key: 'host',
-                  label: localeText(localeCode, '主机', 'Host'),
-                  children:
-                    hostOptions.find((item) => item.value === inspectedProject.hostId)?.label ||
-                    inspectedProject.hostId ||
-                    '-',
-                },
-                {
-                  key: 'status',
-                  label: localeText(localeCode, '状态', 'Status'),
-                  children: statusTag(inspectedProject.status),
-                },
-                {
-                  key: 'sourceKind',
-                  label: localeText(localeCode, '类型', 'Type'),
-                  children: projectTypeLabel(inspectedProject, localeCode),
-                },
-                {
-                  key: 'services',
-                  label: localeText(localeCode, '服务数', 'Services'),
-                  children: isSingleContainerProject(inspectedProject)
-                    ? 1
-                    : (servicesByProject.get(inspectedProject.id)?.length ?? 0),
-                },
-              ]}
-            />
-            <Space wrap>
-              {canViewServiceLogs ? (
-                <Button
-                  icon={<AnimatedIcon name="results" />}
-                  onClick={() =>
-                    navigate(
-                      `/compute/runtimes/projects/${encodeURIComponent(inspectedProject.id)}?tab=logs`,
-                    )
-                  }
-                >
-                  {localeText(localeCode, '查看日志', 'View logs')}
-                </Button>
-              ) : null}
-              {canAccessServiceTerminal ? (
-                <Button
-                  icon={<AnimatedIcon name="code" />}
-                  onClick={() =>
-                    navigate(
-                      `/compute/runtimes/projects/${encodeURIComponent(inspectedProject.id)}?tab=terminal`,
-                    )
-                  }
-                >
-                  {localeText(localeCode, '打开 Shell', 'Open Shell')}
-                </Button>
-              ) : null}
-            </Space>
-          </Space>
-        ) : null}
-      </SplitInspector>
+        errorTarget={
+          deployMode === 'single_container' && !editing
+            ? containerStartMutation.variables?.name
+            : saveMutation.variables?.name
+        }
+        onStartContainer={(values) => containerStartMutation.mutate(values)}
+        onSaveProject={(values) => saveMutation.mutate(values)}
+        onClose={() => {
+          setDrawerOpen(false)
+          setEditing(null)
+          setQuickStartHostId(undefined)
+        }}
+      />
     </>
   )
 }

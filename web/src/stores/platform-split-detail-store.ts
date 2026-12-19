@@ -2,6 +2,8 @@ import { create } from 'zustand'
 import { useAuthStore } from './auth-store'
 import { usePlatformScopeStore } from './platform-scope-store'
 
+export type SplitDetailDomain = 'platform' | 'compute'
+
 export interface SplitDetailLocation {
   pathname: string
   search: string
@@ -15,11 +17,13 @@ interface SplitDetailEntry extends SplitDetailLocation {
 export interface ArmSplitDetailOptions {
   fromPathname?: string | null
   fromList?: boolean
+  domain?: SplitDetailDomain
   clusterId?: string | null
   sessionGeneration?: number | null
 }
 
 interface PlatformSplitDetailState {
+  domain: SplitDetailDomain | null
   background: SplitDetailLocation | null
   detailPathname: string | null
   detailSearch: string
@@ -30,13 +34,18 @@ interface PlatformSplitDetailState {
   armedTarget: string | null
   armedFromPathname: string | null
   armedFromList: boolean
+  armedDomain: SplitDetailDomain | null
   armedClusterId: string | null
   armedSessionGeneration: number | null
   arm: (targetPath: string, options?: ArmSplitDetailOptions) => void
   activate: (
     background: SplitDetailLocation,
     detail: SplitDetailEntry,
-    meta: { clusterId: string | null; sessionGeneration: number | null },
+    meta: {
+      domain?: SplitDetailDomain
+      clusterId: string | null
+      sessionGeneration: number | null
+    },
   ) => void
   syncDetail: (detail: SplitDetailEntry, navigationType: 'POP' | 'PUSH' | 'REPLACE') => void
   clearArmed: () => void
@@ -44,6 +53,7 @@ interface PlatformSplitDetailState {
 }
 
 const INITIAL_SPLIT_STATE = {
+  domain: null as SplitDetailDomain | null,
   background: null as SplitDetailLocation | null,
   detailPathname: null as string | null,
   detailSearch: '',
@@ -54,6 +64,7 @@ const INITIAL_SPLIT_STATE = {
   armedTarget: null as string | null,
   armedFromPathname: null as string | null,
   armedFromList: false,
+  armedDomain: null as SplitDetailDomain | null,
   armedClusterId: null as string | null,
   armedSessionGeneration: null as number | null,
 }
@@ -67,9 +78,18 @@ export function normalizeSplitPathname(path: string): string {
   }
 }
 
+function inferSplitDetailDomain(pathname: string): SplitDetailDomain {
+  const normalized = normalizeSplitPathname(pathname)
+  return normalized.startsWith('/compute/') ? 'compute' : 'platform'
+}
+
 function splitDetailResourceKey(detail: SplitDetailEntry): string {
+  const normalizedPath = normalizeSplitPathname(detail.pathname)
+  if (inferSplitDetailDomain(normalizedPath) === 'compute') {
+    return normalizedPath
+  }
   const namespace = new URLSearchParams(detail.search).get('namespace')?.trim() ?? ''
-  return `${normalizeSplitPathname(detail.pathname)}?${namespace}`
+  return `${normalizedPath}?${namespace}`
 }
 
 export function previousSplitDetailOffset(
@@ -91,10 +111,14 @@ export const usePlatformSplitDetailStore = create<PlatformSplitDetailState>((set
     const armedTarget = targetPath.split(/[?#]/, 1)[0]
     const armedFromPathname = options?.fromPathname ?? null
     const armedFromList = options?.fromList ?? true
+    const armedDomain = options?.domain ?? inferSplitDetailDomain(armedTarget)
+    // Compute workbench is cluster-agnostic and must stay isolated from K8s clusterId scope.
     const armedClusterId =
-      options && 'clusterId' in options
-        ? (options.clusterId ?? null)
-        : (usePlatformScopeStore?.getState?.()?.clusterId ?? null)
+      armedDomain === 'compute'
+        ? null
+        : options && 'clusterId' in options
+          ? (options.clusterId ?? null)
+          : (usePlatformScopeStore?.getState?.()?.clusterId ?? null)
     const armedSessionGeneration =
       options && 'sessionGeneration' in options
         ? (options.sessionGeneration ?? null)
@@ -103,22 +127,26 @@ export const usePlatformSplitDetailStore = create<PlatformSplitDetailState>((set
       armedTarget,
       armedFromPathname,
       armedFromList,
+      armedDomain,
       armedClusterId,
       armedSessionGeneration,
     })
   },
   activate: (background, detail, meta) => {
+    const domain = meta.domain ?? inferSplitDetailDomain(detail.pathname)
     set({
+      domain,
       background,
       detailPathname: detail.pathname,
       detailSearch: detail.search,
-      clusterId: meta.clusterId,
+      clusterId: domain === 'compute' ? null : meta.clusterId,
       sessionGeneration: meta.sessionGeneration,
       history: [detail],
       historyIndex: 0,
       armedTarget: null,
       armedFromPathname: null,
       armedFromList: false,
+      armedDomain: null,
       armedClusterId: null,
       armedSessionGeneration: null,
     })
@@ -147,6 +175,7 @@ export const usePlatformSplitDetailStore = create<PlatformSplitDetailState>((set
       armedTarget: null,
       armedFromPathname: null,
       armedFromList: false,
+      armedDomain: null,
       armedClusterId: null,
       armedSessionGeneration: null,
     })
@@ -157,6 +186,7 @@ export const usePlatformSplitDetailStore = create<PlatformSplitDetailState>((set
       current.armedTarget === null &&
       current.armedFromPathname === null &&
       !current.armedFromList &&
+      current.armedDomain === null &&
       current.armedClusterId === null &&
       current.armedSessionGeneration === null
     ) {
@@ -166,6 +196,7 @@ export const usePlatformSplitDetailStore = create<PlatformSplitDetailState>((set
       armedTarget: null,
       armedFromPathname: null,
       armedFromList: false,
+      armedDomain: null,
       armedClusterId: null,
       armedSessionGeneration: null,
     })
@@ -173,6 +204,7 @@ export const usePlatformSplitDetailStore = create<PlatformSplitDetailState>((set
   clear: () => {
     const current = get()
     if (
+      current.domain === null &&
       current.background === null &&
       current.detailPathname === null &&
       current.detailSearch === '' &&
@@ -182,6 +214,7 @@ export const usePlatformSplitDetailStore = create<PlatformSplitDetailState>((set
       current.armedTarget === null &&
       current.armedFromPathname === null &&
       !current.armedFromList &&
+      current.armedDomain === null &&
       current.armedClusterId === null &&
       current.armedSessionGeneration === null
     ) {
@@ -191,31 +224,59 @@ export const usePlatformSplitDetailStore = create<PlatformSplitDetailState>((set
   },
 }))
 
-export function armPlatformSplitDetail(
-  to: string,
-  event?: {
-    metaKey?: boolean
-    ctrlKey?: boolean
-    shiftKey?: boolean
-    altKey?: boolean
-    button?: number
-    currentTarget?: EventTarget | null
-  },
-  fromPathname?: string | null,
-) {
-  if (
+export const useSplitDetailStore = usePlatformSplitDetailStore
+
+type SplitTriggerEvent = {
+  metaKey?: boolean
+  ctrlKey?: boolean
+  shiftKey?: boolean
+  altKey?: boolean
+  button?: number
+  currentTarget?: EventTarget | null
+}
+
+function isPlainLeftClick(event?: SplitTriggerEvent): boolean {
+  return !(
     event &&
     (event.metaKey ||
       event.ctrlKey ||
       event.shiftKey ||
       event.altKey ||
       (typeof event.button === 'number' && event.button !== 0))
-  ) {
-    return
-  }
-  const fromList =
-    event?.currentTarget instanceof Element
-      ? !event.currentTarget.closest('.soha-split-card-drawer, .soha-split-card-drawer-floating')
-      : true
-  usePlatformSplitDetailStore.getState().arm(to, { fromPathname, fromList })
+  )
+}
+
+function isFromListSurface(event?: SplitTriggerEvent): boolean {
+  return event?.currentTarget instanceof Element
+    ? !event.currentTarget.closest('.soha-split-card-drawer, .soha-split-card-drawer-floating')
+    : true
+}
+
+export function armPlatformSplitDetail(
+  to: string,
+  event?: SplitTriggerEvent,
+  fromPathname?: string | null,
+) {
+  if (!isPlainLeftClick(event)) return
+  usePlatformSplitDetailStore.getState().arm(to, {
+    fromPathname,
+    fromList: isFromListSurface(event),
+  })
+}
+
+export const armSplitDetail = armPlatformSplitDetail
+
+/** Arm Pane-4 split detail navigation for Compute routes without attaching K8s cluster scope. */
+export function armComputeSplitDetail(
+  to: string,
+  event?: SplitTriggerEvent,
+  fromPathname?: string | null,
+) {
+  if (!isPlainLeftClick(event)) return
+  usePlatformSplitDetailStore.getState().arm(to, {
+    fromPathname,
+    fromList: isFromListSurface(event),
+    domain: 'compute',
+    clusterId: null,
+  })
 }

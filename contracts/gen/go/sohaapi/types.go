@@ -2421,7 +2421,6 @@ const (
 	ComputeFeatureProviderRead    ComputeFeatureID = "provider_read"
 	ComputeFeatureProviderWrite   ComputeFeatureID = "provider_write"
 	ComputeFeatureRelations       ComputeFeatureID = "relations"
-	ComputeFeatureTaskActions     ComputeFeatureID = "task_actions"
 	ComputeFeatureWorkbench       ComputeFeatureID = "workbench"
 )
 
@@ -2435,8 +2434,6 @@ func (e ComputeFeatureID) Valid() bool {
 	case ComputeFeatureProviderWrite:
 		return true
 	case ComputeFeatureRelations:
-		return true
-	case ComputeFeatureTaskActions:
 		return true
 	case ComputeFeatureWorkbench:
 		return true
@@ -2636,11 +2633,11 @@ const (
 	ComputeResourceKindContainer   ComputeResourceKind = "container"
 	ComputeResourceKindFlavor      ComputeResourceKind = "flavor"
 	ComputeResourceKindImage       ComputeResourceKind = "image"
+	ComputeResourceKindNode        ComputeResourceKind = "node"
 	ComputeResourceKindPort        ComputeResourceKind = "port"
 	ComputeResourceKindProject     ComputeResourceKind = "project"
 	ComputeResourceKindRuntimeHost ComputeResourceKind = "runtime_host"
 	ComputeResourceKindService     ComputeResourceKind = "service"
-	ComputeResourceKindTemplate    ComputeResourceKind = "template"
 	ComputeResourceKindVM          ComputeResourceKind = "vm"
 )
 
@@ -2659,6 +2656,8 @@ func (e ComputeResourceKind) Valid() bool {
 		return true
 	case ComputeResourceKindImage:
 		return true
+	case ComputeResourceKindNode:
+		return true
 	case ComputeResourceKindPort:
 		return true
 	case ComputeResourceKindProject:
@@ -2666,8 +2665,6 @@ func (e ComputeResourceKind) Valid() bool {
 	case ComputeResourceKindRuntimeHost:
 		return true
 	case ComputeResourceKindService:
-		return true
-	case ComputeResourceKindTemplate:
 		return true
 	case ComputeResourceKindVM:
 		return true
@@ -2715,204 +2712,6 @@ func (e ComputeSectionStatus) Valid() bool {
 	case ComputeSectionStatusOK:
 		return true
 	case ComputeSectionStatusUnavailable:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ComputeTaskAction.
-const (
-	ComputeTaskActionCancel ComputeTaskAction = "cancel"
-	ComputeTaskActionLogs   ComputeTaskAction = "logs"
-	ComputeTaskActionRetry  ComputeTaskAction = "retry"
-)
-
-// Valid indicates whether the value is a known member of the ComputeTaskAction enum.
-func (e ComputeTaskAction) Valid() bool {
-	switch e {
-	case ComputeTaskActionCancel:
-		return true
-	case ComputeTaskActionLogs:
-		return true
-	case ComputeTaskActionRetry:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ComputeTaskCategory.
-const (
-	ComputeTaskCategoryBuild     ComputeTaskCategory = "build"
-	ComputeTaskCategoryLifecycle ComputeTaskCategory = "lifecycle"
-	ComputeTaskCategoryOperation ComputeTaskCategory = "operation"
-	ComputeTaskCategorySync      ComputeTaskCategory = "sync"
-)
-
-// Valid indicates whether the value is a known member of the ComputeTaskCategory enum.
-func (e ComputeTaskCategory) Valid() bool {
-	switch e {
-	case ComputeTaskCategoryBuild:
-		return true
-	case ComputeTaskCategoryLifecycle:
-		return true
-	case ComputeTaskCategoryOperation:
-		return true
-	case ComputeTaskCategorySync:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ComputeTaskDomain.
-const (
-	ComputeTaskDomainContainerRuntime ComputeTaskDomain = "container_runtime"
-	ComputeTaskDomainVirtualization   ComputeTaskDomain = "virtualization"
-)
-
-// Valid indicates whether the value is a known member of the ComputeTaskDomain enum.
-func (e ComputeTaskDomain) Valid() bool {
-	switch e {
-	case ComputeTaskDomainContainerRuntime:
-		return true
-	case ComputeTaskDomainVirtualization:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ComputeTaskHeartbeatStatus.
-const (
-	ComputeTaskHeartbeatStatusFresh       ComputeTaskHeartbeatStatus = "fresh"
-	ComputeTaskHeartbeatStatusNotRequired ComputeTaskHeartbeatStatus = "not_required"
-	ComputeTaskHeartbeatStatusStale       ComputeTaskHeartbeatStatus = "stale"
-	ComputeTaskHeartbeatStatusUnknown     ComputeTaskHeartbeatStatus = "unknown"
-)
-
-// Valid indicates whether the value is a known member of the ComputeTaskHeartbeatStatus enum.
-func (e ComputeTaskHeartbeatStatus) Valid() bool {
-	switch e {
-	case ComputeTaskHeartbeatStatusFresh:
-		return true
-	case ComputeTaskHeartbeatStatusNotRequired:
-		return true
-	case ComputeTaskHeartbeatStatusStale:
-		return true
-	case ComputeTaskHeartbeatStatusUnknown:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ComputeTaskResultStatus.
-const (
-	ComputeTaskResultStatusAccepted  ComputeTaskResultStatus = "accepted"
-	ComputeTaskResultStatusFailed    ComputeTaskResultStatus = "failed"
-	ComputeTaskResultStatusSucceeded ComputeTaskResultStatus = "succeeded"
-	ComputeTaskResultStatusUnknown   ComputeTaskResultStatus = "unknown"
-)
-
-// Valid indicates whether the value is a known member of the ComputeTaskResultStatus enum.
-func (e ComputeTaskResultStatus) Valid() bool {
-	switch e {
-	case ComputeTaskResultStatusAccepted:
-		return true
-	case ComputeTaskResultStatusFailed:
-		return true
-	case ComputeTaskResultStatusSucceeded:
-		return true
-	case ComputeTaskResultStatusUnknown:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ComputeTaskStatus.
-const (
-	ComputeTaskStatusCanceled  ComputeTaskStatus = "canceled"
-	ComputeTaskStatusFailed    ComputeTaskStatus = "failed"
-	ComputeTaskStatusQueued    ComputeTaskStatus = "queued"
-	ComputeTaskStatusRunning   ComputeTaskStatus = "running"
-	ComputeTaskStatusSucceeded ComputeTaskStatus = "succeeded"
-	ComputeTaskStatusTimeout   ComputeTaskStatus = "timeout"
-	ComputeTaskStatusUnknown   ComputeTaskStatus = "unknown"
-)
-
-// Valid indicates whether the value is a known member of the ComputeTaskStatus enum.
-func (e ComputeTaskStatus) Valid() bool {
-	switch e {
-	case ComputeTaskStatusCanceled:
-		return true
-	case ComputeTaskStatusFailed:
-		return true
-	case ComputeTaskStatusQueued:
-		return true
-	case ComputeTaskStatusRunning:
-		return true
-	case ComputeTaskStatusSucceeded:
-		return true
-	case ComputeTaskStatusTimeout:
-		return true
-	case ComputeTaskStatusUnknown:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ComputeTaskStreamEventType.
-const (
-	ComputeTaskStreamEventTypeError     ComputeTaskStreamEventType = "error"
-	ComputeTaskStreamEventTypeHeartbeat ComputeTaskStreamEventType = "heartbeat"
-	ComputeTaskStreamEventTypeSnapshot  ComputeTaskStreamEventType = "snapshot"
-	ComputeTaskStreamEventTypeTerminal  ComputeTaskStreamEventType = "terminal"
-	ComputeTaskStreamEventTypeUpdated   ComputeTaskStreamEventType = "updated"
-)
-
-// Valid indicates whether the value is a known member of the ComputeTaskStreamEventType enum.
-func (e ComputeTaskStreamEventType) Valid() bool {
-	switch e {
-	case ComputeTaskStreamEventTypeError:
-		return true
-	case ComputeTaskStreamEventTypeHeartbeat:
-		return true
-	case ComputeTaskStreamEventTypeSnapshot:
-		return true
-	case ComputeTaskStreamEventTypeTerminal:
-		return true
-	case ComputeTaskStreamEventTypeUpdated:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ComputeTaskVerificationStatus.
-const (
-	ComputeTaskVerificationStatusFailed      ComputeTaskVerificationStatus = "failed"
-	ComputeTaskVerificationStatusPending     ComputeTaskVerificationStatus = "pending"
-	ComputeTaskVerificationStatusUnknown     ComputeTaskVerificationStatus = "unknown"
-	ComputeTaskVerificationStatusUnsupported ComputeTaskVerificationStatus = "unsupported"
-	ComputeTaskVerificationStatusVerified    ComputeTaskVerificationStatus = "verified"
-)
-
-// Valid indicates whether the value is a known member of the ComputeTaskVerificationStatus enum.
-func (e ComputeTaskVerificationStatus) Valid() bool {
-	switch e {
-	case ComputeTaskVerificationStatusFailed:
-		return true
-	case ComputeTaskVerificationStatusPending:
-		return true
-	case ComputeTaskVerificationStatusUnknown:
-		return true
-	case ComputeTaskVerificationStatusUnsupported:
-		return true
-	case ComputeTaskVerificationStatusVerified:
 		return true
 	default:
 		return false
@@ -19212,24 +19011,6 @@ func (e ExecuteKubernetesWorkloadActionConditionalParamsAction) Valid() bool {
 	}
 }
 
-// Defines values for ListComputeTasksParamsSortOrder.
-const (
-	Asc  ListComputeTasksParamsSortOrder = "asc"
-	Desc ListComputeTasksParamsSortOrder = "desc"
-)
-
-// Valid indicates whether the value is a known member of the ListComputeTasksParamsSortOrder enum.
-func (e ListComputeTasksParamsSortOrder) Valid() bool {
-	switch e {
-	case Asc:
-		return true
-	case Desc:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for ListAssistantMeshAssetsParamsView.
 const (
 	Mine   ListAssistantMeshAssetsParamsView = "mine"
@@ -19566,6 +19347,78 @@ func (e ListWorkflowCatalogParamsKind) Valid() bool {
 	}
 }
 
+// Defines values for ListDockerHostsParamsSortOrder.
+const (
+	ListDockerHostsParamsSortOrderAsc  ListDockerHostsParamsSortOrder = "asc"
+	ListDockerHostsParamsSortOrderDesc ListDockerHostsParamsSortOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the ListDockerHostsParamsSortOrder enum.
+func (e ListDockerHostsParamsSortOrder) Valid() bool {
+	switch e {
+	case ListDockerHostsParamsSortOrderAsc:
+		return true
+	case ListDockerHostsParamsSortOrderDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListDockerOperationsParamsSortOrder.
+const (
+	ListDockerOperationsParamsSortOrderAsc  ListDockerOperationsParamsSortOrder = "asc"
+	ListDockerOperationsParamsSortOrderDesc ListDockerOperationsParamsSortOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the ListDockerOperationsParamsSortOrder enum.
+func (e ListDockerOperationsParamsSortOrder) Valid() bool {
+	switch e {
+	case ListDockerOperationsParamsSortOrderAsc:
+		return true
+	case ListDockerOperationsParamsSortOrderDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListDockerPortMappingsParamsSortOrder.
+const (
+	ListDockerPortMappingsParamsSortOrderAsc  ListDockerPortMappingsParamsSortOrder = "asc"
+	ListDockerPortMappingsParamsSortOrderDesc ListDockerPortMappingsParamsSortOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the ListDockerPortMappingsParamsSortOrder enum.
+func (e ListDockerPortMappingsParamsSortOrder) Valid() bool {
+	switch e {
+	case ListDockerPortMappingsParamsSortOrderAsc:
+		return true
+	case ListDockerPortMappingsParamsSortOrderDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListDockerProjectsParamsSortOrder.
+const (
+	ListDockerProjectsParamsSortOrderAsc  ListDockerProjectsParamsSortOrder = "asc"
+	ListDockerProjectsParamsSortOrderDesc ListDockerProjectsParamsSortOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the ListDockerProjectsParamsSortOrder enum.
+func (e ListDockerProjectsParamsSortOrder) Valid() bool {
+	switch e {
+	case ListDockerProjectsParamsSortOrderAsc:
+		return true
+	case ListDockerProjectsParamsSortOrderDesc:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetOriginalDockerProjectDeploymentParamsAction.
 const (
 	Build    GetOriginalDockerProjectDeploymentParamsAction = "build"
@@ -19599,6 +19452,24 @@ func (e GetOriginalDockerProjectDeploymentParamsAction) Valid() bool {
 	case Start:
 		return true
 	case Stop:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListDockerServicesParamsSortOrder.
+const (
+	ListDockerServicesParamsSortOrderAsc  ListDockerServicesParamsSortOrder = "asc"
+	ListDockerServicesParamsSortOrderDesc ListDockerServicesParamsSortOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the ListDockerServicesParamsSortOrder enum.
+func (e ListDockerServicesParamsSortOrder) Valid() bool {
+	switch e {
+	case ListDockerServicesParamsSortOrderAsc:
+		return true
+	case ListDockerServicesParamsSortOrderDesc:
 		return true
 	default:
 		return false
@@ -19698,6 +19569,60 @@ func (e ListSpaceMapAssistantVisitsParamsScope) Valid() bool {
 	case SpaceMapAssistantVisitQueryScopeOrganization:
 		return true
 	case SpaceMapAssistantVisitQueryScopeSelf:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListVirtualizationFlavorsParamsSortOrder.
+const (
+	ListVirtualizationFlavorsParamsSortOrderAsc  ListVirtualizationFlavorsParamsSortOrder = "asc"
+	ListVirtualizationFlavorsParamsSortOrderDesc ListVirtualizationFlavorsParamsSortOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the ListVirtualizationFlavorsParamsSortOrder enum.
+func (e ListVirtualizationFlavorsParamsSortOrder) Valid() bool {
+	switch e {
+	case ListVirtualizationFlavorsParamsSortOrderAsc:
+		return true
+	case ListVirtualizationFlavorsParamsSortOrderDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListVirtualizationImagesParamsSortOrder.
+const (
+	ListVirtualizationImagesParamsSortOrderAsc  ListVirtualizationImagesParamsSortOrder = "asc"
+	ListVirtualizationImagesParamsSortOrderDesc ListVirtualizationImagesParamsSortOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the ListVirtualizationImagesParamsSortOrder enum.
+func (e ListVirtualizationImagesParamsSortOrder) Valid() bool {
+	switch e {
+	case ListVirtualizationImagesParamsSortOrderAsc:
+		return true
+	case ListVirtualizationImagesParamsSortOrderDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListVirtualMachinesParamsSortOrder.
+const (
+	ListVirtualMachinesParamsSortOrderAsc  ListVirtualMachinesParamsSortOrder = "asc"
+	ListVirtualMachinesParamsSortOrderDesc ListVirtualMachinesParamsSortOrder = "desc"
+)
+
+// Valid indicates whether the value is a known member of the ListVirtualMachinesParamsSortOrder enum.
+func (e ListVirtualMachinesParamsSortOrder) Valid() bool {
+	switch e {
+	case ListVirtualMachinesParamsSortOrderAsc:
+		return true
+	case ListVirtualMachinesParamsSortOrderDesc:
 		return true
 	default:
 		return false
@@ -24244,6 +24169,23 @@ type ComputeAccessSourceListEnvelope struct {
 // ComputeAccessSourceType defines model for ComputeAccessSourceType.
 type ComputeAccessSourceType string
 
+// ComputeActionReceipt defines model for ComputeActionReceipt.
+type ComputeActionReceipt struct {
+	Action      string              `json:"action"`
+	CreatedAt   *time.Time          `json:"createdAt,omitempty"`
+	Domain      ComputeDomain       `json:"domain"`
+	ID          string              `json:"id"`
+	ProviderKey string              `json:"providerKey"`
+	Status      string              `json:"status"`
+	Summary     string              `json:"summary,omitempty"`
+	Target      *ComputeResourceRef `json:"target,omitempty"`
+}
+
+// ComputeActionReceiptEnvelope defines model for ComputeActionReceiptEnvelope.
+type ComputeActionReceiptEnvelope struct {
+	Data ComputeActionReceipt `json:"data"`
+}
+
 // ComputeAgentOverviewSection defines model for ComputeAgentOverviewSection.
 type ComputeAgentOverviewSection struct {
 	Status   ComputeSectionStatus `json:"status"`
@@ -24328,7 +24270,6 @@ type ComputeOverview struct {
 	ProviderHealth   []ComputeProviderHealth                `json:"providerHealth"`
 	RuntimeWorkloads *ComputeRuntimeWorkloadOverviewSection `json:"runtimeWorkloads,omitempty"`
 	Runtimes         *ComputeRuntimeOverviewSection         `json:"runtimes,omitempty"`
-	Tasks            *ComputeTaskOverviewSection            `json:"tasks,omitempty"`
 	Virtualization   *ComputeVirtualizationOverviewSection  `json:"virtualization,omitempty"`
 	Warnings         []ComputeWarning                       `json:"warnings"`
 }
@@ -24553,154 +24494,6 @@ type ComputeRuntimeWorkloadSummary struct {
 
 // ComputeSectionStatus defines model for ComputeSectionStatus.
 type ComputeSectionStatus string
-
-// ComputeTaskAction defines model for ComputeTaskAction.
-type ComputeTaskAction string
-
-// ComputeTaskCategory defines model for ComputeTaskCategory.
-type ComputeTaskCategory string
-
-// ComputeTaskDomain defines model for ComputeTaskDomain.
-type ComputeTaskDomain string
-
-// ComputeTaskEnvelope defines model for ComputeTaskEnvelope.
-type ComputeTaskEnvelope struct {
-	Data ComputeTaskView `json:"data"`
-}
-
-// ComputeTaskFailure defines model for ComputeTaskFailure.
-type ComputeTaskFailure struct {
-	Code       string     `json:"code"`
-	Message    string     `json:"message,omitempty"`
-	ObservedAt *time.Time `json:"observedAt,omitempty"`
-	Retryable  bool       `json:"retryable,omitempty"`
-}
-
-// ComputeTaskHeartbeat defines model for ComputeTaskHeartbeat.
-type ComputeTaskHeartbeat struct {
-	ObservedAt     *time.Time                 `json:"observedAt,omitempty"`
-	Status         ComputeTaskHeartbeatStatus `json:"status"`
-	TimeoutSeconds int                        `json:"timeoutSeconds,omitempty"`
-}
-
-// ComputeTaskHeartbeatStatus defines model for ComputeTaskHeartbeatStatus.
-type ComputeTaskHeartbeatStatus string
-
-// ComputeTaskListEnvelope defines model for ComputeTaskListEnvelope.
-type ComputeTaskListEnvelope struct {
-	Items      []ComputeTaskView `json:"items"`
-	NextCursor string            `json:"nextCursor,omitempty"`
-}
-
-// ComputeTaskLog defines model for ComputeTaskLog.
-type ComputeTaskLog struct {
-	CreatedAt time.Time `json:"createdAt"`
-	ID        string    `json:"id"`
-	LogLevel  string    `json:"logLevel"`
-	Message   string    `json:"message"`
-
-	// Payload Compact JSON representation of optional source-domain log metadata.
-	Payload string `json:"payload,omitempty"`
-	TaskID  string `json:"taskId"`
-}
-
-// ComputeTaskLogListEnvelope defines model for ComputeTaskLogListEnvelope.
-type ComputeTaskLogListEnvelope struct {
-	Items []ComputeTaskLog `json:"items"`
-}
-
-// ComputeTaskMutationRequest defines model for ComputeTaskMutationRequest.
-type ComputeTaskMutationRequest struct {
-	Reason string `json:"reason,omitempty"`
-}
-
-// ComputeTaskOverviewSection defines model for ComputeTaskOverviewSection.
-type ComputeTaskOverviewSection struct {
-	Status   ComputeSectionStatus `json:"status"`
-	Summary  *ComputeTaskSummary  `json:"summary,omitempty"`
-	Warnings []ComputeWarning     `json:"warnings,omitempty"`
-}
-
-// ComputeTaskResult defines model for ComputeTaskResult.
-type ComputeTaskResult struct {
-	Metadata  []ComputeMetadataEntry  `json:"metadata,omitempty"`
-	Resources []ComputeResourceRef    `json:"resources,omitempty"`
-	Status    ComputeTaskResultStatus `json:"status"`
-	Summary   string                  `json:"summary,omitempty"`
-}
-
-// ComputeTaskResultStatus defines model for ComputeTaskResultStatus.
-type ComputeTaskResultStatus string
-
-// ComputeTaskStatus defines model for ComputeTaskStatus.
-type ComputeTaskStatus string
-
-// ComputeTaskStreamEvent defines model for ComputeTaskStreamEvent.
-type ComputeTaskStreamEvent struct {
-	Message    string                     `json:"message,omitempty"`
-	ObservedAt time.Time                  `json:"observedAt"`
-	Sequence   int64                      `json:"sequence,omitempty"`
-	Task       *ComputeTaskView           `json:"task,omitempty"`
-	Type       ComputeTaskStreamEventType `json:"type"`
-}
-
-// ComputeTaskStreamEventType defines model for ComputeTaskStreamEventType.
-type ComputeTaskStreamEventType string
-
-// ComputeTaskSummary defines model for ComputeTaskSummary.
-type ComputeTaskSummary struct {
-	Failed  int `json:"failed"`
-	Queued  int `json:"queued"`
-	Running int `json:"running"`
-}
-
-// ComputeTaskVerification defines model for ComputeTaskVerification.
-type ComputeTaskVerification struct {
-	CheckedAt *time.Time                    `json:"checkedAt,omitempty"`
-	Resources []ComputeResourceRef          `json:"resources,omitempty"`
-	Status    ComputeTaskVerificationStatus `json:"status"`
-	Summary   string                        `json:"summary,omitempty"`
-	Verifier  string                        `json:"verifier,omitempty"`
-}
-
-// ComputeTaskVerificationStatus defines model for ComputeTaskVerificationStatus.
-type ComputeTaskVerificationStatus string
-
-// ComputeTaskView defines model for ComputeTaskView.
-type ComputeTaskView struct {
-	ApprovalRef        string                   `json:"approvalRef,omitempty"`
-	AttemptCount       int                      `json:"attemptCount"`
-	AuditRef           string                   `json:"auditRef,omitempty"`
-	AvailableActions   []ComputeTaskAction      `json:"availableActions"`
-	Cancelable         bool                     `json:"cancelable"`
-	Category           ComputeTaskCategory      `json:"category"`
-	CreatedAt          time.Time                `json:"createdAt"`
-	Domain             ComputeTaskDomain        `json:"domain"`
-	ErrorCode          string                   `json:"errorCode,omitempty"`
-	Failure            *ComputeTaskFailure      `json:"failure,omitempty"`
-	FinishedAt         *time.Time               `json:"finishedAt,omitempty"`
-	Heartbeat          *ComputeTaskHeartbeat    `json:"heartbeat,omitempty"`
-	ID                 string                   `json:"id"`
-	Kind               string                   `json:"kind"`
-	NormalizedStatus   ComputeTaskStatus        `json:"normalizedStatus"`
-	PluginID           string                   `json:"pluginId,omitempty"`
-	PluginVersion      string                   `json:"pluginVersion,omitempty"`
-	Progress           float32                  `json:"progress,omitempty"`
-	ProviderGeneration int64                    `json:"providerGeneration,omitempty"`
-	ProviderKey        string                   `json:"providerKey,omitempty"`
-	ProviderSource     ComputeProviderSource    `json:"providerSource,omitempty"`
-	RawStatus          string                   `json:"rawStatus"`
-	RequestedBy        string                   `json:"requestedBy,omitempty"`
-	Resources          []ComputeResourceRef     `json:"resources"`
-	Result             *ComputeTaskResult       `json:"result,omitempty"`
-	Retryable          bool                     `json:"retryable"`
-	SourceID           string                   `json:"sourceId"`
-	SourceType         string                   `json:"sourceType"`
-	StartedAt          *time.Time               `json:"startedAt,omitempty"`
-	Summary            string                   `json:"summary,omitempty"`
-	Verification       *ComputeTaskVerification `json:"verification,omitempty"`
-	Worker             string                   `json:"worker,omitempty"`
-}
 
 // ComputeVirtualizationOverviewSection defines model for ComputeVirtualizationOverviewSection.
 type ComputeVirtualizationOverviewSection struct {
@@ -28284,7 +28077,6 @@ type DockerProject struct {
 	SourceRef      string                        `json:"sourceRef,omitempty"`
 	Status         string                        `json:"status"`
 	Team           string                        `json:"team,omitempty"`
-	TemplateID     string                        `json:"templateId,omitempty"`
 	TTLSeconds     int                           `json:"ttlSeconds,omitempty"`
 	UpdatedAt      time.Time                     `json:"updatedAt"`
 }
@@ -28333,7 +28125,6 @@ type DockerProjectInput struct {
 	// Status Legacy state input. An omitted or empty value preserves the stored runtime status during updates; prefer runtime actions for state transitions.
 	Status     string `json:"status,omitempty"`
 	Team       string `json:"team,omitempty"`
-	TemplateID string `json:"templateId,omitempty"`
 	TTLSeconds int    `json:"ttlSeconds,omitempty"`
 }
 
@@ -28507,54 +28298,6 @@ type DockerServiceActionInputAction string
 type DockerServiceListEnvelope struct {
 	Data []DockerService `json:"data"`
 	Meta ResponseMeta    `json:"meta"`
-}
-
-// DockerTemplate defines model for DockerTemplate.
-type DockerTemplate struct {
-	ComposeContent string     `json:"composeContent,omitempty"`
-	CreatedAt      *time.Time `json:"createdAt,omitempty"`
-	Description    string     `json:"description,omitempty"`
-	Enabled        bool       `json:"enabled"`
-	EnvContent     string     `json:"envContent,omitempty"`
-	ID             string     `json:"id"`
-	Name           string     `json:"name"`
-	TemplateKind   string     `json:"templateKind"`
-	UpdatedAt      *time.Time `json:"updatedAt,omitempty"`
-
-	// Variables Bounded key-value map of typed JSON values.
-	Variables *StructuredJSONMap `json:"variables,omitempty"`
-}
-
-// DockerTemplateEnvelope defines model for DockerTemplateEnvelope.
-type DockerTemplateEnvelope struct {
-	Data DockerTemplate `json:"data"`
-}
-
-// DockerTemplateInput defines model for DockerTemplateInput.
-type DockerTemplateInput struct {
-	ComposeContent string `json:"composeContent,omitempty"`
-	Description    string `json:"description,omitempty"`
-	Enabled        bool   `json:"enabled,omitempty"`
-	EnvContent     string `json:"envContent,omitempty"`
-	ID             string `json:"id,omitempty"`
-	Name           string `json:"name"`
-	TemplateKind   string `json:"templateKind,omitempty"`
-
-	// Variables Bounded key-value map of typed JSON values.
-	Variables *StructuredJSONMap `json:"variables,omitempty"`
-}
-
-// DockerTemplatePage defines model for DockerTemplatePage.
-type DockerTemplatePage struct {
-	Items    []DockerTemplate `json:"items"`
-	Page     int              `json:"page"`
-	PageSize int              `json:"pageSize"`
-	Total    int              `json:"total"`
-}
-
-// DockerTemplatePageEnvelope defines model for DockerTemplatePageEnvelope.
-type DockerTemplatePageEnvelope struct {
-	Data DockerTemplatePage `json:"data"`
 }
 
 // DockerVolumeDLPAppeal defines model for DockerVolumeDLPAppeal.
@@ -48935,9 +48678,6 @@ type ComputeProviderKey = string
 // ComputeResourceID defines model for ComputeResourceID.
 type ComputeResourceID = string
 
-// ComputeTaskID defines model for ComputeTaskID.
-type ComputeTaskID = string
-
 // ControlPlaneBackupID defines model for ControlPlaneBackupID.
 type ControlPlaneBackupID = string
 
@@ -51253,39 +50993,6 @@ type ListComputeResourceRelationsParams struct {
 	Limit  ComputeLimit  `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
-// ListComputeTasksParams defines parameters for ListComputeTasks.
-type ListComputeTasksParams struct {
-	Domain      ComputeTaskDomain   `form:"domain,omitempty" json:"domain,omitempty"`
-	ProviderKey string              `form:"providerKey,omitempty" json:"providerKey,omitempty"`
-	Status      ComputeTaskStatus   `form:"status,omitempty" json:"status,omitempty"`
-	Category    ComputeTaskCategory `form:"category,omitempty" json:"category,omitempty"`
-
-	// ResourceKind Exact normalized resource kind referenced by the task.
-	ResourceKind string `form:"resourceKind,omitempty" json:"resourceKind,omitempty"`
-
-	// ResourceID Exact normalized resource identifier referenced by the task.
-	ResourceID string `form:"resourceId,omitempty" json:"resourceId,omitempty"`
-
-	// SortBy Stable task field used for server-side ordering. Unsupported values are rejected.
-	SortBy    string                          `form:"sortBy,omitempty" json:"sortBy,omitempty"`
-	SortOrder ListComputeTasksParamsSortOrder `form:"sortOrder,omitempty" json:"sortOrder,omitempty"`
-	Cursor    ComputeCursor                   `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit     ComputeLimit                    `form:"limit,omitempty" json:"limit,omitempty"`
-}
-
-// ListComputeTasksParamsSortOrder defines parameters for ListComputeTasks.
-type ListComputeTasksParamsSortOrder string
-
-// CancelComputeTaskParams defines parameters for CancelComputeTask.
-type CancelComputeTaskParams struct {
-	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
-}
-
-// RetryComputeTaskParams defines parameters for RetryComputeTask.
-type RetryComputeTaskParams struct {
-	IdempotencyKey IdempotencyKey `json:"Idempotency-Key"`
-}
-
 // ListAgentRunsParams defines parameters for ListAgentRuns.
 type ListAgentRunsParams struct {
 	// SessionID Restricts results to a session owned by the current user.
@@ -51740,14 +51447,19 @@ type ListWorkflowCatalogParamsKind string
 
 // ListDockerHostsParams defines parameters for ListDockerHosts.
 type ListDockerHostsParams struct {
-	Status       string `form:"status,omitempty" json:"status,omitempty"`
-	Search       string `form:"search,omitempty" json:"search,omitempty"`
-	Environment  string `form:"environment,omitempty" json:"environment,omitempty"`
-	Architecture string `form:"architecture,omitempty" json:"architecture,omitempty"`
-	Page         int    `form:"page,omitempty" json:"page,omitempty"`
-	PageSize     int    `form:"pageSize,omitempty" json:"pageSize,omitempty"`
-	Limit        int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Status       string                         `form:"status,omitempty" json:"status,omitempty"`
+	Search       string                         `form:"search,omitempty" json:"search,omitempty"`
+	Environment  string                         `form:"environment,omitempty" json:"environment,omitempty"`
+	Architecture string                         `form:"architecture,omitempty" json:"architecture,omitempty"`
+	SortBy       string                         `form:"sortBy,omitempty" json:"sortBy,omitempty"`
+	SortOrder    ListDockerHostsParamsSortOrder `form:"sortOrder,omitempty" json:"sortOrder,omitempty"`
+	Page         int                            `form:"page,omitempty" json:"page,omitempty"`
+	PageSize     int                            `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+	Limit        int                            `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// ListDockerHostsParamsSortOrder defines parameters for ListDockerHosts.
+type ListDockerHostsParamsSortOrder string
 
 // QuickCreateDockerHostParams defines parameters for QuickCreateDockerHost.
 type QuickCreateDockerHostParams struct {
@@ -51756,34 +51468,55 @@ type QuickCreateDockerHostParams struct {
 
 // ListDockerOperationsParams defines parameters for ListDockerOperations.
 type ListDockerOperationsParams struct {
-	HostID        string `form:"hostId,omitempty" json:"hostId,omitempty"`
-	ProjectID     string `form:"projectId,omitempty" json:"projectId,omitempty"`
-	ServiceID     string `form:"serviceId,omitempty" json:"serviceId,omitempty"`
-	Status        string `form:"status,omitempty" json:"status,omitempty"`
-	OperationKind string `form:"operationKind,omitempty" json:"operationKind,omitempty"`
-	Search        string `form:"search,omitempty" json:"search,omitempty"`
+	HostID        string                              `form:"hostId,omitempty" json:"hostId,omitempty"`
+	ProjectID     string                              `form:"projectId,omitempty" json:"projectId,omitempty"`
+	ServiceID     string                              `form:"serviceId,omitempty" json:"serviceId,omitempty"`
+	Status        string                              `form:"status,omitempty" json:"status,omitempty"`
+	OperationKind string                              `form:"operationKind,omitempty" json:"operationKind,omitempty"`
+	Search        string                              `form:"search,omitempty" json:"search,omitempty"`
+	SortBy        string                              `form:"sortBy,omitempty" json:"sortBy,omitempty"`
+	SortOrder     ListDockerOperationsParamsSortOrder `form:"sortOrder,omitempty" json:"sortOrder,omitempty"`
+	Page          int                                 `form:"page,omitempty" json:"page,omitempty"`
+	PageSize      int                                 `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+	Limit         int                                 `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// ListDockerOperationsParamsSortOrder defines parameters for ListDockerOperations.
+type ListDockerOperationsParamsSortOrder string
 
 // ListDockerPortMappingsParams defines parameters for ListDockerPortMappings.
 type ListDockerPortMappingsParams struct {
-	HostID    string `form:"hostId,omitempty" json:"hostId,omitempty"`
-	ProjectID string `form:"projectId,omitempty" json:"projectId,omitempty"`
-	ServiceID string `form:"serviceId,omitempty" json:"serviceId,omitempty"`
-	Status    string `form:"status,omitempty" json:"status,omitempty"`
-	Search    string `form:"search,omitempty" json:"search,omitempty"`
+	HostID    string                                `form:"hostId,omitempty" json:"hostId,omitempty"`
+	ProjectID string                                `form:"projectId,omitempty" json:"projectId,omitempty"`
+	ServiceID string                                `form:"serviceId,omitempty" json:"serviceId,omitempty"`
+	Status    string                                `form:"status,omitempty" json:"status,omitempty"`
+	Search    string                                `form:"search,omitempty" json:"search,omitempty"`
+	SortBy    string                                `form:"sortBy,omitempty" json:"sortBy,omitempty"`
+	SortOrder ListDockerPortMappingsParamsSortOrder `form:"sortOrder,omitempty" json:"sortOrder,omitempty"`
+	Page      int                                   `form:"page,omitempty" json:"page,omitempty"`
+	PageSize  int                                   `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+	Limit     int                                   `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// ListDockerPortMappingsParamsSortOrder defines parameters for ListDockerPortMappings.
+type ListDockerPortMappingsParamsSortOrder string
 
 // ListDockerProjectsParams defines parameters for ListDockerProjects.
 type ListDockerProjectsParams struct {
-	HostID      string `form:"hostId,omitempty" json:"hostId,omitempty"`
-	Status      string `form:"status,omitempty" json:"status,omitempty"`
-	SourceKind  string `form:"sourceKind,omitempty" json:"sourceKind,omitempty"`
-	Search      string `form:"search,omitempty" json:"search,omitempty"`
-	Environment string `form:"environment,omitempty" json:"environment,omitempty"`
-	Page        int    `form:"page,omitempty" json:"page,omitempty"`
-	PageSize    int    `form:"pageSize,omitempty" json:"pageSize,omitempty"`
-	Limit       int    `form:"limit,omitempty" json:"limit,omitempty"`
+	HostID      string                            `form:"hostId,omitempty" json:"hostId,omitempty"`
+	Status      string                            `form:"status,omitempty" json:"status,omitempty"`
+	SourceKind  string                            `form:"sourceKind,omitempty" json:"sourceKind,omitempty"`
+	Search      string                            `form:"search,omitempty" json:"search,omitempty"`
+	Environment string                            `form:"environment,omitempty" json:"environment,omitempty"`
+	SortBy      string                            `form:"sortBy,omitempty" json:"sortBy,omitempty"`
+	SortOrder   ListDockerProjectsParamsSortOrder `form:"sortOrder,omitempty" json:"sortOrder,omitempty"`
+	Page        int                               `form:"page,omitempty" json:"page,omitempty"`
+	PageSize    int                               `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+	Limit       int                               `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// ListDockerProjectsParamsSortOrder defines parameters for ListDockerProjects.
+type ListDockerProjectsParamsSortOrder string
 
 // DeployDockerProjectParams defines parameters for DeployDockerProject.
 type DeployDockerProjectParams struct {
@@ -51847,17 +51580,19 @@ type StreamDockerNativeTerminalParams struct {
 
 // ListDockerServicesParams defines parameters for ListDockerServices.
 type ListDockerServicesParams struct {
-	ProjectID string `form:"projectId,omitempty" json:"projectId,omitempty"`
-	HostID    string `form:"hostId,omitempty" json:"hostId,omitempty"`
-	Status    string `form:"status,omitempty" json:"status,omitempty"`
+	ProjectID string                            `form:"projectId,omitempty" json:"projectId,omitempty"`
+	HostID    string                            `form:"hostId,omitempty" json:"hostId,omitempty"`
+	Status    string                            `form:"status,omitempty" json:"status,omitempty"`
+	Search    string                            `form:"search,omitempty" json:"search,omitempty"`
+	SortBy    string                            `form:"sortBy,omitempty" json:"sortBy,omitempty"`
+	SortOrder ListDockerServicesParamsSortOrder `form:"sortOrder,omitempty" json:"sortOrder,omitempty"`
+	Page      int                               `form:"page,omitempty" json:"page,omitempty"`
+	PageSize  int                               `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+	Limit     int                               `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
-// ListDockerTemplatesParams defines parameters for ListDockerTemplates.
-type ListDockerTemplatesParams struct {
-	Kind    string `form:"kind,omitempty" json:"kind,omitempty"`
-	Search  string `form:"search,omitempty" json:"search,omitempty"`
-	Enabled bool   `form:"enabled,omitempty" json:"enabled,omitempty"`
-}
+// ListDockerServicesParamsSortOrder defines parameters for ListDockerServices.
+type ListDockerServicesParamsSortOrder string
 
 // ListPlatformEventsParams defines parameters for ListPlatformEvents.
 type ListPlatformEventsParams struct {
@@ -52515,14 +52250,19 @@ type DeleteVirtualizationClusterParams struct {
 
 // ListVirtualizationFlavorsParams defines parameters for ListVirtualizationFlavors.
 type ListVirtualizationFlavorsParams struct {
-	Provider     string `form:"provider,omitempty" json:"provider,omitempty"`
-	ConnectionID string `form:"connectionId,omitempty" json:"connectionId,omitempty"`
-	Status       string `form:"status,omitempty" json:"status,omitempty"`
-	Search       string `form:"search,omitempty" json:"search,omitempty"`
-	Page         int    `form:"page,omitempty" json:"page,omitempty"`
-	PageSize     int    `form:"pageSize,omitempty" json:"pageSize,omitempty"`
-	Limit        int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Provider     string                                   `form:"provider,omitempty" json:"provider,omitempty"`
+	ConnectionID string                                   `form:"connectionId,omitempty" json:"connectionId,omitempty"`
+	Status       string                                   `form:"status,omitempty" json:"status,omitempty"`
+	Search       string                                   `form:"search,omitempty" json:"search,omitempty"`
+	SortBy       string                                   `form:"sortBy,omitempty" json:"sortBy,omitempty"`
+	SortOrder    ListVirtualizationFlavorsParamsSortOrder `form:"sortOrder,omitempty" json:"sortOrder,omitempty"`
+	Page         int                                      `form:"page,omitempty" json:"page,omitempty"`
+	PageSize     int                                      `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+	Limit        int                                      `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// ListVirtualizationFlavorsParamsSortOrder defines parameters for ListVirtualizationFlavors.
+type ListVirtualizationFlavorsParamsSortOrder string
 
 // ListVirtualizationFlavors200JSONResponseBody defines parameters for ListVirtualizationFlavors.
 type ListVirtualizationFlavors200JSONResponseBody struct {
@@ -52531,15 +52271,20 @@ type ListVirtualizationFlavors200JSONResponseBody struct {
 
 // ListVirtualizationImagesParams defines parameters for ListVirtualizationImages.
 type ListVirtualizationImagesParams struct {
-	Provider     string `form:"provider,omitempty" json:"provider,omitempty"`
-	ConnectionID string `form:"connectionId,omitempty" json:"connectionId,omitempty"`
-	Category     string `form:"category,omitempty" json:"category,omitempty"`
-	Status       string `form:"status,omitempty" json:"status,omitempty"`
-	Search       string `form:"search,omitempty" json:"search,omitempty"`
-	Page         int    `form:"page,omitempty" json:"page,omitempty"`
-	PageSize     int    `form:"pageSize,omitempty" json:"pageSize,omitempty"`
-	Limit        int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Provider     string                                  `form:"provider,omitempty" json:"provider,omitempty"`
+	ConnectionID string                                  `form:"connectionId,omitempty" json:"connectionId,omitempty"`
+	Category     string                                  `form:"category,omitempty" json:"category,omitempty"`
+	Status       string                                  `form:"status,omitempty" json:"status,omitempty"`
+	Search       string                                  `form:"search,omitempty" json:"search,omitempty"`
+	SortBy       string                                  `form:"sortBy,omitempty" json:"sortBy,omitempty"`
+	SortOrder    ListVirtualizationImagesParamsSortOrder `form:"sortOrder,omitempty" json:"sortOrder,omitempty"`
+	Page         int                                     `form:"page,omitempty" json:"page,omitempty"`
+	PageSize     int                                     `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+	Limit        int                                     `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// ListVirtualizationImagesParamsSortOrder defines parameters for ListVirtualizationImages.
+type ListVirtualizationImagesParamsSortOrder string
 
 // ListVirtualizationImages200JSONResponseBody defines parameters for ListVirtualizationImages.
 type ListVirtualizationImages200JSONResponseBody struct {
@@ -52584,15 +52329,23 @@ type StreamVirtualMachineSSHSessionParams struct {
 
 // ListVirtualMachinesParams defines parameters for ListVirtualMachines.
 type ListVirtualMachinesParams struct {
-	Provider     string `form:"provider,omitempty" json:"provider,omitempty"`
-	ConnectionID string `form:"connectionId,omitempty" json:"connectionId,omitempty"`
-	Namespace    string `form:"namespace,omitempty" json:"namespace,omitempty"`
-	Status       string `form:"status,omitempty" json:"status,omitempty"`
-	Search       string `form:"search,omitempty" json:"search,omitempty"`
-	Page         int    `form:"page,omitempty" json:"page,omitempty"`
-	PageSize     int    `form:"pageSize,omitempty" json:"pageSize,omitempty"`
-	Limit        int    `form:"limit,omitempty" json:"limit,omitempty"`
+	Provider     string                             `form:"provider,omitempty" json:"provider,omitempty"`
+	ConnectionID string                             `form:"connectionId,omitempty" json:"connectionId,omitempty"`
+	Namespace    string                             `form:"namespace,omitempty" json:"namespace,omitempty"`
+	Status       string                             `form:"status,omitempty" json:"status,omitempty"`
+	Owner        string                             `form:"owner,omitempty" json:"owner,omitempty"`
+	Team         string                             `form:"team,omitempty" json:"team,omitempty"`
+	Env          string                             `form:"env,omitempty" json:"env,omitempty"`
+	Search       string                             `form:"search,omitempty" json:"search,omitempty"`
+	SortBy       string                             `form:"sortBy,omitempty" json:"sortBy,omitempty"`
+	SortOrder    ListVirtualMachinesParamsSortOrder `form:"sortOrder,omitempty" json:"sortOrder,omitempty"`
+	Page         int                                `form:"page,omitempty" json:"page,omitempty"`
+	PageSize     int                                `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+	Limit        int                                `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// ListVirtualMachinesParamsSortOrder defines parameters for ListVirtualMachines.
+type ListVirtualMachinesParamsSortOrder string
 
 // ListVirtualMachines200JSONResponseBody defines parameters for ListVirtualMachines.
 type ListVirtualMachines200JSONResponseBody struct {
@@ -53307,12 +53060,6 @@ type CheckComputeProviderInstanceHealthJSONRequestBody = ComputeProviderReadRequ
 // ExecuteComputeResourceActionJSONRequestBody defines body for ExecuteComputeResourceAction for application/json ContentType.
 type ExecuteComputeResourceActionJSONRequestBody = ComputeResourceActionRequest
 
-// CancelComputeTaskJSONRequestBody defines body for CancelComputeTask for application/json ContentType.
-type CancelComputeTaskJSONRequestBody = ComputeTaskMutationRequest
-
-// RetryComputeTaskJSONRequestBody defines body for RetryComputeTask for application/json ContentType.
-type RetryComputeTaskJSONRequestBody = ComputeTaskMutationRequest
-
 // RecordAgentRunCallbackJSONRequestBody defines body for RecordAgentRunCallback for application/json ContentType.
 type RecordAgentRunCallbackJSONRequestBody = AgentRunCallbackRequest
 
@@ -53780,12 +53527,6 @@ type CreateDockerNativeTerminalJSONRequestBody = DockerNativeTerminalInput
 
 // ExecuteDockerServiceActionJSONRequestBody defines body for ExecuteDockerServiceAction for application/json ContentType.
 type ExecuteDockerServiceActionJSONRequestBody = DockerServiceActionInput
-
-// CreateDockerTemplateJSONRequestBody defines body for CreateDockerTemplate for application/json ContentType.
-type CreateDockerTemplateJSONRequestBody = DockerTemplateInput
-
-// UpdateDockerTemplateJSONRequestBody defines body for UpdateDockerTemplate for application/json ContentType.
-type UpdateDockerTemplateJSONRequestBody = DockerTemplateInput
 
 // CreateHealingPolicyJSONRequestBody defines body for CreateHealingPolicy for application/json ContentType.
 type CreateHealingPolicyJSONRequestBody = HealingPolicyInput

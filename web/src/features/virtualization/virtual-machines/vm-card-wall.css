@@ -1,0 +1,326 @@
+.soha-vm-card-wall-stage {
+  container-type: inline-size;
+  container-name: soha-vm-wall;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.soha-vm-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 288px), 1fr));
+  gap: 14px;
+  align-items: stretch;
+}
+
+.soha-vm-host-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.soha-vm-host-group__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--soha-border);
+  border-radius: var(--soha-radius-control);
+  background: var(--soha-slot);
+  color: var(--soha-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.soha-vm-host-group__header:hover {
+  border-color: var(--soha-border-strong, var(--soha-primary));
+}
+
+.soha-vm-host-group__title {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.soha-vm-host-group__platform {
+  color: var(--soha-text-secondary);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.soha-vm-host-group__stats {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--soha-text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.soha-vm-machine-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--soha-paper);
+  border: 1px solid var(--soha-border);
+  border-radius: var(--soha-radius-lg, 12px);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.soha-vm-machine-card:hover {
+  border-color: var(--soha-border-strong, var(--soha-primary));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .soha-vm-machine-card {
+    transition:
+      border-color var(--soha-motion-duration-fast) var(--soha-motion-ease),
+      background-color var(--soha-motion-duration-fast) var(--soha-motion-ease);
+  }
+}
+
+.soha-vm-machine-card__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px 8px;
+}
+
+.soha-vm-machine-card__identity {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.soha-vm-status-dot {
+  flex: 0 0 6px;
+  width: 6px;
+  height: 6px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--soha-muted);
+}
+
+.soha-vm-status-dot.is-running {
+  background: var(--soha-green);
+}
+
+.soha-vm-status-dot.is-stopped {
+  background: var(--soha-muted);
+}
+
+.soha-vm-status-dot.is-error,
+.soha-vm-status-dot.is-failed {
+  background: var(--soha-red);
+}
+
+.soha-vm-status-dot.is-stale,
+.soha-vm-status-dot.is-pending,
+.soha-vm-status-dot.is-creating,
+.soha-vm-status-dot.is-starting,
+.soha-vm-status-dot.is-stopping {
+  background: var(--soha-amber);
+}
+
+.soha-vm-machine-card__icon {
+  flex: 0 0 auto;
+  margin-top: 3px;
+  color: var(--soha-text-secondary);
+  font-size: 14px;
+}
+
+.soha-vm-machine-card__titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.soha-vm-machine-card__name {
+  color: var(--soha-text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.soha-vm-machine-card__name:hover {
+  color: var(--soha-primary);
+}
+
+.soha-vm-machine-card__subtitle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--soha-text-secondary);
+  font-size: 12px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.soha-vm-machine-card__header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.soha-vm-machine-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 14px 12px;
+  flex: 1 1 auto;
+}
+
+.soha-vm-card-specs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.soha-vm-card-spec-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: var(--soha-radius-control);
+  background: var(--soha-slot);
+}
+
+.soha-vm-card-spec-slot__label {
+  color: var(--soha-text-secondary);
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.soha-vm-card-spec-slot__value {
+  color: var(--soha-text);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.soha-vm-machine-card__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--soha-text-secondary);
+  min-width: 0;
+}
+
+.soha-vm-machine-card__ip {
+  font-family: var(--soha-font-mono);
+  font-size: 12px;
+  color: var(--soha-text);
+}
+
+.soha-vm-machine-card__ip-hint {
+  color: var(--soha-muted);
+  font-size: 12px;
+}
+
+.soha-vm-machine-card__location {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+.soha-vm-machine-card__badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.soha-vm-machine-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--soha-line);
+}
+
+.soha-vm-machine-card__primary-actions,
+.soha-vm-machine-card__quick-icons {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.soha-vm-machine-card__task-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 14px;
+  border-top: 1px solid var(--soha-line);
+  background: var(--soha-slot);
+  font-size: 12px;
+  min-width: 0;
+}
+
+.soha-vm-machine-card__task-bar.is-failed {
+  color: var(--soha-red);
+}
+
+.soha-vm-machine-card__task-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.soha-vm-machine-card__task-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.soha-vm-card-wall-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.soha-vm-card-wall-empty {
+  padding: 40px 16px;
+  border: 1px dashed var(--soha-border);
+  border-radius: var(--soha-radius-lg, 12px);
+  background: var(--soha-paper);
+}

@@ -2,42 +2,60 @@ import { matchPath, type PathMatch } from 'react-router-dom'
 import { registeredRouteDefinitions } from './registry'
 import type { ResolvedAppRouteDefinition } from './route-types'
 
-const EXCLUDED_SPLIT_DETAIL_IDS = new Set(['extensions-group-detail'])
+export type SplitDetailDomain = 'platform' | 'compute'
 
-export const platformSplitDetailDefinitions: readonly ResolvedAppRouteDefinition[] =
+const EXCLUDED_SPLIT_DETAIL_IDS = new Set(['extensions-group-detail'])
+const COMPUTE_SPLIT_DETAIL_IDS = new Set([
+  'virtualization-workbench-vm-detail',
+  'docker-workbench-host-detail',
+  'docker-workbench-project-detail',
+])
+
+export const splitDetailDefinitions: readonly ResolvedAppRouteDefinition[] =
   registeredRouteDefinitions.filter(
     (definition) =>
       definition.shell === 'app' &&
       !definition.redirectTo &&
       !definition.wildcard &&
       definition.meta.path.includes(':') &&
-      definition.meta.group === 'platform' &&
-      !EXCLUDED_SPLIT_DETAIL_IDS.has(definition.meta.id),
+      ((definition.meta.group === 'platform' &&
+        !EXCLUDED_SPLIT_DETAIL_IDS.has(definition.meta.id)) ||
+        COMPUTE_SPLIT_DETAIL_IDS.has(definition.meta.id)),
   )
 
-const platformSplitDetailIds = new Set(
-  platformSplitDetailDefinitions.map((definition) => definition.meta.id),
-)
+/** Backwards-compatible alias kept for existing K8s consumers and tests. */
+export const platformSplitDetailDefinitions = splitDetailDefinitions
 
-export function isPlatformSplitDetailDefinition(definition: ResolvedAppRouteDefinition): boolean {
-  return platformSplitDetailIds.has(definition.meta.id)
+const splitDetailIds = new Set(splitDetailDefinitions.map((definition) => definition.meta.id))
+
+export function getSplitDetailDomain(definition: ResolvedAppRouteDefinition): SplitDetailDomain {
+  return definition.meta.group === 'compute' ? 'compute' : 'platform'
 }
 
-export function matchPlatformSplitDetailRoute(pathname: string): {
+export function isSplitDetailDefinition(definition: ResolvedAppRouteDefinition): boolean {
+  return splitDetailIds.has(definition.meta.id)
+}
+
+export const isPlatformSplitDetailDefinition = isSplitDetailDefinition
+
+export function matchSplitDetailRoute(pathname: string): {
   definition: ResolvedAppRouteDefinition
   match: PathMatch<string>
+  domain: SplitDetailDomain
 } | null {
-  for (const definition of platformSplitDetailDefinitions) {
+  for (const definition of splitDetailDefinitions) {
     const patterns = [definition.meta.path, ...(definition.aliases ?? [])]
     for (const pattern of patterns) {
       const match = matchPath({ path: pattern, end: true }, pathname)
-      if (match) return { definition, match }
+      if (match) return { definition, match, domain: getSplitDetailDomain(definition) }
     }
   }
   return null
 }
 
-export function getPlatformSplitDetailLabel(
+export const matchPlatformSplitDetailRoute = matchSplitDetailRoute
+
+export function getSplitDetailLabel(
   definition: ResolvedAppRouteDefinition,
   pathname: string,
 ): { kind: string; name: string } {
@@ -50,3 +68,5 @@ export function getPlatformSplitDetailLabel(
     return { kind, name: segment }
   }
 }
+
+export const getPlatformSplitDetailLabel = getSplitDetailLabel

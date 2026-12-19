@@ -55,14 +55,14 @@
     ]
   },
   "summary": {
-    "runtimePaths": 289,
-    "metadataPaths": 289,
-    "overlappingPaths": 289,
+    "runtimePaths": 285,
+    "metadataPaths": 285,
+    "overlappingPaths": 285,
     "runtimeOnlyPaths": 0,
     "metadataOnlyPaths": 0,
     "inlineJsxPaths": 0,
-    "lazyRouteLoads": 242,
-    "lazySourceModules": 230
+    "lazyRouteLoads": 238,
+    "lazySourceModules": 226
   },
   "paths": {
     "runtime": [
@@ -130,10 +130,6 @@
       "/compute/runtimes/hosts/:id",
       "/compute/runtimes/projects",
       "/compute/runtimes/projects/:projectId",
-      "/compute/runtimes/templates",
-      "/compute/tasks/build",
-      "/compute/tasks/operations",
-      "/compute/tasks/sync",
       "/compute/virtualization",
       "/compute/virtualization/clusters",
       "/compute/virtualization/flavors",
@@ -421,10 +417,6 @@
       "/compute/runtimes/hosts/:id",
       "/compute/runtimes/projects",
       "/compute/runtimes/projects/:projectId",
-      "/compute/runtimes/templates",
-      "/compute/tasks/build",
-      "/compute/tasks/operations",
-      "/compute/tasks/sync",
       "/compute/virtualization",
       "/compute/virtualization/clusters",
       "/compute/virtualization/flavors",
@@ -712,10 +704,6 @@
       "/compute/runtimes/hosts/:id",
       "/compute/runtimes/projects",
       "/compute/runtimes/projects/:projectId",
-      "/compute/runtimes/templates",
-      "/compute/tasks/build",
-      "/compute/tasks/operations",
-      "/compute/tasks/sync",
       "/compute/virtualization",
       "/compute/virtualization/clusters",
       "/compute/virtualization/flavors",
@@ -1135,24 +1123,9 @@
         "source": "@/features/companion/window-page"
       },
       {
-        "exportName": "ComputeBuildTasksPage",
-        "moduleExport": "ComputeBuildTasksPage",
-        "source": "@/features/compute/tasks/build-page"
-      },
-      {
-        "exportName": "ComputeOperationRecordsPage",
-        "moduleExport": "ComputeOperationRecordsPage",
-        "source": "@/features/compute/tasks/operations-page"
-      },
-      {
         "exportName": "ComputeOverviewPage",
         "moduleExport": "ComputeOverviewPage",
         "source": "@/features/compute/overview/page"
-      },
-      {
-        "exportName": "ComputeSyncTasksPage",
-        "moduleExport": "ComputeSyncTasksPage",
-        "source": "@/features/compute/tasks/sync-page"
       },
       {
         "exportName": "ConfigMapDetailPage",
@@ -1348,11 +1321,6 @@
         "exportName": "DockerProjectsPage",
         "moduleExport": "DockerProjectsPage",
         "source": "@/features/docker/projects/list-page"
-      },
-      {
-        "exportName": "DockerTemplatesPage",
-        "moduleExport": "DockerTemplatesPage",
-        "source": "@/features/docker/templates/page"
       },
       {
         "exportName": "EndpointSliceDetailPage",
@@ -2171,9 +2139,6 @@
       "@/features/companion/settings-page",
       "@/features/companion/window-page",
       "@/features/compute/overview/page",
-      "@/features/compute/tasks/build-page",
-      "@/features/compute/tasks/operations-page",
-      "@/features/compute/tasks/sync-page",
       "@/features/copilot/gateway/pages/call-logs-page",
       "@/features/copilot/gateway/pages/governance-page",
       "@/features/copilot/gateway/pages/relay-page",
@@ -2222,7 +2187,6 @@
       "@/features/docker/hosts/page",
       "@/features/docker/projects/detail-page",
       "@/features/docker/projects/list-page",
-      "@/features/docker/templates/page",
       "@/features/identity/app-hosting/page",
       "@/features/identity/applications/list-page",
       "@/features/identity/login-records/page",
@@ -2403,9 +2367,6 @@
       "@/features/companion/settings-page": ["CompanionSettingsPage"],
       "@/features/companion/window-page": ["CompanionWindowPage"],
       "@/features/compute/overview/page": ["ComputeOverviewPage"],
-      "@/features/compute/tasks/build-page": ["ComputeBuildTasksPage"],
-      "@/features/compute/tasks/operations-page": ["ComputeOperationRecordsPage"],
-      "@/features/compute/tasks/sync-page": ["ComputeSyncTasksPage"],
       "@/features/copilot/gateway/pages/call-logs-page": ["AIGatewayCallLogsPage"],
       "@/features/copilot/gateway/pages/governance-page": ["AIGatewayGovernancePage"],
       "@/features/copilot/gateway/pages/relay-page": ["AIGatewayRelayPage"],
@@ -2459,7 +2420,6 @@
       "@/features/docker/hosts/page": ["DockerHostsPage"],
       "@/features/docker/projects/detail-page": ["DockerProjectDetailPage"],
       "@/features/docker/projects/list-page": ["DockerProjectsPage"],
-      "@/features/docker/templates/page": ["DockerTemplatesPage"],
       "@/features/identity/app-hosting/page": ["InternalWorkbenchAppHostingPage"],
       "@/features/identity/applications/list-page": ["IdentityApplicationsPage"],
       "@/features/identity/login-records/page": ["IdentityLoginRecordsPage"],
@@ -2726,5 +2686,5 @@
       "@/features/virtualization/virtual-machines/list-page": ["VirtualizationVmsPage"]
     }
   },
-  "generatedAt": "2026-12-17T05:09:06.540Z"
+  "generatedAt": "2026-12-18T18:45:39.613Z"
 }

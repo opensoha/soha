@@ -2642,8 +2642,7 @@
       "riskLevel": "analyze",
       "permissionKeys": [
         "ai.gateway.invoke",
-        "docker.projects.view",
-        "docker.templates.view"
+        "docker.projects.view"
       ],
       "requiredScopes": [
         "dockerHost",
@@ -3675,125 +3674,6 @@
         ]
       },
       "redaction": [],
-      "moduleId": "compute",
-      "routeEvidence": [
-        "registerComputeRoutes",
-        "registerAIGatewayRoutes"
-      ]
-    },
-    {
-      "name": "compute.tasks.list",
-      "title": "List Compute Tasks",
-      "domain": "compute",
-      "owningWorkbench": "compute",
-      "owningService": "internal/application/compute.Service",
-      "action": "list",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke"
-      ],
-      "requiredScopes": [
-        "computeDomain",
-        "computeTask"
-      ],
-      "mcpAdapterId": "compute.v1",
-      "mcpToolName": "compute.tasks.list",
-      "requiresApproval": false,
-      "status": "stable-runtime",
-      "skillRefs": [
-        "compute-sre"
-      ],
-      "resourceRefs": [],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": [
-          "taskIds",
-          "nextCursor"
-        ]
-      },
-      "redaction": [],
-      "moduleId": "compute",
-      "routeEvidence": [
-        "registerComputeRoutes",
-        "registerAIGatewayRoutes"
-      ]
-    },
-    {
-      "name": "compute.tasks.get",
-      "title": "Read Compute Task",
-      "domain": "compute",
-      "owningWorkbench": "compute",
-      "owningService": "internal/application/compute.Service",
-      "action": "read",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke"
-      ],
-      "requiredScopes": [
-        "computeDomain",
-        "computeTask"
-      ],
-      "mcpAdapterId": "compute.v1",
-      "mcpToolName": "compute.tasks.get",
-      "requiresApproval": false,
-      "status": "stable-runtime",
-      "skillRefs": [
-        "compute-sre"
-      ],
-      "resourceRefs": [],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": [
-          "taskDomain",
-          "taskId",
-          "taskUri"
-        ]
-      },
-      "redaction": [],
-      "moduleId": "compute",
-      "routeEvidence": [
-        "registerComputeRoutes",
-        "registerAIGatewayRoutes"
-      ]
-    },
-    {
-      "name": "compute.task_logs.list",
-      "title": "List Compute Task Logs",
-      "domain": "compute",
-      "owningWorkbench": "compute",
-      "owningService": "internal/application/compute.Service",
-      "action": "logs",
-      "riskLevel": "read",
-      "permissionKeys": [
-        "ai.gateway.invoke"
-      ],
-      "requiredScopes": [
-        "computeDomain",
-        "computeTask"
-      ],
-      "mcpAdapterId": "compute.v1",
-      "mcpToolName": "compute.task_logs.list",
-      "requiresApproval": false,
-      "status": "stable-runtime",
-      "skillRefs": [
-        "compute-sre"
-      ],
-      "resourceRefs": [],
-      "promptRefs": [],
-      "audit": {
-        "resourceKind": "AIGatewayTool",
-        "relatedIds": [
-          "taskDomain",
-          "taskId",
-          "taskUri"
-        ]
-      },
-      "redaction": [
-        "message",
-        "payload"
-      ],
       "moduleId": "compute",
       "routeEvidence": [
         "registerComputeRoutes",

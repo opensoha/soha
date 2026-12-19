@@ -7,7 +7,13 @@ import { createRoot } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from 'antd'
+import {
+  SplitCardDrawerHost,
+  SplitInspector,
+  useSplitCardDrawerStore,
+} from '@/components/split-card-drawer'
 import { RuntimeHostModal, buildRuntimeHostPayload } from './hosts/create-page'
+import { DockerHostDetailPage } from './hosts/detail-page'
 import { DockerHostsPage, buildQuickHostPayload } from './hosts/page'
 import { DockerProjectDetailPage } from './projects/detail-page'
 import {
@@ -15,21 +21,21 @@ import {
   buildContainerStartPayload,
   buildProjectPayload,
 } from './projects/list-page'
-import { DockerTemplatesPage, buildTemplatePayload } from './templates/page'
 import { PortsTable } from './ports/table'
 import { ServicesTable } from './services/table'
 import { OperationsTable } from './operations/table'
+import { DockerOperationLogViewer } from './operations/operation-log-viewer'
 import type {
   DockerContainerStartInput,
   DockerProjectInput,
   DockerQuickCreateHostInput,
-  DockerTemplateInput,
 } from './docker-types'
 
 const testState = vi.hoisted(() => ({
   modules: {
     docker: true,
     virtualization: true,
+    asset: false,
   },
   permissionSnapshot: {
     permissionKeys: ['docker.hosts.create', 'docker.hosts.update', 'docker.hosts.delete'],
@@ -52,16 +58,89 @@ const testState = vi.hoisted(() => ({
             },
             enabled: testState.modules.virtualization,
           },
+          {
+            descriptor: { id: 'asset', name: 'Asset', defaultPath: '/assets' },
+            enabled: testState.modules.asset,
+          },
         ],
       }
     }
     if (path === '/docker/hosts?page=1&pageSize=15') {
       return { data: { items: [], total: 0, page: 1, pageSize: 15 } }
     }
-    if (
-      path === '/docker/templates?page=1&pageSize=15' ||
-      path === '/docker/ports?page=1&pageSize=15'
-    ) {
+    if (path === '/docker/hosts/host-1') {
+      return {
+        data: {
+          id: 'host-1',
+          name: 'local-orbstack',
+          status: 'online',
+          architecture: 'arm64',
+          environment: 'prod',
+          vmId: 'vm-1',
+          vmName: 'docker-vm',
+          config: {
+            hardwareFingerprint: {
+              productSerial: 'SN-123456',
+              productUuid: '11111111-2222-3333-4444-555555555555',
+              sysVendor: 'QEMU',
+              productName: 'Standard PC',
+              macAddresses: ['52:54:00:12:34:56'],
+              observedAt: '2026-12-19T00:00:00Z',
+            },
+          },
+        },
+      }
+    }
+    if (path === '/docker/projects?page=1&pageSize=50&hostId=host-1') {
+      return {
+        data: {
+          items: [
+            {
+              id: 'project-1',
+              hostId: 'host-1',
+              name: 'soha-orbstack-smoke',
+              sourceKind: 'single_container',
+              status: 'running',
+            },
+          ],
+          total: 1,
+          page: 1,
+          pageSize: 50,
+        },
+      }
+    }
+    if (path.startsWith('/docker/operations?hostId=host-1')) {
+      return { data: { items: [], total: 0, page: 1, pageSize: 20 } }
+    }
+    if (path === '/docker/operations/op-view-1') {
+      return {
+        data: {
+          id: 'op-view-1',
+          operationKind: 'project_deploy',
+          status: 'failed',
+          requestedBy: 'ops',
+          startedAt: '2026-12-19T01:00:00Z',
+          finishedAt: '2026-12-19T01:02:00Z',
+          operationState: { cancelable: false, retryable: true },
+        },
+      }
+    }
+    if (path === '/docker/operations/op-view-1/logs') {
+      return {
+        data: [
+          {
+            id: 'log-line-1',
+            createdAt: '2026-12-19T01:00:05Z',
+            logLevel: 'error',
+            message: 'pull image failed: timeout',
+          },
+        ],
+      }
+    }
+    if (path.startsWith('/compute/relations')) {
+      return { data: { items: [] } }
+    }
+    if (path === '/docker/ports?page=1&pageSize=15') {
       return { data: { items: [], total: 0, page: 1, pageSize: 15 } }
     }
     if (path === '/docker/hosts?page=1&pageSize=200') {
@@ -425,7 +504,12 @@ async function renderWithProviders(node: ReactNode, route = '/') {
     root.render(
       <QueryClientProvider client={queryClient}>
         <MemoryRouter initialEntries={[route]}>
-          <App>{node}</App>
+          <App>
+            <div className="soha-workspace-body">
+              <div className="soha-content">{node}</div>
+              <SplitCardDrawerHost />
+            </div>
+          </App>
         </MemoryRouter>
       </QueryClientProvider>,
     )
@@ -463,8 +547,9 @@ async function changeInput(input: HTMLInputElement | null, value: string) {
 }
 
 async function clickButton(label: string) {
+  const normalized = label.replace(/\s+/g, '')
   const button = Array.from(document.querySelectorAll('button')).find(
-    (item) => item.textContent === label,
+    (item) => item.textContent?.replace(/\s+/g, '') === normalized,
   )
   expect(button).toBeDefined()
   await act(async () => button?.click())
@@ -473,9 +558,11 @@ async function clickButton(label: string) {
 describe('docker pages', () => {
   beforeEach(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    useSplitCardDrawerStore.getState().resetSplitCard()
     testState.modules = {
       docker: true,
       virtualization: true,
+      asset: false,
     }
     testState.permissionSnapshot = {
       permissionKeys: ['docker.hosts.create', 'docker.hosts.update', 'docker.hosts.delete'],
@@ -523,6 +610,7 @@ describe('docker pages', () => {
     for (const root of roots) {
       await act(async () => root.unmount())
     }
+    useSplitCardDrawerStore.getState().resetSplitCard()
     roots = []
     containers.forEach((container) => container.remove())
     containers = []
@@ -848,22 +936,6 @@ describe('docker pages', () => {
     })
   })
 
-  it('builds template payload with typed variables', () => {
-    const payload = buildTemplatePayload({
-      name: 'nginx-compose',
-      templateKind: '',
-      enabled: undefined,
-      variables: { image: 'nginx:alpine', replicas: 1, tls: false },
-    }) satisfies DockerTemplateInput
-
-    expect(payload).toMatchObject({
-      name: 'nginx-compose',
-      templateKind: 'compose',
-      enabled: true,
-      variables: { image: 'nginx:alpine', replicas: 1, tls: false },
-    })
-  })
-
   it('defaults runtime-host onboarding to quick Agent installation', async () => {
     await renderWithProviders(
       <RuntimeHostModal onClose={() => undefined} open />,
@@ -896,10 +968,7 @@ describe('docker pages', () => {
     expect(testState.apiGet).toHaveBeenCalledWith('/virtualization/vms?page=1&pageSize=500')
   })
 
-  it.each([
-    ['templates', '新增模板', () => <DockerTemplatesPage />, 'composeContent', 'services:'],
-    ['ports', '新增映射', () => <PortsTable />, 'hostPort', ''],
-  ] as const)(
+  it.each([['ports', '新增映射', () => <PortsTable />, 'hostPort', '']] as const)(
     'opens %s with defaults and validates the single form',
     async (resource, label, page, field, value) => {
       testState.permissionSnapshot.permissionKeys = [
@@ -912,57 +981,23 @@ describe('docker pages', () => {
       const input = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#${field}`)
       expect(input).not.toBeNull()
       expect(input?.value).toContain(value)
-      if (resource === 'templates') {
-        expect(document.querySelector('.ant-modal #enabled')?.getAttribute('aria-checked')).toBe(
-          'true',
-        )
-      } else {
-        expect(document.querySelector('.ant-modal')?.textContent).toContain('tcp')
-        expect(document.querySelector('.ant-modal')?.textContent).toContain('内部')
-      }
+      const inspector = document.querySelector('[data-testid="docker-port-form-inspector"]')
+      expect(inspector).not.toBeNull()
+      expect(document.querySelector('.ant-modal')).toBeNull()
+      expect(inspector?.textContent).toContain('tcp')
+      expect(inspector?.textContent).toContain('内部')
       await act(async () => {
-        document
-          .querySelector('.ant-modal form')
+        inspector
+          ?.querySelector('form')
           ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
         await new Promise((resolve) => setTimeout(resolve, 0))
       })
       expect(testState.apiPost).not.toHaveBeenCalled()
       expect(document.querySelector('#name')?.getAttribute('aria-invalid')).toBe('true')
-      if (resource === 'ports') {
-        expect(document.querySelector('#hostPort')?.getAttribute('aria-invalid')).toBe('true')
-        expect(document.querySelector('#containerPort')?.getAttribute('aria-invalid')).toBe('true')
-      }
+      expect(document.querySelector('#hostPort')?.getAttribute('aria-invalid')).toBe('true')
+      expect(document.querySelector('#containerPort')?.getAttribute('aria-invalid')).toBe('true')
     },
   )
-
-  it('does not carry a rejected template save into a fresh editor', async () => {
-    testState.permissionSnapshot.permissionKeys = [
-      'docker.templates.view',
-      'docker.templates.create',
-    ]
-    testState.apiPost.mockRejectedValueOnce(new Error('template save rejected'))
-    await renderWithProviders(<DockerTemplatesPage />, '/compute/runtimes/templates')
-    await clickButton('新增模板')
-    await changeInput(
-      document.querySelector<HTMLInputElement>('.ant-modal #name'),
-      'template-first',
-    )
-    await act(async () => {
-      document.querySelector<HTMLButtonElement>('.ant-modal-footer .ant-btn-primary')?.click()
-      await new Promise((resolve) => setTimeout(resolve, 30))
-    })
-    expect(testState.apiPost).toHaveBeenCalledWith(
-      '/docker/templates',
-      expect.objectContaining({ name: 'template-first' }),
-    )
-    const templateFeedback = () =>
-      document.querySelector('.soha-operation-feedback')?.textContent ?? ''
-    await vi.waitFor(() => expect(templateFeedback()).toContain('template save rejected'))
-    await act(async () => document.querySelector<HTMLButtonElement>('.ant-modal-close')?.click())
-    await clickButton('新增模板')
-    await vi.waitFor(() => expect(templateFeedback()).not.toContain('template save rejected'))
-    expect(document.querySelector<HTMLInputElement>('.ant-modal #name')?.value).toBe('')
-  })
 
   it('removes the new host when Agent installation command generation fails', async () => {
     testState.apiPost.mockImplementation(async (path: string) => {
@@ -1155,7 +1190,7 @@ describe('docker pages', () => {
     )
   })
 
-  it('opens quick start as a four-step flow and reveals Git Dockerfile fields', async () => {
+  it('opens quick start as a two-step Pane-4 inspector and reveals Git Dockerfile fields', async () => {
     testState.permissionSnapshot = {
       permissionKeys: [
         'docker.projects.view',
@@ -1172,30 +1207,52 @@ describe('docker pages', () => {
     }
     await renderWithProviders(<DockerProjectsPage />)
 
-    const quickStartButton = Array.from(document.querySelectorAll('button')).find((button) =>
-      button.textContent?.includes('快速启动'),
+    expect(
+      Array.from(document.querySelectorAll('button')).find((button) =>
+        button.textContent?.includes('快速启动'),
+      ),
+    ).toBeUndefined()
+    expect(
+      Array.from(document.querySelectorAll('button')).find((button) =>
+        button.textContent?.includes('创建 Compose'),
+      ),
+    ).toBeUndefined()
+    const createButton = Array.from(document.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('新建容器'),
     )
-    expect(quickStartButton).toBeDefined()
+    expect(createButton).toBeDefined()
     await act(async () => {
-      quickStartButton?.click()
+      createButton?.click()
       await Promise.resolve()
     })
 
-    expect(document.body.textContent).toContain('来源')
-    expect(document.body.textContent).toContain('运行配置')
-    expect(document.body.textContent).toContain('网络与存储')
-    expect(document.body.textContent).toContain('确认启动')
-    expect(document.querySelector('.ant-segmented-item-selected')?.textContent).toContain(
-      '已有镜像',
-    )
-    const activeStep = document.querySelector('.soha-step-form__content > div:not([hidden])')
+    const inspector = document.querySelector('[data-testid="docker-container-create-inspector"]')
+    expect(inspector).not.toBeNull()
+    expect(document.querySelector('.ant-modal')).toBeNull()
+    const nameInput = inspector?.querySelector('input#name') as HTMLInputElement | null
+    expect(nameInput).not.toBeNull()
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(nameInput, 'shared-app')
+      nameInput?.dispatchEvent(new Event('input', { bubbles: true }))
+      nameInput?.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+
+    const stepTitles = Array.from(inspector?.querySelectorAll('.ant-steps-item-title') ?? [])
+      .map((item) => item.textContent?.trim())
+      .filter(Boolean)
+    expect(stepTitles).toEqual(['基础与镜像', '端口、卷与运行配置'])
+    expect(inspector?.textContent).toContain('部署方式')
+    expect(inspector?.textContent).toContain('应用与目标')
+    expect(inspector?.textContent).toContain('已有镜像')
+    const activeStep = inspector?.querySelector('form > div:not([hidden])')
     expect(
-      Array.from(activeStep?.querySelectorAll('.soha-docker-quick-form-section h2') ?? []).map(
-        (item) => item.textContent,
+      Array.from(activeStep?.querySelectorAll('.soha-compute-form-section__title') ?? []).map(
+        (item) => item.textContent?.trim(),
       ),
-    ).toEqual(['来源方式', '应用与目标', '镜像与构建'])
-    const gitSegment = Array.from(document.querySelectorAll('.ant-segmented-item')).find((item) =>
-      item.textContent?.includes('Git 构建'),
+    ).toEqual(['部署方式', '应用与目标', '来源方式', '镜像与构建'])
+    const gitSegment = Array.from(inspector?.querySelectorAll('.ant-segmented-item') ?? []).find(
+      (item) => item.textContent?.includes('Git 构建'),
     ) as HTMLElement | undefined
     expect(gitSegment).toBeDefined()
     await act(async () => {
@@ -1203,13 +1260,27 @@ describe('docker pages', () => {
       await Promise.resolve()
     })
 
-    expect(document.body.textContent).toContain('Git 仓库')
-    expect(document.body.textContent).toContain('分支 / Tag / Commit')
-    expect(document.body.textContent).toContain('Dockerfile')
-    expect(document.body.textContent).toContain('构建目录')
+    expect(inspector?.textContent).toContain('Git 仓库')
+    expect(inspector?.textContent).toContain('分支 / Tag / Commit')
+    expect(inspector?.textContent).toContain('Dockerfile')
+    expect(inspector?.textContent).toContain('构建目录')
+
+    // Switching to Compose preserves shared application name
+    const composeSegment = Array.from(
+      inspector?.querySelectorAll('.ant-segmented-item') ?? [],
+    ).find((item) => item.textContent?.includes('Compose 编排')) as HTMLElement | undefined
+    expect(composeSegment).toBeDefined()
+    await act(async () => {
+      composeSegment?.click()
+      await Promise.resolve()
+    })
+    expect((inspector?.querySelector('input#name') as HTMLInputElement | null)?.value).toBe(
+      'shared-app',
+    )
+    expect(inspector?.textContent).toContain('项目设置')
   })
 
-  it('keeps Compose source configuration in three focused steps', async () => {
+  it('defaults unified Docker create inspector to Compose when only create permission is granted', async () => {
     testState.permissionSnapshot = {
       permissionKeys: ['docker.projects.view', 'docker.projects.create'],
       visibleMenuIds: [],
@@ -1218,7 +1289,7 @@ describe('docker pages', () => {
     await renderWithProviders(<DockerProjectsPage />)
 
     const createButton = Array.from(document.querySelectorAll('button')).find((button) =>
-      button.textContent?.includes('创建 Compose'),
+      button.textContent?.includes('新建容器'),
     )
     expect(createButton).toBeDefined()
     await act(async () => {
@@ -1226,69 +1297,50 @@ describe('docker pages', () => {
       await Promise.resolve()
     })
 
-    const dialog = Array.from(document.querySelectorAll('[role="dialog"]')).find((item) =>
-      item.querySelector('.ant-modal-title')?.textContent?.includes('创建 Compose 项目'),
-    )
-    const modalTitle = dialog?.querySelector('.ant-modal-title')
-    expect(modalTitle?.textContent).toBe('创建 Compose 项目')
-    expect(modalTitle?.id).toBeTruthy()
-    expect(dialog?.getAttribute('aria-labelledby')?.split(/\s+/)).toContain(modalTitle?.id)
-    expect(
-      (dialog?.querySelector('.ant-modal-header') as HTMLElement | null)?.style.minHeight,
-    ).toBe('32px')
-    expect((modalTitle as HTMLElement | null)?.style.position).not.toBe('absolute')
-    expect(dialog?.closest('.ant-modal-wrap')?.classList.contains('ant-modal-centered')).toBe(false)
-    expect((dialog as HTMLElement | undefined)?.style.top).toBe('32px')
+    const inspector = document.querySelector('[data-testid="docker-container-create-inspector"]')
+    expect(inspector).not.toBeNull()
+    expect(document.querySelector('.ant-modal')).toBeNull()
+    expect(inspector?.textContent).toContain('新建容器')
 
-    const stepTitles = Array.from(
-      document.querySelectorAll('.soha-step-form__steps .ant-steps-item-title'),
+    const singleOption = Array.from(inspector?.querySelectorAll('.ant-segmented-item') ?? []).find(
+      (item) => item.textContent?.includes('单容器'),
     )
+    expect(singleOption?.classList.contains('ant-segmented-item-disabled')).toBe(true)
+
+    const stepTitles = Array.from(inspector?.querySelectorAll('.ant-steps-item-title') ?? [])
       .map((item) => item.textContent?.trim())
       .filter(Boolean)
-    expect(stepTitles).toEqual(['基础信息', '项目设置', '部署来源'])
+    expect(stepTitles).toEqual(['基础与项目设置', '编排内容'])
 
-    const stepPanels = Array.from(
-      document.querySelectorAll('.soha-step-form__content > div'),
-    ) as HTMLElement[]
-    expect(stepPanels).toHaveLength(3)
+    const stepPanels = Array.from(inspector?.querySelectorAll('form > div') ?? []) as HTMLElement[]
+    expect(stepPanels).toHaveLength(2)
     expect(stepPanels[0]?.textContent).toContain('Docker 主机')
     expect(stepPanels[0]?.textContent).toContain('描述')
     expect(stepPanels[0]?.textContent).not.toContain('Slug')
-    expect(stepPanels[1]?.textContent).toContain('负责人')
-    expect(stepPanels[1]?.textContent).toContain('TTL 秒数')
-    expect(stepPanels[1]?.textContent).not.toContain('目标态')
-    expect(stepPanels[1]?.textContent).not.toContain('状态')
-    expect(stepPanels[2]?.textContent).toContain('在线编辑')
-    expect(stepPanels[2]?.textContent).toContain('在线获取')
-    expect(stepPanels[2]?.textContent).toContain('Git 仓库')
-    expect(stepPanels[2]?.textContent).toContain('项目模板')
-    expect(stepPanels[2]?.textContent).toContain('.env')
-    expect(stepPanels[2]?.textContent).not.toContain('来源引用')
-    expect(stepPanels[2]?.textContent).not.toContain('模板 ID')
+    expect(stepPanels[0]?.textContent).toContain('负责人')
+    expect(stepPanels[0]?.textContent).toContain('TTL 秒数')
+    expect(stepPanels[0]?.textContent).not.toContain('目标态')
+    expect(stepPanels[0]?.textContent).not.toContain('状态')
+    expect(stepPanels[1]?.textContent).toContain('在线编辑')
+    expect(stepPanels[1]?.textContent).toContain('在线获取')
+    expect(stepPanels[1]?.textContent).toContain('Git 仓库')
+    expect(stepPanels[1]?.textContent).not.toContain('项目模板')
+    expect(stepPanels[1]?.textContent).toContain('.env')
+    expect(stepPanels[1]?.textContent).not.toContain('来源引用')
+    expect(stepPanels[1]?.textContent).not.toContain('模板 ID')
 
-    const ttlInput = dialog?.querySelector('#ttlSeconds') as HTMLInputElement | null
+    const ttlInput = inspector?.querySelector('#ttlSeconds') as HTMLInputElement | null
     expect(ttlInput?.value).toBe('600')
 
-    const urlSegment = Array.from(dialog?.querySelectorAll('.ant-segmented-item') ?? []).find(
+    const urlSegment = Array.from(inspector?.querySelectorAll('.ant-segmented-item') ?? []).find(
       (item) => item.textContent?.includes('在线获取'),
     ) as HTMLElement | undefined
     await act(async () => {
       urlSegment?.click()
       await Promise.resolve()
     })
-    expect(dialog?.textContent).toContain('Compose URL')
-
-    const templateSegment = Array.from(dialog?.querySelectorAll('.ant-segmented-item') ?? []).find(
-      (item) => item.textContent?.includes('项目模板'),
-    ) as HTMLElement | undefined
-    await act(async () => {
-      templateSegment?.click()
-      await Promise.resolve()
-    })
-    const templateStepTitles = Array.from(
-      dialog?.querySelectorAll('.soha-step-form__steps .ant-steps-item-title') ?? [],
-    ).map((item) => item.textContent?.trim())
-    expect(templateStepTitles).toEqual(['基础信息', '项目设置', '部署来源'])
+    expect(inspector?.textContent).toContain('Compose URL')
+    expect(inspector?.textContent).not.toContain('项目模板')
   })
 
   it('expands compose projects with their services when service access is available', async () => {
@@ -1316,6 +1368,7 @@ describe('docker pages', () => {
     testState.modules = {
       docker: false,
       virtualization: true,
+      asset: false,
     }
     testState.permissionSnapshot = {
       permissionKeys: [
@@ -1341,6 +1394,7 @@ describe('docker pages', () => {
     expect(testState.apiGet).toHaveBeenCalledWith('/modules')
     expect(testState.apiGet).not.toHaveBeenCalledWith('/docker/projects?page=1&pageSize=15')
     expect(testState.apiGet).not.toHaveBeenCalledWith('/docker/hosts?page=1&pageSize=200')
+    expect(document.body.textContent).not.toContain('新建容器')
     expect(document.body.textContent).not.toContain('创建 Compose')
     expect(document.body.textContent).not.toContain('快速启动')
   })
@@ -1577,5 +1631,195 @@ describe('docker pages', () => {
     ).not.toBeNull()
 
     expect(container.textContent).toContain('新增映射')
+  })
+
+  it('distinguishes standalone vs VM-backed Docker hosts with inline unified search and no expandable row', async () => {
+    const defaultImpl = testState.apiGet.getMockImplementation()!
+    testState.apiGet.mockImplementation(async (path: string) => {
+      if (path.startsWith('/docker/hosts?page=1&pageSize=15')) {
+        return {
+          data: {
+            items: [
+              { id: 'h-bare', name: 'bare-metal-01', status: 'online', architecture: 'amd64' },
+              {
+                id: 'h-vm',
+                name: 'vm-docker-01',
+                status: 'online',
+                architecture: 'arm64',
+                vmId: 'vm-1',
+                vmName: 'docker-vm',
+              },
+            ],
+            total: 2,
+            page: 1,
+            pageSize: 15,
+          },
+        }
+      }
+      return defaultImpl(path)
+    })
+    try {
+      const container = await renderWithProviders(<DockerHostsPage />, '/compute/runtimes/hosts')
+      expect(
+        container.querySelector('.soha-admin-table-toolbar .soha-compute-toolbar.is-inline'),
+      ).not.toBeNull()
+      expect(container.querySelector('.soha-compute-filter-btn')).toBeNull()
+      expect(container.querySelector('.soha-vrt-query')).toBeNull()
+      expect(container.querySelector('.ant-table-row-expand-icon')).toBeNull()
+      expect(container.textContent).toContain('bare-metal-01')
+      expect(container.textContent).toContain('独立主机')
+      expect(container.textContent).toContain('vm-docker-01')
+      expect(container.textContent).toContain('VM 承载')
+      expect(
+        container.querySelector('a[href="/compute/virtualization/vms/vm-1"]')?.textContent,
+      ).toContain('docker-vm')
+
+      const searchInput = container.querySelector<HTMLInputElement>(
+        '.soha-compute-toolbar__search input',
+      )
+      expect(searchInput).not.toBeNull()
+      await act(async () => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+        setter?.call(searchInput, 'vm-docker')
+        searchInput!.dispatchEvent(new Event('input', { bubbles: true }))
+        searchInput!.dispatchEvent(new Event('change', { bubbles: true }))
+      })
+      await vi.waitFor(() => {
+        expect(testState.apiGet).toHaveBeenCalledWith(
+          '/docker/hosts?page=1&pageSize=15&search=vm-docker',
+        )
+      })
+
+      const statusHeader = Array.from(
+        container.querySelectorAll<HTMLElement>('.ant-table-column-sorters'),
+      ).find((el) => el.textContent?.includes('状态'))
+      expect(statusHeader).toBeDefined()
+      await act(async () => {
+        statusHeader!.click()
+      })
+      await vi.waitFor(() => {
+        expect(testState.apiGet).toHaveBeenCalledWith(
+          '/docker/hosts?page=1&pageSize=15&search=vm-docker&sortBy=status&sortOrder=asc',
+        )
+      })
+    } finally {
+      testState.apiGet.mockImplementation(defaultImpl)
+    }
+  })
+
+  it('renders Docker host hardware fingerprint, hosted projects tab, and gates assetContextSlot behind asset module', async () => {
+    testState.permissionSnapshot = {
+      permissionKeys: [
+        'docker.hosts.view',
+        'docker.projects.view',
+        'docker.projects.create',
+        'docker.projects.deploy',
+        'docker.ports.create',
+      ],
+      visibleMenuIds: [],
+      visibleMenus: [],
+    }
+    testState.modules.asset = false
+    const container = await renderWithProviders(
+      <Routes>
+        <Route
+          path="/compute/runtimes/hosts/:id"
+          element={<DockerHostDetailPage assetContextSlot={<div>资产上下文卡片</div>} />}
+        />
+      </Routes>,
+      '/compute/runtimes/hosts/host-1',
+    )
+    const fpCard = container.querySelector('[data-testid="docker-host-hardware-fingerprint"]')
+    expect(fpCard).not.toBeNull()
+    expect(fpCard?.textContent).toContain('SN-123456')
+    expect(fpCard?.textContent).toContain('11111111-2222-3333-4444-555555555555')
+    expect(fpCard?.textContent).toContain('QEMU / Standard PC')
+    expect(fpCard?.textContent).toContain('52:54:00:12:34:56')
+    expect(container.querySelector('[data-testid="docker-host-asset-slot"]')).toBeNull()
+
+    const projectsTab = Array.from(
+      container.querySelectorAll<HTMLElement>('.ant-tabs-tab-btn'),
+    ).find((node) => node.textContent?.trim() === '容器项目')
+    expect(projectsTab).toBeDefined()
+    await act(async () => projectsTab?.click())
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain('在此主机快速启动'),
+    )
+    expect(container.textContent).toContain('soha-orbstack-smoke')
+
+    testState.modules.asset = true
+    const containerWithAsset = await renderWithProviders(
+      <Routes>
+        <Route
+          path="/compute/runtimes/hosts/:id"
+          element={<DockerHostDetailPage assetContextSlot={<div>资产上下文卡片</div>} />}
+        />
+      </Routes>,
+      '/compute/runtimes/hosts/host-1',
+    )
+    expect(
+      containerWithAsset.querySelector('[data-testid="docker-host-asset-slot"]')?.textContent,
+    ).toContain('资产上下文卡片')
+  })
+
+  it('shows ComputeInteractivePaneBar inside SplitInspector on DockerProjectDetailPage logs and terminal tabs', async () => {
+    testState.permissionSnapshot = {
+      permissionKeys: [
+        'docker.projects.view',
+        'docker.services.view',
+        'docker.services.logs',
+        'docker.services.terminal',
+      ],
+      visibleMenuIds: [],
+      visibleMenus: [],
+    }
+    const container = await renderWithProviders(
+      <Routes>
+        <Route
+          path="/compute/runtimes/projects/:projectId"
+          element={
+            <SplitInspector open title="项目详情" onClose={() => undefined} onOpenFull={() => undefined}>
+              <DockerProjectDetailPage />
+            </SplitInspector>
+          }
+        />
+      </Routes>,
+      '/compute/runtimes/projects/project-1?tab=logs',
+    )
+    const aside = container.querySelector('aside.soha-split-card-drawer')
+    expect(aside).not.toBeNull()
+    expect(aside?.textContent).toContain('加宽视图')
+    expect(aside?.textContent).toContain('打开完整页')
+
+    const shellTab = Array.from(aside?.querySelectorAll<HTMLElement>('.ant-tabs-tab-btn') ?? []).find(
+      (node) => node.textContent?.trim() === 'Shell',
+    )
+    expect(shellTab).toBeDefined()
+    await act(async () => shellTab?.click())
+    expect(aside?.textContent).toContain('加宽视图')
+    expect(aside?.textContent).toContain('打开完整页')
+  })
+
+  it('renders DockerOperationLogViewer status, timestamps, logs, and action gates', async () => {
+    testState.permissionSnapshot = {
+      permissionKeys: ['docker.operations.view', 'docker.operations.retry'],
+      visibleMenuIds: [],
+      visibleMenus: [],
+    }
+    const container = await renderWithProviders(
+      <DockerOperationLogViewer operationId="op-view-1" />,
+    )
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain('pull image failed: timeout'),
+    )
+    expect(container.textContent).toContain('op-view-1')
+    expect(container.textContent).toContain('失败')
+    expect(container.textContent).toContain('2026/12/19 09:00')
+    expect(container.textContent).toContain('2026/12/19 09:02')
+    const buttons = Array.from(container.querySelectorAll('button')).map((b) =>
+      b.textContent?.replace(/\s+/g, ''),
+    )
+    expect(buttons.some((label) => label?.includes('重试'))).toBe(true)
+    expect(buttons.some((label) => label?.includes('取消'))).toBe(false)
   })
 })

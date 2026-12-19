@@ -52,7 +52,7 @@ func (r *Repository) patchProjectConfiguration(ctx context.Context, id string, i
 			return domaindocker.Project{}, err
 		}
 	}
-	values := map[string]any{"hostId": item.HostID, "name": item.Name, "slug": item.Slug, "description": item.Description, "environment": item.Environment, "owner": item.Owner, "team": item.Team, "sourceKind": item.SourceKind, "sourceRef": item.SourceRef, "composeContent": item.ComposeContent, "envContent": item.EnvContent, "templateId": item.TemplateID, "ttlSeconds": item.TTLSeconds, "labels": item.Labels, "config": item.Config, "expires_at": item.ExpiresAt}
+	values := map[string]any{"hostId": item.HostID, "name": item.Name, "slug": item.Slug, "description": item.Description, "environment": item.Environment, "owner": item.Owner, "team": item.Team, "sourceKind": item.SourceKind, "sourceRef": item.SourceRef, "composeContent": item.ComposeContent, "envContent": item.EnvContent, "ttlSeconds": item.TTLSeconds, "labels": item.Labels, "config": item.Config, "expires_at": item.ExpiresAt}
 	if err := r.patchConfigurationFields(ctx, "docker_projects", id, values, fields); err != nil {
 		return domaindocker.Project{}, err
 	}
@@ -78,7 +78,7 @@ var configurationColumns = map[string]string{
 	"virtualizationConnectionId": "virtualization_connection_id", "vmId": "vm_id", "vmName": "vm_name",
 	"availablePortStart": "available_port_start", "availablePortEnd": "available_port_end", "labels": "labels", "config": "config",
 	"hostId": "host_id", "slug": "slug", "description": "description", "sourceKind": "source_kind", "sourceRef": "source_ref",
-	"composeContent": "compose_content", "envContent": "env_content", "templateId": "template_id", "ttlSeconds": "ttl_seconds",
+	"composeContent": "compose_content", "envContent": "env_content", "ttlSeconds": "ttl_seconds",
 }
 
 func (r *Repository) patchConfigurationFields(ctx context.Context, table, id string, values map[string]any, fields []string) error {

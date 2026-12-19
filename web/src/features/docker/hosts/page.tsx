@@ -1,33 +1,28 @@
 import { readableQueryData } from '@/utils/query-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
-import { ComputeMutationFeedback } from '@/features/compute'
+import {
+  antdSortOrder,
+  ComputeListToolbar,
+  ComputeMutationFeedback,
+  ComputeSplitLink,
+  extractTableSort,
+  useComputeSplitSelection,
+} from '@/features/compute'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { App, Button, Descriptions, Form, Input, Select, Space } from 'antd'
+import { App, Button, Space } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ManagementDataPage } from '@/components/management-data-page'
 import { MetadataTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
-import {
-  ManagementKeywordField,
-  ManagementQueryActions,
-  ManagementQueryField,
-  ManagementQueryPanel,
-} from '@/components/management-list'
 import { formatDateTime } from '@/utils/time'
 import { tableColumnPresets } from '@/utils/table-columns'
-import { computeQueries, latestTaskForResource, ResourceTaskActions } from '@/features/compute'
 import { localeText, useI18n } from '@/i18n'
-import { formatStatusLabel } from '@/i18n/status'
 import { dockerApi } from '../docker-api'
 import { dockerQueries } from '../queries'
 import type { DockerHost, DockerQuickCreateHostInput } from '../docker-types'
 import { RuntimeHostModal } from './create-page'
 import {
-  ARCHITECTURE_OPTIONS,
   DockerAdminTable,
-  HOST_STATUS_OPTIONS,
   architectureTag,
   compactRecord,
   formatBytes,
@@ -62,19 +57,15 @@ function HostsTable({ embedded = false }: { embedded?: boolean }) {
     page: 1,
     pageSize: embedded ? 5 : 15,
   })
-  const [filterForm] = Form.useForm<DockerFilterState>()
   const [editorOpen, setEditorOpen] = useState(false)
   const [editing, setEditing] = useState<DockerHost | null>(null)
-  const { dockerModuleEnabled, canCreateHosts, canUpdateHosts, canDeleteHosts, canViewOperations } =
+  const { dockerModuleEnabled, canCreateHosts, canUpdateHosts, canDeleteHosts } =
     useDockerPermissions()
+  const { isResourceSelected } = useComputeSplitSelection('/compute/runtimes/hosts')
   const queryClient = useQueryClient()
   const { message, modal } = App.useApp()
   const { localeCode } = useI18n()
   const hostsQuery = useQuery(dockerQueries.hosts(filters, dockerModuleEnabled))
-  const tasksQuery = useQuery({
-    ...computeQueries.tasks({ domain: 'container_runtime', limit: 100 }),
-    enabled: dockerModuleEnabled && canViewOperations,
-  })
   const deleteMutation = useMutation({
     mutationFn: dockerApi.deleteHost,
     onSuccess: () => {
@@ -87,44 +78,74 @@ function HostsTable({ embedded = false }: { embedded?: boolean }) {
     filters.page ?? 1,
     filters.pageSize ?? (embedded ? 5 : 15),
   )
+
   const columns: ColumnsType<DockerHost> = [
     {
+      key: 'name',
       title: localeText(localeCode, '名称', 'Name'),
       dataIndex: 'name',
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'name'),
       fixed: 'left',
       width: 190,
       render: (value, record) => (
-        <Link to={`/compute/runtimes/hosts/${encodeURIComponent(record.id)}`}>
-          {value || record.id}
-        </Link>
+        <ComputeSplitLink
+          to={`/compute/runtimes/hosts/${encodeURIComponent(record.id)}`}
+          label={value || record.id}
+        />
       ),
     },
     {
+      key: 'status',
       title: localeText(localeCode, '状态', 'Status'),
       dataIndex: 'status',
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'status'),
       width: 110,
       render: statusTag,
     },
     {
+      key: 'architecture',
       title: localeText(localeCode, '架构', 'Architecture'),
       dataIndex: 'architecture',
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'architecture'),
       width: 92,
       render: architectureTag,
     },
     {
+      key: 'endpoint',
       title: 'Endpoint',
       dataIndex: 'endpoint',
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'endpoint'),
       width: 168,
       render: (value, record) => value || record.ipAddress || '-',
     },
     {
-      title: 'VM',
-      width: 140,
+      key: 'carrier',
+      title: localeText(localeCode, '承载形态', 'Carrier'),
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'carrier'),
+      width: 180,
       render: (_value, record) =>
-        record.vmName || record.vmId || record.virtualizationConnectionId || '-',
+        record.vmId ? (
+          <Space size={6} wrap>
+            <MetadataTag label={localeText(localeCode, 'VM 承载', 'VM-backed')} tone="cyan" />
+            <ComputeSplitLink
+              to={`/compute/virtualization/vms/${encodeURIComponent(record.vmId)}`}
+              label={record.vmName || record.vmId}
+            />
+          </Space>
+        ) : (
+          <MetadataTag label={localeText(localeCode, '独立主机', 'Standalone')} tone="blue" />
+        ),
     },
     {
+      key: 'cpuCoreCount',
       title: localeText(localeCode, '规格', 'Resources'),
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'cpuCoreCount'),
       width: 172,
       render: (_value, record) => {
         const values = [
@@ -142,25 +163,13 @@ function HostsTable({ embedded = false }: { embedded?: boolean }) {
       },
     },
     {
+      key: 'lastHeartbeatAt',
       title: localeText(localeCode, '心跳', 'Heartbeat'),
       dataIndex: 'lastHeartbeatAt',
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'lastHeartbeatAt'),
       width: 146,
       render: formatDateTime,
-    },
-    {
-      ...tableColumnPresets.task,
-      title: localeText(localeCode, '最近任务', 'Latest task'),
-      render: (_value, record) => (
-        <ResourceTaskActions
-          task={latestTaskForResource(
-            canViewOperations ? (readableQueryData(tasksQuery)?.items ?? []) : [],
-            'runtime_host',
-            record.id,
-          )}
-          resourceKind="runtime_host"
-          resourceId={record.id}
-        />
-      ),
     },
     {
       ...tableColumnPresets.action,
@@ -210,73 +219,13 @@ function HostsTable({ embedded = false }: { embedded?: boolean }) {
       ),
     },
   ]
+
   return (
     <>
-      {!embedded ? (
-        <div className="soha-vrt-query">
-          <ManagementQueryPanel
-            form={filterForm}
-            actions={
-              <ManagementQueryActions
-                loading={hostsQuery.isFetching}
-                onReset={() => {
-                  filterForm.resetFields()
-                  setFilters({ page: 1, pageSize: filters.pageSize ?? (embedded ? 5 : 15) })
-                }}
-              />
-            }
-            onFinish={(values) => setFilters((current) => ({ ...current, ...values, page: 1 }))}
-          >
-            <ManagementKeywordField
-              placeholder={localeText(
-                localeCode,
-                '主机、Endpoint、VM 或 IP',
-                'Host, endpoint, VM, or IP',
-              )}
-            />
-            <ManagementQueryField
-              minWidth={132}
-              width={150}
-              name="status"
-              label={localeText(localeCode, '状态', 'Status')}
-            >
-              <Select
-                allowClear
-                placeholder={localeText(localeCode, '全部', 'All')}
-                options={HOST_STATUS_OPTIONS.map((item) => ({
-                  value: item,
-                  label: formatStatusLabel(item, localeCode),
-                }))}
-              />
-            </ManagementQueryField>
-            <ManagementQueryField
-              minWidth={148}
-              width={170}
-              name="architecture"
-              label={localeText(localeCode, '架构', 'Architecture')}
-            >
-              <Select
-                allowClear
-                placeholder={localeText(localeCode, '全部', 'All')}
-                options={ARCHITECTURE_OPTIONS}
-              />
-            </ManagementQueryField>
-            <ManagementQueryField
-              minWidth={150}
-              width={180}
-              name="environment"
-              label={localeText(localeCode, '环境', 'Environment')}
-            >
-              <Input allowClear placeholder="dev / test" />
-            </ManagementQueryField>
-          </ManagementQueryPanel>
-        </div>
-      ) : null}
       <ReadFeedback
         query={hostsQuery}
         label={localeText(localeCode, '运行时主机', 'Runtime hosts')}
       />
-      <ReadFeedback query={tasksQuery} label={localeText(localeCode, '主机任务', 'Host tasks')} />
       <ComputeMutationFeedback
         operations={[
           {
@@ -288,52 +237,32 @@ function HostsTable({ embedded = false }: { embedded?: boolean }) {
         ]}
       />
       <DockerAdminTable
-        empty={
-          hostsQuery.isError
-            ? localeText(localeCode, '数据读取失败，请先重试', 'Read failed; retry first')
-            : undefined
+        toolbar={
+          !embedded ? (
+            <ComputeListToolbar
+              inline
+              search={{
+                value: filters.search ?? '',
+                onChange: (value) =>
+                  setFilters((current) => ({ ...current, search: value || undefined, page: 1 })),
+                placeholder: localeText(
+                  localeCode,
+                  '搜索主机、IP、架构或载体',
+                  'Search host, IP, arch, carrier',
+                ),
+              }}
+            />
+          ) : undefined
         }
-        rowKey="id"
-        enableColumnSelection={!embedded}
-        loading={hostsQuery.isLoading}
-        dataSource={page.items}
-        columns={columns}
-        pagination={pageTablePagination(page, embedded, setFilters)}
-        expandable={{
-          expandedRowRender: (record: DockerHost) => (
-            <div className="soha-docker-host-expanded">
-              <Descriptions
-                size="small"
-                column={{ xs: 1, sm: 1, md: 2, lg: 2, xl: 2, xxl: 2 }}
-              >
-                <Descriptions.Item label={localeText(localeCode, '环境', 'Environment')}>
-                  {record.environment || '-'}
-                </Descriptions.Item>
-                <Descriptions.Item label={localeText(localeCode, '归属', 'Owner')}>
-                  {record.owner || record.team || '-'}
-                </Descriptions.Item>
-                <Descriptions.Item label="VM ID">{record.vmId || '-'}</Descriptions.Item>
-                <Descriptions.Item
-                  label={localeText(localeCode, '虚拟化连接', 'Virtualization connection')}
-                >
-                  {record.virtualizationConnectionId || '-'}
-                </Descriptions.Item>
-                <Descriptions.Item label={localeText(localeCode, '端口池', 'Port pool')}>
-                  {record.availablePortStart && record.availablePortEnd
-                    ? `${record.availablePortStart}-${record.availablePortEnd}`
-                    : '-'}
-                </Descriptions.Item>
-                <Descriptions.Item label="Agent">{record.agentVersion || '-'}</Descriptions.Item>
-                <Descriptions.Item label="Docker">{record.dockerVersion || '-'}</Descriptions.Item>
-                <Descriptions.Item label="Compose">
-                  {record.composeVersion || '-'}
-                </Descriptions.Item>
-              </Descriptions>
-            </div>
-          ),
-        }}
-        actions={
-          canCreateHosts && !embedded ? (
+        toolbarExtra={
+          !embedded ? (
+            <span className="soha-compute-toolbar__summary">
+              {localeText(localeCode, `共 ${page.total} 台`, `${page.total} total`)}
+            </span>
+          ) : undefined
+        }
+        primaryActions={
+          !embedded && canCreateHosts ? (
             <Button
               type="primary"
               icon={<AnimatedIcon name="plus" />}
@@ -346,11 +275,35 @@ function HostsTable({ embedded = false }: { embedded?: boolean }) {
             </Button>
           ) : null
         }
+        empty={
+          hostsQuery.isError
+            ? localeText(localeCode, '数据读取失败，请先重试', 'Read failed; retry first')
+            : undefined
+        }
+        rowKey="id"
+        enableColumnSelection={!embedded}
+        loading={hostsQuery.isLoading}
+        dataSource={page.items}
+        columns={columns}
+        onChange={(_pagination, _filters, sorter) => {
+          const next = extractTableSort(sorter)
+          setFilters((current) =>
+            current.sortBy === next.sortBy && current.sortOrder === next.sortOrder
+              ? current
+              : { ...current, sortBy: next.sortBy, sortOrder: next.sortOrder, page: 1 },
+          )
+        }}
+        rowClassName={(record: DockerHost) =>
+          isResourceSelected(record.id) || (editorOpen && editing?.id === record.id)
+            ? 'soha-table-row-inspected'
+            : ''
+        }
+        pagination={pageTablePagination(page, embedded, setFilters)}
         enableDensity={!embedded}
         refreshing={hostsQuery.isFetching}
         showColumnSettings={!embedded}
         showRefresh={!embedded}
-        onRefresh={() => hostsQuery.refetch()}
+        onRefresh={() => void hostsQuery.refetch()}
       />
       <RuntimeHostModal
         editing={editing}
@@ -365,5 +318,9 @@ function HostsTable({ embedded = false }: { embedded?: boolean }) {
 }
 
 export function DockerHostsPage() {
-  return <ManagementDataPage className="soha-docker-page" tableNode={<HostsTable />} />
+  return (
+    <div className="soha-page soha-docker-page">
+      <HostsTable />
+    </div>
+  )
 }

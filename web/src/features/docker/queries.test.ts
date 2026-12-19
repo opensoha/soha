@@ -13,11 +13,9 @@ describe('dockerQueries', () => {
 
   it('passes the same normalized filters to list keys and APIs', async () => {
     const hosts = vi.spyOn(dockerApi, 'hosts').mockResolvedValue(undefined as never)
-    const templates = vi.spyOn(dockerApi, 'templates').mockResolvedValue(undefined as never)
     const operations = vi.spyOn(dockerApi, 'operations').mockResolvedValue(undefined as never)
 
     const hostOptions = dockerQueries.hosts({ search: '', status: 'online', page: 0 })
-    const templateOptions = dockerQueries.templates({ kind: '', enabled: false, pageSize: 25 })
     const operationOptions = dockerQueries.operations({
       operationKind: '',
       abnormal: false,
@@ -25,19 +23,13 @@ describe('dockerQueries', () => {
     })
 
     expect(hostOptions.queryKey).toEqual(dockerKeys.hostList({ status: 'online', page: 0 }))
-    expect(templateOptions.queryKey).toEqual(
-      dockerKeys.templateList({ enabled: false, pageSize: 25 }),
-    )
     expect(operationOptions.queryKey).toEqual(
       dockerKeys.operationList({ abnormal: false, pending: true }),
     )
 
-    await Promise.all(
-      [hostOptions, templateOptions, operationOptions].map((options) => executeQuery(options)),
-    )
+    await Promise.all([hostOptions, operationOptions].map((options) => executeQuery(options)))
 
     expect(hosts).toHaveBeenCalledWith({ status: 'online', page: 0 })
-    expect(templates).toHaveBeenCalledWith({ pageSize: 25, enabled: false })
     expect(operations).toHaveBeenCalledWith({ abnormal: false, pending: true })
   })
 

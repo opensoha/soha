@@ -1,22 +1,19 @@
 import { SplitInspector } from '@/components/split-card-drawer'
 import { readableQueryData } from '@/utils/query-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
-import { ComputeMutationFeedback } from '@/features/compute'
+import {
+  antdSortOrder,
+  ComputeListToolbar,
+  ComputeMutationFeedback,
+  extractTableSort,
+} from '@/features/compute'
 import { useState } from 'react'
-import { App, Form, Select, Space, Typography } from 'antd'
+import { App, Space, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  ManagementKeywordField,
-  ManagementQueryActions,
-  ManagementQueryField,
-  ManagementQueryPanel,
-} from '@/components/management-list'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { tableColumnPresets } from '@/utils/table-columns'
-import { formatDateTime } from '@/utils/time'
 import { localeText, useI18n } from '@/i18n'
-import { formatStatusLabel } from '@/i18n/status'
 import { dockerApi } from '../docker-api'
 import { dockerQueries } from '../queries'
 import { DockerProjectLogsPanel } from '../runtime/logs-panel'
@@ -54,15 +51,14 @@ export function ServicesTable({
     pageSize: embedded ? 5 : 15,
     projectId: fixedProjectId,
   })
-  const [filterForm] = Form.useForm<DockerFilterState>()
   const [logService, setLogService] = useState<DockerService | null>(null)
+  const showToolbar = !embedded && !fixedProjectId
   const {
     dockerModuleEnabled,
     canStartServices,
     canStopServices,
     canRestartServices,
     canViewServiceLogs,
-    canViewOperations,
   } = useDockerPermissions()
   const { hostOptions, projectOptions } = useDockerOptions({ includeServices: false })
   const queryClient = useQueryClient()
@@ -95,8 +91,11 @@ export function ServicesTable({
   ].filter((item) => item.allowed)
   const columns: ColumnsType<DockerService> = [
     {
+      key: 'name',
       title: localeText(localeCode, '服务', 'Service'),
       dataIndex: 'name',
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'name'),
       fixed: 'left',
       width: 180,
       render: (value, record) => (
@@ -111,48 +110,75 @@ export function ServicesTable({
       ),
     },
     {
+      key: 'status',
       title: localeText(localeCode, '状态', 'Status'),
       dataIndex: 'status',
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'status'),
       width: 110,
       render: (value) => statusTag(value, localeCode),
     },
     {
+      key: 'image',
       title: localeText(localeCode, '镜像', 'Image'),
       dataIndex: 'image',
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'image'),
       width: 240,
       render: (value) => value || '-',
     },
     {
+      key: 'projectId',
       title: localeText(localeCode, '项目', 'Project'),
       dataIndex: 'projectId',
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'projectId'),
       width: 180,
       render: (value) => projectOptions.find((item) => item.value === value)?.label || value,
     },
     {
+      key: 'hostId',
       title: localeText(localeCode, '主机', 'Host'),
       dataIndex: 'hostId',
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'hostId'),
       width: 170,
       render: (value) => hostOptions.find((item) => item.value === value)?.label || value,
     },
-    { title: 'CPU', dataIndex: 'cpuPercent', width: 90, render: formatPercent },
     {
+      key: 'cpuPercent',
+      title: 'CPU',
+      dataIndex: 'cpuPercent',
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'cpuPercent'),
+      width: 90,
+      render: formatPercent,
+    },
+    {
+      key: 'memoryBytes',
       title: localeText(localeCode, '内存', 'Memory'),
       dataIndex: 'memoryBytes',
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'memoryBytes'),
       width: 110,
       render: formatBytes,
     },
     {
+      key: 'network',
       title: localeText(localeCode, '网络', 'Network'),
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'network'),
       width: 150,
       render: (_value, record) =>
         `${formatBytes(record.networkRxBytes)} / ${formatBytes(record.networkTxBytes)}`,
     },
-    { title: localeText(localeCode, '重启', 'Restarts'), dataIndex: 'restartCount', width: 80 },
     {
-      title: localeText(localeCode, '最近同步', 'Last seen'),
-      dataIndex: 'lastSeenAt',
-      width: 155,
-      render: formatDateTime,
+      key: 'restartCount',
+      title: localeText(localeCode, '重启', 'Restarts'),
+      dataIndex: 'restartCount',
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'restartCount'),
+      width: 80,
     },
     {
       ...tableColumnPresets.action,
@@ -216,85 +242,6 @@ export function ServicesTable({
           />
         ) : null}
       </SplitInspector>
-      {!embedded && !fixedProjectId ? (
-        <div className="soha-vrt-query">
-          <ManagementQueryPanel
-            form={filterForm}
-            actions={
-              <ManagementQueryActions
-                loading={servicesQuery.isFetching}
-                onReset={() => {
-                  filterForm.resetFields()
-                  setFilters({
-                    page: 1,
-                    pageSize: filters.pageSize ?? (embedded ? 5 : 15),
-                    projectId: fixedProjectId,
-                  })
-                }}
-              />
-            }
-            onFinish={(values) =>
-              setFilters((current) => ({
-                ...current,
-                ...values,
-                projectId: fixedProjectId,
-                page: 1,
-              }))
-            }
-          >
-            <ManagementKeywordField
-              placeholder={localeText(
-                localeCode,
-                '服务、镜像或容器',
-                'Service, image, or container',
-              )}
-            />
-            <ManagementQueryField
-              minWidth={180}
-              width={220}
-              name="hostId"
-              label={localeText(localeCode, '主机', 'Host')}
-            >
-              <Select
-                allowClear
-                showSearch={{ optionFilterProp: 'label' }}
-                placeholder={localeText(localeCode, '全部主机', 'All hosts')}
-                options={hostOptions}
-              />
-            </ManagementQueryField>
-            {!fixedProjectId ? (
-              <ManagementQueryField
-                minWidth={180}
-                width={220}
-                name="projectId"
-                label={localeText(localeCode, '项目', 'Project')}
-              >
-                <Select
-                  allowClear
-                  showSearch={{ optionFilterProp: 'label' }}
-                  placeholder={localeText(localeCode, '全部项目', 'All projects')}
-                  options={projectOptions}
-                />
-              </ManagementQueryField>
-            ) : null}
-            <ManagementQueryField
-              minWidth={132}
-              width={150}
-              name="status"
-              label={localeText(localeCode, '状态', 'Status')}
-            >
-              <Select
-                allowClear
-                placeholder={localeText(localeCode, '全部', 'All')}
-                options={['defined', 'running', 'exited', 'failed', 'unknown'].map((item) => ({
-                  value: item,
-                  label: formatStatusLabel(item, localeCode),
-                }))}
-              />
-            </ManagementQueryField>
-          </ManagementQueryPanel>
-        </div>
-      ) : null}
       <ReadFeedback
         query={servicesQuery}
         label={localeText(localeCode, '容器服务', 'Container services')}
@@ -313,12 +260,28 @@ export function ServicesTable({
               ),
               taskId: actionMutation.data?.id,
               domain: 'container_runtime',
-              canViewTask: canViewOperations,
             },
           },
         ]}
       />
       <DockerAdminTable
+        toolbar={
+          showToolbar ? (
+            <ComputeListToolbar
+              inline
+              search={{
+                value: filters.search ?? '',
+                onChange: (value) =>
+                  setFilters((current) => ({ ...current, search: value || undefined, page: 1 })),
+                placeholder: localeText(
+                  localeCode,
+                  '搜索服务、镜像、容器或主机',
+                  'Search service, image, or host',
+                ),
+              }}
+            />
+          ) : undefined
+        }
         empty={
           servicesQuery.isError
             ? localeText(localeCode, '数据读取失败，请先重试', 'Read failed; retry first')
@@ -329,6 +292,14 @@ export function ServicesTable({
         loading={servicesQuery.isLoading}
         dataSource={page.items}
         columns={columns}
+        onChange={(_pagination, _filters, sorter) => {
+          const next = extractTableSort(sorter)
+          setFilters((current) =>
+            current.sortBy === next.sortBy && current.sortOrder === next.sortOrder
+              ? current
+              : { ...current, sortBy: next.sortBy, sortOrder: next.sortOrder, page: 1 },
+          )
+        }}
         scroll={{ x: 1440 }}
         pagination={pageTablePagination(page, embedded, setFilters)}
         enableDensity={!embedded}

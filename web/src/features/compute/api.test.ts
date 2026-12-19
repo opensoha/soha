@@ -17,56 +17,12 @@ describe('compute api', () => {
     apiMocks.postWithHeaders.mockReset()
   })
 
-  it('uses canonical contract endpoints and omits empty filters', async () => {
+  it('uses canonical contract endpoints', async () => {
     apiMocks.getEnvelope.mockResolvedValue({ items: [] })
 
     await computeApi.overview()
-    await computeApi.tasks({
-      domain: 'container_runtime',
-      status: 'failed',
-      category: 'operation',
-      resourceKind: 'project',
-      resourceId: 'project-1',
-      sortBy: 'kind',
-      sortOrder: 'asc',
-    })
 
     expect(apiMocks.getEnvelope).toHaveBeenNthCalledWith(1, '/compute/overview')
-    expect(apiMocks.getEnvelope).toHaveBeenNthCalledWith(
-      2,
-      '/compute/tasks?domain=container_runtime&status=failed&category=operation&resourceKind=project&resourceId=project-1&sortBy=kind&sortOrder=asc',
-    )
-  })
-
-  it('uses the unified task detail, log, cancel, and retry endpoints', async () => {
-    apiMocks.getEnvelope.mockResolvedValue({ data: {} })
-    apiMocks.postWithHeaders.mockResolvedValue({ data: {} })
-
-    await computeApi.task('virtualization', 'task/one')
-    await computeApi.taskLogs('virtualization', 'task/one')
-    await computeApi.cancelTask('virtualization', 'task/one')
-    await computeApi.retryTask('container_runtime', 'task/two')
-
-    expect(apiMocks.getEnvelope).toHaveBeenNthCalledWith(
-      1,
-      '/compute/tasks/virtualization/task%2Fone',
-    )
-    expect(apiMocks.getEnvelope).toHaveBeenNthCalledWith(
-      2,
-      '/compute/tasks/virtualization/task%2Fone/logs',
-    )
-    expect(apiMocks.postWithHeaders).toHaveBeenNthCalledWith(
-      1,
-      '/compute/tasks/virtualization/task%2Fone/cancel',
-      {},
-      expect.objectContaining({ 'Idempotency-Key': expect.stringMatching(/^compute-cancel-/) }),
-    )
-    expect(apiMocks.postWithHeaders).toHaveBeenNthCalledWith(
-      2,
-      '/compute/tasks/container_runtime/task%2Ftwo/retry',
-      {},
-      expect.objectContaining({ 'Idempotency-Key': expect.stringMatching(/^compute-retry-/) }),
-    )
   })
 
   it('forwards opaque relation cursors without changing resource identity', async () => {

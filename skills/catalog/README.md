@@ -24,7 +24,6 @@ The normalized Gateway required scope union is:
 - `cluster`
 - `computeDomain`
 - `computeResource`
-- `computeTask`
 - `dataSource`
 - `deployment`
 - `device`

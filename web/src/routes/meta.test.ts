@@ -1244,8 +1244,8 @@ describe('access route authorization', () => {
     ).toBe('compute')
     expect(
       getMenuWorkbenchId({
-        id: 'virtualization-workbench-sync',
-        path: '/compute/tasks/sync',
+        id: 'virtualization-workbench-clusters',
+        path: '/compute/virtualization/clusters',
       }),
     ).toBe('compute')
     expect(
@@ -1610,25 +1610,10 @@ describe('access route authorization', () => {
     ).toBe(false)
   })
 
-  it('keeps the legacy sync page behind the canonical task center menu', () => {
-    const route = getRoute('compute-workbench-tasks-sync')
-    const snapshot = buildSnapshot({
-      permissionKeys: ['workspace.resource.view', 'virtualization.sync.view'],
-      visibleMenuIds: ['compute-workbench-tasks-operations'],
-      visibleMenus: [
-        {
-          id: 'compute-workbench-tasks-operations',
-          parentId: 'compute-workbench',
-          path: '/compute/tasks/operations',
-        },
-      ],
-    })
-
-    expect(route.menuId).toBe('compute-workbench-tasks-operations')
-    expect(route.permissionKeysAny).toContain('virtualization.sync.view')
-    expect(getRouteWorkbenchId(route)).toBe('compute')
-    expect(getRouteScopeMode(route)).toBe('passive')
-    expect(canAccessRoute(route, snapshot)).toBe(true)
+  it('does not register retired task or template routes', () => {
+    expect(() => getRoute('compute-workbench-tasks-operations')).toThrow()
+    expect(() => getRoute('compute-workbench-tasks-sync')).toThrow()
+    expect(() => getRoute('docker-workbench-templates')).toThrow()
   })
 
   it('requires Docker workbench entry and route permission independently of menus', () => {

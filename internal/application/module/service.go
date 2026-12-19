@@ -55,7 +55,7 @@ func (s *Service) List(context.Context) ([]domainmodule.Status, error) {
 			EnabledConfigKey:   "modules.virtualization.enabled|modules.docker.enabled",
 			Dependencies:       []string{},
 			VisiblePermissions: []string{"workbench.compute.view"},
-			SeedMenus:          []string{"compute-workbench", "compute-workbench-overview", "virtualization-workbench", "virtualization-workbench-vms", "virtualization-workbench-clusters", "virtualization-workbench-images", "virtualization-workbench-storage", "virtualization-workbench-flavors", "docker-workbench", "docker-workbench-hosts", "docker-workbench-projects", "docker-workbench-templates", "compute-workbench-tasks-operations"},
+			SeedMenus:          []string{"compute-workbench", "compute-workbench-overview", "virtualization-workbench", "virtualization-workbench-vms", "virtualization-workbench-clusters", "virtualization-workbench-images", "virtualization-workbench-storage", "virtualization-workbench-flavors", "docker-workbench", "docker-workbench-hosts", "docker-workbench-projects"},
 		},
 		{
 			ID:                 "virtualization",
@@ -68,12 +68,12 @@ func (s *Service) List(context.Context) ([]domainmodule.Status, error) {
 		},
 		{
 			ID:                 "docker",
-			Name:               "容器运行时",
+			Name:               "Docker",
 			DefaultPath:        "/compute/runtimes",
 			EnabledConfigKey:   "modules.docker.enabled",
 			Dependencies:       []string{},
-			VisiblePermissions: []string{"docker.overview.view", "docker.hosts.view", "docker.projects.view", "docker.services.view", "docker.ports.view", "docker.templates.view", "docker.operations.view"},
-			SeedMenus:          []string{"docker-workbench", "docker-workbench-hosts", "docker-workbench-projects", "docker-workbench-templates"},
+			VisiblePermissions: []string{"docker.overview.view", "docker.hosts.view", "docker.projects.view", "docker.services.view", "docker.ports.view", "docker.operations.view"},
+			SeedMenus:          []string{"docker-workbench", "docker-workbench-hosts", "docker-workbench-projects"},
 		},
 		{
 			ID:                 "delivery",

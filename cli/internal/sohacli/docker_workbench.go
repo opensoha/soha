@@ -49,12 +49,6 @@ func runDocker(ctx context.Context, args []string, rt Runtime) error {
 	switch resource {
 	case "logs":
 		return runLogs(ctx, append([]string{action, "--source", "docker"}, rest...), rt)
-	case "tasks":
-		if action == "list" {
-			return runComputeTasks(ctx, append([]string{action, "--domain", "container_runtime"}, rest...), rt)
-		}
-		leading, flags := extractLeadingPositionals(rest, 1)
-		return runComputeTasks(ctx, append(append([]string{action, "container_runtime"}, leading...), flags...), rt)
 	case "services", "hosts":
 		if action == "get" || resource == "services" && action == "action" {
 			kind := "service"
@@ -70,7 +64,7 @@ func runDocker(ctx context.Context, args []string, rt Runtime) error {
 func validateDockerAliasedFlags(resource string, args []string) error {
 	for _, arg := range args {
 		name, _, _ := strings.Cut(arg, "=")
-		if resource == "tasks" && name == "--domain" || resource == "logs" && name == "--source" {
+		if resource == "logs" && name == "--source" {
 			return usageError{message: "the Docker command fixes its source/domain; use the corresponding workbench for another domain"}
 		}
 		if resource == "services" && (name == "--reason" || name == "--input-json") {

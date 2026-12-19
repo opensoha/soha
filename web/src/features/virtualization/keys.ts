@@ -34,6 +34,11 @@ export function normalizeVirtualizationListParams(
       ? { connectionId: params.connectionId }
       : {}),
     ...(includeString(params.status) !== undefined ? { status: params.status } : {}),
+    ...(includeString(params.owner) !== undefined ? { owner: params.owner } : {}),
+    ...(includeString(params.team) !== undefined ? { team: params.team } : {}),
+    ...(includeString(params.env) !== undefined ? { env: params.env } : {}),
+    ...(includeString(params.sortBy) !== undefined ? { sortBy: params.sortBy } : {}),
+    ...(includeString(params.sortOrder) !== undefined ? { sortOrder: params.sortOrder } : {}),
   }
 }
 

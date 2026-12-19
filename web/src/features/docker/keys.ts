@@ -1,10 +1,5 @@
 import type { DockerListParams } from './docker-types'
 
-export interface DockerTemplateListParams extends DockerListParams {
-  kind?: string
-  enabled?: boolean
-}
-
 export interface DockerOperationListParams extends DockerListParams {
   operationKind?: string
   abnormal?: boolean
@@ -43,16 +38,8 @@ export function normalizeDockerListParams(params: DockerListParams = {}): Docker
     ...(includeString(params.projectId) !== undefined ? { projectId: params.projectId } : {}),
     ...(includeString(params.serviceId) !== undefined ? { serviceId: params.serviceId } : {}),
     ...(includeString(params.environment) !== undefined ? { environment: params.environment } : {}),
-  }
-}
-
-export function normalizeDockerTemplateListParams(
-  params: DockerTemplateListParams = {},
-): DockerTemplateListParams {
-  return {
-    ...normalizeDockerListParams(params),
-    ...(includeString(params.kind) !== undefined ? { kind: params.kind } : {}),
-    ...(params.enabled !== undefined ? { enabled: params.enabled } : {}),
+    ...(includeString(params.sortBy) !== undefined ? { sortBy: params.sortBy } : {}),
+    ...(includeString(params.sortOrder) !== undefined ? { sortOrder: params.sortOrder } : {}),
   }
 }
 
@@ -129,10 +116,6 @@ export const dockerKeys = {
   portLists: () => [...dockerKeys.ports(), 'list'] as const,
   portList: (params: DockerListParams = {}) =>
     [...dockerKeys.portLists(), normalizeDockerListParams(params)] as const,
-  templates: () => [...dockerKeys.all, 'templates'] as const,
-  templateLists: () => [...dockerKeys.templates(), 'list'] as const,
-  templateList: (params: DockerTemplateListParams = {}) =>
-    [...dockerKeys.templateLists(), normalizeDockerTemplateListParams(params)] as const,
   operations: () => [...dockerKeys.all, 'operations'] as const,
   operationLists: () => [...dockerKeys.operations(), 'list'] as const,
   operationList: (params: DockerOperationListParams = {}) =>
@@ -148,6 +131,5 @@ export const dockerMutationKeys = {
   container: (action: string) => [...dockerMutationKeys.all, 'container', action] as const,
   service: (action: string) => [...dockerMutationKeys.all, 'service', action] as const,
   port: (action: string) => [...dockerMutationKeys.all, 'port', action] as const,
-  template: (action: string) => [...dockerMutationKeys.all, 'template', action] as const,
   operation: (action: string) => [...dockerMutationKeys.all, 'operation', action] as const,
 }

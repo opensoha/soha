@@ -17,15 +17,15 @@ import { usePlatformScopeStore } from '@/stores/platform-scope-store'
 import {
   normalizeSplitPathname,
   previousSplitDetailOffset,
-  usePlatformSplitDetailStore,
+  useSplitDetailStore,
   type SplitDetailLocation,
 } from '@/stores/platform-split-detail-store'
 import { usePreferencesStore } from '@/stores/preferences-store'
 import { getRouteMeta } from './meta'
 import {
-  getPlatformSplitDetailLabel,
-  isPlatformSplitDetailDefinition,
-  matchPlatformSplitDetailRoute,
+  getSplitDetailLabel,
+  isSplitDetailDefinition,
+  matchSplitDetailRoute,
 } from './platform-split'
 import { registeredRouteDefinitions } from './registry'
 import { renderRegisteredRoutes } from './router'
@@ -64,7 +64,7 @@ function ApplicationRouteLayout({ splitDetailOverlay }: { splitDetailOverlay?: R
   )
 }
 
-function usePlatformSplitDetailOverlay() {
+function useSplitDetailOverlay() {
   const realLocation = useLocation()
   const navigationType = useNavigationType()
   const navigate = useNavigate()
@@ -73,25 +73,27 @@ function usePlatformSplitDetailOverlay() {
   const currentSessionGeneration = useAuthStore((state) => state.sessionGeneration)
   const currentClusterId = usePlatformScopeStore((state) => state.clusterId)
 
-  const background = usePlatformSplitDetailStore((state) => state.background)
-  const splitClusterId = usePlatformSplitDetailStore((state) => state.clusterId)
-  const splitSessionGeneration = usePlatformSplitDetailStore((state) => state.sessionGeneration)
-  const history = usePlatformSplitDetailStore((state) => state.history)
-  const historyIndex = usePlatformSplitDetailStore((state) => state.historyIndex)
+  const splitDomain = useSplitDetailStore((state) => state.domain)
+  const background = useSplitDetailStore((state) => state.background)
+  const splitClusterId = useSplitDetailStore((state) => state.clusterId)
+  const splitSessionGeneration = useSplitDetailStore((state) => state.sessionGeneration)
+  const history = useSplitDetailStore((state) => state.history)
+  const historyIndex = useSplitDetailStore((state) => state.historyIndex)
   const detailKey = history[historyIndex]?.key
   const previousDetailOffset = previousSplitDetailOffset(history, historyIndex)
-  const armedTarget = usePlatformSplitDetailStore((state) => state.armedTarget)
-  const armedFromPathname = usePlatformSplitDetailStore((state) => state.armedFromPathname)
-  const armedFromList = usePlatformSplitDetailStore((state) => state.armedFromList)
-  const armedClusterId = usePlatformSplitDetailStore((state) => state.armedClusterId)
-  const armedSessionGeneration = usePlatformSplitDetailStore(
-    (state) => state.armedSessionGeneration,
-  )
+  const armedTarget = useSplitDetailStore((state) => state.armedTarget)
+  const armedDomain = useSplitDetailStore((state) => state.armedDomain)
+  const armedFromPathname = useSplitDetailStore((state) => state.armedFromPathname)
+  const armedFromList = useSplitDetailStore((state) => state.armedFromList)
+  const armedClusterId = useSplitDetailStore((state) => state.armedClusterId)
+  const armedSessionGeneration = useSplitDetailStore((state) => state.armedSessionGeneration)
 
   const matchedDetail = useMemo(
-    () => matchPlatformSplitDetailRoute(realLocation.pathname),
+    () => matchSplitDetailRoute(realLocation.pathname),
     [realLocation.pathname],
   )
+  const matchedDomain = matchedDetail?.domain ?? null
+  const isPlatformDomain = matchedDomain === 'platform'
   const lastListLocationRef = useRef<SplitDetailLocation | null>(
     matchedDetail
       ? null
@@ -108,17 +110,27 @@ function usePlatformSplitDetailOverlay() {
     armedTarget &&
     normalizeSplitPathname(armedTarget) === normalizeSplitPathname(realLocation.pathname) &&
     armedSessionGeneration === currentSessionGeneration &&
-    (!armedClusterId || !currentClusterId || armedClusterId === currentClusterId),
+    (!armedDomain || armedDomain === matchedDomain) &&
+    (!isPlatformDomain ||
+      !armedClusterId ||
+      !currentClusterId ||
+      armedClusterId === currentClusterId),
   )
   const existingMatches = Boolean(
     matchedDetail &&
     background &&
     splitSessionGeneration === currentSessionGeneration &&
-    (!splitClusterId || !currentClusterId || splitClusterId === currentClusterId),
+    splitDomain === matchedDomain &&
+    (!isPlatformDomain ||
+      !splitClusterId ||
+      !currentClusterId ||
+      splitClusterId === currentClusterId),
   )
   const switchedClusterBackground = useMemo(() => {
     if (
       !matchedDetail ||
+      !isPlatformDomain ||
+      splitDomain !== 'platform' ||
       !background ||
       splitSessionGeneration !== currentSessionGeneration ||
       !splitClusterId ||
@@ -139,8 +151,10 @@ function usePlatformSplitDetailOverlay() {
     background,
     currentClusterId,
     currentSessionGeneration,
+    isPlatformDomain,
     matchedDetail,
     splitClusterId,
+    splitDomain,
     splitSessionGeneration,
   ])
   const candidateBackground = existingMatches
@@ -149,7 +163,7 @@ function usePlatformSplitDetailOverlay() {
       ? lastListLocationRef.current
       : null
   const resolvedBackground =
-    candidateBackground && !matchPlatformSplitDetailRoute(candidateBackground.pathname)
+    candidateBackground && !matchSplitDetailRoute(candidateBackground.pathname)
       ? candidateBackground
       : null
   const isSplitActive = Boolean(
@@ -164,7 +178,7 @@ function usePlatformSplitDetailOverlay() {
   useLayoutEffect(() => {
     const pathnameChanged = prevRealPathnameRef.current !== realLocation.pathname
     prevRealPathnameRef.current = realLocation.pathname
-    const store = usePlatformSplitDetailStore.getState()
+    const store = useSplitDetailStore.getState()
     if (switchedClusterBackground) {
       navigate(switchedClusterBackground, { replace: true })
       return
@@ -176,7 +190,7 @@ function usePlatformSplitDetailOverlay() {
         hash: realLocation.hash,
       }
     }
-    if (isSplitActive && resolvedBackground) {
+    if (isSplitActive && matchedDetail && resolvedBackground) {
       const nextDetail = {
         key: realLocation.key,
         pathname: realLocation.pathname,
@@ -185,7 +199,9 @@ function usePlatformSplitDetailOverlay() {
       }
       if (armedMatches && (armedFromList || !store.background)) {
         store.activate(resolvedBackground, nextDetail, {
-          clusterId: armedClusterId ?? currentClusterId,
+          domain: matchedDetail.domain,
+          clusterId:
+            matchedDetail.domain === 'platform' ? (armedClusterId ?? currentClusterId) : null,
           sessionGeneration: currentSessionGeneration,
         })
       } else if (armedMatches || detailKey !== realLocation.key) {
@@ -199,7 +215,8 @@ function usePlatformSplitDetailOverlay() {
     }
     const armedScopeInvalid =
       armedSessionGeneration !== currentSessionGeneration ||
-      Boolean(armedClusterId && currentClusterId && armedClusterId !== currentClusterId)
+      (armedDomain === 'platform' &&
+        Boolean(armedClusterId && currentClusterId && armedClusterId !== currentClusterId))
     if (
       armedTarget !== null &&
       (armedScopeInvalid ||
@@ -211,6 +228,7 @@ function usePlatformSplitDetailOverlay() {
     }
   }, [
     armedClusterId,
+    armedDomain,
     armedFromList,
     armedFromPathname,
     armedMatches,
@@ -234,19 +252,20 @@ function usePlatformSplitDetailOverlay() {
   const appDetailRouteElements = useMemo(
     () =>
       renderRegisteredRoutes('app', {
-        filter: isPlatformSplitDetailDefinition,
+        filter: isSplitDetailDefinition,
       }),
     [],
   )
 
-  const detailNamespace = isSplitActive
-    ? matchedDetail?.match.params.namespace?.trim() ||
-      new URLSearchParams(realLocation.search).get('namespace')?.trim() ||
-      ''
-    : ''
+  const detailNamespace =
+    isSplitActive && isPlatformDomain
+      ? matchedDetail?.match.params.namespace?.trim() ||
+        new URLSearchParams(realLocation.search).get('namespace')?.trim() ||
+        ''
+      : ''
   const detailIdentity =
     isSplitActive && matchedDetail
-      ? getPlatformSplitDetailLabel(matchedDetail.definition, realLocation.pathname)
+      ? getSplitDetailLabel(matchedDetail.definition, realLocation.pathname)
       : null
 
   const splitDetailOverlay =
@@ -259,7 +278,11 @@ function usePlatformSplitDetailOverlay() {
         destroyOnHidden
         headerClassName="is-detail-surface"
         bodyClassName="is-detail-surface"
-        dataTestId="platform-split-detail-inspector"
+        dataTestId={
+          matchedDetail.domain === 'compute'
+            ? 'compute-split-detail-inspector'
+            : 'platform-split-detail-inspector'
+        }
         ariaLabel={`${detailIdentity.kind} ${detailIdentity.name}`}
         title={
           <div className="soha-split-detail-title">
@@ -282,7 +305,7 @@ function usePlatformSplitDetailOverlay() {
           </div>
         }
         onOpenFull={() => {
-          usePlatformSplitDetailStore.getState().clear()
+          useSplitDetailStore.getState().clear()
         }}
         onClose={() => {
           // Keep the list matched until React Router commits the navigation.
@@ -294,7 +317,7 @@ function usePlatformSplitDetailOverlay() {
         }}
       >
         <div
-          className="soha-split-detail-surface"
+          className={`soha-split-detail-surface${matchedDetail.domain === 'compute' ? ' is-compute-detail' : ''}`}
           key={`${realLocation.pathname}|${detailNamespace}`}
         >
           <UNSAFE_RouteContext.Provider value={ROOT_ROUTE_CONTEXT}>
@@ -313,7 +336,7 @@ export function AppRouter() {
   const { pathname } = useLocation()
   const applicationMatch = useMatch('/applications/:applicationId')
   const hasSession = useAuthStore((state) => Boolean(state.user))
-  const { effectiveLocation, splitDetailOverlay } = usePlatformSplitDetailOverlay()
+  const { effectiveLocation, splitDetailOverlay } = useSplitDetailOverlay()
   const appRouteElements = useMemo(() => renderRegisteredRoutes('app'), [])
 
   useEffect(() => {

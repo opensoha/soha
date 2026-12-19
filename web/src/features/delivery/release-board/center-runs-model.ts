@@ -114,10 +114,10 @@ function workflowCenterRun(
         if (node.dockerOperationId)
           evidence.push({
             kind: 'docker',
-            href: queryPath('/compute/tasks/operations', {
-              domain: 'docker',
-              view: 'logs',
-              taskId: node.dockerOperationId,
+            href: queryPath(href, {
+              targetId,
+              evidenceKind: 'docker_operation',
+              evidenceId: node.dockerOperationId,
             }),
           })
         if (node.buildRecordId)

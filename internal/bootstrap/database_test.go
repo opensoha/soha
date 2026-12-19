@@ -269,7 +269,6 @@ func TestDefaultMenuSeedsIncludeDockerWorkbench(t *testing.T) {
 		"docker-workbench",
 		"docker-workbench-hosts",
 		"docker-workbench-projects",
-		"docker-workbench-templates",
 	} {
 		if !slices.ContainsFunc(items, func(item menuSeed) bool { return item.ID == id }) {
 			t.Fatalf("default menu seeds missing %s", id)
@@ -280,20 +279,22 @@ func TestDefaultMenuSeedsIncludeDockerWorkbench(t *testing.T) {
 func TestComputeWorkbenchSeedsUseCanonicalPathsAndDisableAsOneShell(t *testing.T) {
 	items := defaultMenuSeeds()
 	expected := map[string]string{
-		"compute-workbench":                  "/compute",
-		"compute-workbench-overview":         "/compute/overview",
-		"virtualization-workbench-clusters":  "/compute/virtualization/clusters",
-		"virtualization-workbench-storage":   "/compute/virtualization/storage",
-		"docker-workbench-hosts":             "/compute/runtimes/hosts",
-		"compute-workbench-tasks-operations": "/compute/tasks/operations",
+		"compute-workbench":                 "/compute",
+		"compute-workbench-overview":        "/compute/overview",
+		"virtualization-workbench-clusters": "/compute/virtualization/clusters",
+		"virtualization-workbench-storage":  "/compute/virtualization/storage",
+		"docker-workbench-hosts":            "/compute/runtimes/hosts",
+		"docker-workbench-projects":         "/compute/runtimes/projects",
 	}
 	for _, id := range []string{
 		"compute-workbench-tasks",
 		"compute-workbench-tasks-all",
+		"compute-workbench-tasks-operations",
 		"compute-workbench-access",
 		"virtualization-workbench-operations",
 		"virtualization-workbench-sync",
 		"docker-workbench-operations",
+		"docker-workbench-templates",
 		"compute-workbench-tasks-sync",
 		"compute-workbench-tasks-build",
 	} {
@@ -306,15 +307,26 @@ func TestComputeWorkbenchSeedsUseCanonicalPathsAndDisableAsOneShell(t *testing.T
 			t.Fatalf("missing compute menu %s at %s", id, path)
 		}
 	}
-	for _, id := range []string{"compute-workbench", "compute-workbench-overview", "compute-workbench-tasks-operations"} {
+	for _, id := range []string{"compute-workbench", "compute-workbench-overview"} {
 		if !slices.ContainsFunc(items, func(item menuSeed) bool { return item.ID == id && item.Section == "" }) {
 			t.Fatalf("compute root menu %s must not inherit the observability section", id)
 		}
 	}
-	if !slices.ContainsFunc(items, func(item menuSeed) bool {
-		return item.ID == "compute-workbench-tasks-operations" && item.Enabled && item.LabelZH == "任务中心" && item.LabelEN == "Task Center" && item.ParentID == "compute-workbench" && item.Section == "" && item.SortOrder == 82
-	}) {
-		t.Fatal("canonical compute task menu must be enabled directly after Overview")
+	wantLabels := map[string][2]string{
+		"virtualization-workbench-clusters": {"虚拟化平台", "Hypervisors"},
+		"virtualization-workbench-images":   {"系统镜像", "VM Images"},
+		"virtualization-workbench-storage":  {"虚拟化存储", "VM Storage"},
+		"virtualization-workbench-flavors":  {"实例规格", "VM Flavors"},
+		"docker-workbench":                  {"Docker", "Docker"},
+		"docker-workbench-hosts":            {"Docker 主机", "Docker Hosts"},
+		"docker-workbench-projects":         {"Docker 容器", "Docker Containers"},
+	}
+	for id, labels := range wantLabels {
+		if !slices.ContainsFunc(items, func(item menuSeed) bool {
+			return item.ID == id && item.Enabled && item.LabelZH == labels[0] && item.LabelEN == labels[1]
+		}) {
+			t.Fatalf("compute menu %s label mismatch, want %v", id, labels)
+		}
 	}
 	filtered := filterSeedMenusByModules(items, cfgpkg.ModulesConfig{})
 	for _, item := range filtered {

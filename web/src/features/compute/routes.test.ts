@@ -3,9 +3,6 @@ import { computeRoutes } from './routes'
 
 const routePages = vi.hoisted(() => ({
   overview: () => null,
-  syncTasks: () => null,
-  buildTasks: () => null,
-  operationRecords: () => null,
   vms: () => null,
   vmDetail: () => null,
   clusters: () => null,
@@ -16,15 +13,9 @@ const routePages = vi.hoisted(() => ({
   hostDetail: () => null,
   projects: () => null,
   projectDetail: () => null,
-  templates: () => null,
 }))
 
 vi.mock('./overview/page', () => ({ ComputeOverviewPage: routePages.overview }))
-vi.mock('./tasks/sync-page', () => ({ ComputeSyncTasksPage: routePages.syncTasks }))
-vi.mock('./tasks/build-page', () => ({ ComputeBuildTasksPage: routePages.buildTasks }))
-vi.mock('./tasks/operations-page', () => ({
-  ComputeOperationRecordsPage: routePages.operationRecords,
-}))
 vi.mock('@/features/virtualization/virtual-machines/list-page', () => ({
   VirtualizationVmsPage: routePages.vms,
 }))
@@ -53,9 +44,6 @@ vi.mock('@/features/docker/projects/list-page', () => ({
 vi.mock('@/features/docker/projects/detail-page', () => ({
   DockerProjectDetailPage: routePages.projectDetail,
 }))
-vi.mock('@/features/docker/templates/page', () => ({
-  DockerTemplatesPage: routePages.templates,
-}))
 
 describe('compute route manifest', () => {
   it('owns one workbench and reuses every domain page at a canonical route', async () => {
@@ -67,8 +55,8 @@ describe('compute route manifest', () => {
       pageRoutes.map(async (route) => (await route.load()).default),
     )
 
-    expect(pageRoutes).toHaveLength(15)
-    expect(new Set(loadedPages).size).toBe(15)
+    expect(pageRoutes).toHaveLength(11)
+    expect(new Set(loadedPages).size).toBe(11)
     expect(
       computeRoutes
         .filter((route) => route.meta.navVisible)
@@ -90,30 +78,16 @@ describe('compute route manifest', () => {
     )
   })
 
-  it('exposes one Task Center menu and keeps old task routes hidden', () => {
-    const taskRoutes = computeRoutes.filter((route) =>
-      route.meta.path.startsWith('/compute/tasks/'),
+  it('does not expose retired task or template routes', () => {
+    const paths = computeRoutes.map((route) => route.meta.path)
+    expect(paths).not.toEqual(
+      expect.arrayContaining([
+        '/compute/tasks/sync',
+        '/compute/tasks/build',
+        '/compute/tasks/operations',
+        '/compute/runtimes/templates',
+      ]),
     )
-    expect(
-      taskRoutes.filter((route) => route.meta.navVisible).map((route) => route.meta.title),
-    ).toEqual(['任务中心'])
-    expect(
-      taskRoutes
-        .filter((route) =>
-          ['/compute/tasks/sync', '/compute/tasks/build'].includes(route.meta.path),
-        )
-        .every((route) => !route.meta.navVisible),
-    ).toBe(true)
-    expect(
-      taskRoutes
-        .filter((route) =>
-          ['/compute/tasks/sync', '/compute/tasks/build'].includes(route.meta.path),
-        )
-        .every(
-          (route) =>
-            'menuId' in route.meta && route.meta.menuId === 'compute-workbench-tasks-operations',
-        ),
-    ).toBe(true)
   })
 
   it('uses the independent workbench entry permission for the root and overview', () => {

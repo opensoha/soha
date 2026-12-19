@@ -2168,3 +2168,53 @@ func TestConnectionReturnsHealthWithoutTaskRecords(t *testing.T) {
 		})
 	}
 }
+
+func TestWorkerAssetSyncPreservesSohaAssetLabels(t *testing.T) {
+	repo := newMemoryRepo()
+	conn := repo.addConnection(domainvirtualization.Connection{
+		Provider: ProviderKubeVirt,
+		Name:     "kv",
+		Enabled:  true,
+		Config:   map[string]any{},
+	})
+	_, _ = repo.UpsertVM(context.Background(), domainvirtualization.VM{
+		ID:           "vm-ext-1",
+		Provider:     conn.Provider,
+		ConnectionID: conn.ID,
+		ExternalID:   "uid-vm-1",
+		Name:         "vm-one",
+		Labels: map[string]any{
+			domainvirtualization.LabelAssetOwner: "alice",
+			domainvirtualization.LabelAssetTeam:  "infra",
+			domainvirtualization.LabelAssetEnv:   "prod",
+		},
+	})
+	_, _ = repo.CreateTask(context.Background(), domainvirtualization.Task{
+		Provider:     conn.Provider,
+		ConnectionID: conn.ID,
+		TaskKind:     TaskKindAssetSync,
+		Status:       TaskStatusQueued,
+	})
+	ops := &captureOperations{}
+	service := newTestService(repo, ops, fakeAdapter{
+		syncResult: infravirtualization.AssetSyncResult{
+			Health: infravirtualization.AssetHealth{Status: "healthy"},
+			Assets: []infravirtualization.Asset{
+				{Type: "virtualmachine", Name: "vm-one", Namespace: "default", Status: "running", Metadata: map[string]string{"uid": "uid-vm-1"}},
+			},
+		},
+	})
+	service.runOnce(context.Background())
+
+	var stored domainvirtualization.VM
+	for _, item := range repo.vms {
+		if item.ExternalID == "uid-vm-1" {
+			stored = item
+		}
+	}
+	if stored.Labels[domainvirtualization.LabelAssetOwner] != "alice" ||
+		stored.Labels[domainvirtualization.LabelAssetTeam] != "infra" ||
+		stored.Labels[domainvirtualization.LabelAssetEnv] != "prod" {
+		t.Fatalf("sync wiped soha.io labels: %#v", stored.Labels)
+	}
+}

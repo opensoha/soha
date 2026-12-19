@@ -1,7 +1,16 @@
 import { readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
-import { ComputeOperationFeedback, ComputeMutationFeedback } from '@/features/compute'
-import { useState } from 'react'
+import { SplitInspector } from '@/components/split-card-drawer'
+import {
+  antdSortOrder,
+  ComputeFormInspector,
+  ComputeFormSection,
+  ComputeListToolbar,
+  ComputeMutationFeedback,
+  ComputeOperationFeedback,
+  extractTableSort,
+} from '@/features/compute'
+import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   App,
@@ -11,7 +20,6 @@ import {
   Form,
   Input,
   InputNumber,
-  Modal,
   Select,
   Typography,
 } from 'antd'
@@ -19,20 +27,9 @@ import type { ColumnsType } from 'antd/es/table'
 import { hasAllowedAction } from '@/features/auth'
 import { formatDateTime } from '@/utils/time'
 import { tableColumnPresets } from '@/utils/table-columns'
-import {
-  operationModalStyles,
-  scrollableModalBodyStyle,
-  viewportModalStyle,
-} from '@/components/modal-styles'
 import { BooleanTag, MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
-import { ManagementDataPage } from '@/components/management-data-page'
 import { localeText, useI18n } from '@/i18n'
-import {
-  ManagementKeywordField,
-  ManagementQueryActions,
-  ManagementQueryField,
-} from '@/components/management-list'
 import {
   virtualizationMutations,
   withVirtualizationMutationSuccess,
@@ -40,9 +37,8 @@ import {
 import { virtualizationQueries } from '@/features/virtualization/queries'
 import { useVirtualizationPermissions } from '@/features/virtualization/shared/use-virtualization-permissions'
 import { VirtualizationAdminTable } from '@/features/virtualization/shared/ui'
-import { TableCellText } from '@/components/table-cell-content'
+import { TableCellLink, TableCellText } from '@/components/table-cell-content'
 import {
-  VIRTUALIZATION_PROVIDER_OPTIONS,
   buildImagePayload,
   normalizePage,
   providerLabel,
@@ -146,9 +142,10 @@ export function VirtualizationImagesPage({
 }: VirtualizationImagesPageProps = {}) {
   const { localeCode } = useI18n()
   const [editing, setEditing] = useState<VirtualizationImage | null>(null)
-  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [editorOpen, setEditorOpen] = useState(false)
+  const [editorDirty, setEditorDirty] = useState(false)
+  const [inspectedItem, setInspectedItem] = useState<VirtualizationImage | null>(null)
   const [filters, setFilters] = useState<VirtualizationListParams>({ page: 1, pageSize: 15 })
-  const [filterForm] = Form.useForm<VirtualizationListParams>()
   const [form] = Form.useForm<VirtualizationImageInput>()
   const { virtualizationModuleEnabled, canCreateImages, canUpdateImages, canDeleteImages } =
     useVirtualizationPermissions()
@@ -168,9 +165,11 @@ export function VirtualizationImagesPage({
     filters.pageSize ?? 15,
   )
   const clusters = readableQueryData(clustersQuery) ?? []
+
   const afterSave = () => {
     message.success(localeText(localeCode, '镜像入口已保存', 'Image entry saved'))
-    setDrawerOpen(false)
+    setEditorOpen(false)
+    setEditorDirty(false)
     setEditing(null)
     form.resetFields()
   }
@@ -186,41 +185,92 @@ export function VirtualizationImagesPage({
     ),
   )
   const savePending = createMutation.isPending || updateMutation.isPending
+
+  function canEditImage(record: VirtualizationImage) {
+    return (
+      imageCategory === 'catalog' &&
+      canUpdateImages &&
+      hasAllowedAction(record.allowedActions, 'update')
+    )
+  }
+
   function openImageEditor(record?: VirtualizationImage) {
     if (savePending) return
     if (!writeOutcomeUnknown(createMutation.error)) createMutation.reset()
     if (!writeOutcomeUnknown(updateMutation.error)) updateMutation.reset()
+    setInspectedItem(null)
     setEditing(record ?? null)
+    setEditorDirty(false)
     form.resetFields()
     form.setFieldsValue(imageFormValues(record))
-    setDrawerOpen(true)
+    setEditorOpen(true)
   }
+
+  function closeImageEditor() {
+    if (savePending) return
+    setEditorOpen(false)
+    setEditorDirty(false)
+    setEditing(null)
+    form.resetFields()
+  }
+
+  const extraConfigEntries = useMemo(() => {
+    if (!inspectedItem?.config) return []
+    return Object.entries(inspectedItem.config).filter(
+      ([key, value]) =>
+        value !== undefined &&
+        value !== null &&
+        value !== '' &&
+        !['description', 'sourceKind', 'sourceRef', 'namespace'].includes(key),
+    )
+  }, [inspectedItem])
+
   const columns: ColumnsType<VirtualizationImage> = [
     {
+      key: 'name',
       title: localeText(localeCode, '名称', 'Name'),
       dataIndex: 'name',
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'name'),
       fixed: 'left',
-      render: tableTooltipText,
+      render: (value: string, record) => (
+        <TableCellLink
+          label={value || '-'}
+          onClick={() => {
+            setEditorOpen(false)
+            setInspectedItem(record)
+          }}
+        />
+      ),
       ellipsis: tableEllipsis,
       width: 180,
     },
     {
+      key: 'provider',
       title: localeText(localeCode, '提供方', 'Provider'),
       dataIndex: 'provider',
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'provider'),
       render: (value: string) => (
         <MetadataTag label={providerLabel(value)} tone={value === 'pve' ? 'gold' : 'blue'} />
       ),
       width: 120,
     },
     {
+      key: 'connectionName',
       title: localeText(localeCode, '连接', 'Connection'),
       dataIndex: 'connectionName',
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'connectionName'),
       render: (value, record) => tableTooltipText(value || record.connectionId || '-'),
       ellipsis: tableEllipsis,
       width: 200,
     },
     {
+      key: 'type',
       title: localeText(localeCode, '类型', 'Type'),
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'type'),
       render: (_value, record) => (
         <MetadataTag
           label={imageResourceType(record, localeCode)}
@@ -230,14 +280,20 @@ export function VirtualizationImagesPage({
       width: 160,
     },
     {
+      key: 'sourceRef',
       title: localeText(localeCode, '引用', 'Reference'),
       dataIndex: 'sourceRef',
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'sourceRef'),
       render: (value) => tableTooltipText(value || '-'),
       ellipsis: tableEllipsis,
       width: 280,
     },
     {
+      key: 'ready',
       title: localeText(localeCode, '可用性', 'Availability'),
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'ready'),
       render: (_value, record) => (
         <BooleanTag
           value={record.ready !== false}
@@ -249,21 +305,30 @@ export function VirtualizationImagesPage({
       width: 110,
     },
     {
+      key: 'sizeGiB',
       title: localeText(localeCode, '大小', 'Size'),
       dataIndex: 'sizeGiB',
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'sizeGiB'),
       render: (value) => (value ? `${value} GiB` : '-'),
       width: 100,
     },
     {
+      key: 'status',
       title: localeText(localeCode, '状态', 'Status'),
       dataIndex: 'status',
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'status'),
       render: statusTag,
       width: 120,
     },
     {
       ...tableColumnPresets.datetime,
+      key: 'updatedAt',
       title: localeText(localeCode, '更新时间', 'Updated at'),
       dataIndex: 'updatedAt',
+      sorter: true,
+      sortOrder: antdSortOrder(filters.sortBy, filters.sortOrder, 'updatedAt'),
       render: formatDateTime,
     },
     {
@@ -316,227 +381,247 @@ export function VirtualizationImagesPage({
     },
   ]
   if (imageCategory === 'storage') columns.splice(-1)
+
+  const inspectedRowId = inspectedItem?.id ?? (editorOpen ? editing?.id : undefined)
+
   return (
-    <ManagementDataPage
-      className="soha-virtualization-page"
-      beforeQuery={
-        <>
-          <ReadFeedback
-            query={imagesQuery}
-            label={localeText(
-              localeCode,
-              imageCategory === 'storage' ? '存储卷' : '镜像模板',
-              imageCategory === 'storage' ? 'Storage' : 'Images',
-            )}
-          />
-          <ComputeMutationFeedback
-            operations={[
-              {
-                label: localeText(localeCode, '新增资源入口', 'Create resource entry'),
-                mutation: createMutation,
-                target: createMutation.variables?.name,
-                receipt: {
-                  message: localeText(localeCode, '资源入口记录已保存', 'Resource entry saved'),
-                },
-              },
-              {
-                label: localeText(localeCode, '更新资源入口', 'Update resource entry'),
-                mutation: updateMutation,
-                target: updateMutation.variables?.id,
-                receipt: {
-                  message: localeText(localeCode, '资源入口记录已保存', 'Resource entry saved'),
-                },
-              },
-              {
-                label: localeText(localeCode, '删除资源入口', 'Delete resource entry'),
-                mutation: deleteMutation,
-                target: deleteMutation.variables,
-                receipt: {
-                  message: localeText(localeCode, '资源入口记录已删除', 'Resource entry deleted'),
-                },
-              },
-            ]}
-          />
-        </>
-      }
-      query={{
-        actions: (
-          <ManagementQueryActions
-            loading={imagesQuery.isFetching}
-            onReset={() => {
-              filterForm.resetFields()
-              setFilters((current) => ({ page: 1, pageSize: current.pageSize ?? 15 }))
-            }}
-          />
-        ),
-        children: (
-          <>
-            <ManagementKeywordField
-              label={localeText(localeCode, '关键字', 'Keyword')}
-              placeholder={
+    <div className="soha-page soha-virtualization-page">
+      <ReadFeedback
+        query={imagesQuery}
+        label={localeText(
+          localeCode,
+          imageCategory === 'storage' ? '存储卷' : '镜像模板',
+          imageCategory === 'storage' ? 'Storage' : 'Images',
+        )}
+      />
+      <ComputeMutationFeedback
+        operations={[
+          {
+            label: localeText(localeCode, '新增资源入口', 'Create resource entry'),
+            mutation: createMutation,
+            target: createMutation.variables?.name,
+            receipt: {
+              message: localeText(localeCode, '资源入口记录已保存', 'Resource entry saved'),
+            },
+          },
+          {
+            label: localeText(localeCode, '更新资源入口', 'Update resource entry'),
+            mutation: updateMutation,
+            target: updateMutation.variables?.id,
+            receipt: {
+              message: localeText(localeCode, '资源入口记录已保存', 'Resource entry saved'),
+            },
+          },
+          {
+            label: localeText(localeCode, '删除资源入口', 'Delete resource entry'),
+            mutation: deleteMutation,
+            target: deleteMutation.variables,
+            receipt: {
+              message: localeText(localeCode, '资源入口记录已删除', 'Resource entry deleted'),
+            },
+          },
+        ]}
+      />
+      <VirtualizationAdminTable
+        rowKey="id"
+        toolbar={
+          <ComputeListToolbar
+            inline
+            search={{
+              value: filters.search ?? '',
+              onChange: (value) =>
+                setFilters((current) => ({ ...current, search: value || undefined, page: 1 })),
+              placeholder:
                 imageCategory === 'catalog'
                   ? localeText(
                       localeCode,
-                      '搜索镜像、模板或 ISO',
-                      'Search images, templates, or ISO',
+                      '搜索镜像、平台、系统或架构',
+                      'Search image, platform, or arch',
                     )
                   : localeText(
                       localeCode,
-                      '搜索存储、磁盘或卷',
-                      'Search storage, disks, or volumes',
-                    )
-              }
-            />
-            <ManagementQueryField
-              minWidth={180}
-              name="connectionId"
-              label={localeText(localeCode, '连接', 'Connection')}
-              width={180}
-            >
-              <Select
-                allowClear
-                showSearch={{ optionFilterProp: 'label' }}
-                placeholder={localeText(localeCode, '全部连接', 'All connections')}
-                options={clusters.map((item) => ({ value: item.id, label: item.name }))}
-              />
-            </ManagementQueryField>
-            <ManagementQueryField
-              minWidth={160}
-              name="provider"
-              label={localeText(localeCode, '提供方', 'Provider')}
-              width={160}
-            >
-              <Select
-                allowClear
-                placeholder={localeText(localeCode, '全部提供方', 'All providers')}
-                options={VIRTUALIZATION_PROVIDER_OPTIONS}
-              />
-            </ManagementQueryField>
-          </>
-        ),
-        collapsible: true,
-        form: filterForm,
-        onFinish: (values) => setFilters((current) => ({ ...current, ...values, page: 1 })),
-        wrapperClassName: 'soha-vrt-query',
-      }}
-      tableNode={
-        <VirtualizationAdminTable
-          rowKey="id"
-          empty={
-            imagesQuery.isError
-              ? localeText(localeCode, '数据读取失败，请先重试', 'Read failed; retry first')
-              : undefined
-          }
-          actions={
-            canCreateImages && imageCategory === 'catalog' ? (
-              <Button type="primary" icon={<AnimatedIcon name="plus" />} onClick={() => openImageEditor()}>
-                {localeText(localeCode, '新增镜像入口', 'Add image entry')}
-              </Button>
-            ) : null
-          }
-          refreshing={imagesQuery.isFetching}
-          onRefresh={() => imagesQuery.refetch()}
-          loading={imagesQuery.isLoading}
-          dataSource={imagesPage.items}
-          columns={columns}
-          scroll={{ x: 1546 }}
-          pagination={pageTablePagination(imagesPage, setFilters)}
-          paginationSummary={(total, range) =>
-            localeText(
-              localeCode,
-              virtualizationPageSummary(total, range),
-              total > 0 ? `${range[0]}-${range[1]} of ${total}` : '0 of 0',
-            )
-          }
-          expandable={{
-            expandedRowRender: (record: VirtualizationImage) => (
-              <Descriptions
-                size="small"
-                bordered
-                column={{ xs: 1, sm: 1, md: 2, lg: 2, xl: 2, xxl: 2 }}
-              >
-                <Descriptions.Item label={localeText(localeCode, '命名空间', 'Namespace')}>
-                  {record.namespace || '-'}
-                </Descriptions.Item>
-                <Descriptions.Item label={localeText(localeCode, '系统', 'Operating system')}>
-                  {record.osType || '-'}
-                </Descriptions.Item>
-                <Descriptions.Item label={localeText(localeCode, '节点', 'Node')}>
-                  {record.node || '-'}
-                </Descriptions.Item>
-                <Descriptions.Item label={localeText(localeCode, '存储', 'Storage')}>
-                  {record.storage || '-'}
-                </Descriptions.Item>
-                <Descriptions.Item label="StorageClass">
-                  {record.storageClass || '-'}
-                </Descriptions.Item>
-                <Descriptions.Item label={localeText(localeCode, '来源类型', 'Source type')}>
-                  {record.sourceKind || record.source || '-'}
-                </Descriptions.Item>
-                <Descriptions.Item
-                  label={localeText(localeCode, '来源引用', 'Source reference')}
-                  span="filled"
-                >
-                  {record.sourceRef || '-'}
-                </Descriptions.Item>
-                <Descriptions.Item
-                  label={localeText(localeCode, '描述', 'Description')}
-                  span="filled"
-                >
-                  {record.description || '-'}
-                </Descriptions.Item>
-              </Descriptions>
-            ),
-          }}
-        />
-      }
-      afterTable={
-        <Modal
-          title={
-            editing
-              ? localeText(localeCode, '编辑镜像入口', 'Edit image entry')
-              : localeText(localeCode, '新增镜像入口', 'Add image entry')
-          }
-          open={drawerOpen}
-          onCancel={() => {
-            if (!savePending) setDrawerOpen(false)
-          }}
-          onOk={() => form.submit()}
-          confirmLoading={savePending}
-          okText={localeText(localeCode, '保存', 'Save')}
-          cancelText={localeText(localeCode, '取消', 'Cancel')}
-          width={720}
-          destroyOnHidden
-          mask={{ closable: false }}
-          style={viewportModalStyle}
-          styles={{
-            ...operationModalStyles,
-            body: { ...scrollableModalBodyStyle, maxHeight: 'calc(100dvh - 180px)' },
-          }}
-        >
-          <ComputeOperationFeedback
-            label={localeText(localeCode, '保存资源入口', 'Save record')}
-            pending={createMutation.isPending || updateMutation.isPending}
-            error={updateMutation.error || createMutation.error}
-            target={
-              updateMutation.error ? updateMutation.variables?.id : createMutation.variables?.name
-            }
-          />
-          <ReadFeedback
-            query={clustersQuery}
-            label={localeText(localeCode, '连接选项', 'Connection options')}
-          />
-          <Form<VirtualizationImageInput>
-            form={form}
-            layout="vertical"
-            preserve={false}
-            onFinish={(values) => {
-              const payload = buildImagePayload(values)
-              if (editing) updateMutation.mutate({ id: editing.id, payload })
-              else createMutation.mutate(payload)
+                      '搜索存储、平台、节点或类型',
+                      'Search storage, node, or type',
+                    ),
             }}
-            initialValues={imageFormValues(editing)}
-          >
+          />
+        }
+        toolbarExtra={
+          <span className="soha-compute-toolbar__summary">
+            {localeText(localeCode, `共 ${imagesPage.total} 条`, `${imagesPage.total} total`)}
+          </span>
+        }
+        showRefresh
+        refreshing={imagesQuery.isFetching}
+        onRefresh={() => void imagesQuery.refetch()}
+        primaryActions={
+          canCreateImages && imageCategory === 'catalog' ? (
+            <Button
+              type="primary"
+              icon={<AnimatedIcon name="plus" />}
+              onClick={() => openImageEditor()}
+            >
+              {localeText(localeCode, '新增镜像入口', 'Add image entry')}
+            </Button>
+          ) : null
+        }
+        empty={
+          imagesQuery.isError
+            ? localeText(localeCode, '数据读取失败，请先重试', 'Read failed; retry first')
+            : undefined
+        }
+        loading={imagesQuery.isLoading}
+        dataSource={imagesPage.items}
+        columns={columns}
+        onChange={(_pagination, _filters, sorter) => {
+          const next = extractTableSort(sorter)
+          setFilters((current) =>
+            current.sortBy === next.sortBy && current.sortOrder === next.sortOrder
+              ? current
+              : { ...current, sortBy: next.sortBy, sortOrder: next.sortOrder, page: 1 },
+          )
+        }}
+        rowClassName={(record: VirtualizationImage) =>
+          inspectedRowId === record.id ? 'soha-table-row-inspected' : ''
+        }
+        scroll={{ x: 1546 }}
+        pagination={pageTablePagination(imagesPage, setFilters)}
+        paginationSummary={(total, range) =>
+          localeText(
+            localeCode,
+            virtualizationPageSummary(total, range),
+            total > 0 ? `${range[0]}-${range[1]} of ${total}` : '0 of 0',
+          )
+        }
+      />
+      <SplitInspector
+        open={Boolean(inspectedItem) && !editorOpen}
+        width={480}
+        destroyOnHidden
+        dataTestId="virtualization-image-inspector"
+        title={
+          inspectedItem
+            ? inspectedItem.name
+            : localeText(
+                localeCode,
+                imageCategory === 'storage' ? '存储详情' : '镜像详情',
+                imageCategory === 'storage' ? 'Storage details' : 'Image details',
+              )
+        }
+        extra={
+          inspectedItem && canEditImage(inspectedItem) ? (
+            <Button
+              size="small"
+              icon={<AnimatedIcon name="pencil" />}
+              onClick={() => openImageEditor(inspectedItem)}
+            >
+              {localeText(localeCode, '编辑', 'Edit')}
+            </Button>
+          ) : undefined
+        }
+        onClose={() => setInspectedItem(null)}
+      >
+        {inspectedItem ? (
+          <Descriptions size="small" bordered column={1}>
+            <Descriptions.Item label={localeText(localeCode, '名称', 'Name')}>
+              {inspectedItem.name}
+            </Descriptions.Item>
+            <Descriptions.Item label={localeText(localeCode, '提供方', 'Provider')}>
+              <MetadataTag
+                label={providerLabel(inspectedItem.provider)}
+                tone={inspectedItem.provider === 'pve' ? 'gold' : 'blue'}
+              />
+            </Descriptions.Item>
+            <Descriptions.Item label={localeText(localeCode, '连接', 'Connection')}>
+              {inspectedItem.connectionName || inspectedItem.connectionId || '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={localeText(localeCode, '类型', 'Type')}>
+              {imageResourceType(inspectedItem, localeCode)}
+            </Descriptions.Item>
+            <Descriptions.Item label={localeText(localeCode, '状态', 'Status')}>
+              {statusTag(inspectedItem.status)}
+            </Descriptions.Item>
+            <Descriptions.Item label={localeText(localeCode, '命名空间', 'Namespace')}>
+              {inspectedItem.namespace || '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={localeText(localeCode, '操作系统', 'Operating system')}>
+              {inspectedItem.osType || '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={localeText(localeCode, '节点', 'Node')}>
+              {inspectedItem.node || '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={localeText(localeCode, '存储', 'Storage')}>
+              {inspectedItem.storage || '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label="StorageClass">
+              {inspectedItem.storageClass || '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={localeText(localeCode, '大小', 'Size')}>
+              {inspectedItem.sizeGiB ? `${inspectedItem.sizeGiB} GiB` : '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={localeText(localeCode, '来源类型', 'Source type')}>
+              {inspectedItem.sourceKind || inspectedItem.source || '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={localeText(localeCode, '来源引用', 'Source reference')}>
+              {inspectedItem.sourceRef || '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={localeText(localeCode, '校验和', 'Checksum')}>
+              {typeof inspectedItem.config?.checksum === 'string'
+                ? inspectedItem.config.checksum
+                : '-'}
+            </Descriptions.Item>
+            <Descriptions.Item label={localeText(localeCode, '描述', 'Description')}>
+              {inspectedItem.description || '-'}
+            </Descriptions.Item>
+            {extraConfigEntries.map(([key, value]) => (
+              <Descriptions.Item key={key} label={key}>
+                {typeof value === 'object' ? JSON.stringify(value) : String(value)}
+              </Descriptions.Item>
+            ))}
+          </Descriptions>
+        ) : null}
+      </SplitInspector>
+      <ComputeFormInspector
+        open={editorOpen}
+        width={480}
+        dataTestId="virtualization-image-form-inspector"
+        dirty={editorDirty}
+        submitting={savePending}
+        title={
+          editing
+            ? localeText(localeCode, '编辑镜像入口', 'Edit image entry')
+            : localeText(localeCode, '新增镜像入口', 'Add image entry')
+        }
+        submitLabel={localeText(localeCode, '保存', 'Save')}
+        cancelLabel={localeText(localeCode, '取消', 'Cancel')}
+        onSubmit={() => form.submit()}
+        onClose={closeImageEditor}
+      >
+        <ComputeOperationFeedback
+          label={localeText(localeCode, '保存资源入口', 'Save record')}
+          pending={createMutation.isPending || updateMutation.isPending}
+          error={updateMutation.error || createMutation.error}
+          target={
+            updateMutation.error ? updateMutation.variables?.id : createMutation.variables?.name
+          }
+        />
+        <ReadFeedback
+          query={clustersQuery}
+          label={localeText(localeCode, '连接选项', 'Connection options')}
+        />
+        <Form<VirtualizationImageInput>
+          form={form}
+          layout="vertical"
+          preserve={false}
+          onValuesChange={() => setEditorDirty(true)}
+          onFinish={(values) => {
+            const payload = buildImagePayload(values)
+            if (editing) updateMutation.mutate({ id: editing.id, payload })
+            else createMutation.mutate(payload)
+          }}
+          initialValues={imageFormValues(editing)}
+        >
+          <ComputeFormSection title={localeText(localeCode, '基础与来源', 'Source & target')}>
             <Form.Item
               name="name"
               label={localeText(localeCode, '名称', 'Name')}
@@ -544,7 +629,7 @@ export function VirtualizationImagesPage({
             >
               <Input />
             </Form.Item>
-            <div className="soha-vrt-form-grid soha-vrt-form-grid--2">
+            <div className="soha-form-grid-2">
               <Form.Item
                 name="provider"
                 label={localeText(localeCode, '提供方', 'Provider')}
@@ -580,8 +665,7 @@ export function VirtualizationImagesPage({
                 />
               </Form.Item>
             </div>
-
-            <div className="soha-vrt-form-grid soha-vrt-form-grid--2">
+            <div className="soha-form-grid-2">
               <Form.Item
                 name="sourceKind"
                 label={localeText(localeCode, '来源类型', 'Source type')}
@@ -619,12 +703,14 @@ export function VirtualizationImagesPage({
                 <Input />
               </Form.Item>
             ) : null}
+          </ComputeFormSection>
+          <ComputeFormSection title={localeText(localeCode, '系统与校验', 'System & metadata')}>
             <Form.Item name={['config', 'cloudInitSupported']} valuePropName="checked">
               <Checkbox>
                 {localeText(localeCode, '已确认镜像支持 cloud-init', 'Cloud-init support verified')}
               </Checkbox>
             </Form.Item>
-            <div className="soha-vrt-form-grid soha-vrt-form-grid--2">
+            <div className="soha-form-grid-2">
               <Form.Item
                 name="osType"
                 label={localeText(localeCode, '操作系统', 'Operating system')}
@@ -638,9 +724,9 @@ export function VirtualizationImagesPage({
             <Form.Item name="description" label={localeText(localeCode, '描述', 'Description')}>
               <Input.TextArea rows={3} />
             </Form.Item>
-          </Form>
-        </Modal>
-      }
-    />
+          </ComputeFormSection>
+        </Form>
+      </ComputeFormInspector>
+    </div>
   )
 }

@@ -12,12 +12,12 @@ import {
   useSplitCardDrawerStore,
 } from '@/components/split-card-drawer'
 import { usePreferencesStore } from '@/stores/preferences-store'
+import { usePlatformSplitDetailStore } from '@/stores/platform-split-detail-store'
 import { DockerProjectsPage } from '../docker/projects/list-page'
 import { DockerProjectVolumesPanel } from '../docker/runtime/volumes-panel'
 import { VirtualizationClustersPage } from '../virtualization/clusters/list-page'
 import { VirtualizationVmsPage } from '../virtualization/virtual-machines/list-page'
 import { VMConsole } from '../virtualization/vm-console'
-import { ComputeTasksPage } from './tasks/page'
 
 const navigateMock = vi.hoisted(() => vi.fn())
 const rfbConstructorSpy = vi.hoisted(() => vi.fn())
@@ -110,14 +110,6 @@ vi.mock('@/features/auth', () => ({
 vi.mock('@/stores/auth-store', () => ({
   useAuthStore: (selector: (s: { user?: { userId: string } }) => unknown) =>
     selector({ user: { userId: 'user-1' } }),
-}))
-
-vi.mock('./tasks/use-compute-task-stream', () => ({
-  useComputeTaskStream: () => ({
-    status: 'idle',
-    lastEventAt: null,
-    task: undefined,
-  }),
 }))
 
 vi.mock('../virtualization/use-task-stream', () => ({
@@ -216,6 +208,7 @@ beforeAll(() => {
 beforeEach(() => {
   usePreferencesStore.setState({ drawerPresentation: 'split-card', themeMode: 'light' })
   useSplitCardDrawerStore.getState().resetSplitCard()
+  usePlatformSplitDetailStore.getState().clear()
   testState.permissionKeys = [
     'docker.hosts.view',
     'docker.projects.view',
@@ -245,6 +238,7 @@ afterEach(async () => {
     roots.splice(0).forEach((root) => root.unmount())
   })
   useSplitCardDrawerStore.getState().resetSplitCard()
+  usePlatformSplitDetailStore.getState().clear()
   document.body.innerHTML = ''
 })
 
@@ -283,39 +277,7 @@ async function renderWithHost(node: ReactNode, initialEntries: string[] = ['/'])
 }
 
 describe('B6 SplitInspector integration', () => {
-  it('docks ComputeTasksPage task logs in defaultWide SplitInspector without modal mask', async () => {
-    testState.apiResponses = {
-      '/compute/tasks/virtualization/task-1/logs': {
-        items: [
-          { id: 'l1', logLevel: 'info', message: 'booted', createdAt: '2026-12-16T00:00:00Z' },
-        ],
-      },
-      '/compute/tasks/virtualization/task-1': {
-        id: 'task-1',
-        domain: 'virtualization',
-        operationKind: 'vm_create',
-        normalizedStatus: 'succeeded',
-        summary: 'vm-alpha booted',
-        createdAt: '2026-12-16T00:00:00Z',
-        availableActions: [],
-      },
-      '/compute/tasks': { items: [], nextCursor: '' },
-    }
-
-    const { container } = await renderWithHost(<ComputeTasksPage />, [
-      '/compute/tasks/operations?domain=virtualization&taskId=task-1&view=logs',
-    ])
-
-    const aside = container.querySelector('aside.soha-split-card-drawer') as HTMLElement | null
-    expect(aside?.hidden).toBe(false)
-    expect(aside?.classList.contains('is-wide')).toBe(true)
-    expect(aside?.getAttribute('data-testid')).toBe('compute-task-logs-inspector')
-    expect(aside?.textContent).toContain('task-1')
-    expect(aside?.textContent).toContain('vm-alpha booted')
-    expect(document.body.querySelector('.ant-drawer-mask')).toBeNull()
-  })
-
-  it('keeps CapacityPolicyDrawer and WorkerPoolsDrawer mutually exclusive inside SplitCardDrawerHost', async () => {
+  it('switches CapacityPolicy and WorkerPools tabs inside unified virtualization-cluster-inspector', async () => {
     testState.apiResponses = {
       '/virtualization/clusters/conn-1/capacity-policy': {
         connectionId: 'conn-1',
@@ -335,7 +297,6 @@ describe('B6 SplitInspector integration', () => {
         },
       ],
       '/virtualization/operations': { items: [], total: 0, page: 1, pageSize: 10 },
-      '/compute/tasks': { items: [], nextCursor: '' },
     }
 
     const { container } = await renderWithHost(<VirtualizationClustersPage />)
@@ -351,8 +312,9 @@ describe('B6 SplitInspector integration', () => {
 
     const aside = container.querySelector('aside.soha-split-card-drawer') as HTMLElement | null
     expect(aside?.hidden).toBe(false)
-    expect(aside?.getAttribute('data-testid')).toBe('virtualization-capacity-policy-inspector')
-    expect(aside?.textContent).toContain('pve-prod · 容量与超分')
+    expect(aside?.getAttribute('data-testid')).toBe('virtualization-cluster-inspector')
+    expect(aside?.textContent).toContain('pve-prod')
+    expect(aside?.querySelector('.ant-tabs-tab-active')?.textContent).toContain('容量策略')
 
     const poolsBtn = Array.from(container.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('节点池'),
@@ -364,9 +326,8 @@ describe('B6 SplitInspector integration', () => {
     await settle()
 
     expect(aside?.hidden).toBe(false)
-    expect(aside?.getAttribute('data-testid')).toBe('virtualization-worker-pools-inspector')
-    expect(aside?.textContent).not.toContain('pve-prod · 容量与超分')
-    expect(aside?.textContent).toContain('节点池 · pve-prod')
+    expect(aside?.getAttribute('data-testid')).toBe('virtualization-cluster-inspector')
+    expect(aside?.querySelector('.ant-tabs-tab-active')?.textContent).toContain('节点池')
   })
 
   it('keeps DockerContentDLP and DockerDLPActivity mutually exclusive in DockerProjectVolumesPanel', async () => {
@@ -435,7 +396,7 @@ describe('B6 SplitInspector integration', () => {
     expect(aside?.textContent).toContain('内容传输申诉与网络联动')
   })
 
-  it('opens 400px Docker project SplitInspector with permission-gated actions and /compute/runtimes/projects/:id navigation', async () => {
+  it('arms Compute Pane-4 split navigation from DockerProjectsPage table link without obsolete eye preview', async () => {
     testState.apiResponses = {
       '/docker/hosts': {
         items: [{ id: 'host-1', name: 'orb-host' }],
@@ -458,43 +419,29 @@ describe('B6 SplitInspector integration', () => {
         page: 1,
         pageSize: 15,
       },
-      '/compute/tasks': { items: [], nextCursor: '' },
+      '/docker/operations': { items: [], total: 0, page: 1, pageSize: 100 },
     }
 
-    const { container } = await renderWithHost(<DockerProjectsPage />)
+    const { container } = await renderWithHost(<DockerProjectsPage />, ['/compute/runtimes/projects'])
 
-    const inspectBtn = container.querySelector(
-      'button[aria-label="速览 api-stack"]',
-    ) as HTMLButtonElement | null
-    expect(inspectBtn).not.toBeNull()
+    expect(container.querySelector('button[aria-label="速览 api-stack"]')).toBeNull()
+    expect(container.querySelector('[data-testid="docker-project-inspector"]')).toBeNull()
+
+    const link = Array.from(container.querySelectorAll('a, button')).find((el) =>
+      el.textContent?.includes('api-stack'),
+    ) as HTMLElement | undefined
+    expect(link).toBeDefined()
     await act(async () => {
-      inspectBtn!.click()
+      link!.click()
     })
-
-    const aside = container.querySelector('aside.soha-split-card-drawer') as HTMLElement | null
-    expect(aside?.hidden).toBe(false)
-    expect(aside?.classList.contains('is-wide')).toBe(false)
-    expect(aside?.style.flexBasis).toBe('400px')
-    expect(aside?.getAttribute('data-testid')).toBe('docker-project-inspector')
-    expect(aside?.textContent).toContain('orb-host')
-
-    const logsBtn = Array.from(aside!.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('查看日志'),
+    expect(link?.getAttribute('href')).toBe('/compute/runtimes/projects/proj-1')
+    expect(usePlatformSplitDetailStore.getState().armedTarget).toBe(
+      '/compute/runtimes/projects/proj-1',
     )
-    expect(logsBtn).toBeDefined()
-    await act(async () => {
-      logsBtn!.click()
-    })
-    expect(navigateMock).toHaveBeenCalledWith('/compute/runtimes/projects/proj-1?tab=logs')
-
-    const fullBtn = aside!.querySelector('button[aria-label="打开完整详情页"]') as HTMLButtonElement
-    await act(async () => {
-      fullBtn.click()
-    })
-    expect(navigateMock).toHaveBeenCalledWith('/compute/runtimes/projects/proj-1')
+    expect(usePlatformSplitDetailStore.getState().armedDomain).toBe('compute')
   })
 
-  it('opens 400px VM SplitInspector keeping console session state distinct from running powerState', async () => {
+  it('arms Compute Pane-4 split navigation from VM machine card and VNC/SSH quick actions', async () => {
     testState.apiResponses = {
       '/virtualization/clusters': [{ id: 'c-1', name: 'pve-prod', provider: 'pve' }],
       '/virtualization/vms': {
@@ -516,7 +463,7 @@ describe('B6 SplitInspector integration', () => {
         ],
         total: 1,
         page: 1,
-        pageSize: 15,
+        pageSize: 12,
       },
       '/virtualization/images': [],
       '/virtualization/flavors': [],
@@ -524,27 +471,30 @@ describe('B6 SplitInspector integration', () => {
 
     const { container } = await renderWithHost(<VirtualizationVmsPage />)
 
-    const inspectBtn = container.querySelector(
-      'button[aria-label="速览 ubuntu-node"]',
-    ) as HTMLButtonElement | null
-    expect(inspectBtn).not.toBeNull()
+    const card = container.querySelector('[data-testid="vm-card-vm-1"]') as HTMLElement | null
+    expect(card).not.toBeNull()
     await act(async () => {
-      inspectBtn!.click()
-    })
-
-    const aside = container.querySelector('aside.soha-split-card-drawer') as HTMLElement | null
-    expect(aside?.hidden).toBe(false)
-    expect(aside?.classList.contains('is-wide')).toBe(false)
-    expect(aside?.style.flexBasis).toBe('400px')
-    expect(aside?.getAttribute('data-testid')).toBe('virtualization-vm-inspector')
-    expect(aside?.textContent).toContain('未打开（需在详情页建立会话）')
-    expect(aside?.textContent).not.toContain('已连接')
-
-    const fullBtn = aside!.querySelector('button[aria-label="打开完整详情页"]') as HTMLButtonElement
-    await act(async () => {
-      fullBtn.click()
+      card!.click()
     })
     expect(navigateMock).toHaveBeenCalledWith('/compute/virtualization/vms/vm-1')
+
+    const vncBtn = Array.from(card!.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('VNC'),
+    )
+    expect(vncBtn).toBeDefined()
+    await act(async () => {
+      vncBtn!.click()
+    })
+    expect(navigateMock).toHaveBeenCalledWith('/compute/virtualization/vms/vm-1?tab=console')
+
+    const sshBtn = Array.from(card!.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('SSH'),
+    )
+    expect(sshBtn).toBeDefined()
+    await act(async () => {
+      sshBtn!.click()
+    })
+    expect(navigateMock).toHaveBeenCalledWith('/compute/virtualization/vms/vm-1?tab=ssh')
   })
 
   it('never reconstructs or disconnects VMConsole RFB when toggling themeMode or SplitInspector', async () => {

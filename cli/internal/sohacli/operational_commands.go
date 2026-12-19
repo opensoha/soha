@@ -363,7 +363,7 @@ func runOperationAction(ctx context.Context, action string, args []string, rt Ru
 		}
 		domainValue, id = positionals[0], strings.TrimSpace(positionals[1])
 	}
-	domain := ComputeTaskDomain(strings.ToLower(strings.TrimSpace(domainValue)))
+	domain := OperationDomain(strings.ToLower(strings.TrimSpace(domainValue)))
 	if !domain.Valid() {
 		return fmt.Errorf("invalid operation domain %q; use virtualization or container_runtime", domainValue)
 	}
@@ -378,7 +378,7 @@ func runOperationAction(ctx context.Context, action string, args []string, rt Ru
 	client := gatewayClient(rt, profile)
 	switch action {
 	case "get":
-		item, err := client.GetComputeTask(ctx, domain, id)
+		item, err := client.GetDomainOperation(ctx, domain, id)
 		if err != nil {
 			return err
 		}
@@ -393,7 +393,7 @@ func runOperationAction(ctx context.Context, action string, args []string, rt Ru
 				return fmt.Errorf("operation cancellation declined; pass --yes for non-interactive use")
 			}
 		}
-		item, err := client.CancelComputeTask(ctx, domain, id, ComputeTaskMutationRequest{Reason: strings.TrimSpace(*reason)})
+		item, err := client.CancelDomainOperation(ctx, domain, id, computeIdempotencyKey(string(domain), id, "cancel", map[string]string{"reason": strings.TrimSpace(*reason)}), strings.TrimSpace(*reason))
 		if err != nil {
 			return err
 		}
@@ -411,7 +411,7 @@ func runOperationAction(ctx context.Context, action string, args []string, rt Ru
 		if err := writeOperationOutput(rt.Out, format, item); err != nil {
 			return err
 		}
-		if item.NormalizedStatus != sohaapi.ComputeTaskStatusSucceeded {
+		if item.NormalizedStatus != "succeeded" {
 			return fmt.Errorf("operation %s finished with status %s", id, item.NormalizedStatus)
 		}
 		return nil
@@ -429,11 +429,11 @@ func extractLeadingPositionals(args []string, limit int) ([]string, []string) {
 	return positionals, args
 }
 
-func waitForOperation(ctx context.Context, client APIClient, domain ComputeTaskDomain, id string, interval time.Duration) (ComputeTaskView, error) {
+func waitForOperation(ctx context.Context, client APIClient, domain OperationDomain, id string, interval time.Duration) (DomainOperation, error) {
 	for {
-		item, err := client.GetComputeTask(ctx, domain, id)
+		item, err := client.GetDomainOperation(ctx, domain, id)
 		if err != nil {
-			return ComputeTaskView{}, err
+			return DomainOperation{}, err
 		}
 		if operationTerminal(item.NormalizedStatus) {
 			return item, nil
@@ -442,23 +442,22 @@ func waitForOperation(ctx context.Context, client APIClient, domain ComputeTaskD
 		select {
 		case <-ctx.Done():
 			timer.Stop()
-			return ComputeTaskView{}, fmt.Errorf("wait for operation %s: %w", id, ctx.Err())
+			return DomainOperation{}, fmt.Errorf("wait for operation %s: %w", id, ctx.Err())
 		case <-timer.C:
 		}
 	}
 }
 
-func operationTerminal(status ComputeTaskStatus) bool {
+func operationTerminal(status string) bool {
 	switch status {
-	case sohaapi.ComputeTaskStatusSucceeded, sohaapi.ComputeTaskStatusFailed,
-		sohaapi.ComputeTaskStatusCanceled, sohaapi.ComputeTaskStatusTimeout:
+	case "succeeded", "completed", "failed", "canceled", "timeout", "callback_timeout":
 		return true
 	default:
 		return false
 	}
 }
 
-func writeOperationOutput(out io.Writer, format string, item ComputeTaskView) error {
+func writeOperationOutput(out io.Writer, format string, item DomainOperation) error {
 	if format != "summary" {
 		return writeStructuredOutput(out, format, item)
 	}

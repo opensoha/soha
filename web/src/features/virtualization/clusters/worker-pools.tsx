@@ -133,21 +133,32 @@ export function WorkerReadiness({ operationId }: { operationId: string }) {
   )
 }
 
+export function WorkerPoolsPanel({ connection }: { connection: VirtualizationCluster }) {
+  const userId = useAuthStore((state) => state.user?.userId ?? '')
+  return <WorkerPoolsContent key={`${userId}:${connection.id}`} connection={connection} />
+}
+
 export function WorkerPoolsDrawer(props: {
   connection: VirtualizationCluster
   onClose: () => void
 }) {
-  const userId = useAuthStore((state) => state.user?.userId ?? '')
-  return <WorkerPoolsContent key={`${userId}:${props.connection.id}`} {...props} />
+  const { localeCode } = useI18n()
+  return (
+    <SplitInspector
+      open
+      title={`${localeText(localeCode, '节点池', 'Worker pools')} · ${props.connection.name}`}
+      width={400}
+      defaultWide
+      destroyOnHidden
+      dataTestId="virtualization-worker-pools-inspector"
+      onClose={props.onClose}
+    >
+      <WorkerPoolsPanel connection={props.connection} />
+    </SplitInspector>
+  )
 }
 
-function WorkerPoolsContent({
-  connection,
-  onClose,
-}: {
-  connection: VirtualizationCluster
-  onClose: () => void
-}) {
+function WorkerPoolsContent({ connection }: { connection: VirtualizationCluster }) {
   const { localeCode } = useI18n()
   const text = (zh: string, en: string) => localeText(localeCode, zh, en)
   const permissions = useVirtualizationPermissions()
@@ -264,15 +275,7 @@ function WorkerPoolsContent({
     }
   }
   return (
-    <SplitInspector
-      open
-      title={`${text('节点池', 'Worker pools')} · ${connection.name}`}
-      width={400}
-      defaultWide
-      destroyOnHidden
-      dataTestId="virtualization-worker-pools-inspector"
-      onClose={onClose}
-    >
+    <>
       <Space orientation="vertical" style={{ width: '100%' }} size="middle">
         <Typography.Paragraph type="secondary">
           {text(
@@ -305,7 +308,6 @@ function WorkerPoolsContent({
                 ),
                 taskId: creation?.operationId,
                 domain: 'virtualization',
-                canViewTask: permissions.canViewTasks,
               },
             },
           ]}
@@ -592,6 +594,6 @@ function WorkerPoolsContent({
           </Form.Item>
         </Form>
       </Modal>
-    </SplitInspector>
+    </>
   )
 }

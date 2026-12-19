@@ -141,6 +141,8 @@ type HostFilter struct {
 	Search       string
 	Environment  string
 	Architecture string
+	SortBy       string
+	SortOrder    string
 	Page         int
 	PageSize     int
 	Limit        int
@@ -161,7 +163,6 @@ type Project struct {
 	EnvContent             string         `json:"envContent,omitempty"`
 	Status                 string         `json:"status"`
 	DesiredState           string         `json:"desiredState,omitempty"`
-	TemplateID             string         `json:"templateId,omitempty"`
 	TTLSeconds             int            `json:"ttlSeconds,omitempty"`
 	ExpiresAt              *time.Time     `json:"expiresAt,omitempty"`
 	LastDeployedAt         *time.Time     `json:"lastDeployedAt,omitempty"`
@@ -191,7 +192,6 @@ type ProjectInput struct {
 	EnvContent             string         `json:"envContent,omitempty"`
 	Status                 string         `json:"status,omitempty"`
 	DesiredState           string         `json:"desiredState,omitempty"`
-	TemplateID             string         `json:"templateId,omitempty"`
 	TTLSeconds             int            `json:"ttlSeconds,omitempty"`
 	Labels                 map[string]any `json:"labels,omitempty"`
 	Config                 map[string]any `json:"config,omitempty"`
@@ -203,6 +203,8 @@ type ProjectFilter struct {
 	SourceKind  string
 	Search      string
 	Environment string
+	SortBy      string
+	SortOrder   string
 	Page        int
 	PageSize    int
 	Limit       int
@@ -311,6 +313,8 @@ type ServiceFilter struct {
 	ProjectID string
 	Status    string
 	Search    string
+	SortBy    string
+	SortOrder string
 	Page      int
 	PageSize  int
 	Limit     int
@@ -366,6 +370,8 @@ type PortMappingFilter struct {
 	ServiceID  string
 	Status     string
 	Search     string
+	SortBy     string
+	SortOrder  string
 	Page       int
 	PageSize   int
 	Limit      int
@@ -374,39 +380,6 @@ type PortMappingFilter struct {
 	Protocol   string
 	DomainName string
 	ExcludeID  string
-}
-
-type Template struct {
-	ID             string         `json:"id"`
-	Name           string         `json:"name"`
-	Description    string         `json:"description,omitempty"`
-	TemplateKind   string         `json:"templateKind"`
-	ComposeContent string         `json:"composeContent,omitempty"`
-	EnvContent     string         `json:"envContent,omitempty"`
-	Variables      map[string]any `json:"variables,omitempty"`
-	Enabled        bool           `json:"enabled"`
-	CreatedAt      time.Time      `json:"createdAt"`
-	UpdatedAt      time.Time      `json:"updatedAt"`
-}
-
-type TemplateInput struct {
-	ID             string         `json:"id,omitempty"`
-	Name           string         `json:"name"`
-	Description    string         `json:"description,omitempty"`
-	TemplateKind   string         `json:"templateKind,omitempty"`
-	ComposeContent string         `json:"composeContent,omitempty"`
-	EnvContent     string         `json:"envContent,omitempty"`
-	Variables      map[string]any `json:"variables,omitempty"`
-	Enabled        bool           `json:"enabled"`
-}
-
-type TemplateFilter struct {
-	Enabled  *bool
-	Kind     string
-	Search   string
-	Page     int
-	PageSize int
-	Limit    int
 }
 
 type Operation struct {
@@ -620,6 +593,8 @@ type OperationFilter struct {
 	Abnormal      bool
 	Pending       bool
 	Search        string
+	SortBy        string
+	SortOrder     string
 	Page          int
 	PageSize      int
 	Limit         int
@@ -801,13 +776,6 @@ type Repository interface {
 	DeletePortMapping(context.Context, string) error
 
 	CreateContainerStart(context.Context, ContainerStartCreateInput) (ContainerStartCreateResult, error)
-
-	ListTemplates(context.Context, TemplateFilter) ([]Template, error)
-	CountTemplates(context.Context, TemplateFilter) (int, error)
-	GetTemplate(context.Context, string) (Template, error)
-	CreateTemplate(context.Context, TemplateInput) (Template, error)
-	UpdateTemplate(context.Context, string, TemplateInput) (Template, error)
-	DeleteTemplate(context.Context, string) error
 
 	CreateOperation(context.Context, OperationInput) (Operation, error)
 	CreateHostAgentInstallation(context.Context, OperationInput, HostAgentInstallationState) (Operation, error)

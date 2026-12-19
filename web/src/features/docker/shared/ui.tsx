@@ -357,9 +357,6 @@ export function useDockerPermissions() {
     canCreatePorts: hasDockerPermission('docker.ports.create'),
     canUpdatePorts: hasDockerPermission('docker.ports.update'),
     canDeletePorts: hasDockerPermission('docker.ports.delete'),
-    canCreateTemplates: hasDockerPermission('docker.templates.create'),
-    canUpdateTemplates: hasDockerPermission('docker.templates.update'),
-    canDeleteTemplates: hasDockerPermission('docker.templates.delete'),
     canViewOperations: hasDockerPermission('docker.operations.view'),
     canCancelOperations: hasDockerPermission('docker.operations.cancel'),
     canRetryOperations: hasDockerPermission('docker.operations.retry'),
@@ -417,15 +414,18 @@ type DockerAdminTableProps = Omit<
   | 'paginationSummary'
   | 'shellClassName'
   | 'tableSize'
+  | 'toolbarActions'
   | 'toolbarExtra'
 > & {
   actions?: ReactNode
   enableDensity?: boolean
   paginationSummary?: AdminTableProps['paginationSummary']
+  primaryActions?: ReactNode
   refreshing?: boolean
   showColumnSettings?: boolean
   showRefresh?: boolean
   shellClassName?: string
+  toolbarExtra?: ReactNode
   onRefresh?: () => void
 }
 
@@ -435,12 +435,14 @@ export function DockerAdminTable({
   enableDensity = true,
   onRefresh,
   paginationSummary,
+  primaryActions,
   refreshing,
   scroll,
   shellClassName,
   showColumnSettings = true,
   showRefresh = true,
   title,
+  toolbarExtra,
   viewportScroll,
   ...tableProps
 }: DockerAdminTableProps) {
@@ -456,9 +458,10 @@ export function DockerAdminTable({
             `${range[0]}-${range[1]} of ${total}`,
           ))
   const [tableSize, setTableSize] = useState<NonNullable<AdminTableProps['tableSize']>>('small')
-  const toolbarExtra =
-    actions || enableDensity || (showRefresh && onRefresh) ? (
+  const tableControls =
+    toolbarExtra || actions || enableDensity || (showRefresh && onRefresh) ? (
       <ManagementTableToolbar>
+        {toolbarExtra}
         {actions}
         {enableDensity ? (
           <ManagementDensityButton
@@ -499,7 +502,8 @@ export function DockerAdminTable({
       )}
       tableSize={tableSize}
       title={title}
-      toolbarExtra={toolbarExtra}
+      toolbarActions={primaryActions}
+      toolbarExtra={tableControls}
       viewportScroll={viewportScroll ?? showColumnSettings}
     />
   )

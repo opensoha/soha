@@ -2333,7 +2333,7 @@ describe('ApplicationsPage workspace layout', () => {
                       evidence: [
                         { kind: 'plan', href: detail + '?planId=plan-private' },
                         { kind: 'task', href: detail + '?evidenceId=task-private' },
-                        { kind: 'docker', href: '/compute/tasks/operations?taskId=docker-private' },
+                        { kind: 'docker', href: detail + '?evidenceKind=docker_operation&evidenceId=docker-private' },
                         { kind: 'build', href: detail + '?evidenceId=build-private' },
                         { kind: 'bundle', href: detail + '?evidenceId=bundle-private' },
                       ],

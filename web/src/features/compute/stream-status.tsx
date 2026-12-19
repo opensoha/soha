@@ -1,8 +1,9 @@
 import { Badge, Tooltip } from 'antd'
 import type { ComputeFreshnessStatus } from '@opensoha/contracts/gen/ts/sohaapi'
-import type { ComputeTaskStreamStatus } from './tasks/use-compute-task-stream'
 
-type Status = ComputeTaskStreamStatus | ComputeFreshnessStatus
+type StreamStatus = 'idle' | 'connecting' | 'live' | 'reconnecting' | 'polling' | 'degraded' | 'done'
+
+type Status = StreamStatus | ComputeFreshnessStatus
 
 const badgeStatus = {
   idle: 'default',

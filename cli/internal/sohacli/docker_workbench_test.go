@@ -32,7 +32,6 @@ func TestDockerWorkbenchRequestsAndSafeResults(t *testing.T) {
 		{"project-plan", "/api/v1/docker/projects/project-1/deploy/plan", "POST", "", `{"data":{"ready":true}}`, []string{"projects", "plan", "project-1", "--action", "restart"}},
 		{"service-get", "/api/v1/compute/resources/container_runtime/service/service-1", "GET", "", `{"data":{"id":"service-1"}}`, []string{"services", "get", "service-1"}},
 		{"host-get", "/api/v1/compute/resources/container_runtime/runtime_host/host-1", "GET", "", `{"data":{"id":"host-1"}}`, []string{"hosts", "get", "host-1"}},
-		{"tasks-list", "/api/v1/compute/tasks", "GET", "", `{"items":[]}`, []string{"tasks", "list"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			calls := 0
@@ -40,9 +39,6 @@ func TestDockerWorkbenchRequestsAndSafeResults(t *testing.T) {
 				calls++
 				if r.Method != test.method || r.URL.Path != test.path || r.Header.Get("Authorization") != "Bearer profile-token" {
 					t.Errorf("unexpected Docker request %s %s", r.Method, r.URL.Path)
-				}
-				if test.name == "tasks-list" && r.URL.Query().Get("domain") != "container_runtime" {
-					t.Error("Docker task list lost its fixed domain")
 				}
 				if test.name == "project-create" {
 					var body map[string]any
@@ -143,11 +139,6 @@ func TestDockerAliasesPreserveTaskActionAndLogRoutes(t *testing.T) {
 		method, path string
 	}{
 		{[]string{"services", "action", "service-1", "restart", "--idempotency-key", "restart-01", "--yes"}, "POST", "/api/v1/compute/resources/container_runtime/service/service-1/actions/restart"},
-		{[]string{"tasks", "get", "task-1"}, "GET", "/api/v1/compute/tasks/container_runtime/task-1"},
-		{[]string{"tasks", "wait", "task-1", "--wait-timeout", "1s"}, "GET", "/api/v1/compute/tasks/container_runtime/task-1"},
-		{[]string{"tasks", "logs", "task-1"}, "GET", "/api/v1/compute/tasks/container_runtime/task-1/logs"},
-		{[]string{"tasks", "cancel", "task-1", "--reason", "reviewed", "--yes"}, "POST", "/api/v1/compute/tasks/container_runtime/task-1/cancel"},
-		{[]string{"tasks", "retry", "task-1", "--reason", "reviewed", "--idempotency-key", "retry-01", "--yes"}, "POST", "/api/v1/compute/tasks/container_runtime/task-1/retry"},
 		{[]string{"logs", "query", "--project-id", "project-1", "--output", "ndjson"}, "POST", "/api/v1/docker/projects/project-1/logs/query"},
 	} {
 		t.Run(strings.Join(test.args[:2], "/"), func(t *testing.T) {
@@ -190,7 +181,6 @@ func TestDockerRejectsInvalidInputAndIrrelevantFlagsBeforeHTTP(t *testing.T) {
 		{"projects", "get", "project-1", "--input-json", `{}`},
 		{"projects", "plan", "project-1", "--action", "shell"},
 		{"projects", "plan", "../outside"},
-		{"tasks", "list", "--domain=virtualization"},
 		{"services", "action", "service-1", "restart", "--reason", "reviewed", "--yes"},
 		{"services", "action", "service-1", "restart", "--input-json", `{"metadata":{"key":"value"}}`, "--yes"},
 		{"logs", "query", "--source", "cluster", "--project-id", "p"},

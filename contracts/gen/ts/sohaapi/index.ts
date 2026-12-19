@@ -10788,104 +10788,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/compute/tasks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listComputeTasks"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/compute/tasks/{domain}/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getComputeTask"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/compute/tasks/{domain}/{id}/logs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listComputeTaskLogs"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/compute/tasks/{domain}/{id}/stream": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Server-sent events containing ComputeTaskStreamEvent JSON values. The stream emits an initial snapshot and closes after a terminal task state. */
-        get: operations["streamComputeTask"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/compute/tasks/{domain}/{id}/cancel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["cancelComputeTask"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/compute/tasks/{domain}/{id}/retry": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Retry an asynchronous operation when its returned state permits it. Historical connection_test, port_reserve and service_action logs records remain readable but cannot be requeued; use their direct check, metadata or log query APIs instead. */
-        post: operations["retryComputeTask"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/marketplace/index.json": {
         parameters: {
             query?: never;
@@ -19717,42 +19619,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/docker/templates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Docker compose templates. */
-        get: operations["listDockerTemplates"];
-        put?: never;
-        /** Create a Docker compose template. */
-        post: operations["createDockerTemplate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/docker/templates/{templateID}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /** Update a Docker compose template. */
-        put: operations["updateDockerTemplate"];
-        post?: never;
-        /** Delete a Docker compose template. */
-        delete: operations["deleteDockerTemplate"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/docker/operations": {
         parameters: {
             query?: never;
@@ -22271,9 +22137,7 @@ export interface components {
         /** @enum {string} */
         ComputeProviderDomain: "virtualization" | "container_runtime";
         /** @enum {string} */
-        ComputeTaskDomain: "virtualization" | "container_runtime";
-        /** @enum {string} */
-        ComputeResourceKind: "connection" | "cluster" | "vm" | "image" | "flavor" | "agent_host" | "runtime_host" | "project" | "container" | "service" | "port" | "template";
+        ComputeResourceKind: "connection" | "cluster" | "node" | "vm" | "image" | "flavor" | "agent_host" | "runtime_host" | "project" | "container" | "service" | "port";
         /** @enum {string} */
         ComputeProviderSource: "builtin" | "plugin";
         /** @enum {string} */
@@ -22283,7 +22147,7 @@ export interface components {
         /** @enum {string} */
         ComputeProviderActivationLevel: "descriptor" | "read" | "write";
         /** @enum {string} */
-        ComputeFeatureID: "workbench" | "plugin_providers" | "provider_read" | "provider_write" | "relations" | "task_actions";
+        ComputeFeatureID: "workbench" | "plugin_providers" | "provider_read" | "provider_write" | "relations";
         /** @enum {string} */
         ComputeRolloutStage: "disabled" | "hidden" | "admin_preview" | "default";
         ComputeFeatureCapability: {
@@ -22340,11 +22204,6 @@ export interface components {
             ports: number;
             expiring: number;
         };
-        ComputeTaskSummary: {
-            queued: number;
-            running: number;
-            failed: number;
-        };
         ComputeVirtualizationOverviewSection: {
             status: components["schemas"]["ComputeSectionStatus"];
             summary?: components["schemas"]["ComputeVirtualizationSummary"];
@@ -22363,11 +22222,6 @@ export interface components {
         ComputeRuntimeWorkloadOverviewSection: {
             status: components["schemas"]["ComputeSectionStatus"];
             summary?: components["schemas"]["ComputeRuntimeWorkloadSummary"];
-            warnings?: components["schemas"]["ComputeWarning"][];
-        };
-        ComputeTaskOverviewSection: {
-            status: components["schemas"]["ComputeSectionStatus"];
-            summary?: components["schemas"]["ComputeTaskSummary"];
             warnings?: components["schemas"]["ComputeWarning"][];
         };
         ComputeAttention: {
@@ -22403,7 +22257,6 @@ export interface components {
             agents?: components["schemas"]["ComputeAgentOverviewSection"];
             runtimes?: components["schemas"]["ComputeRuntimeOverviewSection"];
             runtimeWorkloads?: components["schemas"]["ComputeRuntimeWorkloadOverviewSection"];
-            tasks?: components["schemas"]["ComputeTaskOverviewSection"];
             attention: components["schemas"]["ComputeAttention"][];
             providerHealth: components["schemas"]["ComputeProviderHealth"][];
             /** Format: date-time */
@@ -22567,47 +22420,19 @@ export interface components {
             reason?: string;
             metadata?: components["schemas"]["ComputeMetadataEntry"][];
         };
-        ComputeTaskMutationRequest: {
-            reason?: string;
-        };
-        /** @enum {string} */
-        ComputeTaskCategory: "sync" | "build" | "lifecycle" | "operation";
-        /** @enum {string} */
-        ComputeTaskStatus: "queued" | "running" | "succeeded" | "failed" | "canceled" | "timeout" | "unknown";
-        /** @enum {string} */
-        ComputeTaskAction: "logs" | "cancel" | "retry";
-        /** @enum {string} */
-        ComputeTaskHeartbeatStatus: "not_required" | "fresh" | "stale" | "unknown";
-        ComputeTaskHeartbeat: {
-            status: components["schemas"]["ComputeTaskHeartbeatStatus"];
-            /** Format: date-time */
-            observedAt?: string;
-            timeoutSeconds?: number;
-        };
-        ComputeTaskFailure: {
-            code: string;
-            message?: string;
-            retryable?: boolean;
-            /** Format: date-time */
-            observedAt?: string;
-        };
-        /** @enum {string} */
-        ComputeTaskResultStatus: "accepted" | "succeeded" | "failed" | "unknown";
-        ComputeTaskResult: {
-            status: components["schemas"]["ComputeTaskResultStatus"];
+        ComputeActionReceipt: {
+            id: string;
+            domain: components["schemas"]["ComputeDomain"];
+            providerKey: string;
+            action: string;
+            status: string;
             summary?: string;
-            resources?: components["schemas"]["ComputeResourceRef"][];
-            metadata?: components["schemas"]["ComputeMetadataEntry"][];
-        };
-        /** @enum {string} */
-        ComputeTaskVerificationStatus: "pending" | "verified" | "failed" | "unsupported" | "unknown";
-        ComputeTaskVerification: {
-            status: components["schemas"]["ComputeTaskVerificationStatus"];
+            target?: components["schemas"]["ComputeResourceRef"];
             /** Format: date-time */
-            checkedAt?: string;
-            verifier?: string;
-            summary?: string;
-            resources?: components["schemas"]["ComputeResourceRef"][];
+            createdAt?: string;
+        };
+        ComputeActionReceiptEnvelope: {
+            data: components["schemas"]["ComputeActionReceipt"];
         };
         /** @description Current connection health from a synchronous probe. This result is not a task and has no task identifier or lifecycle actions. */
         ConnectionCheckResult: {
@@ -22622,75 +22447,6 @@ export interface components {
         };
         ConnectionCheckResultEnvelope: {
             data: components["schemas"]["ConnectionCheckResult"];
-        };
-        ComputeTaskView: {
-            id: string;
-            domain: components["schemas"]["ComputeTaskDomain"];
-            sourceType: string;
-            sourceId: string;
-            providerKey?: string;
-            providerSource?: components["schemas"]["ComputeProviderSource"];
-            pluginId?: string;
-            pluginVersion?: string;
-            /** Format: int64 */
-            providerGeneration?: number;
-            kind: string;
-            category: components["schemas"]["ComputeTaskCategory"];
-            normalizedStatus: components["schemas"]["ComputeTaskStatus"];
-            rawStatus: string;
-            resources: components["schemas"]["ComputeResourceRef"][];
-            requestedBy?: string;
-            worker?: string;
-            attemptCount: number;
-            cancelable: boolean;
-            retryable: boolean;
-            availableActions: components["schemas"]["ComputeTaskAction"][];
-            errorCode?: string;
-            progress?: number;
-            heartbeat?: components["schemas"]["ComputeTaskHeartbeat"];
-            failure?: components["schemas"]["ComputeTaskFailure"];
-            result?: components["schemas"]["ComputeTaskResult"];
-            verification?: components["schemas"]["ComputeTaskVerification"];
-            auditRef?: string;
-            approvalRef?: string;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            startedAt?: string;
-            /** Format: date-time */
-            finishedAt?: string;
-            summary?: string;
-        };
-        ComputeTaskListEnvelope: {
-            items: components["schemas"]["ComputeTaskView"][];
-            nextCursor?: string;
-        };
-        ComputeTaskEnvelope: {
-            data: components["schemas"]["ComputeTaskView"];
-        };
-        /** @enum {string} */
-        ComputeTaskStreamEventType: "snapshot" | "updated" | "heartbeat" | "terminal" | "error";
-        ComputeTaskStreamEvent: {
-            type: components["schemas"]["ComputeTaskStreamEventType"];
-            /** Format: date-time */
-            observedAt: string;
-            /** Format: int64 */
-            sequence?: number;
-            task?: components["schemas"]["ComputeTaskView"];
-            message?: string;
-        };
-        ComputeTaskLog: {
-            id: string;
-            taskId: string;
-            logLevel: string;
-            message: string;
-            /** @description Compact JSON representation of optional source-domain log metadata. */
-            payload?: string;
-            /** Format: date-time */
-            createdAt: string;
-        };
-        ComputeTaskLogListEnvelope: {
-            items: components["schemas"]["ComputeTaskLog"][];
         };
         ErrorEnvelope: {
             error: {
@@ -31852,7 +31608,6 @@ export interface components {
             status?: string;
             /** @description Legacy desired-state input. An omitted or empty value preserves the stored value during updates. */
             desiredState?: string;
-            templateId?: string;
             ttlSeconds?: number;
             labels?: {
                 [key: string]: components["schemas"]["DockerPayloadValue"];
@@ -32104,7 +31859,6 @@ export interface components {
             envContent?: string;
             status: string;
             desiredState?: string;
-            templateId?: string;
             ttlSeconds?: number;
             labels?: {
                 [key: string]: components["schemas"]["DockerPayloadValue"];
@@ -44349,42 +44103,6 @@ export interface components {
         DockerPortMappingPageEnvelope: {
             data: components["schemas"]["DockerPortMappingPage"];
         };
-        DockerTemplate: {
-            id: string;
-            name: string;
-            description?: string;
-            templateKind: string;
-            composeContent?: string;
-            envContent?: string;
-            variables?: components["schemas"]["StructuredJSONMap"];
-            enabled: boolean;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-        };
-        DockerTemplateInput: {
-            id?: string;
-            name: string;
-            description?: string;
-            templateKind?: string;
-            composeContent?: string;
-            envContent?: string;
-            variables?: components["schemas"]["StructuredJSONMap"];
-            enabled?: boolean;
-        };
-        DockerTemplateEnvelope: {
-            data: components["schemas"]["DockerTemplate"];
-        };
-        DockerTemplatePage: {
-            items: components["schemas"]["DockerTemplate"][];
-            total: number;
-            page: number;
-            pageSize: number;
-        };
-        DockerTemplatePageEnvelope: {
-            data: components["schemas"]["DockerTemplatePage"];
-        };
         DockerOperationPage: {
             items: components["schemas"]["DockerOperation"][];
             total: number;
@@ -44543,8 +44261,6 @@ export interface components {
         ComputeDomain: components["schemas"]["ComputeDomain"];
         ComputeResourceKind: components["schemas"]["ComputeResourceKind"];
         ComputeResourceID: string;
-        ComputeTaskDomain: components["schemas"]["ComputeTaskDomain"];
-        ComputeTaskID: string;
         ComputeProviderDomain: components["schemas"]["ComputeProviderDomain"];
         ComputeProviderKey: string;
         ComputeProviderInstanceRef: string;
@@ -44981,7 +44697,6 @@ export type AuthorizationEffectiveScope = components['schemas']['AuthorizationEf
 export type AuthorizationDecision = components['schemas']['AuthorizationDecision'];
 export type ComputeDomain = components['schemas']['ComputeDomain'];
 export type ComputeProviderDomain = components['schemas']['ComputeProviderDomain'];
-export type ComputeTaskDomain = components['schemas']['ComputeTaskDomain'];
 export type ComputeResourceKind = components['schemas']['ComputeResourceKind'];
 export type ComputeProviderSource = components['schemas']['ComputeProviderSource'];
 export type ComputeAccessMode = components['schemas']['ComputeAccessMode'];
@@ -44999,12 +44714,10 @@ export type ComputeVirtualizationSummary = components['schemas']['ComputeVirtual
 export type ComputeAgentSummary = components['schemas']['ComputeAgentSummary'];
 export type ComputeRuntimeSummary = components['schemas']['ComputeRuntimeSummary'];
 export type ComputeRuntimeWorkloadSummary = components['schemas']['ComputeRuntimeWorkloadSummary'];
-export type ComputeTaskSummary = components['schemas']['ComputeTaskSummary'];
 export type ComputeVirtualizationOverviewSection = components['schemas']['ComputeVirtualizationOverviewSection'];
 export type ComputeAgentOverviewSection = components['schemas']['ComputeAgentOverviewSection'];
 export type ComputeRuntimeOverviewSection = components['schemas']['ComputeRuntimeOverviewSection'];
 export type ComputeRuntimeWorkloadOverviewSection = components['schemas']['ComputeRuntimeWorkloadOverviewSection'];
-export type ComputeTaskOverviewSection = components['schemas']['ComputeTaskOverviewSection'];
 export type ComputeAttention = components['schemas']['ComputeAttention'];
 export type ComputeProviderHealth = components['schemas']['ComputeProviderHealth'];
 export type ComputeFreshnessStatus = components['schemas']['ComputeFreshnessStatus'];
@@ -45033,26 +44746,10 @@ export type ComputeResourceRelation = components['schemas']['ComputeResourceRela
 export type ComputeResourceRelations = components['schemas']['ComputeResourceRelations'];
 export type ComputeResourceRelationListEnvelope = components['schemas']['ComputeResourceRelationListEnvelope'];
 export type ComputeResourceActionRequest = components['schemas']['ComputeResourceActionRequest'];
-export type ComputeTaskMutationRequest = components['schemas']['ComputeTaskMutationRequest'];
-export type ComputeTaskCategory = components['schemas']['ComputeTaskCategory'];
-export type ComputeTaskStatus = components['schemas']['ComputeTaskStatus'];
-export type ComputeTaskAction = components['schemas']['ComputeTaskAction'];
-export type ComputeTaskHeartbeatStatus = components['schemas']['ComputeTaskHeartbeatStatus'];
-export type ComputeTaskHeartbeat = components['schemas']['ComputeTaskHeartbeat'];
-export type ComputeTaskFailure = components['schemas']['ComputeTaskFailure'];
-export type ComputeTaskResultStatus = components['schemas']['ComputeTaskResultStatus'];
-export type ComputeTaskResult = components['schemas']['ComputeTaskResult'];
-export type ComputeTaskVerificationStatus = components['schemas']['ComputeTaskVerificationStatus'];
-export type ComputeTaskVerification = components['schemas']['ComputeTaskVerification'];
+export type ComputeActionReceipt = components['schemas']['ComputeActionReceipt'];
+export type ComputeActionReceiptEnvelope = components['schemas']['ComputeActionReceiptEnvelope'];
 export type ConnectionCheckResult = components['schemas']['ConnectionCheckResult'];
 export type ConnectionCheckResultEnvelope = components['schemas']['ConnectionCheckResultEnvelope'];
-export type ComputeTaskView = components['schemas']['ComputeTaskView'];
-export type ComputeTaskListEnvelope = components['schemas']['ComputeTaskListEnvelope'];
-export type ComputeTaskEnvelope = components['schemas']['ComputeTaskEnvelope'];
-export type ComputeTaskStreamEventType = components['schemas']['ComputeTaskStreamEventType'];
-export type ComputeTaskStreamEvent = components['schemas']['ComputeTaskStreamEvent'];
-export type ComputeTaskLog = components['schemas']['ComputeTaskLog'];
-export type ComputeTaskLogListEnvelope = components['schemas']['ComputeTaskLogListEnvelope'];
 export type ErrorEnvelope = components['schemas']['ErrorEnvelope'];
 export type AgentProviderRuntimeDefinition = components['schemas']['AgentProviderRuntimeDefinition'];
 export type AgentProviderDefinition = components['schemas']['AgentProviderDefinition'];
@@ -47543,11 +47240,6 @@ export type DockerPortMappingInput = components['schemas']['DockerPortMappingInp
 export type DockerPortMappingEnvelope = components['schemas']['DockerPortMappingEnvelope'];
 export type DockerPortMappingPage = components['schemas']['DockerPortMappingPage'];
 export type DockerPortMappingPageEnvelope = components['schemas']['DockerPortMappingPageEnvelope'];
-export type DockerTemplate = components['schemas']['DockerTemplate'];
-export type DockerTemplateInput = components['schemas']['DockerTemplateInput'];
-export type DockerTemplateEnvelope = components['schemas']['DockerTemplateEnvelope'];
-export type DockerTemplatePage = components['schemas']['DockerTemplatePage'];
-export type DockerTemplatePageEnvelope = components['schemas']['DockerTemplatePageEnvelope'];
 export type DockerOperationPage = components['schemas']['DockerOperationPage'];
 export type DockerOperationPageEnvelope = components['schemas']['DockerOperationPageEnvelope'];
 export type DockerOperationLog = components['schemas']['DockerOperationLog'];
@@ -47638,8 +47330,6 @@ export type ParameterComputeLimit = components['parameters']['ComputeLimit'];
 export type ParameterComputeDomain = components['parameters']['ComputeDomain'];
 export type ParameterComputeResourceKind = components['parameters']['ComputeResourceKind'];
 export type ParameterComputeResourceId = components['parameters']['ComputeResourceID'];
-export type ParameterComputeTaskDomain = components['parameters']['ComputeTaskDomain'];
-export type ParameterComputeTaskId = components['parameters']['ComputeTaskID'];
 export type ParameterComputeProviderDomain = components['parameters']['ComputeProviderDomain'];
 export type ParameterComputeProviderKey = components['parameters']['ComputeProviderKey'];
 export type ParameterComputeProviderInstanceRef = components['parameters']['ComputeProviderInstanceRef'];
@@ -58106,7 +57796,12 @@ export interface operations {
                 connectionId?: string;
                 namespace?: string;
                 status?: string;
+                owner?: string;
+                team?: string;
+                env?: string;
                 search?: string;
+                sortBy?: string;
+                sortOrder?: "asc" | "desc";
                 page?: number;
                 pageSize?: number;
                 limit?: number;
@@ -58343,6 +58038,8 @@ export interface operations {
                 category?: string;
                 status?: string;
                 search?: string;
+                sortBy?: string;
+                sortOrder?: "asc" | "desc";
                 page?: number;
                 pageSize?: number;
                 limit?: number;
@@ -58451,6 +58148,8 @@ export interface operations {
                 connectionId?: string;
                 status?: string;
                 search?: string;
+                sortBy?: string;
+                sortOrder?: "asc" | "desc";
                 page?: number;
                 pageSize?: number;
                 limit?: number;
@@ -59378,6 +59077,8 @@ export interface operations {
                 sourceKind?: string;
                 search?: string;
                 environment?: string;
+                sortBy?: string;
+                sortOrder?: "asc" | "desc";
                 page?: number;
                 pageSize?: number;
                 limit?: number;
@@ -69807,15 +69508,6 @@ export interface operations {
                     "application/json": components["schemas"]["ConnectionCheckResultEnvelope"];
                 };
             };
-            /** @description Legacy health-check response retained for older servers. The task contains the completed result, never the Provider raw response. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ComputeTaskEnvelope"];
-                };
-            };
             400: components["responses"]["ComputeError"];
             403: components["responses"]["ComputeError"];
             404: components["responses"]["ComputeError"];
@@ -69842,13 +69534,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Read-only discovery accepted as a source-domain task. Normalized assets are persisted only by that domain task. */
+            /** @description Read-only discovery accepted as a source-domain operation. Normalized assets are persisted only by that domain operation. */
             202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ComputeTaskEnvelope"];
+                    "application/json": components["schemas"]["ComputeActionReceiptEnvelope"];
                 };
             };
             400: components["responses"]["ComputeError"];
@@ -69933,13 +69625,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Authorized white-listed action accepted after the source domain persists its task and Provider snapshot. */
+            /** @description Authorized white-listed action accepted after the source domain persists its operation and Provider snapshot. */
             202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ComputeTaskEnvelope"];
+                    "application/json": components["schemas"]["ComputeActionReceiptEnvelope"];
                 };
             };
             400: components["responses"]["ComputeError"];
@@ -69948,181 +69640,6 @@ export interface operations {
             409: components["responses"]["ComputeError"];
             422: components["responses"]["ComputeError"];
             503: components["responses"]["ComputeError"];
-        };
-    };
-    listComputeTasks: {
-        parameters: {
-            query?: {
-                domain?: components["schemas"]["ComputeTaskDomain"];
-                providerKey?: string;
-                status?: components["schemas"]["ComputeTaskStatus"];
-                category?: components["schemas"]["ComputeTaskCategory"];
-                /** @description Exact normalized resource kind referenced by the task. */
-                resourceKind?: string;
-                /** @description Exact normalized resource identifier referenced by the task. */
-                resourceId?: string;
-                /** @description Stable task field used for server-side ordering. Unsupported values are rejected. */
-                sortBy?: string;
-                sortOrder?: "asc" | "desc";
-                cursor?: components["parameters"]["ComputeCursor"];
-                limit?: components["parameters"]["ComputeLimit"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Stable cursor-paginated projection of virtualization and container runtime tasks. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ComputeTaskListEnvelope"];
-                };
-            };
-            403: components["responses"]["Error"];
-        };
-    };
-    getComputeTask: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                domain: components["parameters"]["ComputeTaskDomain"];
-                id: components["parameters"]["ComputeTaskID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Unified task detail with immutable Provider snapshot and source-domain action links. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ComputeTaskEnvelope"];
-                };
-            };
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    listComputeTaskLogs: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                domain: components["parameters"]["ComputeTaskDomain"];
-                id: components["parameters"]["ComputeTaskID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Chronological normalized log entries delegated from the task source domain. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ComputeTaskLogListEnvelope"];
-                };
-            };
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    streamComputeTask: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                domain: components["parameters"]["ComputeTaskDomain"];
-                id: components["parameters"]["ComputeTaskID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Authenticated task stream established. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/event-stream": string;
-                };
-            };
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    cancelComputeTask: {
-        parameters: {
-            query?: never;
-            header: {
-                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                domain: components["parameters"]["ComputeTaskDomain"];
-                id: components["parameters"]["ComputeTaskID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ComputeTaskMutationRequest"];
-            };
-        };
-        responses: {
-            /** @description Cancellation delegated to the source domain after permission and task-state checks. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ComputeTaskEnvelope"];
-                };
-            };
-            403: components["responses"]["ComputeError"];
-            404: components["responses"]["ComputeError"];
-            409: components["responses"]["ComputeError"];
-        };
-    };
-    retryComputeTask: {
-        parameters: {
-            query?: never;
-            header: {
-                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                domain: components["parameters"]["ComputeTaskDomain"];
-                id: components["parameters"]["ComputeTaskID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ComputeTaskMutationRequest"];
-            };
-        };
-        responses: {
-            /** @description Retry delegated to the source domain and returned as a new task with a new immutable Provider snapshot. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ComputeTaskEnvelope"];
-                };
-            };
-            400: components["responses"]["ComputeError"];
-            403: components["responses"]["ComputeError"];
-            404: components["responses"]["ComputeError"];
-            409: components["responses"]["ComputeError"];
         };
     };
     getPublicMarketplaceCatalog: {
@@ -86443,6 +85960,8 @@ export interface operations {
                 search?: string;
                 environment?: string;
                 architecture?: string;
+                sortBy?: string;
+                sortOrder?: "asc" | "desc";
                 page?: number;
                 pageSize?: number;
                 limit?: number;
@@ -86504,6 +86023,12 @@ export interface operations {
                 projectId?: string;
                 hostId?: string;
                 status?: string;
+                search?: string;
+                sortBy?: string;
+                sortOrder?: "asc" | "desc";
+                page?: number;
+                pageSize?: number;
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -89974,6 +89499,11 @@ export interface operations {
                 serviceId?: string;
                 status?: string;
                 search?: string;
+                sortBy?: string;
+                sortOrder?: "asc" | "desc";
+                page?: number;
+                pageSize?: number;
+                limit?: number;
             };
             header?: never;
             path?: never;
@@ -90080,118 +89610,6 @@ export interface operations {
             404: components["responses"]["Error"];
         };
     };
-    listDockerTemplates: {
-        parameters: {
-            query?: {
-                kind?: string;
-                search?: string;
-                enabled?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Docker templates page. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DockerTemplatePageEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    createDockerTemplate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DockerTemplateInput"];
-            };
-        };
-        responses: {
-            /** @description Created Docker template. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DockerTemplateEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    updateDockerTemplate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                templateID: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DockerTemplateInput"];
-            };
-        };
-        responses: {
-            /** @description Updated Docker template. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DockerTemplateEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
-    deleteDockerTemplate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                templateID: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Docker template deleted. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OperationStatusResponse"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-        };
-    };
     listDockerOperations: {
         parameters: {
             query?: {
@@ -90201,6 +89619,11 @@ export interface operations {
                 status?: string;
                 operationKind?: string;
                 search?: string;
+                sortBy?: string;
+                sortOrder?: "asc" | "desc";
+                page?: number;
+                pageSize?: number;
+                limit?: number;
             };
             header?: never;
             path?: never;

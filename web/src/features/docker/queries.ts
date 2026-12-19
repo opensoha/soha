@@ -4,11 +4,9 @@ import {
   dockerKeys,
   normalizeDockerListParams,
   normalizeDockerOperationListParams,
-  normalizeDockerTemplateListParams,
   type DockerOperationListParams,
   type DockerProjectVolumeFilesParams,
   type DockerProjectVolumesParams,
-  type DockerTemplateListParams,
 } from './keys'
 import type { DockerListParams } from './docker-types'
 
@@ -104,14 +102,6 @@ export const dockerQueries = {
     return queryOptions({
       queryKey: dockerKeys.portList(normalized),
       queryFn: () => dockerApi.ports(normalized),
-      enabled,
-    })
-  },
-  templates: (params: DockerTemplateListParams = {}, enabled = true) => {
-    const normalized = normalizeDockerTemplateListParams(params)
-    return queryOptions({
-      queryKey: dockerKeys.templateList(normalized),
-      queryFn: () => dockerApi.templates(normalized),
       enabled,
     })
   },

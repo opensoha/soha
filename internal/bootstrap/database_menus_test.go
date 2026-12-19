@@ -41,7 +41,7 @@ func TestAllBuiltinMenuSeedsHaveActiveVisibilityRules(t *testing.T) {
 func TestDefaultComputeWorkbenchSectionsDoNotUseObservabilityGrouping(t *testing.T) {
 	for _, item := range defaultMenuSeeds() {
 		switch item.ID {
-		case "compute-workbench", "compute-workbench-overview", "compute-workbench-tasks-operations":
+		case "compute-workbench", "compute-workbench-overview":
 			if item.Section != "" {
 				t.Fatalf("compute menu %s section = %q, want empty", item.ID, item.Section)
 			}

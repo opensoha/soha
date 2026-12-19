@@ -25,7 +25,6 @@ var allowedTableNames = map[string]bool{
 	"docker_projects":      true,
 	"docker_services":      true,
 	"docker_port_mappings": true,
-	"docker_templates":     true,
 	"docker_operations":    true,
 }
 
@@ -37,11 +36,168 @@ func New(db *gorm.DB) *Repository {
 	return &Repository{db: db}
 }
 
+func normalizeDockerSortDirection(order, defaultDir string) string {
+	switch strings.ToLower(strings.TrimSpace(order)) {
+	case "asc", "ascend":
+		return "ASC"
+	case "desc", "descend":
+		return "DESC"
+	default:
+		if strings.EqualFold(defaultDir, "ASC") {
+			return "ASC"
+		}
+		return "DESC"
+	}
+}
+
+func buildDockerOrderBy(kind, sortBy, sortOrder string) string {
+	dir := normalizeDockerSortDirection(sortOrder, "DESC")
+	key := strings.TrimSpace(sortBy)
+	switch kind {
+	case "hosts":
+		switch key {
+		case "name":
+			return fmt.Sprintf("LOWER(name) %s, updated_at DESC", dir)
+		case "status":
+			return fmt.Sprintf(`CASE
+				WHEN LOWER(COALESCE(status, '')) IN ('failed', 'agent_failed', 'offline', 'unavailable', 'error') THEN 0
+				WHEN LOWER(COALESCE(status, '')) IN ('degraded', 'pending', 'provisioning', 'provisioned_waiting_agent', 'agent_bootstrapping') THEN 1
+				WHEN LOWER(COALESCE(status, '')) IN ('vm_ready', 'agent_registered') THEN 2
+				WHEN LOWER(COALESCE(status, '')) IN ('online', 'ready', 'docker_ready') THEN 3
+				ELSE 4
+			END %s, LOWER(name) ASC`, dir)
+		case "architecture":
+			return fmt.Sprintf("LOWER(COALESCE(architecture, '')) %s, LOWER(name) ASC", dir)
+		case "endpoint":
+			return fmt.Sprintf("LOWER(COALESCE(endpoint, '')) %s, LOWER(name) ASC", dir)
+		case "carrier":
+			return fmt.Sprintf("CASE WHEN COALESCE(vm_id, '') <> '' THEN 1 ELSE 0 END %s, LOWER(name) ASC", dir)
+		case "cpuCoreCount":
+			return fmt.Sprintf("cpu_core_count %s, memory_bytes %s, LOWER(name) ASC", dir, dir)
+		case "lastHeartbeatAt":
+			return fmt.Sprintf("CASE WHEN last_heartbeat_at IS NULL THEN 1 ELSE 0 END ASC, last_heartbeat_at %s", dir)
+		}
+		return "updated_at DESC"
+	case "projects":
+		switch key {
+		case "name":
+			return fmt.Sprintf("LOWER(name) %s, updated_at DESC", dir)
+		case "status":
+			return fmt.Sprintf(`CASE
+				WHEN LOWER(COALESCE(status, '')) IN ('failed', 'error', 'degraded') THEN 0
+				WHEN LOWER(COALESCE(status, '')) IN ('stopped', 'exited', 'draft') THEN 1
+				WHEN LOWER(COALESCE(status, '')) = 'defined' THEN 2
+				WHEN LOWER(COALESCE(status, '')) = 'running' THEN 3
+				ELSE 4
+			END %s, LOWER(name) ASC`, dir)
+		case "hostId":
+			return fmt.Sprintf("COALESCE((SELECT LOWER(h.name) FROM docker_hosts h WHERE h.id = docker_projects.host_id), '') %s, LOWER(name) ASC", dir)
+		case "serviceName":
+			return fmt.Sprintf("LOWER(COALESCE(NULLIF(config->>'serviceName', ''), (SELECT MIN(s.name) FROM docker_services s WHERE s.project_id = docker_projects.id), '')) %s, LOWER(name) ASC", dir)
+		case "image":
+			return fmt.Sprintf("LOWER(COALESCE(NULLIF(config->>'image', ''), (SELECT MIN(s.image) FROM docker_services s WHERE s.project_id = docker_projects.id), '')) %s, LOWER(name) ASC", dir)
+		case "ports":
+			return fmt.Sprintf("COALESCE((SELECT MIN(p.host_port) FROM docker_port_mappings p WHERE p.project_id = docker_projects.id), 0) %s, LOWER(name) ASC", dir)
+		}
+		return "updated_at DESC"
+	case "services":
+		switch key {
+		case "name":
+			return fmt.Sprintf("LOWER(name) %s, updated_at DESC", dir)
+		case "status":
+			return fmt.Sprintf(`CASE
+				WHEN LOWER(COALESCE(status, '')) IN ('failed', 'error', 'degraded', 'unknown') THEN 0
+				WHEN LOWER(COALESCE(status, '')) IN ('exited', 'stopped') THEN 1
+				WHEN LOWER(COALESCE(status, '')) = 'defined' THEN 2
+				WHEN LOWER(COALESCE(status, '')) = 'running' THEN 3
+				ELSE 4
+			END %s, LOWER(name) ASC`, dir)
+		case "image":
+			return fmt.Sprintf("LOWER(COALESCE(image, '')) %s, LOWER(name) ASC", dir)
+		case "projectId":
+			return fmt.Sprintf("COALESCE((SELECT LOWER(p.name) FROM docker_projects p WHERE p.id = docker_services.project_id), LOWER(project_id)) %s, LOWER(name) ASC", dir)
+		case "hostId":
+			return fmt.Sprintf("COALESCE((SELECT LOWER(h.name) FROM docker_hosts h WHERE h.id = docker_services.host_id), LOWER(host_id)) %s, LOWER(name) ASC", dir)
+		case "network":
+			return fmt.Sprintf("(network_rx_bytes + network_tx_bytes) %s, LOWER(name) ASC", dir)
+		case "cpuPercent":
+			return fmt.Sprintf("cpu_percent %s, LOWER(name) ASC", dir)
+		case "memoryBytes":
+			return fmt.Sprintf("memory_bytes %s, LOWER(name) ASC", dir)
+		case "restartCount":
+			return fmt.Sprintf("restart_count %s, LOWER(name) ASC", dir)
+		}
+		return "updated_at DESC"
+	case "ports":
+		switch key {
+		case "name":
+			return fmt.Sprintf("LOWER(name) %s, host_port ASC", dir)
+		case "status":
+			return fmt.Sprintf(`CASE
+				WHEN LOWER(COALESCE(status, '')) IN ('failed', 'error', 'conflict') THEN 0
+				WHEN LOWER(COALESCE(status, '')) IN ('pending', 'inactive', 'stopped') THEN 1
+				WHEN LOWER(COALESCE(status, '')) IN ('active', 'running', 'ready') THEN 2
+				ELSE 3
+			END %s, host_port ASC`, dir)
+		case "hostPort":
+			return fmt.Sprintf("host_port %s, updated_at DESC", dir)
+		case "containerPort":
+			return fmt.Sprintf("container_port %s, host_port ASC", dir)
+		case "protocol":
+			return fmt.Sprintf("LOWER(COALESCE(protocol, '')) %s, host_port ASC", dir)
+		case "exposureScope":
+			return fmt.Sprintf("LOWER(COALESCE(exposure_scope, '')) %s, host_port ASC", dir)
+		case "domainName":
+			return fmt.Sprintf("LOWER(COALESCE(domain_name, '')) %s, host_port ASC", dir)
+		case "accessUrl":
+			return fmt.Sprintf("LOWER(COALESCE(NULLIF(access_url, ''), domain_name, '')) %s, host_port ASC", dir)
+		case "hostId":
+			return fmt.Sprintf("COALESCE((SELECT LOWER(h.name) FROM docker_hosts h WHERE h.id = docker_port_mappings.host_id), LOWER(host_id)) %s, host_port ASC", dir)
+		case "projectId":
+			return fmt.Sprintf("COALESCE((SELECT LOWER(p.name) FROM docker_projects p WHERE p.id = docker_port_mappings.project_id), '') %s, COALESCE((SELECT LOWER(s.name) FROM docker_services s WHERE s.id = docker_port_mappings.service_id), '') %s, host_port ASC", dir, dir)
+		case "owner":
+			return fmt.Sprintf("LOWER(COALESCE(owner, '')) %s, host_port ASC", dir)
+		case "expiresAt":
+			return fmt.Sprintf("CASE WHEN expires_at IS NULL THEN 1 ELSE 0 END ASC, expires_at %s, host_port ASC", dir)
+		}
+		return "host_port ASC, updated_at DESC"
+	case "operations":
+		switch key {
+		case "operationKind":
+			return fmt.Sprintf("LOWER(COALESCE(operation_kind, '')) %s, created_at DESC", dir)
+		case "status":
+			return fmt.Sprintf(`CASE
+				WHEN LOWER(COALESCE(status, '')) IN ('failed', 'error', 'timeout', 'callback_timeout') THEN 0
+				WHEN LOWER(COALESCE(status, '')) IN ('queued', 'running', 'canceling') THEN 1
+				WHEN LOWER(COALESCE(status, '')) IN ('completed', 'succeeded') THEN 2
+				ELSE 3
+			END %s, created_at DESC`, dir)
+		case "requestedBy":
+			return fmt.Sprintf("LOWER(COALESCE(requested_by, '')) %s, created_at DESC", dir)
+		case "relatedResource":
+			return fmt.Sprintf("LOWER(COALESCE(NULLIF(host_id, ''), NULLIF(project_id, ''), service_id, '')) %s, created_at DESC", dir)
+		case "attemptCount":
+			return fmt.Sprintf("attempt_count %s, created_at DESC", dir)
+		case "claimedByWorkerId":
+			return fmt.Sprintf("LOWER(COALESCE(claimed_by_worker_id, '')) %s, created_at DESC", dir)
+		case "startedAt":
+			return fmt.Sprintf("CASE WHEN started_at IS NULL THEN 1 ELSE 0 END ASC, started_at %s", dir)
+		case "finishedAt":
+			return fmt.Sprintf("CASE WHEN finished_at IS NULL THEN 1 ELSE 0 END ASC, finished_at %s, created_at DESC", dir)
+		case "createdAt":
+			return fmt.Sprintf("created_at %s", dir)
+		}
+		return "created_at DESC"
+	default:
+		return "updated_at DESC"
+	}
+}
+
 func (r *Repository) ListHosts(ctx context.Context, filter domaindocker.HostFilter) ([]domaindocker.Host, error) {
 	query := hostSelect()
 	clauses, args := hostClauses(filter)
 	query = appendWhere(query, clauses)
-	query += " ORDER BY updated_at DESC LIMIT ? OFFSET ?"
+	query += " ORDER BY " + buildDockerOrderBy("hosts", filter.SortBy, filter.SortOrder) + " LIMIT ? OFFSET ?"
 	limit, offset := limitOffset(filter.Limit, filter.Page, filter.PageSize)
 	args = append(args, limit, offset)
 	return queryList(ctx, r.db, query, args, limit, "query docker hosts", scanHost)
@@ -206,7 +362,7 @@ func (r *Repository) ListProjects(ctx context.Context, filter domaindocker.Proje
 	query := projectSelect()
 	clauses, args := projectClauses(filter)
 	query = appendWhere(query, clauses)
-	query += " ORDER BY updated_at DESC LIMIT ? OFFSET ?"
+	query += " ORDER BY " + buildDockerOrderBy("projects", filter.SortBy, filter.SortOrder) + " LIMIT ? OFFSET ?"
 	limit, offset := limitOffset(filter.Limit, filter.Page, filter.PageSize)
 	args = append(args, limit, offset)
 	return queryList(ctx, r.db, query, args, limit, "query docker projects", scanProject)
@@ -235,13 +391,13 @@ func (r *Repository) CreateProject(ctx context.Context, input domaindocker.Proje
 	if err := dbtx.DB(ctx, r.db).Exec(`
 		INSERT INTO docker_projects (
 			id, host_id, name, slug, description, environment, owner, team, source_kind, source_ref,
-			compose_content, env_content, status, desired_state, template_id, ttl_seconds, expires_at,
+			compose_content, env_content, status, desired_state, ttl_seconds, expires_at,
 			last_deployed_at, labels, config, created_at, updated_at, runtime_identity_version
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?)
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?)
 	`, item.ID, item.HostID, item.Name, item.Slug, nullableString(item.Description), nullableString(item.Environment),
 		nullableString(item.Owner), nullableString(item.Team), nullableString(item.SourceKind), nullableString(item.SourceRef),
 		nullableString(item.ComposeContent), nullableString(item.EnvContent), item.Status, nullableString(item.DesiredState),
-		nullableString(item.TemplateID), item.TTLSeconds, item.ExpiresAt, item.LastDeployedAt, string(labels), string(config),
+		item.TTLSeconds, item.ExpiresAt, item.LastDeployedAt, string(labels), string(config),
 		item.CreatedAt, item.UpdatedAt, input.RuntimeIdentityVersion).Error; err != nil {
 		return domaindocker.Project{}, fmt.Errorf("create docker project: %w", err)
 	}
@@ -265,12 +421,12 @@ func (r *Repository) UpdateProject(ctx context.Context, id string, input domaind
 		SET host_id = ?, name = ?, slug = ?, description = ?, environment = ?, owner = ?, team = ?,
 			source_kind = ?, source_ref = ?, compose_content = ?, env_content = ?,
 			status = COALESCE(NULLIF(?, ''), status), desired_state = COALESCE(NULLIF(?, ''), desired_state),
-			template_id = ?, ttl_seconds = ?, expires_at = ?, labels = ?::jsonb, config = ?::jsonb, updated_at = ?
+			ttl_seconds = ?, expires_at = ?, labels = ?::jsonb, config = ?::jsonb, updated_at = ?
 		WHERE id = ?
 	`, item.HostID, item.Name, item.Slug, nullableString(item.Description), nullableString(item.Environment),
 		nullableString(item.Owner), nullableString(item.Team), nullableString(item.SourceKind), nullableString(item.SourceRef),
 		nullableString(item.ComposeContent), nullableString(item.EnvContent), strings.TrimSpace(input.Status), strings.TrimSpace(input.DesiredState),
-		nullableString(item.TemplateID), item.TTLSeconds, item.ExpiresAt, string(labels), string(config), item.UpdatedAt, item.ID)
+		item.TTLSeconds, item.ExpiresAt, string(labels), string(config), item.UpdatedAt, item.ID)
 	if result.Error != nil {
 		return domaindocker.Project{}, fmt.Errorf("update docker project: %w", result.Error)
 	}
@@ -314,7 +470,7 @@ func (r *Repository) ListServices(ctx context.Context, filter domaindocker.Servi
 	query := serviceSelect()
 	clauses, args := serviceClauses(filter)
 	query = appendWhere(query, clauses)
-	query += " ORDER BY updated_at DESC LIMIT ? OFFSET ?"
+	query += " ORDER BY " + buildDockerOrderBy("services", filter.SortBy, filter.SortOrder) + " LIMIT ? OFFSET ?"
 	limit, offset := limitOffset(filter.Limit, filter.Page, filter.PageSize)
 	args = append(args, limit, offset)
 	return queryList(ctx, r.db, query, args, limit, "query docker services", scanService)
@@ -394,7 +550,7 @@ func (r *Repository) ListPortMappings(ctx context.Context, filter domaindocker.P
 	query := portMappingSelect()
 	clauses, args := portMappingClauses(filter)
 	query = appendWhere(query, clauses)
-	query += " ORDER BY host_port ASC, updated_at DESC LIMIT ? OFFSET ?"
+	query += " ORDER BY " + buildDockerOrderBy("ports", filter.SortBy, filter.SortOrder) + " LIMIT ? OFFSET ?"
 	limit, offset := limitOffset(filter.Limit, filter.Page, filter.PageSize)
 	args = append(args, limit, offset)
 	return queryList(ctx, r.db, query, args, limit, "query docker port mappings", scanPortMapping)
@@ -532,70 +688,6 @@ func (r *Repository) CreateContainerStart(ctx context.Context, input domaindocke
 		return domaindocker.ContainerStartCreateResult{}, fmt.Errorf("create docker container start records: %w", err)
 	}
 	return result, nil
-}
-
-func (r *Repository) ListTemplates(ctx context.Context, filter domaindocker.TemplateFilter) ([]domaindocker.Template, error) {
-	query := templateSelect()
-	clauses, args := templateClauses(filter)
-	query = appendWhere(query, clauses)
-	query += " ORDER BY updated_at DESC LIMIT ? OFFSET ?"
-	limit, offset := limitOffset(filter.Limit, filter.Page, filter.PageSize)
-	args = append(args, limit, offset)
-	return queryList(ctx, r.db, query, args, limit, "query docker templates", scanTemplate)
-}
-
-func (r *Repository) CountTemplates(ctx context.Context, filter domaindocker.TemplateFilter) (int, error) {
-	clauses, args := templateClauses(filter)
-	return r.count(ctx, "docker_templates", clauses, args)
-}
-
-func (r *Repository) GetTemplate(ctx context.Context, id string) (domaindocker.Template, error) {
-	row := dbtx.DB(ctx, r.db).Raw(templateSelect()+" WHERE id = ? LIMIT 1", strings.TrimSpace(id)).Row()
-	return scanTemplateRow(row)
-}
-
-func (r *Repository) CreateTemplate(ctx context.Context, input domaindocker.TemplateInput) (domaindocker.Template, error) {
-	item := templateFromInput(input)
-	variables, err := marshalJSON(item.Variables)
-	if err != nil {
-		return domaindocker.Template{}, fmt.Errorf("marshal docker template variables: %w", err)
-	}
-	if err := dbtx.DB(ctx, r.db).Exec(`
-		INSERT INTO docker_templates (id, name, description, template_kind, compose_content, env_content, variables, enabled, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?)
-	`, item.ID, item.Name, nullableString(item.Description), item.TemplateKind, nullableString(item.ComposeContent),
-		nullableString(item.EnvContent), string(variables), item.Enabled, item.CreatedAt, item.UpdatedAt).Error; err != nil {
-		return domaindocker.Template{}, fmt.Errorf("create docker template: %w", err)
-	}
-	return item, nil
-}
-
-func (r *Repository) UpdateTemplate(ctx context.Context, id string, input domaindocker.TemplateInput) (domaindocker.Template, error) {
-	item := templateFromInput(input)
-	item.ID = strings.TrimSpace(id)
-	item.CreatedAt = fetchCreatedAt(ctx, r.db, "docker_templates", item.ID)
-	variables, err := marshalJSON(item.Variables)
-	if err != nil {
-		return domaindocker.Template{}, fmt.Errorf("marshal docker template variables: %w", err)
-	}
-	result := dbtx.DB(ctx, r.db).Exec(`
-		UPDATE docker_templates
-		SET name = ?, description = ?, template_kind = ?, compose_content = ?, env_content = ?,
-			variables = ?::jsonb, enabled = ?, updated_at = ?
-		WHERE id = ?
-	`, item.Name, nullableString(item.Description), item.TemplateKind, nullableString(item.ComposeContent),
-		nullableString(item.EnvContent), string(variables), item.Enabled, item.UpdatedAt, item.ID)
-	if result.Error != nil {
-		return domaindocker.Template{}, fmt.Errorf("update docker template: %w", result.Error)
-	}
-	if result.RowsAffected == 0 {
-		return domaindocker.Template{}, ErrNotFound
-	}
-	return item, nil
-}
-
-func (r *Repository) DeleteTemplate(ctx context.Context, id string) error {
-	return r.deleteByID(ctx, "docker_templates", id, "delete docker template")
 }
 
 func (r *Repository) CreateOperation(ctx context.Context, input domaindocker.OperationInput) (domaindocker.Operation, error) {
@@ -825,7 +917,7 @@ func (r *Repository) ListOperations(ctx context.Context, filter domaindocker.Ope
 	query := operationSelect()
 	clauses, args := operationClauses(filter)
 	query = appendWhere(query, clauses)
-	query += " ORDER BY created_at DESC LIMIT ? OFFSET ?"
+	query += " ORDER BY " + buildDockerOrderBy("operations", filter.SortBy, filter.SortOrder) + " LIMIT ? OFFSET ?"
 	limit, offset := limitOffset(filter.Limit, filter.Page, filter.PageSize)
 	args = append(args, limit, offset)
 	return queryList(ctx, r.db, query, args, limit, "query docker operations", scanOperation)
@@ -974,7 +1066,6 @@ func projectFromInput(input domaindocker.ProjectInput) domaindocker.Project {
 		EnvContent:     input.EnvContent,
 		Status:         status,
 		DesiredState:   strings.TrimSpace(input.DesiredState),
-		TemplateID:     strings.TrimSpace(input.TemplateID),
 		TTLSeconds:     input.TTLSeconds,
 		ExpiresAt:      expiresAt,
 		Labels:         ensureMap(input.Labels),
@@ -1057,30 +1148,6 @@ func portMappingFromInput(input domaindocker.PortMappingInput) domaindocker.Port
 	}
 }
 
-func templateFromInput(input domaindocker.TemplateInput) domaindocker.Template {
-	now := time.Now().UTC()
-	kind := strings.TrimSpace(input.TemplateKind)
-	if kind == "" {
-		kind = "compose"
-	}
-	id := strings.TrimSpace(input.ID)
-	if id == "" {
-		id = uuid.NewString()
-	}
-	return domaindocker.Template{
-		ID:             id,
-		Name:           strings.TrimSpace(input.Name),
-		Description:    strings.TrimSpace(input.Description),
-		TemplateKind:   kind,
-		ComposeContent: input.ComposeContent,
-		EnvContent:     input.EnvContent,
-		Variables:      ensureMap(input.Variables),
-		Enabled:        input.Enabled,
-		CreatedAt:      now,
-		UpdatedAt:      now,
-	}
-}
-
 func operationFromInput(input domaindocker.OperationInput) domaindocker.Operation {
 	now := time.Now().UTC()
 	status := strings.TrimSpace(input.Status)
@@ -1148,7 +1215,7 @@ func scanProject(rows scanner) (domaindocker.Project, error) {
 	var labels, config []byte
 	if err := rows.Scan(&item.ID, &item.HostID, &item.Name, &item.Slug, &item.Description, &item.Environment,
 		&item.Owner, &item.Team, &item.SourceKind, &item.SourceRef, &item.ComposeContent, &item.EnvContent,
-		&item.Status, &item.DesiredState, &item.TemplateID, &item.TTLSeconds, &item.ExpiresAt, &item.LastDeployedAt,
+		&item.Status, &item.DesiredState, &item.TTLSeconds, &item.ExpiresAt, &item.LastDeployedAt,
 		&labels, &config, &item.CreatedAt, &item.UpdatedAt, &item.ResourceUID, &item.ConfigurationRevision, &item.RuntimeIdentityVersion); err != nil {
 		return domaindocker.Project{}, fmt.Errorf("scan docker project: %w", err)
 	}
@@ -1215,28 +1282,6 @@ func scanPortMappingRow(row *sql.Row) (domaindocker.PortMapping, error) {
 	return item, nil
 }
 
-func scanTemplate(rows scanner) (domaindocker.Template, error) {
-	var item domaindocker.Template
-	var variables []byte
-	if err := rows.Scan(&item.ID, &item.Name, &item.Description, &item.TemplateKind, &item.ComposeContent,
-		&item.EnvContent, &variables, &item.Enabled, &item.CreatedAt, &item.UpdatedAt); err != nil {
-		return domaindocker.Template{}, fmt.Errorf("scan docker template: %w", err)
-	}
-	unmarshalMap(variables, &item.Variables)
-	return item, nil
-}
-
-func scanTemplateRow(row *sql.Row) (domaindocker.Template, error) {
-	item, err := scanTemplate(row)
-	if err != nil {
-		if rowNoRowsErr(err) {
-			return domaindocker.Template{}, ErrNotFound
-		}
-		return domaindocker.Template{}, err
-	}
-	return item, nil
-}
-
 func scanOperation(rows scanner) (domaindocker.Operation, error) {
 	var item domaindocker.Operation
 	var payload, result []byte
@@ -1286,7 +1331,7 @@ func hostSelect() string {
 }
 
 func projectSelect() string {
-	return `SELECT id, host_id, name, slug, COALESCE(description, ''), COALESCE(environment, ''), COALESCE(owner, ''), COALESCE(team, ''), COALESCE(source_kind, ''), COALESCE(source_ref, ''), COALESCE(compose_content, ''), COALESCE(env_content, ''), status, COALESCE(desired_state, ''), COALESCE(template_id, ''), ttl_seconds, expires_at, last_deployed_at, labels, config, created_at, updated_at, resource_uid::text, configuration_revision::text, runtime_identity_version FROM docker_projects`
+	return `SELECT id, host_id, name, slug, COALESCE(description, ''), COALESCE(environment, ''), COALESCE(owner, ''), COALESCE(team, ''), COALESCE(source_kind, ''), COALESCE(source_ref, ''), COALESCE(compose_content, ''), COALESCE(env_content, ''), status, COALESCE(desired_state, ''), ttl_seconds, expires_at, last_deployed_at, labels, config, created_at, updated_at, resource_uid::text, configuration_revision::text, runtime_identity_version FROM docker_projects`
 }
 
 func serviceSelect() string {
@@ -1295,10 +1340,6 @@ func serviceSelect() string {
 
 func portMappingSelect() string {
 	return `SELECT id, host_id, COALESCE(project_id, ''), COALESCE(service_id, ''), name, COALESCE(host_ip, ''), host_port, container_port, protocol, exposure_scope, status, COALESCE(access_url, ''), COALESCE(domain_name, ''), COALESCE(domain_scheme, ''), domain_tls_enabled, COALESCE(owner, ''), expires_at, config, created_at, updated_at FROM docker_port_mappings`
-}
-
-func templateSelect() string {
-	return `SELECT id, name, COALESCE(description, ''), template_kind, COALESCE(compose_content, ''), COALESCE(env_content, ''), variables, enabled, created_at, updated_at FROM docker_templates`
 }
 
 func operationSelect() string {
@@ -1320,7 +1361,6 @@ var (
 		"docker_projects":      `DELETE FROM docker_projects WHERE id = ?`,
 		"docker_services":      `DELETE FROM docker_services WHERE id = ?`,
 		"docker_port_mappings": `DELETE FROM docker_port_mappings WHERE id = ?`,
-		"docker_templates":     `DELETE FROM docker_templates WHERE id = ?`,
 		"docker_operations":    `DELETE FROM docker_operations WHERE id = ?`,
 	}
 	dockerCountQueries = map[string]string{
@@ -1328,7 +1368,6 @@ var (
 		"docker_projects":      `SELECT COUNT(*) FROM docker_projects`,
 		"docker_services":      `SELECT COUNT(*) FROM docker_services`,
 		"docker_port_mappings": `SELECT COUNT(*) FROM docker_port_mappings`,
-		"docker_templates":     `SELECT COUNT(*) FROM docker_templates`,
 		"docker_operations":    `SELECT COUNT(*) FROM docker_operations`,
 	}
 	dockerCreatedAtQueries = map[string]string{
@@ -1336,7 +1375,6 @@ var (
 		"docker_projects":      `SELECT created_at FROM docker_projects WHERE id = ?`,
 		"docker_services":      `SELECT created_at FROM docker_services WHERE id = ?`,
 		"docker_port_mappings": `SELECT created_at FROM docker_port_mappings WHERE id = ?`,
-		"docker_templates":     `SELECT created_at FROM docker_templates WHERE id = ?`,
 		"docker_operations":    `SELECT created_at FROM docker_operations WHERE id = ?`,
 	}
 )
@@ -1384,11 +1422,25 @@ func hostClauses(filter domaindocker.HostFilter) ([]string, []any) {
 		clauses = append(clauses, "architecture = ?")
 		args = append(args, value)
 	}
-	if value := strings.TrimSpace(filter.Search); value != "" {
-		search := "%" + strings.ToLower(value) + "%"
-		clauses = append(clauses, "(LOWER(name) LIKE ? OR LOWER(endpoint) LIKE ? OR LOWER(agent_id) LIKE ? OR LOWER(vm_name) LIKE ? OR LOWER(ip_address) LIKE ?)")
-		args = append(args, search, search, search, search, search)
-	}
+	searchClauses, searchArgs := buildDockerMultiTokenSearchClauses(filter.Search, []string{
+		"LOWER(COALESCE(name, '')) LIKE ?",
+		"LOWER(COALESCE(endpoint, '')) LIKE ?",
+		"LOWER(COALESCE(agent_id, '')) LIKE ?",
+		"LOWER(COALESCE(vm_id, '')) LIKE ?",
+		"LOWER(COALESCE(vm_name, '')) LIKE ?",
+		"LOWER(COALESCE(ip_address, '')) LIKE ?",
+		"LOWER(COALESCE(status, '')) LIKE ?",
+		"LOWER(COALESCE(architecture, '')) LIKE ?",
+		"LOWER(COALESCE(environment, '')) LIKE ?",
+		"LOWER(COALESCE(owner, '')) LIKE ?",
+		"LOWER(COALESCE(team, '')) LIKE ?",
+		"LOWER(COALESCE(docker_version, '')) LIKE ?",
+		"LOWER(COALESCE(compose_version, '')) LIKE ?",
+		"LOWER(COALESCE(agent_version, '')) LIKE ?",
+		"LOWER(COALESCE(CAST(config AS TEXT), '')) LIKE ?",
+	}, true)
+	clauses = append(clauses, searchClauses...)
+	args = append(args, searchArgs...)
 	return clauses, args
 }
 
@@ -1416,11 +1468,23 @@ func projectClauses(filter domaindocker.ProjectFilter) ([]string, []any) {
 		clauses = append(clauses, "environment = ?")
 		args = append(args, value)
 	}
-	if value := strings.TrimSpace(filter.Search); value != "" {
-		search := "%" + strings.ToLower(value) + "%"
-		clauses = append(clauses, "(LOWER(name) LIKE ? OR LOWER(slug) LIKE ? OR LOWER(description) LIKE ? OR LOWER(owner) LIKE ?)")
-		args = append(args, search, search, search, search)
-	}
+	searchClauses, searchArgs := buildDockerMultiTokenSearchClauses(filter.Search, []string{
+		"LOWER(COALESCE(name, '')) LIKE ?",
+		"LOWER(COALESCE(slug, '')) LIKE ?",
+		"LOWER(COALESCE(description, '')) LIKE ?",
+		"LOWER(COALESCE(owner, '')) LIKE ?",
+		"LOWER(COALESCE(team, '')) LIKE ?",
+		"LOWER(COALESCE(status, '')) LIKE ?",
+		"LOWER(COALESCE(desired_state, '')) LIKE ?",
+		"LOWER(COALESCE(source_kind, '')) LIKE ?",
+		"LOWER(COALESCE(source_ref, '')) LIKE ?",
+		"LOWER(COALESCE(environment, '')) LIKE ?",
+		"LOWER(COALESCE(host_id, '')) LIKE ?",
+		"LOWER(COALESCE(CAST(config AS TEXT), '')) LIKE ?",
+		"EXISTS (SELECT 1 FROM docker_hosts h WHERE h.id = docker_projects.host_id AND LOWER(h.name) LIKE ?)",
+	}, false)
+	clauses = append(clauses, searchClauses...)
+	args = append(args, searchArgs...)
 	return clauses, args
 }
 
@@ -1439,11 +1503,18 @@ func serviceClauses(filter domaindocker.ServiceFilter) ([]string, []any) {
 		clauses = append(clauses, "status = ?")
 		args = append(args, value)
 	}
-	if value := strings.TrimSpace(filter.Search); value != "" {
-		search := "%" + strings.ToLower(value) + "%"
-		clauses = append(clauses, "(LOWER(name) LIKE ? OR LOWER(image) LIKE ? OR LOWER(container_id) LIKE ?)")
-		args = append(args, search, search, search)
-	}
+	searchClauses, searchArgs := buildDockerMultiTokenSearchClauses(filter.Search, []string{
+		"LOWER(COALESCE(name, '')) LIKE ?",
+		"LOWER(COALESCE(image, '')) LIKE ?",
+		"LOWER(COALESCE(container_id, '')) LIKE ?",
+		"LOWER(COALESCE(status, '')) LIKE ?",
+		"LOWER(COALESCE(host_id, '')) LIKE ?",
+		"LOWER(COALESCE(project_id, '')) LIKE ?",
+		"EXISTS (SELECT 1 FROM docker_hosts h WHERE h.id = docker_services.host_id AND LOWER(h.name) LIKE ?)",
+		"EXISTS (SELECT 1 FROM docker_projects p WHERE p.id = docker_services.project_id AND LOWER(p.name) LIKE ?)",
+	}, false)
+	clauses = append(clauses, searchClauses...)
+	args = append(args, searchArgs...)
 	return clauses, args
 }
 
@@ -1486,30 +1557,22 @@ func portMappingClauses(filter domaindocker.PortMappingFilter) ([]string, []any)
 		clauses = append(clauses, "id <> ?")
 		args = append(args, value)
 	}
-	if value := strings.TrimSpace(filter.Search); value != "" {
-		search := "%" + strings.ToLower(value) + "%"
-		clauses = append(clauses, "(LOWER(name) LIKE ? OR LOWER(access_url) LIKE ? OR LOWER(domain_name) LIKE ? OR LOWER(owner) LIKE ?)")
-		args = append(args, search, search, search, search)
-	}
-	return clauses, args
-}
-
-func templateClauses(filter domaindocker.TemplateFilter) ([]string, []any) {
-	clauses := []string{}
-	args := []any{}
-	if filter.Enabled != nil {
-		clauses = append(clauses, "enabled = ?")
-		args = append(args, *filter.Enabled)
-	}
-	if value := strings.TrimSpace(filter.Kind); value != "" {
-		clauses = append(clauses, "template_kind = ?")
-		args = append(args, value)
-	}
-	if value := strings.TrimSpace(filter.Search); value != "" {
-		search := "%" + strings.ToLower(value) + "%"
-		clauses = append(clauses, "(LOWER(name) LIKE ? OR LOWER(description) LIKE ?)")
-		args = append(args, search, search)
-	}
+	searchClauses, searchArgs := buildDockerMultiTokenSearchClauses(filter.Search, []string{
+		"LOWER(COALESCE(name, '')) LIKE ?",
+		"LOWER(COALESCE(access_url, '')) LIKE ?",
+		"LOWER(COALESCE(domain_name, '')) LIKE ?",
+		"LOWER(COALESCE(owner, '')) LIKE ?",
+		"LOWER(COALESCE(status, '')) LIKE ?",
+		"LOWER(COALESCE(protocol, '')) LIKE ?",
+		"LOWER(COALESCE(exposure_scope, '')) LIKE ?",
+		"LOWER(COALESCE(host_ip, '')) LIKE ?",
+		"LOWER(CAST(host_port AS TEXT)) LIKE ?",
+		"LOWER(CAST(container_port AS TEXT)) LIKE ?",
+		"LOWER(COALESCE(host_id, '')) LIKE ?",
+		"LOWER(COALESCE(project_id, '')) LIKE ?",
+	}, false)
+	clauses = append(clauses, searchClauses...)
+	args = append(args, searchArgs...)
 	return clauses, args
 }
 
@@ -1557,10 +1620,69 @@ func operationClauses(filter domaindocker.OperationFilter) ([]string, []any) {
 		clauses = append(clauses, "operation_kind = ?")
 		args = append(args, value)
 	}
-	if value := strings.TrimSpace(filter.Search); value != "" {
-		search := "%" + strings.ToLower(value) + "%"
-		clauses = append(clauses, "(LOWER(operation_kind) LIKE ? OR LOWER(status) LIKE ? OR LOWER(requested_by) LIKE ?)")
-		args = append(args, search, search, search)
+	searchClauses, searchArgs := buildDockerMultiTokenSearchClauses(filter.Search, []string{
+		"LOWER(COALESCE(id, '')) LIKE ?",
+		"LOWER(COALESCE(operation_kind, '')) LIKE ?",
+		"LOWER(COALESCE(status, '')) LIKE ?",
+		"LOWER(COALESCE(requested_by, '')) LIKE ?",
+		"LOWER(COALESCE(claimed_by_worker_id, '')) LIKE ?",
+		"LOWER(COALESCE(host_id, '')) LIKE ?",
+		"LOWER(COALESCE(project_id, '')) LIKE ?",
+		"LOWER(COALESCE(service_id, '')) LIKE ?",
+	}, false)
+	clauses = append(clauses, searchClauses...)
+	args = append(args, searchArgs...)
+	return clauses, args
+}
+
+var dockerSearchSynonyms = map[string][]string{
+	"在线":     {"online"},
+	"离线":     {"offline"},
+	"就绪":     {"ready"},
+	"运行中":    {"running"},
+	"运行":     {"running"},
+	"已停止":    {"stopped"},
+	"停止":     {"stopped"},
+	"异常":     {"failed", "unavailable", "agent_failed", "degraded"},
+	"失败":     {"failed", "agent_failed"},
+	"降级":     {"degraded"},
+	"单容器":    {"single_container"},
+	"x86":    {"amd64"},
+	"x86_64": {"amd64"},
+	"aarch64": {"arm64"},
+}
+
+func buildDockerMultiTokenSearchClauses(search string, predicates []string, includeHostCarrier bool) ([]string, []any) {
+	tokens := strings.Fields(strings.ToLower(strings.TrimSpace(search)))
+	if len(tokens) == 0 || len(predicates) == 0 {
+		return nil, nil
+	}
+	clauses := make([]string, 0, len(tokens))
+	args := make([]any, 0, len(tokens)*len(predicates))
+	for _, token := range tokens {
+		expanded := []string{token}
+		for _, alt := range dockerSearchSynonyms[token] {
+			if alt != "" && alt != token {
+				expanded = append(expanded, alt)
+			}
+		}
+		parts := make([]string, 0, len(predicates)*len(expanded)+1)
+		if includeHostCarrier {
+			switch token {
+			case "独立", "独立主机", "standalone", "物理":
+				parts = append(parts, "COALESCE(vm_id, '') = ''")
+			case "vm承载", "vm-backed", "虚拟机承载", "承载":
+				parts = append(parts, "COALESCE(vm_id, '') <> ''")
+			}
+		}
+		for _, candidate := range expanded {
+			pattern := "%" + candidate + "%"
+			for _, predicate := range predicates {
+				parts = append(parts, predicate)
+				args = append(args, pattern)
+			}
+		}
+		clauses = append(clauses, "("+strings.Join(parts, " OR ")+")")
 	}
 	return clauses, args
 }

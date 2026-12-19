@@ -1,10 +1,10 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { readableQueryData } from '@/utils/query-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
-import { lazy, Suspense, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useContext, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card, Popover, Space, Typography } from 'antd'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, UNSAFE_LocationContext } from 'react-router-dom'
 import type {
   ComputeHealthStatus,
   ComputeResourceRef,
@@ -23,6 +23,8 @@ import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { localeText, useI18n } from '@/i18n'
 import { formatDateTime } from '@/utils/time'
 import { canAccessRoute, getRouteMeta } from '@/routes/meta'
+import { matchSplitDetailRoute } from '@/routes/platform-split'
+import { armComputeSplitDetail } from '@/stores/platform-split-detail-store'
 import type { PermissionSnapshot } from '@/types'
 
 import { computeQueries } from '../queries'
@@ -49,11 +51,22 @@ function OverviewLink({
   children: ReactNode
   'aria-label': string
 }) {
+  const currentPathname = useContext(UNSAFE_LocationContext)?.location?.pathname ?? null
   if (!canAccessRoute(getRouteMeta(to.split('?')[0]), snapshot)) {
     return <div className={`${className} is-readonly`}>{children}</div>
   }
+  const isComputeDetail = matchSplitDetailRoute(to.split('?')[0])?.domain === 'compute'
   return (
-    <Link to={to} className={className} {...label}>
+    <Link
+      to={to}
+      className={className}
+      onClick={
+        isComputeDetail
+          ? (event) => armComputeSplitDetail(to, event, currentPathname)
+          : undefined
+      }
+      {...label}
+    >
       {children}
     </Link>
   )
@@ -136,7 +149,6 @@ function providerHealthSummary(status: ComputeHealthStatus, localeCode: 'zh_CN' 
 export function ComputeOverviewPage() {
   const { localeCode } = useI18n()
   const [dataNotesOpen, setDataNotesOpen] = useState(false)
-  const navigate = useNavigate()
   const permissionSnapshotQuery = usePermissionSnapshot()
   const snapshot = permissionSnapshotQuery.data?.data
   const canViewVirtualization = [
@@ -155,23 +167,17 @@ export function ComputeOverviewPage() {
     'docker.projects.view',
     'docker.services.view',
     'docker.ports.view',
-    'docker.templates.view',
   ].some((permission) => hasPermission(snapshot, permission))
-  const canViewTasks =
-    hasPermission(snapshot, 'virtualization.operations.view') ||
-    hasPermission(snapshot, 'virtualization.sync.view') ||
-    hasPermission(snapshot, 'docker.operations.view')
   const canTestProvider = hasPermission(snapshot, 'virtualization.clusters.test')
   const canDiscoverProvider = hasPermission(snapshot, 'virtualization.sync.sync')
   const overviewQuery = useQuery(
-    computeQueries.overview(canViewVirtualization || canViewDocker || canViewTasks),
+    computeQueries.overview(canViewVirtualization || canViewDocker),
   )
   const overview = readableQueryData(overviewQuery)?.data
   const virtualization = overview?.virtualization
   const agents = overview?.agents
   const runtimes = overview?.runtimes
   const workloads = overview?.runtimeWorkloads
-  const tasks = overview?.tasks
 
   const vmSummary = readableSummary(virtualization, 'virtualization_vms')
   const connectionSummary = readableSummary(virtualization, 'virtualization_connections')
@@ -179,12 +185,11 @@ export function ComputeOverviewPage() {
   const runtimeSummary = readableSummary(runtimes)
   const serviceSummary = readableSummary(workloads, 'runtime_services')
   const projectSummary = readableSummary(workloads, 'runtime_projects')
-  const taskSummary = readableSummary(tasks)
   const warnings = [
     ...new Map(
       [
         ...(overview?.warnings ?? []),
-        ...[virtualization, agents, runtimes, workloads, tasks].flatMap(
+        ...[virtualization, agents, runtimes, workloads].flatMap(
           (section) => section?.warnings ?? [],
         ),
       ].map((warning) => [warning.code, warning]),
@@ -213,7 +218,6 @@ export function ComputeOverviewPage() {
             'compute.overview.read',
             'compute.resources.read',
             'compute.resource_relations.list',
-            'compute.tasks.list',
           ],
         }
       : undefined,
@@ -328,50 +332,9 @@ export function ComputeOverviewPage() {
       icon: <AnimatedIcon name="layout-grid" />,
       path: '/compute/runtimes/projects',
     },
-    {
-      key: 'active-tasks',
-      className: 'soha-compute-metric-tasks',
-      label: localeText(localeCode, '活跃任务', 'Active tasks'),
-      value:
-        taskSummary?.queued !== undefined && taskSummary?.running !== undefined
-          ? taskSummary.queued + taskSummary.running
-          : '—',
-      helper: taskSummary ? (
-        <>
-          {localeText(
-            localeCode,
-            `${taskSummary.queued ?? '—'} 个排队 / ${taskSummary.running ?? '—'} 个执行中`,
-            `${taskSummary.queued ?? '—'} queued / ${taskSummary.running ?? '—'} running`,
-          )}
-        </>
-      ) : (
-        localeText(localeCode, '未取得任务统计', 'Task counts unavailable')
-      ),
-      visual: {
-        total:
-          taskSummary?.queued !== undefined && taskSummary?.running !== undefined
-            ? taskSummary.queued + taskSummary.running
-            : undefined,
-        items: [
-          {
-            label: localeText(localeCode, '排队', 'Queued'),
-            value: taskSummary?.queued,
-            tone: 'neutral',
-          },
-          {
-            label: localeText(localeCode, '执行中', 'Running'),
-            value: taskSummary?.running,
-            tone: 'active',
-          },
-        ],
-      },
-      icon: <AnimatedIcon name="clock" />,
-      path: '/compute/tasks/operations',
-    },
   ] satisfies (NavigableMetricItem & { className: string; visual: SummaryChartProps })[]
   const visibleOverviewStats = overviewStats.filter(({ key }) => {
     if (key === 'virtual-machines') return canViewVirtualization
-    if (key === 'active-tasks') return canViewTasks
     return canViewDocker
   })
 
@@ -405,15 +368,15 @@ export function ComputeOverviewPage() {
                     <p>
                       {localeText(
                         localeCode,
-                        '仅统计当前权限下已读取的记录，每类资源或任务最多读取 1,000 条。汇总时间不代表资源的最新观测时间，读取成功也不代表资源健康。',
-                        'Counts cover records read within your permissions, up to 1,000 per resource or task source. Aggregation time is not the latest observation of each resource. A successful read does not indicate resource health.',
+                        '仅统计当前权限下已读取的记录，每类资源最多读取 1,000 条。汇总时间不代表资源的最新观测时间，读取成功也不代表资源健康。',
+                        'Counts cover records read within your permissions, up to 1,000 per resource source. Aggregation time is not the latest observation of each resource. A successful read does not indicate resource health.',
                       )}
                     </p>
                     <p>
                       {localeText(
                         localeCode,
-                        '运行时服务按服务记录统计；活跃任务为排队与执行中之和；失败包含超时。不可读取或不可见的统计显示为 —。提供方健康汇总已有连接或主机状态，刷新总览不会发起连接健康检查。',
-                        'Runtime services count service records. Active tasks combine queued and running tasks; failures include timeouts. Unavailable or hidden counts display —. Provider health summarizes existing connection or host states; refreshing this overview does not run connection health checks.',
+                        '运行时服务按服务记录统计。不可读取或不可见的统计显示为 —。提供方健康汇总已有连接或主机状态，刷新总览不会发起连接健康检查。',
+                        'Runtime services count service records. Unavailable or hidden counts display —. Provider health summarizes existing connection or host states; refreshing this overview does not run connection health checks.',
                       )}
                     </p>
                     {overview?.providerHealth.length ? (
@@ -567,48 +530,6 @@ export function ComputeOverviewPage() {
               }
             />
           )}
-          {canViewTasks ? (
-            <>
-              <div className="soha-compute-task-footer">
-                <Button
-                  type={(taskSummary?.failed ?? 0) > 0 ? 'primary' : 'default'}
-                  size="small"
-                  icon={<AnimatedIcon name="arrow-right" />}
-                  iconPlacement="end"
-                  onClick={() =>
-                    navigate(
-                      (taskSummary?.failed ?? 0) > 0
-                        ? '/compute/tasks/operations?status=failed'
-                        : '/compute/tasks/operations',
-                    )
-                  }
-                >
-                  {(taskSummary?.failed ?? 0) > 0
-                    ? localeText(localeCode, '查看失败任务', 'View failed tasks')
-                    : localeText(localeCode, '查看任务', 'View tasks')}
-                </Button>
-                {(taskSummary?.failed ?? 0) > 0 ? (
-                  <Space wrap>
-                    <Link to="/compute/tasks/operations?status=timeout">
-                      {localeText(localeCode, '查看超时任务', 'View timed-out tasks')}
-                    </Link>
-                    <Link to="/compute/tasks/operations">
-                      {localeText(localeCode, '所有任务', 'All tasks')}
-                    </Link>
-                  </Space>
-                ) : null}
-              </div>
-              {tasks?.status === 'degraded' ? (
-                <p className="soha-compute-section-note">
-                  {localeText(
-                    localeCode,
-                    '部分任务来源读取失败，当前数字仅含已读取记录。',
-                    'Some task sources could not be read; counts cover available records only.',
-                  )}
-                </p>
-              ) : null}
-            </>
-          ) : null}
         </Card>
 
         <Card
@@ -673,10 +594,6 @@ export function ComputeOverviewPage() {
 
       <div className="soha-compute-infrastructure-grid">
         <ProviderInstancesPanel
-          canViewTask={
-            hasPermission(snapshot, 'virtualization.operations.view') ||
-            hasPermission(snapshot, 'virtualization.sync.view')
-          }
           canDiscover={canDiscoverProvider}
           canTest={canTestProvider}
           enabled={canViewVirtualization || canViewDocker}
@@ -699,7 +616,7 @@ export function ComputeOverviewPage() {
         className="soha-compute-snapshot"
         aria-label={localeText(localeCode, '资源统计', 'Resource counts')}
       >
-        {visibleOverviewStats.length === 4 ? (
+        {visibleOverviewStats.length === 3 ? (
           <OverviewHeroCard
             variant="compute"
             heroMetricClassName={`soha-overview-metric-card ${visibleOverviewStats[0].className}`}
@@ -807,11 +724,11 @@ export function ComputeOverviewPage() {
                     tone: 'success',
                   },
                   {
-                    key: 'tasks',
-                    label: localeText(localeCode, '活跃任务', 'Tasks'),
-                    value: (taskSummary?.queued ?? 0) + (taskSummary?.running ?? 0),
-                    tone: (taskSummary?.failed ?? 0) > 0 ? 'warning' : 'primary',
-                    to: canViewTasks ? '/compute/tasks/operations' : undefined,
+                    key: 'connections',
+                    label: localeText(localeCode, '虚拟化平台', 'Hypervisors'),
+                    value: connectionSummary?.connectionsTotal ?? 0,
+                    tone: (connectionSummary?.connectionsDegraded ?? 0) > 0 ? 'warning' : 'primary',
+                    to: canViewVirtualization ? '/compute/virtualization/clusters' : undefined,
                   },
                 ],
               },
@@ -824,8 +741,8 @@ export function ComputeOverviewPage() {
                   `${overview?.providerHealth.length ?? 0} 个提供方接入`,
                   `${overview?.providerHealth.length ?? 0} providers`,
                 ),
-                actionLabel: localeText(localeCode, '任务中心', 'Tasks'),
-                actionTo: canViewTasks ? '/compute/tasks/operations' : undefined,
+                actionLabel: localeText(localeCode, '虚拟化平台', 'Hypervisors'),
+                actionTo: canViewVirtualization ? '/compute/virtualization/clusters' : undefined,
                 emptyLabel: localeText(localeCode, '全部虚拟化连接与宿主机健康', 'All compute nodes healthy'),
                 blips: [
                   ...attention.slice(0, 2).map((item, idx) => ({
@@ -982,26 +899,6 @@ export function ComputeOverviewPage() {
                   snapshot,
                 )
                   ? '/compute/runtimes/hosts'
-                  : undefined,
-              },
-              {
-                id: 'tasks-node',
-                label:
-                  (taskSummary?.failed ?? 0) > 0
-                    ? `TASK-FAIL · ${taskSummary?.failed}`
-                    : `TASKS · ${(taskSummary?.queued ?? 0) + (taskSummary?.running ?? 0)}`,
-                title: localeText(localeCode, '计算异步任务队列', 'Compute Task Queue'),
-                metric: localeText(
-                  localeCode,
-                  `${taskSummary?.running ?? 0} 执行中 / ${taskSummary?.failed ?? 0} 失败`,
-                  `${taskSummary?.running ?? 0} running / ${taskSummary?.failed ?? 0} failed`,
-                ),
-                status: (taskSummary?.failed ?? 0) > 0 ? 'warning' : 'healthy',
-                path: canAccessRoute(
-                  getRouteMeta('/compute/tasks/operations'),
-                  snapshot,
-                )
-                  ? '/compute/tasks/operations'
                   : undefined,
               },
             ]}

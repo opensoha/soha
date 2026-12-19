@@ -1,26 +1,15 @@
 import { ContextFeedback } from '@/components/context-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { readableQueryData } from '@/utils/query-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
-import { ComputeMutationFeedback } from '@/features/compute'
+import {
+  ComputeFormInspector,
+  ComputeFormSection,
+  ComputeMutationFeedback,
+} from '@/features/compute'
 import { useEffect, useState } from 'react'
-import {
-  App,
-  Button,
-  Descriptions,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Segmented,
-  Select,
-  Typography,
-} from 'antd'
+import { App, Button, Descriptions, Form, Input, InputNumber, Segmented, Select, Typography } from 'antd'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  operationModalStyles,
-  scrollableModalBodyStyle,
-  viewportModalStyle,
-} from '@/components/modal-styles'
 import { virtualizationQueries } from '@/features/virtualization'
 import { formatDateTime } from '@/utils/time'
 import { localeText, useI18n } from '@/i18n'
@@ -75,6 +64,7 @@ function runtimeHostFormValues(record: DockerHost): RuntimeHostFormValues {
 
 export function RuntimeHostModal({ editing, onClose, onSuccess, open }: RuntimeHostModalProps) {
   const [installation, setInstallation] = useState<DockerHostAgentInstallation | null>(null)
+  const [dirty, setDirty] = useState(false)
   const [form] = Form.useForm<RuntimeHostFormValues>()
   const connectionMode = Form.useWatch('connectionMode', form) ?? (editing ? 'manual' : 'quick')
   const queryClient = useQueryClient()
@@ -90,6 +80,7 @@ export function RuntimeHostModal({ editing, onClose, onSuccess, open }: RuntimeH
     refetchInterval: (query) => (hasAgentReport(query.state.data) ? false : 2_000),
   })
   const agentReported = hasAgentReport(readableQueryData(hostQuery))
+
   const saveMutation = useMutation({
     mutationFn: async (values: RuntimeHostFormValues) => {
       const host = editing
@@ -152,6 +143,7 @@ export function RuntimeHostModal({ editing, onClose, onSuccess, open }: RuntimeH
               ),
         )
       }
+      setDirty(false)
       form.resetFields()
       onClose()
     },
@@ -159,10 +151,30 @@ export function RuntimeHostModal({ editing, onClose, onSuccess, open }: RuntimeH
 
   const closeForm = () => {
     if (saveMutation.isPending) return
+    setDirty(false)
     form.resetFields()
     saveMutation.reset()
     onClose()
   }
+
+  useEffect(() => {
+    if (!open) {
+      setDirty(false)
+      return
+    }
+    setDirty(false)
+    form.resetFields()
+    form.setFieldsValue(
+      editing
+        ? runtimeHostFormValues(editing)
+        : {
+            connectionMode: 'quick',
+            name: '',
+            availablePortStart: 20000,
+            availablePortEnd: 39999,
+          },
+    )
+  }, [editing, form, open])
 
   useEffect(() => {
     if (agentReported) refreshDocker(queryClient)
@@ -177,58 +189,51 @@ export function RuntimeHostModal({ editing, onClose, onSuccess, open }: RuntimeH
         availablePortEnd: 39999,
       }
 
+  const saveFeedbackOps = [
+    {
+      label: localeText(localeCode, '保存运行时主机', 'Save runtime host'),
+      mutation: saveMutation,
+      target: saveMutation.variables?.name,
+      receipt: {
+        message: saveMutation.data?.installation
+          ? localeText(
+              localeCode,
+              '主机记录与安装命令已生成，等待 Agent 上报',
+              'Host record and install command generated; waiting for Agent report',
+            )
+          : localeText(
+              localeCode,
+              '主机记录已保存，运行状态以 Agent 上报为准',
+              'Host record saved; runtime state comes from Agent reports',
+            ),
+      },
+    },
+  ]
+
   return (
     <>
-      {!open ? (
-        <ComputeMutationFeedback
-          operations={[
-            {
-              label: localeText(localeCode, '保存运行时主机', 'Save runtime host'),
-              mutation: saveMutation,
-              target: saveMutation.variables?.name,
-              receipt: {
-                message: saveMutation.data?.installation
-                  ? localeText(
-                      localeCode,
-                      '主机记录与安装命令已生成，等待 Agent 上报',
-                      'Host record and install command generated; waiting for Agent report',
-                    )
-                  : localeText(
-                      localeCode,
-                      '主机记录已保存，运行状态以 Agent 上报为准',
-                      'Host record saved; runtime state comes from Agent reports',
-                    ),
-              },
-            },
-          ]}
-        />
-      ) : null}
-      <Modal
+      {!open ? <ComputeMutationFeedback operations={saveFeedbackOps} /> : null}
+      <ComputeFormInspector
+        open={open}
+        width={480}
+        dataTestId="docker-host-form-inspector"
+        dirty={dirty}
+        submitting={saveMutation.isPending}
         title={
           editing
             ? localeText(localeCode, '编辑运行时主机', 'Edit runtime host')
             : localeText(localeCode, '接入运行时主机', 'Connect runtime host')
         }
-        open={open}
-        onCancel={closeForm}
-        onOk={() => form.submit()}
-        confirmLoading={saveMutation.isPending}
-        okText={
+        submitLabel={
           editing
             ? localeText(localeCode, '保存主机', 'Save host')
             : connectionMode === 'manual'
               ? localeText(localeCode, '接入主机', 'Connect host')
               : localeText(localeCode, '生成安装命令', 'Generate install command')
         }
-        cancelText={localeText(localeCode, '取消', 'Cancel')}
-        width={680}
-        destroyOnHidden
-        mask={{ closable: false }}
-        style={viewportModalStyle}
-        styles={{
-          ...operationModalStyles,
-          body: { ...scrollableModalBodyStyle, maxHeight: 'calc(100dvh - 180px)' },
-        }}
+        cancelLabel={localeText(localeCode, '取消', 'Cancel')}
+        onSubmit={() => form.submit()}
+        onClose={closeForm}
       >
         <ReadFeedback
           query={virtualMachinesQuery}
@@ -247,177 +252,191 @@ export function RuntimeHostModal({ editing, onClose, onSuccess, open }: RuntimeH
           form={form}
           layout="vertical"
           preserve={false}
+          onValuesChange={() => setDirty(true)}
           onFinish={(values) => saveMutation.mutate(values)}
           initialValues={initialValues}
         >
-          {!editing ? (
-            <Form.Item
-              name="connectionMode"
-              label={localeText(localeCode, '接入方式', 'Connection mode')}
-              rules={[{ required: true }]}
-            >
-              <Segmented
-                block
-                options={[
-                  {
-                    label: localeText(localeCode, '快速安装 Agent', 'Quick Agent install'),
-                    value: 'quick',
-                  },
-                  {
-                    label: localeText(localeCode, '已有 Agent', 'Existing Agent'),
-                    value: 'manual',
-                  },
-                ]}
-              />
-            </Form.Item>
-          ) : null}
-          <Form.Item
-            name="name"
-            label={localeText(localeCode, '名称', 'Name')}
-            rules={[
-              { required: true, message: localeText(localeCode, '请输入名称', 'Enter a name') },
-            ]}
+          <ComputeFormSection
+            title={localeText(localeCode, '接入与基础信息', 'Connection & identity')}
           >
-            <Input />
-          </Form.Item>
-          {connectionMode === 'manual' ? (
+            {!editing ? (
+              <Form.Item
+                name="connectionMode"
+                label={localeText(localeCode, '接入方式', 'Connection mode')}
+                rules={[{ required: true }]}
+              >
+                <Segmented
+                  block
+                  options={[
+                    {
+                      label: localeText(localeCode, '快速安装 Agent', 'Quick Agent install'),
+                      value: 'quick',
+                    },
+                    {
+                      label: localeText(localeCode, '已有 Agent', 'Existing Agent'),
+                      value: 'manual',
+                    },
+                  ]}
+                />
+              </Form.Item>
+            ) : null}
             <Form.Item
-              name="endpoint"
-              label="Agent Endpoint"
-              tooltip={localeText(
-                localeCode,
-                'Soha Server 可访问的 Soha Agent HTTP 地址。其余运行时信息会在 Agent 上报后自动更新。',
-                'The Soha Agent HTTP address reachable by Soha Server. Other runtime details update after the Agent reports.',
-              )}
+              name="name"
+              label={localeText(localeCode, '名称', 'Name')}
               rules={[
-                {
-                  required: true,
-                  message: localeText(
-                    localeCode,
-                    '请输入 Agent Endpoint',
-                    'Enter the Agent endpoint',
-                  ),
-                },
-                {
-                  type: 'url',
-                  message: localeText(
-                    localeCode,
-                    '请输入有效的 HTTP 或 HTTPS 地址',
-                    'Enter a valid HTTP or HTTPS URL',
-                  ),
-                },
+                { required: true, message: localeText(localeCode, '请输入名称', 'Enter a name') },
               ]}
             >
-              <Input placeholder="http://10.0.0.10:18080" />
-            </Form.Item>
-          ) : (
-            <ContextFeedback
-              style={{ marginBottom: 16 }}
-              showIcon
-              type="info"
-              title={localeText(
-                localeCode,
-                '保存后生成限时安装命令',
-                'Generate a time-limited install command',
-              )}
-              description={localeText(
-                localeCode,
-                'Agent 上报后会自动填写 Endpoint、Agent ID、IP、架构以及 Docker/Compose 版本。',
-                'Endpoint, Agent ID, IP, architecture, and Docker/Compose versions update after the Agent reports.',
-              )}
-            />
-          )}
-
-          <div className="soha-runtime-host-ownership-grid">
-            <Form.Item name="environment" label={localeText(localeCode, '环境', 'Environment')}>
               <Input />
             </Form.Item>
-            <Form.Item name="owner" label={localeText(localeCode, '负责人', 'Owner')}>
-              <Input />
-            </Form.Item>
-            <Form.Item name="team" label={localeText(localeCode, '团队', 'Team')}>
-              <Input />
-            </Form.Item>
-          </div>
-          <Form.Item
-            className="soha-runtime-host-vm-field"
-            name="vmId"
-            label={localeText(localeCode, '关联虚拟机', 'Virtual machine')}
-            tooltip={localeText(
-              localeCode,
-              '关联到 Soha 已管理的虚拟机，用于从运行时主机返回虚拟机资源。裸机可不选择。',
-              'Link a Soha-managed virtual machine for navigation from this host. Leave empty for bare metal.',
+            {connectionMode === 'manual' ? (
+              <Form.Item
+                name="endpoint"
+                label="Agent Endpoint"
+                tooltip={localeText(
+                  localeCode,
+                  'Soha Server 可访问的 Soha Agent HTTP 地址。其余运行时信息会在 Agent 上报后自动更新。',
+                  'The Soha Agent HTTP address reachable by Soha Server. Other runtime details update after the Agent reports.',
+                )}
+                rules={[
+                  {
+                    required: true,
+                    message: localeText(
+                      localeCode,
+                      '请输入 Agent Endpoint',
+                      'Enter the Agent endpoint',
+                    ),
+                  },
+                  {
+                    type: 'url',
+                    message: localeText(
+                      localeCode,
+                      '请输入有效的 HTTP 或 HTTPS 地址',
+                      'Enter a valid HTTP or HTTPS URL',
+                    ),
+                  },
+                ]}
+              >
+                <Input placeholder="http://10.0.0.10:18080" />
+              </Form.Item>
+            ) : (
+              <ContextFeedback
+                showIcon
+                type="info"
+                title={localeText(
+                  localeCode,
+                  '保存后生成限时安装命令',
+                  'Generate a time-limited install command',
+                )}
+                description={localeText(
+                  localeCode,
+                  'Agent 上报后会自动填写 Endpoint、Agent ID、IP、架构以及 Docker/Compose 版本。',
+                  'Endpoint, Agent ID, IP, architecture, and Docker/Compose versions update after the Agent reports.',
+                )}
+              />
             )}
+          </ComputeFormSection>
+
+          <ComputeFormSection
+            title={localeText(localeCode, '归属与虚拟化关联', 'Ownership & VM link')}
           >
-            <Select
-              allowClear
-              loading={virtualMachinesQuery.isLoading}
-              options={virtualMachines
-                .filter((vm) => vm.status?.toLowerCase() !== 'deleted')
-                .map((vm) => ({
-                  label: [vm.name, vm.connectionName ?? vm.provider].filter(Boolean).join(' · '),
-                  value: vm.id,
-                }))}
-              placeholder={localeText(
+            <div className="soha-runtime-host-ownership-grid">
+              <Form.Item name="environment" label={localeText(localeCode, '环境', 'Environment')}>
+                <Input />
+              </Form.Item>
+              <Form.Item name="owner" label={localeText(localeCode, '负责人', 'Owner')}>
+                <Input />
+              </Form.Item>
+              <Form.Item name="team" label={localeText(localeCode, '团队', 'Team')}>
+                <Input />
+              </Form.Item>
+            </div>
+            <Form.Item
+              className="soha-runtime-host-vm-field"
+              name="vmId"
+              label={localeText(localeCode, '关联虚拟机', 'Virtual machine')}
+              tooltip={localeText(
                 localeCode,
-                '选择 Soha 已管理的虚拟机',
-                'Select a Soha-managed virtual machine',
+                '关联到 Soha 已管理的虚拟机，用于从运行时主机返回虚拟机资源。裸机可不选择。',
+                'Link a Soha-managed virtual machine for navigation from this host. Leave empty for bare metal.',
               )}
-              showSearch={{ optionFilterProp: 'label' }}
-              onChange={(vmId) => {
-                const vm = virtualMachines.find((item) => item.id === vmId)
-                form.setFieldsValue({
-                  virtualizationConnectionId: vm?.connectionId,
-                  vmName: vm?.name,
-                })
-              }}
-            />
-          </Form.Item>
-          <Form.Item name="virtualizationConnectionId" hidden>
-            <Input />
-          </Form.Item>
-          <Form.Item name="vmName" hidden>
-            <Input />
-          </Form.Item>
-          <div className="soha-runtime-host-capacity-grid">
-            <Form.Item name="cpuCoreCount" label={localeText(localeCode, 'CPU 核数', 'CPU cores')}>
-              <InputNumber min={1} precision={0} style={{ width: '100%' }} />
-            </Form.Item>
-            <Form.Item name="memoryGiB" label={localeText(localeCode, '内存 GiB', 'Memory GiB')}>
-              <InputNumber min={1} precision={0} style={{ width: '100%' }} />
-            </Form.Item>
-            <Form.Item name="diskGiB" label={localeText(localeCode, '磁盘 GiB', 'Disk GiB')}>
-              <InputNumber min={1} precision={0} style={{ width: '100%' }} />
-            </Form.Item>
-            <Form.Item
-              name="availablePortStart"
-              label={localeText(localeCode, '端口池起始', 'Port pool start')}
             >
-              <InputNumber min={1} max={65535} style={{ width: '100%' }} />
+              <Select
+                allowClear
+                loading={virtualMachinesQuery.isLoading}
+                options={virtualMachines
+                  .filter((vm) => vm.status?.toLowerCase() !== 'deleted')
+                  .map((vm) => ({
+                    label: [vm.name, vm.connectionName ?? vm.provider].filter(Boolean).join(' · '),
+                    value: vm.id,
+                  }))}
+                placeholder={localeText(
+                  localeCode,
+                  '选择 Soha 已管理的虚拟机',
+                  'Select a Soha-managed virtual machine',
+                )}
+                showSearch={{ optionFilterProp: 'label' }}
+                onChange={(vmId) => {
+                  const vm = virtualMachines.find((item) => item.id === vmId)
+                  form.setFieldsValue({
+                    virtualizationConnectionId: vm?.connectionId,
+                    vmName: vm?.name,
+                  })
+                }}
+              />
             </Form.Item>
-            <Form.Item
-              name="availablePortEnd"
-              label={localeText(localeCode, '端口池结束', 'Port pool end')}
-            >
-              <InputNumber min={1} max={65535} style={{ width: '100%' }} />
+            <Form.Item name="virtualizationConnectionId" hidden>
+              <Input />
             </Form.Item>
-          </div>
+            <Form.Item name="vmName" hidden>
+              <Input />
+            </Form.Item>
+          </ComputeFormSection>
+
+          <ComputeFormSection
+            title={localeText(localeCode, '容量与端口池', 'Capacity & port pool')}
+          >
+            <div className="soha-runtime-host-capacity-grid">
+              <Form.Item name="cpuCoreCount" label={localeText(localeCode, 'CPU 核数', 'CPU cores')}>
+                <InputNumber min={1} precision={0} style={{ width: '100%' }} />
+              </Form.Item>
+              <Form.Item name="memoryGiB" label={localeText(localeCode, '内存 GiB', 'Memory GiB')}>
+                <InputNumber min={1} precision={0} style={{ width: '100%' }} />
+              </Form.Item>
+              <Form.Item name="diskGiB" label={localeText(localeCode, '磁盘 GiB', 'Disk GiB')}>
+                <InputNumber min={1} precision={0} style={{ width: '100%' }} />
+              </Form.Item>
+              <Form.Item
+                name="availablePortStart"
+                label={localeText(localeCode, '端口池起始', 'Port pool start')}
+              >
+                <InputNumber min={1} max={65535} style={{ width: '100%' }} />
+              </Form.Item>
+              <Form.Item
+                name="availablePortEnd"
+                label={localeText(localeCode, '端口池结束', 'Port pool end')}
+              >
+                <InputNumber min={1} max={65535} style={{ width: '100%' }} />
+              </Form.Item>
+            </div>
+          </ComputeFormSection>
         </Form>
-      </Modal>
-      <Modal
-        destroyOnHidden
-        footer={
-          <Button onClick={() => setInstallation(null)}>
-            {localeText(localeCode, '关闭', 'Close')}
-          </Button>
-        }
-        mask={{ closable: false }}
+      </ComputeFormInspector>
+
+      <SplitInspector
         open={Boolean(installation)}
+        width={480}
+        destroyOnHidden
+        dataTestId="docker-host-agent-install-inspector"
         title={localeText(localeCode, '快速安装 Agent', 'Quick Agent install')}
-        width={680}
-        style={viewportModalStyle}
-        styles={operationModalStyles}
-        onCancel={() => setInstallation(null)}
+        footer={
+          <div className="soha-compute-form-footer">
+            <Button onClick={() => setInstallation(null)}>
+              {localeText(localeCode, '关闭', 'Close')}
+            </Button>
+          </div>
+        }
+        onClose={() => setInstallation(null)}
       >
         <div className="space-y-4">
           <ContextFeedback
@@ -474,7 +493,7 @@ export function RuntimeHostModal({ editing, onClose, onSuccess, open }: RuntimeH
             <Descriptions
               bordered
               size="small"
-              column={{ xs: 1, sm: 1, md: 2, lg: 2, xl: 2, xxl: 2 }}
+              column={1}
               items={[
                 {
                   key: 'agentId',
@@ -510,7 +529,7 @@ export function RuntimeHostModal({ editing, onClose, onSuccess, open }: RuntimeH
             />
           ) : null}
         </div>
-      </Modal>
+      </SplitInspector>
     </>
   )
 }

@@ -3140,6 +3140,9 @@ func dockerRuntimePayload(ctx context.Context, cfg cfgpkg.ControlPlaneConfig, ex
 		"dockerVersion":      commandVersion(ctx, "docker", "--version"),
 		"composeVersion":     dockerComposeVersion(ctx),
 	}
+	if fp := collectHardwareFingerprint(); len(fp) > 0 {
+		payload["hardwareFingerprint"] = fp
+	}
 	for key, value := range extra {
 		payload[key] = value
 	}

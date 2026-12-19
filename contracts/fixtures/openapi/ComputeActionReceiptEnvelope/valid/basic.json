@@ -1,0 +1,17 @@
+{
+  "data": {
+    "id": "op-1",
+    "domain": "virtualization",
+    "providerKey": "pve",
+    "action": "discover",
+    "status": "queued",
+    "summary": "Asset sync queued",
+    "target": {
+      "domain": "virtualization",
+      "kind": "node",
+      "id": "conn-1/pve-1",
+      "displayName": "pve-1"
+    },
+    "createdAt": "2026-12-19T02:00:00Z"
+  }
+}

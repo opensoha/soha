@@ -10,6 +10,7 @@ import { SplitInspector } from '@/components/split-card-drawer'
 import { readableQueryData, writeOutcomeUnknown } from '@/utils/query-feedback'
 import { StatusTag } from '@/components/status-tag'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
+import { DockerOperationLogViewer } from '@/features/docker'
 import { formatDateTime } from '@/utils/time'
 import { TemplateUpdateEntry } from '../template-updates/entry'
 import { deliveryQueries } from '../queries'
@@ -57,7 +58,10 @@ function DeliveryTargetEvidence({
   batch: DeliveryBatch
   snapshot: DeliveryTargetSnapshot
   onPlan: (id: string) => void
-  onEvidence: (kind: 'execution_task' | 'build' | 'release_bundle', id: string) => void
+  onEvidence: (
+    kind: 'execution_task' | 'build' | 'release_bundle' | 'docker_operation',
+    id: string,
+  ) => void
 }) {
   const nodes = Object.keys(deliveryStageLabels)
     .map((stage) => targetStageNode(batch, snapshot.target.id, stage))
@@ -147,11 +151,17 @@ function DeliveryTargetEvidence({
                   </Button>
                 ) : null}
                 {node.dockerOperationId ? (
-                  <Link
-                    to={`/compute/tasks/operations?domain=docker&view=logs&taskId=${encodeURIComponent(node.dockerOperationId)}`}
-                  >
-                    Docker 日志与结果
-                  </Link>
+                  <Space size={4}>
+                    <Button
+                      type="link"
+                      onClick={() => onEvidence('docker_operation', node.dockerOperationId!)}
+                    >
+                      Docker 执行日志
+                    </Button>
+                    <Typography.Text code copyable>
+                      {node.dockerOperationId}
+                    </Typography.Text>
+                  </Space>
                 ) : null}
                 {node.buildRecordId ? (
                   <Button type="link" onClick={() => onEvidence('build', node.buildRecordId!)}>
@@ -474,7 +484,8 @@ export function DeliveryBatchDetailPage() {
       {evidenceId &&
       (evidenceKind === 'execution_task' ||
         evidenceKind === 'build' ||
-        evidenceKind === 'release_bundle') ? (
+        evidenceKind === 'release_bundle' ||
+        evidenceKind === 'docker_operation') ? (
         <SplitInspector
           width={440}
           defaultWide
@@ -485,23 +496,32 @@ export function DeliveryBatchDetailPage() {
               ? '构建明细'
               : evidenceKind === 'execution_task'
                 ? '任务日志与结果'
-                : '产物'
+                : evidenceKind === 'docker_operation'
+                  ? 'Docker 执行日志'
+                  : '产物'
           }
-          onOpenFull={() =>
-            navigate(
-              evidenceKind === 'build'
-                ? `/builds/${encodeURIComponent(evidenceId)}`
-                : evidenceKind === 'execution_task'
-                  ? `/delivery/execution-tasks/${encodeURIComponent(evidenceId)}`
-                  : `/delivery/release-bundles/${encodeURIComponent(evidenceId)}`,
-            )
+          onOpenFull={
+            evidenceKind === 'docker_operation'
+              ? undefined
+              : () =>
+                  navigate(
+                    evidenceKind === 'build'
+                      ? `/builds/${encodeURIComponent(evidenceId)}`
+                      : evidenceKind === 'execution_task'
+                        ? `/delivery/execution-tasks/${encodeURIComponent(evidenceId)}`
+                        : `/delivery/release-bundles/${encodeURIComponent(evidenceId)}`,
+                  )
           }
           onClose={() => updateSelection({ evidenceKind: undefined, evidenceId: undefined })}
           dataTestId="delivery-batch-evidence-inspector"
         >
-          <Suspense fallback={<ManagementState kind="loading" />}>
-            <RuntimeDetailContent kind={evidenceKind} recordId={evidenceId} embedded />
-          </Suspense>
+          {evidenceKind === 'docker_operation' ? (
+            <DockerOperationLogViewer operationId={evidenceId} />
+          ) : (
+            <Suspense fallback={<ManagementState kind="loading" />}>
+              <RuntimeDetailContent kind={evidenceKind} recordId={evidenceId} embedded />
+            </Suspense>
+          )}
         </SplitInspector>
       ) : null}
       {planId && !retry ? <DeliveryBatchPlanDrawer id={planId} onClose={() => setPlanId(undefined)} /> : null}

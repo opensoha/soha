@@ -17,12 +17,6 @@ func registerComputeRoutes(protected gin.IRoutes, deps Dependencies) {
 	protected.GET("/compute/resources/:domain/:kind/:id", deps.Compute.GetResource)
 	protected.GET("/compute/resources/:domain/:kind/:id/relations", deps.Compute.ListResourceRelations)
 	protected.POST("/compute/resources/:domain/:kind/:id/actions/:action", deps.Compute.ExecuteResourceAction)
-	protected.GET("/compute/tasks", deps.Compute.ListTasks)
-	protected.GET("/compute/tasks/:domain/:id", deps.Compute.GetTask)
-	protected.GET("/compute/tasks/:domain/:id/logs", deps.Compute.ListTaskLogs)
-	protected.GET("/compute/tasks/:domain/:id/stream", deps.Compute.StreamTask)
-	protected.POST("/compute/tasks/:domain/:id/cancel", deps.Compute.CancelTask)
-	protected.POST("/compute/tasks/:domain/:id/retry", deps.Compute.RetryTask)
 }
 
 func registerVirtualizationRoutes(protected gin.IRoutes, deps Dependencies) {
@@ -143,10 +137,6 @@ func registerDockerRoutes(protected gin.IRoutes, cfg cfgpkg.Config, deps Depende
 	protected.POST("/docker/ports", deps.Docker.CreatePortMapping)
 	protected.PUT("/docker/ports/:id", deps.Docker.UpdatePortMapping)
 	protected.DELETE("/docker/ports/:id", deps.Docker.DeletePortMapping)
-	protected.GET("/docker/templates", deps.Docker.ListTemplates)
-	protected.POST("/docker/templates", deps.Docker.CreateTemplate)
-	protected.PUT("/docker/templates/:id", deps.Docker.UpdateTemplate)
-	protected.DELETE("/docker/templates/:id", deps.Docker.DeleteTemplate)
 	protected.GET("/docker/operations", deps.Docker.ListOperations)
 	protected.GET("/docker/operations/:id", deps.Docker.GetOperation)
 	protected.GET("/docker/operations/:id/logs", deps.Docker.ListOperationLogs)

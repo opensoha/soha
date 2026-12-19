@@ -543,3 +543,29 @@
     gap: 8px 12px;
   }
 }
+
+@container soha-inspector (max-width: 600px) {
+  .soha-vm-workspace .soha-vm-specs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .soha-vm-workspace .soha-vm-specs dd {
+    font-size: 18px;
+  }
+  .soha-vm-workspace .soha-vm-metric-grid,
+  .soha-vm-workspace .soha-vm-facts-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .soha-vm-workspace .soha-vm-task-stages {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .soha-vm-workspace .soha-vm-identity-body,
+  .soha-vm-workspace .soha-vm-operation,
+  .soha-vm-workspace .soha-vm-facts {
+    padding: 14px;
+  }
+  .soha-vm-workspace .soha-vm-record-bar {
+    gap: 8px 12px;
+  }
+}

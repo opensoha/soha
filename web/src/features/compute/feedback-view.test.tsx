@@ -63,7 +63,7 @@ describe('compute visible feedback', () => {
     )
     expect(document.body.textContent).toContain('revision conflict')
   })
-  it('offers evidence only with task permission and preserves the exact task ID', async () => {
+  it('preserves the exact operation ID and points to Settings operation logs without task center links', async () => {
     render(
       <ComputeOperationFeedback
         label="启动"
@@ -73,27 +73,12 @@ describe('compute visible feedback', () => {
     await vi.waitFor(() =>
       expect(document.querySelector('.soha-operation-feedback')).not.toBeNull(),
     )
-    const denied = document.querySelector('.soha-operation-feedback')!
-    expect(denied.textContent).toContain('任务进度不可见')
-    expect(denied.querySelector('a')).toBeNull()
-    render(
-      <ComputeOperationFeedback
-        label="启动"
-        receipt={{
-          message: '任务已提交',
-          taskId: 'task/id',
-          domain: 'virtualization',
-          canViewTask: true,
-        }}
-      />,
-    )
-    await vi.waitFor(() =>
-      expect(document.querySelector('.soha-operation-feedback a')?.getAttribute('href')).toContain(
-        'taskId=task%2Fid',
-      ),
-    )
+    const feedback = document.querySelector('.soha-operation-feedback')!
+    expect(feedback.textContent).toContain('task/id')
+    expect(feedback.textContent).toContain('已在设置中心操作日志记录')
+    expect(feedback.querySelector('a')).toBeNull()
   })
-  it('keeps every accepted task in a batch accessible', async () => {
+  it('keeps every accepted task in a batch visible', async () => {
     render(
       <ComputeOperationFeedback
         label="批量同步"
@@ -101,19 +86,14 @@ describe('compute visible feedback', () => {
           message: '任务已提交',
           taskIds: ['first', 'second'],
           domain: 'virtualization',
-          canViewTask: true,
         }}
       />,
     )
-    await vi.waitFor(() =>
-      expect(document.querySelectorAll('.soha-operation-feedback a')).toHaveLength(2),
-    )
-    const links = [...document.querySelectorAll('.soha-operation-feedback a')].map((link) =>
-      link.getAttribute('href'),
-    )
-    expect(links).toHaveLength(2)
-    expect(links[0]).toContain('taskId=first')
-    expect(links[1]).toContain('taskId=second')
+    await vi.waitFor(() => {
+      const text = document.querySelector('.soha-operation-feedback')?.textContent ?? ''
+      expect(text).toContain('first')
+      expect(text).toContain('second')
+    })
   })
   it('distinguishes uncertain writes from failed preflight reads', async () => {
     const error = new ApiError(503, 'response lost')

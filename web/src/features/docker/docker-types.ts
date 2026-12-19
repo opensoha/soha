@@ -14,10 +14,20 @@ export interface DockerPayloadMap {
 
 export type DockerLabels = DockerPayloadMap
 
+export interface DockerHostHardwareFingerprint extends DockerPayloadMap {
+  productSerial?: string
+  productUuid?: string
+  productName?: string
+  sysVendor?: string
+  macAddresses?: string[]
+  observedAt?: string
+}
+
 export interface DockerHostConfig extends DockerPayloadMap {
   virtualizationTaskId?: string
   virtualizationTaskStatus?: string
   virtualizationProvider?: string
+  hardwareFingerprint?: DockerHostHardwareFingerprint
 }
 
 export interface DockerQuickCreateHostConfig extends DockerHostConfig {
@@ -53,7 +63,6 @@ export interface DockerProjectConfig extends DockerPayloadMap {
 export type DockerServiceConfig = DockerProjectConfig
 export type DockerContainerStartConfig = DockerProjectConfig
 export type DockerPortMappingConfig = DockerPayloadMap
-export type DockerTemplateVariables = DockerPayloadMap
 export type DockerOperationPayload = DockerPayloadMap
 export type DockerOperationResult = DockerPayloadMap
 
@@ -164,7 +173,6 @@ export interface DockerProject {
   envContent?: string
   status?: string
   desiredState?: string
-  templateId?: string
   ttlSeconds?: number
   expiresAt?: string
   lastDeployedAt?: string
@@ -188,7 +196,6 @@ export interface DockerProjectInput {
   envContent?: string
   status?: string
   desiredState?: string
-  templateId?: string
   ttlSeconds?: number
   labels?: DockerLabels
   config?: DockerProjectConfig
@@ -375,29 +382,6 @@ export interface DockerPortMappingInput {
   config?: DockerPortMappingConfig
 }
 
-export interface DockerTemplate {
-  id: string
-  name: string
-  description?: string
-  templateKind?: string
-  composeContent?: string
-  envContent?: string
-  variables?: DockerTemplateVariables
-  enabled?: boolean
-  createdAt?: string
-  updatedAt?: string
-}
-
-export interface DockerTemplateInput {
-  name: string
-  description?: string
-  templateKind?: string
-  composeContent?: string
-  envContent?: string
-  variables?: DockerTemplateVariables
-  enabled?: boolean
-}
-
 export interface DockerOperation {
   id: string
   operationState?: Pick<OperationState, 'cancelable' | 'retryable'>
@@ -438,6 +422,8 @@ export interface DockerListParams {
   projectId?: string
   serviceId?: string
   environment?: string
+  sortBy?: string
+  sortOrder?: 'asc' | 'desc'
   page?: number
   pageSize?: number
 }

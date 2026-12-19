@@ -82,34 +82,6 @@ func (f *virtualizationFake) GetImage(context.Context, string) (domainvirtualiza
 func (f *virtualizationFake) GetFlavor(context.Context, string) (domainvirtualization.Flavor, error) {
 	return domainvirtualization.Flavor{}, apperrors.ErrNotFound
 }
-func (f *virtualizationFake) GetTask(_ context.Context, id string) (domainvirtualization.Task, error) {
-	for _, item := range f.tasks {
-		if item.ID == id {
-			return item, nil
-		}
-	}
-	return domainvirtualization.Task{}, apperrors.ErrNotFound
-}
-func (f *virtualizationFake) ListTasks(context.Context, domainvirtualization.TaskFilter) ([]domainvirtualization.Task, error) {
-	if f.err != nil {
-		return nil, f.err
-	}
-	return append([]domainvirtualization.Task(nil), f.tasks...), nil
-}
-func (f *virtualizationFake) GetOperation(_ context.Context, _ domainidentity.Principal, id string) (domainvirtualization.Task, error) {
-	return f.GetTask(context.Background(), id)
-}
-func (f *virtualizationFake) ListOperationLogs(context.Context, domainidentity.Principal, string, int) ([]domainvirtualization.TaskLog, error) {
-	return append([]domainvirtualization.TaskLog(nil), f.logs...), nil
-}
-func (f *virtualizationFake) CancelOperation(_ context.Context, _ domainidentity.Principal, id string, _ TaskMutationInput) (domainvirtualization.Task, error) {
-	f.canceled = id
-	return f.GetTask(context.Background(), id)
-}
-func (f *virtualizationFake) RetryOperation(_ context.Context, _ domainidentity.Principal, id string, _ TaskMutationInput) (domainvirtualization.Task, error) {
-	f.retried = id
-	return f.GetTask(context.Background(), id)
-}
 func (f *virtualizationFake) TestConnection(context.Context, domainidentity.Principal, string) (sohaapi.ConnectionCheckResult, error) {
 	return sohaapi.ConnectionCheckResult{Healthy: true, Status: "healthy", CheckedAt: time.Now().UTC()}, nil
 }
@@ -203,31 +175,6 @@ func (f *runtimeFake) ListPortMappings(_ context.Context, filter domaindocker.Po
 	}
 	return out, nil
 }
-func (f *runtimeFake) GetTemplate(context.Context, string) (domaindocker.Template, error) {
-	return domaindocker.Template{}, apperrors.ErrNotFound
-}
-func (f *runtimeFake) GetOperation(_ context.Context, _ domainidentity.Principal, id string) (domaindocker.Operation, error) {
-	for _, item := range f.operations {
-		if item.ID == id {
-			return item, nil
-		}
-	}
-	return domaindocker.Operation{}, apperrors.ErrNotFound
-}
-func (f *runtimeFake) ListOperations(context.Context, domaindocker.OperationFilter) ([]domaindocker.Operation, error) {
-	return append([]domaindocker.Operation(nil), f.operations...), nil
-}
-func (f *runtimeFake) ListOperationLogs(context.Context, domainidentity.Principal, string, int) ([]domaindocker.OperationLog, error) {
-	return append([]domaindocker.OperationLog(nil), f.logs...), nil
-}
-func (f *runtimeFake) CancelOperation(_ context.Context, _ domainidentity.Principal, id string, _ TaskMutationInput) (domaindocker.Operation, error) {
-	f.canceled = id
-	return f.GetOperation(context.Background(), domainidentity.Principal{}, id)
-}
-func (f *runtimeFake) RetryOperation(_ context.Context, _ domainidentity.Principal, id string, _ TaskMutationInput) (domaindocker.Operation, error) {
-	f.retried = id
-	return f.GetOperation(context.Background(), domainidentity.Principal{}, id)
-}
 func (f *runtimeFake) ServiceAction(_ context.Context, _ domainidentity.Principal, _ string, input domaindocker.ServiceActionInput) (domaindocker.Operation, error) {
 	f.action = input
 	return domaindocker.Operation{ID: "runtime-action-1", OperationKind: "service_action", Status: "queued", CreatedAt: time.Now().UTC()}, nil
@@ -236,7 +183,7 @@ func (f *runtimeFake) ServiceAction(_ context.Context, _ domainidentity.Principa
 func newTestService(keys ...string) (*Service, *virtualizationFake, *runtimeFake) {
 	virt, runtime := &virtualizationFake{}, &runtimeFake{}
 	resolver := appaccess.NewPermissionResolver(roleReader{keys: keys})
-	return New(virt, runtime, resolver, Options{VirtualizationEnabled: true, RuntimeEnabled: true, VirtualizationTasks: virt, RuntimeTasks: runtime, VirtualizationControl: virt, RuntimeControl: runtime}), virt, runtime
+	return New(virt, runtime, resolver, Options{VirtualizationEnabled: true, RuntimeEnabled: true, VirtualizationControl: virt, RuntimeControl: runtime}), virt, runtime
 }
 func testPrincipal() domainidentity.Principal {
 	return domainidentity.Principal{UserID: "u", Roles: []string{"test"}}
@@ -287,7 +234,7 @@ func TestOverviewOmitsUnauthorizedSectionsAndDegradesReadFailure(t *testing.T) {
 	if result.Virtualization == nil || result.Virtualization.Status != sohaapi.ComputeSectionStatusUnavailable || !result.Partial {
 		t.Fatalf("overview = %#v", result)
 	}
-	if result.Agents != nil || result.Runtimes != nil || result.RuntimeWorkloads != nil || result.Tasks != nil {
+	if result.Agents != nil || result.Runtimes != nil || result.RuntimeWorkloads != nil {
 		t.Fatalf("unauthorized sections leaked: %#v", result)
 	}
 }
@@ -355,15 +302,6 @@ func TestOverviewDerivesVisibilityFromChildPermissions(t *testing.T) {
 			t.Fatalf("%s-only overview = %#v", permission, result)
 		}
 	}
-
-	service, _, runtime := newTestService(appaccess.PermDockerTemplatesView)
-	result, err := service.Overview(context.Background(), testPrincipal())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if result.Runtimes != nil || result.RuntimeWorkloads != nil || result.Virtualization != nil || runtime.hostReads != 0 || runtime.projectReads != 0 || runtime.serviceReads != 0 || runtime.portReads != 0 {
-		t.Fatalf("template-only overview = %#v", result)
-	}
 }
 
 func TestOverviewReadsOnlyAuthorizedSummaryResources(t *testing.T) {
@@ -416,193 +354,6 @@ func TestModuleFlagsIsolateComputeDomains(t *testing.T) {
 	}
 }
 
-func TestVirtualizationTaskPermissionsSeparateSyncAndOperations(t *testing.T) {
-	service, virt, _ := newTestService(appaccess.PermVirtualizationSyncView)
-	now := time.Now().UTC()
-	virt.tasks = []domainvirtualization.Task{{ID: "sync", TaskKind: "asset_sync", Status: "running", CreatedAt: now}, {ID: "action", TaskKind: "vm_action", Status: "queued", CreatedAt: now.Add(-time.Second)}}
-	result, err := service.ListTasks(context.Background(), testPrincipal(), TaskFilter{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(result.Items) != 1 || result.Items[0].ID != "sync" {
-		t.Fatalf("items = %#v", result.Items)
-	}
-	if result.Items[0].Cancelable || len(result.Items[0].AvailableActions) != 1 || result.Items[0].AvailableActions[0] != sohaapi.ComputeTaskActionLogs {
-		t.Fatalf("read-only task actions = %#v", result.Items[0].AvailableActions)
-	}
-}
-
-func TestTaskViewsExposeOperationalEvidence(t *testing.T) {
-	now := time.Now().UTC()
-	heartbeat := now.Add(-30 * time.Second)
-	running := runtimeTaskView(domaindocker.Operation{
-		ID:              "operation-1",
-		OperationKind:   "service_action",
-		Status:          "running",
-		TimeoutSeconds:  120,
-		LastHeartbeatAt: &heartbeat,
-		Result:          map[string]any{"progress": 0.4, "message": "provider accepted"},
-		CreatedAt:       now.Add(-time.Minute),
-	}, true, true)
-	if running.Heartbeat == nil || running.Heartbeat.Status != sohaapi.ComputeTaskHeartbeatStatusFresh || running.Progress != 0.4 {
-		t.Fatalf("running evidence = %#v", running)
-	}
-	if running.Result == nil || running.Result.Status != sohaapi.ComputeTaskResultStatusAccepted {
-		t.Fatalf("running result = %#v", running.Result)
-	}
-
-	finished := now.Add(-time.Second)
-	failed := virtualizationTaskView(domainvirtualization.Task{
-		ID:         "task-1",
-		TaskKind:   "vm_action",
-		Status:     "failed",
-		Result:     map[string]any{"error": "provider rejected action"},
-		FinishedAt: &finished,
-		CreatedAt:  now.Add(-time.Minute),
-	}, true, true)
-	if failed.Failure == nil || failed.Failure.Code != "failed" || failed.Failure.Message != "provider rejected action" {
-		t.Fatalf("failure = %#v", failed.Failure)
-	}
-	if failed.Result == nil || failed.Result.Status != sohaapi.ComputeTaskResultStatusFailed {
-		t.Fatalf("failed result = %#v", failed.Result)
-	}
-}
-
-func TestListTasksSupportsServerSideKindSorting(t *testing.T) {
-	service, virt, _ := newTestService(appaccess.PermVirtualizationOperationsView, appaccess.PermVirtualizationSyncView)
-	createdAt := time.Now().UTC()
-	virt.tasks = []domainvirtualization.Task{
-		{ID: "z", TaskKind: "vm_create", Status: "queued", CreatedAt: createdAt},
-		{ID: "a", TaskKind: "asset_sync", Status: "queued", CreatedAt: createdAt},
-	}
-
-	result, err := service.ListTasks(context.Background(), testPrincipal(), TaskFilter{SortBy: "kind", SortOrder: "asc"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(result.Items) != 2 || result.Items[0].Kind != "asset_sync" || result.Items[1].Kind != "vm_create" {
-		t.Fatalf("items = %#v", result.Items)
-	}
-}
-
-func TestOperationTaskViewIncludesLifecycleAndGenericOperations(t *testing.T) {
-	service, virt, _ := newTestService(appaccess.PermVirtualizationOperationsView)
-	now := time.Now().UTC()
-	virt.tasks = []domainvirtualization.Task{
-		{ID: "lifecycle", TaskKind: "vm_action", Status: "succeeded", CreatedAt: now},
-		{ID: "operation", TaskKind: "diagnostic", Status: "succeeded", CreatedAt: now.Add(-time.Second)},
-		{ID: "sync", TaskKind: "asset_sync", Status: "succeeded", CreatedAt: now.Add(-2 * time.Second)},
-	}
-
-	result, err := service.ListTasks(context.Background(), testPrincipal(), TaskFilter{Category: "operation"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(result.Items) != 2 || result.Items[0].ID != "lifecycle" || result.Items[1].ID != "operation" {
-		t.Fatalf("operation view items = %#v", result.Items)
-	}
-}
-
-func TestTaskCursorRemainsStableWhenNewTaskArrives(t *testing.T) {
-	service, virt, _ := newTestService(appaccess.PermVirtualizationOperationsView)
-	now := time.Now().UTC()
-	virt.tasks = []domainvirtualization.Task{{ID: "three", TaskKind: "vm_action", CreatedAt: now}, {ID: "two", TaskKind: "vm_action", CreatedAt: now.Add(-time.Minute)}, {ID: "one", TaskKind: "vm_action", CreatedAt: now.Add(-2 * time.Minute)}}
-	first, err := service.ListTasks(context.Background(), testPrincipal(), TaskFilter{Limit: 1})
-	if err != nil {
-		t.Fatal(err)
-	}
-	virt.tasks = append(virt.tasks, domainvirtualization.Task{ID: "new", TaskKind: "vm_action", CreatedAt: now.Add(time.Minute)})
-	second, err := service.ListTasks(context.Background(), testPrincipal(), TaskFilter{Limit: 1, Cursor: first.NextCursor})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(second.Items) != 1 || second.Items[0].ID != "two" {
-		t.Fatalf("second page = %#v", second.Items)
-	}
-	if _, err := service.ListTasks(context.Background(), testPrincipal(), TaskFilter{Cursor: "not-a-cursor"}); !errors.Is(err, apperrors.ErrInvalidArgument) {
-		t.Fatalf("invalid cursor error = %v", err)
-	}
-}
-
-func TestListTasksFiltersExactReferencedResource(t *testing.T) {
-	service, virt, runtime := newTestService(appaccess.PermVirtualizationOperationsView, appaccess.PermDockerOperationsView)
-	now := time.Now().UTC()
-	virt.tasks = []domainvirtualization.Task{{ID: "virt-match", TaskKind: "vm_action", ConnectionID: "cluster-1", CreatedAt: now}}
-	runtime.operations = []domaindocker.Operation{
-		{ID: "runtime-match", OperationKind: "deploy", ProjectID: "project-1", CreatedAt: now},
-		{ID: "runtime-other", OperationKind: "deploy", ProjectID: "project-2", CreatedAt: now},
-	}
-
-	result, err := service.ListTasks(context.Background(), testPrincipal(), TaskFilter{ResourceKind: "project", ResourceID: "project-1"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(result.Items) != 1 || result.Items[0].ID != "runtime-match" {
-		t.Fatalf("resource-filtered tasks = %#v", result.Items)
-	}
-}
-
-func TestTaskFacadeRoutesDetailLogsCancelAndRetry(t *testing.T) {
-	service, virt, runtime := newTestService(
-		appaccess.PermVirtualizationOperationsView,
-		appaccess.ManagedActionPermission(appaccess.PermVirtualizationOperationsManage, "cancel"),
-		appaccess.ManagedActionPermission(appaccess.PermVirtualizationOperationsManage, "retry"),
-		appaccess.PermDockerOperationsView,
-		appaccess.ManagedActionPermission(appaccess.PermDockerOperationsManage, "cancel"),
-		appaccess.ManagedActionPermission(appaccess.PermDockerOperationsManage, "retry"),
-	)
-	now := time.Now().UTC()
-	virt.tasks = []domainvirtualization.Task{{ID: "virt-1", TaskKind: "vm_action", Status: "running", CreatedAt: now}}
-	virt.logs = []domainvirtualization.TaskLog{{ID: "v-log", TaskID: "virt-1", LogLevel: "info", Message: "started", Payload: map[string]any{"step": 1}, CreatedAt: now}}
-	runtime.operations = []domaindocker.Operation{{ID: "docker-1", OperationKind: "deploy", Status: "failed", CreatedAt: now}}
-	runtime.logs = []domaindocker.OperationLog{{ID: "d-log", OperationID: "docker-1", LogLevel: "error", Message: "failed", CreatedAt: now}}
-
-	task, err := service.GetTask(context.Background(), testPrincipal(), "virtualization", "virt-1")
-	if err != nil || task.ID != "virt-1" {
-		t.Fatalf("GetTask = %#v, %v", task, err)
-	}
-	logs, err := service.ListTaskLogs(context.Background(), testPrincipal(), "virtualization", "virt-1")
-	if err != nil || len(logs.Items) != 1 || logs.Items[0].Payload != `{"step":1}` {
-		t.Fatalf("ListTaskLogs = %#v, %v", logs, err)
-	}
-	if _, err := service.CancelTask(context.Background(), testPrincipal(), "virtualization", "virt-1", TaskMutationInput{IdempotencyKey: "cancel-key", Reason: "maintenance"}); err != nil || virt.canceled != "virt-1" {
-		t.Fatalf("CancelTask err=%v canceled=%q", err, virt.canceled)
-	}
-	if _, err := service.RetryTask(context.Background(), testPrincipal(), "container_runtime", "docker-1", TaskMutationInput{IdempotencyKey: "retry-key"}); err != nil || runtime.retried != "docker-1" {
-		t.Fatalf("RetryTask err=%v retried=%q", err, runtime.retried)
-	}
-	if _, err := service.GetTask(context.Background(), testPrincipal(), "bogus", "task"); !errors.Is(err, apperrors.ErrInvalidArgument) {
-		t.Fatalf("invalid domain error = %v", err)
-	}
-}
-
-func TestTaskActionsUseIndependentPermissions(t *testing.T) {
-	service, virt, _ := newTestService(
-		appaccess.PermVirtualizationOperationsView,
-		appaccess.ManagedActionPermission(appaccess.PermVirtualizationOperationsManage, "cancel"),
-	)
-	virt.tasks = []domainvirtualization.Task{{ID: "virt-1", TaskKind: "vm_action", Status: "running", CreatedAt: time.Now().UTC()}}
-
-	result, err := service.ListTasks(context.Background(), testPrincipal(), TaskFilter{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(result.Items) != 1 || !result.Items[0].Cancelable || result.Items[0].Retryable {
-		t.Fatalf("task permissions = %#v, want cancel only", result.Items)
-	}
-}
-
-func TestTaskLogsReuseTaskVisibilityCheck(t *testing.T) {
-	service, virt, _ := newTestService(appaccess.PermVirtualizationSyncView)
-	virt.tasks = []domainvirtualization.Task{{ID: "vm-task", TaskKind: "vm_action", Status: "completed", CreatedAt: time.Now().UTC()}}
-	virt.logs = []domainvirtualization.TaskLog{{ID: "vm-log", TaskID: "vm-task", Message: "hidden"}}
-
-	_, err := service.ListTaskLogs(context.Background(), testPrincipal(), "virtualization", "vm-task")
-	if !errors.Is(err, apperrors.ErrAccessDenied) {
-		t.Fatalf("ListTaskLogs() error = %v, want access denied", err)
-	}
-}
-
 func TestProviderResourceRelationsRespectVisibility(t *testing.T) {
 	service, virt, _ := newTestService(appaccess.PermVirtualizationClustersView, appaccess.PermVirtualizationVMsView)
 	virt.connections = []domainvirtualization.Connection{{ID: "connection-1", Provider: "pve", Name: "PVE", Enabled: true}}
@@ -643,14 +394,53 @@ func TestRuntimeHostRelationsSkipDisabledVirtualization(t *testing.T) {
 
 func TestProviderMutationsDelegateDurableTasks(t *testing.T) {
 	service, virt, _ := newTestService(appaccess.PermVirtualizationVMsPower, appaccess.PermVirtualizationOperationsView)
-	item, err := service.ExecuteResourceAction(context.Background(), testPrincipal(), "virtualization", "vm", "vm-1", "start", "compute-action-1", sohaapi.ComputeResourceActionRequest{})
-	if err != nil || item.ID != "action-1" || virt.action.Action != "start" || virt.action.IdempotencyKey != "compute-action-1" {
-		t.Fatalf("action = %#v, delegated = %#v, err = %v", item, virt.action, err)
+	receipt, err := service.ExecuteResourceAction(context.Background(), testPrincipal(), "virtualization", "vm", "vm-1", "start", "compute-action-1", sohaapi.ComputeResourceActionRequest{})
+	if err != nil || receipt.ID != "action-1" || receipt.Action != "start" || receipt.Status != "queued" || virt.action.Action != "start" || virt.action.IdempotencyKey != "compute-action-1" {
+		t.Fatalf("receipt = %#v, delegated = %#v, err = %v", receipt, virt.action, err)
 	}
 
 	_, err = service.CheckProviderInstanceHealth(context.Background(), testPrincipal(), "container_runtime", "docker", "host-1", sohaapi.ComputeProviderReadRequest{ExpectedGeneration: generation})
 	if !errors.Is(err, apperrors.ErrUnsupportedOperation) {
 		t.Fatalf("Docker health error = %v", err)
+	}
+}
+
+func TestNodeResourceAndVMHierarchyRelations(t *testing.T) {
+	service, virt, _ := newTestService(appaccess.PermVirtualizationClustersView, appaccess.PermVirtualizationVMsView)
+	virt.connections = []domainvirtualization.Connection{{ID: "conn-1", Provider: "pve", Name: "PVE-1", Enabled: true}}
+	virt.vms = []domainvirtualization.VM{
+		{ID: "vm-1", ConnectionID: "conn-1", Provider: "pve", Name: "vm-one", NodeName: "pve-node-01"},
+		{ID: "vm-2", ConnectionID: "conn-1", Provider: "pve", Name: "vm-two", NodeName: "pve-node-01"},
+	}
+
+	nodeRes, err := service.GetResource(context.Background(), testPrincipal(), "virtualization", "node", "conn-1/pve-node-01")
+	if err != nil {
+		t.Fatalf("GetResource(node) error = %v", err)
+	}
+	nodeRef, _ := nodeRes["resource"].(sohaapi.ComputeResourceRef)
+	if nodeRef.Kind != sohaapi.ComputeResourceKindNode || nodeRef.DisplayName != "pve-node-01" {
+		t.Fatalf("node resource = %#v", nodeRes)
+	}
+
+	vmRels, err := service.ListResourceRelations(context.Background(), testPrincipal(), "virtualization", "vm", "vm-1", "", 50)
+	if err != nil || len(vmRels.Relations) != 2 {
+		t.Fatalf("vm relations = %#v, err = %v", vmRels, err)
+	}
+	if vmRels.Relations[0].Type != sohaapi.ComputeRelationTypeRunsOn || vmRels.Relations[0].To.Kind != sohaapi.ComputeResourceKindNode || vmRels.Relations[0].To.ID != "conn-1/pve-node-01" {
+		t.Fatalf("expected VM --runs_on--> Node, got %#v", vmRels.Relations[0])
+	}
+	if vmRels.Relations[1].Type != sohaapi.ComputeRelationTypeConnectedBy || vmRels.Relations[1].From.Kind != sohaapi.ComputeResourceKindNode || vmRels.Relations[1].To.Kind != sohaapi.ComputeResourceKindConnection {
+		t.Fatalf("expected Node --connected_by--> Connection, got %#v", vmRels.Relations[1])
+	}
+
+	nodeRels, err := service.ListResourceRelations(context.Background(), testPrincipal(), "virtualization", "node", "conn-1/pve-node-01", "", 50)
+	if err != nil || len(nodeRels.Relations) != 3 {
+		t.Fatalf("node relations = %#v, err = %v", nodeRels, err)
+	}
+
+	connRels, err := service.ListResourceRelations(context.Background(), testPrincipal(), "virtualization", "connection", "conn-1", "", 50)
+	if err != nil || len(connRels.Relations) != 3 {
+		t.Fatalf("connection relations (1 deduplicated node + 2 VMs) = %#v, err = %v", connRels, err)
 	}
 }
 

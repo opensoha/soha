@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	sohaapi "github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	"gopkg.in/yaml.v3"
 )
 
@@ -56,7 +55,7 @@ type projectStepResult struct {
 	RequiresApproval bool             `json:"requiresApproval,omitempty"`
 	Output           any              `json:"output,omitempty"`
 	RelatedIDs       map[string]any   `json:"relatedIds,omitempty"`
-	Operation        *ComputeTaskView `json:"operation,omitempty"`
+	Operation        *DomainOperation `json:"operation,omitempty"`
 }
 
 type projectRunResult struct {
@@ -421,7 +420,7 @@ func applyProject(ctx context.Context, client APIClient, headers map[string]stri
 			result.Ready = false
 			return result, fmt.Errorf("wait for project step %q: %w", step.ID, waitErr)
 		}
-		if operation.NormalizedStatus != sohaapi.ComputeTaskStatusSucceeded {
+		if operation.NormalizedStatus != "succeeded" {
 			result.Status = "failed"
 			result.Ready = false
 			return result, fmt.Errorf("project step %q operation finished with status %s", step.ID, operation.NormalizedStatus)
@@ -455,13 +454,13 @@ func projectStepWait(step projectStep) bool {
 	return step.Wait == nil || *step.Wait
 }
 
-func projectOperation(toolName string, invocation ToolInvocationResult) (ComputeTaskDomain, string, bool) {
-	var domain ComputeTaskDomain
+func projectOperation(toolName string, invocation ToolInvocationResult) (OperationDomain, string, bool) {
+	var domain OperationDomain
 	switch {
 	case strings.HasPrefix(toolName, "virtualization."):
-		domain = sohaapi.ComputeTaskDomainVirtualization
+		domain = OperationDomainVirtualization
 	case strings.HasPrefix(toolName, "docker."):
-		domain = sohaapi.ComputeTaskDomainContainerRuntime
+		domain = OperationDomainContainerRuntime
 	default:
 		return "", "", false
 	}

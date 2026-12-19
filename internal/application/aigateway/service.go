@@ -11,7 +11,6 @@ import (
 	sohaapi "github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	appaccess "github.com/opensoha/soha/internal/application/access"
 	"github.com/opensoha/soha/internal/application/aigateway/relayport"
-	appcompute "github.com/opensoha/soha/internal/application/compute"
 	appvirtualization "github.com/opensoha/soha/internal/application/virtualization"
 	domainaigateway "github.com/opensoha/soha/internal/domain/aigateway"
 	domainalert "github.com/opensoha/soha/internal/domain/alert"
@@ -203,9 +202,6 @@ type ComputeReadService interface {
 	Overview(context.Context, domainidentity.Principal) (sohaapi.ComputeOverview, error)
 	GetResource(context.Context, domainidentity.Principal, string, string, string) (map[string]any, error)
 	ListResourceRelations(context.Context, domainidentity.Principal, string, string, string, string, int) (sohaapi.ComputeResourceRelations, error)
-	ListTasks(context.Context, domainidentity.Principal, appcompute.TaskFilter) (sohaapi.ComputeTaskListEnvelope, error)
-	GetTask(context.Context, domainidentity.Principal, string, string) (sohaapi.ComputeTaskView, error)
-	ListTaskLogs(context.Context, domainidentity.Principal, string, string) (sohaapi.ComputeTaskLogListEnvelope, error)
 }
 
 type Service struct {

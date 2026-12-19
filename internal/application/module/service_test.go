@@ -166,12 +166,14 @@ func TestListIncludesUnifiedComputeDescriptor(t *testing.T) {
 	if !slices.Equal(status.Descriptor.VisiblePermissions, []string{"workbench.compute.view"}) {
 		t.Fatalf("compute visible permissions = %v, want independent workbench entry", status.Descriptor.VisiblePermissions)
 	}
-	for _, menuID := range []string{"virtualization-workbench-storage", "compute-workbench-tasks-operations"} {
+	for _, menuID := range []string{"virtualization-workbench-storage", "docker-workbench-projects"} {
 		if !slices.Contains(status.Descriptor.SeedMenus, menuID) {
 			t.Fatalf("compute seed menus missing %s: %v", menuID, status.Descriptor.SeedMenus)
 		}
 	}
 	for _, menuID := range []string{
+		"compute-workbench-tasks-operations",
+		"docker-workbench-templates",
 		"compute-workbench-tasks-sync",
 		"compute-workbench-tasks-build",
 		"virtualization-workbench-operations",
@@ -216,7 +218,7 @@ func TestListIncludesDockerDescriptorWithoutRemovedDetailMenus(t *testing.T) {
 	if !status.Enabled {
 		t.Fatalf("docker module should be enabled from config")
 	}
-	if status.Descriptor.Name != "容器运行时" {
+	if status.Descriptor.Name != "Docker" {
 		t.Fatalf("docker name = %q", status.Descriptor.Name)
 	}
 	if status.Descriptor.DefaultPath != "/compute/runtimes" {
@@ -230,12 +232,12 @@ func TestListIncludesDockerDescriptorWithoutRemovedDetailMenus(t *testing.T) {
 			t.Fatalf("docker visible permissions = %v, missing %s", status.Descriptor.VisiblePermissions, permission)
 		}
 	}
-	for _, menuID := range []string{"docker-workbench", "docker-workbench-hosts", "docker-workbench-projects", "docker-workbench-templates"} {
+	for _, menuID := range []string{"docker-workbench", "docker-workbench-hosts", "docker-workbench-projects"} {
 		if !slices.Contains(status.Descriptor.SeedMenus, menuID) {
 			t.Fatalf("docker seed menus = %v, missing %s", status.Descriptor.SeedMenus, menuID)
 		}
 	}
-	for _, removedMenuID := range []string{"docker-workbench-services", "docker-workbench-ports"} {
+	for _, removedMenuID := range []string{"docker-workbench-templates", "docker-workbench-services", "docker-workbench-ports"} {
 		if slices.Contains(status.Descriptor.SeedMenus, removedMenuID) {
 			t.Fatalf("docker seed menus should not include removed menu %s: %v", removedMenuID, status.Descriptor.SeedMenus)
 		}

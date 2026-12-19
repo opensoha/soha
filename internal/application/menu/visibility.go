@@ -325,15 +325,12 @@ func virtualizationAccessMenuRule(id string) (visibilityRule, bool) {
 			appaccess.PermDockerProjectsView,
 			appaccess.PermDockerServicesView,
 			appaccess.PermDockerPortsView,
-			appaccess.PermDockerTemplatesView,
 			appaccess.PermDockerOperationsView,
 		}}, true
 	case "docker-workbench-hosts":
 		return visibilityRule{permissions: []string{appaccess.PermDockerHostsView}}, true
 	case "docker-workbench-projects":
 		return visibilityRule{permissions: []string{appaccess.PermDockerProjectsView}}, true
-	case "docker-workbench-templates":
-		return visibilityRule{permissions: []string{appaccess.PermDockerTemplatesView}}, true
 	case "access":
 		return visibilityRule{permissions: []string{
 			appaccess.PermAccessUsersView,
@@ -361,8 +358,6 @@ func computeMenuRule(id string) (visibilityRule, bool) {
 	switch id {
 	case "compute-workbench", "compute-workbench-overview":
 		return visibilityRule{permissions: []string{appaccess.PermWorkbenchComputeView}}, true
-	case "compute-workbench-tasks-operations":
-		return visibilityRule{permissions: []string{appaccess.PermVirtualizationOperationsView, appaccess.PermVirtualizationSyncView, appaccess.PermDockerOperationsView}}, true
 	default:
 		return visibilityRule{}, false
 	}

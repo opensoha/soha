@@ -35,18 +35,21 @@ func TestComputeCommandsCoverReadAndMutationSurfaces(t *testing.T) {
 			}
 			_, _ = w.Write([]byte(`{"data":{"resource":{"domain":"virtualization","kind":"vm","id":"vm-1","displayName":"vm-1"},"relations":[]}}`))
 		case 4:
-			if r.Method != http.MethodGet || r.URL.Path != "/api/v1/compute/tasks" || r.URL.Query().Get("sortBy") != "status" || r.URL.Query().Get("sortOrder") != "desc" {
-				t.Fatalf("tasks request = %s %s?%s", r.Method, r.URL.Path, r.URL.RawQuery)
+			if r.Method != http.MethodPost || r.URL.Path != "/api/v1/compute/provider-instances/virtualization/pve/connection-1/discoveries" {
+				t.Fatalf("discover request = %s %s", r.Method, r.URL.Path)
 			}
-			_, _ = w.Write([]byte(`{"items":[]}`))
+			if key := r.Header.Get("Idempotency-Key"); key != "discover-key-1" {
+				t.Fatalf("discover key = %q", key)
+			}
+			_, _ = w.Write(computeActionReceiptResponse(t, "op-1", "discover"))
 		case 5:
-			if r.Method != http.MethodPost || r.URL.Path != "/api/v1/compute/tasks/virtualization/task-1/retry" {
-				t.Fatalf("retry request = %s %s", r.Method, r.URL.Path)
+			if r.Method != http.MethodPost || r.URL.Path != "/api/v1/compute/resources/virtualization/vm/vm-1/actions/start" {
+				t.Fatalf("action request = %s %s", r.Method, r.URL.Path)
 			}
-			if key := r.Header.Get("Idempotency-Key"); key != "retry-key-1" {
-				t.Fatalf("retry key = %q", key)
+			if key := r.Header.Get("Idempotency-Key"); key != "action-key-1" {
+				t.Fatalf("action key = %q", key)
 			}
-			_, _ = w.Write(computeTaskResponse(t, "task-1"))
+			_, _ = w.Write(computeActionReceiptResponse(t, "op-2", "start"))
 		default:
 			t.Fatalf("unexpected request %s %s", r.Method, r.URL.Path)
 		}
@@ -58,8 +61,8 @@ func TestComputeCommandsCoverReadAndMutationSurfaces(t *testing.T) {
 		{"compute", "overview", "--profile", "dev"},
 		{"compute", "provider-instances", "health", "virtualization", "pve", "connection-1", "--generation", "1", "--idempotency-key", "health-key-1", "--profile", "dev"},
 		{"compute", "resources", "relations", "virtualization", "vm", "vm-1", "--profile", "dev"},
-		{"compute", "tasks", "list", "--sort-by", "status", "--sort-order", "desc", "--profile", "dev"},
-		{"compute", "tasks", "retry", "virtualization", "task-1", "--yes", "--idempotency-key", "retry-key-1", "--profile", "dev"},
+		{"compute", "provider-instances", "discover", "virtualization", "pve", "connection-1", "--generation", "1", "--idempotency-key", "discover-key-1", "--profile", "dev"},
+		{"compute", "resources", "action", "virtualization", "vm", "vm-1", "start", "--idempotency-key", "action-key-1", "--yes", "--profile", "dev"},
 	}
 	for _, command := range commands {
 		var stdout, stderr bytes.Buffer
@@ -99,10 +102,23 @@ func TestComputeHealthRejectsLegacyTaskResponse(t *testing.T) {
 
 func computeTaskResponse(t *testing.T, id string) []byte {
 	t.Helper()
+	value := map[string]any{"data": map[string]any{"id": id, "status": "queued"}}
+	raw, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+func computeActionReceiptResponse(t *testing.T, id, action string) []byte {
+	t.Helper()
 	value := map[string]any{"data": map[string]any{
-		"id": id, "domain": "virtualization", "sourceType": "virtualization_task", "sourceId": id,
-		"kind": "vm_action", "category": "lifecycle", "normalizedStatus": "queued", "rawStatus": "queued",
-		"resources": []any{}, "availableActions": []any{}, "createdAt": "2026-08-24T12:00:00Z",
+		"id":          id,
+		"domain":      "virtualization",
+		"providerKey": "pve",
+		"action":      action,
+		"status":      "queued",
+		"createdAt":   "2026-08-24T12:00:00Z",
 	}}
 	raw, err := json.Marshal(value)
 	if err != nil {
