@@ -15,11 +15,7 @@ import {
   type HQFloorDataset,
 } from './office-building'
 import { OfficeBuildingArchitecture3D } from './office-building-3d'
-import {
-  deriveDeviceTelemetry,
-  deriveRackTelemetry,
-  type MachineRoomOverlayMode,
-} from './rack-telemetry'
+import { deriveRackCapacity } from './rack-telemetry'
 import { SpaceStudioRig, WebGLCanvasBoundary, useSpaceMotionEnabled } from './r3f-studio'
 import { useSpaceProceduralTextures } from './r3f-textures'
 import { useSpaceTheme } from './r3f-theme'
@@ -28,7 +24,6 @@ import {
   ArchitecturalFloor,
   EquipmentAssetModel,
   InstancedOfficeSeats,
-  MachineRoomFiberLinks3D,
   OfficeSeatModel,
   RACK_BASE,
   RACK_UNIT,
@@ -98,7 +93,14 @@ function CameraController({
   placements: ScenePlacement[]
   selectedId?: string
   focusRequest?: number
-  pointFocus?: { nonce: number; x: number; y: number; z: number; span: number; preset?: SceneCameraPreset }
+  pointFocus?: {
+    nonce: number
+    x: number
+    y: number
+    z: number
+    span: number
+    preset?: SceneCameraPreset
+  }
   preset: SceneCameraPreset
   fitNonce: number
   zoomCommand: { nonce: number; factor: number }
@@ -121,7 +123,13 @@ function CameraController({
   })
 
   const computeFrame = useCallback(
-    (center: Vector3, spanW: number, spanD: number, spanH: number, viewPreset: SceneCameraPreset) => {
+    (
+      center: Vector3,
+      spanW: number,
+      spanD: number,
+      spanH: number,
+      viewPreset: SceneCameraPreset,
+    ) => {
       const dir = PRESET_DIRS[viewPreset]
       const dist = Math.max(Math.hypot(width, depth) * 2.1, 14)
       const nextPos = center.clone().addScaledVector(dir, dist)
@@ -139,7 +147,10 @@ function CameraController({
           : viewPreset === 'front'
             ? Math.max(spanH * 1.35, spanD * 0.58)
             : (spanW + spanD) * 0.46 + spanH * 0.82
-      const zoom = Math.min(viewW / Math.max(worldExtentW, 2.2), viewH / Math.max(worldExtentH, 2.2))
+      const zoom = Math.min(
+        viewW / Math.max(worldExtentW, 2.2),
+        viewH / Math.max(worldExtentH, 2.2),
+      )
       return {
         pos: nextPos,
         look: center.clone(),
@@ -187,7 +198,16 @@ function CameraController({
     const next = computeFrame(center, spanW, spanD, spanH, preset)
     applyCameraTarget(next, !initializedRef.current)
     initializedRef.current = true
-  }, [width, depth, buildingMode, buildingHeight, preset, fitNonce, computeFrame, applyCameraTarget])
+  }, [
+    width,
+    depth,
+    buildingMode,
+    buildingHeight,
+    preset,
+    fitNonce,
+    computeFrame,
+    applyCameraTarget,
+  ])
 
   const lastFocusRef = useRef<number | undefined>(undefined)
   useEffect(() => {
@@ -237,7 +257,8 @@ function CameraController({
     if (!zoomCommand.nonce || lastZoomNonceRef.current === zoomCommand.nonce) return
     lastZoomNonceRef.current = zoomCommand.nonce
     if (!(camera instanceof OrthographicCamera)) return
-    const currentTarget = controlsRef.current?.target.clone() ?? new Vector3(width / 2, 0.45, depth / 2)
+    const currentTarget =
+      controlsRef.current?.target.clone() ?? new Vector3(width / 2, 0.45, depth / 2)
     const nextZoom = Math.max(5, Math.min(440, camera.zoom * zoomCommand.factor))
     applyCameraTarget({ pos: camera.position.clone(), look: currentTarget, zoom: nextZoom }, false)
   }, [zoomCommand, camera, width, depth, applyCameraTarget])
@@ -316,7 +337,6 @@ function SpaceFloorContent({
   fitNonce,
   zoomCommand,
   navMode,
-  machineOverlay,
   showAllLabels,
   roamEnabled,
   theme,
@@ -347,7 +367,6 @@ function SpaceFloorContent({
   fitNonce: number
   zoomCommand: { nonce: number; factor: number }
   navMode: 'orbit' | 'pan'
-  machineOverlay: MachineRoomOverlayMode
   showAllLabels: boolean
   roamEnabled: boolean
   theme: SpaceThemePalette
@@ -421,23 +440,12 @@ function SpaceFloorContent({
 
   const useInstancedSeats = floorKind === 'office' && !drawMode && officeSeats.length > 16
 
-  const rackTelemetryById = useMemo(() => {
+  const rackCapacityById = useMemo(() => {
     if (floorKind !== 'machine_room') return new Map()
-    const map = new Map<string, ReturnType<typeof deriveRackTelemetry>>()
+    const map = new Map<string, ReturnType<typeof deriveRackCapacity>>()
     for (const item of renderedPlacements) {
       if (item.kind === 'rack') {
-        map.set(item.id, deriveRackTelemetry(item, renderedPlacements))
-      }
-    }
-    return map
-  }, [floorKind, renderedPlacements])
-
-  const deviceTelemetryById = useMemo(() => {
-    if (floorKind !== 'machine_room') return new Map()
-    const map = new Map<string, ReturnType<typeof deriveDeviceTelemetry>>()
-    for (const item of renderedPlacements) {
-      if (item.kind === 'server' || item.kind === 'switch' || item.kind === 'network_device') {
-        map.set(item.id, deriveDeviceTelemetry(item))
+        map.set(item.id, deriveRackCapacity(item, renderedPlacements))
       }
     }
     return map
@@ -651,14 +659,6 @@ function SpaceFloorContent({
             onFloorLeave={() => setGhostPos(undefined)}
           />
 
-          {floorKind === 'machine_room' && !drawMode && (
-            <MachineRoomFiberLinks3D
-              placements={renderedPlacements}
-              overlayMode={machineOverlay}
-              theme={theme}
-            />
-          )}
-
           {officeBlueprint && (
             <OfficeBuildingArchitecture3D
               blueprint={officeBlueprint}
@@ -684,9 +684,7 @@ function SpaceFloorContent({
             const selected = item.id === selectedId
             const hovered = item.id === hoveredId
             const showLabel =
-              selected ||
-              hovered ||
-              (autoShowLabels && (!item.rackId || selected || hovered))
+              selected || hovered || (autoShowLabels && (!item.rackId || selected || hovered))
 
             if (item.kind === 'seat') {
               return (
@@ -717,8 +715,7 @@ function SpaceFloorContent({
                   hovered={hovered}
                   motion={motion}
                   showLabel={showLabel}
-                  telemetry={rackTelemetryById.get(item.id)}
-                  overlayMode={machineOverlay}
+                  capacity={rackCapacityById.get(item.id)}
                   onSelect={onSelect}
                   onDoubleClick={handleRackOrDeviceDoubleClick}
                   onHover={setHoveredId}
@@ -740,8 +737,6 @@ function SpaceFloorContent({
                 hovered={hovered}
                 motion={motion}
                 showLabel={showLabel}
-                telemetry={deviceTelemetryById.get(item.id)}
-                overlayMode={machineOverlay}
                 onSelect={onSelect}
                 onDoubleClick={handleRackOrDeviceDoubleClick}
                 onHover={setHoveredId}
@@ -820,7 +815,11 @@ function SpaceFloorContent({
           )}
 
           {dragState && (
-            <Html position={[dragState.x, 1.5, dragState.y]} center style={{ pointerEvents: 'none' }}>
+            <Html
+              position={[dragState.x, 1.5, dragState.y]}
+              center
+              style={{ pointerEvents: 'none' }}
+            >
               <div className="space-map-r3f-coord-badge is-dragging">
                 {dragState.x.toFixed(1)}m × {dragState.y.toFixed(1)}m
               </div>
@@ -865,7 +864,6 @@ export default function SpaceMapScene({
   const [preset, setPreset] = useState<SceneCameraPreset>('iso')
   const [navMode, setNavMode] = useState<'orbit' | 'pan'>('orbit')
   const [spacePanHeld, setSpacePanHeld] = useState(false)
-  const [machineOverlay, setMachineOverlay] = useState<MachineRoomOverlayMode>('standard')
   const [fitNonce, setFitNonce] = useState(0)
   const [zoomCommand, setZoomCommand] = useState({ nonce: 0, factor: 1 })
   const [showAllLabels, setShowAllLabels] = useState(false)
@@ -911,14 +909,6 @@ export default function SpaceMapScene({
   )
 
   const buildingMode = hasMultiFloorBuilding && viewScope === 'building'
-  const stackedBuildingFloors = useMemo(
-    () => buildingFloors?.filter((f) => f.floorNumber <= 3) ?? [],
-    [buildingFloors],
-  )
-  const totalBuildingPeople = useMemo(
-    () => stackedBuildingFloors.reduce((acc, f) => acc + f.people.length, 0),
-    [stackedBuildingFloors],
-  )
 
   const prevFloorIdRef = useRef(floorId)
   useEffect(() => {
@@ -950,7 +940,10 @@ export default function SpaceMapScene({
 
   const fallbackView = (
     <div className="space-map-scene__fallback" role="status">
-      {text('无法显示 3D 地图，仍可使用清单查看位置。', 'The 3D map is unavailable. Use the list to find locations.')}
+      {text(
+        '无法显示 3D 地图，仍可使用清单查看位置。',
+        'The 3D map is unavailable. Use the list to find locations.',
+      )}
     </div>
   )
 
@@ -1008,7 +1001,6 @@ export default function SpaceMapScene({
                 fitNonce={fitNonce}
                 zoomCommand={zoomCommand}
                 navMode={effectiveNavMode}
-                machineOverlay={machineOverlay}
                 showAllLabels={showAllLabels}
                 roamEnabled={roamEnabled}
                 theme={theme}
@@ -1031,7 +1023,11 @@ export default function SpaceMapScene({
       {!unavailable && (
         <>
           <div className="space-map-scene__top-overlay">
-            <div className="space-map-scene__hud" role="toolbar" aria-label={text('三维视图控制', '3D view controls')}>
+            <div
+              className="space-map-scene__hud"
+              role="toolbar"
+              aria-label={text('三维视图控制', '3D view controls')}
+            >
               <div className="space-map-scene__hud-group">
                 <button
                   type="button"
@@ -1144,70 +1140,6 @@ export default function SpaceMapScene({
                 </button>
               </div>
             </div>
-
-            {floorKind === 'machine_room' && !drawMode && (
-              <div
-                className="space-map-scene__building-bar"
-                role="tablist"
-                aria-label={text('机房监控遥测视图', 'Machine room telemetry overlay')}
-              >
-                {(
-                  [
-                    ['standard', text('标准机柜', 'Standard')],
-                    ['load', text('Prometheus 负载', 'Prometheus Load')],
-                    ['thermal', text('温度 / 功耗', 'Thermal / Power')],
-                    ['network', text('SNMP 网络链路', 'SNMP Links')],
-                  ] as const
-                ).map(([mode, label]) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    role="tab"
-                    aria-selected={machineOverlay === mode}
-                    className={`space-map-scene__hud-btn${machineOverlay === mode ? ' is-active' : ''}`}
-                    onClick={() => setMachineOverlay(mode)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {hasMultiFloorBuilding && buildingFloors && (
-              <div className="space-map-scene__building-bar" role="tablist" aria-label={text('楼栋与楼层切换', 'Building and floor switcher')}>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={buildingMode}
-                  className={`space-map-scene__hud-btn${buildingMode ? ' is-active' : ''}`}
-                  onClick={() => {
-                    setViewScope('building')
-                    setPreset('iso')
-                    setFitNonce((n) => n + 1)
-                  }}
-                >
-                  {text(
-                    `整栋总览 (${stackedBuildingFloors.length}F · ${totalBuildingPeople}人)`,
-                    `All Floors (${stackedBuildingFloors.length}F · ${totalBuildingPeople})`,
-                  )}
-                </button>
-                {buildingFloors.map((f) => {
-                  const isActiveFloor = !buildingMode && f.id === floorId
-                  return (
-                    <button
-                      key={f.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActiveFloor}
-                      className={`space-map-scene__hud-btn${isActiveFloor ? ' is-active' : ''}`}
-                      onClick={() => handleEnterFloor(f.id)}
-                    >
-                      {f.floorNumber}F ({f.people.length})
-                    </button>
-                  )
-                })}
-              </div>
-            )}
           </div>
 
           <div className="space-map-scene__hint" aria-hidden="true">
@@ -1218,8 +1150,14 @@ export default function SpaceMapScene({
                 )
               : drawMode
                 ? activeTool === 'select'
-                  ? text('拖拽对象移动 · 右键平移 · 滚轮缩放', 'Drag items to move · Right-drag to pan · Scroll to zoom')
-                  : text('点击地板放置对象 · 自动吸附网格', 'Click floor to place · Snap to grid enabled')
+                  ? text(
+                      '拖拽对象移动 · 右键平移 · 滚轮缩放',
+                      'Drag items to move · Right-drag to pan · Scroll to zoom',
+                    )
+                  : text(
+                      '点击地板放置对象 · 自动吸附网格',
+                      'Click floor to place · Snap to grid enabled',
+                    )
                 : effectiveNavMode === 'pan'
                   ? text(
                       '平移模式：左键自由拖动画布 · 右键旋转 · 滚轮跟随鼠标放大任意区域 · 双击局部聚焦',
@@ -1227,8 +1165,8 @@ export default function SpaceMapScene({
                     )
                   : floorKind === 'machine_room'
                     ? text(
-                        '双击机柜正视放大 · 左键旋转 / 右键或「平移」拖动 · 切换上方 Prometheus/SNMP 遥测层',
-                        'Double-click rack for front close-up · Drag to orbit / Pan to move · Switch Prometheus/SNMP layers above',
+                        '双击机柜正视放大 · 左键旋转 / 右键或「平移」拖动 · 滚轮跟随鼠标缩放',
+                        'Double-click rack for front close-up · Drag to orbit / Pan to move · Scroll zooms to cursor',
                       )
                     : text(
                         '左键旋转 · 右键/空格/「平移」自由拖动 · 滚轮跟随鼠标放大 · 双击地板局部聚焦',

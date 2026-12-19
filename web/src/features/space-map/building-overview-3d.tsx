@@ -7,6 +7,7 @@ import {
   HQ_DEPTH,
   HQ_WIDTH,
   getAllHQBlueprints,
+  resolveOfficeFloorBlueprint,
   type HQFloorDataset,
   type OfficeFloorBlueprint,
 } from './office-building'
@@ -65,7 +66,7 @@ interface OverviewWalkerSpec {
 
 function sampleLoop(loop: ReadonlyArray<[number, number]>, progress: number) {
   const n = loop.length
-  const scaled = ((progress % 1) + 1) % 1 * n
+  const scaled = (((progress % 1) + 1) % 1) * n
   const i0 = Math.floor(scaled) % n
   const i1 = (i0 + 1) % n
   const f = scaled - Math.floor(scaled)
@@ -119,10 +120,7 @@ function FloorSlice({
   const halosRef = useRef<InstancedMesh>(null)
   const dummyRef = useRef(new Object3D())
 
-  const seats = useMemo(
-    () => floor.placements.filter((p) => p.kind === 'seat'),
-    [floor.placements],
-  )
+  const seats = useMemo(() => floor.placements.filter((p) => p.kind === 'seat'), [floor.placements])
   const occupiedSeats = useMemo(() => seats.filter((s) => Boolean(s.userId)), [seats])
 
   const walkers = useMemo<OverviewWalkerSpec[]>(() => {
@@ -225,15 +223,16 @@ function FloorSlice({
         dummy.updateMatrix()
         halosRef.current!.setMatrixAt(idx, dummy.matrix)
         const haloCol =
-          seat.activity === 'active'
-            ? activeCol
-            : seat.activity === 'inactive'
-              ? idleCol
-              : mutedCol
+          seat.activity === 'active' ? activeCol : seat.activity === 'inactive' ? idleCol : mutedCol
         halosRef.current!.setColorAt(idx, haloCol)
       })
 
-      for (const mesh of [torsosRef.current, headsRef.current, hairsRef.current, halosRef.current]) {
+      for (const mesh of [
+        torsosRef.current,
+        headsRef.current,
+        hairsRef.current,
+        halosRef.current,
+      ]) {
         mesh.instanceMatrix.needsUpdate = true
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
       }
@@ -545,7 +544,7 @@ export function OfficeBuildingOverview3D({
         </group>
 
         <ZoneBadgeSprite
-          label="中央电梯核心筒 · 3层贯通"
+          label={`中央电梯核心筒 · ${stackedFloors.length}层贯通`}
           kind="elevator"
           isDark={theme.isDark}
           position={[0, totalHeight + 0.75, 0]}
@@ -572,7 +571,10 @@ export function OfficeBuildingOverview3D({
       ))}
 
       {stackedFloors.map((floor, idx) => {
-        const bp = blueprints[idx] ?? blueprints[0]
+        const bp =
+          resolveOfficeFloorBlueprint(floor.id, floor.width, floor.depth) ??
+          blueprints[idx] ??
+          blueprints[0]
         return (
           <FloorSlice
             key={floor.id}

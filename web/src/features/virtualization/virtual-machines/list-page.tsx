@@ -13,7 +13,19 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { App, Button, Form, Input, Modal, Select, Space, Spin, Switch, Tooltip, Typography } from 'antd'
+import {
+  App,
+  Button,
+  Form,
+  Input,
+  Modal,
+  Select,
+  Space,
+  Spin,
+  Switch,
+  Tooltip,
+  Typography,
+} from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { hasAllowedAction, hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { useAIPageContext } from '@/features/copilot'
@@ -664,8 +676,12 @@ export function VirtualizationVmsPage() {
   )
   const vmOperations = useMemo(() => {
     const raw = readableQueryData(vmOperationsQuery)
-    const items = Array.isArray(raw) ? raw : ((raw as { items?: VirtualizationOperation[] } | undefined)?.items ?? [])
-    const live = [streamedTask, streamedResizeTask].filter((op): op is VirtualizationOperation => Boolean(op))
+    const items = Array.isArray(raw)
+      ? raw
+      : ((raw as { items?: VirtualizationOperation[] } | undefined)?.items ?? [])
+    const live = [streamedTask, streamedResizeTask].filter((op): op is VirtualizationOperation =>
+      Boolean(op),
+    )
     if (live.length === 0) return items
     const liveIds = new Set(live.map((item) => item.id))
     return [...live, ...items.filter((item) => !liveIds.has(item.id))]
@@ -1105,7 +1121,13 @@ export function VirtualizationVmsPage() {
                     onClick={() => setGroupMode((mode) => (mode === 'host' ? 'flat' : 'host'))}
                   />
                 </Tooltip>
-                <Tooltip title={localeText(localeCode, '切换为紧凑表格视图', 'Switch to compact table view')}>
+                <Tooltip
+                  title={localeText(
+                    localeCode,
+                    '切换为紧凑表格视图',
+                    'Switch to compact table view',
+                  )}
+                >
                   <Button
                     aria-label={localeText(localeCode, '切换为表格视图', 'Switch to table view')}
                     icon={<AnimatedIcon name="list" />}
@@ -1158,8 +1180,12 @@ export function VirtualizationVmsPage() {
             canRetryOperations={canRetryOperations}
             powerBusy={powerBusy}
             pveVMSourceRef={pveVMSourceRef}
-            onPageChange={(pageNumber) => setFilters((current) => ({ ...current, page: pageNumber }))}
-            onPageSizeChange={(pageSize) => setFilters((current) => ({ ...current, page: 1, pageSize }))}
+            onPageChange={(pageNumber) =>
+              setFilters((current) => ({ ...current, page: pageNumber }))
+            }
+            onPageSizeChange={(pageSize) =>
+              setFilters((current) => ({ ...current, page: 1, pageSize }))
+            }
             onStart={handleStart}
             onRestart={handleRestart}
             onStop={handleStop}
@@ -1192,9 +1218,10 @@ export function VirtualizationVmsPage() {
               <span className="soha-compute-toolbar__summary">
                 {localeText(localeCode, `共 ${vmPage.total} 台`, `${vmPage.total} total`)}
               </span>
-              <Tooltip title={localeText(localeCode, '切换为机器卡片视图', 'Switch to machine card view')}>
+              <Tooltip
+                title={localeText(localeCode, '切换为机器卡片视图', 'Switch to machine card view')}
+              >
                 <Button
-                  size="small"
                   aria-label={localeText(localeCode, '切换为卡片视图', 'Switch to card view')}
                   icon={<AnimatedIcon name="layout-grid" />}
                   onClick={toggleViewMode}

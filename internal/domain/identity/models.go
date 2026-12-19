@@ -62,6 +62,7 @@ type User struct {
 	Tags         []string
 	Preferences  map[string]any
 	AuthzVersion int64
+	CreatedAt    time.Time
 }
 
 type AuthzState struct {
@@ -128,6 +129,7 @@ type UserProfile struct {
 	Tags        []string         `json:"tags"`
 	Identities  []LinkedIdentity `json:"identities"`
 	Sessions    []SessionRecord  `json:"sessions"`
+	CreatedAt   *time.Time       `json:"createdAt,omitempty"`
 	LastLoginAt *time.Time       `json:"lastLoginAt,omitempty"`
 }
 

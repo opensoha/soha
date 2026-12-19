@@ -10,6 +10,7 @@ import { tableRowActionMenuRule } from './eslint-rules/table-row-action-menu.mjs
 import { tableCellFormatRule } from './eslint-rules/table-cell-format.mjs'
 import { restrainedExplanatoryCopyRule } from './eslint-rules/restrained-explanatory-copy.mjs'
 import {
+  consistentWorkbenchToolbarRule,
   noCardWrappedStandaloneTableRule,
   noToolbarSmallControlsRule,
   standardPageShellRule,
@@ -415,28 +416,40 @@ describe('check-layout-guards', () => {
     expect(violations).toEqual([])
   })
 
-  it('requires [data-workbench=ai] and [data-workbench=security] in global workbench list normalization and rejects floating inline summary strips', () => {
+  it('requires [data-workbench=ai], [data-workbench=security] and [data-workbench=home] in global workbench list normalization and rejects floating inline summary strips', () => {
     const violations = lintCssLayoutSource(
       'src/components/admin-table.css',
       `
         :is([data-workbench='platform'], [data-workbench='compute']) .soha-admin-table-header { min-height: 48px; }
         :is([data-workbench='settings'], [data-workbench='ai']) .soha-admin-table-header { min-height: 48px; }
+        :is([data-workbench='settings'], [data-workbench='security']) .soha-admin-table-header { min-height: 48px; }
         .soha-gateway-inline-summary { display: flex; }
       `,
     )
     expect(violations.map((item) => item.rule)).toEqual([
       'layout/ai-workbench-list-normalization',
       'layout/security-workbench-list-normalization',
+      'layout/home-workbench-list-normalization',
       'layout/no-floating-table-inline-summary',
     ])
 
     const clean = lintCssLayoutSource(
       'src/components/admin-table.css',
       `
-        :is([data-workbench='platform'], [data-workbench='compute'], [data-workbench='settings'], [data-workbench='ai'], [data-workbench='security']) .soha-admin-table-header { min-height: 48px; }
+        :is([data-workbench='home'], [data-workbench='platform'], [data-workbench='compute'], [data-workbench='settings'], [data-workbench='ai'], [data-workbench='security'], [data-workbench='space']) .soha-admin-table-header { min-height: 48px; }
       `,
     )
     expect(clean).toEqual([])
+
+    const missingSpace = lintCssLayoutSource(
+      'src/components/admin-table.css',
+      `
+        :is([data-workbench='home'], [data-workbench='platform'], [data-workbench='compute'], [data-workbench='settings'], [data-workbench='ai'], [data-workbench='security']) .soha-admin-table-header { min-height: 48px; }
+      `,
+    )
+    expect(missingSpace.map((item) => item.rule)).toEqual([
+      'layout/space-workbench-list-normalization',
+    ])
   })
 
   it('rejects align-items: center on .ant-space inside tables unless .ant-space-vertical is excluded', () => {
@@ -644,6 +657,92 @@ describe('soha-ui right-pane page shell and table consistency lint gates', () =>
       filename,
     )
   }
+
+  it('enforces consistent-workbench-toolbar rules across toolbars and AdminTable props', () => {
+    const linter = new Linter({ configType: 'flat' })
+    const lintToolbar = (code) =>
+      linter.verify(
+        code,
+        [
+          {
+            files: ['**/*.{ts,tsx}'],
+            languageOptions: {
+              ecmaVersion: 'latest',
+              sourceType: 'module',
+              parser: tseslint.parser,
+              parserOptions: { ecmaFeatures: { jsx: true } },
+            },
+            plugins: {
+              'soha-ui': {
+                rules: {
+                  'consistent-workbench-toolbar': consistentWorkbenchToolbarRule,
+                  'no-toolbar-small-controls': noToolbarSmallControlsRule,
+                },
+              },
+            },
+            rules: {
+              'soha-ui/consistent-workbench-toolbar': 'error',
+              'soha-ui/no-toolbar-small-controls': 'error',
+            },
+          },
+        ],
+        'src/features/provider-portal/sample.tsx',
+      )
+
+    const violations = lintToolbar(`
+      export function BadPage() {
+        return (
+          <div>
+            <div className="soha-portal-colleague-toolbar">
+              <Input variant="filled" prefix={<SearchOutlined />} />
+              <Button icon={<ReloadOutlined />} />
+            </div>
+            <AdminTable
+              columnSettingIconOnly={false}
+              toolbar={<Input prefix={<SearchOutlined />} />}
+              toolbarActions={<Button size="small" type="primary">新建</Button>}
+            />
+          </div>
+        )
+      }
+    `)
+    expect(violations).toHaveLength(6)
+    expect(violations.map((v) => v.message)).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/variant="filled"/),
+        expect.stringMatching(/SearchOutlined/),
+        expect.stringMatching(/ReloadOutlined/),
+        expect.stringMatching(/columnSettingIconOnly=\{false\}/),
+        expect.stringMatching(/size="small"/),
+      ]),
+    )
+
+    const clean = lintToolbar(`
+      export function GoodPage() {
+        return (
+          <div>
+            <WorkbenchListToolbar
+              search={{ value: '', onChange: () => {}, placeholder: '搜索' }}
+              onRefresh={() => {}}
+              actions={<Segmented options={[]} />}
+            />
+            <AdminTable
+              toolbar={<Input prefix={<AnimatedIcon name="search" />} />}
+              toolbarActions={
+                <>
+                  <Popover content={<Button size="small">提示内操作</Button>}>
+                    <ManagementIconButton tooltip="说明" icon={<AnimatedIcon name="circle-help" />} />
+                  </Popover>
+                  <Button type="primary">新建</Button>
+                </>
+              }
+            />
+          </div>
+        )
+      }
+    `)
+    expect(clean).toEqual([])
+  })
 
   it('catches backup-style custom page shell, custom marketing header/eyebrow, and Card-wrapped standalone AdminTable', () => {
     const messages = lintRightPane(`

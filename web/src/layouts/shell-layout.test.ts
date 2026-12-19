@@ -201,6 +201,42 @@ describe('resolveShellLayout', () => {
       k8sNavWidth: 192,
     })
   })
+
+  it('supports single-rail utility mode without subnav and collapses below 480px', () => {
+    expect(
+      resolveShellLayout({
+        viewportWidth: 1280,
+        isK8sWorkbench: false,
+        hasSubnav: false,
+        userRailPinned: true,
+      }),
+    ).toEqual({
+      k8sNavDocked: false,
+      canPinRail: true,
+      railPinned: true,
+      subnavHidden: false,
+      siderWidth: 66,
+      k8sNavOverlayLeft: 8,
+      k8sNavWidth: 192,
+    })
+
+    expect(
+      resolveShellLayout({
+        viewportWidth: 479,
+        isK8sWorkbench: false,
+        hasSubnav: false,
+        userRailPinned: true,
+      }),
+    ).toEqual({
+      k8sNavDocked: false,
+      canPinRail: false,
+      railPinned: false,
+      subnavHidden: false,
+      siderWidth: 0,
+      k8sNavOverlayLeft: 8,
+      k8sNavWidth: 192,
+    })
+  })
 })
 
 describe('canDockSplitInspectorInline', () => {

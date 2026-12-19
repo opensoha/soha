@@ -1,4 +1,4 @@
-import { EnvironmentOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type { SpaceMapResourceKind } from '@opensoha/contracts/gen/ts/sohaapi'
 import { App, Button } from 'antd'
 import { useCallback, useState } from 'react'
@@ -59,7 +59,7 @@ export function SpaceMapLocateButton({
   const label = localeText(localeCode, '在地图中定位', 'Locate on map')
   return (
     <Button
-      icon={<EnvironmentOutlined />}
+      icon={<AnimatedIcon name="map-pin" />}
       loading={pending}
       onClick={() => {
         setPending(true)

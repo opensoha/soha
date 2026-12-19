@@ -1,4 +1,4 @@
-import { MinusOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from 'react'
 import type { Translate, VisitScene } from './model'
@@ -51,13 +51,17 @@ function buildCommunicationLayout(
 
   const senders = graph.nodes.filter((n) => (outMap.get(n.id) ?? 0) > 0)
   const isSingleSenderFlow =
-    (Boolean(selectedId) &&
-      graph.directions.every((d) => d.visitorUserId === selectedId)) ||
+    (Boolean(selectedId) && graph.directions.every((d) => d.visitorUserId === selectedId)) ||
     senders.length === 1
 
   const nodePos = new Map<string, LayoutNode>()
-  let exchangeBus: { x: number; y: number; h: number; channels: number; totalVisits: number } | null =
-    null
+  let exchangeBus: {
+    x: number
+    y: number
+    h: number
+    channels: number
+    totalVisits: number
+  } | null = null
 
   if (isSingleSenderFlow && graph.nodes.length > 0) {
     const primaryId =
@@ -249,15 +253,9 @@ export function AssistantCanvas({
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const dragRef = useRef<{ x: number; y: number; panX: number; panY: number } | null>(null)
 
-  const layout = useMemo(
-    () => buildCommunicationLayout(graph, selectedId),
-    [graph, selectedId],
-  )
+  const layout = useMemo(() => buildCommunicationLayout(graph, selectedId), [graph, selectedId])
 
-  const maxCount = useMemo(
-    () => Math.max(1, ...layout.edges.map((e) => e.count)),
-    [layout.edges],
-  )
+  const maxCount = useMemo(() => Math.max(1, ...layout.edges.map((e) => e.count)), [layout.edges])
 
   const focusNodeId = hoveredNodeId ?? selectedId ?? null
 
@@ -374,12 +372,7 @@ export function AssistantCanvas({
             aria-label={text('个人助手通信路由拓扑图', 'Personal assistant communication topology')}
           >
             <defs>
-              <pattern
-                id="soha-comm-grid"
-                width="24"
-                height="24"
-                patternUnits="userSpaceOnUse"
-              >
+              <pattern id="soha-comm-grid" width="24" height="24" patternUnits="userSpaceOnUse">
                 <path
                   d="M 24 0 L 0 0 0 24"
                   fill="none"
@@ -425,9 +418,9 @@ export function AssistantCanvas({
                   const isHighlighted = !activeEdgeKeys || activeEdgeKeys.has(edge.key)
                   const isFocused = Boolean(
                     hoveredEdgeKey === edge.key ||
-                      (hoveredNodeId &&
-                        (edge.fromId === hoveredNodeId || edge.toId === hoveredNodeId)) ||
-                      (selectedId && edge.fromId === selectedId),
+                    (hoveredNodeId &&
+                      (edge.fromId === hoveredNodeId || edge.toId === hoveredNodeId)) ||
+                    (selectedId && edge.fromId === selectedId),
                   )
                   const weight = 1.6 + (edge.count / maxCount) * 1.8
                   const duration = `${Math.max(1.8, 3.6 - (edge.count / maxCount) * 1.4).toFixed(2)}s`
@@ -445,12 +438,7 @@ export function AssistantCanvas({
                       onMouseLeave={() => setHoveredEdgeKey(null)}
                     >
                       {/* Invisible wider hit target for easy hover */}
-                      <path
-                        d={edge.path}
-                        fill="none"
-                        stroke="transparent"
-                        strokeWidth={14}
-                      />
+                      <path d={edge.path} fill="none" stroke="transparent" strokeWidth={14} />
                       <path
                         d={edge.path}
                         fill="none"
@@ -468,11 +456,7 @@ export function AssistantCanvas({
                       />
                       {isHighlighted && (
                         <circle r={isFocused ? 3.8 : 2.8} className="soha-comm-edge__packet">
-                          <animateMotion
-                            dur={duration}
-                            repeatCount="indefinite"
-                            path={edge.path}
-                          />
+                          <animateMotion dur={duration} repeatCount="indefinite" path={edge.path} />
                         </circle>
                       )}
                       <g transform={`translate(${edge.labelX}, ${edge.labelY})`}>
@@ -625,14 +609,18 @@ export function AssistantCanvas({
           </svg>
         </div>
 
-        <div className="soha-assistant-hud" role="toolbar" aria-label={text('画布缩放控制', 'Canvas zoom controls')}>
+        <div
+          className="soha-assistant-hud"
+          role="toolbar"
+          aria-label={text('画布缩放控制', 'Canvas zoom controls')}
+        >
           <button
             type="button"
             className="soha-assistant-hud__btn"
             aria-label={text('放大', 'Zoom in')}
             onClick={() => stepZoom(1.18)}
           >
-            <PlusOutlined />
+            <AnimatedIcon name="plus" />
           </button>
           <button
             type="button"
@@ -640,14 +628,10 @@ export function AssistantCanvas({
             aria-label={text('缩小', 'Zoom out')}
             onClick={() => stepZoom(0.84)}
           >
-            <MinusOutlined />
+            <AnimatedIcon name="minus-circle" />
           </button>
-          <button
-            type="button"
-            className="soha-assistant-hud__btn"
-            onClick={resetView}
-          >
-            <ReloadOutlined />
+          <button type="button" className="soha-assistant-hud__btn" onClick={resetView}>
+            <AnimatedIcon name="rotate-ccw" />
             <span>{text('重置视角', 'Reset view')}</span>
           </button>
         </div>
@@ -658,9 +642,7 @@ export function AssistantCanvas({
           <span data-tone="active">
             {text('通信信道（信号流向）', 'Signal channel (flow direction)')}
           </span>
-          <span data-tone="rx">
-            {text('TX 发起 · RX 接收', 'TX Initiator · RX Recipient')}
-          </span>
+          <span data-tone="rx">{text('TX 发起 · RX 接收', 'TX Initiator · RX Recipient')}</span>
         </div>
         <span>
           {text(

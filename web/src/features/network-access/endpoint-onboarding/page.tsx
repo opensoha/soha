@@ -27,6 +27,7 @@ import {
   Collapse,
   Flex,
   Form,
+  Input,
   InputNumber,
   Select,
   Space,
@@ -34,7 +35,7 @@ import {
   Typography,
 } from 'antd'
 import type { TableColumnsType } from 'antd'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { endpointOnboardingMutations, endpointOnboardingQueries } from './queries'
 import { windowsInstallerCommand } from './installer-command'
 import { authorizedSoftwareCatalogQuery, buildSoftwareDownloads } from './software-releases'
@@ -363,10 +364,11 @@ function AdminRequests({
   )
 }
 
-function OwnDevices() {
+export function OwnEndpointDevicesSection() {
   const { localeCode, t } = useI18n()
   const { modal } = App.useApp()
   const client = useQueryClient()
+  const [keyword, setKeyword] = useState('')
   const devices = useQuery(endpointOnboardingQueries.ownDevices())
   const remove = useOperationMutation(endpointOnboardingMutations.removeOwn(client), {
     label: ['移除本人终端', 'Remove own endpoint'],
@@ -376,6 +378,22 @@ function OwnDevices() {
       evidence: statusLabel(data.status, localeCode),
     }),
   })
+  const rows = useMemo(() => {
+    const source = readableQueryData(devices) ?? []
+    const q = keyword.trim().toLowerCase()
+    if (!q) return source
+    return source.filter((row) =>
+      [
+        row.deviceId,
+        row.status,
+        statusLabel(row.status, localeCode),
+        row.blocked ? '阻断 blocked' : '正常 ok',
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(q),
+    )
+  }, [devices, keyword, localeCode])
   const denied = queryAccessDenied(devices)
   if (denied) return <ManagementState kind="no-permission" />
   const blocked = remove.blocked || devices.isFetching
@@ -384,25 +402,31 @@ function OwnDevices() {
       title: t('networkAccess.onboarding.deviceId', '设备 ID'),
       dataIndex: 'deviceId',
       ellipsis: true,
+      sorter: (a, b) => a.deviceId.localeCompare(b.deviceId),
     },
     {
       title: t('networkAccess.onboarding.status', '状态'),
       dataIndex: 'status',
+      sorter: (a, b) =>
+        statusLabel(a.status, localeCode).localeCompare(statusLabel(b.status, localeCode)),
       render: (value) => <OnboardingStatus value={value} />,
     },
     {
       title: t('networkAccess.onboarding.blocked', '阻断'),
       dataIndex: 'blocked',
+      sorter: (a, b) => Number(a.blocked) - Number(b.blocked),
       render: (value: boolean) => <BooleanTag value={value} />,
     },
     {
       title: t('networkAccess.onboarding.createdAt', '申请时间'),
       dataIndex: 'createdAt',
+      sorter: (a, b) => a.createdAt.localeCompare(b.createdAt),
       render: (value: string) => formatDateTime(value),
     },
     {
       title: t('networkAccess.onboarding.expiresAt', '有效期至'),
       dataIndex: 'expiresAt',
+      sorter: (a, b) => (a.expiresAt ?? '').localeCompare(b.expiresAt ?? ''),
       render: (value: string) => formatDateTime(value),
     },
     {
@@ -444,12 +468,25 @@ function OwnDevices() {
       <AdminTable
         rowKey="id"
         columns={columns}
-        dataSource={readableQueryData(devices) ?? []}
+        dataSource={rows}
+        enableDensity
         loading={devices.isLoading}
         refreshing={devices.isFetching}
         error={devices.error}
         hasReadData={readableQueryData(devices) !== undefined}
+        shellClassName="soha-management-table-shell"
         onRefresh={() => devices.refetch()}
+        toolbar={
+          <Input
+            allowClear
+            aria-label={t('networkAccess.onboarding.own.search', '搜索设备')}
+            className="soha-workbench-toolbar__search"
+            placeholder={t('networkAccess.onboarding.own.searchPlaceholder', '搜索设备 ID 或状态')}
+            prefix={<AnimatedIcon name="search" />}
+            value={keyword}
+            onChange={(event) => setKeyword(event.target.value)}
+          />
+        }
         empty={
           <ManagementState
             kind="empty"
@@ -464,6 +501,10 @@ function OwnDevices() {
       />
     </section>
   )
+}
+
+function OwnDevices() {
+  return <OwnEndpointDevicesSection />
 }
 
 function BulkInstallCommand({ command }: { command: string | null }) {

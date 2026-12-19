@@ -1,0 +1,63 @@
+.soha-workbench-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 32px;
+}
+
+.soha-workbench-toolbar.is-inline {
+  flex: 1 1 auto;
+  justify-content: flex-start;
+}
+
+.soha-workbench-toolbar__left,
+.soha-workbench-toolbar__right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.soha-workbench-toolbar__left {
+  flex: 1 1 auto;
+}
+
+.soha-workbench-toolbar__right {
+  margin-inline-start: auto;
+}
+
+.soha-workbench-toolbar__search {
+  width: 280px;
+  max-width: 100%;
+}
+
+.soha-workbench-toolbar__summary {
+  color: var(--soha-text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.soha-workbench-toolbar
+  :is(.ant-btn, .ant-input-affix-wrapper, .ant-select, .ant-picker, .ant-segmented) {
+  height: 32px;
+  min-height: 32px;
+}
+
+.soha-workbench-toolbar .ant-btn-icon-only {
+  width: 32px;
+  min-width: 32px;
+  padding-inline: 0;
+}
+
+.soha-workbench-toolbar .ant-segmented {
+  padding: 2px;
+}
+
+.soha-workbench-toolbar .ant-segmented-item-label {
+  min-height: 28px;
+  line-height: 28px;
+}

@@ -2,14 +2,10 @@ import { Html, Line, RoundedBox } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import type { ThreeEvent } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
-import { CanvasTexture, Color, DoubleSide, Object3D, QuadraticBezierCurve3, SRGBColorSpace, Shape, Vector3 } from 'three'
+import { CanvasTexture, Color, DoubleSide, Object3D, SRGBColorSpace, Shape } from 'three'
 import type { InstancedMesh, Mesh } from 'three'
-import type {
-  DeviceTelemetryMetrics,
-  MachineRoomOverlayMode,
-  RackTelemetrySummary,
-} from './rack-telemetry'
-import { ratioColor, telemetryColor } from './rack-telemetry'
+import type { RackCapacitySummary } from './rack-telemetry'
+import { ratioColor } from './rack-telemetry'
 import type { SpaceProceduralTextures } from './r3f-textures'
 import type { SpaceThemePalette } from './r3f-theme'
 
@@ -35,12 +31,8 @@ export const RACK_UNIT = 0.06
 
 const RACK_HEADER_CACHE = new Map<string, CanvasTexture>()
 
-function getRackTelemetryTexture(
-  summary: RackTelemetrySummary,
-  overlayMode: MachineRoomOverlayMode,
-  isDark: boolean,
-): CanvasTexture {
-  const key = `${summary.rackId}|${summary.rackLabel}|${summary.avgCpuPct}|${summary.outletTempC}|${summary.powerKw}|${summary.rxGbps}|${summary.portsUp}|${overlayMode}|${isDark ? 'd' : 'l'}`
+function getRackCapacityTexture(summary: RackCapacitySummary, isDark: boolean): CanvasTexture {
+  const key = `${summary.rackId}|${summary.rackLabel}|${summary.usedUnits}|${summary.totalUnits}|${summary.mountedCount}|${isDark ? 'd' : 'l'}`
   const existing = RACK_HEADER_CACHE.get(key)
   if (existing) return existing
 
@@ -51,7 +43,7 @@ function getRackTelemetryTexture(
   canvas.height = h
   const ctx = canvas.getContext('2d')!
 
-  const statusHex = telemetryColor(summary.health)
+  const statusHex = summary.usedUnits > 0 ? ratioColor(summary.utilizationPct) : '#64748b'
   ctx.clearRect(0, 0, w, h)
   ctx.beginPath()
   ctx.roundRect(4, 4, w - 8, h - 8, 16)
@@ -78,27 +70,17 @@ function getRackTelemetryTexture(
   ctx.fillText(uText, w - 20, 35)
   ctx.textAlign = 'left'
 
-  const line2 =
-    overlayMode === 'network'
-      ? `SNMP ${summary.portsUp}/${summary.portsTotal} UP · ${(summary.rxGbps + summary.txGbps).toFixed(1)} Gbps`
-      : overlayMode === 'thermal'
-        ? `TEMP ${summary.outletTempC}°C · PWR ${summary.powerKw}/${summary.powerCapKw}kW`
-        : `CPU ${summary.avgCpuPct}% · ${summary.outletTempC}°C · ${summary.powerKw}kW`
+  const line2 = `${summary.mountedCount} 台设备 · 空闲 ${summary.freeUnits}U`
 
-  ctx.font = '600 19px ui-monospace, SFMono-Regular, Menlo, monospace'
+  ctx.font = '600 19px system-ui, -apple-system, "PingFang SC", sans-serif'
   ctx.fillStyle = isDark ? '#cbd5e1' : '#334155'
   ctx.fillText(line2, 22, 76)
 
-  const fillPct =
-    overlayMode === 'network'
-      ? Math.min(100, Math.round(((summary.rxGbps + summary.txGbps) / 30) * 100))
-      : overlayMode === 'thermal'
-        ? Math.min(100, Math.round(((summary.outletTempC - 18) / 26) * 100))
-        : summary.avgCpuPct
+  const fillPct = summary.utilizationPct
   ctx.fillStyle = isDark ? 'rgba(148,163,184,0.22)' : 'rgba(15,23,42,0.1)'
   ctx.fillRect(22, 95, w - 44, 6)
-  ctx.fillStyle = ratioColor(fillPct)
-  ctx.fillRect(22, 95, Math.max(8, ((w - 44) * fillPct) / 100), 6)
+  ctx.fillStyle = statusHex
+  ctx.fillRect(22, 95, fillPct > 0 ? Math.max(8, ((w - 44) * fillPct) / 100) : 0, 6)
 
   const tex = new CanvasTexture(canvas)
   tex.colorSpace = SRGBColorSpace
@@ -506,9 +488,7 @@ export function OfficeSeatModel({
               />
             )}
             <span className="space-map-r3f-pill__title">{item.label}</span>
-            {item.personName && (
-              <span className="space-map-r3f-pill__sub">{item.personName}</span>
-            )}
+            {item.personName && <span className="space-map-r3f-pill__sub">{item.personName}</span>}
           </div>
         </Html>
       )}
@@ -944,8 +924,7 @@ export function RackCabinetModel({
   motion,
   showLabel,
   ghost,
-  telemetry,
-  overlayMode = 'standard',
+  capacity,
   onSelect,
   onDoubleClick,
   onHover,
@@ -959,8 +938,7 @@ export function RackCabinetModel({
   motion: boolean
   showLabel: boolean
   ghost?: boolean
-  telemetry?: RackTelemetrySummary
-  overlayMode?: MachineRoomOverlayMode
+  capacity?: RackCapacitySummary
   onSelect?: (id: string) => void
   onDoubleClick?: (id: string) => void
   onHover?: (id: string | undefined) => void
@@ -974,26 +952,13 @@ export function RackCabinetModel({
   const emissiveIntensity = selected ? 0.22 : hovered ? 0.1 : 0
 
   const headerTexture = useMemo(
-    () => (telemetry && !ghost ? getRackTelemetryTexture(telemetry, overlayMode, theme.isDark) : null),
-    [ghost, overlayMode, telemetry, theme.isDark],
+    () => (capacity && !ghost ? getRackCapacityTexture(capacity, theme.isDark) : null),
+    [capacity, ghost, theme.isDark],
   )
 
-  const metricRatio = useMemo(() => {
-    if (!telemetry) return 0.35
-    if (overlayMode === 'network') {
-      return Math.min(1, Math.max(0.08, (telemetry.rxGbps + telemetry.txGbps) / 28))
-    }
-    if (overlayMode === 'thermal') {
-      return Math.min(1, Math.max(0.08, (telemetry.outletTempC - 18) / 26))
-    }
-    return Math.min(1, Math.max(0.08, telemetry.avgCpuPct / 100))
-  }, [overlayMode, telemetry])
-
-  const barColor = telemetry
-    ? overlayMode === 'standard'
-      ? telemetryColor(telemetry.health)
-      : ratioColor(Math.round(metricRatio * 100))
-    : theme.accentSecondary
+  const metricRatio = capacity ? Math.max(0.06, capacity.utilizationPct / 100) : 0.06
+  const barColor =
+    capacity && capacity.usedUnits > 0 ? ratioColor(capacity.utilizationPct) : theme.accentSecondary
   const barHeight = Math.max(0.12, (height - RACK_BASE - 0.12) * metricRatio)
 
   return (
@@ -1087,7 +1052,7 @@ export function RackCabinetModel({
         )),
       )}
 
-      {!ghost && telemetry && (
+      {!ghost && capacity && (
         <group position={[-halfW, RACK_BASE + 0.06, RACK_DEPTH / 2 + 0.008]}>
           <mesh position={[0, (height - RACK_BASE - 0.12) / 2, 0]}>
             <boxGeometry args={[0.026, height - RACK_BASE - 0.12, 0.012]} />
@@ -1098,7 +1063,7 @@ export function RackCabinetModel({
             <meshStandardMaterial
               color={barColor}
               emissive={barColor}
-              emissiveIntensity={overlayMode === 'standard' ? 0.85 : 1.35}
+              emissiveIntensity={0.85}
               roughness={0.2}
             />
           </mesh>
@@ -1119,11 +1084,11 @@ export function RackCabinetModel({
         <mesh key={sx} position={[sx, (height + RACK_BASE) / 2, -0.02]}>
           <boxGeometry args={[0.018, height - RACK_BASE - 0.04, RACK_DEPTH - 0.14]} />
           <meshStandardMaterial
-            color={overlayMode === 'thermal' && telemetry ? barColor : theme.rackOuter}
+            color={theme.rackOuter}
             roughness={0.48}
             metalness={0.62}
             transparent
-            opacity={ghost ? 0.25 : overlayMode === 'thermal' ? 0.36 : 0.4}
+            opacity={ghost ? 0.25 : 0.4}
           />
         </mesh>
       ))}
@@ -1190,8 +1155,6 @@ export function EquipmentAssetModel({
   motion,
   showLabel,
   ghost,
-  telemetry,
-  overlayMode = 'standard',
   onSelect,
   onDoubleClick,
   onHover,
@@ -1206,8 +1169,6 @@ export function EquipmentAssetModel({
   motion: boolean
   showLabel: boolean
   ghost?: boolean
-  telemetry?: DeviceTelemetryMetrics
-  overlayMode?: MachineRoomOverlayMode
   onSelect?: (id: string) => void
   onDoubleClick?: (id: string) => void
   onHover?: (id: string | undefined) => void
@@ -1220,16 +1181,6 @@ export function EquipmentAssetModel({
   const baseY = mounted && item.startUnit ? RACK_BASE + (item.startUnit - 1) * RACK_UNIT : 0.03
   const px = rack?.x ?? item.x
   const pz = rack?.y ?? item.y
-
-  const statusHex = telemetry
-    ? overlayMode === 'load'
-      ? ratioColor(telemetry.cpuPct)
-      : overlayMode === 'thermal'
-        ? ratioColor(Math.round(((telemetry.tempC - 18) / 26) * 100))
-        : overlayMode === 'network'
-          ? ratioColor(Math.min(100, Math.round(((telemetry.rxMbps + telemetry.txMbps) / 16000) * 100)))
-          : telemetryColor(telemetry.health)
-    : '#10b981'
 
   const bodyColor =
     item.kind === 'switch'
@@ -1245,20 +1196,8 @@ export function EquipmentAssetModel({
         ? textures.deviceFront
         : textures.serverFront
 
-  const emissiveTint = selected
-    ? theme.selectionColor
-    : hovered
-      ? theme.hoverColor
-      : overlayMode !== 'standard' && telemetry
-        ? statusHex
-        : '#000000'
-  const emissiveIntensity = selected
-    ? 0.36
-    : hovered
-      ? 0.18
-      : overlayMode !== 'standard' && telemetry
-        ? 0.28
-        : 0
+  const emissiveTint = selected ? theme.selectionColor : hovered ? theme.hoverColor : '#000000'
+  const emissiveIntensity = selected ? 0.36 : hovered ? 0.18 : 0
 
   return (
     <group
@@ -1329,18 +1268,6 @@ export function EquipmentAssetModel({
         </mesh>
       )}
 
-      {!ghost && telemetry && (
-        <mesh position={[breadth / 2 - 0.045, height / 2, (mounted ? 0.04 : 0) + depth / 2 + 0.009]}>
-          <boxGeometry args={[0.04, Math.max(0.022, height * 0.58), 0.01]} />
-          <meshStandardMaterial
-            color={statusHex}
-            emissive={statusHex}
-            emissiveIntensity={1.35}
-            roughness={0.2}
-          />
-        </mesh>
-      )}
-
       {mounted && (selected || hovered) && !ghost && (
         <mesh position={[0, height / 2, RACK_DEPTH / 2 + 0.012]}>
           <boxGeometry args={[breadth + 0.05, height + 0.022, 0.016]} />
@@ -1368,83 +1295,11 @@ export function EquipmentAssetModel({
                 {item.unitHeight && item.unitHeight > 1
                   ? `–${item.startUnit + item.unitHeight - 1}`
                   : ''}
-                {telemetry ? ` · ${telemetry.cpuPct}%` : ''}
               </span>
             )}
           </div>
         </Html>
       )}
-    </group>
-  )
-}
-
-export function MachineRoomFiberLinks3D({
-  placements,
-  overlayMode,
-  theme,
-}: {
-  placements: ScenePlacement[]
-  overlayMode: MachineRoomOverlayMode
-  theme: SpaceThemePalette
-}) {
-  const racks = useMemo(() => placements.filter((p) => p.kind === 'rack'), [placements])
-  const standaloneNet = useMemo(
-    () => placements.filter((p) => !p.rackId && (p.kind === 'network_device' || p.kind === 'switch')),
-    [placements],
-  )
-
-  const links = useMemo(() => {
-    if (racks.length < 2) return []
-    const anchor = racks[0]
-    const anchorY = RACK_BASE + (anchor.rackUnits ?? 42) * RACK_UNIT + 0.14
-    const result: Array<{ id: string; points: [number, number, number][]; color: string }> = []
-
-    for (let i = 1; i < racks.length; i += 1) {
-      const target = racks[i]
-      const targetY = RACK_BASE + (target.rackUnits ?? 42) * RACK_UNIT + 0.14
-      const midY = Math.max(anchorY, targetY) + 0.55 + i * 0.12
-      const curve = new QuadraticBezierCurve3(
-        new Vector3(anchor.x, anchorY, anchor.y),
-        new Vector3((anchor.x + target.x) / 2, midY, (anchor.y + target.y) / 2),
-        new Vector3(target.x, targetY, target.y),
-      )
-      result.push({
-        id: `${anchor.id}->${target.id}`,
-        points: curve.getPoints(20).map((v) => [v.x, v.y, v.z]),
-        color: overlayMode === 'network' ? '#22d3ee' : theme.primary,
-      })
-    }
-
-    for (const dev of standaloneNet) {
-      const curve = new QuadraticBezierCurve3(
-        new Vector3(anchor.x, anchorY, anchor.y),
-        new Vector3((anchor.x + dev.x) / 2, anchorY + 0.4, (anchor.y + dev.y) / 2),
-        new Vector3(dev.x, 0.34, dev.y),
-      )
-      result.push({
-        id: `${anchor.id}->${dev.id}`,
-        points: curve.getPoints(20).map((v) => [v.x, v.y, v.z]),
-        color: overlayMode === 'network' ? '#10b981' : theme.accentSecondary,
-      })
-    }
-
-    return result
-  }, [overlayMode, racks, standaloneNet, theme.accentSecondary, theme.primary])
-
-  if (links.length === 0) return null
-
-  return (
-    <group>
-      {links.map((link) => (
-        <Line
-          key={link.id}
-          points={link.points}
-          color={link.color}
-          lineWidth={overlayMode === 'network' ? 2.6 : 1.3}
-          transparent
-          opacity={overlayMode === 'network' ? 0.92 : 0.42}
-        />
-      ))}
     </group>
   )
 }
@@ -1608,7 +1463,11 @@ export function ArchitecturalFloor({
         position={[width / 2, -0.12, depth / 2]}
         receiveShadow
       >
-        <meshStandardMaterial color={edgeColor} roughness={0.55} metalness={isMachine ? 0.4 : 0.15} />
+        <meshStandardMaterial
+          color={edgeColor}
+          roughness={0.55}
+          metalness={isMachine ? 0.4 : 0.15}
+        />
       </RoundedBox>
 
       <mesh
@@ -1643,19 +1502,35 @@ export function ArchitecturalFloor({
 
       <mesh position={[width / 2, curbHeight / 2, -curbThick / 2]} receiveShadow>
         <boxGeometry args={[width + curbThick * 2, curbHeight, curbThick]} />
-        <meshStandardMaterial color={curbColor} roughness={0.4} metalness={isMachine ? 0.5 : 0.18} />
+        <meshStandardMaterial
+          color={curbColor}
+          roughness={0.4}
+          metalness={isMachine ? 0.5 : 0.18}
+        />
       </mesh>
       <mesh position={[width / 2, curbHeight / 2, depth + curbThick / 2]} receiveShadow>
         <boxGeometry args={[width + curbThick * 2, curbHeight, curbThick]} />
-        <meshStandardMaterial color={curbColor} roughness={0.4} metalness={isMachine ? 0.5 : 0.18} />
+        <meshStandardMaterial
+          color={curbColor}
+          roughness={0.4}
+          metalness={isMachine ? 0.5 : 0.18}
+        />
       </mesh>
       <mesh position={[-curbThick / 2, curbHeight / 2, depth / 2]} receiveShadow>
         <boxGeometry args={[curbThick, curbHeight, depth]} />
-        <meshStandardMaterial color={curbColor} roughness={0.4} metalness={isMachine ? 0.5 : 0.18} />
+        <meshStandardMaterial
+          color={curbColor}
+          roughness={0.4}
+          metalness={isMachine ? 0.5 : 0.18}
+        />
       </mesh>
       <mesh position={[width + curbThick / 2, curbHeight / 2, depth / 2]} receiveShadow>
         <boxGeometry args={[curbThick, curbHeight, depth]} />
-        <meshStandardMaterial color={curbColor} roughness={0.4} metalness={isMachine ? 0.5 : 0.18} />
+        <meshStandardMaterial
+          color={curbColor}
+          roughness={0.4}
+          metalness={isMachine ? 0.5 : 0.18}
+        />
       </mesh>
 
       <mesh position={[width / 2, curbHeight + 0.28, -curbThick / 2]}>

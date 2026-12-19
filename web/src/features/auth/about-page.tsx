@@ -1,15 +1,5 @@
-import {
-  AppstoreOutlined,
-  CloudServerOutlined,
-  ClusterOutlined,
-  DeploymentUnitOutlined,
-  RadarChartOutlined,
-  RobotOutlined,
-  SafetyCertificateOutlined,
-  UserOutlined,
-} from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { Button, Space, Tag, Typography } from 'antd'
-import { useNavigate } from 'react-router-dom'
 import './about-page.css'
 
 const { Paragraph, Text, Title } = Typography
@@ -20,48 +10,46 @@ const CAPABILITY_PILLARS = [
     domain: 'Kubernetes',
     title: '容器与集群控制面',
     desc: '多集群统一纳管、工作负载编排、实时容器终端日志与服务网络拓扑排障。',
-    icon: <ClusterOutlined />,
+    icon: <AnimatedIcon name="cluster" />,
   },
   {
     key: 'compute',
     domain: 'Compute & VM',
-    title: '异构计算与虚拟化',
-    desc: '打通 Proxmox VE、KubeVirt 虚拟机与容器运行时主机，统一镜像、规格与任务调度。',
-    icon: <CloudServerOutlined />,
+    title: '计算资源与虚拟化',
+    desc: '打通 Proxmox VE、KubeVirt 虚拟机与 Docker 运行时主机，统一镜像、规格与容器编排治理。',
+    icon: <AnimatedIcon name="server" />,
   },
   {
     key: 'delivery',
     domain: 'Continuous Delivery',
-    title: '声明式应用交付',
-    desc: '面向多环境发布看板、金丝雀批次推进、变更审批门禁与全流程构建执行回溯。',
-    icon: <DeploymentUnitOutlined />,
+    title: '持续交付与发布',
+    desc: '面向多环境发布看板、金丝雀批次推进、Docker Compose 交付与变更审批门禁回溯。',
+    icon: <AnimatedIcon name="rocket" />,
   },
   {
     key: 'observability',
     domain: 'Observability',
     title: '全栈可观测与告警',
     desc: '联动指标、日志、分布式链路追踪与告警收敛通道，快速定位线上异常根因。',
-    icon: <RadarChartOutlined />,
+    icon: <AnimatedIcon name="radar" />,
   },
   {
     key: 'ai',
     domain: 'Heya AI Gateway',
-    title: '智能副驾与模型网关',
-    desc: '受控 MCP 工具调用、高风险操作人工确认、个人访问凭据轮换与多模型路由治理。',
-    icon: <RobotOutlined />,
+    title: 'Heya 智能副驾与治理',
+    desc: '受控 MCP 工具调用、高风险操作人工确认、个人访问密钥 (PAT) 轮换与多模型网关治理。',
+    icon: <AnimatedIcon name="bot" />,
   },
   {
     key: 'portal',
-    domain: 'Zero-Trust Portal',
-    title: '统一身份与应用门户',
-    desc: '提供 OIDC、SAML 与反向代理单点登录入口，结合多因素认证与细粒度访问审计。',
-    icon: <SafetyCertificateOutlined />,
+    domain: 'Enterprise Portal',
+    title: '企业门户与应用托管',
+    desc: '聚合企业应用单点登录、工作区托管作品、统一待办收件箱与多因素身份认证审计。',
+    icon: <AnimatedIcon name="shield-check" />,
   },
 ] as const
 
 export function AboutPage() {
-  const navigate = useNavigate()
-
   return (
     <div className="soha-page soha-about-page">
       <div className="soha-about-hero-bezel">
@@ -133,16 +121,22 @@ export function AboutPage() {
           <Text type="secondary">Soha 由 OpenSoha 社区维护，开源、自托管。</Text>
         </div>
         <Space size={8} wrap>
-          <Button icon={<UserOutlined />} size="small" onClick={() => navigate('/portal/profile')}>
-            个人中心
+          <Button
+            icon={<AnimatedIcon name="book" />}
+            href="https://docs.opensoha.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            公开文档
           </Button>
           <Button
-            icon={<AppstoreOutlined />}
-            size="small"
+            icon={<AnimatedIcon name="globe" />}
             type="primary"
-            onClick={() => navigate('/portal')}
+            href="https://opensoha.com/"
+            target="_blank"
+            rel="noopener noreferrer"
           >
-            门户首页
+            访问官网
           </Button>
         </Space>
       </footer>

@@ -18507,6 +18507,26 @@
         },
         {
           "in": "query",
+          "name": "sortBy",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "sortOrder",
+          "required": false,
+          "schema": {
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
           "name": "page",
           "required": false,
           "schema": {
@@ -18679,6 +18699,50 @@
           "schema": {
             "type": "string"
           }
+        },
+        {
+          "in": "query",
+          "name": "sortBy",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "sortOrder",
+          "required": false,
+          "schema": {
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "page",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "in": "query",
+          "name": "pageSize",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "in": "query",
+          "name": "limit",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
         }
       ],
       "responses": {
@@ -18838,6 +18902,50 @@
           "schema": {
             "type": "string"
           }
+        },
+        {
+          "in": "query",
+          "name": "sortBy",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "sortOrder",
+          "required": false,
+          "schema": {
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "page",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "in": "query",
+          "name": "pageSize",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "in": "query",
+          "name": "limit",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
         }
       ],
       "responses": {
@@ -18904,6 +19012,26 @@
           "name": "environment",
           "required": false,
           "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "sortBy",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "sortOrder",
+          "required": false,
+          "schema": {
+            "enum": [
+              "asc",
+              "desc"
+            ],
             "type": "string"
           }
         },
@@ -19780,6 +19908,58 @@
           "required": false,
           "schema": {
             "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "search",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "sortBy",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "sortOrder",
+          "required": false,
+          "schema": {
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "page",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "in": "query",
+          "name": "pageSize",
+          "required": false,
+          "schema": {
+            "type": "integer"
+          }
+        },
+        {
+          "in": "query",
+          "name": "limit",
+          "required": false,
+          "schema": {
+            "type": "integer"
           }
         }
       ],
@@ -26589,51 +26769,6 @@
         }
       }
     },
-    "GET /portal/recent": {
-      "operationId": "listPortalRecentLaunches",
-      "parameters": [
-        {
-          "in": "query",
-          "name": "limit",
-          "required": false,
-          "schema": {
-            "type": "integer"
-          }
-        }
-      ],
-      "responses": {
-        "200": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/IdentityApplicationLaunchListEnvelope"
-              }
-            }
-          }
-        },
-        "401": {
-          "$ref": "#/components/responses/Error"
-        }
-      }
-    },
-    "GET /portal/security": {
-      "operationId": "getPortalSecuritySummary",
-      "parameters": [],
-      "responses": {
-        "200": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PortalSecuritySummaryEnvelope"
-              }
-            }
-          }
-        },
-        "401": {
-          "$ref": "#/components/responses/Error"
-        }
-      }
-    },
     "GET /readyz": {
       "operationId": "getReadyz",
       "parameters": [],
@@ -28285,6 +28420,26 @@
         },
         {
           "in": "query",
+          "name": "sortBy",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "sortOrder",
+          "required": false,
+          "schema": {
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
           "name": "page",
           "required": false,
           "schema": {
@@ -28370,6 +28525,26 @@
           "name": "search",
           "required": false,
           "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "sortBy",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "sortOrder",
+          "required": false,
+          "schema": {
+            "enum": [
+              "asc",
+              "desc"
+            ],
             "type": "string"
           }
         },
@@ -28806,9 +28981,53 @@
         },
         {
           "in": "query",
+          "name": "owner",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "team",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "env",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
           "name": "search",
           "required": false,
           "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "sortBy",
+          "required": false,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "in": "query",
+          "name": "sortOrder",
+          "required": false,
+          "schema": {
+            "enum": [
+              "asc",
+              "desc"
+            ],
             "type": "string"
           }
         },
@@ -89911,21 +90130,6 @@
       ],
       "type": "object"
     },
-    "IdentityApplicationLaunchListEnvelope": {
-      "additionalProperties": false,
-      "properties": {
-        "items": {
-          "items": {
-            "$ref": "#/components/schemas/IdentityApplicationLaunch"
-          },
-          "type": "array"
-        }
-      },
-      "required": [
-        "items"
-      ],
-      "type": "object"
-    },
     "IdentityApplicationListEnvelope": {
       "additionalProperties": false,
       "properties": {
@@ -128431,18 +128635,6 @@
         "linkedSources",
         "mfaEnabled",
         "principal"
-      ],
-      "type": "object"
-    },
-    "PortalSecuritySummaryEnvelope": {
-      "additionalProperties": false,
-      "properties": {
-        "data": {
-          "$ref": "#/components/schemas/PortalSecuritySummary"
-        }
-      },
-      "required": [
-        "data"
       ],
       "type": "object"
     },

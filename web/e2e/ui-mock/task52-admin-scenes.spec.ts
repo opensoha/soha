@@ -130,7 +130,7 @@ const cases = [
     path: '/portal/applications/qa-console',
     name: app.name,
   },
-  { route: '/portal/security', path: '/portal/security', name: security.principal.email },
+  { route: '/portal/profile?tab=security', path: '/auth/profile', name: security.principal.email },
   { route: '/settings/login', path: '/settings/identity', name: '研发统一登录' },
   { route: '/settings/source-control', path: '/system-integrations', name: source.name },
   {
@@ -319,7 +319,27 @@ async function mocks(context: BrowserContext, page: Page, detail = plugin) {
     if (path === '/portal/bootstrap')
       return { body: { data: { applications: [app], favorites: [], recent: [], security } } }
     if (path === '/portal/applications/qa-console') return { body: { data: app } }
-    if (path === '/portal/security') return { body: { data: security } }
+    if (path === '/auth/profile')
+      return {
+        body: {
+          data: {
+            userId: security.principal.userId,
+            username: security.principal.userName,
+            displayName: security.principal.userName,
+            email: security.principal.email,
+            status: 'active',
+            roles: security.principal.roles,
+            teams: security.principal.teams,
+            projects: [],
+            tags: [],
+            identities: [],
+            sessions: [],
+          },
+        },
+      }
+    if (path === '/auth/providers') return { body: { data: [] } }
+    if (path === '/ai-gateway/personal-access-tokens') return { body: { data: [] } }
+    if (path === '/network-access/endpoint-onboarding/own') return { body: { data: [] } }
     if (path === '/identity/capabilities')
       return {
         body: {
@@ -897,7 +917,10 @@ for (const status of [403, 503]) {
 test('plugin configuration keeps its draft after an unknown result', async ({ context, page }) => {
   const { state, evidence } = await mocks(context, page)
   await page.goto('/plugins/installed/qa-plugin')
-  await page.getByRole('main').getByRole('button', { name: /配\s*置$/ }).click()
+  await page
+    .getByRole('main')
+    .getByRole('button', { name: /配\s*置$/ })
+    .click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('服务地址', { exact: true }).fill('https://draft.example.test')
   await dialog.getByRole('button', { name: /保\s*存/ }).click()
@@ -1102,12 +1125,11 @@ test('Portal dark and narrow security view supports keyboard and reduced motion'
   await switchThemeMode(page, 'dark')
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto('/portal/security')
-  await expect(page.getByText(security.principal.email).first()).toBeVisible()
-  await verifyGeometry(page, page.getByRole('button', { name: '刷新安全记录' }))
+  await page.goto('/portal/profile?tab=security')
+  await expect(page.getByText('多因素认证 (MFA)')).toBeVisible()
   await page.keyboard.press('Tab')
   await page.screenshot({
-    path: info.outputPath('portal-security-narrow.png'),
+    path: info.outputPath('portal-profile-security-narrow.png'),
     fullPage: true,
     animations: 'disabled',
   })

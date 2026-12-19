@@ -207,7 +207,9 @@ describe('PortalInboxPage', () => {
   it('shows actionable counts, source degradation, and detail, then approves with the digest', async () => {
     await render()
     expect(mocks.get).toHaveBeenCalledWith('/portal/inbox?view=actionable&limit=200')
-    expect(container.querySelector('.soha-inbox-toolbar h1')?.textContent).toBe('Inbox')
+    expect(container.querySelector('section[aria-label="Inbox"]')).not.toBeNull()
+    expect(container.querySelector('.soha-inbox-queue .soha-inbox-views')).not.toBeNull()
+    expect(container.querySelector('h1')).toBeNull()
     expect(container.textContent).toContain('Governance source timed out.')
     expect(container.querySelector('article')?.textContent).toContain('Billing engineering')
     expect(container.querySelector('article')?.textContent).toContain('billing-api@sha256:6046')
@@ -303,7 +305,11 @@ describe('PortalInboxPage', () => {
     await click(container.querySelectorAll<HTMLButtonElement>('.soha-inbox-filter')[1])
     const search = container.querySelector<HTMLInputElement>('input[aria-label="Search inbox"]')!
     await typeInto(search, '  billing-api  ')
-    await click(button('Run search'))
+    await act(async () => {
+      search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      search.dispatchEvent(new KeyboardEvent('keypress', { key: 'Enter', bubbles: true }))
+    })
+    await flush()
     expect(mocks.get).toHaveBeenCalledWith(
       '/portal/inbox?category=delivery&view=submitted&query=billing-api&limit=200',
     )
@@ -357,7 +363,9 @@ describe('PortalInboxPage', () => {
     expect(inspector?.hidden).toBe(false)
     expect(inspector?.textContent).toContain(inquiry.title)
 
-    const closeBtn = inspector?.querySelector<HTMLButtonElement>('.soha-split-card-drawer__close-btn')
+    const closeBtn = inspector?.querySelector<HTMLButtonElement>(
+      '.soha-split-card-drawer__close-btn',
+    )
     expect(closeBtn).not.toBeNull()
     await click(closeBtn!)
     expect(inspector?.hidden).toBe(true)

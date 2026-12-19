@@ -40,7 +40,7 @@ func New(db *gorm.DB) *Repository {
 
 func (r *Repository) FindByLogin(ctx context.Context, login string) (User, error) {
 	row := dbtx.DB(ctx, r.db).Raw(`
-		SELECT id, username, email, display_name, status, tags, preferences, authz_version
+		SELECT id, username, email, display_name, status, tags, preferences, authz_version, created_at
 		FROM users
 		WHERE username = ? OR email = ?
 		LIMIT 1
@@ -50,7 +50,7 @@ func (r *Repository) FindByLogin(ctx context.Context, login string) (User, error
 
 func (r *Repository) FindByEmail(ctx context.Context, email string) (User, error) {
 	row := dbtx.DB(ctx, r.db).Raw(`
-		SELECT id, username, email, display_name, status, tags, preferences, authz_version
+		SELECT id, username, email, display_name, status, tags, preferences, authz_version, created_at
 		FROM users
 		WHERE email = ?
 		LIMIT 1
@@ -60,7 +60,7 @@ func (r *Repository) FindByEmail(ctx context.Context, email string) (User, error
 
 func (r *Repository) GetByID(ctx context.Context, userID string) (User, error) {
 	row := dbtx.DB(ctx, r.db).Raw(`
-		SELECT id, username, email, display_name, status, tags, preferences, authz_version
+		SELECT id, username, email, display_name, status, tags, preferences, authz_version, created_at
 		FROM users
 		WHERE id = ?
 		LIMIT 1
@@ -1340,7 +1340,8 @@ func scanUser(row *sql.Row) (User, error) {
 	var user User
 	var tags []byte
 	var preferences []byte
-	if err := row.Scan(&user.ID, &user.Username, &user.Email, &user.DisplayName, &user.Status, &tags, &preferences, &user.AuthzVersion); err != nil {
+	var createdAt sql.NullTime
+	if err := row.Scan(&user.ID, &user.Username, &user.Email, &user.DisplayName, &user.Status, &tags, &preferences, &user.AuthzVersion, &createdAt); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return User{}, ErrNotFound
 		}
@@ -1354,6 +1355,9 @@ func scanUser(row *sql.Row) (User, error) {
 	}
 	if user.AuthzVersion < 1 {
 		user.AuthzVersion = 1
+	}
+	if createdAt.Valid {
+		user.CreatedAt = createdAt.Time.UTC()
 	}
 	return user, nil
 }

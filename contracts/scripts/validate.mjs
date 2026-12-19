@@ -350,8 +350,6 @@ const requiredOpenapiFixtureSchemas = [
   "IdentityRuntimeCapabilityEnvelope",
   "IdentityApplication",
   "IdentityApplicationEnvelope",
-  "IdentityApplicationLaunchListEnvelope",
-  "PortalSecuritySummaryEnvelope",
   "PortalBootstrapEnvelope",
   "PortalApplicationListEnvelope",
   "PortalLaunchRequest",

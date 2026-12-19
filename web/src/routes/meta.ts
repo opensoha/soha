@@ -137,6 +137,7 @@ function deriveWorkspaceFromPath(pathname: string, requiresAuth: boolean): Works
   if (
     pathname === '/login' ||
     pathname === '/about' ||
+    pathname === '/portal/profile' ||
     pathname.startsWith('/auth/') ||
     pathname.startsWith('/login/') ||
     pathname.startsWith('/account/')
@@ -169,6 +170,9 @@ export function getRouteWorkspace(route: RouteMeta): WorkspaceType | null {
 }
 
 function deriveWorkbenchIdFromPath(pathname: string): WorkbenchId | null {
+  if (pathname === '/portal/profile' || pathname.startsWith('/portal/profile/')) {
+    return null
+  }
   if (pathname.startsWith('/portal')) {
     return 'home'
   }

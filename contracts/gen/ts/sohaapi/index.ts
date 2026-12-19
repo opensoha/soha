@@ -12466,38 +12466,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/portal/recent": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listPortalRecentLaunches"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/portal/security": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getPortalSecuritySummary"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/portal/inbox": {
         parameters: {
             query?: never;
@@ -20579,9 +20547,6 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
-        IdentityApplicationLaunchListEnvelope: {
-            items: components["schemas"]["IdentityApplicationLaunch"][];
-        };
         PortalSecuritySummary: {
             principal: components["schemas"]["Principal"];
             mfaEnabled: boolean;
@@ -20589,9 +20554,6 @@ export interface components {
             activeSession: number;
             /** Format: date-time */
             recentLoginAt?: string;
-        };
-        PortalSecuritySummaryEnvelope: {
-            data: components["schemas"]["PortalSecuritySummary"];
         };
         PortalBootstrap: {
             principal: components["schemas"]["Principal"];
@@ -25955,6 +25917,8 @@ export interface components {
             tags: string[];
             identities?: components["schemas"]["LinkedIdentity"][];
             sessions?: components["schemas"]["UserSessionRecord"][];
+            /** Format: date-time */
+            createdAt?: string;
             /** Format: date-time */
             lastLoginAt?: string;
         };
@@ -44474,9 +44438,7 @@ export type IdentityApplicationOnboardingEnvelope = components['schemas']['Ident
 export type IdentityApplicationEnvelope = components['schemas']['IdentityApplicationEnvelope'];
 export type IdentityApplicationListEnvelope = components['schemas']['IdentityApplicationListEnvelope'];
 export type IdentityApplicationLaunch = components['schemas']['IdentityApplicationLaunch'];
-export type IdentityApplicationLaunchListEnvelope = components['schemas']['IdentityApplicationLaunchListEnvelope'];
 export type PortalSecuritySummary = components['schemas']['PortalSecuritySummary'];
-export type PortalSecuritySummaryEnvelope = components['schemas']['PortalSecuritySummaryEnvelope'];
 export type PortalBootstrap = components['schemas']['PortalBootstrap'];
 export type PortalBootstrapEnvelope = components['schemas']['PortalBootstrapEnvelope'];
 export type PortalApplicationListEnvelope = components['schemas']['PortalApplicationListEnvelope'];
@@ -73182,50 +73144,6 @@ export interface operations {
             };
             401: components["responses"]["Error"];
             404: components["responses"]["Error"];
-        };
-    };
-    listPortalRecentLaunches: {
-        parameters: {
-            query?: {
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Recent application launches for the current principal. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["IdentityApplicationLaunchListEnvelope"];
-                };
-            };
-            401: components["responses"]["Error"];
-        };
-    };
-    getPortalSecuritySummary: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Current principal security summary. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PortalSecuritySummaryEnvelope"];
-                };
-            };
-            401: components["responses"]["Error"];
         };
     };
     listPortalInboxItems: {

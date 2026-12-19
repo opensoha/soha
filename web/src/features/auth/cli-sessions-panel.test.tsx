@@ -60,8 +60,10 @@ async function mount() {
   await flush()
 }
 function button(text: string) {
-  return [...document.querySelectorAll('button')].find((item) =>
-    item.textContent?.replace(/\s/g, '').includes(text.replace(/\s/g, '')),
+  return [...document.querySelectorAll('button')].find(
+    (item) =>
+      item.getAttribute('aria-label') === text ||
+      item.textContent?.replace(/\s/g, '').includes(text.replace(/\s/g, '')),
   )!
 }
 async function click(text: string) {
@@ -111,11 +113,15 @@ describe('personal CLI sessions', () => {
     await act(async () => useAuthStore.setState({ user: { ...user, userId: 'other-user' } }))
     await flush()
     expect(vi.mocked(cliAuthApi.sessions).mock.calls.slice(before)).toEqual([[undefined]])
-    expect(container.textContent).toContain('第 1 页')
+    expect(container.querySelector('[aria-current="page"]')?.textContent).toBe('1')
     expect(container.textContent).not.toContain('second-terminal')
+    expect(button('上一页').disabled).toBe(true)
   })
   it('requires confirmation, refreshes after revocation and retains read error feedback', async () => {
-    vi.mocked(cliAuthApi.sessions).mockResolvedValue({ items: [session('terminal-to-revoke')] })
+    vi.mocked(cliAuthApi.sessions).mockResolvedValue({
+      items: [session('terminal-to-revoke')],
+      nextCursor: 'stale-next',
+    })
     await mount()
     await click('撤销')
     expect(cliAuthApi.revokeSession).not.toHaveBeenCalled()
@@ -133,6 +139,12 @@ describe('personal CLI sessions', () => {
     expect(document.querySelector('.soha-read-feedback-notification')?.textContent).toContain(
       'Temporarily unavailable',
     )
-    expect(button('下一页').disabled).toBe(true)
+    expect(container.querySelector('.soha-cursor-pager')).toBeNull()
+  })
+  it('hides the cursor pager when all sessions fit on the first page', async () => {
+    vi.mocked(cliAuthApi.sessions).mockResolvedValue({ items: [session('only-terminal')] })
+    await mount()
+    expect(container.textContent).toContain('only-terminal')
+    expect(container.querySelector('.soha-cursor-pager')).toBeNull()
   })
 })

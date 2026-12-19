@@ -228,41 +228,13 @@ describe('Provider Portal catalog page (unified AppLayout stage)', () => {
     })
   })
 
-  it.each([0, 3])(
-    'displays the inbox strip only for a positive actionable count (%i)',
-    async (count) => {
-      apiMocks.get.mockImplementation(async (path: string) => ({
-        data: path.startsWith('/portal/inbox?')
-          ? {
-              counts: {
-                totalActionable: count,
-                delivery: count,
-                submittedPending: 0,
-                appHosting: 0,
-                networkAccess: 0,
-                heya: 0,
-                aiGateway: 0,
-              },
-              items: [],
-              degradedSources: [],
-            }
-          : bootstrap,
-      }))
-
-      const container = await renderPage()
-      const strip = container.querySelector('.soha-portal-inbox-strip')
-      expect(apiMocks.get.mock.calls.filter(([path]) => path.startsWith('/portal/inbox?'))).toEqual(
-        [['/portal/inbox?view=actionable&limit=1']],
-      )
-      if (count) {
-        expect(strip?.textContent).toContain('3 to review')
-        expect(strip?.textContent).toContain('Releases 3')
-        expect(strip?.querySelector('a')?.getAttribute('href')).toBe('/portal/inbox')
-      } else {
-        expect(strip).toBeNull()
-      }
-    },
-  )
+  it('does not render the inline inbox strip or fetch inbox summary on /portal', async () => {
+    const container = await renderPage()
+    expect(container.querySelector('.soha-portal-inbox-strip')).toBeNull()
+    expect(apiMocks.get.mock.calls.filter(([path]) => path.startsWith('/portal/inbox?'))).toEqual(
+      [],
+    )
+  })
 
   it('renders unified compact 3D application cards without inline announcement or legacy portal chrome', async () => {
     const container = await renderPage()
@@ -281,18 +253,15 @@ describe('Provider Portal catalog page (unified AppLayout stage)', () => {
     expect(container.querySelector('.soha-portal-app-grid.is-small')).not.toBeNull()
     expect(container.querySelectorAll('.soha-portal-app-card.is-small')).toHaveLength(2)
     expect(container.querySelector('.soha-portal-app-description')).toBeNull()
-    expect(
-      container.querySelector('.soha-portal-expandable-search')?.classList.contains('is-expanded'),
-    ).toBe(false)
-    expect(container.querySelector('.soha-portal-search-trigger')).not.toBeNull()
+    expect(container.querySelector('.soha-portal-filter-pills')).not.toBeNull()
+    expect(container.querySelector('.soha-portal-catalog-search')).not.toBeNull()
   })
 
-  it('filters applications by tag query parameter from Dual-Rail sub-navigation', async () => {
+  it('filters applications by tag query parameter with horizontal filter pills', async () => {
     const container = await renderPage('/portal?tag=internal')
 
-    expect(container.querySelector('.soha-portal-stage-head__title')?.textContent).toContain(
-      'internal',
-    )
+    const activePill = container.querySelector('.soha-portal-filter-pill.is-active')
+    expect(activePill?.textContent).toContain('internal')
     const visibleCards = [...container.querySelectorAll('.soha-portal-app-card')]
     expect(visibleCards).toHaveLength(1)
     expect(visibleCards[0]?.textContent).toContain('Build Dashboard')
@@ -329,7 +298,7 @@ describe('Provider Portal catalog page (unified AppLayout stage)', () => {
     expect(container.textContent).toContain('No favorite applications')
   })
 
-  it('expands search on icon click, searches within favorites, and collapses when empty on blur', async () => {
+  it('filters within favorites using the persistent search input', async () => {
     apiMocks.get.mockResolvedValue({
       data: {
         ...bootstrap,
@@ -342,16 +311,10 @@ describe('Provider Portal catalog page (unified AppLayout stage)', () => {
       true,
     )
 
-    const searchTrigger = container.querySelector<HTMLButtonElement>('.soha-portal-search-trigger')!
-    expect(searchTrigger).not.toBeNull()
-    await act(async () => searchTrigger.click())
-    expect(
-      container.querySelector('.soha-portal-expandable-search')?.classList.contains('is-expanded'),
-    ).toBe(true)
-
     const input = container.querySelector<HTMLInputElement>(
-      '.soha-portal-app-search input, input.soha-portal-app-search',
+      '.soha-portal-catalog-search input, input.soha-portal-catalog-search',
     )!
+    expect(input).not.toBeNull()
     await act(async () => {
       input.focus()
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
@@ -366,11 +329,8 @@ describe('Provider Portal catalog page (unified AppLayout stage)', () => {
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '')
       input.dispatchEvent(new Event('input', { bubbles: true }))
-      input.blur()
     })
-    expect(
-      container.querySelector('.soha-portal-expandable-search')?.classList.contains('is-expanded'),
-    ).toBe(false)
+    expect(container.querySelectorAll('.soha-portal-app-card')).toHaveLength(1)
   })
 
   it('launches an enabled application when its card is clicked', async () => {
@@ -481,13 +441,17 @@ describe('Provider Portal catalog page (unified AppLayout stage)', () => {
     expect(inspector?.textContent).toContain('https://ops.example.test')
     expect(inspector?.textContent).not.toContain('hidden-role-assignment')
 
-    const wideToggle = inspector?.querySelector<HTMLButtonElement>('.soha-split-card-drawer__mode-btn')
+    const wideToggle = inspector?.querySelector<HTMLButtonElement>(
+      '.soha-split-card-drawer__mode-btn',
+    )
     expect(wideToggle).not.toBeNull()
     await act(async () => wideToggle?.click())
     await flushAsyncWork()
     expect(inspector?.classList.contains('is-wide')).toBe(true)
 
-    const fullButton = inspector?.querySelector<HTMLButtonElement>('button[aria-label="Open full details"]')
+    const fullButton = inspector?.querySelector<HTMLButtonElement>(
+      'button[aria-label="Open full details"]',
+    )
     expect(fullButton).not.toBeNull()
     await act(async () => fullButton?.click())
     await flushAsyncWork()

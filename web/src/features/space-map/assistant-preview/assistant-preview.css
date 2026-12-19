@@ -3,35 +3,13 @@
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 0;
+  gap: 8px;
   height: 100%;
-  min-height: 540px;
+  min-height: 0;
   min-width: 0;
   overflow: hidden;
-  padding-bottom: 0 !important;
+  padding: 0;
   color: var(--soha-ink);
-}
-
-.soha-assistant-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 10px;
-  flex: 0 0 auto;
-  min-width: 0;
-  min-height: 52px;
-  padding: 10px 16px;
-  box-sizing: border-box;
-  border: 0;
-  border-bottom: 1px solid var(--soha-line);
-  border-radius: 0;
-  background: var(--soha-paper);
-}
-
-.soha-assistant-toolbar :is(.ant-btn, .ant-input-affix-wrapper, .ant-select, .ant-input-search) {
-  height: 32px;
-  min-height: 32px;
 }
 
 .soha-assistant-range,
@@ -59,9 +37,8 @@
 }
 
 .soha-assistant-search {
-  width: 220px;
-  flex: 0 1 220px;
-  min-width: 140px;
+  width: 100%;
+  min-width: 0;
 }
 
 .soha-assistant-window {
@@ -89,30 +66,42 @@
   flex: 1 1 auto;
   min-height: 0;
   padding: 24px 16px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
+  border: 1px solid var(--soha-border);
+  border-radius: var(--soha-radius-lg, 12px);
+  background: var(--soha-panel-surface, var(--soha-paper));
+}
+
+.soha-assistant-canvas-state {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 20px;
 }
 
 .soha-assistant-preview > .soha-context-feedback.ant-alert {
   flex: 0 0 auto;
-  padding: 14px 16px;
+  padding: 12px 16px;
+  border-radius: var(--soha-radius-lg, 12px);
 }
 
-/* Flush panes inside the unified Column 3 card */
+/* Independent floating cards with 8px gap */
 .soha-assistant-workspace {
   display: grid;
-  grid-template-columns: 212px minmax(0, 1fr) 300px;
+  grid-template-columns: 232px minmax(0, 1fr) 304px;
   grid-template-areas: 'visitors graph ledger';
-  gap: 0;
+  gap: 8px;
   flex: 1 1 auto;
   min-height: 0;
   height: 100%;
 }
 
 .soha-assistant-workspace[data-scope='self'] {
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(0, 1fr) 304px;
   grid-template-areas: 'graph ledger';
+}
+
+.soha-assistant-workspace[data-state='empty'] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'graph';
 }
 
 .soha-assistant-visitors,
@@ -124,14 +113,13 @@
   min-height: 0;
   height: 100%;
   overflow: hidden;
-  border: 0;
-  border-radius: 0;
-  background: var(--soha-paper);
+  border: 1px solid var(--soha-border);
+  border-radius: var(--soha-radius-lg, 12px);
+  background: var(--soha-panel-surface, var(--soha-paper));
 }
 
 .soha-assistant-visitors {
   grid-area: visitors;
-  border-right: 1px solid var(--soha-line);
 }
 
 .soha-assistant-graph {
@@ -140,15 +128,57 @@
 
 .soha-assistant-ledger {
   grid-area: ledger;
-  border-left: 1px solid var(--soha-line);
 }
 
 .soha-assistant-panel-head {
   justify-content: space-between;
   flex: 0 0 auto;
-  min-height: 44px;
+  min-height: 48px;
   padding: 8px 14px;
+  box-sizing: border-box;
   border-bottom: 1px solid var(--soha-line);
+}
+
+.soha-assistant-visitors__head {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.soha-assistant-visitors__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 24px;
+}
+
+.soha-assistant-visitors__title > span {
+  color: var(--soha-text);
+  font-size: var(--soha-font-size-supporting, 12px);
+  font-variant-numeric: tabular-nums;
+}
+
+.soha-assistant-visitors__head .ant-input-affix-wrapper,
+.soha-assistant-graph__head :is(.ant-btn, .ant-select, .ant-segmented) {
+  height: 32px;
+  min-height: 32px;
+}
+
+.soha-assistant-graph__head {
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.soha-assistant-graph__head .ant-segmented {
+  padding: 2px;
+}
+
+.soha-assistant-graph__head .ant-segmented-item-label {
+  min-height: 28px;
+  line-height: 28px;
+  padding-inline: 10px;
 }
 
 .soha-assistant-panel-head h2,
@@ -201,7 +231,9 @@
   font: inherit;
   text-align: start;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
 }
 
 .soha-assistant-visitor:hover {
@@ -389,7 +421,9 @@
   fill: var(--soha-paper);
   stroke: var(--soha-border);
   stroke-width: 1.2;
-  transition: stroke 150ms ease, filter 150ms ease;
+  transition:
+    stroke 150ms ease,
+    filter 150ms ease;
 }
 
 .soha-comm-node.is-selected .soha-comm-node__card,
@@ -473,7 +507,9 @@
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
 }
 
 .soha-assistant-hud__btn:hover {
@@ -613,10 +649,19 @@
   font-weight: 500;
 }
 
-.soha-assistant-visit-pair .anticon {
+.soha-assistant-visit-arrow {
+  display: inline-flex;
+  align-items: center;
   margin-inline: 5px;
   font-size: var(--soha-font-size-supporting, 12px);
   color: var(--soha-text);
+  vertical-align: middle;
+}
+
+.soha-assistant-ledger .soha-cursor-pager {
+  margin-inline: -14px;
+  margin-bottom: -12px;
+  margin-top: 8px;
 }
 
 .soha-assistant-record-meta,
@@ -658,16 +703,6 @@
     height: auto;
   }
 
-  .soha-assistant-visitors {
-    border-right: 0;
-    border-bottom: 1px solid var(--soha-line);
-  }
-
-  .soha-assistant-ledger {
-    border-left: 0;
-    border-top: 1px solid var(--soha-line);
-  }
-
   .soha-assistant-canvas {
     height: 24rem;
   }
@@ -678,7 +713,7 @@
     flex-wrap: wrap;
   }
 
-  .soha-assistant-toolbar {
+  .soha-assistant-graph__head {
     gap: 8px;
   }
 }
@@ -689,10 +724,6 @@
     overflow: visible;
   }
 
-  .soha-assistant-toolbar {
-    flex-wrap: wrap;
-  }
-
   .soha-assistant-workspace,
   .soha-assistant-workspace[data-scope='self'] {
     grid-template-columns: minmax(0, 1fr);
@@ -701,16 +732,6 @@
       'graph'
       'ledger';
     height: auto;
-  }
-
-  .soha-assistant-visitors {
-    border-right: 0;
-    border-bottom: 1px solid var(--soha-line);
-  }
-
-  .soha-assistant-ledger {
-    border-left: 0;
-    border-top: 1px solid var(--soha-line);
   }
 
   .soha-assistant-canvas {

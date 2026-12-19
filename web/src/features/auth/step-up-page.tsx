@@ -165,7 +165,9 @@ export function StepUpPage() {
                 type="primary"
                 icon={<SafetyCertificateOutlined />}
                 onClick={() =>
-                  navigate(`/portal/security?return_to=${encodeURIComponent(safeReturnTo)}`)
+                  navigate(
+                    `/portal/profile?tab=security&return_to=${encodeURIComponent(safeReturnTo)}`,
+                  )
                 }
               >
                 前往绑定多因素认证

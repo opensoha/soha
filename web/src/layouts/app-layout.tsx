@@ -11,7 +11,7 @@ import { operationModalStyles, viewportModalStyle } from '@/components/modal-sty
 import { PlatformScopeTrigger } from '@/components/platform-scope-toolbar'
 import { SplitCardDrawerHost } from '@/components/split-card-drawer'
 import { AnnouncementBell } from '@/features/announcements/announcement-center'
-import { DualRailSidebar, type UnifiedNavLeaf } from './dual-rail-sidebar'
+import { DualRailSidebar } from './dual-rail-sidebar'
 import { logoutAuthSession } from '@/features/auth/auth-api'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth/permission-snapshot'
 import { deliveryQueries } from '@/features/delivery/queries'
@@ -118,7 +118,7 @@ function readViewportWidth(): number {
 interface WorkbenchOption {
   description: string
   icon: ReactNode
-  key: WorkbenchId | 'account'
+  key: WorkbenchId
   label: string
 }
 
@@ -200,7 +200,7 @@ function buildWorkbenchOptions(localeCode: 'zh_CN' | 'en_US'): WorkbenchOption[]
       {
         key: 'space',
         label: 'Space Workbench',
-        description: 'Office floors and machine rooms',
+        description: 'Office, machine room, and assistant spaces',
         icon: resolveWorkbenchIcon('space'),
       },
       {
@@ -225,7 +225,7 @@ function buildWorkbenchOptions(localeCode: 'zh_CN' | 'en_US'): WorkbenchOption[]
       {
         key: 'compute',
         label: 'Compute Resources',
-        description: 'Virtualization, runtime hosts, containers, and operation tasks',
+        description: 'Virtualization, runtime hosts, and containers',
         icon: resolveWorkbenchIcon('compute'),
       },
       {
@@ -258,7 +258,7 @@ function buildWorkbenchOptions(localeCode: 'zh_CN' | 'en_US'): WorkbenchOption[]
     {
       key: 'space',
       label: '空间工作台',
-      description: '办公区楼层和机房',
+      description: '办公区、机房与个人助手空间',
       icon: resolveWorkbenchIcon('space'),
     },
     {
@@ -282,7 +282,7 @@ function buildWorkbenchOptions(localeCode: 'zh_CN' | 'en_US'): WorkbenchOption[]
     {
       key: 'compute',
       label: '计算资源工作台',
-      description: '虚拟化、运行时主机、容器管理与任务追踪',
+      description: '虚拟化、运行时主机与容器管理',
       icon: resolveWorkbenchIcon('compute'),
     },
     {
@@ -730,48 +730,13 @@ export function AppLayout({ splitDetailOverlay }: { splitDetailOverlay?: ReactNo
   const workbenchOptions = useMemo(
     () =>
       buildWorkbenchOptions(localeCode)
-        .filter((item) => item.key !== 'account' && accessibleWorkbenchIds.includes(item.key))
+        .filter((item) => accessibleWorkbenchIds.includes(item.key))
         .sort(
           (left, right) =>
             MENU_WORKBENCH_ORDER.findIndex((key) => key === left.key) -
             MENU_WORKBENCH_ORDER.findIndex((key) => key === right.key),
         ),
     [accessibleWorkbenchIds, localeCode],
-  )
-  const accountWorkbenchOption = useMemo<WorkbenchOption>(
-    () => ({
-      key: 'account',
-      label: t('layout.accountSettings', '个人设置'),
-      description: t('layout.accountCenterDescription', '个人中心与账号信息'),
-      icon: resolveWorkbenchIcon('account'),
-    }),
-    [t],
-  )
-  const accountLeaves = useMemo<UnifiedNavLeaf[]>(
-    () => [
-      {
-        id: '/portal/profile',
-        label: t('layout.accountSettings', '个人设置'),
-        icon: resolveMenuIcon('user'),
-        path: '/portal/profile',
-      },
-      {
-        id: '/account/endpoint-devices',
-        label: t(
-          'route.account-endpoint-devices.title',
-          localeCode === 'en_US' ? 'My Devices' : '我的设备',
-        ),
-        icon: resolveMenuIcon('desktop'),
-        path: '/account/endpoint-devices',
-      },
-      {
-        id: '/about',
-        label: t('layout.about', '关于'),
-        icon: resolveMenuIcon('info'),
-        path: '/about',
-      },
-    ],
-    [t],
   )
   const homePath = useMemo(() => findFirstAccessiblePathForWorkbench('home', snapshot), [snapshot])
   const preferredWorkspace = useMemo(
@@ -816,10 +781,10 @@ export function AppLayout({ splitDetailOverlay }: { splitDetailOverlay?: ReactNo
       : import.meta.env.VITE_UI_PILOT_MOCK === '1'
         ? JSON.stringify(['pilot-delivery-app', 'prod-shanghai'])
         : undefined
-  const isAboutRoute = currentMeta.id === 'about'
-  const showAboutInSettings = isAboutRoute && accessibleWorkbenchIds.includes('settings')
-  const isAccountUtilityRoute = currentMeta.group === 'account' && !showAboutInSettings
-  const currentWorkbenchId = showAboutInSettings ? 'settings' : getRouteWorkbenchId(currentMeta)
+  const isAccountUtilityRoute = currentMeta.group === 'account'
+  const isStandaloneUtilityRoute =
+    isAccountUtilityRoute || currentMeta.id === 'provider-portal-inbox'
+  const currentWorkbenchId = getRouteWorkbenchId(currentMeta)
   const currentScopeMode = getRouteScopeMode(currentMeta)
   const currentRouteWorkspace = getRouteWorkspace(currentMeta)
   const isSystemWorkspaceRoute = currentRouteWorkspace === 'system'
@@ -1040,7 +1005,7 @@ export function AppLayout({ splitDetailOverlay }: { splitDetailOverlay?: ReactNo
   const effectiveK8sNavWidth = draftK8sNavWidth ?? k8sNavWidth ?? SHELL_K8S_NAV_DEFAULT_WIDTH
 
   const isK8sMultiPane =
-    !isApplicationWorkspace && !isAccountUtilityRoute && activeWorkbenchId === 'platform'
+    !isApplicationWorkspace && !isStandaloneUtilityRoute && activeWorkbenchId === 'platform'
   const isK8sHubOnlyRoute =
     location.pathname === '/clusters' ||
     location.pathname.startsWith('/clusters/') ||
@@ -1052,11 +1017,19 @@ export function AppLayout({ splitDetailOverlay }: { splitDetailOverlay?: ReactNo
       resolveShellLayout({
         viewportWidth,
         isK8sWorkbench: isK8sMultiPane,
+        hasSubnav: !isStandaloneUtilityRoute,
         showK8sNav,
         userRailPinned: workbenchRailPinned,
         k8sNavWidth: effectiveK8sNavWidth,
       }),
-    [effectiveK8sNavWidth, isK8sMultiPane, showK8sNav, viewportWidth, workbenchRailPinned],
+    [
+      effectiveK8sNavWidth,
+      isK8sMultiPane,
+      isStandaloneUtilityRoute,
+      showK8sNav,
+      viewportWidth,
+      workbenchRailPinned,
+    ],
   )
   const k8sNavMaxWidth = useMemo(() => {
     if (!shellLayout.k8sNavDocked) {
@@ -1263,7 +1236,6 @@ export function AppLayout({ splitDetailOverlay }: { splitDetailOverlay?: ReactNo
         label: wb.label,
         meta: wb.key,
         onRun: () => {
-          if (wb.key === 'account') return
           const targetPath = findFirstAccessiblePathForWorkbench(wb.key, snapshot)
           if (targetPath) navigate(targetPath)
         },
@@ -1336,15 +1308,19 @@ export function AppLayout({ splitDetailOverlay }: { splitDetailOverlay?: ReactNo
       { key: 'user', label: userDisplayName, disabled: true },
       { type: 'divider' },
       {
+        key: 'accountSettings',
+        icon: resolveMenuIcon('settings'),
+        label: t('layout.accountSettings', '个人设置'),
+      },
+      {
         key: 'docs',
         icon: <AnimatedIcon name="circle-help" />,
         label: t('layout.docs', 'Docs'),
       },
-      { type: 'divider' },
       {
-        key: 'accountSettings',
-        icon: resolveMenuIcon('settings'),
-        label: t('layout.accountSettings', '个人设置'),
+        key: 'about',
+        icon: resolveMenuIcon('info'),
+        label: t('layout.about', '关于'),
       },
       { type: 'divider' },
       {
@@ -1354,12 +1330,16 @@ export function AppLayout({ splitDetailOverlay }: { splitDetailOverlay?: ReactNo
       },
     ],
     onClick: ({ key }) => {
+      if (key === 'accountSettings') {
+        navigate('/portal/profile')
+        return
+      }
       if (key === 'docs') {
         window.open('/docs/', '_blank', 'noopener,noreferrer')
         return
       }
-      if (key === 'accountSettings') {
-        navigate('/portal/profile')
+      if (key === 'about') {
+        navigate('/about')
         return
       }
       if (key === 'logout') {
@@ -1368,7 +1348,7 @@ export function AppLayout({ splitDetailOverlay }: { splitDetailOverlay?: ReactNo
     },
   }
 
-  const hasScopeTrigger = resourceHeaderScopeMode !== 'hidden' && !isAccountUtilityRoute
+  const hasScopeTrigger = resourceHeaderScopeMode !== 'hidden' && !isStandaloneUtilityRoute
 
   const dualRailUtils = (
     <>
@@ -1378,7 +1358,9 @@ export function AppLayout({ splitDetailOverlay }: { splitDetailOverlay?: ReactNo
             type="button"
             aria-label={portalInboxShortcutLabel}
             aria-current={currentMeta.id === 'provider-portal-inbox' ? 'page' : undefined}
-            className="soha-dual-rail__wb-btn is-util soha-icon-trigger"
+            className={`soha-dual-rail__wb-btn is-util soha-icon-trigger${
+              currentMeta.id === 'provider-portal-inbox' ? ' is-active' : ''
+            }`}
             onClick={() => navigate('/portal/inbox')}
           >
             <Badge count={portalInboxCount} size="small" aria-hidden="true">
@@ -1761,7 +1743,11 @@ export function AppLayout({ splitDetailOverlay }: { splitDetailOverlay?: ReactNo
   const dualRailUserPod = (
     <Dropdown menu={userDropdownMenu} placement="topLeft" trigger={['click']}>
       <Tooltip placement="right" title={userDisplayName}>
-        <button type="button" aria-label={userDisplayName} className="soha-dual-rail__user-btn">
+        <button
+          type="button"
+          aria-label={userDisplayName}
+          className={`soha-dual-rail__user-btn${isAccountUtilityRoute ? ' is-active' : ''}`}
+        >
           <Avatar
             className="soha-user-avatar soha-dual-rail__avatar"
             size={28}
@@ -1848,6 +1834,7 @@ export function AppLayout({ splitDetailOverlay }: { splitDetailOverlay?: ReactNo
                 railPinned={shellLayout.railPinned}
                 railPeekOpen={railPeekOpen}
                 railPeekLocked={paletteOpen}
+                hasSubnav={!isStandaloneUtilityRoute}
                 subnavHidden={shellLayout.subnavHidden}
                 k8sMultiPane={isK8sMultiPane}
                 k8sNavVisible={showK8sNav}
@@ -1871,37 +1858,25 @@ export function AppLayout({ splitDetailOverlay }: { splitDetailOverlay?: ReactNo
                   setDraftK8sNavWidth(null)
                   resetK8sNavWidth()
                 }}
-                workbenches={
-                  isAccountUtilityRoute
-                    ? [...workbenchOptions, accountWorkbenchOption]
-                    : workbenchOptions
-                }
+                workbenches={workbenchOptions}
                 userPod={dualRailUserPod}
                 railUtils={dualRailUtils}
                 subnavHeader={isK8sMultiPane ? null : dualRailSubnavHeader}
                 activeWorkbenchKey={
-                  isAccountUtilityRoute ? 'account' : (currentWorkbenchOption?.key ?? null)
+                  isStandaloneUtilityRoute ? null : (currentWorkbenchOption?.key ?? null)
                 }
                 activeWorkbenchLabel={
                   isAccountUtilityRoute
-                    ? accountWorkbenchOption.label
+                    ? t('layout.accountSettings', '个人设置')
                     : (currentWorkbenchOption?.label ?? 'Soha')
                 }
                 fullSidebarNav={fullSidebarNav}
-                accountLeaves={accountLeaves}
-                selectedKeys={
-                  isAccountUtilityRoute
-                    ? [location.pathname]
-                    : showAboutInSettings
-                      ? ['settings-about', '/about']
-                      : primarySelectedKeys
-                }
+                selectedKeys={isAccountUtilityRoute ? [location.pathname] : primarySelectedKeys}
                 currentPathname={location.pathname}
                 currentSearch={location.search}
                 aiSearchSuffix={buildAIWorkbenchSearch(location.search)}
                 localeCode={localeCode}
                 snapshot={snapshot}
-                portalInboxCount={canOpenPortalInbox ? portalInboxCount : undefined}
                 logoUrl={activeLogo}
                 brandTitle={branding.sidebarTitle || 'Soha'}
                 homePath={homePath ?? '/'}

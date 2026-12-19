@@ -93,6 +93,7 @@ export interface UserProfile {
   tags: string[]
   identities: LinkedIdentity[]
   sessions: UserSession[]
+  createdAt?: string
   lastLoginAt?: string
 }
 

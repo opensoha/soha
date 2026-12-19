@@ -42,18 +42,6 @@ export const providerPortalQueries = {
       enabled: enabled && Boolean(normalizedId),
     })
   },
-  recent: (limit = 10, enabled = true) =>
-    queryOptions({
-      queryKey: providerPortalKeys.recent(limit),
-      queryFn: () => providerPortalApi.recent(limit),
-      enabled,
-    }),
-  security: (enabled = true) =>
-    queryOptions({
-      queryKey: providerPortalKeys.security(),
-      queryFn: providerPortalApi.security,
-      enabled,
-    }),
   mfaCredentials: (enabled = true) =>
     queryOptions({
       queryKey: providerPortalKeys.mfaCredentials(),

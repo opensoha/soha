@@ -40,6 +40,7 @@ export interface ShellLayoutInput {
   viewportWidth: number
   isK8sWorkbench: boolean
   userRailPinned: boolean
+  hasSubnav?: boolean
   showK8sNav?: boolean
   k8sNavWidth?: number
 }
@@ -58,11 +59,27 @@ export function resolveShellLayout({
   viewportWidth,
   isK8sWorkbench,
   userRailPinned,
+  hasSubnav = true,
   showK8sNav,
   k8sNavWidth,
 }: ShellLayoutInput): ShellLayoutResult {
-  const hasK8sNav = showK8sNav ?? isK8sWorkbench
   const resolvedK8sNavWidth = clampK8sNavWidth(k8sNavWidth)
+  if (!hasSubnav) {
+    const canPinRail = viewportWidth >= SHELL_SINGLE_RAIL_MIN_VIEWPORT
+    const railPinned = userRailPinned && canPinRail
+    const leftChrome = railPinned ? SHELL_EDGE_GAP + SHELL_RAIL_WIDTH : 0
+    return {
+      k8sNavDocked: false,
+      canPinRail,
+      railPinned,
+      subnavHidden: false,
+      siderWidth: railPinned ? leftChrome + SHELL_SIDER_PAD_RIGHT : 0,
+      k8sNavOverlayLeft: SHELL_EDGE_GAP,
+      k8sNavWidth: resolvedK8sNavWidth,
+    }
+  }
+
+  const hasK8sNav = showK8sNav ?? isK8sWorkbench
   const subnavHidden = viewportWidth < SHELL_SINGLE_RAIL_MIN_VIEWPORT
   const canPinRail = viewportWidth >= SHELL_DUAL_RAIL_MIN_VIEWPORT
   const railPinned = userRailPinned && canPinRail

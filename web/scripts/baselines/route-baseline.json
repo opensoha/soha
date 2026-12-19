@@ -55,13 +55,13 @@
     ]
   },
   "summary": {
-    "runtimePaths": 285,
-    "metadataPaths": 285,
-    "overlappingPaths": 285,
+    "runtimePaths": 284,
+    "metadataPaths": 284,
+    "overlappingPaths": 284,
     "runtimeOnlyPaths": 0,
     "metadataOnlyPaths": 0,
     "inlineJsxPaths": 0,
-    "lazyRouteLoads": 238,
+    "lazyRouteLoads": 237,
     "lazySourceModules": 226
   },
   "paths": {
@@ -293,7 +293,6 @@
       "/portal/inbox",
       "/portal/my-apps",
       "/portal/profile",
-      "/portal/security",
       "/portal/space-map",
       "/registries",
       "/release-board",
@@ -580,7 +579,6 @@
       "/portal/inbox",
       "/portal/my-apps",
       "/portal/profile",
-      "/portal/security",
       "/portal/space-map",
       "/registries",
       "/release-board",
@@ -867,7 +865,6 @@
       "/portal/inbox",
       "/portal/my-apps",
       "/portal/profile",
-      "/portal/security",
       "/portal/space-map",
       "/registries",
       "/release-board",
@@ -956,6 +953,11 @@
         "exportName": "AccessUsersPage",
         "moduleExport": "AccessUsersPage",
         "source": "@/features/access/users/page"
+      },
+      {
+        "exportName": "account-endpoint-devices:default",
+        "moduleExport": "default",
+        "source": "@/features/network-access/endpoint-devices-redirect"
       },
       {
         "exportName": "AgentRuntimeHubPage",
@@ -1738,11 +1740,6 @@
         "source": "@/features/platform/overview-page"
       },
       {
-        "exportName": "OwnEndpointDevicesPage",
-        "moduleExport": "OwnEndpointDevicesPage",
-        "source": "@/features/network-access/endpoint-onboarding/page"
-      },
-      {
         "exportName": "PlatformAccessControlClusterRoleBindingDetailPage",
         "moduleExport": "PlatformAccessControlClusterRoleBindingDetailPage",
         "source": "@/features/platform/access-control/clusterrolebindings/detail-page"
@@ -1836,11 +1833,6 @@
         "exportName": "PortalMyHostedAppsPage",
         "moduleExport": "PortalMyHostedAppsPage",
         "source": "@/features/provider-portal/my-apps/page"
-      },
-      {
-        "exportName": "PortalSecurityPage",
-        "moduleExport": "PortalSecurityPage",
-        "source": "@/features/provider-portal/security/page"
       },
       {
         "exportName": "PortalSpaceMapPage",
@@ -2196,6 +2188,7 @@
       "@/features/identity/software/page",
       "@/features/network-access/admission-settings-redirect",
       "@/features/network-access/content-transfers/page",
+      "@/features/network-access/endpoint-devices-redirect",
       "@/features/network-access/endpoint-onboarding/page",
       "@/features/network-access/endpoint-response/page",
       "@/features/network-access/proxy-runtime/connections-page",
@@ -2327,7 +2320,6 @@
       "@/features/provider-portal/colleague-works/list-page",
       "@/features/provider-portal/inbox/page",
       "@/features/provider-portal/my-apps/page",
-      "@/features/provider-portal/security/page",
       "@/features/secrets/page",
       "@/features/settings/backup/page",
       "@/features/settings/branding/page",
@@ -2435,9 +2427,9 @@
       "@/features/network-access/content-transfers/page": [
         "network-access-content-transfers:default"
       ],
+      "@/features/network-access/endpoint-devices-redirect": ["account-endpoint-devices:default"],
       "@/features/network-access/endpoint-onboarding/page": [
-        "network-access-endpoint-onboarding:default",
-        "OwnEndpointDevicesPage"
+        "network-access-endpoint-onboarding:default"
       ],
       "@/features/network-access/endpoint-response/page": [
         "network-access-endpoint-response:default"
@@ -2654,7 +2646,6 @@
       "@/features/provider-portal/colleague-works/list-page": ["PortalColleagueWorksPage"],
       "@/features/provider-portal/inbox/page": ["PortalInboxPage"],
       "@/features/provider-portal/my-apps/page": ["PortalMyHostedAppsPage"],
-      "@/features/provider-portal/security/page": ["PortalSecurityPage"],
       "@/features/secrets/page": ["SecretsPage"],
       "@/features/settings/backup/page": ["ControlPlaneBackupSettingsPage"],
       "@/features/settings/branding/page": ["BrandingSettingsPage"],
@@ -2686,5 +2677,5 @@
       "@/features/virtualization/virtual-machines/list-page": ["VirtualizationVmsPage"]
     }
   },
-  "generatedAt": "2026-12-18T18:45:39.613Z"
+  "generatedAt": "2026-12-19T10:14:25.703Z"
 }

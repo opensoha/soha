@@ -1272,7 +1272,7 @@ describe('app layout workspace navigation', () => {
     expect(center.querySelector('.soha-application-navigation')).toBeNull()
   })
 
-  it('renders personal settings inside portal and places about at the bottom of settings', async () => {
+  it('renders personal settings, about, and inbox in single-rail mode without a phantom account workbench', async () => {
     const portalContainer = await renderWithProviders('/portal/profile', {
       permissionKeys: [...testState.snapshot.permissionKeys, 'identity.portal.view'],
       visibleMenuIds: [...testState.snapshot.visibleMenuIds, 'home-workbench'],
@@ -1292,19 +1292,15 @@ describe('app layout workspace navigation', () => {
     })
 
     expect(portalContainer.querySelector('.soha-sider')).not.toBeNull()
-    expect(portalContainer.querySelector('.soha-header')).toBeNull()
-    expect(
-      portalContainer.querySelector('.soha-dual-rail__subnav button[aria-label="个人设置"]'),
-    ).not.toBeNull()
+    expect(portalContainer.querySelector('.soha-dual-rail-shell.is-single-rail')).not.toBeNull()
+    expect(portalContainer.querySelector('.soha-dual-rail__subnav')).toBeNull()
+    expect(portalContainer.querySelector('.soha-dual-rail__user-btn.is-active')).not.toBeNull()
 
     const aboutContainer = await renderWithProviders('/about')
     expect(aboutContainer.querySelector('.soha-sider')).not.toBeNull()
-    expect(aboutContainer.querySelector('.soha-header')).toBeNull()
-    expect(
-      aboutContainer.querySelector(
-        '.soha-dual-rail__subnav [data-rail-section="bottom"] button[aria-label="关于"]',
-      ),
-    ).not.toBeNull()
+    expect(aboutContainer.querySelector('.soha-dual-rail-shell.is-single-rail')).not.toBeNull()
+    expect(aboutContainer.querySelector('.soha-dual-rail__subnav')).toBeNull()
+    expect(aboutContainer.querySelector('.soha-dual-rail__user-btn.is-active')).not.toBeNull()
     expect(testState.prefs.setCurrentWorkspace).not.toHaveBeenCalled()
   })
 
@@ -1604,9 +1600,7 @@ describe('app layout workspace navigation', () => {
     expect(groupTitles).toContain('operations')
     expect(combinedLabels).not.toContain('总览')
     expect(combinedLabels).not.toContain('个人中心')
-    expect(
-      menu?.querySelector('[data-rail-section="bottom"] button[aria-label="关于"]'),
-    ).not.toBeNull()
+    expect(menu?.querySelector('[data-rail-section="bottom"] button[aria-label="关于"]')).toBeNull()
     expect(combinedLabels).not.toContain('应用目录')
     expect(combinedLabels).toContain('用户')
     expect(combinedLabels).toContain('角色')
@@ -2273,7 +2267,7 @@ describe('app layout workspace navigation', () => {
     expect(testState.auth.clearAuth).not.toHaveBeenCalled()
   })
 
-  it('does not expose profile and about as separate avatar actions', async () => {
+  it('exposes personal settings and about in the avatar dropdown while omitting duplicate portal links', async () => {
     const container = await renderWithProviders('/')
     const userButton = container.querySelector(
       '.soha-dual-rail__user-btn',
@@ -2284,16 +2278,12 @@ describe('app layout workspace navigation', () => {
       await Promise.resolve()
     })
 
-    expect(
-      Array.from(document.querySelectorAll('.ant-dropdown-menu-item')).some((item) =>
-        item.textContent?.includes('个人中心'),
-      ),
-    ).toBe(false)
-    expect(
-      Array.from(document.querySelectorAll('.ant-dropdown-menu-item')).some((item) =>
-        item.textContent?.includes('关于'),
-      ),
-    ).toBe(false)
+    const items = Array.from(document.querySelectorAll('.ant-dropdown-menu-item')).map(
+      (item) => item.textContent ?? '',
+    )
+    expect(items.some((text) => text.includes('个人设置'))).toBe(true)
+    expect(items.some((text) => text.includes('关于'))).toBe(true)
+    expect(items.some((text) => text.includes('个人中心'))).toBe(false)
     expect(testState.auth.clearAuth).not.toHaveBeenCalled()
   })
 
@@ -2399,11 +2389,10 @@ describe('app layout workspace navigation', () => {
     expect(subnavLabels.some((label) => label.includes('空间地图'))).toBe(false)
     expect(subnavLabels.some((label) => label.includes('同事作品'))).toBe(true)
     expect(subnavLabels.some((label) => label.includes('我的作品'))).toBe(true)
-    expect(subnavLabels.some((label) => label.includes('待办收件箱'))).toBe(true)
-    expect(subnavLabels.some((label) => label.includes('收藏'))).toBe(true)
-    expect(subnavLabels.some((label) => label.includes('账户安全'))).toBe(true)
+    expect(subnavLabels.some((label) => label.includes('待办收件箱'))).toBe(false)
+    expect(subnavLabels.some((label) => label.includes('收藏'))).toBe(false)
+    expect(subnavLabels.some((label) => label.includes('账户安全'))).toBe(false)
     expect(subnav?.querySelector('.soha-animated-icon[data-icon="layout-grid"]')).not.toBeNull()
-    expect(subnav?.querySelector('.soha-animated-icon[data-icon="star"]')).not.toBeNull()
     expect(
       container.querySelector('.soha-dual-rail [class*="anticon-"]:not(.soha-animated-icon)'),
     ).toBeNull()
@@ -2420,9 +2409,9 @@ describe('app layout workspace navigation', () => {
     expect(container.querySelector('[data-testid="page"]')?.getAttribute('data-pathname')).toBe(
       '/portal/inbox',
     )
-    expect(subnav?.querySelector('[aria-current="page"]')?.getAttribute('aria-label')).toContain(
-      '待办收件箱',
-    )
+    expect(container.querySelector('.soha-dual-rail-shell.is-single-rail')).not.toBeNull()
+    expect(container.querySelector('.soha-dual-rail__subnav')).toBeNull()
+    expect(shortcut?.classList.contains('is-active')).toBe(true)
   })
 
   it('opens the office under the space workbench and filters its room navigation by permission', async () => {

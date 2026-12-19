@@ -106,6 +106,8 @@
 
 /* Only list chrome is normalized: row actions and dialog forms keep their sizes. */
 :is(
+    [data-workbench='home'],
+    [data-workbench='space'],
     [data-workbench='settings'],
     [data-workbench='compute'],
     [data-workbench='monitoring'],
@@ -122,6 +124,8 @@
 }
 
 :is(
+    [data-workbench='home'],
+    [data-workbench='space'],
     [data-workbench='settings'],
     [data-workbench='compute'],
     [data-workbench='monitoring'],
@@ -134,6 +138,8 @@
 }
 
 :is(
+    [data-workbench='home'],
+    [data-workbench='space'],
     [data-workbench='settings'],
     [data-workbench='compute'],
     [data-workbench='monitoring'],
@@ -146,6 +152,8 @@
 }
 
 :is(
+    [data-workbench='home'],
+    [data-workbench='space'],
     [data-workbench='settings'],
     [data-workbench='compute'],
     [data-workbench='monitoring'],
@@ -160,6 +168,8 @@
 }
 
 :is(
+    [data-workbench='home'],
+    [data-workbench='space'],
     [data-workbench='settings'],
     [data-workbench='compute'],
     [data-workbench='monitoring'],

@@ -126,7 +126,10 @@ function hasNonZeroPhysicalBorder(body) {
   const declRe = /(?:^|;)\s*border(?:-(?:left|right|inline(?:-(?:start|end))?))?\s*:\s*([^;]+)/gi
   let m
   while ((m = declRe.exec(body)) !== null) {
-    const val = m[1].replace(/!important/gi, '').trim().toLowerCase()
+    const val = m[1]
+      .replace(/!important/gi, '')
+      .trim()
+      .toLowerCase()
     if (!val || val === 'none' || isZeroLength(val)) continue
     return true
   }
@@ -249,7 +252,7 @@ export function lintCssLayoutSource(filePath, rawCss) {
 
     // Rule 5: Prevent double outer inset on full-height embedded/overview/canvas .soha-content panels
     if (
-      /\.soha-content:has\([^)]*(?:\.is-embedded|\.is-full-spatial-dashboard|\.soha-space-map-page|\.soha-assistant-preview)[^)]*\)/.test(
+      /\.soha-content:has\([^)]*(?:\.is-embedded|\.is-full-spatial-dashboard|\.soha-floating-split-page|\.soha-space-map-page|\.soha-assistant-preview)[^)]*\)/.test(
         selector,
       ) &&
       hasNonZeroPadding(body)
@@ -286,6 +289,32 @@ export function lintCssLayoutSource(filePath, rawCss) {
         line,
         rule: 'layout/security-workbench-list-normalization',
         message: `Selector "${selector}" normalizes Settings and AI workbenches without [data-workbench='security']; include [data-workbench='security'] so Internal Workbench shares global 32px list and query chrome.`,
+      })
+    }
+
+    if (
+      /\[data-workbench=['"]settings['"]\]/.test(selector) &&
+      /\[data-workbench=['"]security['"]\]/.test(selector) &&
+      !/\[data-workbench=['"]home['"]\]/.test(selector)
+    ) {
+      violations.push({
+        file: filePath,
+        line,
+        rule: 'layout/home-workbench-list-normalization',
+        message: `Selector "${selector}" normalizes Settings and Security workbenches without [data-workbench='home']; include [data-workbench='home'] so Portal shares global 32px list and query chrome.`,
+      })
+    }
+
+    if (
+      /\[data-workbench=['"]home['"]\]/.test(selector) &&
+      /\[data-workbench=['"]settings['"]\]/.test(selector) &&
+      !/\[data-workbench=['"]space['"]\]/.test(selector)
+    ) {
+      violations.push({
+        file: filePath,
+        line,
+        rule: 'layout/space-workbench-list-normalization',
+        message: `Selector "${selector}" normalizes Home and Settings workbenches without [data-workbench='space']; include [data-workbench='space'] so Space Workbench shares global 32px list and query chrome.`,
       })
     }
 
@@ -337,7 +366,7 @@ export function lintCssLayoutSource(filePath, rawCss) {
 
     // Rule 10: Ban hardcoded calc(100dvh|100vh - Npx) offsets on full-height overview & canvas page shells
     if (
-      /(?:\.soha-overview-hero-shell|\.soha-overview-hero-card|\.soha-space-map-page|\.soha-assistant-preview|\.soha-ai-workbench-page)\b/.test(
+      /(?:\.soha-overview-hero-shell|\.soha-overview-hero-card|\.soha-floating-split-page|\.soha-inbox-workspace|\.soha-profile-layout|\.soha-space-map-page|\.soha-assistant-preview|\.soha-ai-workbench-page)\b/.test(
         selector,
       ) &&
       /(?:^|;)\s*(?:min-|max-)?height\s*:\s*[^;]*calc\(\s*100d?vh\s*-/i.test(body)

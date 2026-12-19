@@ -275,6 +275,7 @@ func TestSAMLLinkPOSTRedirectsToGETWithProtocolCookie(t *testing.T) {
 func TestAuthProfileReturnsCurrentUserProfile(t *testing.T) {
 	t.Parallel()
 
+	createdAt := time.Date(2026, 1, 15, 8, 30, 0, 0, time.UTC)
 	lastLoginAt := time.Date(2026, 6, 3, 2, 20, 0, 0, time.UTC)
 	profile := domainidentity.UserProfile{
 		UserID:      "u-1",
@@ -304,6 +305,7 @@ func TestAuthProfileReturnsCurrentUserProfile(t *testing.T) {
 				ExpiresAt:    lastLoginAt.Add(time.Hour),
 			},
 		},
+		CreatedAt:   &createdAt,
 		LastLoginAt: &lastLoginAt,
 	}
 	handler := NewAuthHandler(

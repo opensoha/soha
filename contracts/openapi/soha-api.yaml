@@ -24048,40 +24048,6 @@ paths:
         mode: all
         keys:
           - identity.portal.view
-  /portal/recent:
-    get:
-      tags: [ Portal ]
-      operationId: listPortalRecentLaunches
-      parameters:
-        - name: limit
-          in: query
-          schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
-      responses:
-        "200":
-          description: Recent application launches for the current principal.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/IdentityApplicationLaunchListEnvelope" }
-        "401": { $ref: "#/components/responses/Error" }
-      x-soha-permissions:
-        mode: all
-        keys:
-          - identity.portal.view
-  /portal/security:
-    get:
-      tags: [ Portal ]
-      operationId: getPortalSecuritySummary
-      responses:
-        "200":
-          description: Current principal security summary.
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/PortalSecuritySummaryEnvelope" }
-        "401": { $ref: "#/components/responses/Error" }
-      x-soha-permissions:
-        mode: all
-        keys:
-          - identity.portal.view
   /portal/inbox:
     get:
       tags: [ ProviderPortal ]
@@ -44502,12 +44468,6 @@ components:
         userAgent: { type: string }
         createdAt: { type: string, format: date-time }
       additionalProperties: false
-    IdentityApplicationLaunchListEnvelope:
-      type: object
-      required: [ items ]
-      properties:
-        items: { type: array, items: { $ref: "#/components/schemas/IdentityApplicationLaunch" } }
-      additionalProperties: false
     PortalSecuritySummary:
       type: object
       required: [ principal, mfaEnabled, linkedSources, activeSession ]
@@ -44517,12 +44477,6 @@ components:
         linkedSources: { type: array, items: { type: string } }
         activeSession: { type: integer, minimum: 0 }
         recentLoginAt: { type: string, format: date-time }
-      additionalProperties: false
-    PortalSecuritySummaryEnvelope:
-      type: object
-      required: [ data ]
-      properties:
-        data: { $ref: "#/components/schemas/PortalSecuritySummary" }
       additionalProperties: false
     PortalBootstrap:
       type: object
@@ -53408,6 +53362,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/UserSessionRecord"
+        createdAt:
+          type: string
+          format: date-time
         lastLoginAt:
           type: string
           format: date-time

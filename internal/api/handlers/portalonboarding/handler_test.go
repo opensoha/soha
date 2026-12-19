@@ -45,8 +45,8 @@ func TestGetPortalOnboardingReturnsChecklistEnvelope(t *testing.T) {
 			Description:        "桌面端",
 			Completed:          true,
 			VerificationSource: domain.VerificationManual,
-			ActionLabel:        "获取",
-			ActionPath:         "/software",
+			ActionLabel:        "管理",
+			ActionPath:         "/portal/profile?tab=devices",
 			CompletedAt:        &completedAt,
 		}},
 	}}

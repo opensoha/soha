@@ -81,7 +81,7 @@ async function mount(
       <ConfigProvider locale={zhCN}>
         <App>
           <QueryClientProvider client={client}>
-            <MemoryRouter>
+            <MemoryRouter initialEntries={['/portal/profile?tab=tokens']}>
               <UserProfilePage />
             </MemoryRouter>
           </QueryClientProvider>
@@ -130,10 +130,20 @@ afterEach(async () => {
   document.body.innerHTML = ''
   useAuthStore.setState({ user: null, accessToken: null })
 })
+function segment(text: string) {
+  return [...document.querySelectorAll<HTMLElement>('.ant-segmented-item-label')].find(
+    (item) => item.textContent?.trim() === text,
+  )!
+}
+async function selectPurpose(text: string) {
+  await act(async () => segment(text).click())
+  await flush()
+}
 describe('personal credential entry points', () => {
   it('creates an LLM Key with only Gateway invocation and a future 90-day expiry', async () => {
     await mount()
-    await click('生成 LLM Key')
+    await click('生成个人密钥')
+    await selectPurpose('LLM Key')
     await click('生成 key')
     expect(authProfileApi.createGatewayToken).toHaveBeenCalledTimes(1)
     const input = vi.mocked(authProfileApi.createGatewayToken).mock.calls[0][0]
@@ -151,25 +161,27 @@ describe('personal credential entry points', () => {
   })
   it('requires explicit CLI permissions and closes the form when the account changes', async () => {
     await mount()
-    await click('生成 CLI PAT')
+    await click('生成个人密钥')
+    await selectPurpose('CLI PAT')
     await click('生成 key')
     expect(authProfileApi.createGatewayToken).not.toHaveBeenCalled()
     expect(document.body.textContent).toContain('请至少选择一项权限')
     await act(async () => useAuthStore.setState({ user: { ...user, userId: 'another-user' } }))
     await flush()
-    expect(document.querySelector('.ant-modal:not(.ant-modal-hidden)')).toBeNull()
+    expect(document.querySelector('[data-testid="profile-token-inspector"]')).toBeNull()
   })
   it('keeps credential creation disabled without the existing issue permission', async () => {
     await mount(['ai.gateway.view'])
-    expect(button('生成受控 AI PAT').disabled).toBe(true)
-    expect(button('生成 LLM Key').disabled).toBe(true)
-    expect(button('生成 CLI PAT').disabled).toBe(true)
+    expect(button('生成个人密钥').disabled).toBe(true)
     expect(authProfileApi.createGatewayToken).not.toHaveBeenCalled()
   })
   it('creates a gateway_only governed AI PAT with typed accessMode and governedAI', async () => {
     await mount()
-    await click('生成受控 AI PAT')
-    const clientInput = document.querySelector<HTMLInputElement>('input[placeholder*="claude-code"]')!
+    await click('生成个人密钥')
+    await selectPurpose('受控 AI PAT')
+    const clientInput = document.querySelector<HTMLInputElement>(
+      'input[placeholder*="claude-code"]',
+    )!
     const skillInput = document.querySelector<HTMLInputElement>('input[placeholder*="k8s-sre"]')!
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(

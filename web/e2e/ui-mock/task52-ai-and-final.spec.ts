@@ -174,6 +174,16 @@ async function mocks(context: BrowserContext, page: Page) {
         },
       }
     if (path === '/copilot/workbench/catalog') return { body: { data: catalog } }
+    if (path === '/identity/capabilities')
+      return {
+        body: {
+          data: {
+            totp: { available: false },
+            webauthn: { available: false },
+            recoveryCodes: { available: false },
+          },
+        },
+      }
     if (path === '/clusters/cluster-a/network/topology')
       return {
         body: {

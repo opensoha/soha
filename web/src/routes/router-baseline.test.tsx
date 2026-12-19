@@ -294,7 +294,6 @@ describe('router deep-link baseline', () => {
     ['/login/callback', 'OIDCCallbackPage'],
     ['/portal', 'SohaProviderPortalPage'],
     ['/portal/applications/application-1', 'PortalApplicationDetailPage'],
-    ['/portal/security', 'PortalSecurityPage'],
     ['/portal/profile', 'UserProfilePage'],
     ['/identity', 'IdentityOverviewPage'],
     ['/internal-workbench', 'IdentityOverviewPage'],

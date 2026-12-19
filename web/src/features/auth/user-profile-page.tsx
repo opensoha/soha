@@ -1,12 +1,17 @@
-import { ContextFeedback } from '@/components/context-feedback'
 import { AdminTable } from '@/components/admin-table'
-import { ManagementIconButton } from '@/components/management-list'
+import { AnimatedIcon } from '@/components/animated-icon'
+import { ContextFeedback } from '@/components/context-feedback'
+import { ManagementIconButton, ManagementRefreshButton } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { StatusTag } from '@/components/status-tag'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { consolePermissionLabelMap } from '@/features/auth/permission-catalog'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth/permission-snapshot'
 import type { PersonalAccessToken } from '@/features/copilot'
+import { identityRuntimeQueries } from '@/features/identity'
+import { OwnEndpointDevicesSection } from '@/features/network-access'
+import { providerPortalQueries } from '@/features/provider-portal'
 import { useAuthStore } from '@/stores/auth-store'
 import type { LinkedIdentity, UserProfile, UserSession } from '@/types'
 import { loginProviderLabel, loginProviderTagColor } from '@/utils/login-provider'
@@ -14,6 +19,7 @@ import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime, formatRelativeTime } from '@/utils/time'
 import {
   ApiOutlined,
+  DesktopOutlined,
   EditOutlined,
   IdcardOutlined,
   KeyOutlined,
@@ -22,27 +28,24 @@ import {
   MailOutlined,
   PhoneOutlined,
   PlusOutlined,
-  QuestionCircleOutlined,
-  ReloadOutlined,
   SafetyCertificateOutlined,
   StopOutlined,
   UploadOutlined,
   UserOutlined,
 } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import type { DescriptionsProps, TableColumnsType, TabsProps } from 'antd'
+import type { TableColumnsType, TabsProps } from 'antd'
 import {
   App,
   Avatar,
   Button,
-  Card,
-  Descriptions,
   Dropdown,
   Empty,
   Form,
   Input,
   Modal,
   Popconfirm,
+  Segmented,
   Select,
   Skeleton,
   Slider,
@@ -54,21 +57,38 @@ import {
 } from 'antd'
 import type { ChangeEvent, CSSProperties } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
+import { AccountMfaPanel } from './account-mfa-panel'
+import { CLISessionsPanel } from './cli-sessions-panel'
 import { authKeys } from './keys'
 import { authProfileApi } from './profile-api'
-import { CLISessionsPanel } from './cli-sessions-panel'
 import { useProfileKeyRotation } from './use-profile-key-rotation'
 import './user-profile-page.css'
 
 const { Paragraph, Text, Title } = Typography
 
+type ProfileTabKey = 'profile' | 'security' | 'tokens' | 'sessions' | 'devices'
+type GatewayTokenPurpose = 'cli' | 'llm' | 'governed'
 type GatewayTokenExpiration = '7d' | '30d' | '90d' | 'custom'
 type AvatarFit = 'cover' | 'contain' | 'fill'
 type AvatarCrop = { x: number; y: number; zoom: number }
 
+const VALID_PROFILE_TABS = new Set<ProfileTabKey>([
+  'profile',
+  'security',
+  'tokens',
+  'sessions',
+  'devices',
+])
+
+function resolveProfileTab(value: string | null): ProfileTabKey {
+  return value && VALID_PROFILE_TABS.has(value as ProfileTabKey)
+    ? (value as ProfileTabKey)
+    : 'profile'
+}
+
 interface GatewayTokenFormValues {
-  purpose?: 'governed' | 'llm' | 'cli'
+  purpose?: GatewayTokenPurpose
   name: string
   aiClientId?: string
   skillId?: string
@@ -184,8 +204,10 @@ function validDateTime(value?: string) {
   return Number.isFinite(new Date(value).getTime()) && new Date(value).getTime() > Date.now()
 }
 
-function defaultGatewayTokenName(profile?: UserProfile) {
+function defaultGatewayTokenName(profile?: UserProfile, purpose: GatewayTokenPurpose = 'cli') {
   const base = compact(profile?.username) || compact(profile?.displayName) || 'user'
+  if (purpose === 'cli') return `${base}-cli`
+  if (purpose === 'governed') return `${base}-ai-mcp`
   return `${base}-gateway-key`
 }
 
@@ -287,6 +309,8 @@ export function UserProfilePage() {
   const { message } = App.useApp()
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
+  const activeTab = resolveProfileTab(searchParams.get('tab'))
+  const returnTo = searchParams.get('return_to')
   const setAuthUser = useAuthStore((state) => state.setUser)
   const authenticatedUserId = useAuthStore((state) => state.user?.userId)
   const [profileForm] = Form.useForm<ProfileFormValues>()
@@ -309,7 +333,14 @@ export function UserProfilePage() {
   const avatarFileInputRef = useRef<HTMLInputElement | null>(null)
   const avatarDragRef = useRef<{ clientX: number; clientY: number; crop: AvatarCrop } | null>(null)
   const avatarUrlValue = Form.useWatch('avatarUrl', avatarForm)
-  const tokenPurpose = Form.useWatch('purpose', tokenForm)
+  const tokenPurpose: GatewayTokenPurpose = Form.useWatch('purpose', tokenForm) ?? 'cli'
+
+  const setActiveTab = (tab: ProfileTabKey) => {
+    const next = new URLSearchParams(searchParams)
+    if (tab === 'profile') next.delete('tab')
+    else next.set('tab', tab)
+    setSearchParams(next, { replace: true })
+  }
 
   const profileQuery = useQuery({
     queryKey: authKeys.profile(),
@@ -329,6 +360,16 @@ export function UserProfilePage() {
     queryFn: authProfileApi.listGatewayTokens,
     enabled: canViewGatewayKeys,
   })
+  const mfaRuntimeQuery = useQuery(identityRuntimeQueries.capabilities())
+  const mfaRuntime = readableQueryData(mfaRuntimeQuery)
+  const mfaAvailable = Boolean(
+    mfaRuntime?.totp?.available ||
+    mfaRuntime?.webauthn?.available ||
+    mfaRuntime?.recoveryCodes?.available,
+  )
+  const mfaCredentialsQuery = useQuery(providerPortalQueries.mfaCredentials(mfaAvailable))
+  const mfaCredentials =
+    mfaCredentialsQuery.isEnabled === false ? undefined : readableQueryData(mfaCredentialsQuery)
 
   const profile = readableQueryData(profileQuery)?.data
   const denied = queryAccessDenied(profileQuery)
@@ -341,9 +382,10 @@ export function UserProfilePage() {
   const secretGeneration = useRef(0)
   const secretAllowed = useRef(!tokenDenied)
   secretAllowed.current = !tokenDenied
-  const gatewayTokens = canViewGatewayKeys
-    ? (readableQueryData(gatewayTokensQuery)?.data ?? [])
-    : []
+  const gatewayTokens = useMemo(
+    () => (canViewGatewayKeys ? (readableQueryData(gatewayTokensQuery)?.data ?? []) : []),
+    [canViewGatewayKeys, gatewayTokensQuery],
+  )
   const gatewayTokenSummary = tokenSummaryText(gatewayTokens)
   const displayName = valueOrUnset(profile?.displayName || profile?.username)
   const avatarText = displayName === '未设置' ? 'U' : displayName.charAt(0).toUpperCase()
@@ -361,6 +403,9 @@ export function UserProfilePage() {
 
   const openProfileEditor = () => {
     if (profileBlocked) return
+    setAvatarOpen(false)
+    setPasswordOpen(false)
+    setCreateTokenOpen(false)
     profileForm.setFieldsValue({
       displayName: profile?.displayName,
       email: profile?.email ?? '',
@@ -371,6 +416,9 @@ export function UserProfilePage() {
 
   const openAvatarEditor = () => {
     if (profileBlocked) return
+    setProfileOpen(false)
+    setPasswordOpen(false)
+    setCreateTokenOpen(false)
     avatarForm.setFieldsValue({
       avatarUrl: profile?.avatarUrl ?? '',
       avatarFit: normalizeAvatarFit(profile?.avatarFit),
@@ -381,6 +429,9 @@ export function UserProfilePage() {
 
   const openPasswordEditor = () => {
     if (profileBlocked) return
+    setProfileOpen(false)
+    setAvatarOpen(false)
+    setCreateTokenOpen(false)
     passwordForm.resetFields()
     setPasswordOpen(true)
   }
@@ -391,6 +442,7 @@ export function UserProfilePage() {
     setPasswordOpen(true)
     const next = new URLSearchParams(searchParams)
     next.delete('changePassword')
+    next.set('tab', 'security')
     setSearchParams(next, { replace: true })
   }, [passwordForm, searchParams, setSearchParams])
 
@@ -417,17 +469,25 @@ export function UserProfilePage() {
     if (!denied && !linkIdentity.blocked) linkIdentity.mutate(providerId)
   }
 
-  const openCreateToken = (purpose: 'governed' | 'llm' | 'cli' = 'llm') => {
+  const applyTokenPurposeDefaults = (purpose: GatewayTokenPurpose) => {
+    tokenForm.setFieldsValue({
+      purpose,
+      name: defaultGatewayTokenName(profile, purpose),
+      aiClientId: undefined,
+      skillId: undefined,
+      permissionKeys: purpose === 'cli' ? [] : ['ai.gateway.invoke'],
+    })
+  }
+
+  const openCreateToken = (purpose: GatewayTokenPurpose = 'cli') => {
     if (tokenBlocked || tokenDenied) return
+    setProfileOpen(false)
+    setAvatarOpen(false)
+    setPasswordOpen(false)
     createTokenMutation.reset()
     tokenForm.setFieldsValue({
       purpose,
-      name:
-        purpose === 'cli'
-          ? `${profile?.username || 'user'}-cli`
-          : purpose === 'governed'
-            ? `${profile?.username || 'user'}-ai-mcp`
-            : defaultGatewayTokenName(profile),
+      name: defaultGatewayTokenName(profile, purpose),
       aiClientId: undefined,
       skillId: undefined,
       permissionKeys: purpose === 'cli' ? [] : ['ai.gateway.invoke'],
@@ -618,6 +678,7 @@ export function UserProfilePage() {
   const profileBlocked = denied || updateProfileMutation.blocked || changePasswordMutation.blocked
   const tokenBlocked =
     createTokenMutation.blocked || rotateTokenMutation.blocked || revokeTokenMutation.blocked
+
   useEffect(() => {
     if (denied || queryAccessDenied(updateProfileMutation)) {
       setProfileOpen(false)
@@ -655,6 +716,7 @@ export function UserProfilePage() {
     },
     [],
   )
+
   const operationFeedback = (
     <>
       {!profileOpen && !avatarOpen ? updateProfileMutation.feedback : null}
@@ -672,24 +734,29 @@ export function UserProfilePage() {
         title: '登录方式',
         dataIndex: 'providerType',
         width: 120,
+        sorter: (a, b) => a.providerType.localeCompare(b.providerType),
         render: (value: string) => providerTag(value),
       },
       {
         title: '提供方',
         dataIndex: 'providerId',
         width: 150,
+        sorter: (a, b) => (a.providerId ?? '').localeCompare(b.providerId ?? ''),
         render: (value: string) => valueOrUnset(value),
       },
       {
         title: '外部账号',
         dataIndex: 'providerUserId',
         ellipsis: true,
+        sorter: (a, b) => (a.providerUserId ?? '').localeCompare(b.providerUserId ?? ''),
         render: (value: string) => valueOrUnset(value),
       },
       {
         title: '关联资料',
         key: 'profile',
         width: 220,
+        sorter: (a, b) =>
+          (a.displayName || a.email || '').localeCompare(b.displayName || b.email || ''),
         render: (_: unknown, record) => (
           <Space orientation="vertical" size={0}>
             <Text ellipsis={{ tooltip: true }}>
@@ -707,6 +774,7 @@ export function UserProfilePage() {
         title: '最近登录',
         dataIndex: 'lastLoginAt',
         width: 180,
+        sorter: (a, b) => (a.lastLoginAt ?? '').localeCompare(b.lastLoginAt ?? ''),
         render: (value: string) => formatDateTime(value),
       },
     ],
@@ -719,12 +787,15 @@ export function UserProfilePage() {
         title: '登录方式',
         dataIndex: 'providerType',
         width: 120,
+        sorter: (a, b) => a.providerType.localeCompare(b.providerType),
         render: (value: string) => providerTag(value),
       },
       {
         title: '来源',
         key: 'source',
         width: 110,
+        sorter: (a, b) =>
+          metadataText(a.metadata, 'source').localeCompare(metadataText(b.metadata, 'source')),
         render: (_: unknown, record) => metadataText(record.metadata, 'source'),
       },
       {
@@ -732,24 +803,32 @@ export function UserProfilePage() {
         key: 'sourceIp',
         width: 140,
         ellipsis: true,
+        sorter: (a, b) =>
+          metadataText(a.metadata, 'sourceIp').localeCompare(metadataText(b.metadata, 'sourceIp')),
         render: (_: unknown, record) => metadataText(record.metadata, 'sourceIp'),
       },
       {
         title: '设备',
         key: 'userAgent',
         ellipsis: true,
+        sorter: (a, b) =>
+          metadataText(a.metadata, 'userAgent').localeCompare(
+            metadataText(b.metadata, 'userAgent'),
+          ),
         render: (_: unknown, record) => metadataText(record.metadata, 'userAgent'),
       },
       {
         title: '状态',
         dataIndex: 'status',
         width: 110,
+        sorter: (a, b) => (a.status ?? '').localeCompare(b.status ?? ''),
         render: (value: string) => <StatusTag value={value} />,
       },
       {
         title: '最近活跃',
         dataIndex: 'lastSeenAt',
         width: 170,
+        sorter: (a, b) => (a.lastSeenAt ?? '').localeCompare(b.lastSeenAt ?? ''),
         render: (value: string) => (
           <Space orientation="vertical" size={0}>
             <Text ellipsis={{ tooltip: true }}>{formatDateTime(value)}</Text>
@@ -763,6 +842,7 @@ export function UserProfilePage() {
         title: '过期时间',
         dataIndex: 'expiresAt',
         width: 170,
+        sorter: (a, b) => (a.expiresAt ?? '').localeCompare(b.expiresAt ?? ''),
         render: (value: string) => formatDateTime(value),
       },
     ],
@@ -776,6 +856,7 @@ export function UserProfilePage() {
         dataIndex: 'name',
         width: 210,
         ellipsis: true,
+        sorter: (a, b) => (a.name || a.id).localeCompare(b.name || b.id),
         render: (_: string, record) => (
           <Space orientation="vertical" size={0}>
             <Text ellipsis={{ tooltip: true }} strong>
@@ -795,6 +876,7 @@ export function UserProfilePage() {
         title: '访问模式',
         key: 'accessMode',
         width: 155,
+        sorter: (a, b) => (a.accessMode ?? '').localeCompare(b.accessMode ?? ''),
         render: (_: unknown, record) =>
           record.accessMode === 'gateway_only' && record.governedAI ? (
             <Space orientation="vertical" size={0}>
@@ -812,6 +894,7 @@ export function UserProfilePage() {
         dataIndex: 'permissionKeys',
         className: 'soha-profile-gateway-tags-cell',
         width: 180,
+        sorter: (a, b) => (a.permissionKeys?.length ?? 0) - (b.permissionKeys?.length ?? 0),
         render: (value: string[]) => compactTagList(value, 3),
       },
       {
@@ -819,12 +902,14 @@ export function UserProfilePage() {
         dataIndex: 'scopes',
         className: 'soha-profile-gateway-tags-cell',
         width: 110,
+        sorter: (a, b) => (a.scopes?.length ?? 0) - (b.scopes?.length ?? 0),
         render: (value: string[]) => compactTagList(value, 2),
       },
       {
         title: '最近使用',
         dataIndex: 'lastUsedAt',
         width: 135,
+        sorter: (a, b) => (a.lastUsedAt ?? '').localeCompare(b.lastUsedAt ?? ''),
         render: (value: string) => (
           <Space orientation="vertical" size={0}>
             <Text ellipsis={{ tooltip: true }}>{formatDateTime(value)}</Text>
@@ -840,12 +925,14 @@ export function UserProfilePage() {
         title: '过期时间',
         dataIndex: 'expiresAt',
         width: 135,
+        sorter: (a, b) => (a.expiresAt ?? '').localeCompare(b.expiresAt ?? ''),
         render: (value: string) => formatDateTime(value),
       },
       {
         title: '状态',
         key: 'status',
         width: 80,
+        sorter: (a, b) => gatewayTokenStatus(a).localeCompare(gatewayTokenStatus(b)),
         render: (_: unknown, record) => <StatusTag value={gatewayTokenStatus(record)} />,
       },
       {
@@ -869,7 +956,7 @@ export function UserProfilePage() {
                 size="small"
                 tooltip="轮换"
                 aria-label="轮换 Gateway key"
-                icon={<ReloadOutlined />}
+                icon={<AnimatedIcon name="refresh-cw" />}
                 loading={rotateTokenMutation.isPending}
                 disabled={!canIssueGatewayKeys || !!record.revokedAt}
               />
@@ -901,117 +988,41 @@ export function UserProfilePage() {
     [canIssueGatewayKeys, revokeTokenMutation, rotateTokenMutation, tokenBlocked, tokenDenied],
   )
 
-  const descriptionItems = useMemo<DescriptionsProps['items']>(
-    () => [
-      {
-        key: 'userId',
-        label: 'ID',
-        children: <Text copyable>{valueOrUnset(profile?.userId)}</Text>,
-      },
-      { key: 'username', label: '用户名', children: valueOrUnset(profile?.username) },
-      { key: 'displayName', label: '显示名', children: displayName },
+  const basicFields = useMemo(() => {
+    const ellipsisValue = (val: string) => (
+      <span className="soha-profile-kv-ellipsis" title={val}>
+        {val}
+      </span>
+    )
+    return [
+      { key: 'username', label: '用户名', value: ellipsisValue(valueOrUnset(profile?.username)) },
+      { key: 'displayName', label: '显示名', value: ellipsisValue(displayName) },
       {
         key: 'status',
         label: '账号状态',
-        children: profile?.status ? <StatusTag value={profile.status} /> : '未设置',
+        value: profile?.status ? <StatusTag value={profile.status} /> : '未设置',
       },
-      { key: 'email', label: '邮箱', children: valueOrUnset(profile?.email) },
-      { key: 'phone', label: '电话', children: valueOrUnset(profile?.phone) },
       {
         key: 'provider',
         label: '主要登录方式',
-        children: providerTag(primaryIdentity?.providerType),
+        value: providerTag(primaryIdentity?.providerType),
       },
-      { key: 'lastLoginAt', label: '最近登录', children: formatDateTime(profile?.lastLoginAt) },
-    ],
-    [displayName, primaryIdentity?.providerType, profile],
-  )
+      { key: 'email', label: '邮箱', value: ellipsisValue(valueOrUnset(profile?.email)) },
+      { key: 'phone', label: '电话', value: ellipsisValue(valueOrUnset(profile?.phone)) },
+      { key: 'createdAt', label: '创建时间', value: formatDateTime(profile?.createdAt) },
+      { key: 'lastLoginAt', label: '最近登录', value: formatDateTime(profile?.lastLoginAt) },
+    ]
+  }, [displayName, primaryIdentity?.providerType, profile])
 
-  const permissionItems = useMemo<DescriptionsProps['items']>(
+  const permissionRows = useMemo(
     () => [
-      { key: 'roles', label: '角色', children: tagList(profile?.roles) },
-      { key: 'teams', label: '组织', children: tagList(profile?.teams) },
-      { key: 'projects', label: '项目', children: tagList(profile?.projects) },
-      { key: 'tags', label: '标签', children: tagList(profile?.tags) },
+      { key: 'roles', label: '角色', value: tagList(profile?.roles) },
+      { key: 'teams', label: '组织', value: tagList(profile?.teams) },
+      { key: 'projects', label: '项目', value: tagList(profile?.projects) },
+      { key: 'tags', label: '标签', value: tagList(profile?.tags) },
     ],
     [profile],
   )
-
-  const tabItems: TabsProps['items'] = [
-    {
-      key: 'identities',
-      label: '关联登录',
-      children: (
-        <Space orientation="vertical" size={12} style={{ width: '100%' }}>
-          <ReadFeedback label="可关联登录方式" query={identityProvidersQuery} />
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-            <Dropdown
-              disabled={
-                linkableProviders.length === 0 ||
-                linkIdentity.blocked ||
-                queryAccessDenied(identityProvidersQuery)
-              }
-              menu={{
-                items: linkableProviders.map((provider) => ({
-                  key: provider.id || provider.name,
-                  label: provider.name,
-                })),
-                onClick: ({ key }) => void beginIdentityLink(key),
-              }}
-              trigger={['click']}
-            >
-              <Button className="soha-profile-link-button" icon={<LinkOutlined />}>
-                关联登录
-              </Button>
-            </Dropdown>
-          </div>
-          <AdminTable
-            enableColumnSelection={false}
-            columns={identityColumns}
-            dataSource={profile?.identities ?? []}
-            empty={<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无关联登录方式" />}
-            pagination={false}
-            rowKey="id"
-            scroll={{ x: 760 }}
-            tableSize="small"
-          />
-        </Space>
-      ),
-    },
-    {
-      key: 'sessions',
-      label: '活跃会话',
-      children: (
-        <AdminTable
-          enableColumnSelection={false}
-          columns={sessionColumns}
-          dataSource={profile?.sessions ?? []}
-          empty={<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无活跃会话" />}
-          pagination={false}
-          rowKey="id"
-          scroll={{ x: 900 }}
-          tableSize="small"
-        />
-      ),
-    },
-    {
-      key: 'cli-sessions',
-      label: 'CLI 会话',
-      children: <CLISessionsPanel key={authenticatedUserId} />,
-    },
-    {
-      key: 'access',
-      label: '权限归属',
-      children: (
-        <Descriptions
-          className="soha-profile-descriptions is-single-col"
-          column={1}
-          items={permissionItems}
-          size="small"
-        />
-      ),
-    },
-  ]
 
   if (profileQuery.isError && !profile) {
     return (
@@ -1031,10 +1042,13 @@ export function UserProfilePage() {
   }
 
   const gatewayKeysUnavailable = !permissionSnapshotQuery.isLoading && !canViewGatewayKeys
-  const gatewayKeysSummary = canViewGatewayKeys
+  const mfaCount = mfaCredentials?.length ?? 0
+  const currentSessionIp = metadataText(profile.sessions?.[0]?.metadata, 'sourceIp')
+  const sessionIpLabel = currentSessionIp === '-' ? '当前会话' : currentSessionIp
+  const tokenTileSubtext = canViewGatewayKeys
     ? readableQueryData(gatewayTokensQuery)
-      ? `${gatewayTokenSummary.activeCount} active / ${gatewayTokens.length} total`
-      : '未读取'
+      ? `共 ${gatewayTokens.length} 个 PAT`
+      : '读取中'
     : '未授权'
   const avatarPreviewURL =
     avatarOpen && avatarUrlValue !== undefined
@@ -1042,53 +1056,450 @@ export function UserProfilePage() {
       : compact(profile.avatarUrl)
   const avatarCanCrop = isDataAvatarURL(avatarPreviewURL)
 
+  const tabItems: TabsProps['items'] = [
+    {
+      key: 'profile',
+      label: (
+        <Space size={6}>
+          <IdcardOutlined />
+          <span>账号资料</span>
+        </Space>
+      ),
+      children: (
+        <div className="soha-profile-sections">
+          <section className="soha-profile-panel">
+            <header className="soha-profile-panel__head">
+              <div className="soha-profile-panel__lead">
+                <span className="soha-profile-panel__icon" aria-hidden="true">
+                  <IdcardOutlined />
+                </span>
+                <div className="soha-profile-panel__heading">
+                  <h2 className="soha-profile-panel__title">基本信息</h2>
+                </div>
+              </div>
+              <Button
+                aria-label="编辑资料"
+                icon={<EditOutlined />}
+                disabled={profileBlocked}
+                onClick={openProfileEditor}
+              >
+                编辑信息
+              </Button>
+            </header>
+            <div className="soha-profile-panel__body">
+              <dl className="soha-profile-kv-grid">
+                {basicFields.map((field) => (
+                  <div key={field.key} className="soha-profile-kv-item">
+                    <dt>{field.label}</dt>
+                    <dd>{field.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </section>
+
+          <section className="soha-profile-panel">
+            <header className="soha-profile-panel__head">
+              <div className="soha-profile-panel__lead">
+                <span className="soha-profile-panel__icon" aria-hidden="true">
+                  <SafetyCertificateOutlined />
+                </span>
+                <div className="soha-profile-panel__heading">
+                  <h2 className="soha-profile-panel__title">权限归属</h2>
+                </div>
+              </div>
+            </header>
+            <div className="soha-profile-panel__body">
+              <dl className="soha-profile-kv-rows">
+                {permissionRows.map((row) => (
+                  <div key={row.key} className="soha-profile-kv-row">
+                    <dt>{row.label}</dt>
+                    <dd>{row.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </section>
+        </div>
+      ),
+    },
+    {
+      key: 'security',
+      label: (
+        <Space size={6}>
+          <SafetyCertificateOutlined />
+          <span>安全认证</span>
+        </Space>
+      ),
+      children: (
+        <div className="soha-profile-sections">
+          <section className="soha-profile-panel">
+            <header className="soha-profile-panel__head is-standalone">
+              <div className="soha-profile-panel__lead">
+                <span className="soha-profile-panel__icon" aria-hidden="true">
+                  <LockOutlined />
+                </span>
+                <div className="soha-profile-panel__heading">
+                  <div className="soha-profile-panel__title-row">
+                    <h2 className="soha-profile-panel__title">登录密码</h2>
+                    <Tooltip
+                      title="定期更新密码并开启多因素认证，可显著提升账号安全性。"
+                      trigger={['hover', 'focus']}
+                    >
+                      <span
+                        className="soha-profile-help-trigger"
+                        aria-label="登录密码说明"
+                        tabIndex={0}
+                      >
+                        <AnimatedIcon name="circle-help" />
+                      </span>
+                    </Tooltip>
+                  </div>
+                </div>
+              </div>
+              <Button
+                type="primary"
+                aria-label="修改密码"
+                icon={<LockOutlined />}
+                disabled={profileBlocked}
+                onClick={openPasswordEditor}
+              >
+                修改密码
+              </Button>
+            </header>
+          </section>
+
+          <section className="soha-profile-panel">
+            <header className="soha-profile-panel__head">
+              <div className="soha-profile-panel__lead">
+                <span className="soha-profile-panel__icon" aria-hidden="true">
+                  <SafetyCertificateOutlined />
+                </span>
+                <div className="soha-profile-panel__heading">
+                  <div className="soha-profile-panel__title-row">
+                    <h2 className="soha-profile-panel__title">多因素认证 (MFA)</h2>
+                    <Tooltip
+                      title="管理认证器 (TOTP)、通行密钥 (Passkey) 与一次性恢复码。"
+                      trigger={['hover', 'focus']}
+                    >
+                      <span
+                        className="soha-profile-help-trigger"
+                        aria-label="多因素认证说明"
+                        tabIndex={0}
+                      >
+                        <AnimatedIcon name="circle-help" />
+                      </span>
+                    </Tooltip>
+                  </div>
+                </div>
+              </div>
+            </header>
+            <div className="soha-profile-panel__body is-padded">
+              <AccountMfaPanel returnTo={returnTo} />
+            </div>
+          </section>
+
+          <section className="soha-profile-panel">
+            <header className="soha-profile-panel__head">
+              <div className="soha-profile-panel__lead">
+                <span className="soha-profile-panel__icon" aria-hidden="true">
+                  <LinkOutlined />
+                </span>
+                <div className="soha-profile-panel__heading">
+                  <h2 className="soha-profile-panel__title">关联登录</h2>
+                </div>
+              </div>
+              <Dropdown
+                disabled={
+                  linkableProviders.length === 0 ||
+                  linkIdentity.blocked ||
+                  queryAccessDenied(identityProvidersQuery)
+                }
+                menu={{
+                  items: linkableProviders.map((provider) => ({
+                    key: provider.id || provider.name,
+                    label: provider.name,
+                  })),
+                  onClick: ({ key }) => void beginIdentityLink(key),
+                }}
+                trigger={['click']}
+              >
+                <Button icon={<LinkOutlined />}>关联登录</Button>
+              </Dropdown>
+            </header>
+            <div className="soha-profile-panel__body--flush">
+              <ReadFeedback label="可关联登录方式" query={identityProvidersQuery} />
+              <AdminTable
+                enableColumnSelection={false}
+                columns={identityColumns}
+                dataSource={profile?.identities ?? []}
+                empty={
+                  <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无关联登录方式" />
+                }
+                pagination={false}
+                rowKey="id"
+                scroll={{ x: 760 }}
+                tableSize="small"
+              />
+            </div>
+          </section>
+        </div>
+      ),
+    },
+    {
+      key: 'tokens',
+      label: (
+        <Space size={6}>
+          <ApiOutlined />
+          <span>个人密钥 (PAT)</span>
+        </Space>
+      ),
+      children: (
+        <div className="soha-profile-sections">
+          <section className="soha-profile-panel soha-profile-gateway-section">
+            <header className="soha-profile-panel__head">
+              <div className="soha-profile-panel__lead">
+                <span className="soha-profile-panel__icon" aria-hidden="true">
+                  <ApiOutlined />
+                </span>
+                <div className="soha-profile-panel__heading">
+                  <div className="soha-profile-panel__title-row">
+                    <h2 className="soha-profile-panel__title">个人密钥 (PAT)</h2>
+                    <Tooltip
+                      title="CLI PAT 只能使用你明确选择且当前拥有的权限；LLM Key 默认仅调用 AI Gateway；受控 AI PAT 固定绑定到 AI Client 与 Skill。明文仅展示一次。"
+                      trigger={['hover', 'focus']}
+                    >
+                      <span
+                        className="soha-profile-help-trigger"
+                        aria-label="个人访问凭据说明"
+                        tabIndex={0}
+                      >
+                        <AnimatedIcon name="circle-help" />
+                      </span>
+                    </Tooltip>
+                  </div>
+                </div>
+              </div>
+              <Space size={6} wrap>
+                <Tag color="success">有效 {gatewayTokenSummary.activeCount}</Tag>
+                <Tag>已过期 {gatewayTokenSummary.expiredCount}</Tag>
+                <Tag>已吊销 {gatewayTokenSummary.revokedCount}</Tag>
+              </Space>
+            </header>
+
+            {gatewayKeysUnavailable ? (
+              <div className="soha-profile-panel__body is-padded">
+                <ContextFeedback
+                  type="warning"
+                  showIcon
+                  title="当前账号没有个人访问凭据查看权限"
+                  description="需要 ai.gateway.view 查看已有 key，需要 ai.gateway.invoke 生成、轮换或吊销个人 key。"
+                />
+              </div>
+            ) : (
+              <div className="soha-profile-panel__body--flush">
+                <AdminTable
+                  columnLayoutKey="auth-profile-gateway-tokens"
+                  columns={gatewayTokenColumns}
+                  dataSource={gatewayTokens}
+                  enableDensity
+                  error={gatewayTokensQuery.error}
+                  hasReadData={gatewayTokensQuery.data !== undefined}
+                  loading={gatewayTokensQuery.isLoading || permissionSnapshotQuery.isLoading}
+                  onRefresh={() => gatewayTokensQuery.refetch()}
+                  refreshing={gatewayTokensQuery.isFetching}
+                  shellClassName="soha-management-table-shell"
+                  toolbarActions={
+                    <Button
+                      type="primary"
+                      icon={<PlusOutlined />}
+                      disabled={!canIssueGatewayKeys || tokenBlocked || tokenDenied}
+                      onClick={() => openCreateToken('cli')}
+                    >
+                      生成个人密钥
+                    </Button>
+                  }
+                  empty={
+                    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无个人访问凭据" />
+                  }
+                  pagination={false}
+                  rowKey="id"
+                  scroll={{ x: 920 }}
+                  tableSize="small"
+                  tableLayout="fixed"
+                />
+              </div>
+            )}
+          </section>
+        </div>
+      ),
+    },
+    {
+      key: 'sessions',
+      label: (
+        <Space size={6}>
+          <KeyOutlined />
+          <span>登录会话</span>
+        </Space>
+      ),
+      children: (
+        <div className="soha-profile-sections">
+          <section className="soha-profile-panel">
+            <header className="soha-profile-panel__head">
+              <div className="soha-profile-panel__lead">
+                <span className="soha-profile-panel__icon" aria-hidden="true">
+                  <KeyOutlined />
+                </span>
+                <div className="soha-profile-panel__heading">
+                  <h2 className="soha-profile-panel__title">Web 活跃会话</h2>
+                </div>
+              </div>
+            </header>
+            <div className="soha-profile-panel__body--flush">
+              <AdminTable
+                enableColumnSelection={false}
+                columns={sessionColumns}
+                dataSource={profile?.sessions ?? []}
+                empty={<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无活跃会话" />}
+                pagination={false}
+                rowKey="id"
+                scroll={{ x: 900 }}
+                tableSize="small"
+              />
+            </div>
+          </section>
+          <section className="soha-profile-panel">
+            <header className="soha-profile-panel__head">
+              <div className="soha-profile-panel__lead">
+                <span className="soha-profile-panel__icon" aria-hidden="true">
+                  <ApiOutlined />
+                </span>
+                <div className="soha-profile-panel__heading">
+                  <div className="soha-profile-panel__title-row">
+                    <h2 className="soha-profile-panel__title">CLI 会话</h2>
+                    <Tooltip
+                      title="展示通过设备码或密码登录创建的 CLI 会话；个人密钥吊销请在「个人密钥 (PAT)」页签中管理。"
+                      trigger={['hover', 'focus']}
+                    >
+                      <span
+                        className="soha-profile-help-trigger"
+                        aria-label="CLI 会话说明"
+                        tabIndex={0}
+                      >
+                        <AnimatedIcon name="circle-help" />
+                      </span>
+                    </Tooltip>
+                  </div>
+                </div>
+              </div>
+            </header>
+            <div className="soha-profile-panel__body--flush">
+              <CLISessionsPanel key={authenticatedUserId} />
+            </div>
+          </section>
+        </div>
+      ),
+    },
+    {
+      key: 'devices',
+      label: (
+        <Space size={6}>
+          <DesktopOutlined />
+          <span>我的设备</span>
+        </Space>
+      ),
+      children: (
+        <div className="soha-profile-sections">
+          <section className="soha-profile-panel">
+            <header className="soha-profile-panel__head">
+              <div className="soha-profile-panel__lead">
+                <span className="soha-profile-panel__icon" aria-hidden="true">
+                  <DesktopOutlined />
+                </span>
+                <div className="soha-profile-panel__heading">
+                  <h2 className="soha-profile-panel__title">我的设备</h2>
+                </div>
+              </div>
+            </header>
+            <div className="soha-profile-panel__body--flush">
+              <OwnEndpointDevicesSection />
+            </div>
+          </section>
+        </div>
+      ),
+    },
+  ]
+
   return (
-    <div className="soha-page soha-profile-page">
+    <div className="soha-page soha-floating-split-page soha-profile-page">
       <ReadFeedback label="个人中心" query={profileQuery} />
       {operationFeedback}
       <div className="soha-profile-layout">
-        <div className="soha-profile-summary-bezel">
-          <Card className="soha-profile-summary-card" size="small">
-            <div className="soha-profile-identity-hero">
-              <div className="soha-profile-identity">
-                <button
-                  className="soha-profile-avatar-button"
-                  type="button"
-                  aria-label="更换头像"
-                  disabled={profileBlocked}
-                  onClick={openAvatarEditor}
+        <aside className="soha-profile-sidebar" aria-label="个人身份概览">
+          <div className="soha-profile-identity-hero">
+            <div className="soha-profile-identity">
+              <button
+                className="soha-profile-avatar-button"
+                type="button"
+                aria-label="更换头像"
+                disabled={profileBlocked}
+                onClick={openAvatarEditor}
+              >
+                <Avatar
+                  className="soha-profile-avatar"
+                  size={52}
+                  src={compact(profile.avatarUrl) || undefined}
+                  style={avatarStyle(currentAvatarFit)}
                 >
-                  <Avatar
-                    className="soha-profile-avatar"
-                    size={68}
-                    src={compact(profile.avatarUrl) || undefined}
-                    style={avatarStyle(currentAvatarFit)}
-                  >
-                    {avatarText}
-                  </Avatar>
-                  <span className="soha-profile-avatar-edit">
-                    <EditOutlined />
-                  </span>
-                </button>
-                <div className="soha-profile-identity__main">
-                  <div className="soha-profile-identity__title-row">
-                    <Title level={4}>{displayName}</Title>
-                    {profile.status ? <StatusTag value={profile.status} /> : null}
-                  </div>
-                  <Text type="secondary">@{valueOrUnset(profile.username)}</Text>
+                  {avatarText}
+                </Avatar>
+                <span className="soha-profile-avatar-edit">
+                  <EditOutlined />
+                </span>
+              </button>
+              <div className="soha-profile-identity__main">
+                <div className="soha-profile-identity__title-row">
+                  <Title level={4}>{displayName}</Title>
+                  {profile.status ? <StatusTag value={profile.status} /> : null}
+                  <ManagementRefreshButton
+                    aria-label="刷新个人资料"
+                    className="soha-profile-identity__refresh"
+                    loading={profileQuery.isFetching}
+                    tooltip="刷新个人资料"
+                    onClick={() => void profileQuery.refetch()}
+                  />
                 </div>
+                <Text type="secondary">@{valueOrUnset(profile.username)}</Text>
               </div>
             </div>
-            <div className="soha-profile-kpi-grid">
-              <div className="soha-profile-kpi-tile">
-                <Text type="secondary">活跃会话</Text>
-                <strong>{profile.sessions?.length ?? 0}</strong>
-              </div>
-              <div className="soha-profile-kpi-tile">
-                <Text type="secondary">个人密钥 (PAT)</Text>
-                <strong>{gatewayKeysSummary}</strong>
-              </div>
+          </div>
+
+          <div className="soha-profile-sidebar__body">
+            <div className="soha-profile-stat-grid">
+              <button
+                type="button"
+                className="soha-profile-stat-tile"
+                onClick={() => setActiveTab('sessions')}
+              >
+                <span className="soha-profile-stat-tile__label">活跃会话</span>
+                <strong className="soha-profile-stat-tile__value">
+                  {profile.sessions?.length ?? 0}
+                </strong>
+                <span className="soha-profile-stat-tile__sub">个在线</span>
+              </button>
+              <button
+                type="button"
+                className="soha-profile-stat-tile"
+                onClick={() => setActiveTab('tokens')}
+              >
+                <span className="soha-profile-stat-tile__label">有效密钥</span>
+                <strong className="soha-profile-stat-tile__value">
+                  {canViewGatewayKeys ? gatewayTokenSummary.activeCount : '-'}
+                </strong>
+                <span className="soha-profile-stat-tile__sub">{tokenTileSubtext}</span>
+              </button>
             </div>
+
             <div className="soha-profile-summary-list">
               <div className="soha-profile-summary-item">
                 <span className="soha-profile-summary-icon">
@@ -1115,6 +1526,7 @@ export function UserProfilePage() {
                 <span>{loginProviderLabel(primaryIdentity?.providerType)}</span>
               </div>
             </div>
+
             <div className="soha-profile-tag-group">
               <div className="soha-profile-tag-section">
                 <Text type="secondary">角色</Text>
@@ -1137,180 +1549,90 @@ export function UserProfilePage() {
                 </div>
               ) : null}
             </div>
-            <div className="soha-profile-summary-footer">
-              <Text type="secondary">最近登录</Text>
-              <span>{formatDateTime(profile.lastLoginAt)}</span>
+
+            <div className="soha-profile-glance-card">
+              <div className="soha-profile-glance-card__title">安全概览</div>
+              <button
+                type="button"
+                className="soha-profile-glance-row"
+                onClick={() => setActiveTab('security')}
+              >
+                <span>多因素认证</span>
+                <Tag color={mfaCount > 0 ? 'success' : 'warning'}>
+                  {mfaCount > 0 ? `已启用 · ${mfaCount} 项` : '未开启'}
+                </Tag>
+              </button>
+              <button
+                type="button"
+                className="soha-profile-glance-row"
+                onClick={() => setActiveTab('security')}
+              >
+                <span>关联登录</span>
+                <span className="soha-profile-glance-row__val">
+                  {profile.identities?.length ?? 0} 个方式
+                </span>
+              </button>
+              <button
+                type="button"
+                className="soha-profile-glance-row"
+                onClick={() => setActiveTab('sessions')}
+              >
+                <span>当前登录 IP</span>
+                <span className="soha-profile-glance-row__val">{sessionIpLabel}</span>
+              </button>
             </div>
-          </Card>
-        </div>
+          </div>
 
-        <div className="soha-profile-main">
-          <Card
-            className="soha-profile-section-card"
-            size="small"
-            title={
-              <Space size={8}>
-                <span className="soha-profile-card-icon">
-                  <IdcardOutlined />
-                </span>
-                <span>账号资料</span>
-              </Space>
-            }
-            extra={
-              <Space className="soha-profile-actions" size={8} wrap>
-                <Link to="/account/endpoint-devices">我的设备</Link>
-                <Button
-                  size="small"
-                  aria-label="编辑资料"
-                  icon={<EditOutlined />}
-                  disabled={profileBlocked}
-                  onClick={openProfileEditor}
-                >
-                  编辑信息
-                </Button>
-                <Button
-                  size="small"
-                  type="primary"
-                  aria-label="修改密码"
-                  icon={<LockOutlined />}
-                  disabled={profileBlocked}
-                  onClick={openPasswordEditor}
-                >
-                  修改密码
-                </Button>
-              </Space>
-            }
-          >
-            <Descriptions
-              className="soha-profile-descriptions"
-              column={{ xs: 1, md: 2 }}
-              items={descriptionItems}
-              size="small"
-            />
-          </Card>
+          <footer className="soha-profile-sidebar__footer">
+            <Text type="secondary">最近登录</Text>
+            <span>{formatDateTime(profile.lastLoginAt)}</span>
+          </footer>
+        </aside>
 
-          <Card
-            className="soha-profile-section-card soha-profile-gateway-card"
-            size="small"
-            title={
-              <Space size={8}>
-                <span className="soha-profile-card-icon">
-                  <ApiOutlined />
-                </span>
-                <span>个人访问凭据（PAT）</span>
-              </Space>
-            }
-            extra={
-              <Space wrap>
-                <Button
-                  size="small"
-                  disabled={!canIssueGatewayKeys || tokenBlocked || tokenDenied}
-                  onClick={() => openCreateToken('governed')}
-                >
-                  生成受控 AI PAT
-                </Button>
-                <Button
-                  size="small"
-                  disabled={!canIssueGatewayKeys || tokenBlocked || tokenDenied}
-                  onClick={() => openCreateToken('llm')}
-                >
-                  生成 LLM Key
-                </Button>
-                <Button
-                  size="small"
-                  type="primary"
-                  icon={<PlusOutlined />}
-                  disabled={!canIssueGatewayKeys || tokenBlocked || tokenDenied}
-                  onClick={() => openCreateToken('cli')}
-                >
-                  生成 CLI PAT
-                </Button>
-              </Space>
-            }
-          >
-            <div className="soha-profile-gateway-overview">
-              <div>
-                <Space size={4}>
-                  <Text strong>用于终端、MCP 或 LLM 的个人访问凭据</Text>
-                  <Tooltip
-                    title="CLI PAT 只能使用你明确选择且当前拥有的权限；LLM Key 默认仅调用 AI Gateway。两者共用 PAT 记录，实际权限以每条记录为准。明文仅展示一次。"
-                    trigger={['hover', 'focus']}
-                  >
-                    <QuestionCircleOutlined aria-label="个人访问凭据说明" tabIndex={0} />
-                  </Tooltip>
-                </Space>
-              </div>
-              <Space size={6} wrap>
-                <Tag color="success">active {gatewayTokenSummary.activeCount}</Tag>
-                <Tag>expired {gatewayTokenSummary.expiredCount}</Tag>
-                <Tag>revoked {gatewayTokenSummary.revokedCount}</Tag>
-              </Space>
-            </div>
-
-            {gatewayKeysUnavailable ? (
-              <ContextFeedback
-                type="warning"
-                showIcon
-                title="当前账号没有个人访问凭据查看权限"
-                description="需要 ai.gateway.view 查看已有 key，需要 ai.gateway.invoke 生成、轮换或吊销个人 key。"
-              />
-            ) : (
-              <AdminTable
-                enableColumnSelection={false}
-                columns={gatewayTokenColumns}
-                error={gatewayTokensQuery.error}
-                hasReadData={gatewayTokensQuery.data !== undefined}
-                onRefresh={() => gatewayTokensQuery.refetch()}
-                refreshing={gatewayTokensQuery.isFetching}
-                dataSource={gatewayTokens}
-                loading={gatewayTokensQuery.isLoading || permissionSnapshotQuery.isLoading}
-                empty={
-                  <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无个人访问凭据" />
-                }
-                pagination={false}
-                rowKey="id"
-                scroll={{ x: 920 }}
-                tableSize="small"
-                tableLayout="fixed"
-              />
-            )}
-          </Card>
-
-          <Card
-            className="soha-profile-section-card"
-            size="small"
-            title={
-              <Space size={8}>
-                <span className="soha-profile-card-icon">
-                  <SafetyCertificateOutlined />
-                </span>
-                <span>安全与访问</span>
-              </Space>
-            }
-          >
-            <Tabs className="soha-profile-tabs" items={tabItems} size="small" />
-          </Card>
-        </div>
+        <section className="soha-profile-workspace" aria-label="账号设置">
+          <Tabs
+            activeKey={activeTab}
+            className="soha-profile-top-tabs"
+            items={tabItems}
+            onChange={(key) => setActiveTab(resolveProfileTab(key))}
+          />
+        </section>
       </div>
 
-      <Modal
-        title="更换头像"
-        open={avatarOpen && !denied}
-        closable={!updateProfileMutation.blocked}
-        keyboard={!updateProfileMutation.blocked}
-        mask={{ closable: !updateProfileMutation.blocked }}
-        okButtonProps={{ disabled: profileBlocked }}
-        cancelButtonProps={{ disabled: updateProfileMutation.blocked }}
-        okText="保存"
-        cancelText="取消"
-        confirmLoading={updateProfileMutation.isPending}
+      <SplitInspector
+        ariaLabel="更换头像"
+        dataTestId="profile-avatar-inspector"
         destroyOnHidden
-        onCancel={() => {
+        open={avatarOpen && !denied}
+        title="更换头像"
+        width={420}
+        canClose={() => !updateProfileMutation.blocked}
+        onClose={() => {
           if (updateProfileMutation.blocked) return
           setAvatarOpen(false)
           avatarForm.resetFields()
         }}
-        onOk={() => avatarForm.submit()}
+        footer={
+          <Space>
+            <Button
+              disabled={updateProfileMutation.blocked}
+              onClick={() => {
+                setAvatarOpen(false)
+                avatarForm.resetFields()
+              }}
+            >
+              取消
+            </Button>
+            <Button
+              type="primary"
+              disabled={profileBlocked}
+              loading={updateProfileMutation.isPending}
+              onClick={() => avatarForm.submit()}
+            >
+              保存
+            </Button>
+          </Space>
+        }
       >
         {updateProfileMutation.feedback}
         <Form
@@ -1425,26 +1747,42 @@ export function UserProfilePage() {
             />
           </Form.Item>
         </Form>
-      </Modal>
+      </SplitInspector>
 
-      <Modal
-        title="编辑账号资料"
-        open={profileOpen && !denied}
-        closable={!updateProfileMutation.blocked}
-        keyboard={!updateProfileMutation.blocked}
-        mask={{ closable: !updateProfileMutation.blocked }}
-        okButtonProps={{ disabled: profileBlocked }}
-        cancelButtonProps={{ disabled: updateProfileMutation.blocked }}
-        okText="保存"
-        cancelText="取消"
-        confirmLoading={updateProfileMutation.isPending}
+      <SplitInspector
+        ariaLabel="编辑账号资料"
+        dataTestId="profile-edit-inspector"
         destroyOnHidden
-        onCancel={() => {
+        open={profileOpen && !denied}
+        title="编辑账号资料"
+        width={420}
+        canClose={() => !updateProfileMutation.blocked}
+        onClose={() => {
           if (updateProfileMutation.blocked) return
           setProfileOpen(false)
           profileForm.resetFields()
         }}
-        onOk={() => profileForm.submit()}
+        footer={
+          <Space>
+            <Button
+              disabled={updateProfileMutation.blocked}
+              onClick={() => {
+                setProfileOpen(false)
+                profileForm.resetFields()
+              }}
+            >
+              取消
+            </Button>
+            <Button
+              type="primary"
+              disabled={profileBlocked}
+              loading={updateProfileMutation.isPending}
+              onClick={() => profileForm.submit()}
+            >
+              保存
+            </Button>
+          </Space>
+        }
       >
         {updateProfileMutation.feedback}
         <Form
@@ -1471,26 +1809,42 @@ export function UserProfilePage() {
             <Input allowClear maxLength={32} />
           </Form.Item>
         </Form>
-      </Modal>
+      </SplitInspector>
 
-      <Modal
-        title="修改密码"
-        open={passwordOpen && !denied}
-        closable={!changePasswordMutation.blocked}
-        keyboard={!changePasswordMutation.blocked}
-        mask={{ closable: !changePasswordMutation.blocked }}
-        okButtonProps={{ disabled: profileBlocked }}
-        cancelButtonProps={{ disabled: changePasswordMutation.blocked }}
-        okText="保存"
-        cancelText="取消"
-        confirmLoading={changePasswordMutation.isPending}
+      <SplitInspector
+        ariaLabel="修改密码"
+        dataTestId="profile-password-inspector"
         destroyOnHidden
-        onCancel={() => {
+        open={passwordOpen && !denied}
+        title="修改密码"
+        width={420}
+        canClose={() => !changePasswordMutation.blocked}
+        onClose={() => {
           if (changePasswordMutation.blocked) return
           setPasswordOpen(false)
           passwordForm.resetFields()
         }}
-        onOk={() => passwordForm.submit()}
+        footer={
+          <Space>
+            <Button
+              disabled={changePasswordMutation.blocked}
+              onClick={() => {
+                setPasswordOpen(false)
+                passwordForm.resetFields()
+              }}
+            >
+              取消
+            </Button>
+            <Button
+              type="primary"
+              disabled={profileBlocked}
+              loading={changePasswordMutation.isPending}
+              onClick={() => passwordForm.submit()}
+            >
+              保存
+            </Button>
+          </Space>
+        }
       >
         {changePasswordMutation.feedback}
         <Form
@@ -1534,43 +1888,66 @@ export function UserProfilePage() {
             <Input.Password autoComplete="new-password" />
           </Form.Item>
         </Form>
-      </Modal>
+      </SplitInspector>
 
-      <Modal
-        title={
-          tokenPurpose === 'governed'
-            ? '生成受控 AI 个人密钥 (PAT)'
-            : tokenPurpose === 'cli'
-              ? '生成 CLI 个人访问凭据 (PAT)'
-              : '生成 LLM 个人密钥 (PAT)'
-        }
-        open={createTokenOpen && !tokenDenied}
-        closable={!createTokenMutation.blocked}
-        keyboard={!createTokenMutation.blocked}
-        mask={{ closable: !createTokenMutation.blocked }}
-        okButtonProps={{ disabled: tokenBlocked || tokenDenied }}
-        cancelButtonProps={{ disabled: createTokenMutation.blocked }}
-        okText="生成 key"
-        cancelText="取消"
-        confirmLoading={createTokenMutation.isPending}
+      <SplitInspector
+        ariaLabel="生成个人密钥 (PAT)"
+        dataTestId="profile-token-inspector"
         destroyOnHidden
-        onCancel={() => {
+        open={createTokenOpen && !tokenDenied}
+        title="生成个人密钥 (PAT)"
+        width={440}
+        canClose={() => !createTokenMutation.blocked}
+        onClose={() => {
           if (createTokenMutation.blocked) return
           setCreateTokenOpen(false)
           tokenForm.resetFields()
         }}
-        onOk={() => tokenForm.submit()}
+        footer={
+          <Space>
+            <Button
+              disabled={createTokenMutation.blocked}
+              onClick={() => {
+                setCreateTokenOpen(false)
+                tokenForm.resetFields()
+              }}
+            >
+              取消
+            </Button>
+            <Button
+              type="primary"
+              disabled={tokenBlocked || tokenDenied}
+              loading={createTokenMutation.isPending}
+              onClick={() => tokenForm.submit()}
+            >
+              生成 key
+            </Button>
+          </Space>
+        }
       >
         {createTokenMutation.feedback}
         <Form
           disabled={tokenBlocked || tokenDenied}
           form={tokenForm}
           layout="vertical"
-          initialValues={{ permissionKeys: ['ai.gateway.invoke'], scopes: [], expiresIn: '90d' }}
+          initialValues={{
+            purpose: 'cli',
+            permissionKeys: [],
+            scopes: [],
+            expiresIn: '90d',
+          }}
           onFinish={(values) => createTokenMutation.mutate(values)}
         >
-          <Form.Item name="purpose" hidden>
-            <Input />
+          <Form.Item name="purpose" label="用途">
+            <Segmented<GatewayTokenPurpose>
+              block
+              options={[
+                { label: 'CLI PAT', value: 'cli' },
+                { label: 'LLM Key', value: 'llm' },
+                { label: '受控 AI PAT', value: 'governed' },
+              ]}
+              onChange={(next) => applyTokenPurposeDefaults(next)}
+            />
           </Form.Item>
           <ContextFeedback
             showIcon
@@ -1594,6 +1971,7 @@ export function UserProfilePage() {
             name="name"
             label="Key 名称"
             rules={[{ required: true, message: '请输入 key 名称' }]}
+            style={{ marginTop: 12 }}
           >
             <Input placeholder="例如 codex-local" />
           </Form.Item>
@@ -1663,7 +2041,7 @@ export function UserProfilePage() {
             }
           </Form.Item>
         </Form>
-      </Modal>
+      </SplitInspector>
 
       <Modal
         title={oneTimeToken?.title}

@@ -326,13 +326,9 @@ export function VirtualizationClustersPage() {
       title: localeText(localeCode, '接入目标', 'Target'),
       sorter: (left, right) => {
         const l =
-          left.provider === 'kubevirt'
-            ? left.kubernetesClusterId || ''
-            : left.endpoint || ''
+          left.provider === 'kubevirt' ? left.kubernetesClusterId || '' : left.endpoint || ''
         const r =
-          right.provider === 'kubevirt'
-            ? right.kubernetesClusterId || ''
-            : right.endpoint || ''
+          right.provider === 'kubevirt' ? right.kubernetesClusterId || '' : right.endpoint || ''
         return l.localeCompare(r)
       },
       render: (_value, record) =>
@@ -582,7 +578,11 @@ export function VirtualizationClustersPage() {
                 </Text>
                 {canTestClusters ? (
                   <Popconfirm
-                    title={localeText(localeCode, '确认批量测试连接？', 'Test selected connections?')}
+                    title={localeText(
+                      localeCode,
+                      '确认批量测试连接？',
+                      'Test selected connections?',
+                    )}
                     description={bulkActionSummary(
                       '将测试',
                       clusterRows
@@ -591,18 +591,18 @@ export function VirtualizationClustersPage() {
                     )}
                     onConfirm={() => batchTestMutation.mutate(selectedClusterRowKeys.map(String))}
                   >
-                    <Button
-                      size="small"
-                      loading={batchTestMutation.isPending}
-                      disabled={testMutation.isPending}
-                    >
+                    <Button loading={batchTestMutation.isPending} disabled={testMutation.isPending}>
                       {localeText(localeCode, '批量测试', 'Test selected')}
                     </Button>
                   </Popconfirm>
                 ) : null}
                 {canSyncClusters ? (
                   <Popconfirm
-                    title={localeText(localeCode, '确认批量同步连接？', 'Sync selected connections?')}
+                    title={localeText(
+                      localeCode,
+                      '确认批量同步连接？',
+                      'Sync selected connections?',
+                    )}
                     description={bulkActionSummary(
                       '将同步',
                       clusterRows
@@ -611,12 +611,12 @@ export function VirtualizationClustersPage() {
                     )}
                     onConfirm={() => batchSyncMutation.mutate(selectedClusterRowKeys.map(String))}
                   >
-                    <Button size="small" type="primary" loading={batchSyncMutation.isPending}>
+                    <Button type="primary" loading={batchSyncMutation.isPending}>
                       {localeText(localeCode, '批量同步', 'Sync selected')}
                     </Button>
                   </Popconfirm>
                 ) : null}
-                <Button size="small" onClick={() => setSelectedClusterRowKeys([])}>
+                <Button onClick={() => setSelectedClusterRowKeys([])}>
                   {localeText(localeCode, '清空', 'Clear')}
                 </Button>
               </Space>
@@ -762,7 +762,9 @@ export function VirtualizationClustersPage() {
                       {activeCluster.provider === 'kubevirt' ? (
                         <>
                           <Descriptions.Item label="Console Backend">
-                            {String(activeCluster.config?.backendUrl || activeCluster.endpoint || '-')}
+                            {String(
+                              activeCluster.config?.backendUrl || activeCluster.endpoint || '-',
+                            )}
                           </Descriptions.Item>
                           <Descriptions.Item label="Prometheus">
                             {String(activeCluster.config?.prometheusUrl || '-')}

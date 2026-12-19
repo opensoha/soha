@@ -5,7 +5,6 @@ export type {
   PortalInboxDecisionInput,
   PortalInboxItem,
   PortalInboxView,
-  PortalSecuritySummary,
 } from '@opensoha/contracts/gen/ts/sohaapi'
 
 export type PortalInboxParams = NonNullable<

@@ -1,4 +1,5 @@
 import { AdminTable } from '@/components/admin-table'
+import { CursorPager } from '@/components/cursor-pager'
 import { ReadFeedback } from '@/components/request-feedback'
 import { StatusTag } from '@/components/status-tag'
 import { useOperationMutation } from '@/components/use-operation-mutation'
@@ -108,13 +109,11 @@ export function CLISessionsPanel() {
     },
   ]
   return (
-    <Space orientation="vertical" style={{ width: '100%' }}>
-      <Typography.Paragraph type="secondary">
-        这里列出通过设备码或新版密码登录创建的 CLI 会话。Key 的撤销在访问凭据中管理。
-      </Typography.Paragraph>
+    <div className="soha-cli-sessions">
       <ReadFeedback label="CLI 会话" query={query} />
       {revoke.feedback}
       <AdminTable
+        enableColumnSelection={false}
         columns={columns}
         dataSource={page?.items ?? []}
         rowKey="id"
@@ -129,24 +128,21 @@ export function CLISessionsPanel() {
         scroll={{ x: 900 }}
         empty={<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无 CLI 会话" />}
       />
-      <Space wrap>
-        <Button
-          disabled={cursors.length === 0 || query.isFetching}
-          onClick={() => setPages({ owner: userId, cursors: cursors.slice(0, -1) })}
-        >
-          上一页
-        </Button>
-        <Typography.Text>第 {cursors.length + 1} 页</Typography.Text>
-        <Button
-          disabled={!page?.nextCursor || query.isFetching || query.isError}
-          onClick={() => {
-            const next = page?.nextCursor
-            if (next) setPages({ owner: userId, cursors: [...cursors, next] })
-          }}
-        >
-          下一页
-        </Button>
-      </Space>
-    </Space>
+      <CursorPager
+        pageNumber={cursors.length + 1}
+        hasPrev={cursors.length > 0}
+        hasNext={Boolean(page?.nextCursor) && !query.isError}
+        loading={query.isFetching}
+        ariaLabel="CLI 会话分页"
+        prevLabel="上一页"
+        nextLabel="下一页"
+        pageLabel={`第 ${cursors.length + 1} 页`}
+        onPrev={() => setPages({ owner: userId, cursors: cursors.slice(0, -1) })}
+        onNext={() => {
+          const next = page?.nextCursor
+          if (next) setPages({ owner: userId, cursors: [...cursors, next] })
+        }}
+      />
+    </div>
   )
 }

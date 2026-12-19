@@ -23,6 +23,11 @@ const sceneState = vi.hoisted(() => ({
     selectedId?: string
     focusRequest: number
     placements: Array<{ id: string; activity?: string }>
+    buildingFloors?: Array<{
+      id: string
+      floorNumber: number
+      people: Array<{ userId: string; displayName: string; activity: string }>
+    }>
   }>,
 }))
 
@@ -31,6 +36,11 @@ vi.mock('./scene', () => {
     selectedId?: string
     focusRequest: number
     placements: Array<{ id: string; activity?: string }>
+    buildingFloors?: Array<{
+      id: string
+      floorNumber: number
+      people: Array<{ userId: string; displayName: string; activity: string }>
+    }>
   }) {
     useEffect(() => {
       sceneState.mounts += 1
@@ -42,6 +52,7 @@ vi.mock('./scene', () => {
       selectedId: props.selectedId,
       focusRequest: props.focusRequest,
       placements: props.placements,
+      buildingFloors: props.buildingFloors,
     })
     return (
       <div
@@ -338,7 +349,8 @@ describe('Space workbench map pages', () => {
   it('selects and focuses placements from the keyboard-navigable list', async () => {
     const container = await render()
     await waitFor(container, '[data-testid="space-map-scene"]')
-    const buttons = () => Array.from(container.querySelectorAll<HTMLButtonElement>('.soha-space-map-placement'))
+    const buttons = () =>
+      Array.from(container.querySelectorAll<HTMLButtonElement>('.soha-space-map-placement'))
     await act(async () => {
       buttons()[0].focus()
     })
@@ -353,9 +365,9 @@ describe('Space workbench map pages', () => {
     })
     await flush()
     expect(buttons()[1].getAttribute('aria-pressed')).toBe('true')
-    expect(container.querySelector('[data-testid="space-map-scene"]')?.getAttribute('data-selected')).toBe(
-      'seat-2',
-    )
+    expect(
+      container.querySelector('[data-testid="space-map-scene"]')?.getAttribute('data-selected'),
+    ).toBe('seat-2')
   })
 
   it('renders an explicit state for an unknown deep-linked floor', async () => {
@@ -388,10 +400,18 @@ describe('Space workbench map pages', () => {
     await waitFor(container, '[data-testid="space-map-scene"]')
     expect(sceneState.mounts).toBe(1)
 
-    const editButton = findButtonByText(container, '编辑')
-    expect(editButton).toBeDefined()
+    const manageButton = container.querySelector<HTMLButtonElement>('button[aria-label="管理布局"]')
+    expect(manageButton).not.toBeNull()
     await act(async () => {
-      editButton?.click()
+      manageButton?.click()
+    })
+    await flush()
+    const editItem = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
+      (item) => item.textContent?.includes('编辑当前楼层'),
+    )
+    expect(editItem).toBeDefined()
+    await act(async () => {
+      editItem?.click()
     })
     await flush()
 
@@ -400,7 +420,9 @@ describe('Space workbench map pages', () => {
     expect(inspector.classList.contains('is-wide')).toBe(true)
     expect(inspector.textContent).toContain('编辑楼层布局')
 
-    const modeButton = inspector.querySelector<HTMLButtonElement>('.soha-split-card-drawer__mode-btn')
+    const modeButton = inspector.querySelector<HTMLButtonElement>(
+      '.soha-split-card-drawer__mode-btn',
+    )
     expect(modeButton).not.toBeNull()
     await act(async () => {
       modeButton?.click()
@@ -408,7 +430,9 @@ describe('Space workbench map pages', () => {
     await flush()
     expect(inspector.classList.contains('is-wide')).toBe(false)
 
-    const nameInput = inspector.querySelector<HTMLInputElement>('.soha-space-map-editor-fields input')
+    const nameInput = inspector.querySelector<HTMLInputElement>(
+      '.soha-space-map-editor-fields input',
+    )
     expect(nameInput).not.toBeNull()
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
@@ -417,7 +441,9 @@ describe('Space workbench map pages', () => {
     })
     await flush()
 
-    const closeButton = inspector.querySelector<HTMLButtonElement>('.soha-split-card-drawer__close-btn')
+    const closeButton = inspector.querySelector<HTMLButtonElement>(
+      '.soha-split-card-drawer__close-btn',
+    )
     await act(async () => {
       closeButton?.click()
     })
@@ -455,26 +481,13 @@ describe('Space workbench map pages', () => {
     expect(sceneState.unmounts).toBe(0)
   })
 
-  it('opens compact placement details in Pane 4 and yields to FloorLayoutEditor without remounting', async () => {
+  it('opens placement details and avatar customizer in Pane 4 and yields to FloorLayoutEditor without remounting', async () => {
     setDefaultResponses({ canManage: true })
     const container = await render('/space/office', { withHost: true })
     await waitFor(container, '[data-testid="space-map-scene"]')
     expect(sceneState.mounts).toBe(1)
 
-    const pageEl = container.querySelector('.soha-space-map-page')
-    expect(pageEl).not.toBeNull()
-    const observer = resizeObservers.find((entry) => pageEl && entry.targets.includes(pageEl))
-    expect(observer).toBeDefined()
-
-    await act(async () => {
-      observer?.callback(
-        [{ target: pageEl, contentRect: { width: 760 } } as unknown as ResizeObserverEntry],
-        observer as unknown as ResizeObserver,
-      )
-    })
-    await flush()
-
-    expect(container.querySelector('.soha-space-map-details')?.textContent).toBe('')
+    expect(container.querySelector('.soha-space-map-details')).toBeNull()
 
     const firstPlacement = container.querySelector<HTMLButtonElement>('.soha-space-map-placement')
     await act(async () => {
@@ -486,16 +499,135 @@ describe('Space workbench map pages', () => {
     expect(detailsInspector.classList.contains('is-closed')).toBe(false)
     expect(detailsInspector.textContent).toContain('Seat 1')
 
-    const editButton = findButtonByText(container, '编辑')
+    const manageButton = container.querySelector<HTMLButtonElement>('button[aria-label="管理布局"]')
     await act(async () => {
-      editButton?.click()
+      manageButton?.click()
+    })
+    await flush()
+    const editItem = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
+      (item) => item.textContent?.includes('编辑当前楼层'),
+    )
+    await act(async () => {
+      editItem?.click()
     })
     await flush()
 
     expect(container.querySelector('[data-testid="space-map-details-inspector"]')).toBeNull()
-    const editorInspector = await waitFor(container, '[data-testid="floor-layout-editor-inspector"]')
+    const editorInspector = await waitFor(
+      container,
+      '[data-testid="floor-layout-editor-inspector"]',
+    )
     expect(editorInspector.classList.contains('is-closed')).toBe(false)
+    expect(document.querySelector('.ant-modal')).toBeNull()
     expect(sceneState.mounts).toBe(1)
     expect(sceneState.unmounts).toBe(0)
+  })
+
+  it('opens SeatMapImportModal in Pane 4 SplitInspector instead of a modal', async () => {
+    testState.snapshot.permissionKeys.push('observe.ai.chat')
+    setDefaultResponses({ canManage: true })
+    const container = await render('/space/office', { withHost: true })
+    await waitFor(container, '[data-testid="space-map-scene"]')
+
+    const manageButton = container.querySelector<HTMLButtonElement>('button[aria-label="管理布局"]')
+    await act(async () => {
+      manageButton?.click()
+    })
+    await flush()
+    const importItem = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
+      (item) => item.textContent?.includes('AI 导入座位图'),
+    )
+    expect(importItem).toBeDefined()
+    await act(async () => {
+      importItem?.click()
+    })
+    await flush()
+
+    const importInspector = await waitFor(container, '[data-testid="seat-map-import-inspector"]')
+    expect(importInspector.classList.contains('is-closed')).toBe(false)
+    expect(document.querySelector('.ant-modal')).toBeNull()
+  })
+
+  it('passes real multi-floor office datasets and headcounts into building overview instead of synthetic fixtures', async () => {
+    const f1 = {
+      id: 'hq-1f',
+      name: '1F · 运营层',
+      kind: 'office' as const,
+      version: 1,
+      width: 36,
+      depth: 24,
+      placements: [
+        { id: 's1', label: 'OPS-01', kind: 'seat' as const, x: 2, y: 9, userId: 'u-1' },
+        { id: 's2', label: 'OPS-02', kind: 'seat' as const, x: 4, y: 9, userId: 'u-2' },
+      ],
+      people: [
+        { userId: 'u-1', displayName: 'Ada', activity: 'active' as const },
+        { userId: 'u-2', displayName: 'Bob', activity: 'inactive' as const },
+      ],
+    }
+    const f2 = {
+      id: 'hq-2f',
+      name: '2F · 研发层',
+      kind: 'office' as const,
+      version: 1,
+      width: 36,
+      depth: 24,
+      placements: [{ id: 's3', label: 'DEV-01', kind: 'seat' as const, x: 2, y: 9, userId: 'u-3' }],
+      people: [{ userId: 'u-3', displayName: 'Lin', activity: 'active' as const }],
+    }
+    testState.responses = {
+      '/space-map/floors': {
+        floors: [
+          { id: f1.id, name: f1.name, kind: f1.kind, version: f1.version },
+          { id: f2.id, name: f2.name, kind: f2.kind, version: f2.version },
+        ],
+        canManage: false,
+        canViewMachineRoom: false,
+      },
+      '/space-map/floors/hq-1f': { item: f1 },
+      '/space-map/floors/hq-2f': { item: f2 },
+    }
+    const container = await render('/space/office?floorId=hq-1f')
+    await waitFor(container, '[data-testid="space-map-scene"]')
+    await flush()
+    await flush()
+    const last = sceneState.renders.at(-1)
+    expect(
+      last?.buildingFloors?.map((item) => [item.id, item.floorNumber, item.people.length]),
+    ).toEqual([
+      ['hq-1f', 1, 2],
+      ['hq-2f', 2, 1],
+    ])
+  })
+
+  it('folds controls into floating card headers without a detached toolbar and shows real rack capacity', async () => {
+    setDefaultResponses({ canManage: true })
+    const container = await render('/space/office', { withHost: true })
+    await waitFor(container, '[data-testid="space-map-scene"]')
+
+    expect(container.querySelector('.soha-space-map-toolbar')).toBeNull()
+    expect(
+      container.querySelector('.soha-space-map-list-panel__head .soha-space-map-floor-select'),
+    ).not.toBeNull()
+    expect(
+      container.querySelector('.soha-space-map-list-panel__head .soha-space-map-search'),
+    ).not.toBeNull()
+    expect(
+      container.querySelector('.soha-space-map-stage__head button[aria-label="管理布局"]'),
+    ).not.toBeNull()
+
+    const rackButton = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('.soha-space-map-placement'),
+    ).find((btn) => btn.textContent?.includes('Rack 1'))
+    expect(rackButton).toBeDefined()
+    await act(async () => {
+      rackButton?.click()
+    })
+    await flush()
+
+    const detailsInspector = await waitFor(container, '[data-testid="space-map-details-inspector"]')
+    expect(detailsInspector.textContent).toContain('机柜 U 位容量')
+    expect(detailsInspector.textContent).not.toContain('Prometheus')
+    expect(detailsInspector.textContent).not.toContain('SNMP v3')
   })
 })

@@ -122,30 +122,6 @@ export const providerPortalRoutes = defineRoutes([
   },
   {
     meta: {
-      id: 'provider-portal-security',
-      path: '/portal/security',
-      title: 'Security',
-      description: '个人身份安全中心',
-      icon: 'IconShield',
-      group: 'identity',
-      workbenchId: 'home',
-      requiresAuth: true,
-      tabbar: false,
-      navVisible: false,
-      parentId: 'provider-portal',
-      menuId: 'home-workbench',
-      permissionKey: 'identity.portal.view',
-      scopeMode: 'passive',
-      workspace: 'system',
-    },
-    shell: 'app',
-    load: async () => {
-      const module = await import('./security/page')
-      return { default: module.PortalSecurityPage }
-    },
-  },
-  {
-    meta: {
       id: 'provider-portal-inbox',
       path: '/portal/inbox',
       title: '待办收件箱',

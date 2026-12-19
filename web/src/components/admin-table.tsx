@@ -426,7 +426,7 @@ export function AdminTable({
   tableSize = 'small',
   tableRef,
   columnSettingPlacement = 'toolbar',
-  columnSettingIconOnly = false,
+  columnSettingIconOnly = true,
   columnLayoutKey,
   autoFitColumns = false,
   defaultHiddenColumnKeys,

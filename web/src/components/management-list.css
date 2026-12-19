@@ -16,6 +16,8 @@
 
 /* Flat hairline-divided filter strip across workbenches */
 :is(
+    [data-workbench='home'],
+    [data-workbench='space'],
     [data-workbench='settings'],
     [data-workbench='compute'],
     [data-workbench='monitoring'],
@@ -33,6 +35,8 @@
 }
 
 :is(
+    [data-workbench='home'],
+    [data-workbench='space'],
     [data-workbench='settings'],
     [data-workbench='compute'],
     [data-workbench='monitoring'],
@@ -52,6 +56,8 @@
 }
 
 :is(
+    [data-workbench='home'],
+    [data-workbench='space'],
     [data-workbench='settings'],
     [data-workbench='compute'],
     [data-workbench='monitoring'],
@@ -69,6 +75,8 @@
 }
 
 :is(
+    [data-workbench='home'],
+    [data-workbench='space'],
     [data-workbench='settings'],
     [data-workbench='compute'],
     [data-workbench='monitoring'],
@@ -83,6 +91,8 @@
 }
 
 :is(
+    [data-workbench='home'],
+    [data-workbench='space'],
     [data-workbench='settings'],
     [data-workbench='compute'],
     [data-workbench='monitoring'],
@@ -97,6 +107,8 @@
 }
 
 :is(
+    [data-workbench='home'],
+    [data-workbench='space'],
     [data-workbench='settings'],
     [data-workbench='compute'],
     [data-workbench='monitoring'],
@@ -110,6 +122,8 @@
 }
 
 :is(
+    [data-workbench='home'],
+    [data-workbench='space'],
     [data-workbench='settings'],
     [data-workbench='compute'],
     [data-workbench='monitoring'],

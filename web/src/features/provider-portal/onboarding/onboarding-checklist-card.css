@@ -149,10 +149,6 @@
   color: var(--soha-muted);
 }
 
-.soha-onboarding-skeleton {
-  padding: 12px 2px;
-}
-
 @container soha-stage (max-width: 650px) {
   .soha-onboarding-card__header {
     flex-direction: column;

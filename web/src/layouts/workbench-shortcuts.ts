@@ -88,46 +88,49 @@ export const PORTAL_WORKBENCH_SHORTCUTS: readonly WorkbenchShortcutSpec[] = [
     iconKey: 'globe',
     sidebarIcon: 'code',
   },
+] as const
+
+export const GLOBAL_UTILITY_COMMAND_SHORTCUTS: readonly WorkbenchShortcutSpec[] = [
   {
     id: 'portal-inbox',
     path: '/portal/inbox',
     labelZh: '待办收件箱',
     labelEn: 'Inbox',
-    commandLabelZh: '门户 / 待办收件箱',
-    commandLabelEn: 'Portal / Inbox',
+    commandLabelZh: '全局 / 待办收件箱',
+    commandLabelEn: 'Global / Inbox',
     iconKey: 'mail',
     sidebarIcon: 'inbox',
     requireInboxAvailable: true,
-  },
-  {
-    id: 'portal-security',
-    path: '/portal/security',
-    labelZh: '账户安全',
-    labelEn: 'Account Security',
-    commandLabelZh: '门户 / 账户安全',
-    commandLabelEn: 'Portal / Account Security',
-    iconKey: 'shield',
-    sidebarIcon: 'safety',
-  },
-  {
-    id: 'account-devices',
-    path: '/account/endpoint-devices',
-    labelZh: '我的设备',
-    labelEn: 'My Devices',
-    commandLabelZh: '个人中心 / 我的设备',
-    commandLabelEn: 'Account / My Devices',
-    iconKey: 'desktop',
-    sidebarIcon: 'laptop',
   },
   {
     id: 'portal-profile',
     path: '/portal/profile',
     labelZh: '个人设置',
     labelEn: 'Personal Settings',
-    commandLabelZh: '门户 / 个人设置',
-    commandLabelEn: 'Portal / Personal Settings',
+    commandLabelZh: '个人 / 个人设置',
+    commandLabelEn: 'Personal / Settings',
     iconKey: 'user',
     sidebarIcon: 'user',
+  },
+  {
+    id: 'portal-devices',
+    path: '/portal/profile?tab=devices',
+    labelZh: '我的设备',
+    labelEn: 'My Devices',
+    commandLabelZh: '个人 / 我的设备',
+    commandLabelEn: 'Personal / My Devices',
+    iconKey: 'desktop',
+    sidebarIcon: 'laptop',
+  },
+  {
+    id: 'about',
+    path: '/about',
+    labelZh: '关于',
+    labelEn: 'About',
+    commandLabelZh: '个人 / 关于',
+    commandLabelEn: 'Personal / About',
+    iconKey: 'info',
+    sidebarIcon: 'sparkles',
   },
 ] as const
 
@@ -146,13 +149,15 @@ export function canAccessShortcut(
   shortcut: WorkbenchShortcutSpec,
   snapshot?: PermissionSnapshot | null,
 ): boolean {
-  const route = getRouteMeta(shortcut.path)
-  return route.path === shortcut.path && canAccessRoute(route, snapshot)
+  const cleanPath = shortcut.path.split('?')[0]
+  const route = getRouteMeta(cleanPath)
+  return route.path === cleanPath && canAccessRoute(route, snapshot)
 }
 
 export function getAccessibleCommandShortcuts(snapshot?: PermissionSnapshot | null) {
   const all: WorkbenchShortcutSpec[] = [
     ...PORTAL_WORKBENCH_SHORTCUTS,
+    ...GLOBAL_UTILITY_COMMAND_SHORTCUTS,
     ...SPACE_WORKBENCH_SHORTCUTS,
     HEYA_WORKBENCH_SHORTCUT,
   ]

@@ -1,18 +1,13 @@
-import {
-  RedoOutlined,
-  RobotOutlined,
-  SkinOutlined,
-  SmileOutlined,
-} from '@ant-design/icons'
 import { ContactShadows, OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { useMutation } from '@tanstack/react-query'
-import { Button, Input, Modal, Segmented, Space, Tabs, Tag, Typography } from 'antd'
+import { Button, Input, Segmented, Space, Tabs, Tag, Typography } from 'antd'
 import { useRef, useState } from 'react'
 import { ACESFilmicToneMapping } from 'three'
 import type { Group } from 'three'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { ContextFeedback } from '@/components/context-feedback'
-import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { localeText, useI18n } from '@/i18n'
 import { ApiError } from '@/services/api-client'
 import { spaceMapApi } from './api'
@@ -142,35 +137,39 @@ export function AvatarCustomizerModal({
   ]
 
   const inspirationPrompts = [
-    text('银发猫耳赛博动漫少女，穿靛蓝卫衣戴头戴耳机，表情俏皮', 'Silver-hair anime girl with cat ears, indigo hoodie, headphones'),
-    text('戴黑框眼镜的像素极客，棕色卷发穿青绿色卫衣，专注写代码', 'Pixel geek with glasses, brown curly hair, teal hoodie'),
-    text('蓝色赛博短发加悬浮光环，深灰机能外套，酷炫墨镜', 'Cyber blue hair with floating halo, dark jacket, cool shades'),
+    text(
+      '银发猫耳赛博动漫少女，穿靛蓝卫衣戴头戴耳机，表情俏皮',
+      'Silver-hair anime girl with cat ears, indigo hoodie, headphones',
+    ),
+    text(
+      '戴黑框眼镜的像素极客，棕色卷发穿青绿色卫衣，专注写代码',
+      'Pixel geek with glasses, brown curly hair, teal hoodie',
+    ),
+    text(
+      '蓝色赛博短发加悬浮光环，深灰机能外套，酷炫墨镜',
+      'Cyber blue hair with floating halo, dark jacket, cool shades',
+    ),
   ]
 
   const patch = (partial: Partial<SpaceAvatarSpec>) => setDraft((prev) => ({ ...prev, ...partial }))
 
+  const inspectorTitle = `${text('定制 3D 虚拟形象', 'Customize 3D Character')}${displayName ? ` · ${displayName}` : ''}`
+
   return (
-    <Modal
-      open={open}
-      title={
-        <Space size={8}>
-          <SmileOutlined />
-          <span>
-            {text('定制专属 3D 虚拟形象', 'Customize Your 3D Character')}
-            {displayName ? ` · ${displayName}` : ''}
-          </span>
-        </Space>
-      }
-      width={820}
-      style={viewportModalStyle}
-      styles={operationModalStyles}
-      onCancel={onClose}
+    <SplitInspector
+      ariaLabel={inspectorTitle}
+      dataTestId="avatar-customizer-inspector"
+      defaultWide
       destroyOnHidden
+      open={open}
+      title={inspectorTitle}
+      width={440}
+      onClose={onClose}
       footer={
         <div className="soha-avatar-modal__footer">
           <Space>
             <Button
-              icon={<RedoOutlined />}
+              icon={<AnimatedIcon name="rotate-cw" />}
               onClick={() => setDraft(randomAvatarSpec(draft.style))}
             >
               {text('随机灵感', 'Randomize')}
@@ -239,12 +238,25 @@ export function AvatarCustomizerModal({
                   metalness={0.3}
                 />
               </mesh>
-              <TurntableCharacter spec={draft} walking={walkingPreview} turntable={!walkingPreview} />
-              <OrbitControls enablePan={false} enableZoom={false} minPolarAngle={0.7} maxPolarAngle={1.65} />
+              <TurntableCharacter
+                spec={draft}
+                walking={walkingPreview}
+                turntable={!walkingPreview}
+              />
+              <OrbitControls
+                enablePan={false}
+                enableZoom={false}
+                minPolarAngle={0.7}
+                maxPolarAngle={1.65}
+              />
             </Canvas>
           </WebGLCanvasBoundary>
           <div className="soha-avatar-modal__stage-bar">
-            <Tag color="blue">{draft.style === 'pixel' ? text('像素方块风', 'Pixel Voxel') : text('动漫 Q 版', 'Chibi Anime')}</Tag>
+            <Tag color="blue">
+              {draft.style === 'pixel'
+                ? text('像素方块风', 'Pixel Voxel')
+                : text('动漫 Q 版', 'Chibi Anime')}
+            </Tag>
             <Button
               size="small"
               type={walkingPreview ? 'primary' : 'default'}
@@ -262,9 +274,10 @@ export function AvatarCustomizerModal({
               {
                 key: 'manual',
                 label: (
-                  <span>
-                    <SkinOutlined /> {text('手工定制', 'Customize')}
-                  </span>
+                  <Space size={6}>
+                    <AnimatedIcon name="palette" />
+                    <span>{text('手工定制', 'Customize')}</span>
+                  </Space>
                 ),
                 children: (
                   <div className="soha-avatar-form">
@@ -400,10 +413,12 @@ export function AvatarCustomizerModal({
                     <div className="soha-avatar-field">
                       <span>{text('头顶状态气泡（可选）', 'Status bubble (optional)')}</span>
                       <Input
-                        size="small"
                         maxLength={24}
                         value={draft.statusText ?? ''}
-                        placeholder={text('例如：写代码中 / 喝咖啡 / 欢迎来聊', 'e.g. Coding / Coffee break')}
+                        placeholder={text(
+                          '例如：写代码中 / 喝咖啡 / 欢迎来聊',
+                          'e.g. Coding / Coffee break',
+                        )}
                         onChange={(e) => patch({ statusText: e.target.value })}
                       />
                     </div>
@@ -415,16 +430,20 @@ export function AvatarCustomizerModal({
                     {
                       key: 'ai',
                       label: (
-                        <span>
-                          <RobotOutlined /> {text('AI 生成形象', 'AI Generate')}
-                        </span>
+                        <Space size={6}>
+                          <AnimatedIcon name="bot" />
+                          <span>{text('AI 生成形象', 'AI Generate')}</span>
+                        </Space>
                       ),
                       children: (
                         <div className="soha-avatar-form">
                           <ContextFeedback
                             type="info"
                             showIcon
-                            title={text('由 AI 工作台配置的模型驱动', 'Powered by AI Workbench Model')}
+                            title={text(
+                              '由 AI 工作台配置的模型驱动',
+                              'Powered by AI Workbench Model',
+                            )}
                             description={text(
                               '用自然语言描述你想要的像素或动漫人物形象（发型、配色、配饰、性格气质），AI 将自动生成 3D 角色并在左侧实时预览。',
                               'Describe your desired pixel or anime character and the configured AI Workbench model will synthesize a live 3D avatar.',
@@ -477,7 +496,7 @@ export function AvatarCustomizerModal({
 
                           <Button
                             type="primary"
-                            icon={<RobotOutlined />}
+                            icon={<AnimatedIcon name="bot" />}
                             disabled={!aiPrompt.trim()}
                             loading={generateMutation.isPending}
                             onClick={() => generateMutation.mutate()}
@@ -487,7 +506,10 @@ export function AvatarCustomizerModal({
 
                           {aiModelUsed && (
                             <Text type="secondary" style={{ fontSize: 12 }}>
-                              {text(`已由模型 ${aiModelUsed} 生成，左侧可直接旋转预览或切回手工微调。`, `Generated by ${aiModelUsed}. Rotate preview on the left or fine-tune manually.`)}
+                              {text(
+                                `已由模型 ${aiModelUsed} 生成，左侧可直接旋转预览或切回手工微调。`,
+                                `Generated by ${aiModelUsed}. Rotate preview on the left or fine-tune manually.`,
+                              )}
                             </Text>
                           )}
 
@@ -512,6 +534,6 @@ export function AvatarCustomizerModal({
           />
         </div>
       </div>
-    </Modal>
+    </SplitInspector>
   )
 }

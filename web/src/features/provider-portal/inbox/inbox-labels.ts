@@ -5,13 +5,33 @@ type BilingualLabel = readonly [string, string]
 
 export const inboxCategories: Record<
   PortalInboxCategory,
-  { label: BilingualLabel; count: keyof PortalInboxCounts }
+  { label: BilingualLabel; shortLabel: BilingualLabel; count: keyof PortalInboxCounts }
 > = {
-  delivery: { label: ['发布审批', 'Release approvals'], count: 'delivery' },
-  app_hosting: { label: ['公开审批', 'Sharing approvals'], count: 'appHosting' },
-  network_access: { label: ['入网准入', 'Network admission'], count: 'networkAccess' },
-  heya: { label: ['Heya 协同', 'Heya collaboration'], count: 'heya' },
-  ai_gateway: { label: ['AI 治理', 'AI governance'], count: 'aiGateway' },
+  delivery: {
+    label: ['发布审批', 'Release approvals'],
+    shortLabel: ['发布', 'Releases'],
+    count: 'delivery',
+  },
+  app_hosting: {
+    label: ['公开审批', 'Sharing approvals'],
+    shortLabel: ['公开', 'Sharing'],
+    count: 'appHosting',
+  },
+  network_access: {
+    label: ['入网准入', 'Network admission'],
+    shortLabel: ['入网', 'Admission'],
+    count: 'networkAccess',
+  },
+  heya: {
+    label: ['Heya 协同', 'Heya collaboration'],
+    shortLabel: ['Heya', 'Heya'],
+    count: 'heya',
+  },
+  ai_gateway: {
+    label: ['AI 治理', 'AI governance'],
+    shortLabel: ['AI', 'AI'],
+    count: 'aiGateway',
+  },
 }
 
 export const inboxCategoryKeys = Object.keys(inboxCategories) as PortalInboxCategory[]

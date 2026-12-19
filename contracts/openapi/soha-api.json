@@ -37234,21 +37234,6 @@
         ],
         "type": "object"
       },
-      "IdentityApplicationLaunchListEnvelope": {
-        "additionalProperties": false,
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/IdentityApplicationLaunch"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "items"
-        ],
-        "type": "object"
-      },
       "IdentityApplicationListEnvelope": {
         "additionalProperties": false,
         "properties": {
@@ -82265,18 +82250,6 @@
         ],
         "type": "object"
       },
-      "PortalSecuritySummaryEnvelope": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/PortalSecuritySummary"
-          }
-        },
-        "required": [
-          "data"
-        ],
-        "type": "object"
-      },
       "Principal": {
         "additionalProperties": false,
         "properties": {
@@ -91507,6 +91480,10 @@
           },
           "avatarUrl": {
             "maxLength": 700000,
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
             "type": "string"
           },
           "displayName": {
@@ -170776,76 +170753,6 @@
         },
         "tags": [
           "ProviderPortal"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "identity.portal.view"
-          ],
-          "mode": "all"
-        }
-      }
-    },
-    "/portal/recent": {
-      "get": {
-        "operationId": "listPortalRecentLaunches",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "limit",
-            "schema": {
-              "default": 10,
-              "maximum": 100,
-              "minimum": 1,
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/IdentityApplicationLaunchListEnvelope"
-                }
-              }
-            },
-            "description": "Recent application launches for the current principal."
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Portal"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "identity.portal.view"
-          ],
-          "mode": "all"
-        }
-      }
-    },
-    "/portal/security": {
-      "get": {
-        "operationId": "getPortalSecuritySummary",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PortalSecuritySummaryEnvelope"
-                }
-              }
-            },
-            "description": "Current principal security summary."
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Portal"
         ],
         "x-soha-permissions": {
           "keys": [

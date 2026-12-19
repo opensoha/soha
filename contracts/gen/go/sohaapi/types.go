@@ -30685,11 +30685,6 @@ type IdentityApplicationLaunch struct {
 	UserID          string                          `json:"userId"`
 }
 
-// IdentityApplicationLaunchListEnvelope defines model for IdentityApplicationLaunchListEnvelope.
-type IdentityApplicationLaunchListEnvelope struct {
-	Items []IdentityApplicationLaunch `json:"items"`
-}
-
 // IdentityApplicationListEnvelope defines model for IdentityApplicationListEnvelope.
 type IdentityApplicationListEnvelope struct {
 	Items []IdentityApplication `json:"items"`
@@ -43206,11 +43201,6 @@ type PortalSecuritySummary struct {
 	RecentLoginAt *time.Time `json:"recentLoginAt,omitempty"`
 }
 
-// PortalSecuritySummaryEnvelope defines model for PortalSecuritySummaryEnvelope.
-type PortalSecuritySummaryEnvelope struct {
-	Data PortalSecuritySummary `json:"data"`
-}
-
 // Principal defines model for Principal.
 type Principal struct {
 	AvatarFit      PrincipalAvatarFit `json:"avatarFit,omitempty"`
@@ -45938,6 +45928,7 @@ type UploadBrandingAssetRequest struct {
 type UserProfile struct {
 	AvatarFit   UserProfileAvatarFit `json:"avatarFit,omitempty"`
 	AvatarURL   string               `json:"avatarUrl,omitempty"`
+	CreatedAt   *time.Time           `json:"createdAt,omitempty"`
 	DisplayName string               `json:"displayName"`
 	Email       string               `json:"email"`
 	Identities  []LinkedIdentity     `json:"identities,omitempty"`
@@ -52099,11 +52090,6 @@ type ListPortalInboxItemsParams struct {
 	View     PortalInboxView     `form:"view,omitempty" json:"view,omitempty"`
 	Query    string              `form:"query,omitempty" json:"query,omitempty"`
 	Limit    int                 `form:"limit,omitempty" json:"limit,omitempty"`
-}
-
-// ListPortalRecentLaunchesParams defines parameters for ListPortalRecentLaunches.
-type ListPortalRecentLaunchesParams struct {
-	Limit int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListRegistryConnectionsParams defines parameters for ListRegistryConnections.

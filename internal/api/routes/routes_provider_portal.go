@@ -27,8 +27,6 @@ func registerProviderPortalRoutes(protected gin.IRoutes, deps Dependencies) {
 	protected.POST("/portal/applications/:applicationID/launch", deps.ProviderPortal.LaunchPortalApplication)
 	protected.POST("/portal/applications/:applicationID/favorite", deps.ProviderPortal.SetFavorite)
 	protected.DELETE("/portal/applications/:applicationID/favorite", deps.ProviderPortal.DeleteFavorite)
-	protected.GET("/portal/recent", deps.ProviderPortal.ListRecent)
-	protected.GET("/portal/security", deps.ProviderPortal.SecuritySummary)
 
 	protected.GET("/identity/applications", deps.ProviderPortal.ListIdentityApplications)
 	protected.POST("/identity/applications", deps.ProviderPortal.CreateIdentityApplication)

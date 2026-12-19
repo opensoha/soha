@@ -1,7 +1,9 @@
 import { AdminTable } from '@/components/admin-table'
-import { ManagementState } from '@/components/management-list'
+import { AnimatedIcon } from '@/components/animated-icon'
+import { ManagementIconButton, ManagementState } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
+import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import {
   appHostingQueries,
   hostedAppKindLabel,
@@ -10,25 +12,22 @@ import {
   hostedAppVisibilitySummary,
   resolveSafeHostedAppUrl,
   type HostedApp,
-  type HostedAppStatus,
 } from '@/features/app-hosting'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { useI18n } from '@/i18n'
 import { useAuthStore } from '@/stores/auth-store'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
-import { CopyOutlined, ExportOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import type { TableColumnsType } from 'antd'
-import { App, Button, Collapse, Empty, Input, Select, Space, Typography } from 'antd'
-import { useMemo, useState } from 'react'
+import { App, Button, Empty, Input, Popover, Space, Typography } from 'antd'
+import { useCallback, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import '../provider-portal-pages.css'
 import { formatPortalDateTime } from '../shared/formatters'
+import { HostedAppIcon } from '../shared/hosted-app-icon'
 import { HostedAppDetailDrawer } from './app-detail-drawer'
 
-const { Paragraph, Text, Title } = Typography
-
-type StatusFilterValue = 'all' | HostedAppStatus
+const { Paragraph, Text } = Typography
 
 export function PortalMyHostedAppsPage() {
   const { message } = App.useApp()
@@ -40,19 +39,32 @@ export function PortalMyHostedAppsPage() {
   const canOpenHeya = hasPermission(permissionSnapshot, 'observe.ai.chat')
 
   const [keyword, setKeyword] = useState('')
-  const [statusFilter, setStatusFilter] = useState<StatusFilterValue>('all')
   const [activeAppId, setActiveAppId] = useState<string | null>(null)
+  const [activeDrawerTab, setActiveDrawerTab] = useState<string | undefined>(undefined)
 
-  const appsQuery = useQuery(
-    appHostingQueries.myApps(
-      {
-        query: keyword.trim() || undefined,
-        status: statusFilter === 'all' ? undefined : statusFilter,
-        limit: 100,
-      },
-      canView,
-    ),
+  const openAppDrawer = useCallback((id: string, tab = 'overview') => {
+    setActiveAppId(id)
+    setActiveDrawerTab(tab)
+  }, [])
+
+  const closeAppDrawer = useCallback(() => {
+    setActiveAppId(null)
+    setActiveDrawerTab(undefined)
+  }, [])
+
+  const copyAppUrl = useCallback(
+    async (url: string) => {
+      try {
+        await navigator.clipboard.writeText(url)
+        void message.success('已复制分享链接')
+      } catch {
+        void message.error('复制失败，请手动复制')
+      }
+    },
+    [message],
   )
+
+  const appsQuery = useQuery(appHostingQueries.myApps({ limit: 100 }, canView))
 
   const appsData = readableQueryData(appsQuery)
   const apps = useMemo(() => appsData?.items ?? [], [appsData])
@@ -62,76 +74,86 @@ export function PortalMyHostedAppsPage() {
     [activeAppId, apps],
   )
 
+  const filteredApps = useMemo(() => {
+    const q = keyword.trim().toLowerCase()
+    if (!q) return apps
+    return apps.filter((record) => {
+      const roleLabel =
+        currentUserId && record.ownerUserId === currentUserId ? '作者 owner' : '协作者 maintainer'
+      return [
+        record.name,
+        record.description,
+        record.url,
+        record.dnsLabel,
+        record.host,
+        record.kind,
+        hostedAppKindLabel(record.kind),
+        roleLabel,
+        hostedAppVisibilitySummary(record.visibility),
+        record.status,
+        hostedAppStatusLabel(record.status),
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+        .includes(q)
+    })
+  }, [apps, currentUserId, keyword])
+
   const columns = useMemo<TableColumnsType<HostedApp>>(
     () => [
       {
         key: 'name',
         dataIndex: 'name',
         title: '作品名称',
-        width: 220,
+        width: 280,
+        sorter: (a, b) => a.name.localeCompare(b.name),
         render: (_, record) => (
-          <Space orientation="vertical" size={2}>
-            <Text ellipsis={{ tooltip: true }} strong>
-              {record.name}
-            </Text>
-            {record.description ? (
-              <Text
-                type="secondary"
-                ellipsis={{ tooltip: record.description }}
-                style={{ maxWidth: 200 }}
-              >
-                {record.description}
+          <div className="soha-my-app-cell">
+            <HostedAppIcon id={record.id} name={record.name} kind={record.kind} size={34} />
+            <div className="soha-my-app-cell__copy">
+              <div className="soha-my-app-cell__title">
+                <Text ellipsis={{ tooltip: true }} strong>
+                  {record.name}
+                </Text>
+                {record.activeRevisionNumber ? (
+                  <span className="soha-my-app-cell__rev">v{record.activeRevisionNumber}</span>
+                ) : null}
+              </div>
+              <Text type="secondary" ellipsis={{ tooltip: record.description || undefined }}>
+                {record.description || '暂无简介'}
               </Text>
-            ) : null}
-          </Space>
+            </div>
+          </div>
         ),
       },
       {
         key: 'url',
         dataIndex: 'url',
         title: '固定访问链接',
-        width: 300,
-        render: (_, record) => {
-          const safeUrl = resolveSafeHostedAppUrl(record.url)
-          return (
-            <Space size={6} wrap>
-              <Text code ellipsis={{ tooltip: record.url }} style={{ maxWidth: 220 }}>
-                {record.url}
-              </Text>
-              <Button
-                size="small"
-                type="text"
-                icon={<CopyOutlined />}
-                aria-label={`复制链接 ${record.name}`}
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(record.url)
-                    void message.success('已复制分享链接')
-                  } catch {
-                    void message.error('复制失败，请手动复制')
-                  }
-                }}
-              />
-              {safeUrl && record.status === 'online' ? (
-                <Button
-                  size="small"
-                  type="text"
-                  icon={<ExportOutlined />}
-                  href={safeUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`打开应用 ${record.name}`}
-                />
-              ) : null}
-            </Space>
-          )
-        },
+        width: 260,
+        sorter: (a, b) => a.url.localeCompare(b.url),
+        render: (_, record) => (
+          <Space size={4} onClick={(event) => event.stopPropagation()}>
+            <Text code ellipsis={{ tooltip: record.url }} style={{ maxWidth: 204 }}>
+              {record.host || record.url}
+            </Text>
+            <ManagementIconButton
+              size="small"
+              icon={<AnimatedIcon name="copy" />}
+              tooltip="复制访问链接"
+              aria-label={`复制链接 ${record.name}`}
+              onClick={() => void copyAppUrl(record.url)}
+            />
+          </Space>
+        ),
       },
       {
         key: 'kind',
         dataIndex: 'kind',
         title: '类型',
         width: 110,
+        sorter: (a, b) => hostedAppKindLabel(a.kind).localeCompare(hostedAppKindLabel(b.kind)),
         render: (_, record) => (
           <MetadataTag
             tone={record.kind === 'dynamic' ? 'purple' : 'blue'}
@@ -143,6 +165,11 @@ export function PortalMyHostedAppsPage() {
         key: 'role',
         title: '我的角色',
         width: 110,
+        sorter: (a, b) => {
+          const roleA = currentUserId && a.ownerUserId === currentUserId ? 0 : 1
+          const roleB = currentUserId && b.ownerUserId === currentUserId ? 0 : 1
+          return roleA - roleB
+        },
         render: (_, record) => {
           const isOwner = Boolean(currentUserId && record.ownerUserId === currentUserId)
           return (
@@ -154,6 +181,10 @@ export function PortalMyHostedAppsPage() {
         key: 'visibility',
         title: '可见范围',
         width: 190,
+        sorter: (a, b) =>
+          hostedAppVisibilitySummary(a.visibility).localeCompare(
+            hostedAppVisibilitySummary(b.visibility),
+          ),
         render: (_, record) => (
           <Space size={6} wrap>
             <Text>{hostedAppVisibilitySummary(record.visibility)}</Text>
@@ -168,6 +199,8 @@ export function PortalMyHostedAppsPage() {
         dataIndex: 'status',
         title: '在线状态',
         width: 120,
+        sorter: (a, b) =>
+          hostedAppStatusLabel(a.status).localeCompare(hostedAppStatusLabel(b.status)),
         render: (_, record) => (
           <StatusTag
             value={hostedAppStatusTagValue(record.status)}
@@ -180,23 +213,114 @@ export function PortalMyHostedAppsPage() {
         dataIndex: 'updatedAt',
         title: '最近更新',
         width: 140,
+        sorter: (a, b) => (a.updatedAt ?? '').localeCompare(b.updatedAt ?? ''),
         render: (_, record) => formatPortalDateTime(record.updatedAt, localeCode),
       },
       {
         key: 'actions',
         title: '操作',
-        width: 120,
-        render: (_, record) => (
-          <Button size="small" type="link" onClick={() => setActiveAppId(record.id)}>
-            管理 / 详情
-          </Button>
-        ),
+        align: 'center',
+        className: 'soha-table-actions-column',
+        width: 88,
+        render: (_, record) => {
+          const safeUrl = resolveSafeHostedAppUrl(record.url)
+          const isOnline = Boolean(safeUrl && record.status === 'online')
+          const isOwner = Boolean(currentUserId && record.ownerUserId === currentUserId)
+          return (
+            <Space
+              className="soha-row-action-icons"
+              size={2}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <ManagementIconButton
+                size="small"
+                icon={<AnimatedIcon name="external-link" />}
+                tooltip={isOnline ? '打开应用' : '当前未上线'}
+                aria-label={`打开应用 ${record.name}`}
+                disabled={!isOnline}
+                href={isOnline ? safeUrl! : undefined}
+                target="_blank"
+                rel="noopener noreferrer"
+              />
+              <TableRowActionMenu
+                targetLabel={record.name}
+                items={[
+                  {
+                    key: 'detail',
+                    icon: <AnimatedIcon name="inspect" />,
+                    label: '管理与详情',
+                  },
+                  {
+                    key: 'copy-url',
+                    icon: <AnimatedIcon name="copy" />,
+                    label: '复制访问链接',
+                  },
+                  {
+                    key: 'revisions',
+                    icon: <AnimatedIcon name="history" />,
+                    label: '版本与回滚',
+                  },
+                  record.kind === 'dynamic'
+                    ? {
+                        key: 'runtime',
+                        icon: <AnimatedIcon name="settings" />,
+                        label: '运行配置',
+                      }
+                    : null,
+                  isOwner
+                    ? {
+                        key: 'maintainers',
+                        icon: <AnimatedIcon name="users" />,
+                        label: '协作维护人',
+                      }
+                    : null,
+                  isOwner ? { type: 'divider' } : null,
+                  isOwner
+                    ? {
+                        key: 'lifecycle',
+                        icon: <AnimatedIcon name="power" />,
+                        label: '上下线与删除',
+                        danger: true,
+                      }
+                    : null,
+                ]}
+                onSelect={(key) => {
+                  if (key === 'copy-url') {
+                    void copyAppUrl(record.url)
+                    return
+                  }
+                  if (key === 'detail') {
+                    openAppDrawer(record.id, 'overview')
+                    return
+                  }
+                  openAppDrawer(record.id, key)
+                }}
+              />
+            </Space>
+          )
+        },
       },
     ],
-    [currentUserId, localeCode, message],
+    [copyAppUrl, currentUserId, localeCode, openAppDrawer],
   )
 
-  const hasFilters = Boolean(keyword.trim() || statusFilter !== 'all')
+  const publishGuideContent = (
+    <Space orientation="vertical" size={6} style={{ maxWidth: 380 }}>
+      <Paragraph style={{ marginBottom: 0 }}>
+        1. <Text strong>本地 CLI / 外部 AI 编码工具</Text>：在构建目录执行{' '}
+        <Text code copyable>
+          soha host deploy ./dist --name &quot;季度看板&quot;
+        </Text>
+        ，自动分配固定 HTTPS 地址。
+      </Paragraph>
+      <Paragraph style={{ marginBottom: 0 }}>
+        2. <Text strong>内置个人助手</Text>：前往 Heya
+        个人助手工作空间切换至「发布应用」标签页一键发布。
+      </Paragraph>
+    </Space>
+  )
+
+  const hasFilters = Boolean(keyword.trim())
 
   return (
     <div className="soha-page soha-provider-portal soha-provider-portal-home is-app-shell soha-portal-my-apps">
@@ -209,145 +333,94 @@ export function PortalMyHostedAppsPage() {
           description="需要具备托管应用查看（apphosting.apps.view）或发布（apphosting.apps.publish）权限。"
         />
       ) : !denied ? (
-        <section className="soha-portal-hosted-surface">
-          <header className="soha-portal-hosted-header">
-            <div>
-              <Title level={4} style={{ margin: 0 }}>
-                我的作品
-              </Title>
-              <Text type="secondary">
-                管理我创建的托管应用与参与协作维护的作品，无需系统安全后台权限
-              </Text>
-            </div>
-            {canOpenHeya ? (
-              <Link to="/heya">
-                <Button type="primary">前往 Heya 个人助手一键发布</Button>
-              </Link>
-            ) : null}
-          </header>
-
-          <Collapse
-            size="small"
-            items={[
-              {
-                key: 'publish-guide',
-                label: '通过 CLI / AI 助手发布指引',
-                children: (
-                  <Space orientation="vertical" size={6} style={{ width: '100%' }}>
-                    <Paragraph style={{ marginBottom: 0 }}>
-                      1.{' '}
-                      <Text strong>
-                        本地命令行或外部 AI 编码工具（Claude Code / Cursor / Codex）
-                      </Text>
-                      ：在构建目录执行{' '}
-                      <Text code copyable>
-                        soha host deploy ./dist --name &quot;季度看板&quot;
-                      </Text>
-                      ，自动完成敏感扫描并分配固定 HTTPS 地址。
-                    </Paragraph>
-                    <Paragraph style={{ marginBottom: 0 }}>
-                      2. <Text strong>内置个人助手直接发布</Text>：前往 Heya
-                      个人助手工作空间切换至「发布应用」标签页，或在对话生成的静态成果卡片点击「发布为托管应用」。
-                    </Paragraph>
-                  </Space>
-                ),
-              },
-            ]}
-          />
-
-          <div className="soha-portal-my-apps-toolbar">
+        <AdminTable
+          rowKey="id"
+          columnLayoutKey="portal-my-apps"
+          columns={columns}
+          dataSource={filteredApps}
+          enableDensity
+          error={appsQuery.error}
+          hasReadData={Boolean(appsData)}
+          loading={appsQuery.isLoading}
+          refreshing={appsQuery.isFetching}
+          shellClassName="soha-management-table-shell"
+          onRefresh={() => appsQuery.refetch()}
+          onRetry={() => appsQuery.refetch()}
+          onRow={(record: HostedApp) => ({
+            onClick: () => openAppDrawer(record.id, 'overview'),
+            style: { cursor: 'pointer' },
+          })}
+          toolbar={
             <Input
               allowClear
               aria-label="搜索我的作品"
-              className="soha-portal-colleague-search"
-              placeholder="按作品名称或子域标识搜索"
-              prefix={<SearchOutlined />}
+              className="soha-workbench-toolbar__search"
+              placeholder="搜索名称、链接、状态或角色"
+              prefix={<AnimatedIcon name="search" />}
               value={keyword}
-              variant="filled"
               onChange={(event) => setKeyword(event.target.value)}
             />
-            <Space wrap size={8}>
-              <Select
-                aria-label="在线状态筛选"
-                options={[
-                  { label: '全部状态', value: 'all' },
-                  { label: '在线', value: 'online' },
-                  { label: '已下线', value: 'offline' },
-                  { label: '草稿', value: 'draft' },
-                  { label: '管理员封停', value: 'suspended_by_admin' },
-                ]}
-                style={{ width: 148 }}
-                value={statusFilter}
-                onChange={(next: StatusFilterValue) => setStatusFilter(next)}
-              />
-              <Button
-                aria-label="刷新我的作品"
-                icon={<ReloadOutlined />}
-                loading={appsQuery.isFetching}
-                onClick={() => void appsQuery.refetch()}
-              />
-            </Space>
-          </div>
-
-          <AdminTable
-            rowKey="id"
-            columns={columns}
-            dataSource={apps}
-            error={appsQuery.error}
-            hasReadData={Boolean(appsData)}
-            loading={appsQuery.isLoading}
-            refreshing={appsQuery.isFetching}
-            onRefresh={() => appsQuery.refetch()}
-            onRetry={() => appsQuery.refetch()}
-            empty={
-              hasFilters ? (
-                <Empty
-                  image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description="没有符合当前筛选条件的作品"
-                >
-                  <Button
-                    onClick={() => {
-                      setKeyword('')
-                      setStatusFilter('all')
-                    }}
-                  >
-                    清空筛选条件
-                  </Button>
-                </Empty>
-              ) : (
-                <Empty
-                  image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description="您还没有创建或参与维护任何托管作品"
-                >
-                  <Space orientation="vertical" size={8} align="center">
-                    <Text type="secondary">
-                      使用命令行一键发布构建目录：
-                      <Text code copyable style={{ marginLeft: 4 }}>
-                        soha host deploy ./dist --name &quot;季度看板&quot;
-                      </Text>
+          }
+          toolbarActions={
+            <>
+              <Popover
+                content={publishGuideContent}
+                placement="bottomRight"
+                title="通过 CLI / AI 助手发布指引"
+                trigger="click"
+              >
+                <ManagementIconButton
+                  aria-label="发布指引"
+                  icon={<AnimatedIcon name="circle-help" />}
+                  tooltip="发布指引"
+                />
+              </Popover>
+              {canOpenHeya ? (
+                <Link to="/heya">
+                  <Button type="primary">前往 Heya 发布</Button>
+                </Link>
+              ) : null}
+            </>
+          }
+          empty={
+            hasFilters ? (
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="没有符合当前搜索条件的作品">
+                <Button onClick={() => setKeyword('')}>清空搜索条件</Button>
+              </Empty>
+            ) : (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description="您还没有创建或参与维护任何托管作品"
+              >
+                <Space orientation="vertical" size={8} align="center">
+                  <Text type="secondary">
+                    使用命令行一键发布构建目录：
+                    <Text code copyable style={{ marginLeft: 4 }}>
+                      soha host deploy ./dist --name &quot;季度看板&quot;
                     </Text>
-                    {canOpenHeya ? (
-                      <Link to="/heya">
-                        <Button type="primary">前往 Heya 个人助手一键发布</Button>
-                      </Link>
-                    ) : (
-                      <Text type="secondary">或前往 Heya 个人助手一键发布工作区代码与成果</Text>
-                    )}
-                  </Space>
-                </Empty>
-              )
-            }
-          />
-        </section>
+                  </Text>
+                  {canOpenHeya ? (
+                    <Link to="/heya">
+                      <Button type="primary">前往 Heya 个人助手一键发布</Button>
+                    </Link>
+                  ) : (
+                    <Text type="secondary">或前往 Heya 个人助手一键发布工作区代码与成果</Text>
+                  )}
+                </Space>
+              </Empty>
+            )
+          }
+        />
       ) : null}
 
       <HostedAppDetailDrawer
         appId={activeAppId}
         initialApp={activeInitialApp}
+        initialTab={activeDrawerTab}
         currentUserId={currentUserId}
         canPublish={canPublish}
-        onClose={() => setActiveAppId(null)}
-        onDeleted={() => setActiveAppId(null)}
+        onClose={closeAppDrawer}
+        onDeleted={closeAppDrawer}
       />
     </div>
   )

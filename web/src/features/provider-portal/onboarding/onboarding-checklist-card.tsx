@@ -15,7 +15,7 @@ import type {
   PortalOnboardingStepKey,
 } from '@opensoha/contracts/gen/ts/sohaapi'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Button, Card, Progress, Skeleton, Tag, Typography } from 'antd'
+import { Button, Card, Progress, Tag, Typography } from 'antd'
 import { useNavigate } from 'react-router-dom'
 import { portalOnboardingQueries } from './queries'
 import { portalOnboardingMutations } from './mutations'
@@ -101,20 +101,7 @@ export function PortalOnboardingChecklistCard() {
   if (queryAccessDenied(query)) return null
   if (query.isError) return <ReadFeedback query={query} label={label} />
 
-  if (!Array.isArray(checklist?.steps)) {
-    if (query.isPending || query.isFetching) {
-      return (
-        <div
-          className="soha-onboarding-skeleton"
-          role="status"
-          aria-label={localeText(localeCode, '入职向导加载中', 'Loading onboarding guide')}
-        >
-          <Skeleton active title={false} paragraph={{ rows: 2 }} />
-        </div>
-      )
-    }
-    return null
-  }
+  if (!Array.isArray(checklist?.steps)) return null
 
   if (checklist.dismissed && checklist.allCompleted) return null
   if (checklist.dismissed) {

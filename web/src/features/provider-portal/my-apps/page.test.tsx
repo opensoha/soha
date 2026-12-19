@@ -173,10 +173,7 @@ async function flushAsync() {
   })
 }
 
-async function renderMyAppsPage(
-  onClient?: (client: QueryClient) => void,
-  withHost = false,
-) {
+async function renderMyAppsPage(onClient?: (client: QueryClient) => void, withHost = false) {
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root = createRoot(container)
@@ -264,7 +261,10 @@ describe('Portal My Hosted Apps page', () => {
       await act(async () => node?.click())
       await flushAsync()
     }
-    await clickText('button', '管理 / 详情', container)
+    const ownedRow = container.querySelector<HTMLTableRowElement>('tbody tr[data-row-key="app-owned"]')
+    expect(ownedRow).not.toBeNull()
+    await act(async () => ownedRow?.click())
+    await flushAsync()
     expect(
       apiMocks.get.mock.calls.some(([path]) => /runtime-config|runtime-usage|\/logs$/.test(path)),
     ).toBe(false)
@@ -378,14 +378,14 @@ describe('Portal My Hosted Apps page', () => {
     expect(container.textContent).toContain('全公司待审批')
     expect(container.textContent).toContain('管理员封停')
 
-    const manageButtons = Array.from(container.querySelectorAll('button')).filter(
-      (b) => b.textContent?.trim() === '管理 / 详情',
+    const rows = Array.from(
+      container.querySelectorAll<HTMLTableRowElement>('tbody tr[data-row-key]'),
     )
-    expect(manageButtons.length).toBeGreaterThanOrEqual(3)
+    expect(rows.length).toBe(3)
 
-    // Open owner app drawer
+    // Open owner app drawer via row click
     await act(async () => {
-      manageButtons[0]?.click()
+      rows[0]?.click()
     })
     await flushAsync()
 
@@ -512,13 +512,13 @@ describe('Portal My Hosted Apps page', () => {
     })
 
     const container = await renderMyAppsPage()
-    const manageButtons = Array.from(container.querySelectorAll('button')).filter(
-      (b) => b.textContent?.trim() === '管理 / 详情',
+    const rows = Array.from(
+      container.querySelectorAll<HTMLTableRowElement>('tbody tr[data-row-key]'),
     )
 
     // Open collaborator app drawer
     await act(async () => {
-      manageButtons[0]?.click()
+      rows[0]?.click()
     })
     await flushAsync()
 
@@ -596,7 +596,7 @@ describe('Portal My Hosted Apps page', () => {
     await flushAsync()
 
     await act(async () => {
-      manageButtons[1]?.click()
+      rows[1]?.click()
     })
     await flushAsync()
     expect(document.body.textContent).toContain('高频循环请求触发平台保护')
@@ -638,11 +638,17 @@ describe('Portal My Hosted Apps page', () => {
     })
 
     const container = await renderMyAppsPage(undefined, true)
-    const manageButton = Array.from(container.querySelectorAll('button')).find(
-      (b) => b.textContent?.trim() === '管理 / 详情',
+    const menuTrigger = container.querySelector<HTMLButtonElement>(
+      'button[aria-label="更多操作：季度经营看板"]',
     )
-    expect(manageButton).toBeDefined()
-    await act(async () => manageButton?.click())
+    expect(menuTrigger).not.toBeNull()
+    await act(async () => menuTrigger?.click())
+    await flushAsync()
+    const revisionsMenuItem = Array.from(
+      document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+    ).find((item) => item.textContent?.includes('版本与回滚'))
+    expect(revisionsMenuItem).toBeDefined()
+    await act(async () => revisionsMenuItem?.click())
     await flushAsync()
 
     const inspector = container.querySelector<HTMLElement>(
@@ -652,14 +658,20 @@ describe('Portal My Hosted Apps page', () => {
     expect(inspector?.hidden).toBe(false)
     expect(inspector?.classList.contains('is-wide')).toBe(true)
     expect(inspector?.textContent).toContain('季度经营看板')
+    const activeTab = inspector?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+    expect(activeTab?.textContent?.trim()).toBe('版本与回滚')
 
-    const widthToggle = inspector?.querySelector<HTMLButtonElement>('.soha-split-card-drawer__mode-btn')
+    const widthToggle = inspector?.querySelector<HTMLButtonElement>(
+      '.soha-split-card-drawer__mode-btn',
+    )
     expect(widthToggle).not.toBeNull()
     await act(async () => widthToggle?.click())
     await flushAsync()
     expect(inspector?.classList.contains('is-wide')).toBe(false)
 
-    const closeBtn = inspector?.querySelector<HTMLButtonElement>('.soha-split-card-drawer__close-btn')
+    const closeBtn = inspector?.querySelector<HTMLButtonElement>(
+      '.soha-split-card-drawer__close-btn',
+    )
     expect(closeBtn).not.toBeNull()
     await act(async () => closeBtn?.click())
     await flushAsync()

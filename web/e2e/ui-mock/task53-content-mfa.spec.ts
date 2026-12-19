@@ -199,7 +199,7 @@ test('shows MFA guidance for blocked content and never resubmits after authoriza
     page.getByText(/放行还需近期 MFA 验证|Release also requires recent MFA/),
   ).toBeVisible()
   const security = page.getByRole('link', { name: /打开安全页|Open security settings/ })
-  await expect(security).toHaveAttribute('href', '/portal/security')
+  await expect(security).toHaveAttribute('href', '/portal/profile?tab=security')
   await expect(security).toHaveAttribute('target', '_blank')
   await expect(security).toHaveAttribute('rel', 'noopener noreferrer')
   expect(uploads).toBe(1)

@@ -52,6 +52,7 @@ const { Paragraph, Text } = Typography
 export interface HostedAppDetailDrawerProps {
   appId: string | null
   initialApp?: HostedApp
+  initialTab?: string
   currentUserId: string
   canPublish: boolean
   onClose: () => void
@@ -66,6 +67,7 @@ function formatCandidateLabel(user: AppHostingAudienceUser) {
 export function HostedAppDetailDrawer({
   appId,
   initialApp,
+  initialTab,
   currentUserId,
   canPublish,
   onClose,
@@ -104,13 +106,15 @@ export function HostedAppDetailDrawer({
   const maintainerLabelCache = useRef(new Map<string, string>())
 
   useEffect(() => {
-    if (!open) {
+    if (open) {
+      setActiveTab(initialTab || 'overview')
+    } else {
       setActiveTab('overview')
       setLogRevision(null)
       setDeleteConfirmName('')
       setMaintainerSearch('')
     }
-  }, [open, resolvedAppId])
+  }, [open, resolvedAppId, initialTab])
 
   useEffect(() => {
     if (!app) return

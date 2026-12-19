@@ -1,14 +1,22 @@
 import { describe, expect, it } from 'vitest'
 import {
   getAccessibleCommandShortcuts,
+  GLOBAL_UTILITY_COMMAND_SHORTCUTS,
   PORTAL_WORKBENCH_SHORTCUTS,
 } from './workbench-shortcuts'
 
 describe('workbench shortcut navigation', () => {
-  it('exposes My Devices in the Portal sidebar and filters shortcuts by route permission metadata', () => {
-    expect(PORTAL_WORKBENCH_SHORTCUTS.some((item) => item.path === '/account/endpoint-devices')).toBe(
-      true,
-    )
+  it('keeps Portal 2nd rail minimal and moves global utilities to command shortcuts', () => {
+    expect(PORTAL_WORKBENCH_SHORTCUTS.map((item) => item.path)).toEqual([
+      '/portal/colleague-works',
+      '/portal/my-apps',
+    ])
+    expect(GLOBAL_UTILITY_COMMAND_SHORTCUTS.map((item) => item.path)).toEqual([
+      '/portal/inbox',
+      '/portal/profile',
+      '/portal/profile?tab=devices',
+      '/about',
+    ])
 
     const portalOnly = getAccessibleCommandShortcuts({
       permissionKeys: ['workbench.home.view', 'identity.portal.view'],
@@ -18,7 +26,11 @@ describe('workbench shortcut navigation', () => {
 
     expect(portalOnly).toContain('/portal/inbox')
     expect(portalOnly).toContain('/portal/colleague-works')
-    expect(portalOnly).toContain('/account/endpoint-devices')
+    expect(portalOnly).toContain('/portal/profile')
+    expect(portalOnly).toContain('/portal/profile?tab=devices')
+    expect(portalOnly).toContain('/about')
+    expect(portalOnly).not.toContain('/portal/security')
+    expect(portalOnly).not.toContain('/account/endpoint-devices')
     expect(portalOnly).toContain('/space/office')
     expect(portalOnly).not.toContain('/portal/my-apps')
     expect(portalOnly).not.toContain('/space/machine-room')

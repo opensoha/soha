@@ -120,18 +120,6 @@ describe('providerPortalApi', () => {
     expect(apiMocks.delete).toHaveBeenCalledWith('/portal/applications/app%2F1/favorite')
   })
 
-  it('preserves recent and security wire paths and normalizes missing lists', async () => {
-    const security = { activeSession: 2 }
-    apiMocks.getEnvelope.mockResolvedValueOnce({ items: [] })
-    apiMocks.get.mockResolvedValueOnce({ data: security })
-
-    await expect(providerPortalApi.recent(6)).resolves.toEqual([])
-    await expect(providerPortalApi.security()).resolves.toBe(security)
-
-    expect(apiMocks.getEnvelope).toHaveBeenCalledWith('/portal/recent?limit=6')
-    expect(apiMocks.get).toHaveBeenCalledWith('/portal/security')
-  })
-
   it('keeps MFA enrollment and recovery secrets in direct mutation responses', async () => {
     const challenge = { challengeId: 'challenge-1', provisioningUri: 'otpauth://secret' }
     const recoveryChallenge = { challengeId: 'recovery-1', expiresAt: '2026-07-27T00:01:00Z' }

@@ -34,14 +34,12 @@ type PortalReader interface {
 	PortalBootstrap(context.Context, domainidentity.Principal) (domainportal.PortalBootstrap, error)
 	ListPortalApplications(context.Context, domainidentity.Principal) ([]domainportal.Application, error)
 	GetPortalApplication(context.Context, domainidentity.Principal, string) (domainportal.Application, error)
-	SecuritySummary(context.Context, domainidentity.Principal) domainportal.PortalSecuritySummary
 }
 
 type PortalInteractor interface {
 	Launch(context.Context, domainidentity.Principal, string) (domainportal.LaunchDecision, error)
 	SetFavorite(context.Context, domainidentity.Principal, string) (domainportal.Application, error)
 	DeleteFavorite(context.Context, domainidentity.Principal, string) error
-	ListRecent(context.Context, domainidentity.Principal, int) ([]domainportal.ApplicationLaunch, error)
 }
 
 type BrowserHandoffIssuer interface {
@@ -409,21 +407,6 @@ func (h *portalHandler) DeleteFavorite(c *gin.Context) {
 		return
 	}
 	c.Status(http.StatusNoContent)
-}
-
-func (h *portalHandler) ListRecent(c *gin.Context) {
-	principal := apiMiddleware.PrincipalFromContext(c)
-	items, err := h.interactor.ListRecent(portalAccessContext(c), principal, parseLimit(c.Query("limit"), 10))
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.Items(c, http.StatusOK, items)
-}
-
-func (h *portalHandler) SecuritySummary(c *gin.Context) {
-	principal := apiMiddleware.PrincipalFromContext(c)
-	apiresponse.Item(c, http.StatusOK, h.reader.SecuritySummary(c.Request.Context(), principal))
 }
 
 func (h *applicationHandler) ListIdentityApplications(c *gin.Context) {

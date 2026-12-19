@@ -1,4 +1,4 @@
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
+import { AnimatedIcon } from '@/components/animated-icon'
 import type {
   SpaceMapFloor,
   SpaceMapFloorInput,
@@ -496,7 +496,7 @@ export function FloorLayoutEditor({
         <Button
           aria-label={text(`移除 ${row.label}`, `Remove ${row.label}`)}
           danger
-          icon={<DeleteOutlined />}
+          icon={<AnimatedIcon name="trash-2" />}
           size="small"
           type="text"
           onClick={(event) => {
@@ -640,7 +640,7 @@ export function FloorLayoutEditor({
           }}
           trigger={['click']}
         >
-          <Button icon={<PlusOutlined />} type="primary">
+          <Button icon={<AnimatedIcon name="plus" />} type="primary">
             {text('添加位置', 'Add placement')}
           </Button>
         </Dropdown>

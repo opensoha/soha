@@ -15,9 +15,24 @@
  */
 
 const TOOLBAR_CLASS_RE =
-  /(?:^|\s)soha-(?:admin-table|space-map|assistant-preview|page|management|list|portal|catalog|network-access)-toolbar(?:__actions)?(?:\s|$)/
-const TOOLBAR_COMPONENT_TAGS = new Set(['ManagementTableToolbar'])
-const OVERLAY_BOUNDARY_TAGS = new Set(['Modal', 'Drawer', 'Popover'])
+  /(?:^|\s)soha-(?:(?:admin-table|space-map|assistant-preview|page|management|list|portal|portal-colleague|portal-stage-head|catalog|network-access|compute|workbench)-toolbar(?:__actions)?|inbox-queue__controls|inbox-toolbar|portal-stage-head__actions)(?:\s|$)/
+const TOOLBAR_COMPONENT_TAGS = new Set([
+  'ManagementTableToolbar',
+  'WorkbenchListToolbar',
+  'ComputeListToolbar',
+])
+const ADMIN_TABLE_TOOLBAR_PROPS = new Set([
+  'toolbar',
+  'toolbarActions',
+  'toolbarExtra',
+  'headerExtra',
+])
+const FORBIDDEN_TOOLBAR_ANTD_ICONS = new Set([
+  'SearchOutlined',
+  'ReloadOutlined',
+  'SettingOutlined',
+  'ColumnHeightOutlined',
+])
 const CONTROL_TAGS = new Set(['Button', 'Input', 'Select', 'DatePicker', 'Cascader', 'TreeSelect'])
 const RAW_PAGE_CONTAINER_TAGS = new Set(['div', 'section', 'main'])
 const CUSTOM_PAGE_CLASS_RE = /^soha-[a-z0-9-]+-page$/
@@ -142,13 +157,36 @@ function findWrappingCardAncestor(node) {
   return null
 }
 
+function isAdminTableTag(tag) {
+  return tag === 'AdminTable' || tag.endsWith('AdminTable')
+}
+
 function hasPrimaryToolbarAncestor(node) {
   let current = node.parent
+  let child = node
   let depth = 0
-  while (current && depth < 10) {
+  while (current && depth < 12) {
+    if (current.type === 'JSXAttribute') {
+      const attrName = current.name?.name
+      if (attrName === 'content' && current.parent?.type === 'JSXOpeningElement') {
+        const parentTag = getJSXTagName(current.parent.name)
+        if (parentTag === 'Popover') return false
+      }
+      if (
+        ADMIN_TABLE_TOOLBAR_PROPS.has(attrName) &&
+        current.parent?.type === 'JSXOpeningElement' &&
+        isAdminTableTag(getJSXTagName(current.parent.name))
+      ) {
+        return true
+      }
+    }
     if (current.type === 'JSXElement') {
       const tag = getJSXTagName(current.openingElement?.name)
-      if (OVERLAY_BOUNDARY_TAGS.has(tag)) return false
+      if (tag === 'Modal' || tag === 'Drawer') return false
+      if (tag === 'Popover' && child !== current.openingElement) {
+        // Trigger children of Popover inside toolbars remain part of the toolbar;
+        // Popover's `content` prop is excluded above.
+      }
       if (TOOLBAR_COMPONENT_TAGS.has(tag)) return true
       const cls = getStaticClassName(current.openingElement)
       if (cls && TOOLBAR_CLASS_RE.test(cls) && !cls.includes('drawbar')) {
@@ -156,6 +194,7 @@ function hasPrimaryToolbarAncestor(node) {
       }
       depth += 1
     }
+    child = current
     current = current.parent
   }
   return false
@@ -223,6 +262,54 @@ export const noCardWrappedStandaloneTableRule = {
           message:
             'Do not wrap a standalone full-toolbar AdminTable (onRefresh / enableDensity / columnSettingPlacement="header") inside <Card>; render it directly with ManagementDataPage, SettingsAdminTable, or shellClassName="soha-management-table-shell" to avoid double borders and duplicate refresh controls.',
         })
+      },
+    }
+  },
+}
+
+export const consistentWorkbenchToolbarRule = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description:
+        'Enforce unified Soha workbench toolbar style: outlined search inputs, AnimatedIcon / ManagementRefreshButton icons, and icon-only AdminTable column settings.',
+    },
+    schema: [],
+  },
+  create(context) {
+    return {
+      JSXOpeningElement(node) {
+        const tag = getJSXTagName(node.name)
+        const baseTag = tag.split('.')[0]
+
+        if (isAdminTableTag(tag) && isFalseLiteralAttr(node, 'columnSettingIconOnly')) {
+          const attr = getJSXAttr(node, 'columnSettingIconOnly')
+          context.report({
+            node: attr,
+            message:
+              'Do not set columnSettingIconOnly={false} on AdminTable; use the unified icon-only columns-3 button across Soha workbenches.',
+          })
+          return
+        }
+
+        if (FORBIDDEN_TOOLBAR_ANTD_ICONS.has(baseTag) && hasPrimaryToolbarAncestor(node)) {
+          context.report({
+            node,
+            message: `Avoid raw @ant-design/icons <${baseTag} /> inside primary page toolbars; use <AnimatedIcon />, <ManagementRefreshButton />, <ManagementDensityButton />, or <WorkbenchListToolbar />.`,
+          })
+          return
+        }
+
+        if (baseTag === 'Input' && hasPrimaryToolbarAncestor(node)) {
+          const variantAttr = getJSXAttr(node, 'variant')
+          const variantValue = getStaticAttributeString(variantAttr)
+          if (variantValue === 'filled' || variantValue === 'borderless') {
+            context.report({
+              node: variantAttr,
+              message: `Avoid variant="${variantValue}" on toolbar <Input />; use the default outlined input or <WorkbenchListToolbar /> for consistent Soha search bars.`,
+            })
+          }
+        }
       },
     }
   },

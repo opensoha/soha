@@ -1,10 +1,9 @@
 import { api } from '@/services/api-client'
 import type { ApiResponse } from '@/types'
-import type { IdentityApplication, IdentityApplicationLaunch } from '@/features/identity'
+import type { IdentityApplication } from '@/features/identity'
 import type {
   IdentityApplication as ContractIdentityApplication,
   IdentityApplicationEnvelope,
-  IdentityApplicationLaunchListEnvelope,
   MFACredential,
   MFAEnrollmentChallenge,
   MFAWebAuthnCreationOptions,
@@ -19,7 +18,6 @@ import type {
   PortalInboxDecisionEnvelope,
   PortalInboxListEnvelope,
   PortalLaunchDecisionEnvelope,
-  PortalSecuritySummaryEnvelope,
 } from '@opensoha/contracts/gen/ts/sohaapi'
 import type { PortalInboxDecisionInput, PortalInboxParams } from './shared/types'
 
@@ -106,16 +104,6 @@ export const providerPortalApi = {
     await api.delete<ApiResponse<{ status: string }>>(
       `${PORTAL_BASE}/applications/${encodeURIComponent(applicationId)}/favorite`,
     )
-  },
-  recent: async (limit = 10) => {
-    const response = await api.getEnvelope<IdentityApplicationLaunchListEnvelope>(
-      `${PORTAL_BASE}/recent?limit=${limit}`,
-    )
-    return response.items as IdentityApplicationLaunch[]
-  },
-  security: async () => {
-    const response = await api.get<PortalSecuritySummaryEnvelope>(`${PORTAL_BASE}/security`)
-    return response.data
   },
   mfaCredentials: async () => {
     const response = await api.get<{ items: MFACredential[] }>('/identity/mfa/credentials')

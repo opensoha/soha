@@ -876,6 +876,12 @@ func (s *Service) CurrentProfile(ctx context.Context, principal domainidentity.P
 		linkedIdentities = append(linkedIdentities, toLinkedIdentity(identity))
 	}
 
+	var createdAt *time.Time
+	if !user.CreatedAt.IsZero() {
+		t := user.CreatedAt.UTC()
+		createdAt = &t
+	}
+
 	return domainidentity.UserProfile{
 		UserID:      user.ID,
 		Username:    user.Username,
@@ -891,6 +897,7 @@ func (s *Service) CurrentProfile(ctx context.Context, principal domainidentity.P
 		Tags:        append([]string(nil), user.Tags...),
 		Identities:  linkedIdentities,
 		Sessions:    activeSessions,
+		CreatedAt:   createdAt,
 		LastLoginAt: latestLoginAt(linkedIdentities, activeSessions),
 	}, nil
 }

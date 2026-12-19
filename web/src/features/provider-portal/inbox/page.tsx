@@ -1,4 +1,6 @@
+import { AnimatedIcon } from '@/components/animated-icon'
 import { ContextFeedback } from '@/components/context-feedback'
+import { ManagementRefreshButton } from '@/components/management-list'
 import { ReadFeedback, requestErrorMessage } from '@/components/request-feedback'
 import { SplitInspector } from '@/components/split-card-drawer'
 import { useOperationMutation } from '@/components/use-operation-mutation'
@@ -7,7 +9,6 @@ import { localeText, useI18n } from '@/i18n'
 import { useAuthStore } from '@/stores/auth-store'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
-import { InboxOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Grid, Input, Segmented, Spin } from 'antd'
 import { useState, type KeyboardEvent } from 'react'
@@ -122,56 +123,11 @@ export function PortalInboxPage() {
   )
 
   return (
-    <div className="soha-page soha-provider-portal soha-provider-portal-inbox is-app-shell">
-      <div className="soha-inbox-toolbar">
-        <h1>{text('待办收件箱', 'Inbox')}</h1>
-        {canRead && !denied ? (
-          <>
-            <Segmented<PortalInboxView>
-              aria-label={text('待办视图', 'Inbox view')}
-              className="soha-inbox-views"
-              value={view}
-              options={[
-                { value: 'actionable', label: text('待我处理', 'To review') },
-                { value: 'submitted', label: text('我发起的', 'My requests') },
-                { value: 'all', label: text('全部', 'All activity') },
-              ]}
-              onChange={(value) => {
-                setView(value)
-                setSelectedId(undefined)
-              }}
-            />
-            <div className="soha-inbox-toolbar__search">
-              <Input.Search
-                aria-label={text('搜索待办', 'Search inbox')}
-                placeholder={text('搜索待办', 'Search inbox')}
-                enterButton={
-                  <Button aria-label={text('提交搜索', 'Run search')} icon={<SearchOutlined />} />
-                }
-                allowClear
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                onSearch={(value) => {
-                  setQuery(value.trim())
-                  setSelectedId(undefined)
-                }}
-              />
-              <Button
-                aria-label={refreshLabel}
-                title={refreshLabel}
-                icon={<ReloadOutlined />}
-                loading={inbox.isFetching}
-                onClick={refresh}
-              />
-            </div>
-          </>
-        ) : null}
-      </div>
-
+    <div className="soha-page soha-floating-split-page soha-provider-portal soha-provider-portal-inbox is-app-shell">
       <ReadFeedback query={permissionQuery} label={text('门户权限', 'Portal permissions')} />
       <ReadFeedback query={inbox} label={text('待办收件箱', 'Inbox')} canRead={canRead} />
       {!canRead && permissionQuery.isPending ? (
-        <div className="soha-inbox-state" role="status">
+        <div className="soha-inbox-state soha-inbox-state--card" role="status">
           <Spin size="small" /> {text('正在检查门户权限', 'Checking portal permissions')}
         </div>
       ) : !canRead && !queryAccessDenied(permissionQuery) ? (
@@ -188,41 +144,6 @@ export function PortalInboxPage() {
 
       {canRead && !denied ? (
         <>
-          <div
-            className="soha-inbox-filters"
-            role="group"
-            aria-label={text('待办来源', 'Inbox sources')}
-          >
-            <span className="soha-inbox-filters__label">{text('来源', 'Source')}</span>
-            {([undefined, ...inboxCategoryKeys] as const).map((filter) => {
-              const label = filter ? text(...inboxCategories[filter].label) : text('全部', 'All')
-              const count = data?.counts[filter ? inboxCategories[filter].count : 'totalActionable']
-              return (
-                <button
-                  key={filter ?? 'all'}
-                  type="button"
-                  aria-pressed={category === filter}
-                  className="soha-inbox-filter"
-                  onClick={() => {
-                    setCategory(filter)
-                    if (category !== filter) setSelectedId(undefined)
-                  }}
-                >
-                  {label}
-                  {count !== undefined ? (
-                    <span
-                      aria-label={text(`${count} 项待处理`, `${count} to review`)}
-                      title={text('待处理数', 'Actionable count')}
-                      className="soha-inbox-filter__count"
-                    >
-                      {count}
-                    </span>
-                  ) : null}
-                </button>
-              )
-            })}
-          </div>
-
           {inbox.isError ? (
             <ContextFeedback
               type="error"
@@ -264,87 +185,187 @@ export function PortalInboxPage() {
             <div className={`soha-inbox-workspace${wide ? ' is-split' : ''}`}>
               <section
                 className="soha-inbox-queue"
-                aria-labelledby="portal-inbox-queue-title"
+                aria-label={text('待办收件箱', 'Inbox')}
                 aria-busy={inbox.isFetching}
               >
-                <header className="soha-inbox-queue__head">
-                  <h2 id="portal-inbox-queue-title">{text('事项队列', 'Queue')}</h2>
-                  {data ? (
-                    <span
-                      title={
-                        items.length === inboxLimit
-                          ? text(
-                              '已达到列表上限，可按来源或关键词缩小范围。',
-                              'List limit reached. Narrow by source or keyword.',
-                            )
-                          : undefined
-                      }
-                    >
-                      {items.length === inboxLimit
-                        ? text(`显示前 ${inboxLimit} 项`, `Showing first ${inboxLimit}`)
-                        : text(`${items.length} 项`, `${items.length} items`)}
-                    </span>
-                  ) : null}
-                </header>
-                {inbox.isPending ? (
-                  <div className="soha-inbox-state" role="status">
-                    <Spin size="small" /> {text('正在读取待办', 'Loading inbox')}
-                  </div>
-                ) : !items.length ? (
-                  <div className="soha-inbox-state" role="status">
-                    {data?.degradedSources.length
-                      ? text(
-                          '可用来源中没有符合条件的事项。',
-                          'No matching items from the available sources.',
-                        )
-                      : query || category
-                        ? text('没有符合条件的事项。', 'No items match these filters.')
-                        : view === 'actionable'
-                          ? text('当前没有需要你处理的事项。', 'You have no items to review.')
-                          : text('当前没有待办记录。', 'There is no inbox activity yet.')}
-                  </div>
-                ) : (
-                  <ul className="soha-inbox-queue__rows">
-                    {items.map((item, index) => (
-                      <li key={item.id}>
-                        <button
-                          type="button"
-                          className="soha-inbox-row"
-                          aria-pressed={wide ? selected?.id === item.id : undefined}
-                          aria-haspopup={wide ? undefined : 'dialog'}
-                          tabIndex={item.id === tabStop ? 0 : -1}
-                          onFocus={() => setFocusedId(item.id)}
-                          onClick={() => select(item)}
-                          onKeyDown={(event) => moveQueueFocus(event, index, items.length)}
+                <div className="soha-inbox-queue__controls">
+                  <div className="soha-inbox-queue__top">
+                    <Segmented<PortalInboxView>
+                      aria-label={text('待办视图', 'Inbox view')}
+                      className="soha-inbox-views"
+                      value={view}
+                      options={[
+                        { value: 'actionable', label: text('待我处理', 'To review') },
+                        { value: 'submitted', label: text('我发起的', 'My requests') },
+                        { value: 'all', label: text('全部', 'All') },
+                      ]}
+                      onChange={(value) => {
+                        setView(value)
+                        setSelectedId(undefined)
+                      }}
+                    />
+                    <div className="soha-inbox-queue__top-meta">
+                      {data ? (
+                        <span
+                          className="soha-inbox-queue__count"
+                          title={
+                            items.length === inboxLimit
+                              ? text(
+                                  '已达到列表上限，可按来源或关键词缩小范围。',
+                                  'List limit reached. Narrow by source or keyword.',
+                                )
+                              : undefined
+                          }
                         >
-                          <span className="soha-inbox-row__line">
-                            <strong title={item.title}>{item.title}</strong>
-                            <time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>
-                          </span>
-                          <span className="soha-inbox-row__line">
-                            <span className="soha-inbox-row__meta">
-                              {text(...inboxCategories[item.category].label)}
-                              {item.requesterName ? ` · ${item.requesterName}` : ''}
+                          {items.length === inboxLimit
+                            ? text(`前 ${inboxLimit}`, `First ${inboxLimit}`)
+                            : text(`${items.length} 项`, `${items.length}`)}
+                        </span>
+                      ) : null}
+                      <ManagementRefreshButton
+                        aria-label={refreshLabel}
+                        loading={inbox.isFetching}
+                        tooltip={refreshLabel}
+                        onClick={refresh}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="soha-inbox-queue__search">
+                    <Input
+                      allowClear
+                      aria-label={text('搜索待办', 'Search inbox')}
+                      placeholder={text('搜索待办', 'Search inbox')}
+                      prefix={<AnimatedIcon name="search" />}
+                      value={search}
+                      onChange={(event) => {
+                        const next = event.target.value
+                        setSearch(next)
+                        if (!next.trim() && query) {
+                          setQuery('')
+                          setSelectedId(undefined)
+                        }
+                      }}
+                      onPressEnter={() => {
+                        setQuery(search.trim())
+                        setSelectedId(undefined)
+                      }}
+                    />
+                  </div>
+
+                  <div
+                    className="soha-inbox-filters"
+                    role="group"
+                    aria-label={text('待办来源', 'Inbox sources')}
+                  >
+                    {([undefined, ...inboxCategoryKeys] as const).map((filter) => {
+                      const fullLabel = filter
+                        ? text(...inboxCategories[filter].label)
+                        : text('全部', 'All')
+                      const shortLabel = filter
+                        ? text(...inboxCategories[filter].shortLabel)
+                        : text('全部', 'All')
+                      const count =
+                        data?.counts[filter ? inboxCategories[filter].count : 'totalActionable']
+                      return (
+                        <button
+                          key={filter ?? 'all'}
+                          type="button"
+                          title={fullLabel}
+                          aria-label={count !== undefined ? `${fullLabel} ${count}` : fullLabel}
+                          aria-pressed={category === filter}
+                          className="soha-inbox-filter"
+                          onClick={() => {
+                            setCategory(filter)
+                            if (category !== filter) setSelectedId(undefined)
+                          }}
+                        >
+                          <span>{shortLabel}</span>
+                          {count !== undefined ? (
+                            <span
+                              aria-label={text(`${count} 项待处理`, `${count} to review`)}
+                              title={text('待处理数', 'Actionable count')}
+                              className="soha-inbox-filter__count"
+                            >
+                              {count}
                             </span>
-                            <span className="soha-inbox-row__state" data-priority={item.priority}>
-                              {item.status === 'pending' && item.priority !== 'normal'
-                                ? text(...inboxPriorities[item.priority])
-                                : text(...inboxStatuses[item.status])}
-                            </span>
-                          </span>
+                          ) : null}
                         </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                      )
+                    })}
+                  </div>
+                </div>
+
+                <div className="soha-inbox-queue__body">
+                  {inbox.isPending ? (
+                    <div className="soha-inbox-state" role="status">
+                      <Spin size="small" />
+                      <span>{text('正在读取待办', 'Loading inbox')}</span>
+                    </div>
+                  ) : !items.length ? (
+                    <div className="soha-inbox-state" role="status">
+                      {data?.degradedSources.length
+                        ? text(
+                            '可用来源中没有符合条件的事项。',
+                            'No matching items from the available sources.',
+                          )
+                        : query || category
+                          ? text('没有符合条件的事项。', 'No items match these filters.')
+                          : view === 'actionable'
+                            ? text('当前没有需要你处理的事项。', 'You have no items to review.')
+                            : text('当前没有待办记录。', 'There is no inbox activity yet.')}
+                    </div>
+                  ) : (
+                    <ul className="soha-inbox-queue__rows">
+                      {items.map((item, index) => (
+                        <li key={item.id}>
+                          <button
+                            type="button"
+                            className="soha-inbox-row"
+                            data-priority={item.status === 'pending' ? item.priority : undefined}
+                            data-status={item.status}
+                            aria-pressed={wide ? selected?.id === item.id : undefined}
+                            aria-haspopup={wide ? undefined : 'dialog'}
+                            tabIndex={item.id === tabStop ? 0 : -1}
+                            onFocus={() => setFocusedId(item.id)}
+                            onClick={() => select(item)}
+                            onKeyDown={(event) => moveQueueFocus(event, index, items.length)}
+                          >
+                            <span className="soha-inbox-row__line">
+                              <strong title={item.title}>{item.title}</strong>
+                              <time dateTime={item.createdAt}>
+                                {formatDateTime(item.createdAt)}
+                              </time>
+                            </span>
+                            <span className="soha-inbox-row__line">
+                              <span className="soha-inbox-row__meta">
+                                {text(...inboxCategories[item.category].label)}
+                                {item.requesterName ? ` · ${item.requesterName}` : ''}
+                              </span>
+                              <span
+                                className="soha-inbox-row__state"
+                                data-priority={item.priority}
+                                data-status={item.status}
+                              >
+                                {item.status === 'pending' && item.priority !== 'normal'
+                                  ? text(...inboxPriorities[item.priority])
+                                  : text(...inboxStatuses[item.status])}
+                              </span>
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               </section>
 
               {wide ? (
                 <div className="soha-inbox-inspector">
                   {detail ?? (
                     <div className="soha-inbox-state soha-inbox-state--detail">
-                      <InboxOutlined aria-hidden="true" />
-                      {text('选择事项查看详情', 'Select an item to inspect')}
+                      <AnimatedIcon name="inbox" />
+                      <span>{text('选择事项查看详情', 'Select an item to inspect')}</span>
                     </div>
                   )}
                 </div>

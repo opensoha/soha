@@ -125,7 +125,11 @@ export function DecisionEvidence({
                   '在同一登录会话的安全页完成二次验证，再回来确认或领取已批准的授权；验证不替代申诉审批。',
                   'Complete step-up verification in the same signed-in session, then return to acknowledge or claim approval. MFA does not replace appeal review.',
                 )}{' '}
-                <Typography.Link href="/portal/security" target="_blank" rel="noopener noreferrer">
+                <Typography.Link
+                  href="/portal/profile?tab=security"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
                   {text('打开安全页', 'Open security settings')}
                 </Typography.Link>
               </>

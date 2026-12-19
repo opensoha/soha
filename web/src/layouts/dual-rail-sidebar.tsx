@@ -9,7 +9,6 @@ import {
   normalizeComputeWorkbenchNav,
 } from '@/features/compute/navigation'
 import { buildPlatformWorkbenchMenu } from '@/features/platform/navigation'
-import { providerPortalQueries } from '@/features/provider-portal'
 import { resolveMenuIcon } from '@/features/system/menu-icons'
 import { resolveMenuSectionLabel } from '@/features/system/menu-schema'
 import {
@@ -36,7 +35,7 @@ import {
 } from './workbench-shortcuts'
 
 export interface DualRailWorkbenchItem {
-  key: WorkbenchId | 'account'
+  key: WorkbenchId
   label: string
   description?: string
   icon: ReactNode
@@ -61,23 +60,6 @@ export interface UnifiedWorkbenchMenuModel {
   directItems: UnifiedNavLeaf[]
   groups: UnifiedNavGroup[]
   bottomItems?: UnifiedNavLeaf[]
-}
-
-function resolvePortalTagIcon(tag: string) {
-  const normalized = tag.toLowerCase()
-  if (normalized.includes('ai') || normalized.includes('模型')) return <AnimatedIcon name="bot" />
-  if (normalized.includes('云原生') || normalized.includes('运维') || normalized.includes('prod')) {
-    return <AnimatedIcon name="cluster" />
-  }
-  if (normalized.includes('研发') || normalized.includes('协同') || normalized.includes('build')) {
-    return <AnimatedIcon name="git-branch" />
-  }
-  if (normalized.includes('监控') || normalized.includes('数据'))
-    return <AnimatedIcon name="activity" />
-  if (normalized.includes('安全') || normalized.includes('治理')) {
-    return <AnimatedIcon name="shield" />
-  }
-  return <AnimatedIcon name="tags" />
 }
 
 function collectNodeLeaves(
@@ -109,19 +91,13 @@ export function buildUnifiedWorkbenchMenu({
   localeCode,
   resolveNodeLabel,
   aiSearchSuffix = '',
-  accountLeaves = [],
 }: {
-  workbenchKey: WorkbenchId | 'account'
+  workbenchKey: WorkbenchId
   fullSidebarNav: RuntimeMenuNode[]
   localeCode: 'zh_CN' | 'en_US'
   resolveNodeLabel: (node: RuntimeMenuNode) => string
   aiSearchSuffix?: string
-  accountLeaves?: UnifiedNavLeaf[]
 }): UnifiedWorkbenchMenuModel {
-  if (workbenchKey === 'account') {
-    return { directItems: accountLeaves, groups: [] }
-  }
-
   const wsNav =
     workbenchKey === 'delivery'
       ? filterSidebarNavByWorkspace(fullSidebarNav, 'application')
@@ -185,27 +161,9 @@ export function buildUnifiedWorkbenchMenu({
     group.items.push(leaf)
   }
 
-  const bottomItems: UnifiedNavLeaf[] = []
-  if (workbenchKey === 'settings') {
-    const alreadyHasAbout =
-      directItems.some((item) => item.path === '/about' || item.id === 'settings-about') ||
-      groups.some((group) =>
-        group.items.some((item) => item.path === '/about' || item.id === 'settings-about'),
-      )
-    if (!alreadyHasAbout) {
-      bottomItems.push({
-        id: 'settings-about',
-        label: localeCode === 'en_US' ? 'About' : '关于',
-        icon: resolveMenuIcon('info'),
-        path: '/about',
-      })
-    }
-  }
-
   return {
     directItems,
     groups,
-    ...(bottomItems.length > 0 ? { bottomItems } : {}),
   }
 }
 
@@ -213,22 +171,14 @@ function isLeafSelected(
   leaf: UnifiedNavLeaf,
   selectedIds: Set<string>,
   currentPathname: string,
-  currentSearch = '',
+  _currentSearch = '',
 ) {
-  if (
-    leaf.id === 'portal-all' ||
-    leaf.id === 'portal-favorites' ||
-    leaf.id.startsWith('portal-tag:')
-  ) {
-    if (currentPathname !== '/portal' && currentPathname !== '/portal/') {
-      return leaf.id === 'portal-all' && currentPathname.startsWith('/portal/applications/')
-    }
-    const params = new URLSearchParams(currentSearch)
-    const activeGroup = params.get('group')
-    const activeTag = params.get('tag')?.trim()
-    if (leaf.id === 'portal-all') return !activeGroup && !activeTag
-    if (leaf.id === 'portal-favorites') return activeGroup === 'favorites'
-    return activeTag === leaf.id.slice('portal-tag:'.length)
+  if (leaf.id === 'portal-all') {
+    return (
+      currentPathname === '/portal' ||
+      currentPathname === '/portal/' ||
+      currentPathname.startsWith('/portal/applications/')
+    )
   }
 
   if (selectedIds.has(leaf.id)) return true
@@ -471,6 +421,7 @@ export function DualRailSidebar({
   railPinned = true,
   railPeekOpen = false,
   railPeekLocked = false,
+  hasSubnav = true,
   subnavHidden = false,
   k8sMultiPane = false,
   k8sNavVisible = true,
@@ -487,14 +438,12 @@ export function DualRailSidebar({
   activeWorkbenchKey,
   activeWorkbenchLabel,
   fullSidebarNav,
-  accountLeaves,
   selectedKeys,
   currentPathname,
   currentSearch = '',
   aiSearchSuffix,
   localeCode,
   snapshot,
-  portalInboxCount,
   logoUrl,
   brandTitle,
   homePath,
@@ -513,6 +462,7 @@ export function DualRailSidebar({
   railPinned?: boolean
   railPeekOpen?: boolean
   railPeekLocked?: boolean
+  hasSubnav?: boolean
   subnavHidden?: boolean
   k8sMultiPane?: boolean
   k8sNavVisible?: boolean
@@ -526,17 +476,15 @@ export function DualRailSidebar({
   showK8sComparison?: boolean
   routeOwnsClusterSearch?: boolean
   workbenches: DualRailWorkbenchItem[]
-  activeWorkbenchKey: WorkbenchId | 'account' | null
+  activeWorkbenchKey: WorkbenchId | null
   activeWorkbenchLabel: string
   fullSidebarNav: RuntimeMenuNode[]
-  accountLeaves: UnifiedNavLeaf[]
   selectedKeys: string[]
   currentPathname: string
   currentSearch?: string
   aiSearchSuffix: string
   localeCode: 'zh_CN' | 'en_US'
   snapshot: PermissionSnapshot | undefined
-  portalInboxCount?: number
   logoUrl?: string
   brandTitle: string
   homePath: string
@@ -646,11 +594,6 @@ export function DualRailSidebar({
     [clearCloseTimer, onRailPeekChange, railPeekLocked],
   )
   const selectedIds = useMemo(() => new Set(selectedKeys), [selectedKeys])
-  const portalBootstrapQuery = useQuery({
-    ...providerPortalQueries.bootstrap(),
-    enabled: activeWorkbenchKey === 'home',
-  })
-  const portalApps = portalBootstrapQuery.data?.applications
 
   const renderShortcutIcon = (icon: WorkbenchShortcutSpec['sidebarIcon']): ReactNode => {
     switch (icon) {
@@ -697,27 +640,14 @@ export function DualRailSidebar({
     }
 
     if (activeWorkbenchKey === 'home') {
-      const apps = portalApps ?? []
-      const favCount = apps.filter((app) => app.favorite).length
-      const tags = Array.from(new Set(apps.flatMap((app) => app.tags?.filter(Boolean) ?? [])))
-      const shortcutItems = PORTAL_WORKBENCH_SHORTCUTS.filter((item) => {
-        if (item.requireInboxAvailable && portalInboxCount === undefined) {
-          return false
-        }
-        return canAccessShortcut(item, snapshot)
-      }).map<UnifiedNavLeaf>((item) => ({
+      const portalShortcuts = PORTAL_WORKBENCH_SHORTCUTS.filter((item) =>
+        canAccessShortcut(item, snapshot),
+      ).map<UnifiedNavLeaf>((item) => ({
         id: item.id,
         label: localeCode === 'en_US' ? item.labelEn : item.labelZh,
         icon: renderShortcutIcon(item.sidebarIcon),
         path: item.path,
-        count: item.id === 'portal-inbox' ? portalInboxCount || undefined : undefined,
       }))
-      const topShortcuts = shortcutItems.filter((item) =>
-        ['portal-colleague-works', 'portal-my-apps', 'portal-inbox'].includes(item.id),
-      )
-      const accountShortcuts = shortcutItems.filter(
-        (item) => !['portal-colleague-works', 'portal-my-apps', 'portal-inbox'].includes(item.id),
-      )
       return {
         directItems: [
           {
@@ -725,34 +655,10 @@ export function DualRailSidebar({
             label: localeCode === 'en_US' ? 'Enterprise Apps' : '企业应用',
             icon: <AnimatedIcon name="layout-grid" />,
             path: '/portal',
-            count: apps.length,
           },
-          ...topShortcuts,
-          {
-            id: 'portal-favorites',
-            label: localeCode === 'en_US' ? 'Favorites' : '收藏',
-            icon: <AnimatedIcon name="star" />,
-            path: '/portal?group=favorites',
-            count: favCount,
-          },
-          ...accountShortcuts,
+          ...portalShortcuts,
         ],
-        groups:
-          tags.length > 0
-            ? [
-                {
-                  id: 'portal-app-groups',
-                  title: localeCode === 'en_US' ? 'Application groups' : '应用分组',
-                  items: tags.map((tag) => ({
-                    id: `portal-tag:${tag}`,
-                    label: tag,
-                    icon: resolvePortalTagIcon(tag),
-                    path: `/portal?tag=${encodeURIComponent(tag)}`,
-                    count: apps.filter((app) => app.tags?.includes(tag)).length,
-                  })),
-                },
-              ]
-            : [],
+        groups: [],
       }
     }
 
@@ -763,20 +669,9 @@ export function DualRailSidebar({
           localeCode,
           resolveNodeLabel,
           aiSearchSuffix,
-          accountLeaves,
         })
       : { directItems: [], groups: [] }
-  }, [
-    accountLeaves,
-    activeWorkbenchKey,
-    aiSearchSuffix,
-    fullSidebarNav,
-    localeCode,
-    portalApps,
-    portalInboxCount,
-    resolveNodeLabel,
-    snapshot,
-  ])
+  }, [activeWorkbenchKey, aiSearchSuffix, fullSidebarNav, localeCode, resolveNodeLabel, snapshot])
 
   const canOpenHeya = Boolean(
     snapshot &&
@@ -799,7 +694,7 @@ export function DualRailSidebar({
 
   const isRailFloating = !railPinned && (railPeekOpen || railPeekLocked)
   const showBackdrop =
-    (subnavHidden && isRailFloating) ||
+    ((subnavHidden || !hasSubnav) && isRailFloating) ||
     (k8sMultiPane && k8sNavVisible && !k8sNavDocked && k8sNavOpen)
 
   const handleNavigateLeaf = useCallback(
@@ -861,7 +756,11 @@ export function DualRailSidebar({
     ) : null
 
   return (
-    <div className={`soha-dual-rail-shell is-rail-only${subnavHidden ? ' is-subnav-hidden' : ''}`}>
+    <div
+      className={`soha-dual-rail-shell is-rail-only${subnavHidden ? ' is-subnav-hidden' : ''}${
+        !hasSubnav ? ' is-single-rail' : ''
+      }`}
+    >
       {showBackdrop ? (
         <div
           className="soha-dual-rail__backdrop"
@@ -963,10 +862,6 @@ export function DualRailSidebar({
                         }`}
                         onClick={() => {
                           if (!railPinned && !subnavHidden) scheduleClosePeek(120)
-                          if (wb.key === 'account') {
-                            onNavigate('/portal/profile')
-                            return
-                          }
                           const targetPath = findFirstAccessiblePathForWorkbench(wb.key, snapshot)
                           if (targetPath) onNavigate(targetPath)
                         }}
@@ -1120,7 +1015,7 @@ export function DualRailSidebar({
             </aside>
           ) : null}
         </>
-      ) : (
+      ) : hasSubnav ? (
         <div
           className={`soha-dual-rail__subnav is-narrow${
             subnavHidden && isRailFloating ? ' is-floating' : ''
@@ -1149,7 +1044,7 @@ export function DualRailSidebar({
             />
           </div>
         </div>
-      )}
+      ) : null}
     </div>
   )
 }

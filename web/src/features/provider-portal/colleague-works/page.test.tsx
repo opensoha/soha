@@ -95,10 +95,7 @@ async function flushAsync() {
   })
 }
 
-async function renderColleagueRoutes(
-  initialEntry = '/portal/colleague-works',
-  withHost = false,
-) {
+async function renderColleagueRoutes(initialEntry = '/portal/colleague-works', withHost = false) {
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root = createRoot(container)
@@ -107,7 +104,10 @@ async function renderColleagueRoutes(
   const routes = (
     <Routes>
       <Route path="/portal/colleague-works" element={<PortalColleagueWorksPage />} />
-      <Route path="/portal/colleague-works/authors/:authorId" element={<PortalColleagueAuthorPage />} />
+      <Route
+        path="/portal/colleague-works/authors/:authorId"
+        element={<PortalColleagueAuthorPage />}
+      />
     </Routes>
   )
   await act(async () => {
@@ -244,7 +244,9 @@ describe('Portal Colleague Works pages', () => {
     )
     expect(disabledUnsafeButton?.disabled).toBe(true)
 
-    const searchInput = container.querySelector<HTMLInputElement>('input[aria-label="搜索同事作品"]')!
+    const searchInput = container.querySelector<HTMLInputElement>(
+      'input[aria-label="搜索同事作品"]',
+    )!
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
         searchInput,
@@ -267,7 +269,7 @@ describe('Portal Colleague Works pages', () => {
     expect(apiMocks.get).toHaveBeenCalledWith(
       '/app-hosting/portal/apps?authorUserId=usr-alice-fin&limit=60',
     )
-    expect(container.textContent).toContain('王敏公开的作品')
+    expect(container.textContent).toContain('王敏')
     expect(container.textContent).toContain('当前对您开放 1 个在线作品')
 
     authorRevoked = true
@@ -287,7 +289,7 @@ describe('Portal Colleague Works pages', () => {
       backButton?.click()
     })
     await flushAsync()
-    expect(container.textContent).toContain('发现并一键打开同事分享给您')
+    expect(container.textContent).toContain('按发布者浏览')
   })
 
   it('renders empty state publish guidance and no-match filter reset state', async () => {
@@ -300,7 +302,9 @@ describe('Portal Colleague Works pages', () => {
     expect(container.textContent).toContain('soha host deploy ./dist --name "季度看板"')
     expect(container.querySelector('a[href="/heya"]')).not.toBeNull()
 
-    const searchInput = container.querySelector<HTMLInputElement>('input[aria-label="搜索同事作品"]')!
+    const searchInput = container.querySelector<HTMLInputElement>(
+      'input[aria-label="搜索同事作品"]',
+    )!
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
         searchInput,
@@ -356,7 +360,9 @@ describe('Portal Colleague Works pages', () => {
     await flushAsync()
     expect(apiMocks.get).toHaveBeenCalledWith('/app-hosting/portal/apps?limit=60&offset=60')
 
-    const searchInput = container.querySelector<HTMLInputElement>('input[aria-label="搜索同事作品"]')!
+    const searchInput = container.querySelector<HTMLInputElement>(
+      'input[aria-label="搜索同事作品"]',
+    )!
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
         searchInput,

@@ -182,9 +182,7 @@ export const networkAccessRoutes = defineRoutes([
     },
     shell: 'app',
     permissionExemptReason: 'Authenticated users can manage their own endpoint registrations.',
-    load: async () => ({
-      default: (await import('./endpoint-onboarding/page')).OwnEndpointDevicesPage,
-    }),
+    load: () => import('./endpoint-devices-redirect'),
   },
   {
     meta: {
