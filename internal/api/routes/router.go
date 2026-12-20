@@ -90,6 +90,7 @@ type Dependencies struct {
 	ContentDLP                 *apiHandlers.ContentDLPHandler
 	ContentDLPWorkflow         *apiHandlers.ContentDLPWorkflowHandler
 	Companion                  *apiHandlers.CompanionHandler
+	Work                       *apiHandlers.WorkHandler
 	Compute                    *apiHandlers.ComputeHandler
 	Virtualization             *apiHandlers.VirtualizationHandler
 	Docker                     *apiHandlers.DockerHandler

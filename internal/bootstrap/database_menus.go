@@ -123,6 +123,7 @@ var builtinMenuSeeds = []menuSeed{
 	{ID: "ai-gateway-relay", ParentID: "ai-workbench", Path: "/ai-gateway/relay", LabelZH: "模型管理", LabelEN: "Models", IconKey: "link", Section: "ai-model-access", SortOrder: 10, Enabled: true},
 	{ID: "ai-gateway-governance", ParentID: "ai-workbench", Path: "/ai-gateway/governance", LabelZH: "治理策略", LabelEN: "Governance Policies", IconKey: "shield", Section: "ai-governance", SortOrder: 10, Enabled: true},
 	{ID: "ai-gateway-call-logs", ParentID: "ai-workbench", Path: "/ai-gateway/call-logs", LabelZH: "调用日志", LabelEN: "Call Logs", IconKey: "history", Section: "ai-governance", SortOrder: 20, Enabled: true},
+	{ID: "ai-workbench-work-governance", ParentID: "ai-workbench", Path: "/ai-workbench/work-governance", LabelZH: "Soha Work 运营", LabelEN: "Soha Work Ops", IconKey: "desktop", Section: "ai-governance", SortOrder: 30, Enabled: true},
 	{ID: "settings-extensions", Path: "/settings/extensions", LabelZH: "扩展", LabelEN: "Extensions", IconKey: "puzzle", Section: "admin", SortOrder: 250, Enabled: true},
 	{ID: "settings-extensions-marketplace", ParentID: "settings-extensions", Path: "/plugins/marketplace", LabelZH: "插件市场", LabelEN: "Marketplace", IconKey: "puzzle", Section: "extensions", SortOrder: 10, Enabled: true},
 	{ID: "compute-workbench", Path: "/compute", LabelZH: "计算资源工作台", LabelEN: "Compute Workbench", IconKey: "server", SortOrder: 80, Enabled: true},

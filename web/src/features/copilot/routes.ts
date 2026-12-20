@@ -155,6 +155,29 @@ export const copilotGatewayRoutes = defineRoutes([
       return { default: module.AIGatewayCallLogsPage }
     },
   },
+  {
+    meta: {
+      id: 'ai-workbench-work-governance',
+      path: '/ai-workbench/work-governance',
+      title: 'Soha Work 运营',
+      description: '查看 Soha Work 全量同步会话、脱敏检索、FDE 标签沉淀与企业共享资产',
+      icon: 'IconDesktop',
+      group: 'ai-gateway',
+      workbenchId: 'ai',
+      requiresAuth: true,
+      tabbar: true,
+      navVisible: true,
+      parentId: 'ai-workbench',
+      menuId: 'ai-workbench-work-governance',
+      permissionKeysAny: ['ai.gateway.view', 'ai.operations.view'],
+      scopeMode: 'passive',
+    },
+    shell: 'app',
+    load: async () => {
+      const module = await import('./work-governance/page')
+      return { default: module.AIWorkGovernancePage }
+    },
+  },
 ] as const)
 
 export const copilotRouteManifests = [

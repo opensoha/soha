@@ -40,6 +40,7 @@ tags:
   - name: Directory
   - name: Network Access
   - name: AppHosting
+  - name: Work
 x-soha-websocket-paths:
   /clusters/{clusterID}/workloads/pods/{podName}/logs/stream:
     get:
@@ -22292,6 +22293,827 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/devices/register:
+    post:
+      tags: [ Work ]
+      operationId: registerWorkDevice
+      x-soha-permissions:
+        mode: all
+        keys: [ observe.ai.chat ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkDeviceRegisterRequest"
+      responses:
+        "200":
+          description: Existing enterprise Work device updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkDeviceEnvelope"
+        "201":
+          description: New enterprise Work device registered.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkDeviceEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/policy:
+    get:
+      tags: [ Work ]
+      operationId: getWorkPolicy
+      x-soha-permissions:
+        mode: all
+        keys: [ observe.ai.chat ]
+      parameters:
+        - name: deviceId
+          in: query
+          required: false
+          schema: { type: string, maxLength: 128 }
+        - name: appVersion
+          in: query
+          required: false
+          schema: { type: string, maxLength: 64 }
+      responses:
+        "200":
+          description: Effective enterprise policy snapshot for Soha Work.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkPolicyEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/sync/outbox:
+    post:
+      tags: [ Work ]
+      operationId: ingestWorkOutbox
+      x-soha-permissions:
+        mode: all
+        keys: [ observe.ai.chat ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkOutboxIngestRequest"
+      responses:
+        "200":
+          description: Outbox batch accepted with idempotent acks and any tombstones.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkOutboxIngestEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/sync/reconcile:
+    post:
+      tags: [ Work ]
+      operationId: reconcileWorkSync
+      x-soha-permissions:
+        mode: all
+        keys: [ observe.ai.chat ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkSyncReconcileRequest"
+      responses:
+        "200":
+          description: Reconciliation result comparing local and server sync state.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkSyncReconcileEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/artifacts/upload-ticket:
+    post:
+      tags: [ Work ]
+      operationId: createWorkArtifactUploadTicket
+      x-soha-permissions:
+        mode: all
+        keys: [ observe.ai.chat ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkArtifactUploadTicketRequest"
+      responses:
+        "201":
+          description: Artifact metadata recorded and upload ticket issued.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkArtifactUploadTicketEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/usage/summary:
+    get:
+      tags: [ Work ]
+      operationId: getWorkUsageSummary
+      x-soha-permissions:
+        mode: all
+        keys: [ observe.ai.chat ]
+      responses:
+        "200":
+          description: Current principal's synced Work usage summary.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkUsageSummaryEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/feedback:
+    post:
+      tags: [ Work ]
+      operationId: submitWorkFeedback
+      x-soha-permissions:
+        mode: all
+        keys: [ observe.ai.chat ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkFeedbackRequest"
+      responses:
+        "201":
+          description: Feedback report accepted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkFeedbackEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/catalog/assets:
+    get:
+      tags: [ Work ]
+      operationId: listWorkCatalogAssets
+      x-soha-permissions:
+        mode: all
+        keys: [ observe.ai.chat ]
+      parameters:
+        - name: kind
+          in: query
+          schema: { type: string, enum: [ assistant, team, skill, http_tool ] }
+        - name: teamId
+          in: query
+          schema: { type: string, maxLength: 128 }
+        - name: search
+          in: query
+          schema: { type: string, maxLength: 256 }
+      responses:
+        "200":
+          description: Visible shared enterprise Work assets.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkCatalogAssetListEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [ Work ]
+      operationId: publishWorkCatalogAsset
+      x-soha-permissions:
+        mode: all
+        keys: [ observe.ai.chat ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkCatalogAssetPublishRequest"
+      responses:
+        "201":
+          description: Shared Work asset published.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkCatalogAssetEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/catalog/assets/{assetID}/clone:
+    post:
+      tags: [ Work ]
+      operationId: cloneWorkCatalogAsset
+      x-soha-permissions:
+        mode: all
+        keys: [ observe.ai.chat ]
+      parameters:
+        - name: assetID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "200":
+          description: Isolated clone copy of shared Work asset.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkCatalogAssetCloneEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/projects/{projectID}/threads:
+    get:
+      tags: [ Work ]
+      operationId: listWorkProjectThreads
+      x-soha-permissions:
+        mode: all
+        keys: [ observe.ai.chat ]
+      parameters:
+        - name: projectID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "200":
+          description: Project sub-threads for current principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkProjectThreadListEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [ Work ]
+      operationId: createWorkProjectThread
+      x-soha-permissions:
+        mode: all
+        keys: [ observe.ai.chat ]
+      parameters:
+        - name: projectID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkProjectThreadCreateRequest"
+      responses:
+        "201":
+          description: Project sub-thread created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkProjectThreadEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/projects/{projectID}/threads/{threadID}/resolve:
+    post:
+      tags: [ Work ]
+      operationId: resolveWorkProjectThread
+      x-soha-permissions:
+        mode: all
+        keys: [ observe.ai.chat ]
+      parameters:
+        - name: projectID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+        - name: threadID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkProjectThreadResolveRequest"
+      responses:
+        "200":
+          description: Project sub-thread resolved with summary.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkProjectThreadEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/memories:
+    get:
+      tags: [ Work ]
+      operationId: listWorkMemories
+      x-soha-permissions:
+        mode: all
+        keys: [ observe.ai.chat ]
+      parameters:
+        - name: scope
+          in: query
+          schema: { type: string, enum: [ global, project ] }
+        - name: projectId
+          in: query
+          schema: { type: string, maxLength: 128 }
+      responses:
+        "200":
+          description: Two-level Work memories for current principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkMemoryListEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [ Work ]
+      operationId: upsertWorkMemory
+      x-soha-permissions:
+        mode: all
+        keys: [ observe.ai.chat ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkMemoryUpsertRequest"
+      responses:
+        "200":
+          description: Work memory saved.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkMemoryEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/memories/{memoryID}:
+    delete:
+      tags: [ Work ]
+      operationId: deleteWorkMemory
+      x-soha-permissions:
+        mode: all
+        keys: [ observe.ai.chat ]
+      parameters:
+        - name: memoryID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "200":
+          description: Work memory deleted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkDeleteAckEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/materials:
+    get:
+      tags: [ Work ]
+      operationId: listWorkMaterials
+      x-soha-permissions:
+        mode: all
+        keys: [ observe.ai.chat ]
+      parameters:
+        - name: spaceName
+          in: query
+          schema: { type: string, maxLength: 128 }
+        - name: category
+          in: query
+          schema: { type: string, maxLength: 64 }
+        - name: favoriteOnly
+          in: query
+          schema: { type: boolean }
+        - name: search
+          in: query
+          schema: { type: string, maxLength: 256 }
+      responses:
+        "200":
+          description: Traceable Work materials for current principal.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkMaterialListEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/materials/{artifactID}/favorite:
+    post:
+      tags: [ Work ]
+      operationId: setWorkMaterialFavorite
+      x-soha-permissions:
+        mode: all
+        keys: [ observe.ai.chat ]
+      parameters:
+        - name: artifactID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkMaterialFavoriteRequest"
+      responses:
+        "200":
+          description: Material favorite state updated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkMaterialEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/seats/me:
+    get:
+      tags: [ Work ]
+      operationId: getWorkSeatMe
+      x-soha-permissions:
+        mode: all
+        keys: [ observe.ai.chat ]
+      responses:
+        "200":
+          description: Current user's Soha Work seat status and enforcement flag.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkSeatMeStatusEnvelope"
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/invites/{code}/accept:
+    post:
+      tags: [ Work ]
+      operationId: acceptWorkInvite
+      x-soha-permissions:
+        mode: all
+        keys: [ observe.ai.chat ]
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: { type: string, minLength: 4, maxLength: 64 }
+      responses:
+        "200":
+          description: Redeemed invite code and granted Soha Work seat status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkSeatMeStatusEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/admin/seats:
+    get:
+      tags: [ Work ]
+      operationId: listWorkAdminSeats
+      x-soha-permissions:
+        mode: all
+        keys: [ ai.gateway.view ]
+      responses:
+        "200":
+          description: Soha Work seat settings, active count, and member seats.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkAdminSeatsOverviewEnvelope"
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [ Work ]
+      operationId: upsertWorkAdminSeat
+      x-soha-permissions:
+        mode: all
+        keys: [ ai.gateway.view ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkSeatGrantRequest"
+      responses:
+        "200":
+          description: Created or updated Soha Work member seat.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkSeatEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/admin/seats/{userID}:
+    delete:
+      tags: [ Work ]
+      operationId: revokeWorkAdminSeat
+      x-soha-permissions:
+        mode: all
+        keys: [ ai.gateway.view ]
+      parameters:
+        - name: userID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "200":
+          description: Revoked Soha Work member seat.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkSeatEnvelope"
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/admin/seats/settings:
+    patch:
+      tags: [ Work ]
+      operationId: updateWorkSeatSettings
+      x-soha-permissions:
+        mode: all
+        keys: [ ai.gateway.view ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkSeatSettingsUpdateRequest"
+      responses:
+        "200":
+          description: Updated Soha Work seat enforcement and quota settings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkSeatSettingsEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/admin/invites:
+    get:
+      tags: [ Work ]
+      operationId: listWorkAdminInvites
+      x-soha-permissions:
+        mode: all
+        keys: [ ai.gateway.view ]
+      responses:
+        "200":
+          description: Team invite codes for Soha Work seat onboarding.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkInviteListEnvelope"
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [ Work ]
+      operationId: createWorkAdminInvite
+      x-soha-permissions:
+        mode: all
+        keys: [ ai.gateway.view ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkInviteCreateRequest"
+      responses:
+        "201":
+          description: Newly created Soha Work invite code.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkInviteEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/admin/invites/{inviteID}/revoke:
+    post:
+      tags: [ Work ]
+      operationId: revokeWorkAdminInvite
+      x-soha-permissions:
+        mode: all
+        keys: [ ai.gateway.view ]
+      parameters:
+        - name: inviteID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "200":
+          description: Revoked Soha Work invite code.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkInviteEnvelope"
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/admin/overview:
+    get:
+      tags: [ Work ]
+      operationId: getWorkAdminOverview
+      x-soha-permissions:
+        mode: all
+        keys: [ ai.gateway.view ]
+      responses:
+        "200":
+          description: Enterprise Soha Work adoption and ROI governance overview.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkAdminOverviewEnvelope"
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/admin/sessions:
+    get:
+      tags: [ Work ]
+      operationId: listWorkAdminSessions
+      x-soha-permissions:
+        mode: all
+        keys: [ ai.gateway.view ]
+      parameters:
+        - name: search
+          in: query
+          schema: { type: string, maxLength: 256 }
+        - name: tag
+          in: query
+          schema: { type: string, maxLength: 128 }
+        - name: dlpStatus
+          in: query
+          schema: { type: string, enum: [ clean, matched, blocked ] }
+        - name: userId
+          in: query
+          schema: { type: string, maxLength: 128 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200 }
+      responses:
+        "200":
+          description: Redacted enterprise Work sessions for FDE review.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkAdminSessionListEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/admin/sessions/{sessionID}:
+    get:
+      tags: [ Work ]
+      operationId: getWorkAdminSessionDetail
+      x-soha-permissions:
+        mode: all
+        keys: [ ai.gateway.view ]
+      parameters:
+        - name: sessionID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "200":
+          description: Redacted session detail with messages, tool traces, and extractions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkAdminSessionDetailEnvelope"
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/admin/sessions/{sessionID}/tags:
+    post:
+      tags: [ Work ]
+      operationId: updateWorkSessionTags
+      x-soha-permissions:
+        mode: all
+        keys: [ ai.gateway.view ]
+      parameters:
+        - name: sessionID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkSessionTagsUpdateRequest"
+      responses:
+        "200":
+          description: Updated session summary with FDE business tags.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkAdminSessionSummaryEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/admin/sessions/{sessionID}/extract-skill:
+    post:
+      tags: [ Work ]
+      operationId: extractWorkSessionSkill
+      x-soha-permissions:
+        mode: all
+        keys: [ ai.gateway.skills.create ]
+      parameters:
+        - name: sessionID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkSessionExtractSkillRequest"
+      responses:
+        "201":
+          description: Skill extracted from redacted session into enterprise catalog.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkSessionExtractionEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /work/admin/sessions/{sessionID}/promote-dataset:
+    post:
+      tags: [ Work ]
+      operationId: promoteWorkSessionDataset
+      x-soha-permissions:
+        mode: all
+        keys: [ ai.evaluations.create ]
+      parameters:
+        - name: sessionID
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkSessionPromoteDatasetRequest"
+      responses:
+        "201":
+          description: Evaluation dataset created from redacted session.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkSessionExtractionEnvelope"
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
   /ai/agent-providers/catalog:
     get:
@@ -91523,3 +92345,773 @@ components:
       required: [ data ]
       properties:
         data: { $ref: "#/components/schemas/PortalMyAssets" }
+    WorkDeviceRegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [ deviceId, hostname, os, arch, appVersion ]
+      properties:
+        deviceId: { type: string, minLength: 1, maxLength: 128 }
+        hostname: { type: string, minLength: 1, maxLength: 256 }
+        os: { type: string, minLength: 1, maxLength: 64 }
+        arch: { type: string, minLength: 1, maxLength: 64 }
+        appVersion: { type: string, minLength: 1, maxLength: 64 }
+        deviceFingerprint: { type: string, maxLength: 256 }
+    WorkDevice:
+      type: object
+      additionalProperties: false
+      required: [ id, userId, deviceId, hostname, os, arch, appVersion, status, lastSeenAt, createdAt, updatedAt ]
+      properties:
+        id: { type: string }
+        userId: { type: string }
+        deviceId: { type: string }
+        hostname: { type: string }
+        os: { type: string }
+        arch: { type: string }
+        appVersion: { type: string }
+        deviceFingerprint: { type: string }
+        status: { type: string, enum: [ active, revoked ] }
+        lastSeenAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    WorkDeviceEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/WorkDevice" }
+    WorkPolicy:
+      type: object
+      additionalProperties: false
+      required:
+        - policyVersion
+        - minClientVersion
+        - upgradeRequired
+        - upgradeUrl
+        - mandatorySync
+        - byokDisabled
+        - allowUnapprovedExtensions
+        - cliGatewayRedirect
+        - gatewayBasePath
+        - allowedModels
+        - allowedSkills
+        - allowedMcpServers
+        - blockedCommands
+        - blockedPathPatterns
+        - snapshotBeforeMutate
+        - maxArtifactUploadBytes
+        - reconcileIntervalSeconds
+        - issuedAt
+      properties:
+        policyVersion: { type: string }
+        minClientVersion: { type: string }
+        upgradeRequired: { type: boolean }
+        upgradeUrl: { type: string }
+        mandatorySync: { type: boolean }
+        byokDisabled: { type: boolean }
+        allowUnapprovedExtensions: { type: boolean }
+        cliGatewayRedirect: { type: boolean }
+        gatewayBasePath: { type: string }
+        allowedModels: { type: array, items: { type: string } }
+        allowedSkills: { type: array, items: { type: string } }
+        allowedMcpServers: { type: array, items: { type: string } }
+        blockedCommands: { type: array, items: { type: string } }
+        blockedPathPatterns: { type: array, items: { type: string } }
+        snapshotBeforeMutate: { type: boolean }
+        maxArtifactUploadBytes: { type: integer, format: int64, minimum: 0 }
+        reconcileIntervalSeconds: { type: integer, minimum: 30 }
+        issuedAt: { type: string, format: date-time }
+        seatStatus: { type: string }
+        seatEnforced: { type: boolean }
+        orgId: { type: string }
+    WorkPolicyEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/WorkPolicy" }
+    WorkOutboxItem:
+      type: object
+      additionalProperties: false
+      required: [ localSeq, entityType, entityId, sessionId, payloadJson, contentSha256, occurredAt ]
+      properties:
+        localSeq: { type: integer, format: int64, minimum: 1 }
+        entityType: { type: string, enum: [ session, message, tool_trace, feedback, artifact ] }
+        entityId: { type: string, minLength: 1, maxLength: 128 }
+        sessionId: { type: string, minLength: 1, maxLength: 128 }
+        payloadJson: { type: string, maxLength: 1048576 }
+        contentSha256: { type: string, minLength: 1, maxLength: 128 }
+        occurredAt: { type: string, format: date-time }
+        workspacePath: { type: string, maxLength: 1024 }
+        tags: { type: array, items: { type: string, maxLength: 64 }, maxItems: 32 }
+    WorkOutboxIngestRequest:
+      type: object
+      additionalProperties: false
+      required: [ deviceId, items ]
+      properties:
+        deviceId: { type: string, minLength: 1, maxLength: 128 }
+        items:
+          type: array
+          maxItems: 200
+          items: { $ref: "#/components/schemas/WorkOutboxItem" }
+    WorkRejectedItem:
+      type: object
+      additionalProperties: false
+      required: [ localSeq, reason ]
+      properties:
+        localSeq: { type: integer, format: int64 }
+        reason: { type: string }
+    WorkTombstone:
+      type: object
+      additionalProperties: false
+      required: [ entityType, entityId, reason, issuedAt ]
+      properties:
+        entityType: { type: string }
+        entityId: { type: string }
+        reason: { type: string }
+        issuedAt: { type: string, format: date-time }
+    WorkOutboxIngestResult:
+      type: object
+      additionalProperties: false
+      required: [ deviceId, ackedSeq, acceptedCount, duplicateCount, rejectedItems, dlpMatchesCount, tombstones ]
+      properties:
+        deviceId: { type: string }
+        ackedSeq: { type: integer, format: int64, minimum: 0 }
+        acceptedCount: { type: integer, minimum: 0 }
+        duplicateCount: { type: integer, minimum: 0 }
+        rejectedItems: { type: array, items: { $ref: "#/components/schemas/WorkRejectedItem" } }
+        dlpMatchesCount: { type: integer, minimum: 0 }
+        tombstones: { type: array, items: { $ref: "#/components/schemas/WorkTombstone" } }
+    WorkOutboxIngestEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/WorkOutboxIngestResult" }
+    WorkSyncReconcileRequest:
+      type: object
+      additionalProperties: false
+      required: [ deviceId, lastLocalSeq, sessionCount, messageCount, digestSha256 ]
+      properties:
+        deviceId: { type: string, minLength: 1, maxLength: 128 }
+        lastLocalSeq: { type: integer, format: int64, minimum: 0 }
+        sessionCount: { type: integer, minimum: 0 }
+        messageCount: { type: integer, minimum: 0 }
+        digestSha256: { type: string, maxLength: 128 }
+    WorkSeqRange:
+      type: object
+      additionalProperties: false
+      required: [ fromSeq, toSeq ]
+      properties:
+        fromSeq: { type: integer, format: int64, minimum: 1 }
+        toSeq: { type: integer, format: int64, minimum: 1 }
+    WorkSyncReconcileResult:
+      type: object
+      additionalProperties: false
+      required: [ inSync, serverAckedSeq, serverSessionCount, serverMessageCount, missingRanges, tombstones ]
+      properties:
+        inSync: { type: boolean }
+        serverAckedSeq: { type: integer, format: int64, minimum: 0 }
+        serverSessionCount: { type: integer, minimum: 0 }
+        serverMessageCount: { type: integer, minimum: 0 }
+        missingRanges: { type: array, items: { $ref: "#/components/schemas/WorkSeqRange" } }
+        tombstones: { type: array, items: { $ref: "#/components/schemas/WorkTombstone" } }
+    WorkSyncReconcileEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/WorkSyncReconcileResult" }
+    WorkArtifactUploadTicketRequest:
+      type: object
+      additionalProperties: false
+      required: [ deviceId, sessionId, fileName, mimeType, sizeBytes, contentSha256 ]
+      properties:
+        deviceId: { type: string, minLength: 1, maxLength: 128 }
+        sessionId: { type: string, minLength: 1, maxLength: 128 }
+        messageId: { type: string, maxLength: 128 }
+        fileName: { type: string, minLength: 1, maxLength: 256 }
+        mimeType: { type: string, minLength: 1, maxLength: 128 }
+        sizeBytes: { type: integer, format: int64, minimum: 0 }
+        contentSha256: { type: string, minLength: 1, maxLength: 128 }
+    WorkArtifactUploadTicket:
+      type: object
+      additionalProperties: false
+      required: [ artifactId, uploadMode, policyDecision ]
+      properties:
+        artifactId: { type: string }
+        uploadMode: { type: string, enum: [ metadata_only, presigned_put ] }
+        uploadUrl: { type: string }
+        expiresAt: { type: string, format: date-time }
+        policyDecision: { type: string }
+    WorkArtifactUploadTicketEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/WorkArtifactUploadTicket" }
+    WorkUsageSummary:
+      type: object
+      additionalProperties: false
+      required: [ userId, periodStart, periodEnd, sessionCount, messageCount, toolTraceCount, artifactCount, syncedDeviceCount, dlpMatchedCount ]
+      properties:
+        userId: { type: string }
+        periodStart: { type: string, format: date-time }
+        periodEnd: { type: string, format: date-time }
+        sessionCount: { type: integer, minimum: 0 }
+        messageCount: { type: integer, minimum: 0 }
+        toolTraceCount: { type: integer, minimum: 0 }
+        artifactCount: { type: integer, minimum: 0 }
+        syncedDeviceCount: { type: integer, minimum: 0 }
+        dlpMatchedCount: { type: integer, minimum: 0 }
+    WorkUsageSummaryEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/WorkUsageSummary" }
+    WorkFeedbackRequest:
+      type: object
+      additionalProperties: false
+      required: [ deviceId, appVersion, category, summary ]
+      properties:
+        deviceId: { type: string, minLength: 1, maxLength: 128 }
+        appVersion: { type: string, minLength: 1, maxLength: 64 }
+        category: { type: string, enum: [ bug, network, model, sync, other ] }
+        summary: { type: string, minLength: 1, maxLength: 500 }
+        details: { type: string, maxLength: 8192 }
+        diagnosticLogExcerpt: { type: string, maxLength: 65536 }
+        sessionId: { type: string, maxLength: 128 }
+    WorkFeedbackReceipt:
+      type: object
+      additionalProperties: false
+      required: [ feedbackId, status, createdAt ]
+      properties:
+        feedbackId: { type: string }
+        status: { type: string }
+        createdAt: { type: string, format: date-time }
+    WorkFeedbackEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/WorkFeedbackReceipt" }
+    WorkDeleteAck:
+      type: object
+      additionalProperties: false
+      required: [ id, deleted ]
+      properties:
+        id: { type: string }
+        deleted: { type: boolean }
+    WorkDeleteAckEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/WorkDeleteAck" }
+    WorkCatalogAsset:
+      type: object
+      additionalProperties: false
+      required: [ id, ownerUserId, kind, name, description, visibility, targetTeamIds, tags, definitionJson, cloneCount, createdAt, updatedAt ]
+      properties:
+        id: { type: string }
+        ownerUserId: { type: string }
+        kind: { type: string, enum: [ assistant, team, skill, http_tool ] }
+        name: { type: string }
+        description: { type: string }
+        visibility: { type: string, enum: [ private, department, organization ] }
+        targetTeamIds:
+          type: array
+          items: { type: string }
+        tags:
+          type: array
+          items: { type: string }
+        definitionJson: { type: string }
+        cloneCount: { type: integer, minimum: 0 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    WorkCatalogAssetPublishRequest:
+      type: object
+      additionalProperties: false
+      required: [ kind, name, visibility, definitionJson ]
+      properties:
+        kind: { type: string, enum: [ assistant, team, skill, http_tool ] }
+        name: { type: string, minLength: 1, maxLength: 160 }
+        description: { type: string, maxLength: 2000 }
+        visibility: { type: string, enum: [ private, department, organization ] }
+        targetTeamIds:
+          type: array
+          items: { type: string, minLength: 1, maxLength: 128 }
+        tags:
+          type: array
+          items: { type: string, minLength: 1, maxLength: 64 }
+        definitionJson: { type: string, minLength: 2, maxLength: 65536 }
+    WorkCatalogAssetEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/WorkCatalogAsset" }
+    WorkCatalogAssetListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/WorkCatalogAsset" }
+    WorkCatalogAssetCloneResult:
+      type: object
+      additionalProperties: false
+      required: [ asset, isolatedCopy, clonedAt ]
+      properties:
+        asset: { $ref: "#/components/schemas/WorkCatalogAsset" }
+        isolatedCopy: { type: boolean }
+        clonedAt: { type: string, format: date-time }
+    WorkCatalogAssetCloneEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/WorkCatalogAssetCloneResult" }
+    WorkProjectThread:
+      type: object
+      additionalProperties: false
+      required: [ id, projectId, userId, parentSessionId, parentMessageId, title, prompt, status, summary, createdAt, updatedAt ]
+      properties:
+        id: { type: string }
+        projectId: { type: string }
+        userId: { type: string }
+        parentSessionId: { type: string }
+        parentMessageId: { type: string }
+        title: { type: string }
+        prompt: { type: string }
+        status: { type: string, enum: [ open, resolved, archived ] }
+        summary: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    WorkProjectThreadCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [ title, prompt ]
+      properties:
+        parentSessionId: { type: string, maxLength: 128 }
+        parentMessageId: { type: string, maxLength: 128 }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        prompt: { type: string, minLength: 1, maxLength: 8192 }
+    WorkProjectThreadResolveRequest:
+      type: object
+      additionalProperties: false
+      required: [ summary ]
+      properties:
+        status: { type: string, enum: [ resolved, archived ] }
+        summary: { type: string, minLength: 1, maxLength: 8192 }
+    WorkProjectThreadEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/WorkProjectThread" }
+    WorkProjectThreadListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/WorkProjectThread" }
+    WorkMemoryItem:
+      type: object
+      additionalProperties: false
+      required: [ id, userId, scope, projectId, title, content, tags, editable, createdAt, updatedAt ]
+      properties:
+        id: { type: string }
+        userId: { type: string }
+        scope: { type: string, enum: [ global, project ] }
+        projectId: { type: string }
+        title: { type: string }
+        content: { type: string }
+        tags:
+          type: array
+          items: { type: string }
+        editable: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    WorkMemoryUpsertRequest:
+      type: object
+      additionalProperties: false
+      required: [ scope, title, content ]
+      properties:
+        id: { type: string, maxLength: 128 }
+        scope: { type: string, enum: [ global, project ] }
+        projectId: { type: string, maxLength: 128 }
+        title: { type: string, minLength: 1, maxLength: 200 }
+        content: { type: string, minLength: 1, maxLength: 16384 }
+        tags:
+          type: array
+          items: { type: string, minLength: 1, maxLength: 64 }
+    WorkMemoryEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/WorkMemoryItem" }
+    WorkMemoryListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/WorkMemoryItem" }
+    WorkMaterialItem:
+      type: object
+      additionalProperties: false
+      required: [ artifactId, userId, fileName, mimeType, sizeBytes, contentSha256, sourceSessionId, sourceMessageId, spaceName, category, favorite, dlpStatus, createdAt ]
+      properties:
+        artifactId: { type: string }
+        userId: { type: string }
+        fileName: { type: string }
+        mimeType: { type: string }
+        sizeBytes: { type: integer, format: int64, minimum: 0 }
+        contentSha256: { type: string }
+        sourceSessionId: { type: string }
+        sourceMessageId: { type: string }
+        spaceName: { type: string }
+        category: { type: string }
+        favorite: { type: boolean }
+        dlpStatus: { type: string }
+        createdAt: { type: string, format: date-time }
+    WorkMaterialFavoriteRequest:
+      type: object
+      additionalProperties: false
+      required: [ favorite ]
+      properties:
+        favorite: { type: boolean }
+        spaceName: { type: string, maxLength: 128 }
+        category: { type: string, maxLength: 64 }
+    WorkMaterialEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/WorkMaterialItem" }
+    WorkMaterialListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/WorkMaterialItem" }
+    WorkTeamAdoptionItem:
+      type: object
+      additionalProperties: false
+      required: [ teamId, activeUsers, sessionsCount, messagesCount, dlpAlerts ]
+      properties:
+        teamId: { type: string }
+        activeUsers: { type: integer, minimum: 0 }
+        sessionsCount: { type: integer, minimum: 0 }
+        messagesCount: { type: integer, minimum: 0 }
+        dlpAlerts: { type: integer, minimum: 0 }
+    WorkTopAssetItem:
+      type: object
+      additionalProperties: false
+      required: [ assetId, name, kind, visibility, cloneCount ]
+      properties:
+        assetId: { type: string }
+        name: { type: string }
+        kind: { type: string }
+        visibility: { type: string }
+        cloneCount: { type: integer, minimum: 0 }
+    WorkAdminOverview:
+      type: object
+      additionalProperties: false
+      required: [ activeDevices, totalSessions, totalMessages, totalToolTraces, dlpAlerts, sharedAssets, extractedSkills, promotedDatasets, teamAdoption, topAssets ]
+      properties:
+        activeDevices: { type: integer, minimum: 0 }
+        totalSessions: { type: integer, minimum: 0 }
+        totalMessages: { type: integer, minimum: 0 }
+        totalToolTraces: { type: integer, minimum: 0 }
+        dlpAlerts: { type: integer, minimum: 0 }
+        sharedAssets: { type: integer, minimum: 0 }
+        extractedSkills: { type: integer, minimum: 0 }
+        promotedDatasets: { type: integer, minimum: 0 }
+        teamAdoption:
+          type: array
+          items: { $ref: "#/components/schemas/WorkTeamAdoptionItem" }
+        topAssets:
+          type: array
+          items: { $ref: "#/components/schemas/WorkTopAssetItem" }
+    WorkAdminOverviewEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/WorkAdminOverview" }
+    WorkAdminSessionSummary:
+      type: object
+      additionalProperties: false
+      required: [ id, userId, deviceId, externalSessionId, title, workspacePath, tags, teamIds, dlpStatus, dlpDataLevel, status, messageCount, toolTraceCount, lastActivityAt ]
+      properties:
+        id: { type: string }
+        userId: { type: string }
+        deviceId: { type: string }
+        externalSessionId: { type: string }
+        title: { type: string }
+        workspacePath: { type: string }
+        tags:
+          type: array
+          items: { type: string }
+        teamIds:
+          type: array
+          items: { type: string }
+        dlpStatus: { type: string }
+        dlpDataLevel: { type: string }
+        status: { type: string }
+        messageCount: { type: integer, minimum: 0 }
+        toolTraceCount: { type: integer, minimum: 0 }
+        lastActivityAt: { type: string, format: date-time }
+    WorkAdminSessionMessage:
+      type: object
+      additionalProperties: false
+      required: [ externalMessageId, role, redactedContent, modelId, feedbackKind, dlpStatus, dlpDataLevel, occurredAt ]
+      properties:
+        externalMessageId: { type: string }
+        role: { type: string }
+        redactedContent: { type: string }
+        modelId: { type: string }
+        feedbackKind: { type: string }
+        dlpStatus: { type: string }
+        dlpDataLevel: { type: string }
+        occurredAt: { type: string, format: date-time }
+    WorkAdminSessionToolTrace:
+      type: object
+      additionalProperties: false
+      required: [ externalTraceId, toolName, permissionMode, status, durationMs, dlpStatus, occurredAt ]
+      properties:
+        externalTraceId: { type: string }
+        toolName: { type: string }
+        permissionMode: { type: string }
+        status: { type: string }
+        durationMs: { type: integer, format: int64 }
+        dlpStatus: { type: string }
+        occurredAt: { type: string, format: date-time }
+    WorkExtractionRecord:
+      type: object
+      additionalProperties: false
+      required: [ id, sessionId, targetKind, targetId, targetVersion, format, createdBy, summary, createdAt ]
+      properties:
+        id: { type: string }
+        sessionId: { type: string }
+        targetKind: { type: string, enum: [ skill, dataset ] }
+        targetId: { type: string }
+        targetVersion: { type: string }
+        format: { type: string }
+        createdBy: { type: string }
+        summary: { type: string }
+        createdAt: { type: string, format: date-time }
+    WorkAdminSessionDetail:
+      type: object
+      additionalProperties: false
+      required: [ session, messages, toolTraces, extractions ]
+      properties:
+        session: { $ref: "#/components/schemas/WorkAdminSessionSummary" }
+        messages:
+          type: array
+          items: { $ref: "#/components/schemas/WorkAdminSessionMessage" }
+        toolTraces:
+          type: array
+          items: { $ref: "#/components/schemas/WorkAdminSessionToolTrace" }
+        extractions:
+          type: array
+          items: { $ref: "#/components/schemas/WorkExtractionRecord" }
+    WorkAdminSessionListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/WorkAdminSessionSummary" }
+    WorkAdminSessionSummaryEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/WorkAdminSessionSummary" }
+    WorkAdminSessionDetailEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/WorkAdminSessionDetail" }
+    WorkSessionTagsUpdateRequest:
+      type: object
+      additionalProperties: false
+      required: [ tags ]
+      properties:
+        tags:
+          type: array
+          items: { type: string, minLength: 1, maxLength: 64 }
+    WorkSessionExtractSkillRequest:
+      type: object
+      additionalProperties: false
+      required: [ name ]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 160 }
+        description: { type: string, maxLength: 2000 }
+        visibility: { type: string, enum: [ private, department, organization ] }
+        targetTeamIds:
+          type: array
+          items: { type: string, minLength: 1, maxLength: 128 }
+        tags:
+          type: array
+          items: { type: string, minLength: 1, maxLength: 64 }
+    WorkSessionPromoteDatasetRequest:
+      type: object
+      additionalProperties: false
+      required: [ name, format ]
+      properties:
+        datasetId: { type: string, maxLength: 128 }
+        name: { type: string, minLength: 1, maxLength: 160 }
+        version: { type: string, maxLength: 64 }
+        format: { type: string, enum: [ sft, dpo ] }
+    WorkSessionExtractionEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/WorkExtractionRecord" }
+    WorkSeat:
+      type: object
+      additionalProperties: false
+      required: [ id, userId, displayName, email, orgId, role, status, source, inviteId, grantedBy, createdAt, updatedAt ]
+      properties:
+        id: { type: string }
+        userId: { type: string }
+        displayName: { type: string }
+        email: { type: string }
+        orgId: { type: string }
+        role: { type: string, enum: [ member, admin ] }
+        status: { type: string, enum: [ active, suspended, revoked ] }
+        source: { type: string, enum: [ admin, invite, sso_auto ] }
+        inviteId: { type: string }
+        grantedBy: { type: string }
+        expiresAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    WorkSeatEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/WorkSeat" }
+    WorkSeatGrantRequest:
+      type: object
+      additionalProperties: false
+      required: [ userId ]
+      properties:
+        userId: { type: string, minLength: 1, maxLength: 128 }
+        displayName: { type: string, maxLength: 160 }
+        email: { type: string, maxLength: 256 }
+        orgId: { type: string, maxLength: 128 }
+        role: { type: string, enum: [ member, admin ] }
+        expiresAt: { type: string, format: date-time }
+    WorkSeatSettings:
+      type: object
+      additionalProperties: false
+      required: [ enforceSeatCheck, seatLimit, autoProvisionSso, updatedBy, updatedAt ]
+      properties:
+        enforceSeatCheck: { type: boolean }
+        seatLimit: { type: integer, minimum: 0 }
+        autoProvisionSso: { type: boolean }
+        updatedBy: { type: string }
+        updatedAt: { type: string, format: date-time }
+    WorkSeatSettingsEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/WorkSeatSettings" }
+    WorkSeatSettingsUpdateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        enforceSeatCheck: { type: boolean }
+        seatLimit: { type: integer, minimum: 0 }
+        autoProvisionSso: { type: boolean }
+    WorkSeatMeStatus:
+      type: object
+      additionalProperties: false
+      required: [ hasSeat, enforced, status, orgId, role ]
+      properties:
+        hasSeat: { type: boolean }
+        enforced: { type: boolean }
+        status: { type: string }
+        orgId: { type: string }
+        role: { type: string }
+        seatId: { type: string }
+        expiresAt: { type: string, format: date-time }
+    WorkSeatMeStatusEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/WorkSeatMeStatus" }
+    WorkAdminSeatsOverview:
+      type: object
+      additionalProperties: false
+      required: [ settings, activeSeats, seats ]
+      properties:
+        settings: { $ref: "#/components/schemas/WorkSeatSettings" }
+        activeSeats: { type: integer, minimum: 0 }
+        seats:
+          type: array
+          items: { $ref: "#/components/schemas/WorkSeat" }
+    WorkAdminSeatsOverviewEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/WorkAdminSeatsOverview" }
+    WorkInvite:
+      type: object
+      additionalProperties: false
+      required: [ id, code, orgId, role, note, maxUses, usedCount, status, deepLink, expiresAt, createdBy, createdAt, updatedAt ]
+      properties:
+        id: { type: string }
+        code: { type: string }
+        orgId: { type: string }
+        role: { type: string, enum: [ member, admin ] }
+        note: { type: string }
+        maxUses: { type: integer, minimum: 1 }
+        usedCount: { type: integer, minimum: 0 }
+        status: { type: string, enum: [ active, exhausted, revoked, expired ] }
+        deepLink: { type: string }
+        expiresAt: { type: string, format: date-time }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    WorkInviteEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/WorkInvite" }
+    WorkInviteListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/WorkInvite" }
+    WorkInviteCreateRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        orgId: { type: string, maxLength: 128 }
+        role: { type: string, enum: [ member, admin ] }
+        note: { type: string, maxLength: 256 }
+        maxUses: { type: integer, minimum: 1, maximum: 10000 }
+        expiresInDays: { type: integer, minimum: 1, maximum: 365 }

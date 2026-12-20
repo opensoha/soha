@@ -57,14 +57,14 @@
     ]
   },
   "summary": {
-    "runtimePaths": 292,
-    "metadataPaths": 292,
-    "overlappingPaths": 292,
+    "runtimePaths": 293,
+    "metadataPaths": 293,
+    "overlappingPaths": 293,
     "runtimeOnlyPaths": 0,
     "metadataOnlyPaths": 0,
     "inlineJsxPaths": 0,
-    "lazyRouteLoads": 244,
-    "lazySourceModules": 233
+    "lazyRouteLoads": 245,
+    "lazySourceModules": 234
   },
   "paths": {
     "runtime": [
@@ -107,6 +107,7 @@
       "/ai-workbench/skills",
       "/ai-workbench/tasks",
       "/ai-workbench/tool-settings",
+      "/ai-workbench/work-governance",
       "/applications",
       "/applications/:applicationId",
       "/applications/:applicationId/application-environments/:applicationEnvironmentId/workloads/:workloadName",
@@ -401,6 +402,7 @@
       "/ai-workbench/skills",
       "/ai-workbench/tasks",
       "/ai-workbench/tool-settings",
+      "/ai-workbench/work-governance",
       "/applications",
       "/applications/:applicationId",
       "/applications/:applicationId/application-environments/:applicationEnvironmentId/workloads/:workloadName",
@@ -695,6 +697,7 @@
       "/ai-workbench/skills",
       "/ai-workbench/tasks",
       "/ai-workbench/tool-settings",
+      "/ai-workbench/work-governance",
       "/applications",
       "/applications/:applicationId",
       "/applications/:applicationId/application-environments/:applicationEnvironmentId/workloads/:workloadName",
@@ -1029,6 +1032,11 @@
         "exportName": "AIWorkbenchRootCausePage",
         "moduleExport": "AIWorkbenchRootCausePage",
         "source": "@/features/copilot/workbench/pages/root-cause-page"
+      },
+      {
+        "exportName": "AIWorkGovernancePage",
+        "moduleExport": "AIWorkGovernancePage",
+        "source": "@/features/copilot/work-governance/page"
       },
       {
         "exportName": "AlertEventDetailPage",
@@ -2210,6 +2218,7 @@
       "@/features/copilot/hubs/tasks-hub-page",
       "@/features/copilot/observe/operations/page",
       "@/features/copilot/observe/overview/page",
+      "@/features/copilot/work-governance/page",
       "@/features/copilot/workbench/pages/chat-page",
       "@/features/copilot/workbench/pages/heya-page",
       "@/features/copilot/workbench/pages/performance-page",
@@ -2448,6 +2457,7 @@
       "@/features/copilot/hubs/tasks-hub-page": ["TasksHubPage"],
       "@/features/copilot/observe/operations/page": ["AIOperationsPage"],
       "@/features/copilot/observe/overview/page": ["AIObserveOverviewPage"],
+      "@/features/copilot/work-governance/page": ["AIWorkGovernancePage"],
       "@/features/copilot/workbench/pages/chat-page": ["AIWorkbenchChatPage"],
       "@/features/copilot/workbench/pages/heya-page": ["HeyaPage", "HeyaPage"],
       "@/features/copilot/workbench/pages/performance-page": ["AIWorkbenchPerformancePage"],
@@ -2752,5 +2762,5 @@
       "@/features/virtualization/virtual-machines/list-page": ["VirtualizationVmsPage"]
     }
   },
-  "generatedAt": "2026-12-20T10:01:38.911Z"
+  "generatedAt": "2026-12-20T10:10:42.628Z"
 }

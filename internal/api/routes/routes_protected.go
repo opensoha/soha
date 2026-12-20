@@ -46,6 +46,7 @@ func registerProtectedRoutes(protected *gin.RouterGroup, cfg cfgpkg.Config, deps
 	registerSoftwareRoutes(protected, deps)
 	registerProtectedAppHostingRoutes(protected, deps)
 	registerCompanionRoutes(protected, deps)
+	registerWorkRoutes(aiRoutes, deps)
 	registerSettingsRoutes(protected, deps)
 	registerSystemIntegrationRoutes(protected, deps)
 	registerSecretRoutes(protected, deps)

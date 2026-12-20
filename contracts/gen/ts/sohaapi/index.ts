@@ -11387,6 +11387,454 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/work/devices/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["registerWorkDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getWorkPolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/sync/outbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ingestWorkOutbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/sync/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reconcileWorkSync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/artifacts/upload-ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["createWorkArtifactUploadTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/usage/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getWorkUsageSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["submitWorkFeedback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/catalog/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listWorkCatalogAssets"];
+        put?: never;
+        post: operations["publishWorkCatalogAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/catalog/assets/{assetID}/clone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cloneWorkCatalogAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/projects/{projectID}/threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listWorkProjectThreads"];
+        put?: never;
+        post: operations["createWorkProjectThread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/projects/{projectID}/threads/{threadID}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resolveWorkProjectThread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/memories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listWorkMemories"];
+        put?: never;
+        post: operations["upsertWorkMemory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/memories/{memoryID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteWorkMemory"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/materials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listWorkMaterials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/materials/{artifactID}/favorite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["setWorkMaterialFavorite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/seats/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getWorkSeatMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/invites/{code}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["acceptWorkInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/admin/seats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listWorkAdminSeats"];
+        put?: never;
+        post: operations["upsertWorkAdminSeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/admin/seats/{userID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["revokeWorkAdminSeat"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/admin/seats/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateWorkSeatSettings"];
+        trace?: never;
+    };
+    "/work/admin/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listWorkAdminInvites"];
+        put?: never;
+        post: operations["createWorkAdminInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/admin/invites/{inviteID}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["revokeWorkAdminInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/admin/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getWorkAdminOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/admin/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listWorkAdminSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/admin/sessions/{sessionID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getWorkAdminSessionDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/admin/sessions/{sessionID}/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["updateWorkSessionTags"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/admin/sessions/{sessionID}/extract-skill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["extractWorkSessionSkill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/work/admin/sessions/{sessionID}/promote-dataset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["promoteWorkSessionDataset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/ai/agent-providers/catalog": {
         parameters: {
             query?: never;
@@ -45838,6 +46286,553 @@ export interface components {
         PortalMyAssetsEnvelope: {
             data: components["schemas"]["PortalMyAssets"];
         };
+        WorkDeviceRegisterRequest: {
+            deviceId: string;
+            hostname: string;
+            os: string;
+            arch: string;
+            appVersion: string;
+            deviceFingerprint?: string;
+        };
+        WorkDevice: {
+            id: string;
+            userId: string;
+            deviceId: string;
+            hostname: string;
+            os: string;
+            arch: string;
+            appVersion: string;
+            deviceFingerprint?: string;
+            /** @enum {string} */
+            status: "active" | "revoked";
+            /** Format: date-time */
+            lastSeenAt: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        WorkDeviceEnvelope: {
+            data: components["schemas"]["WorkDevice"];
+        };
+        WorkPolicy: {
+            policyVersion: string;
+            minClientVersion: string;
+            upgradeRequired: boolean;
+            upgradeUrl: string;
+            mandatorySync: boolean;
+            byokDisabled: boolean;
+            allowUnapprovedExtensions: boolean;
+            cliGatewayRedirect: boolean;
+            gatewayBasePath: string;
+            allowedModels: string[];
+            allowedSkills: string[];
+            allowedMcpServers: string[];
+            blockedCommands: string[];
+            blockedPathPatterns: string[];
+            snapshotBeforeMutate: boolean;
+            /** Format: int64 */
+            maxArtifactUploadBytes: number;
+            reconcileIntervalSeconds: number;
+            /** Format: date-time */
+            issuedAt: string;
+            seatStatus?: string;
+            seatEnforced?: boolean;
+            orgId?: string;
+        };
+        WorkPolicyEnvelope: {
+            data: components["schemas"]["WorkPolicy"];
+        };
+        WorkOutboxItem: {
+            /** Format: int64 */
+            localSeq: number;
+            /** @enum {string} */
+            entityType: "session" | "message" | "tool_trace" | "feedback" | "artifact";
+            entityId: string;
+            sessionId: string;
+            payloadJson: string;
+            contentSha256: string;
+            /** Format: date-time */
+            occurredAt: string;
+            workspacePath?: string;
+            tags?: string[];
+        };
+        WorkOutboxIngestRequest: {
+            deviceId: string;
+            items: components["schemas"]["WorkOutboxItem"][];
+        };
+        WorkRejectedItem: {
+            /** Format: int64 */
+            localSeq: number;
+            reason: string;
+        };
+        WorkTombstone: {
+            entityType: string;
+            entityId: string;
+            reason: string;
+            /** Format: date-time */
+            issuedAt: string;
+        };
+        WorkOutboxIngestResult: {
+            deviceId: string;
+            /** Format: int64 */
+            ackedSeq: number;
+            acceptedCount: number;
+            duplicateCount: number;
+            rejectedItems: components["schemas"]["WorkRejectedItem"][];
+            dlpMatchesCount: number;
+            tombstones: components["schemas"]["WorkTombstone"][];
+        };
+        WorkOutboxIngestEnvelope: {
+            data: components["schemas"]["WorkOutboxIngestResult"];
+        };
+        WorkSyncReconcileRequest: {
+            deviceId: string;
+            /** Format: int64 */
+            lastLocalSeq: number;
+            sessionCount: number;
+            messageCount: number;
+            digestSha256: string;
+        };
+        WorkSeqRange: {
+            /** Format: int64 */
+            fromSeq: number;
+            /** Format: int64 */
+            toSeq: number;
+        };
+        WorkSyncReconcileResult: {
+            inSync: boolean;
+            /** Format: int64 */
+            serverAckedSeq: number;
+            serverSessionCount: number;
+            serverMessageCount: number;
+            missingRanges: components["schemas"]["WorkSeqRange"][];
+            tombstones: components["schemas"]["WorkTombstone"][];
+        };
+        WorkSyncReconcileEnvelope: {
+            data: components["schemas"]["WorkSyncReconcileResult"];
+        };
+        WorkArtifactUploadTicketRequest: {
+            deviceId: string;
+            sessionId: string;
+            messageId?: string;
+            fileName: string;
+            mimeType: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            contentSha256: string;
+        };
+        WorkArtifactUploadTicket: {
+            artifactId: string;
+            /** @enum {string} */
+            uploadMode: "metadata_only" | "presigned_put";
+            uploadUrl?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            policyDecision: string;
+        };
+        WorkArtifactUploadTicketEnvelope: {
+            data: components["schemas"]["WorkArtifactUploadTicket"];
+        };
+        WorkUsageSummary: {
+            userId: string;
+            /** Format: date-time */
+            periodStart: string;
+            /** Format: date-time */
+            periodEnd: string;
+            sessionCount: number;
+            messageCount: number;
+            toolTraceCount: number;
+            artifactCount: number;
+            syncedDeviceCount: number;
+            dlpMatchedCount: number;
+        };
+        WorkUsageSummaryEnvelope: {
+            data: components["schemas"]["WorkUsageSummary"];
+        };
+        WorkFeedbackRequest: {
+            deviceId: string;
+            appVersion: string;
+            /** @enum {string} */
+            category: "bug" | "network" | "model" | "sync" | "other";
+            summary: string;
+            details?: string;
+            diagnosticLogExcerpt?: string;
+            sessionId?: string;
+        };
+        WorkFeedbackReceipt: {
+            feedbackId: string;
+            status: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        WorkFeedbackEnvelope: {
+            data: components["schemas"]["WorkFeedbackReceipt"];
+        };
+        WorkDeleteAck: {
+            id: string;
+            deleted: boolean;
+        };
+        WorkDeleteAckEnvelope: {
+            data: components["schemas"]["WorkDeleteAck"];
+        };
+        WorkCatalogAsset: {
+            id: string;
+            ownerUserId: string;
+            /** @enum {string} */
+            kind: "assistant" | "team" | "skill" | "http_tool";
+            name: string;
+            description: string;
+            /** @enum {string} */
+            visibility: "private" | "department" | "organization";
+            targetTeamIds: string[];
+            tags: string[];
+            definitionJson: string;
+            cloneCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        WorkCatalogAssetPublishRequest: {
+            /** @enum {string} */
+            kind: "assistant" | "team" | "skill" | "http_tool";
+            name: string;
+            description?: string;
+            /** @enum {string} */
+            visibility: "private" | "department" | "organization";
+            targetTeamIds?: string[];
+            tags?: string[];
+            definitionJson: string;
+        };
+        WorkCatalogAssetEnvelope: {
+            data: components["schemas"]["WorkCatalogAsset"];
+        };
+        WorkCatalogAssetListEnvelope: {
+            data: components["schemas"]["WorkCatalogAsset"][];
+        };
+        WorkCatalogAssetCloneResult: {
+            asset: components["schemas"]["WorkCatalogAsset"];
+            isolatedCopy: boolean;
+            /** Format: date-time */
+            clonedAt: string;
+        };
+        WorkCatalogAssetCloneEnvelope: {
+            data: components["schemas"]["WorkCatalogAssetCloneResult"];
+        };
+        WorkProjectThread: {
+            id: string;
+            projectId: string;
+            userId: string;
+            parentSessionId: string;
+            parentMessageId: string;
+            title: string;
+            prompt: string;
+            /** @enum {string} */
+            status: "open" | "resolved" | "archived";
+            summary: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        WorkProjectThreadCreateRequest: {
+            parentSessionId?: string;
+            parentMessageId?: string;
+            title: string;
+            prompt: string;
+        };
+        WorkProjectThreadResolveRequest: {
+            /** @enum {string} */
+            status?: "resolved" | "archived";
+            summary: string;
+        };
+        WorkProjectThreadEnvelope: {
+            data: components["schemas"]["WorkProjectThread"];
+        };
+        WorkProjectThreadListEnvelope: {
+            data: components["schemas"]["WorkProjectThread"][];
+        };
+        WorkMemoryItem: {
+            id: string;
+            userId: string;
+            /** @enum {string} */
+            scope: "global" | "project";
+            projectId: string;
+            title: string;
+            content: string;
+            tags: string[];
+            editable: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        WorkMemoryUpsertRequest: {
+            id?: string;
+            /** @enum {string} */
+            scope: "global" | "project";
+            projectId?: string;
+            title: string;
+            content: string;
+            tags?: string[];
+        };
+        WorkMemoryEnvelope: {
+            data: components["schemas"]["WorkMemoryItem"];
+        };
+        WorkMemoryListEnvelope: {
+            data: components["schemas"]["WorkMemoryItem"][];
+        };
+        WorkMaterialItem: {
+            artifactId: string;
+            userId: string;
+            fileName: string;
+            mimeType: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            contentSha256: string;
+            sourceSessionId: string;
+            sourceMessageId: string;
+            spaceName: string;
+            category: string;
+            favorite: boolean;
+            dlpStatus: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        WorkMaterialFavoriteRequest: {
+            favorite: boolean;
+            spaceName?: string;
+            category?: string;
+        };
+        WorkMaterialEnvelope: {
+            data: components["schemas"]["WorkMaterialItem"];
+        };
+        WorkMaterialListEnvelope: {
+            data: components["schemas"]["WorkMaterialItem"][];
+        };
+        WorkTeamAdoptionItem: {
+            teamId: string;
+            activeUsers: number;
+            sessionsCount: number;
+            messagesCount: number;
+            dlpAlerts: number;
+        };
+        WorkTopAssetItem: {
+            assetId: string;
+            name: string;
+            kind: string;
+            visibility: string;
+            cloneCount: number;
+        };
+        WorkAdminOverview: {
+            activeDevices: number;
+            totalSessions: number;
+            totalMessages: number;
+            totalToolTraces: number;
+            dlpAlerts: number;
+            sharedAssets: number;
+            extractedSkills: number;
+            promotedDatasets: number;
+            teamAdoption: components["schemas"]["WorkTeamAdoptionItem"][];
+            topAssets: components["schemas"]["WorkTopAssetItem"][];
+        };
+        WorkAdminOverviewEnvelope: {
+            data: components["schemas"]["WorkAdminOverview"];
+        };
+        WorkAdminSessionSummary: {
+            id: string;
+            userId: string;
+            deviceId: string;
+            externalSessionId: string;
+            title: string;
+            workspacePath: string;
+            tags: string[];
+            teamIds: string[];
+            dlpStatus: string;
+            dlpDataLevel: string;
+            status: string;
+            messageCount: number;
+            toolTraceCount: number;
+            /** Format: date-time */
+            lastActivityAt: string;
+        };
+        WorkAdminSessionMessage: {
+            externalMessageId: string;
+            role: string;
+            redactedContent: string;
+            modelId: string;
+            feedbackKind: string;
+            dlpStatus: string;
+            dlpDataLevel: string;
+            /** Format: date-time */
+            occurredAt: string;
+        };
+        WorkAdminSessionToolTrace: {
+            externalTraceId: string;
+            toolName: string;
+            permissionMode: string;
+            status: string;
+            /** Format: int64 */
+            durationMs: number;
+            dlpStatus: string;
+            /** Format: date-time */
+            occurredAt: string;
+        };
+        WorkExtractionRecord: {
+            id: string;
+            sessionId: string;
+            /** @enum {string} */
+            targetKind: "skill" | "dataset";
+            targetId: string;
+            targetVersion: string;
+            format: string;
+            createdBy: string;
+            summary: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        WorkAdminSessionDetail: {
+            session: components["schemas"]["WorkAdminSessionSummary"];
+            messages: components["schemas"]["WorkAdminSessionMessage"][];
+            toolTraces: components["schemas"]["WorkAdminSessionToolTrace"][];
+            extractions: components["schemas"]["WorkExtractionRecord"][];
+        };
+        WorkAdminSessionListEnvelope: {
+            data: components["schemas"]["WorkAdminSessionSummary"][];
+        };
+        WorkAdminSessionSummaryEnvelope: {
+            data: components["schemas"]["WorkAdminSessionSummary"];
+        };
+        WorkAdminSessionDetailEnvelope: {
+            data: components["schemas"]["WorkAdminSessionDetail"];
+        };
+        WorkSessionTagsUpdateRequest: {
+            tags: string[];
+        };
+        WorkSessionExtractSkillRequest: {
+            name: string;
+            description?: string;
+            /** @enum {string} */
+            visibility?: "private" | "department" | "organization";
+            targetTeamIds?: string[];
+            tags?: string[];
+        };
+        WorkSessionPromoteDatasetRequest: {
+            datasetId?: string;
+            name: string;
+            version?: string;
+            /** @enum {string} */
+            format: "sft" | "dpo";
+        };
+        WorkSessionExtractionEnvelope: {
+            data: components["schemas"]["WorkExtractionRecord"];
+        };
+        WorkSeat: {
+            id: string;
+            userId: string;
+            displayName: string;
+            email: string;
+            orgId: string;
+            /** @enum {string} */
+            role: "member" | "admin";
+            /** @enum {string} */
+            status: "active" | "suspended" | "revoked";
+            /** @enum {string} */
+            source: "admin" | "invite" | "sso_auto";
+            inviteId: string;
+            grantedBy: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        WorkSeatEnvelope: {
+            data: components["schemas"]["WorkSeat"];
+        };
+        WorkSeatGrantRequest: {
+            userId: string;
+            displayName?: string;
+            email?: string;
+            orgId?: string;
+            /** @enum {string} */
+            role?: "member" | "admin";
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        WorkSeatSettings: {
+            enforceSeatCheck: boolean;
+            seatLimit: number;
+            autoProvisionSso: boolean;
+            updatedBy: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        WorkSeatSettingsEnvelope: {
+            data: components["schemas"]["WorkSeatSettings"];
+        };
+        WorkSeatSettingsUpdateRequest: {
+            enforceSeatCheck?: boolean;
+            seatLimit?: number;
+            autoProvisionSso?: boolean;
+        };
+        WorkSeatMeStatus: {
+            hasSeat: boolean;
+            enforced: boolean;
+            status: string;
+            orgId: string;
+            role: string;
+            seatId?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        WorkSeatMeStatusEnvelope: {
+            data: components["schemas"]["WorkSeatMeStatus"];
+        };
+        WorkAdminSeatsOverview: {
+            settings: components["schemas"]["WorkSeatSettings"];
+            activeSeats: number;
+            seats: components["schemas"]["WorkSeat"][];
+        };
+        WorkAdminSeatsOverviewEnvelope: {
+            data: components["schemas"]["WorkAdminSeatsOverview"];
+        };
+        WorkInvite: {
+            id: string;
+            code: string;
+            orgId: string;
+            /** @enum {string} */
+            role: "member" | "admin";
+            note: string;
+            maxUses: number;
+            usedCount: number;
+            /** @enum {string} */
+            status: "active" | "exhausted" | "revoked" | "expired";
+            deepLink: string;
+            /** Format: date-time */
+            expiresAt: string;
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        WorkInviteEnvelope: {
+            data: components["schemas"]["WorkInvite"];
+        };
+        WorkInviteListEnvelope: {
+            data: components["schemas"]["WorkInvite"][];
+        };
+        WorkInviteCreateRequest: {
+            orgId?: string;
+            /** @enum {string} */
+            role?: "member" | "admin";
+            note?: string;
+            maxUses?: number;
+            expiresInDays?: number;
+        };
     };
     responses: {
         /** @description Stable redacted Identity protocol or management error. */
@@ -49056,6 +50051,80 @@ export type AssetApprovalRuleListEnvelope = components['schemas']['AssetApproval
 export type AssetSelfConfirmInput = components['schemas']['AssetSelfConfirmInput'];
 export type PortalMyAssets = components['schemas']['PortalMyAssets'];
 export type PortalMyAssetsEnvelope = components['schemas']['PortalMyAssetsEnvelope'];
+export type WorkDeviceRegisterRequest = components['schemas']['WorkDeviceRegisterRequest'];
+export type WorkDevice = components['schemas']['WorkDevice'];
+export type WorkDeviceEnvelope = components['schemas']['WorkDeviceEnvelope'];
+export type WorkPolicy = components['schemas']['WorkPolicy'];
+export type WorkPolicyEnvelope = components['schemas']['WorkPolicyEnvelope'];
+export type WorkOutboxItem = components['schemas']['WorkOutboxItem'];
+export type WorkOutboxIngestRequest = components['schemas']['WorkOutboxIngestRequest'];
+export type WorkRejectedItem = components['schemas']['WorkRejectedItem'];
+export type WorkTombstone = components['schemas']['WorkTombstone'];
+export type WorkOutboxIngestResult = components['schemas']['WorkOutboxIngestResult'];
+export type WorkOutboxIngestEnvelope = components['schemas']['WorkOutboxIngestEnvelope'];
+export type WorkSyncReconcileRequest = components['schemas']['WorkSyncReconcileRequest'];
+export type WorkSeqRange = components['schemas']['WorkSeqRange'];
+export type WorkSyncReconcileResult = components['schemas']['WorkSyncReconcileResult'];
+export type WorkSyncReconcileEnvelope = components['schemas']['WorkSyncReconcileEnvelope'];
+export type WorkArtifactUploadTicketRequest = components['schemas']['WorkArtifactUploadTicketRequest'];
+export type WorkArtifactUploadTicket = components['schemas']['WorkArtifactUploadTicket'];
+export type WorkArtifactUploadTicketEnvelope = components['schemas']['WorkArtifactUploadTicketEnvelope'];
+export type WorkUsageSummary = components['schemas']['WorkUsageSummary'];
+export type WorkUsageSummaryEnvelope = components['schemas']['WorkUsageSummaryEnvelope'];
+export type WorkFeedbackRequest = components['schemas']['WorkFeedbackRequest'];
+export type WorkFeedbackReceipt = components['schemas']['WorkFeedbackReceipt'];
+export type WorkFeedbackEnvelope = components['schemas']['WorkFeedbackEnvelope'];
+export type WorkDeleteAck = components['schemas']['WorkDeleteAck'];
+export type WorkDeleteAckEnvelope = components['schemas']['WorkDeleteAckEnvelope'];
+export type WorkCatalogAsset = components['schemas']['WorkCatalogAsset'];
+export type WorkCatalogAssetPublishRequest = components['schemas']['WorkCatalogAssetPublishRequest'];
+export type WorkCatalogAssetEnvelope = components['schemas']['WorkCatalogAssetEnvelope'];
+export type WorkCatalogAssetListEnvelope = components['schemas']['WorkCatalogAssetListEnvelope'];
+export type WorkCatalogAssetCloneResult = components['schemas']['WorkCatalogAssetCloneResult'];
+export type WorkCatalogAssetCloneEnvelope = components['schemas']['WorkCatalogAssetCloneEnvelope'];
+export type WorkProjectThread = components['schemas']['WorkProjectThread'];
+export type WorkProjectThreadCreateRequest = components['schemas']['WorkProjectThreadCreateRequest'];
+export type WorkProjectThreadResolveRequest = components['schemas']['WorkProjectThreadResolveRequest'];
+export type WorkProjectThreadEnvelope = components['schemas']['WorkProjectThreadEnvelope'];
+export type WorkProjectThreadListEnvelope = components['schemas']['WorkProjectThreadListEnvelope'];
+export type WorkMemoryItem = components['schemas']['WorkMemoryItem'];
+export type WorkMemoryUpsertRequest = components['schemas']['WorkMemoryUpsertRequest'];
+export type WorkMemoryEnvelope = components['schemas']['WorkMemoryEnvelope'];
+export type WorkMemoryListEnvelope = components['schemas']['WorkMemoryListEnvelope'];
+export type WorkMaterialItem = components['schemas']['WorkMaterialItem'];
+export type WorkMaterialFavoriteRequest = components['schemas']['WorkMaterialFavoriteRequest'];
+export type WorkMaterialEnvelope = components['schemas']['WorkMaterialEnvelope'];
+export type WorkMaterialListEnvelope = components['schemas']['WorkMaterialListEnvelope'];
+export type WorkTeamAdoptionItem = components['schemas']['WorkTeamAdoptionItem'];
+export type WorkTopAssetItem = components['schemas']['WorkTopAssetItem'];
+export type WorkAdminOverview = components['schemas']['WorkAdminOverview'];
+export type WorkAdminOverviewEnvelope = components['schemas']['WorkAdminOverviewEnvelope'];
+export type WorkAdminSessionSummary = components['schemas']['WorkAdminSessionSummary'];
+export type WorkAdminSessionMessage = components['schemas']['WorkAdminSessionMessage'];
+export type WorkAdminSessionToolTrace = components['schemas']['WorkAdminSessionToolTrace'];
+export type WorkExtractionRecord = components['schemas']['WorkExtractionRecord'];
+export type WorkAdminSessionDetail = components['schemas']['WorkAdminSessionDetail'];
+export type WorkAdminSessionListEnvelope = components['schemas']['WorkAdminSessionListEnvelope'];
+export type WorkAdminSessionSummaryEnvelope = components['schemas']['WorkAdminSessionSummaryEnvelope'];
+export type WorkAdminSessionDetailEnvelope = components['schemas']['WorkAdminSessionDetailEnvelope'];
+export type WorkSessionTagsUpdateRequest = components['schemas']['WorkSessionTagsUpdateRequest'];
+export type WorkSessionExtractSkillRequest = components['schemas']['WorkSessionExtractSkillRequest'];
+export type WorkSessionPromoteDatasetRequest = components['schemas']['WorkSessionPromoteDatasetRequest'];
+export type WorkSessionExtractionEnvelope = components['schemas']['WorkSessionExtractionEnvelope'];
+export type WorkSeat = components['schemas']['WorkSeat'];
+export type WorkSeatEnvelope = components['schemas']['WorkSeatEnvelope'];
+export type WorkSeatGrantRequest = components['schemas']['WorkSeatGrantRequest'];
+export type WorkSeatSettings = components['schemas']['WorkSeatSettings'];
+export type WorkSeatSettingsEnvelope = components['schemas']['WorkSeatSettingsEnvelope'];
+export type WorkSeatSettingsUpdateRequest = components['schemas']['WorkSeatSettingsUpdateRequest'];
+export type WorkSeatMeStatus = components['schemas']['WorkSeatMeStatus'];
+export type WorkSeatMeStatusEnvelope = components['schemas']['WorkSeatMeStatusEnvelope'];
+export type WorkAdminSeatsOverview = components['schemas']['WorkAdminSeatsOverview'];
+export type WorkAdminSeatsOverviewEnvelope = components['schemas']['WorkAdminSeatsOverviewEnvelope'];
+export type WorkInvite = components['schemas']['WorkInvite'];
+export type WorkInviteEnvelope = components['schemas']['WorkInviteEnvelope'];
+export type WorkInviteListEnvelope = components['schemas']['WorkInviteListEnvelope'];
+export type WorkInviteCreateRequest = components['schemas']['WorkInviteCreateRequest'];
 export type ResponseIdentityError = components['responses']['IdentityError'];
 export type ResponseError = components['responses']['Error'];
 export type ResponseComputeError = components['responses']['ComputeError'];
@@ -72558,6 +73627,925 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    registerWorkDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkDeviceRegisterRequest"];
+            };
+        };
+        responses: {
+            /** @description Existing enterprise Work device updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkDeviceEnvelope"];
+                };
+            };
+            /** @description New enterprise Work device registered. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkDeviceEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getWorkPolicy: {
+        parameters: {
+            query?: {
+                deviceId?: string;
+                appVersion?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective enterprise policy snapshot for Soha Work. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkPolicyEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    ingestWorkOutbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkOutboxIngestRequest"];
+            };
+        };
+        responses: {
+            /** @description Outbox batch accepted with idempotent acks and any tombstones. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkOutboxIngestEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    reconcileWorkSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkSyncReconcileRequest"];
+            };
+        };
+        responses: {
+            /** @description Reconciliation result comparing local and server sync state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkSyncReconcileEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createWorkArtifactUploadTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkArtifactUploadTicketRequest"];
+            };
+        };
+        responses: {
+            /** @description Artifact metadata recorded and upload ticket issued. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkArtifactUploadTicketEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getWorkUsageSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current principal's synced Work usage summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkUsageSummaryEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    submitWorkFeedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkFeedbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Feedback report accepted. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkFeedbackEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listWorkCatalogAssets: {
+        parameters: {
+            query?: {
+                kind?: "assistant" | "team" | "skill" | "http_tool";
+                teamId?: string;
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Visible shared enterprise Work assets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkCatalogAssetListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    publishWorkCatalogAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkCatalogAssetPublishRequest"];
+            };
+        };
+        responses: {
+            /** @description Shared Work asset published. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkCatalogAssetEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    cloneWorkCatalogAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Isolated clone copy of shared Work asset. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkCatalogAssetCloneEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listWorkProjectThreads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Project sub-threads for current principal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkProjectThreadListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createWorkProjectThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkProjectThreadCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Project sub-thread created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkProjectThreadEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    resolveWorkProjectThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectID: string;
+                threadID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkProjectThreadResolveRequest"];
+            };
+        };
+        responses: {
+            /** @description Project sub-thread resolved with summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkProjectThreadEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listWorkMemories: {
+        parameters: {
+            query?: {
+                scope?: "global" | "project";
+                projectId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Two-level Work memories for current principal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkMemoryListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    upsertWorkMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkMemoryUpsertRequest"];
+            };
+        };
+        responses: {
+            /** @description Work memory saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkMemoryEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    deleteWorkMemory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memoryID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Work memory deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkDeleteAckEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listWorkMaterials: {
+        parameters: {
+            query?: {
+                spaceName?: string;
+                category?: string;
+                favoriteOnly?: boolean;
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Traceable Work materials for current principal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkMaterialListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    setWorkMaterialFavorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                artifactID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkMaterialFavoriteRequest"];
+            };
+        };
+        responses: {
+            /** @description Material favorite state updated. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkMaterialEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getWorkSeatMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current user's Soha Work seat status and enforcement flag. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkSeatMeStatusEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    acceptWorkInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redeemed invite code and granted Soha Work seat status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkSeatMeStatusEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listWorkAdminSeats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Soha Work seat settings, active count, and member seats. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkAdminSeatsOverviewEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    upsertWorkAdminSeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkSeatGrantRequest"];
+            };
+        };
+        responses: {
+            /** @description Created or updated Soha Work member seat. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkSeatEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    revokeWorkAdminSeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked Soha Work member seat. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkSeatEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateWorkSeatSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkSeatSettingsUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated Soha Work seat enforcement and quota settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkSeatSettingsEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listWorkAdminInvites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Team invite codes for Soha Work seat onboarding. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkInviteListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    createWorkAdminInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkInviteCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Newly created Soha Work invite code. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkInviteEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    revokeWorkAdminInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                inviteID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked Soha Work invite code. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkInviteEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getWorkAdminOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Enterprise Soha Work adoption and ROI governance overview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkAdminOverviewEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    listWorkAdminSessions: {
+        parameters: {
+            query?: {
+                search?: string;
+                tag?: string;
+                dlpStatus?: "clean" | "matched" | "blocked";
+                userId?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redacted enterprise Work sessions for FDE review. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkAdminSessionListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    getWorkAdminSessionDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redacted session detail with messages, tool traces, and extractions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkAdminSessionDetailEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    updateWorkSessionTags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkSessionTagsUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated session summary with FDE business tags. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkAdminSessionSummaryEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    extractWorkSessionSkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkSessionExtractSkillRequest"];
+            };
+        };
+        responses: {
+            /** @description Skill extracted from redacted session into enterprise catalog. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkSessionExtractionEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            503: components["responses"]["Error"];
+        };
+    };
+    promoteWorkSessionDataset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionID: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkSessionPromoteDatasetRequest"];
+            };
+        };
+        responses: {
+            /** @description Evaluation dataset created from redacted session. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkSessionExtractionEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
             503: components["responses"]["Error"];
         };
     };

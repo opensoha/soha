@@ -32,6 +32,7 @@ func wireAssistantMeshRoutes(cfg cfgpkg.Config, deps *apiroutes.Dependencies, in
 	sharedMCP := appmesh.NewMCPService(store, core.settingsService, core.permissionResolver, gateway.aiGatewayService, core.auditService, repos.identityRepository)
 	delivery.copilotService.SetAssistantMeshSkills(service)
 	delivery.copilotService.SetAssistantMeshMCP(sharedMCP)
+	wireWorkB3Adapters(core.workService, delivery.evaluationService, service)
 	model := appmesh.GatewayReceptionModel{Gateway: gateway.aiGatewayService, Settings: core.settingsService}
 	if cfg.DSHRuntime.Enabled {
 		model.Runtime = delivery.copilotService

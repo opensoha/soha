@@ -287,6 +287,11 @@ func aiGatewayMenuRule(id string) (visibilityRule, bool) {
 			appaccess.PermAIGatewayRelayView,
 			appaccess.PermAIOperationsView,
 		}}, true
+	case "ai-workbench-work-governance":
+		return visibilityRule{permissions: []string{
+			appaccess.PermAIGatewayView,
+			appaccess.PermAIOperationsView,
+		}}, true
 	default:
 		return visibilityRule{}, false
 	}

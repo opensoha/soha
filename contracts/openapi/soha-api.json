@@ -98180,6 +98180,431 @@
         ],
         "type": "object"
       },
+      "WorkAdminOverview": {
+        "additionalProperties": false,
+        "properties": {
+          "activeDevices": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "dlpAlerts": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "extractedSkills": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "promotedDatasets": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sharedAssets": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "teamAdoption": {
+            "items": {
+              "$ref": "#/components/schemas/WorkTeamAdoptionItem"
+            },
+            "type": "array"
+          },
+          "topAssets": {
+            "items": {
+              "$ref": "#/components/schemas/WorkTopAssetItem"
+            },
+            "type": "array"
+          },
+          "totalMessages": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "totalSessions": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "totalToolTraces": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "activeDevices",
+          "totalSessions",
+          "totalMessages",
+          "totalToolTraces",
+          "dlpAlerts",
+          "sharedAssets",
+          "extractedSkills",
+          "promotedDatasets",
+          "teamAdoption",
+          "topAssets"
+        ],
+        "type": "object"
+      },
+      "WorkAdminOverviewEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkAdminOverview"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkAdminSeatsOverview": {
+        "additionalProperties": false,
+        "properties": {
+          "activeSeats": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "seats": {
+            "items": {
+              "$ref": "#/components/schemas/WorkSeat"
+            },
+            "type": "array"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/WorkSeatSettings"
+          }
+        },
+        "required": [
+          "settings",
+          "activeSeats",
+          "seats"
+        ],
+        "type": "object"
+      },
+      "WorkAdminSeatsOverviewEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkAdminSeatsOverview"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkAdminSessionDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "extractions": {
+            "items": {
+              "$ref": "#/components/schemas/WorkExtractionRecord"
+            },
+            "type": "array"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/WorkAdminSessionMessage"
+            },
+            "type": "array"
+          },
+          "session": {
+            "$ref": "#/components/schemas/WorkAdminSessionSummary"
+          },
+          "toolTraces": {
+            "items": {
+              "$ref": "#/components/schemas/WorkAdminSessionToolTrace"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "session",
+          "messages",
+          "toolTraces",
+          "extractions"
+        ],
+        "type": "object"
+      },
+      "WorkAdminSessionDetailEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkAdminSessionDetail"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkAdminSessionListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/WorkAdminSessionSummary"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkAdminSessionMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "dlpDataLevel": {
+            "type": "string"
+          },
+          "dlpStatus": {
+            "type": "string"
+          },
+          "externalMessageId": {
+            "type": "string"
+          },
+          "feedbackKind": {
+            "type": "string"
+          },
+          "modelId": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "redactedContent": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "externalMessageId",
+          "role",
+          "redactedContent",
+          "modelId",
+          "feedbackKind",
+          "dlpStatus",
+          "dlpDataLevel",
+          "occurredAt"
+        ],
+        "type": "object"
+      },
+      "WorkAdminSessionSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "deviceId": {
+            "type": "string"
+          },
+          "dlpDataLevel": {
+            "type": "string"
+          },
+          "dlpStatus": {
+            "type": "string"
+          },
+          "externalSessionId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastActivityAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "messageCount": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "teamIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          },
+          "toolTraceCount": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "workspacePath": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "userId",
+          "deviceId",
+          "externalSessionId",
+          "title",
+          "workspacePath",
+          "tags",
+          "teamIds",
+          "dlpStatus",
+          "dlpDataLevel",
+          "status",
+          "messageCount",
+          "toolTraceCount",
+          "lastActivityAt"
+        ],
+        "type": "object"
+      },
+      "WorkAdminSessionSummaryEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkAdminSessionSummary"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkAdminSessionToolTrace": {
+        "additionalProperties": false,
+        "properties": {
+          "dlpStatus": {
+            "type": "string"
+          },
+          "durationMs": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "externalTraceId": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "permissionMode": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "toolName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "externalTraceId",
+          "toolName",
+          "permissionMode",
+          "status",
+          "durationMs",
+          "dlpStatus",
+          "occurredAt"
+        ],
+        "type": "object"
+      },
+      "WorkArtifactUploadTicket": {
+        "additionalProperties": false,
+        "properties": {
+          "artifactId": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "policyDecision": {
+            "type": "string"
+          },
+          "uploadMode": {
+            "enum": [
+              "metadata_only",
+              "presigned_put"
+            ],
+            "type": "string"
+          },
+          "uploadUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "artifactId",
+          "uploadMode",
+          "policyDecision"
+        ],
+        "type": "object"
+      },
+      "WorkArtifactUploadTicketEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkArtifactUploadTicket"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkArtifactUploadTicketRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "contentSha256": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "deviceId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "fileName": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "messageId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "mimeType": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "sessionId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "sizeBytes": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "deviceId",
+          "sessionId",
+          "fileName",
+          "mimeType",
+          "sizeBytes",
+          "contentSha256"
+        ],
+        "type": "object"
+      },
       "WorkbenchAdapter": {
         "additionalProperties": false,
         "properties": {
@@ -102430,6 +102855,476 @@
         },
         "type": "object"
       },
+      "WorkCatalogAsset": {
+        "additionalProperties": false,
+        "properties": {
+          "cloneCount": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "definitionJson": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "assistant",
+              "team",
+              "skill",
+              "http_tool"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ownerUserId": {
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "targetTeamIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "private",
+              "department",
+              "organization"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "ownerUserId",
+          "kind",
+          "name",
+          "description",
+          "visibility",
+          "targetTeamIds",
+          "tags",
+          "definitionJson",
+          "cloneCount",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "WorkCatalogAssetCloneEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkCatalogAssetCloneResult"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkCatalogAssetCloneResult": {
+        "additionalProperties": false,
+        "properties": {
+          "asset": {
+            "$ref": "#/components/schemas/WorkCatalogAsset"
+          },
+          "clonedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "isolatedCopy": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "asset",
+          "isolatedCopy",
+          "clonedAt"
+        ],
+        "type": "object"
+      },
+      "WorkCatalogAssetEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkCatalogAsset"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkCatalogAssetListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/WorkCatalogAsset"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkCatalogAssetPublishRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "definitionJson": {
+            "maxLength": 65536,
+            "minLength": 2,
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "assistant",
+              "team",
+              "skill",
+              "http_tool"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "targetTeamIds": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "visibility": {
+            "enum": [
+              "private",
+              "department",
+              "organization"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "visibility",
+          "definitionJson"
+        ],
+        "type": "object"
+      },
+      "WorkDeleteAck": {
+        "additionalProperties": false,
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "deleted"
+        ],
+        "type": "object"
+      },
+      "WorkDeleteAckEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkDeleteAck"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkDevice": {
+        "additionalProperties": false,
+        "properties": {
+          "appVersion": {
+            "type": "string"
+          },
+          "arch": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deviceFingerprint": {
+            "type": "string"
+          },
+          "deviceId": {
+            "type": "string"
+          },
+          "hostname": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastSeenAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "os": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "revoked"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "userId",
+          "deviceId",
+          "hostname",
+          "os",
+          "arch",
+          "appVersion",
+          "status",
+          "lastSeenAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "WorkDeviceEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkDevice"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkDeviceRegisterRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "appVersion": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "arch": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "deviceFingerprint": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "deviceId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "hostname": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "os": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "deviceId",
+          "hostname",
+          "os",
+          "arch",
+          "appVersion"
+        ],
+        "type": "object"
+      },
+      "WorkExtractionRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string"
+          },
+          "targetKind": {
+            "enum": [
+              "skill",
+              "dataset"
+            ],
+            "type": "string"
+          },
+          "targetVersion": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sessionId",
+          "targetKind",
+          "targetId",
+          "targetVersion",
+          "format",
+          "createdBy",
+          "summary",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "WorkFeedbackEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkFeedbackReceipt"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkFeedbackReceipt": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "feedbackId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "feedbackId",
+          "status",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "WorkFeedbackRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "appVersion": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "category": {
+            "enum": [
+              "bug",
+              "network",
+              "model",
+              "sync",
+              "other"
+            ],
+            "type": "string"
+          },
+          "details": {
+            "maxLength": 8192,
+            "type": "string"
+          },
+          "deviceId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "diagnosticLogExcerpt": {
+            "maxLength": 65536,
+            "type": "string"
+          },
+          "sessionId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "summary": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "deviceId",
+          "appVersion",
+          "category",
+          "summary"
+        ],
+        "type": "object"
+      },
       "WorkflowCatalogEntry": {
         "additionalProperties": false,
         "properties": {
@@ -102890,6 +103785,1146 @@
         ],
         "type": "object"
       },
+      "WorkInvite": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "deepLink": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "maxUses": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "note": {
+            "type": "string"
+          },
+          "orgId": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "member",
+              "admin"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "exhausted",
+              "revoked",
+              "expired"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "usedCount": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "orgId",
+          "role",
+          "note",
+          "maxUses",
+          "usedCount",
+          "status",
+          "deepLink",
+          "expiresAt",
+          "createdBy",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "WorkInviteCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expiresInDays": {
+            "maximum": 365,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "maxUses": {
+            "maximum": 10000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "note": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "orgId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "member",
+              "admin"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "WorkInviteEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkInvite"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkInviteListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/WorkInvite"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkMaterialEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkMaterialItem"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkMaterialFavoriteRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "favorite": {
+            "type": "boolean"
+          },
+          "spaceName": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "required": [
+          "favorite"
+        ],
+        "type": "object"
+      },
+      "WorkMaterialItem": {
+        "additionalProperties": false,
+        "properties": {
+          "artifactId": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "contentSha256": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "dlpStatus": {
+            "type": "string"
+          },
+          "favorite": {
+            "type": "boolean"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sourceMessageId": {
+            "type": "string"
+          },
+          "sourceSessionId": {
+            "type": "string"
+          },
+          "spaceName": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "artifactId",
+          "userId",
+          "fileName",
+          "mimeType",
+          "sizeBytes",
+          "contentSha256",
+          "sourceSessionId",
+          "sourceMessageId",
+          "spaceName",
+          "category",
+          "favorite",
+          "dlpStatus",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "WorkMaterialListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/WorkMaterialItem"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkMemoryEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkMemoryItem"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkMemoryItem": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "editable": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "global",
+              "project"
+            ],
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "userId",
+          "scope",
+          "projectId",
+          "title",
+          "content",
+          "tags",
+          "editable",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "WorkMemoryListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/WorkMemoryItem"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkMemoryUpsertRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "maxLength": 16384,
+            "minLength": 1,
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "projectId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "global",
+              "project"
+            ],
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "title",
+          "content"
+        ],
+        "type": "object"
+      },
+      "WorkOutboxIngestEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkOutboxIngestResult"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkOutboxIngestRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "deviceId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WorkOutboxItem"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        },
+        "required": [
+          "deviceId",
+          "items"
+        ],
+        "type": "object"
+      },
+      "WorkOutboxIngestResult": {
+        "additionalProperties": false,
+        "properties": {
+          "acceptedCount": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "ackedSeq": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "deviceId": {
+            "type": "string"
+          },
+          "dlpMatchesCount": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "duplicateCount": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rejectedItems": {
+            "items": {
+              "$ref": "#/components/schemas/WorkRejectedItem"
+            },
+            "type": "array"
+          },
+          "tombstones": {
+            "items": {
+              "$ref": "#/components/schemas/WorkTombstone"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "deviceId",
+          "ackedSeq",
+          "acceptedCount",
+          "duplicateCount",
+          "rejectedItems",
+          "dlpMatchesCount",
+          "tombstones"
+        ],
+        "type": "object"
+      },
+      "WorkOutboxItem": {
+        "additionalProperties": false,
+        "properties": {
+          "contentSha256": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "entityId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "entityType": {
+            "enum": [
+              "session",
+              "message",
+              "tool_trace",
+              "feedback",
+              "artifact"
+            ],
+            "type": "string"
+          },
+          "localSeq": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "occurredAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "payloadJson": {
+            "maxLength": 1048576,
+            "type": "string"
+          },
+          "sessionId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "maxLength": 64,
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "workspacePath": {
+            "maxLength": 1024,
+            "type": "string"
+          }
+        },
+        "required": [
+          "localSeq",
+          "entityType",
+          "entityId",
+          "sessionId",
+          "payloadJson",
+          "contentSha256",
+          "occurredAt"
+        ],
+        "type": "object"
+      },
+      "WorkPolicy": {
+        "additionalProperties": false,
+        "properties": {
+          "allowedMcpServers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "allowedModels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "allowedSkills": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "allowUnapprovedExtensions": {
+            "type": "boolean"
+          },
+          "blockedCommands": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "blockedPathPatterns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "byokDisabled": {
+            "type": "boolean"
+          },
+          "cliGatewayRedirect": {
+            "type": "boolean"
+          },
+          "gatewayBasePath": {
+            "type": "string"
+          },
+          "issuedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "mandatorySync": {
+            "type": "boolean"
+          },
+          "maxArtifactUploadBytes": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "minClientVersion": {
+            "type": "string"
+          },
+          "orgId": {
+            "type": "string"
+          },
+          "policyVersion": {
+            "type": "string"
+          },
+          "reconcileIntervalSeconds": {
+            "minimum": 30,
+            "type": "integer"
+          },
+          "seatEnforced": {
+            "type": "boolean"
+          },
+          "seatStatus": {
+            "type": "string"
+          },
+          "snapshotBeforeMutate": {
+            "type": "boolean"
+          },
+          "upgradeRequired": {
+            "type": "boolean"
+          },
+          "upgradeUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "policyVersion",
+          "minClientVersion",
+          "upgradeRequired",
+          "upgradeUrl",
+          "mandatorySync",
+          "byokDisabled",
+          "allowUnapprovedExtensions",
+          "cliGatewayRedirect",
+          "gatewayBasePath",
+          "allowedModels",
+          "allowedSkills",
+          "allowedMcpServers",
+          "blockedCommands",
+          "blockedPathPatterns",
+          "snapshotBeforeMutate",
+          "maxArtifactUploadBytes",
+          "reconcileIntervalSeconds",
+          "issuedAt"
+        ],
+        "type": "object"
+      },
+      "WorkPolicyEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkPolicy"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkProjectThread": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "parentMessageId": {
+            "type": "string"
+          },
+          "parentSessionId": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "prompt": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "resolved",
+              "archived"
+            ],
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "projectId",
+          "userId",
+          "parentSessionId",
+          "parentMessageId",
+          "title",
+          "prompt",
+          "status",
+          "summary",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "WorkProjectThreadCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "parentMessageId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "parentSessionId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "prompt": {
+            "maxLength": 8192,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "prompt"
+        ],
+        "type": "object"
+      },
+      "WorkProjectThreadEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkProjectThread"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkProjectThreadListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/WorkProjectThread"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkProjectThreadResolveRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "resolved",
+              "archived"
+            ],
+            "type": "string"
+          },
+          "summary": {
+            "maxLength": 8192,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "summary"
+        ],
+        "type": "object"
+      },
+      "WorkRejectedItem": {
+        "additionalProperties": false,
+        "properties": {
+          "localSeq": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "localSeq",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "WorkSeat": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "grantedBy": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "inviteId": {
+            "type": "string"
+          },
+          "orgId": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "member",
+              "admin"
+            ],
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "admin",
+              "invite",
+              "sso_auto"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "suspended",
+              "revoked"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "userId",
+          "displayName",
+          "email",
+          "orgId",
+          "role",
+          "status",
+          "source",
+          "inviteId",
+          "grantedBy",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "WorkSeatEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkSeat"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkSeatGrantRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "displayName": {
+            "maxLength": 160,
+            "type": "string"
+          },
+          "email": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "orgId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "member",
+              "admin"
+            ],
+            "type": "string"
+          },
+          "userId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId"
+        ],
+        "type": "object"
+      },
+      "WorkSeatMeStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "enforced": {
+            "type": "boolean"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "hasSeat": {
+            "type": "boolean"
+          },
+          "orgId": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "seatId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "hasSeat",
+          "enforced",
+          "status",
+          "orgId",
+          "role"
+        ],
+        "type": "object"
+      },
+      "WorkSeatMeStatusEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkSeatMeStatus"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkSeatSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "autoProvisionSso": {
+            "type": "boolean"
+          },
+          "enforceSeatCheck": {
+            "type": "boolean"
+          },
+          "seatLimit": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedBy": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "enforceSeatCheck",
+          "seatLimit",
+          "autoProvisionSso",
+          "updatedBy",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "WorkSeatSettingsEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkSeatSettings"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkSeatSettingsUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "autoProvisionSso": {
+            "type": "boolean"
+          },
+          "enforceSeatCheck": {
+            "type": "boolean"
+          },
+          "seatLimit": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "WorkSeqRange": {
+        "additionalProperties": false,
+        "properties": {
+          "fromSeq": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "toSeq": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fromSeq",
+          "toSeq"
+        ],
+        "type": "object"
+      },
+      "WorkSessionExtractionEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkExtractionRecord"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkSessionExtractSkillRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "tags": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "targetTeamIds": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "visibility": {
+            "enum": [
+              "private",
+              "department",
+              "organization"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "WorkSessionPromoteDatasetRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "datasetId": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "format": {
+            "enum": [
+              "sft",
+              "dpo"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "format"
+        ],
+        "type": "object"
+      },
+      "WorkSessionTagsUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "tags": {
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "tags"
+        ],
+        "type": "object"
+      },
       "WorkspaceHostedAppDeploymentRequest": {
         "additionalProperties": false,
         "properties": {
@@ -103019,6 +105054,245 @@
           "WorkspaceHostedAppSourceKindPersonalEnvironment",
           "WorkspaceHostedAppSourceKindConversationArtifact"
         ]
+      },
+      "WorkSyncReconcileEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkSyncReconcileResult"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "WorkSyncReconcileRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "deviceId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "digestSha256": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "lastLocalSeq": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "messageCount": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sessionCount": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "deviceId",
+          "lastLocalSeq",
+          "sessionCount",
+          "messageCount",
+          "digestSha256"
+        ],
+        "type": "object"
+      },
+      "WorkSyncReconcileResult": {
+        "additionalProperties": false,
+        "properties": {
+          "inSync": {
+            "type": "boolean"
+          },
+          "missingRanges": {
+            "items": {
+              "$ref": "#/components/schemas/WorkSeqRange"
+            },
+            "type": "array"
+          },
+          "serverAckedSeq": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "serverMessageCount": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "serverSessionCount": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tombstones": {
+            "items": {
+              "$ref": "#/components/schemas/WorkTombstone"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "inSync",
+          "serverAckedSeq",
+          "serverSessionCount",
+          "serverMessageCount",
+          "missingRanges",
+          "tombstones"
+        ],
+        "type": "object"
+      },
+      "WorkTeamAdoptionItem": {
+        "additionalProperties": false,
+        "properties": {
+          "activeUsers": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "dlpAlerts": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "messagesCount": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sessionsCount": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "teamId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "teamId",
+          "activeUsers",
+          "sessionsCount",
+          "messagesCount",
+          "dlpAlerts"
+        ],
+        "type": "object"
+      },
+      "WorkTombstone": {
+        "additionalProperties": false,
+        "properties": {
+          "entityId": {
+            "type": "string"
+          },
+          "entityType": {
+            "type": "string"
+          },
+          "issuedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "entityType",
+          "entityId",
+          "reason",
+          "issuedAt"
+        ],
+        "type": "object"
+      },
+      "WorkTopAssetItem": {
+        "additionalProperties": false,
+        "properties": {
+          "assetId": {
+            "type": "string"
+          },
+          "cloneCount": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "visibility": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "assetId",
+          "name",
+          "kind",
+          "visibility",
+          "cloneCount"
+        ],
+        "type": "object"
+      },
+      "WorkUsageSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "artifactCount": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "dlpMatchedCount": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "messageCount": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "periodEnd": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "periodStart": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "sessionCount": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "syncedDeviceCount": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "toolTraceCount": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "userId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "periodStart",
+          "periodEnd",
+          "sessionCount",
+          "messageCount",
+          "toolTraceCount",
+          "artifactCount",
+          "syncedDeviceCount",
+          "dlpMatchedCount"
+        ],
+        "type": "object"
+      },
+      "WorkUsageSummaryEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WorkUsageSummary"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -185104,6 +187378,1756 @@
         }
       }
     },
+    "/work/admin/invites": {
+      "get": {
+        "operationId": "listWorkAdminInvites",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkInviteListEnvelope"
+                }
+              }
+            },
+            "description": "Team invite codes for Soha Work seat onboarding."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "ai.gateway.view"
+          ],
+          "mode": "all"
+        }
+      },
+      "post": {
+        "operationId": "createWorkAdminInvite",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkInviteCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkInviteEnvelope"
+                }
+              }
+            },
+            "description": "Newly created Soha Work invite code."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "ai.gateway.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/work/admin/invites/{inviteID}/revoke": {
+      "post": {
+        "operationId": "revokeWorkAdminInvite",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "inviteID",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkInviteEnvelope"
+                }
+              }
+            },
+            "description": "Revoked Soha Work invite code."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "ai.gateway.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/work/admin/overview": {
+      "get": {
+        "operationId": "getWorkAdminOverview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkAdminOverviewEnvelope"
+                }
+              }
+            },
+            "description": "Enterprise Soha Work adoption and ROI governance overview."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "ai.gateway.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/work/admin/seats": {
+      "get": {
+        "operationId": "listWorkAdminSeats",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkAdminSeatsOverviewEnvelope"
+                }
+              }
+            },
+            "description": "Soha Work seat settings, active count, and member seats."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "ai.gateway.view"
+          ],
+          "mode": "all"
+        }
+      },
+      "post": {
+        "operationId": "upsertWorkAdminSeat",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkSeatGrantRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkSeatEnvelope"
+                }
+              }
+            },
+            "description": "Created or updated Soha Work member seat."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "ai.gateway.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/work/admin/seats/{userID}": {
+      "delete": {
+        "operationId": "revokeWorkAdminSeat",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "userID",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkSeatEnvelope"
+                }
+              }
+            },
+            "description": "Revoked Soha Work member seat."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "ai.gateway.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/work/admin/seats/settings": {
+      "patch": {
+        "operationId": "updateWorkSeatSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkSeatSettingsUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkSeatSettingsEnvelope"
+                }
+              }
+            },
+            "description": "Updated Soha Work seat enforcement and quota settings."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "ai.gateway.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/work/admin/sessions": {
+      "get": {
+        "operationId": "listWorkAdminSessions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "maxLength": 256,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tag",
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dlpStatus",
+            "schema": {
+              "enum": [
+                "clean",
+                "matched",
+                "blocked"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "userId",
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkAdminSessionListEnvelope"
+                }
+              }
+            },
+            "description": "Redacted enterprise Work sessions for FDE review."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "ai.gateway.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/work/admin/sessions/{sessionID}": {
+      "get": {
+        "operationId": "getWorkAdminSessionDetail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionID",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkAdminSessionDetailEnvelope"
+                }
+              }
+            },
+            "description": "Redacted session detail with messages, tool traces, and extractions."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "ai.gateway.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/work/admin/sessions/{sessionID}/extract-skill": {
+      "post": {
+        "operationId": "extractWorkSessionSkill",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionID",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkSessionExtractSkillRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkSessionExtractionEnvelope"
+                }
+              }
+            },
+            "description": "Skill extracted from redacted session into enterprise catalog."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "ai.gateway.skills.create"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/work/admin/sessions/{sessionID}/promote-dataset": {
+      "post": {
+        "operationId": "promoteWorkSessionDataset",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionID",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkSessionPromoteDatasetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkSessionExtractionEnvelope"
+                }
+              }
+            },
+            "description": "Evaluation dataset created from redacted session."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "ai.evaluations.create"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/work/admin/sessions/{sessionID}/tags": {
+      "post": {
+        "operationId": "updateWorkSessionTags",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionID",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkSessionTagsUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkAdminSessionSummaryEnvelope"
+                }
+              }
+            },
+            "description": "Updated session summary with FDE business tags."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "ai.gateway.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/work/artifacts/upload-ticket": {
+      "post": {
+        "operationId": "createWorkArtifactUploadTicket",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkArtifactUploadTicketRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkArtifactUploadTicketEnvelope"
+                }
+              }
+            },
+            "description": "Artifact metadata recorded and upload ticket issued."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/work/catalog/assets": {
+      "get": {
+        "operationId": "listWorkCatalogAssets",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "enum": [
+                "assistant",
+                "team",
+                "skill",
+                "http_tool"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "teamId",
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "maxLength": 256,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkCatalogAssetListEnvelope"
+                }
+              }
+            },
+            "description": "Visible shared enterprise Work assets."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
+      },
+      "post": {
+        "operationId": "publishWorkCatalogAsset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkCatalogAssetPublishRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkCatalogAssetEnvelope"
+                }
+              }
+            },
+            "description": "Shared Work asset published."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/work/catalog/assets/{assetID}/clone": {
+      "post": {
+        "operationId": "cloneWorkCatalogAsset",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assetID",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkCatalogAssetCloneEnvelope"
+                }
+              }
+            },
+            "description": "Isolated clone copy of shared Work asset."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/work/devices/register": {
+      "post": {
+        "operationId": "registerWorkDevice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkDeviceRegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkDeviceEnvelope"
+                }
+              }
+            },
+            "description": "Existing enterprise Work device updated."
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkDeviceEnvelope"
+                }
+              }
+            },
+            "description": "New enterprise Work device registered."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/work/feedback": {
+      "post": {
+        "operationId": "submitWorkFeedback",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkFeedbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkFeedbackEnvelope"
+                }
+              }
+            },
+            "description": "Feedback report accepted."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/work/invites/{code}/accept": {
+      "post": {
+        "operationId": "acceptWorkInvite",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 4,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkSeatMeStatusEnvelope"
+                }
+              }
+            },
+            "description": "Redeemed invite code and granted Soha Work seat status."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/work/materials": {
+      "get": {
+        "operationId": "listWorkMaterials",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "spaceName",
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "favoriteOnly",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "maxLength": 256,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkMaterialListEnvelope"
+                }
+              }
+            },
+            "description": "Traceable Work materials for current principal."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/work/materials/{artifactID}/favorite": {
+      "post": {
+        "operationId": "setWorkMaterialFavorite",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "artifactID",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkMaterialFavoriteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkMaterialEnvelope"
+                }
+              }
+            },
+            "description": "Material favorite state updated."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/work/memories": {
+      "get": {
+        "operationId": "listWorkMemories",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "scope",
+            "schema": {
+              "enum": [
+                "global",
+                "project"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "projectId",
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkMemoryListEnvelope"
+                }
+              }
+            },
+            "description": "Two-level Work memories for current principal."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
+      },
+      "post": {
+        "operationId": "upsertWorkMemory",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkMemoryUpsertRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkMemoryEnvelope"
+                }
+              }
+            },
+            "description": "Work memory saved."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/work/memories/{memoryID}": {
+      "delete": {
+        "operationId": "deleteWorkMemory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "memoryID",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkDeleteAckEnvelope"
+                }
+              }
+            },
+            "description": "Work memory deleted."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/work/policy": {
+      "get": {
+        "operationId": "getWorkPolicy",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "deviceId",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "appVersion",
+            "required": false,
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkPolicyEnvelope"
+                }
+              }
+            },
+            "description": "Effective enterprise policy snapshot for Soha Work."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/work/projects/{projectID}/threads": {
+      "get": {
+        "operationId": "listWorkProjectThreads",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectID",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkProjectThreadListEnvelope"
+                }
+              }
+            },
+            "description": "Project sub-threads for current principal."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
+      },
+      "post": {
+        "operationId": "createWorkProjectThread",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectID",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkProjectThreadCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkProjectThreadEnvelope"
+                }
+              }
+            },
+            "description": "Project sub-thread created."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/work/projects/{projectID}/threads/{threadID}/resolve": {
+      "post": {
+        "operationId": "resolveWorkProjectThread",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "projectID",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "threadID",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkProjectThreadResolveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkProjectThreadEnvelope"
+                }
+              }
+            },
+            "description": "Project sub-thread resolved with summary."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/work/seats/me": {
+      "get": {
+        "operationId": "getWorkSeatMe",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkSeatMeStatusEnvelope"
+                }
+              }
+            },
+            "description": "Current user's Soha Work seat status and enforcement flag."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/work/sync/outbox": {
+      "post": {
+        "operationId": "ingestWorkOutbox",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkOutboxIngestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOutboxIngestEnvelope"
+                }
+              }
+            },
+            "description": "Outbox batch accepted with idempotent acks and any tombstones."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/work/sync/reconcile": {
+      "post": {
+        "operationId": "reconcileWorkSync",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkSyncReconcileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkSyncReconcileEnvelope"
+                }
+              }
+            },
+            "description": "Reconciliation result comparing local and server sync state."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/work/usage/summary": {
+      "get": {
+        "operationId": "getWorkUsageSummary",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkUsageSummaryEnvelope"
+                }
+              }
+            },
+            "description": "Current principal's synced Work usage summary."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Work"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "observe.ai.chat"
+          ],
+          "mode": "all"
+        }
+      }
+    },
     "/workflow-templates": {
       "get": {
         "operationId": "listWorkflowTemplates",
@@ -185560,6 +189584,9 @@
     },
     {
       "name": "AppHosting"
+    },
+    {
+      "name": "Work"
     }
   ],
   "x-soha-websocket-paths": {

@@ -77,6 +77,7 @@ import (
 	apptemplateupdate "github.com/opensoha/soha/internal/application/templateupdate"
 	appvirtualization "github.com/opensoha/soha/internal/application/virtualization"
 	appworkflow "github.com/opensoha/soha/internal/application/workflow"
+	appwork "github.com/opensoha/soha/internal/application/work"
 	domaincatalog "github.com/opensoha/soha/internal/domain/catalog"
 	domaincluster "github.com/opensoha/soha/internal/domain/cluster"
 	domaincopilot "github.com/opensoha/soha/internal/domain/copilot"
@@ -173,6 +174,7 @@ import (
 	userrepo "github.com/opensoha/soha/internal/repository/user"
 	virtualizationrepo "github.com/opensoha/soha/internal/repository/virtualization"
 	workflowrepo "github.com/opensoha/soha/internal/repository/workflow"
+	workrepo "github.com/opensoha/soha/internal/repository/work"
 	skillscatalog "github.com/opensoha/soha/skills"
 	"go.uber.org/zap"
 )
@@ -219,6 +221,7 @@ type repositories struct {
 	aiGatewayRepository           *aigatewayrepo.Repository
 	pluginRepository              *pluginrepo.Repository
 	companionRepository           *companionrepo.Repository
+	workRepository                *workrepo.GORMRepository
 	identityProviderRepository    *identityproviderrepo.Repository
 	identityMFARepository         *identitymfarepo.Repository
 	knowledgeRepository           *knowledgerepo.Repository
@@ -294,6 +297,7 @@ type coreServices struct {
 	appHostingService              *appapphosting.Service
 	contentDLPService              *appcontentdlp.Service
 	companionService               *appcompanion.Service
+	workService                    *appwork.Service
 	identityProviderService        *appidentityprovider.Service
 	identityMFAService             *appmfa.Service
 	providerPortalService          *appproviderportal.Service
@@ -470,6 +474,7 @@ func newRepositories(cfg cfgpkg.Config, databaseStore *dbinfra.Store) *repositor
 		aiGatewayRepository:           aigatewayrepo.New(db),
 		pluginRepository:              pluginrepo.New(db),
 		companionRepository:           companionrepo.New(db),
+		workRepository:                workrepo.New(db),
 		identityProviderRepository:    identityproviderrepo.New(db),
 		identityMFARepository:         identitymfarepo.New(db),
 		knowledgeRepository:           knowledgerepo.New(db),
@@ -646,6 +651,10 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 	if err != nil {
 		return nil, fmt.Errorf("build companion service: %w", err)
 	}
+	workService, err := appwork.New(repos.workRepository, permissionResolver, auditService, appwork.Options{})
+	if err != nil {
+		return nil, fmt.Errorf("build work service: %w", err)
+	}
 	runtimeConfigService.RegisterApplier(marketplaceConfigApplier{base: cfg.Plugins.Marketplace, plugins: deliveryCore.plugins})
 	runtimeConfigService.RegisterApplier(authConfigApplier{base: cfg.Auth, identity: identityService})
 	runtimeConfigService.RegisterApplier(runtimeValueApplier{handlers: map[string]func(context.Context, appruntimeconfig.Snapshot) error{
@@ -743,6 +752,7 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 		softwareService:                softwareService,
 		contentDLPService:              contentSecurity.content,
 		companionService:               companionService,
+		workService:                    workService,
 		pluginExtensions:               deliveryCore.pluginExtensions,
 		outpostLifecycle:               deliveryCore.outpostLifecycle,
 		outpostExecutor:                deliveryCore.outpostExecutor,
@@ -1798,6 +1808,7 @@ func wirePlatformRouteHandlers(dependencies *apiRoutes.Dependencies, cfg cfgpkg.
 	dependencies.EndpointOnboarding = apiHandlers.NewEndpointOnboardingHandler(core.networkEndpointOnboarding)
 	dependencies.ContentDLPWorkflow = apiHandlers.NewContentDLPWorkflowHandler(core.contentDLPService)
 	dependencies.Companion = apiHandlers.NewCompanionHandler(core.companionService)
+	dependencies.Work = apiHandlers.NewWorkHandler(core.workService)
 	dependencies.Compute = apiHandlers.NewComputeHandler(delivery.computeService)
 	dependencies.Virtualization = newVirtualizationHandler(delivery.virtualizationService)
 	dependencies.Docker = newDockerHandler(delivery.dockerService, delivery.dockerTerminals, cfg.Runtime.ExecutionRunnerKeys)

@@ -441,7 +441,7 @@ func (s *Service) cliDecisionAlreadyApplied(grant domainidentity.CLIGrant, princ
 }
 
 func validateCLIDeviceInput(input domainidentity.CLIDeviceCreate) (domainidentity.CLIDeviceCreate, error) {
-	if input.ClientID != "soha-cli" || input.CodeChallengeMethod != "S256" || !cliSecretPattern.MatchString(input.CodeChallenge) || len(input.PermissionKeys) > 256 {
+	if (input.ClientID != "soha-cli" && input.ClientID != "soha-work") || input.CodeChallengeMethod != "S256" || !cliSecretPattern.MatchString(input.CodeChallenge) || len(input.PermissionKeys) > 256 {
 		return domainidentity.CLIDeviceCreate{}, apperrors.ErrInvalidArgument
 	}
 	input.PermissionKeys = append([]string(nil), input.PermissionKeys...)

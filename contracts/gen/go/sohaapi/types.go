@@ -14714,19 +14714,19 @@ func (e PersonalAgentAccessStatus) Valid() bool {
 
 // Defines values for PersonalAgentAccessDecisionStatus.
 const (
-	Approved PersonalAgentAccessDecisionStatus = "approved"
-	Rejected PersonalAgentAccessDecisionStatus = "rejected"
-	Revoked  PersonalAgentAccessDecisionStatus = "revoked"
+	PersonalAgentAccessDecisionStatusApproved PersonalAgentAccessDecisionStatus = "approved"
+	PersonalAgentAccessDecisionStatusRejected PersonalAgentAccessDecisionStatus = "rejected"
+	PersonalAgentAccessDecisionStatusRevoked  PersonalAgentAccessDecisionStatus = "revoked"
 )
 
 // Valid indicates whether the value is a known member of the PersonalAgentAccessDecisionStatus enum.
 func (e PersonalAgentAccessDecisionStatus) Valid() bool {
 	switch e {
-	case Approved:
+	case PersonalAgentAccessDecisionStatusApproved:
 		return true
-	case Rejected:
+	case PersonalAgentAccessDecisionStatusRejected:
 		return true
-	case Revoked:
+	case PersonalAgentAccessDecisionStatusRevoked:
 		return true
 	default:
 		return false
@@ -17312,16 +17312,16 @@ func (e TokenSetProtocolVersion) Valid() bool {
 
 // Defines values for ToolExecutionContractMode.
 const (
-	Async ToolExecutionContractMode = "async"
-	Sync  ToolExecutionContractMode = "sync"
+	ToolExecutionContractModeAsync ToolExecutionContractMode = "async"
+	ToolExecutionContractModeSync  ToolExecutionContractMode = "sync"
 )
 
 // Valid indicates whether the value is a known member of the ToolExecutionContractMode enum.
 func (e ToolExecutionContractMode) Valid() bool {
 	switch e {
-	case Async:
+	case ToolExecutionContractModeAsync:
 		return true
-	case Sync:
+	case ToolExecutionContractModeSync:
 		return true
 	default:
 		return false
@@ -17772,6 +17772,456 @@ const (
 func (e VirtualizationWorkerPoolSpecOwner) Valid() bool {
 	switch e {
 	case SohaKubeadm:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkArtifactUploadTicketUploadMode.
+const (
+	MetadataOnly WorkArtifactUploadTicketUploadMode = "metadata_only"
+	PresignedPut WorkArtifactUploadTicketUploadMode = "presigned_put"
+)
+
+// Valid indicates whether the value is a known member of the WorkArtifactUploadTicketUploadMode enum.
+func (e WorkArtifactUploadTicketUploadMode) Valid() bool {
+	switch e {
+	case MetadataOnly:
+		return true
+	case PresignedPut:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkCatalogAssetKind.
+const (
+	WorkCatalogAssetKindAssistant WorkCatalogAssetKind = "assistant"
+	WorkCatalogAssetKindHTTPTool  WorkCatalogAssetKind = "http_tool"
+	WorkCatalogAssetKindSkill     WorkCatalogAssetKind = "skill"
+	WorkCatalogAssetKindTeam      WorkCatalogAssetKind = "team"
+)
+
+// Valid indicates whether the value is a known member of the WorkCatalogAssetKind enum.
+func (e WorkCatalogAssetKind) Valid() bool {
+	switch e {
+	case WorkCatalogAssetKindAssistant:
+		return true
+	case WorkCatalogAssetKindHTTPTool:
+		return true
+	case WorkCatalogAssetKindSkill:
+		return true
+	case WorkCatalogAssetKindTeam:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkCatalogAssetVisibility.
+const (
+	WorkCatalogAssetVisibilityDepartment   WorkCatalogAssetVisibility = "department"
+	WorkCatalogAssetVisibilityOrganization WorkCatalogAssetVisibility = "organization"
+	WorkCatalogAssetVisibilityPrivate      WorkCatalogAssetVisibility = "private"
+)
+
+// Valid indicates whether the value is a known member of the WorkCatalogAssetVisibility enum.
+func (e WorkCatalogAssetVisibility) Valid() bool {
+	switch e {
+	case WorkCatalogAssetVisibilityDepartment:
+		return true
+	case WorkCatalogAssetVisibilityOrganization:
+		return true
+	case WorkCatalogAssetVisibilityPrivate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkCatalogAssetPublishRequestKind.
+const (
+	WorkCatalogAssetPublishRequestKindAssistant WorkCatalogAssetPublishRequestKind = "assistant"
+	WorkCatalogAssetPublishRequestKindHTTPTool  WorkCatalogAssetPublishRequestKind = "http_tool"
+	WorkCatalogAssetPublishRequestKindSkill     WorkCatalogAssetPublishRequestKind = "skill"
+	WorkCatalogAssetPublishRequestKindTeam      WorkCatalogAssetPublishRequestKind = "team"
+)
+
+// Valid indicates whether the value is a known member of the WorkCatalogAssetPublishRequestKind enum.
+func (e WorkCatalogAssetPublishRequestKind) Valid() bool {
+	switch e {
+	case WorkCatalogAssetPublishRequestKindAssistant:
+		return true
+	case WorkCatalogAssetPublishRequestKindHTTPTool:
+		return true
+	case WorkCatalogAssetPublishRequestKindSkill:
+		return true
+	case WorkCatalogAssetPublishRequestKindTeam:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkCatalogAssetPublishRequestVisibility.
+const (
+	WorkCatalogAssetPublishRequestVisibilityDepartment   WorkCatalogAssetPublishRequestVisibility = "department"
+	WorkCatalogAssetPublishRequestVisibilityOrganization WorkCatalogAssetPublishRequestVisibility = "organization"
+	WorkCatalogAssetPublishRequestVisibilityPrivate      WorkCatalogAssetPublishRequestVisibility = "private"
+)
+
+// Valid indicates whether the value is a known member of the WorkCatalogAssetPublishRequestVisibility enum.
+func (e WorkCatalogAssetPublishRequestVisibility) Valid() bool {
+	switch e {
+	case WorkCatalogAssetPublishRequestVisibilityDepartment:
+		return true
+	case WorkCatalogAssetPublishRequestVisibilityOrganization:
+		return true
+	case WorkCatalogAssetPublishRequestVisibilityPrivate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkDeviceStatus.
+const (
+	WorkDeviceStatusActive  WorkDeviceStatus = "active"
+	WorkDeviceStatusRevoked WorkDeviceStatus = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the WorkDeviceStatus enum.
+func (e WorkDeviceStatus) Valid() bool {
+	switch e {
+	case WorkDeviceStatusActive:
+		return true
+	case WorkDeviceStatusRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkExtractionRecordTargetKind.
+const (
+	WorkExtractionRecordTargetKindDataset WorkExtractionRecordTargetKind = "dataset"
+	WorkExtractionRecordTargetKindSkill   WorkExtractionRecordTargetKind = "skill"
+)
+
+// Valid indicates whether the value is a known member of the WorkExtractionRecordTargetKind enum.
+func (e WorkExtractionRecordTargetKind) Valid() bool {
+	switch e {
+	case WorkExtractionRecordTargetKindDataset:
+		return true
+	case WorkExtractionRecordTargetKindSkill:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkFeedbackRequestCategory.
+const (
+	WorkFeedbackRequestCategoryBug     WorkFeedbackRequestCategory = "bug"
+	WorkFeedbackRequestCategoryModel   WorkFeedbackRequestCategory = "model"
+	WorkFeedbackRequestCategoryNetwork WorkFeedbackRequestCategory = "network"
+	WorkFeedbackRequestCategoryOther   WorkFeedbackRequestCategory = "other"
+	WorkFeedbackRequestCategorySync    WorkFeedbackRequestCategory = "sync"
+)
+
+// Valid indicates whether the value is a known member of the WorkFeedbackRequestCategory enum.
+func (e WorkFeedbackRequestCategory) Valid() bool {
+	switch e {
+	case WorkFeedbackRequestCategoryBug:
+		return true
+	case WorkFeedbackRequestCategoryModel:
+		return true
+	case WorkFeedbackRequestCategoryNetwork:
+		return true
+	case WorkFeedbackRequestCategoryOther:
+		return true
+	case WorkFeedbackRequestCategorySync:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkInviteRole.
+const (
+	WorkInviteRoleAdmin  WorkInviteRole = "admin"
+	WorkInviteRoleMember WorkInviteRole = "member"
+)
+
+// Valid indicates whether the value is a known member of the WorkInviteRole enum.
+func (e WorkInviteRole) Valid() bool {
+	switch e {
+	case WorkInviteRoleAdmin:
+		return true
+	case WorkInviteRoleMember:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkInviteStatus.
+const (
+	WorkInviteStatusActive    WorkInviteStatus = "active"
+	WorkInviteStatusExhausted WorkInviteStatus = "exhausted"
+	WorkInviteStatusExpired   WorkInviteStatus = "expired"
+	WorkInviteStatusRevoked   WorkInviteStatus = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the WorkInviteStatus enum.
+func (e WorkInviteStatus) Valid() bool {
+	switch e {
+	case WorkInviteStatusActive:
+		return true
+	case WorkInviteStatusExhausted:
+		return true
+	case WorkInviteStatusExpired:
+		return true
+	case WorkInviteStatusRevoked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkInviteCreateRequestRole.
+const (
+	WorkInviteCreateRequestRoleAdmin  WorkInviteCreateRequestRole = "admin"
+	WorkInviteCreateRequestRoleMember WorkInviteCreateRequestRole = "member"
+)
+
+// Valid indicates whether the value is a known member of the WorkInviteCreateRequestRole enum.
+func (e WorkInviteCreateRequestRole) Valid() bool {
+	switch e {
+	case WorkInviteCreateRequestRoleAdmin:
+		return true
+	case WorkInviteCreateRequestRoleMember:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkMemoryItemScope.
+const (
+	WorkMemoryItemScopeGlobal  WorkMemoryItemScope = "global"
+	WorkMemoryItemScopeProject WorkMemoryItemScope = "project"
+)
+
+// Valid indicates whether the value is a known member of the WorkMemoryItemScope enum.
+func (e WorkMemoryItemScope) Valid() bool {
+	switch e {
+	case WorkMemoryItemScopeGlobal:
+		return true
+	case WorkMemoryItemScopeProject:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkMemoryUpsertRequestScope.
+const (
+	WorkMemoryUpsertRequestScopeGlobal  WorkMemoryUpsertRequestScope = "global"
+	WorkMemoryUpsertRequestScopeProject WorkMemoryUpsertRequestScope = "project"
+)
+
+// Valid indicates whether the value is a known member of the WorkMemoryUpsertRequestScope enum.
+func (e WorkMemoryUpsertRequestScope) Valid() bool {
+	switch e {
+	case WorkMemoryUpsertRequestScopeGlobal:
+		return true
+	case WorkMemoryUpsertRequestScopeProject:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkOutboxItemEntityType.
+const (
+	WorkOutboxItemEntityTypeArtifact  WorkOutboxItemEntityType = "artifact"
+	WorkOutboxItemEntityTypeFeedback  WorkOutboxItemEntityType = "feedback"
+	WorkOutboxItemEntityTypeMessage   WorkOutboxItemEntityType = "message"
+	WorkOutboxItemEntityTypeSession   WorkOutboxItemEntityType = "session"
+	WorkOutboxItemEntityTypeToolTrace WorkOutboxItemEntityType = "tool_trace"
+)
+
+// Valid indicates whether the value is a known member of the WorkOutboxItemEntityType enum.
+func (e WorkOutboxItemEntityType) Valid() bool {
+	switch e {
+	case WorkOutboxItemEntityTypeArtifact:
+		return true
+	case WorkOutboxItemEntityTypeFeedback:
+		return true
+	case WorkOutboxItemEntityTypeMessage:
+		return true
+	case WorkOutboxItemEntityTypeSession:
+		return true
+	case WorkOutboxItemEntityTypeToolTrace:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkProjectThreadStatus.
+const (
+	WorkProjectThreadStatusArchived WorkProjectThreadStatus = "archived"
+	WorkProjectThreadStatusOpen     WorkProjectThreadStatus = "open"
+	WorkProjectThreadStatusResolved WorkProjectThreadStatus = "resolved"
+)
+
+// Valid indicates whether the value is a known member of the WorkProjectThreadStatus enum.
+func (e WorkProjectThreadStatus) Valid() bool {
+	switch e {
+	case WorkProjectThreadStatusArchived:
+		return true
+	case WorkProjectThreadStatusOpen:
+		return true
+	case WorkProjectThreadStatusResolved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkProjectThreadResolveRequestStatus.
+const (
+	WorkProjectThreadResolveRequestStatusArchived WorkProjectThreadResolveRequestStatus = "archived"
+	WorkProjectThreadResolveRequestStatusResolved WorkProjectThreadResolveRequestStatus = "resolved"
+)
+
+// Valid indicates whether the value is a known member of the WorkProjectThreadResolveRequestStatus enum.
+func (e WorkProjectThreadResolveRequestStatus) Valid() bool {
+	switch e {
+	case WorkProjectThreadResolveRequestStatusArchived:
+		return true
+	case WorkProjectThreadResolveRequestStatusResolved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkSeatRole.
+const (
+	WorkSeatRoleAdmin  WorkSeatRole = "admin"
+	WorkSeatRoleMember WorkSeatRole = "member"
+)
+
+// Valid indicates whether the value is a known member of the WorkSeatRole enum.
+func (e WorkSeatRole) Valid() bool {
+	switch e {
+	case WorkSeatRoleAdmin:
+		return true
+	case WorkSeatRoleMember:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkSeatSource.
+const (
+	WorkSeatSourceAdmin   WorkSeatSource = "admin"
+	WorkSeatSourceInvite  WorkSeatSource = "invite"
+	WorkSeatSourceSSOAuto WorkSeatSource = "sso_auto"
+)
+
+// Valid indicates whether the value is a known member of the WorkSeatSource enum.
+func (e WorkSeatSource) Valid() bool {
+	switch e {
+	case WorkSeatSourceAdmin:
+		return true
+	case WorkSeatSourceInvite:
+		return true
+	case WorkSeatSourceSSOAuto:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkSeatStatus.
+const (
+	WorkSeatStatusActive    WorkSeatStatus = "active"
+	WorkSeatStatusRevoked   WorkSeatStatus = "revoked"
+	WorkSeatStatusSuspended WorkSeatStatus = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the WorkSeatStatus enum.
+func (e WorkSeatStatus) Valid() bool {
+	switch e {
+	case WorkSeatStatusActive:
+		return true
+	case WorkSeatStatusRevoked:
+		return true
+	case WorkSeatStatusSuspended:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkSeatGrantRequestRole.
+const (
+	Admin  WorkSeatGrantRequestRole = "admin"
+	Member WorkSeatGrantRequestRole = "member"
+)
+
+// Valid indicates whether the value is a known member of the WorkSeatGrantRequestRole enum.
+func (e WorkSeatGrantRequestRole) Valid() bool {
+	switch e {
+	case Admin:
+		return true
+	case Member:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkSessionExtractSkillRequestVisibility.
+const (
+	Department   WorkSessionExtractSkillRequestVisibility = "department"
+	Organization WorkSessionExtractSkillRequestVisibility = "organization"
+	Private      WorkSessionExtractSkillRequestVisibility = "private"
+)
+
+// Valid indicates whether the value is a known member of the WorkSessionExtractSkillRequestVisibility enum.
+func (e WorkSessionExtractSkillRequestVisibility) Valid() bool {
+	switch e {
+	case Department:
+		return true
+	case Organization:
+		return true
+	case Private:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkSessionPromoteDatasetRequestFormat.
+const (
+	Dpo WorkSessionPromoteDatasetRequestFormat = "dpo"
+	Sft WorkSessionPromoteDatasetRequestFormat = "sft"
+)
+
+// Valid indicates whether the value is a known member of the WorkSessionPromoteDatasetRequestFormat enum.
+func (e WorkSessionPromoteDatasetRequestFormat) Valid() bool {
+	switch e {
+	case Dpo:
+		return true
+	case Sft:
 		return true
 	default:
 		return false
@@ -20006,19 +20456,19 @@ func (e ListKubernetesTLSCertificatesParamsWindowDays) Valid() bool {
 
 // Defines values for ExecuteKubernetesWorkloadActionConditionalParamsKind.
 const (
-	ExecuteKubernetesWorkloadActionConditionalParamsKindDaemonSet   ExecuteKubernetesWorkloadActionConditionalParamsKind = "DaemonSet"
-	ExecuteKubernetesWorkloadActionConditionalParamsKindDeployment  ExecuteKubernetesWorkloadActionConditionalParamsKind = "Deployment"
-	ExecuteKubernetesWorkloadActionConditionalParamsKindStatefulSet ExecuteKubernetesWorkloadActionConditionalParamsKind = "StatefulSet"
+	DaemonSet   ExecuteKubernetesWorkloadActionConditionalParamsKind = "DaemonSet"
+	Deployment  ExecuteKubernetesWorkloadActionConditionalParamsKind = "Deployment"
+	StatefulSet ExecuteKubernetesWorkloadActionConditionalParamsKind = "StatefulSet"
 )
 
 // Valid indicates whether the value is a known member of the ExecuteKubernetesWorkloadActionConditionalParamsKind enum.
 func (e ExecuteKubernetesWorkloadActionConditionalParamsKind) Valid() bool {
 	switch e {
-	case ExecuteKubernetesWorkloadActionConditionalParamsKindDaemonSet:
+	case DaemonSet:
 		return true
-	case ExecuteKubernetesWorkloadActionConditionalParamsKindDeployment:
+	case Deployment:
 		return true
-	case ExecuteKubernetesWorkloadActionConditionalParamsKindStatefulSet:
+	case StatefulSet:
 		return true
 	default:
 		return false
@@ -20682,6 +21132,69 @@ func (e ListVirtualMachinesParamsSortOrder) Valid() bool {
 	case ListVirtualMachinesParamsSortOrderAsc:
 		return true
 	case ListVirtualMachinesParamsSortOrderDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListWorkAdminSessionsParamsDlpStatus.
+const (
+	Blocked ListWorkAdminSessionsParamsDlpStatus = "blocked"
+	Clean   ListWorkAdminSessionsParamsDlpStatus = "clean"
+	Matched ListWorkAdminSessionsParamsDlpStatus = "matched"
+)
+
+// Valid indicates whether the value is a known member of the ListWorkAdminSessionsParamsDlpStatus enum.
+func (e ListWorkAdminSessionsParamsDlpStatus) Valid() bool {
+	switch e {
+	case Blocked:
+		return true
+	case Clean:
+		return true
+	case Matched:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListWorkCatalogAssetsParamsKind.
+const (
+	ListWorkCatalogAssetsParamsKindAssistant ListWorkCatalogAssetsParamsKind = "assistant"
+	ListWorkCatalogAssetsParamsKindHTTPTool  ListWorkCatalogAssetsParamsKind = "http_tool"
+	ListWorkCatalogAssetsParamsKindSkill     ListWorkCatalogAssetsParamsKind = "skill"
+	ListWorkCatalogAssetsParamsKindTeam      ListWorkCatalogAssetsParamsKind = "team"
+)
+
+// Valid indicates whether the value is a known member of the ListWorkCatalogAssetsParamsKind enum.
+func (e ListWorkCatalogAssetsParamsKind) Valid() bool {
+	switch e {
+	case ListWorkCatalogAssetsParamsKindAssistant:
+		return true
+	case ListWorkCatalogAssetsParamsKindHTTPTool:
+		return true
+	case ListWorkCatalogAssetsParamsKindSkill:
+		return true
+	case ListWorkCatalogAssetsParamsKindTeam:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListWorkMemoriesParamsScope.
+const (
+	Global  ListWorkMemoriesParamsScope = "global"
+	Project ListWorkMemoriesParamsScope = "project"
+)
+
+// Valid indicates whether the value is a known member of the ListWorkMemoriesParamsScope enum.
+func (e ListWorkMemoriesParamsScope) Valid() bool {
+	switch e {
+	case Global:
+		return true
+	case Project:
 		return true
 	default:
 		return false
@@ -49156,6 +49669,703 @@ type VisibleMenu struct {
 	SortOrder int    `json:"sortOrder"`
 }
 
+// WorkAdminOverview defines model for WorkAdminOverview.
+type WorkAdminOverview struct {
+	ActiveDevices    int                    `json:"activeDevices"`
+	DlpAlerts        int                    `json:"dlpAlerts"`
+	ExtractedSkills  int                    `json:"extractedSkills"`
+	PromotedDatasets int                    `json:"promotedDatasets"`
+	SharedAssets     int                    `json:"sharedAssets"`
+	TeamAdoption     []WorkTeamAdoptionItem `json:"teamAdoption"`
+	TopAssets        []WorkTopAssetItem     `json:"topAssets"`
+	TotalMessages    int                    `json:"totalMessages"`
+	TotalSessions    int                    `json:"totalSessions"`
+	TotalToolTraces  int                    `json:"totalToolTraces"`
+}
+
+// WorkAdminOverviewEnvelope defines model for WorkAdminOverviewEnvelope.
+type WorkAdminOverviewEnvelope struct {
+	Data WorkAdminOverview `json:"data"`
+}
+
+// WorkAdminSeatsOverview defines model for WorkAdminSeatsOverview.
+type WorkAdminSeatsOverview struct {
+	ActiveSeats int              `json:"activeSeats"`
+	Seats       []WorkSeat       `json:"seats"`
+	Settings    WorkSeatSettings `json:"settings"`
+}
+
+// WorkAdminSeatsOverviewEnvelope defines model for WorkAdminSeatsOverviewEnvelope.
+type WorkAdminSeatsOverviewEnvelope struct {
+	Data WorkAdminSeatsOverview `json:"data"`
+}
+
+// WorkAdminSessionDetail defines model for WorkAdminSessionDetail.
+type WorkAdminSessionDetail struct {
+	Extractions []WorkExtractionRecord      `json:"extractions"`
+	Messages    []WorkAdminSessionMessage   `json:"messages"`
+	Session     WorkAdminSessionSummary     `json:"session"`
+	ToolTraces  []WorkAdminSessionToolTrace `json:"toolTraces"`
+}
+
+// WorkAdminSessionDetailEnvelope defines model for WorkAdminSessionDetailEnvelope.
+type WorkAdminSessionDetailEnvelope struct {
+	Data WorkAdminSessionDetail `json:"data"`
+}
+
+// WorkAdminSessionListEnvelope defines model for WorkAdminSessionListEnvelope.
+type WorkAdminSessionListEnvelope struct {
+	Data []WorkAdminSessionSummary `json:"data"`
+}
+
+// WorkAdminSessionMessage defines model for WorkAdminSessionMessage.
+type WorkAdminSessionMessage struct {
+	DlpDataLevel      string    `json:"dlpDataLevel"`
+	DlpStatus         string    `json:"dlpStatus"`
+	ExternalMessageID string    `json:"externalMessageId"`
+	FeedbackKind      string    `json:"feedbackKind"`
+	ModelID           string    `json:"modelId"`
+	OccurredAt        time.Time `json:"occurredAt"`
+	RedactedContent   string    `json:"redactedContent"`
+	Role              string    `json:"role"`
+}
+
+// WorkAdminSessionSummary defines model for WorkAdminSessionSummary.
+type WorkAdminSessionSummary struct {
+	DeviceID          string    `json:"deviceId"`
+	DlpDataLevel      string    `json:"dlpDataLevel"`
+	DlpStatus         string    `json:"dlpStatus"`
+	ExternalSessionID string    `json:"externalSessionId"`
+	ID                string    `json:"id"`
+	LastActivityAt    time.Time `json:"lastActivityAt"`
+	MessageCount      int       `json:"messageCount"`
+	Status            string    `json:"status"`
+	Tags              []string  `json:"tags"`
+	TeamIDs           []string  `json:"teamIds"`
+	Title             string    `json:"title"`
+	ToolTraceCount    int       `json:"toolTraceCount"`
+	UserID            string    `json:"userId"`
+	WorkspacePath     string    `json:"workspacePath"`
+}
+
+// WorkAdminSessionSummaryEnvelope defines model for WorkAdminSessionSummaryEnvelope.
+type WorkAdminSessionSummaryEnvelope struct {
+	Data WorkAdminSessionSummary `json:"data"`
+}
+
+// WorkAdminSessionToolTrace defines model for WorkAdminSessionToolTrace.
+type WorkAdminSessionToolTrace struct {
+	DlpStatus       string    `json:"dlpStatus"`
+	DurationMs      int64     `json:"durationMs"`
+	ExternalTraceID string    `json:"externalTraceId"`
+	OccurredAt      time.Time `json:"occurredAt"`
+	PermissionMode  string    `json:"permissionMode"`
+	Status          string    `json:"status"`
+	ToolName        string    `json:"toolName"`
+}
+
+// WorkArtifactUploadTicket defines model for WorkArtifactUploadTicket.
+type WorkArtifactUploadTicket struct {
+	ArtifactID     string                             `json:"artifactId"`
+	ExpiresAt      *time.Time                         `json:"expiresAt,omitempty"`
+	PolicyDecision string                             `json:"policyDecision"`
+	UploadMode     WorkArtifactUploadTicketUploadMode `json:"uploadMode"`
+	UploadURL      string                             `json:"uploadUrl,omitempty"`
+}
+
+// WorkArtifactUploadTicketUploadMode defines model for WorkArtifactUploadTicket.UploadMode.
+type WorkArtifactUploadTicketUploadMode string
+
+// WorkArtifactUploadTicketEnvelope defines model for WorkArtifactUploadTicketEnvelope.
+type WorkArtifactUploadTicketEnvelope struct {
+	Data WorkArtifactUploadTicket `json:"data"`
+}
+
+// WorkArtifactUploadTicketRequest defines model for WorkArtifactUploadTicketRequest.
+type WorkArtifactUploadTicketRequest struct {
+	ContentSha256 string `json:"contentSha256"`
+	DeviceID      string `json:"deviceId"`
+	FileName      string `json:"fileName"`
+	MessageID     string `json:"messageId,omitempty"`
+	MIMEType      string `json:"mimeType"`
+	SessionID     string `json:"sessionId"`
+	SizeBytes     int64  `json:"sizeBytes"`
+}
+
+// WorkCatalogAsset defines model for WorkCatalogAsset.
+type WorkCatalogAsset struct {
+	CloneCount     int                        `json:"cloneCount"`
+	CreatedAt      time.Time                  `json:"createdAt"`
+	DefinitionJSON string                     `json:"definitionJson"`
+	Description    string                     `json:"description"`
+	ID             string                     `json:"id"`
+	Kind           WorkCatalogAssetKind       `json:"kind"`
+	Name           string                     `json:"name"`
+	OwnerUserID    string                     `json:"ownerUserId"`
+	Tags           []string                   `json:"tags"`
+	TargetTeamIDs  []string                   `json:"targetTeamIds"`
+	UpdatedAt      time.Time                  `json:"updatedAt"`
+	Visibility     WorkCatalogAssetVisibility `json:"visibility"`
+}
+
+// WorkCatalogAssetKind defines model for WorkCatalogAsset.Kind.
+type WorkCatalogAssetKind string
+
+// WorkCatalogAssetVisibility defines model for WorkCatalogAsset.Visibility.
+type WorkCatalogAssetVisibility string
+
+// WorkCatalogAssetCloneEnvelope defines model for WorkCatalogAssetCloneEnvelope.
+type WorkCatalogAssetCloneEnvelope struct {
+	Data WorkCatalogAssetCloneResult `json:"data"`
+}
+
+// WorkCatalogAssetCloneResult defines model for WorkCatalogAssetCloneResult.
+type WorkCatalogAssetCloneResult struct {
+	Asset        WorkCatalogAsset `json:"asset"`
+	ClonedAt     time.Time        `json:"clonedAt"`
+	IsolatedCopy bool             `json:"isolatedCopy"`
+}
+
+// WorkCatalogAssetEnvelope defines model for WorkCatalogAssetEnvelope.
+type WorkCatalogAssetEnvelope struct {
+	Data WorkCatalogAsset `json:"data"`
+}
+
+// WorkCatalogAssetListEnvelope defines model for WorkCatalogAssetListEnvelope.
+type WorkCatalogAssetListEnvelope struct {
+	Data []WorkCatalogAsset `json:"data"`
+}
+
+// WorkCatalogAssetPublishRequest defines model for WorkCatalogAssetPublishRequest.
+type WorkCatalogAssetPublishRequest struct {
+	DefinitionJSON string                                   `json:"definitionJson"`
+	Description    string                                   `json:"description,omitempty"`
+	Kind           WorkCatalogAssetPublishRequestKind       `json:"kind"`
+	Name           string                                   `json:"name"`
+	Tags           []string                                 `json:"tags,omitempty"`
+	TargetTeamIDs  []string                                 `json:"targetTeamIds,omitempty"`
+	Visibility     WorkCatalogAssetPublishRequestVisibility `json:"visibility"`
+}
+
+// WorkCatalogAssetPublishRequestKind defines model for WorkCatalogAssetPublishRequest.Kind.
+type WorkCatalogAssetPublishRequestKind string
+
+// WorkCatalogAssetPublishRequestVisibility defines model for WorkCatalogAssetPublishRequest.Visibility.
+type WorkCatalogAssetPublishRequestVisibility string
+
+// WorkDeleteAck defines model for WorkDeleteAck.
+type WorkDeleteAck struct {
+	Deleted bool   `json:"deleted"`
+	ID      string `json:"id"`
+}
+
+// WorkDeleteAckEnvelope defines model for WorkDeleteAckEnvelope.
+type WorkDeleteAckEnvelope struct {
+	Data WorkDeleteAck `json:"data"`
+}
+
+// WorkDevice defines model for WorkDevice.
+type WorkDevice struct {
+	AppVersion        string           `json:"appVersion"`
+	Arch              string           `json:"arch"`
+	CreatedAt         time.Time        `json:"createdAt"`
+	DeviceFingerprint string           `json:"deviceFingerprint,omitempty"`
+	DeviceID          string           `json:"deviceId"`
+	Hostname          string           `json:"hostname"`
+	ID                string           `json:"id"`
+	LastSeenAt        time.Time        `json:"lastSeenAt"`
+	Os                string           `json:"os"`
+	Status            WorkDeviceStatus `json:"status"`
+	UpdatedAt         time.Time        `json:"updatedAt"`
+	UserID            string           `json:"userId"`
+}
+
+// WorkDeviceStatus defines model for WorkDevice.Status.
+type WorkDeviceStatus string
+
+// WorkDeviceEnvelope defines model for WorkDeviceEnvelope.
+type WorkDeviceEnvelope struct {
+	Data WorkDevice `json:"data"`
+}
+
+// WorkDeviceRegisterRequest defines model for WorkDeviceRegisterRequest.
+type WorkDeviceRegisterRequest struct {
+	AppVersion        string `json:"appVersion"`
+	Arch              string `json:"arch"`
+	DeviceFingerprint string `json:"deviceFingerprint,omitempty"`
+	DeviceID          string `json:"deviceId"`
+	Hostname          string `json:"hostname"`
+	Os                string `json:"os"`
+}
+
+// WorkExtractionRecord defines model for WorkExtractionRecord.
+type WorkExtractionRecord struct {
+	CreatedAt     time.Time                      `json:"createdAt"`
+	CreatedBy     string                         `json:"createdBy"`
+	Format        string                         `json:"format"`
+	ID            string                         `json:"id"`
+	SessionID     string                         `json:"sessionId"`
+	Summary       string                         `json:"summary"`
+	TargetID      string                         `json:"targetId"`
+	TargetKind    WorkExtractionRecordTargetKind `json:"targetKind"`
+	TargetVersion string                         `json:"targetVersion"`
+}
+
+// WorkExtractionRecordTargetKind defines model for WorkExtractionRecord.TargetKind.
+type WorkExtractionRecordTargetKind string
+
+// WorkFeedbackEnvelope defines model for WorkFeedbackEnvelope.
+type WorkFeedbackEnvelope struct {
+	Data WorkFeedbackReceipt `json:"data"`
+}
+
+// WorkFeedbackReceipt defines model for WorkFeedbackReceipt.
+type WorkFeedbackReceipt struct {
+	CreatedAt  time.Time `json:"createdAt"`
+	FeedbackID string    `json:"feedbackId"`
+	Status     string    `json:"status"`
+}
+
+// WorkFeedbackRequest defines model for WorkFeedbackRequest.
+type WorkFeedbackRequest struct {
+	AppVersion           string                      `json:"appVersion"`
+	Category             WorkFeedbackRequestCategory `json:"category"`
+	Details              string                      `json:"details,omitempty"`
+	DeviceID             string                      `json:"deviceId"`
+	DiagnosticLogExcerpt string                      `json:"diagnosticLogExcerpt,omitempty"`
+	SessionID            string                      `json:"sessionId,omitempty"`
+	Summary              string                      `json:"summary"`
+}
+
+// WorkFeedbackRequestCategory defines model for WorkFeedbackRequest.Category.
+type WorkFeedbackRequestCategory string
+
+// WorkInvite defines model for WorkInvite.
+type WorkInvite struct {
+	Code      string           `json:"code"`
+	CreatedAt time.Time        `json:"createdAt"`
+	CreatedBy string           `json:"createdBy"`
+	DeepLink  string           `json:"deepLink"`
+	ExpiresAt time.Time        `json:"expiresAt"`
+	ID        string           `json:"id"`
+	MaxUses   int              `json:"maxUses"`
+	Note      string           `json:"note"`
+	OrgID     string           `json:"orgId"`
+	Role      WorkInviteRole   `json:"role"`
+	Status    WorkInviteStatus `json:"status"`
+	UpdatedAt time.Time        `json:"updatedAt"`
+	UsedCount int              `json:"usedCount"`
+}
+
+// WorkInviteRole defines model for WorkInvite.Role.
+type WorkInviteRole string
+
+// WorkInviteStatus defines model for WorkInvite.Status.
+type WorkInviteStatus string
+
+// WorkInviteCreateRequest defines model for WorkInviteCreateRequest.
+type WorkInviteCreateRequest struct {
+	ExpiresInDays int                         `json:"expiresInDays,omitempty"`
+	MaxUses       int                         `json:"maxUses,omitempty"`
+	Note          string                      `json:"note,omitempty"`
+	OrgID         string                      `json:"orgId,omitempty"`
+	Role          WorkInviteCreateRequestRole `json:"role,omitempty"`
+}
+
+// WorkInviteCreateRequestRole defines model for WorkInviteCreateRequest.Role.
+type WorkInviteCreateRequestRole string
+
+// WorkInviteEnvelope defines model for WorkInviteEnvelope.
+type WorkInviteEnvelope struct {
+	Data WorkInvite `json:"data"`
+}
+
+// WorkInviteListEnvelope defines model for WorkInviteListEnvelope.
+type WorkInviteListEnvelope struct {
+	Data []WorkInvite `json:"data"`
+}
+
+// WorkMaterialEnvelope defines model for WorkMaterialEnvelope.
+type WorkMaterialEnvelope struct {
+	Data WorkMaterialItem `json:"data"`
+}
+
+// WorkMaterialFavoriteRequest defines model for WorkMaterialFavoriteRequest.
+type WorkMaterialFavoriteRequest struct {
+	Category  string `json:"category,omitempty"`
+	Favorite  bool   `json:"favorite"`
+	SpaceName string `json:"spaceName,omitempty"`
+}
+
+// WorkMaterialItem defines model for WorkMaterialItem.
+type WorkMaterialItem struct {
+	ArtifactID      string    `json:"artifactId"`
+	Category        string    `json:"category"`
+	ContentSha256   string    `json:"contentSha256"`
+	CreatedAt       time.Time `json:"createdAt"`
+	DlpStatus       string    `json:"dlpStatus"`
+	Favorite        bool      `json:"favorite"`
+	FileName        string    `json:"fileName"`
+	MIMEType        string    `json:"mimeType"`
+	SizeBytes       int64     `json:"sizeBytes"`
+	SourceMessageID string    `json:"sourceMessageId"`
+	SourceSessionID string    `json:"sourceSessionId"`
+	SpaceName       string    `json:"spaceName"`
+	UserID          string    `json:"userId"`
+}
+
+// WorkMaterialListEnvelope defines model for WorkMaterialListEnvelope.
+type WorkMaterialListEnvelope struct {
+	Data []WorkMaterialItem `json:"data"`
+}
+
+// WorkMemoryEnvelope defines model for WorkMemoryEnvelope.
+type WorkMemoryEnvelope struct {
+	Data WorkMemoryItem `json:"data"`
+}
+
+// WorkMemoryItem defines model for WorkMemoryItem.
+type WorkMemoryItem struct {
+	Content   string              `json:"content"`
+	CreatedAt time.Time           `json:"createdAt"`
+	Editable  bool                `json:"editable"`
+	ID        string              `json:"id"`
+	ProjectID string              `json:"projectId"`
+	Scope     WorkMemoryItemScope `json:"scope"`
+	Tags      []string            `json:"tags"`
+	Title     string              `json:"title"`
+	UpdatedAt time.Time           `json:"updatedAt"`
+	UserID    string              `json:"userId"`
+}
+
+// WorkMemoryItemScope defines model for WorkMemoryItem.Scope.
+type WorkMemoryItemScope string
+
+// WorkMemoryListEnvelope defines model for WorkMemoryListEnvelope.
+type WorkMemoryListEnvelope struct {
+	Data []WorkMemoryItem `json:"data"`
+}
+
+// WorkMemoryUpsertRequest defines model for WorkMemoryUpsertRequest.
+type WorkMemoryUpsertRequest struct {
+	Content   string                       `json:"content"`
+	ID        string                       `json:"id,omitempty"`
+	ProjectID string                       `json:"projectId,omitempty"`
+	Scope     WorkMemoryUpsertRequestScope `json:"scope"`
+	Tags      []string                     `json:"tags,omitempty"`
+	Title     string                       `json:"title"`
+}
+
+// WorkMemoryUpsertRequestScope defines model for WorkMemoryUpsertRequest.Scope.
+type WorkMemoryUpsertRequestScope string
+
+// WorkOutboxIngestEnvelope defines model for WorkOutboxIngestEnvelope.
+type WorkOutboxIngestEnvelope struct {
+	Data WorkOutboxIngestResult `json:"data"`
+}
+
+// WorkOutboxIngestRequest defines model for WorkOutboxIngestRequest.
+type WorkOutboxIngestRequest struct {
+	DeviceID string           `json:"deviceId"`
+	Items    []WorkOutboxItem `json:"items"`
+}
+
+// WorkOutboxIngestResult defines model for WorkOutboxIngestResult.
+type WorkOutboxIngestResult struct {
+	AcceptedCount   int                `json:"acceptedCount"`
+	AckedSeq        int64              `json:"ackedSeq"`
+	DeviceID        string             `json:"deviceId"`
+	DlpMatchesCount int                `json:"dlpMatchesCount"`
+	DuplicateCount  int                `json:"duplicateCount"`
+	RejectedItems   []WorkRejectedItem `json:"rejectedItems"`
+	Tombstones      []WorkTombstone    `json:"tombstones"`
+}
+
+// WorkOutboxItem defines model for WorkOutboxItem.
+type WorkOutboxItem struct {
+	ContentSha256 string                   `json:"contentSha256"`
+	EntityID      string                   `json:"entityId"`
+	EntityType    WorkOutboxItemEntityType `json:"entityType"`
+	LocalSeq      int64                    `json:"localSeq"`
+	OccurredAt    time.Time                `json:"occurredAt"`
+	PayloadJSON   string                   `json:"payloadJson"`
+	SessionID     string                   `json:"sessionId"`
+	Tags          []string                 `json:"tags,omitempty"`
+	WorkspacePath string                   `json:"workspacePath,omitempty"`
+}
+
+// WorkOutboxItemEntityType defines model for WorkOutboxItem.EntityType.
+type WorkOutboxItemEntityType string
+
+// WorkPolicy defines model for WorkPolicy.
+type WorkPolicy struct {
+	AllowUnapprovedExtensions bool      `json:"allowUnapprovedExtensions"`
+	AllowedMCPServers         []string  `json:"allowedMcpServers"`
+	AllowedModels             []string  `json:"allowedModels"`
+	AllowedSkills             []string  `json:"allowedSkills"`
+	BlockedCommands           []string  `json:"blockedCommands"`
+	BlockedPathPatterns       []string  `json:"blockedPathPatterns"`
+	ByokDisabled              bool      `json:"byokDisabled"`
+	CliGatewayRedirect        bool      `json:"cliGatewayRedirect"`
+	GatewayBasePath           string    `json:"gatewayBasePath"`
+	IssuedAt                  time.Time `json:"issuedAt"`
+	MandatorySync             bool      `json:"mandatorySync"`
+	MaxArtifactUploadBytes    int64     `json:"maxArtifactUploadBytes"`
+	MinClientVersion          string    `json:"minClientVersion"`
+	OrgID                     string    `json:"orgId,omitempty"`
+	PolicyVersion             string    `json:"policyVersion"`
+	ReconcileIntervalSeconds  int       `json:"reconcileIntervalSeconds"`
+	SeatEnforced              bool      `json:"seatEnforced,omitempty"`
+	SeatStatus                string    `json:"seatStatus,omitempty"`
+	SnapshotBeforeMutate      bool      `json:"snapshotBeforeMutate"`
+	UpgradeRequired           bool      `json:"upgradeRequired"`
+	UpgradeURL                string    `json:"upgradeUrl"`
+}
+
+// WorkPolicyEnvelope defines model for WorkPolicyEnvelope.
+type WorkPolicyEnvelope struct {
+	Data WorkPolicy `json:"data"`
+}
+
+// WorkProjectThread defines model for WorkProjectThread.
+type WorkProjectThread struct {
+	CreatedAt       time.Time               `json:"createdAt"`
+	ID              string                  `json:"id"`
+	ParentMessageID string                  `json:"parentMessageId"`
+	ParentSessionID string                  `json:"parentSessionId"`
+	ProjectID       string                  `json:"projectId"`
+	Prompt          string                  `json:"prompt"`
+	Status          WorkProjectThreadStatus `json:"status"`
+	Summary         string                  `json:"summary"`
+	Title           string                  `json:"title"`
+	UpdatedAt       time.Time               `json:"updatedAt"`
+	UserID          string                  `json:"userId"`
+}
+
+// WorkProjectThreadStatus defines model for WorkProjectThread.Status.
+type WorkProjectThreadStatus string
+
+// WorkProjectThreadCreateRequest defines model for WorkProjectThreadCreateRequest.
+type WorkProjectThreadCreateRequest struct {
+	ParentMessageID string `json:"parentMessageId,omitempty"`
+	ParentSessionID string `json:"parentSessionId,omitempty"`
+	Prompt          string `json:"prompt"`
+	Title           string `json:"title"`
+}
+
+// WorkProjectThreadEnvelope defines model for WorkProjectThreadEnvelope.
+type WorkProjectThreadEnvelope struct {
+	Data WorkProjectThread `json:"data"`
+}
+
+// WorkProjectThreadListEnvelope defines model for WorkProjectThreadListEnvelope.
+type WorkProjectThreadListEnvelope struct {
+	Data []WorkProjectThread `json:"data"`
+}
+
+// WorkProjectThreadResolveRequest defines model for WorkProjectThreadResolveRequest.
+type WorkProjectThreadResolveRequest struct {
+	Status  WorkProjectThreadResolveRequestStatus `json:"status,omitempty"`
+	Summary string                                `json:"summary"`
+}
+
+// WorkProjectThreadResolveRequestStatus defines model for WorkProjectThreadResolveRequest.Status.
+type WorkProjectThreadResolveRequestStatus string
+
+// WorkRejectedItem defines model for WorkRejectedItem.
+type WorkRejectedItem struct {
+	LocalSeq int64  `json:"localSeq"`
+	Reason   string `json:"reason"`
+}
+
+// WorkSeat defines model for WorkSeat.
+type WorkSeat struct {
+	CreatedAt   time.Time      `json:"createdAt"`
+	DisplayName string         `json:"displayName"`
+	Email       string         `json:"email"`
+	ExpiresAt   *time.Time     `json:"expiresAt,omitempty"`
+	GrantedBy   string         `json:"grantedBy"`
+	ID          string         `json:"id"`
+	InviteID    string         `json:"inviteId"`
+	OrgID       string         `json:"orgId"`
+	Role        WorkSeatRole   `json:"role"`
+	Source      WorkSeatSource `json:"source"`
+	Status      WorkSeatStatus `json:"status"`
+	UpdatedAt   time.Time      `json:"updatedAt"`
+	UserID      string         `json:"userId"`
+}
+
+// WorkSeatRole defines model for WorkSeat.Role.
+type WorkSeatRole string
+
+// WorkSeatSource defines model for WorkSeat.Source.
+type WorkSeatSource string
+
+// WorkSeatStatus defines model for WorkSeat.Status.
+type WorkSeatStatus string
+
+// WorkSeatEnvelope defines model for WorkSeatEnvelope.
+type WorkSeatEnvelope struct {
+	Data WorkSeat `json:"data"`
+}
+
+// WorkSeatGrantRequest defines model for WorkSeatGrantRequest.
+type WorkSeatGrantRequest struct {
+	DisplayName string                   `json:"displayName,omitempty"`
+	Email       string                   `json:"email,omitempty"`
+	ExpiresAt   *time.Time               `json:"expiresAt,omitempty"`
+	OrgID       string                   `json:"orgId,omitempty"`
+	Role        WorkSeatGrantRequestRole `json:"role,omitempty"`
+	UserID      string                   `json:"userId"`
+}
+
+// WorkSeatGrantRequestRole defines model for WorkSeatGrantRequest.Role.
+type WorkSeatGrantRequestRole string
+
+// WorkSeatMeStatus defines model for WorkSeatMeStatus.
+type WorkSeatMeStatus struct {
+	Enforced  bool       `json:"enforced"`
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+	HasSeat   bool       `json:"hasSeat"`
+	OrgID     string     `json:"orgId"`
+	Role      string     `json:"role"`
+	SeatID    string     `json:"seatId,omitempty"`
+	Status    string     `json:"status"`
+}
+
+// WorkSeatMeStatusEnvelope defines model for WorkSeatMeStatusEnvelope.
+type WorkSeatMeStatusEnvelope struct {
+	Data WorkSeatMeStatus `json:"data"`
+}
+
+// WorkSeatSettings defines model for WorkSeatSettings.
+type WorkSeatSettings struct {
+	AutoProvisionSSO bool      `json:"autoProvisionSso"`
+	EnforceSeatCheck bool      `json:"enforceSeatCheck"`
+	SeatLimit        int       `json:"seatLimit"`
+	UpdatedAt        time.Time `json:"updatedAt"`
+	UpdatedBy        string    `json:"updatedBy"`
+}
+
+// WorkSeatSettingsEnvelope defines model for WorkSeatSettingsEnvelope.
+type WorkSeatSettingsEnvelope struct {
+	Data WorkSeatSettings `json:"data"`
+}
+
+// WorkSeatSettingsUpdateRequest defines model for WorkSeatSettingsUpdateRequest.
+type WorkSeatSettingsUpdateRequest struct {
+	AutoProvisionSSO bool `json:"autoProvisionSso,omitempty"`
+	EnforceSeatCheck bool `json:"enforceSeatCheck,omitempty"`
+	SeatLimit        int  `json:"seatLimit,omitempty"`
+}
+
+// WorkSeqRange defines model for WorkSeqRange.
+type WorkSeqRange struct {
+	FromSeq int64 `json:"fromSeq"`
+	ToSeq   int64 `json:"toSeq"`
+}
+
+// WorkSessionExtractSkillRequest defines model for WorkSessionExtractSkillRequest.
+type WorkSessionExtractSkillRequest struct {
+	Description   string                                   `json:"description,omitempty"`
+	Name          string                                   `json:"name"`
+	Tags          []string                                 `json:"tags,omitempty"`
+	TargetTeamIDs []string                                 `json:"targetTeamIds,omitempty"`
+	Visibility    WorkSessionExtractSkillRequestVisibility `json:"visibility,omitempty"`
+}
+
+// WorkSessionExtractSkillRequestVisibility defines model for WorkSessionExtractSkillRequest.Visibility.
+type WorkSessionExtractSkillRequestVisibility string
+
+// WorkSessionExtractionEnvelope defines model for WorkSessionExtractionEnvelope.
+type WorkSessionExtractionEnvelope struct {
+	Data WorkExtractionRecord `json:"data"`
+}
+
+// WorkSessionPromoteDatasetRequest defines model for WorkSessionPromoteDatasetRequest.
+type WorkSessionPromoteDatasetRequest struct {
+	DatasetID string                                 `json:"datasetId,omitempty"`
+	Format    WorkSessionPromoteDatasetRequestFormat `json:"format"`
+	Name      string                                 `json:"name"`
+	Version   string                                 `json:"version,omitempty"`
+}
+
+// WorkSessionPromoteDatasetRequestFormat defines model for WorkSessionPromoteDatasetRequest.Format.
+type WorkSessionPromoteDatasetRequestFormat string
+
+// WorkSessionTagsUpdateRequest defines model for WorkSessionTagsUpdateRequest.
+type WorkSessionTagsUpdateRequest struct {
+	Tags []string `json:"tags"`
+}
+
+// WorkSyncReconcileEnvelope defines model for WorkSyncReconcileEnvelope.
+type WorkSyncReconcileEnvelope struct {
+	Data WorkSyncReconcileResult `json:"data"`
+}
+
+// WorkSyncReconcileRequest defines model for WorkSyncReconcileRequest.
+type WorkSyncReconcileRequest struct {
+	DeviceID     string `json:"deviceId"`
+	DigestSha256 string `json:"digestSha256"`
+	LastLocalSeq int64  `json:"lastLocalSeq"`
+	MessageCount int    `json:"messageCount"`
+	SessionCount int    `json:"sessionCount"`
+}
+
+// WorkSyncReconcileResult defines model for WorkSyncReconcileResult.
+type WorkSyncReconcileResult struct {
+	InSync             bool            `json:"inSync"`
+	MissingRanges      []WorkSeqRange  `json:"missingRanges"`
+	ServerAckedSeq     int64           `json:"serverAckedSeq"`
+	ServerMessageCount int             `json:"serverMessageCount"`
+	ServerSessionCount int             `json:"serverSessionCount"`
+	Tombstones         []WorkTombstone `json:"tombstones"`
+}
+
+// WorkTeamAdoptionItem defines model for WorkTeamAdoptionItem.
+type WorkTeamAdoptionItem struct {
+	ActiveUsers   int    `json:"activeUsers"`
+	DlpAlerts     int    `json:"dlpAlerts"`
+	MessagesCount int    `json:"messagesCount"`
+	SessionsCount int    `json:"sessionsCount"`
+	TeamID        string `json:"teamId"`
+}
+
+// WorkTombstone defines model for WorkTombstone.
+type WorkTombstone struct {
+	EntityID   string    `json:"entityId"`
+	EntityType string    `json:"entityType"`
+	IssuedAt   time.Time `json:"issuedAt"`
+	Reason     string    `json:"reason"`
+}
+
+// WorkTopAssetItem defines model for WorkTopAssetItem.
+type WorkTopAssetItem struct {
+	AssetID    string `json:"assetId"`
+	CloneCount int    `json:"cloneCount"`
+	Kind       string `json:"kind"`
+	Name       string `json:"name"`
+	Visibility string `json:"visibility"`
+}
+
+// WorkUsageSummary defines model for WorkUsageSummary.
+type WorkUsageSummary struct {
+	ArtifactCount     int       `json:"artifactCount"`
+	DlpMatchedCount   int       `json:"dlpMatchedCount"`
+	MessageCount      int       `json:"messageCount"`
+	PeriodEnd         time.Time `json:"periodEnd"`
+	PeriodStart       time.Time `json:"periodStart"`
+	SessionCount      int       `json:"sessionCount"`
+	SyncedDeviceCount int       `json:"syncedDeviceCount"`
+	ToolTraceCount    int       `json:"toolTraceCount"`
+	UserID            string    `json:"userId"`
+}
+
+// WorkUsageSummaryEnvelope defines model for WorkUsageSummaryEnvelope.
+type WorkUsageSummaryEnvelope struct {
+	Data WorkUsageSummary `json:"data"`
+}
+
 // WorkbenchAdapter defines model for WorkbenchAdapter.
 type WorkbenchAdapter struct {
 	Category                string                 `json:"category,omitempty"`
@@ -54622,6 +55832,51 @@ type DeleteVirtualizationWorkerPoolParams struct {
 	ExpectedRevision int `form:"expectedRevision" json:"expectedRevision"`
 }
 
+// ListWorkAdminSessionsParams defines parameters for ListWorkAdminSessions.
+type ListWorkAdminSessionsParams struct {
+	Search    string                               `form:"search,omitempty" json:"search,omitempty"`
+	Tag       string                               `form:"tag,omitempty" json:"tag,omitempty"`
+	DlpStatus ListWorkAdminSessionsParamsDlpStatus `form:"dlpStatus,omitempty" json:"dlpStatus,omitempty"`
+	UserID    string                               `form:"userId,omitempty" json:"userId,omitempty"`
+	Limit     int                                  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListWorkAdminSessionsParamsDlpStatus defines parameters for ListWorkAdminSessions.
+type ListWorkAdminSessionsParamsDlpStatus string
+
+// ListWorkCatalogAssetsParams defines parameters for ListWorkCatalogAssets.
+type ListWorkCatalogAssetsParams struct {
+	Kind   ListWorkCatalogAssetsParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
+	TeamID string                          `form:"teamId,omitempty" json:"teamId,omitempty"`
+	Search string                          `form:"search,omitempty" json:"search,omitempty"`
+}
+
+// ListWorkCatalogAssetsParamsKind defines parameters for ListWorkCatalogAssets.
+type ListWorkCatalogAssetsParamsKind string
+
+// ListWorkMaterialsParams defines parameters for ListWorkMaterials.
+type ListWorkMaterialsParams struct {
+	SpaceName    string `form:"spaceName,omitempty" json:"spaceName,omitempty"`
+	Category     string `form:"category,omitempty" json:"category,omitempty"`
+	FavoriteOnly bool   `form:"favoriteOnly,omitempty" json:"favoriteOnly,omitempty"`
+	Search       string `form:"search,omitempty" json:"search,omitempty"`
+}
+
+// ListWorkMemoriesParams defines parameters for ListWorkMemories.
+type ListWorkMemoriesParams struct {
+	Scope     ListWorkMemoriesParamsScope `form:"scope,omitempty" json:"scope,omitempty"`
+	ProjectID string                      `form:"projectId,omitempty" json:"projectId,omitempty"`
+}
+
+// ListWorkMemoriesParamsScope defines parameters for ListWorkMemories.
+type ListWorkMemoriesParamsScope string
+
+// GetWorkPolicyParams defines parameters for GetWorkPolicy.
+type GetWorkPolicyParams struct {
+	DeviceID   string `form:"deviceId,omitempty" json:"deviceId,omitempty"`
+	AppVersion string `form:"appVersion,omitempty" json:"appVersion,omitempty"`
+}
+
 // ResolveDirectoryConflictJSONRequestBody defines body for ResolveDirectoryConflict for application/json ContentType.
 type ResolveDirectoryConflictJSONRequestBody = DirectoryConflictResolutionInput
 
@@ -56520,6 +57775,54 @@ type SaveVirtualizationWorkerPoolJSONRequestBody = VirtualizationWorkerPoolInput
 
 // CreateVirtualizationWorkerJSONRequestBody defines body for CreateVirtualizationWorker for application/json ContentType.
 type CreateVirtualizationWorkerJSONRequestBody = VirtualizationWorkerCreateInput
+
+// CreateWorkAdminInviteJSONRequestBody defines body for CreateWorkAdminInvite for application/json ContentType.
+type CreateWorkAdminInviteJSONRequestBody = WorkInviteCreateRequest
+
+// UpsertWorkAdminSeatJSONRequestBody defines body for UpsertWorkAdminSeat for application/json ContentType.
+type UpsertWorkAdminSeatJSONRequestBody = WorkSeatGrantRequest
+
+// UpdateWorkSeatSettingsJSONRequestBody defines body for UpdateWorkSeatSettings for application/json ContentType.
+type UpdateWorkSeatSettingsJSONRequestBody = WorkSeatSettingsUpdateRequest
+
+// ExtractWorkSessionSkillJSONRequestBody defines body for ExtractWorkSessionSkill for application/json ContentType.
+type ExtractWorkSessionSkillJSONRequestBody = WorkSessionExtractSkillRequest
+
+// PromoteWorkSessionDatasetJSONRequestBody defines body for PromoteWorkSessionDataset for application/json ContentType.
+type PromoteWorkSessionDatasetJSONRequestBody = WorkSessionPromoteDatasetRequest
+
+// UpdateWorkSessionTagsJSONRequestBody defines body for UpdateWorkSessionTags for application/json ContentType.
+type UpdateWorkSessionTagsJSONRequestBody = WorkSessionTagsUpdateRequest
+
+// CreateWorkArtifactUploadTicketJSONRequestBody defines body for CreateWorkArtifactUploadTicket for application/json ContentType.
+type CreateWorkArtifactUploadTicketJSONRequestBody = WorkArtifactUploadTicketRequest
+
+// PublishWorkCatalogAssetJSONRequestBody defines body for PublishWorkCatalogAsset for application/json ContentType.
+type PublishWorkCatalogAssetJSONRequestBody = WorkCatalogAssetPublishRequest
+
+// RegisterWorkDeviceJSONRequestBody defines body for RegisterWorkDevice for application/json ContentType.
+type RegisterWorkDeviceJSONRequestBody = WorkDeviceRegisterRequest
+
+// SubmitWorkFeedbackJSONRequestBody defines body for SubmitWorkFeedback for application/json ContentType.
+type SubmitWorkFeedbackJSONRequestBody = WorkFeedbackRequest
+
+// SetWorkMaterialFavoriteJSONRequestBody defines body for SetWorkMaterialFavorite for application/json ContentType.
+type SetWorkMaterialFavoriteJSONRequestBody = WorkMaterialFavoriteRequest
+
+// UpsertWorkMemoryJSONRequestBody defines body for UpsertWorkMemory for application/json ContentType.
+type UpsertWorkMemoryJSONRequestBody = WorkMemoryUpsertRequest
+
+// CreateWorkProjectThreadJSONRequestBody defines body for CreateWorkProjectThread for application/json ContentType.
+type CreateWorkProjectThreadJSONRequestBody = WorkProjectThreadCreateRequest
+
+// ResolveWorkProjectThreadJSONRequestBody defines body for ResolveWorkProjectThread for application/json ContentType.
+type ResolveWorkProjectThreadJSONRequestBody = WorkProjectThreadResolveRequest
+
+// IngestWorkOutboxJSONRequestBody defines body for IngestWorkOutbox for application/json ContentType.
+type IngestWorkOutboxJSONRequestBody = WorkOutboxIngestRequest
+
+// ReconcileWorkSyncJSONRequestBody defines body for ReconcileWorkSync for application/json ContentType.
+type ReconcileWorkSyncJSONRequestBody = WorkSyncReconcileRequest
 
 // CreateWorkflowTemplateJSONRequestBody defines body for CreateWorkflowTemplate for application/json ContentType.
 type CreateWorkflowTemplateJSONRequestBody = WorkflowTemplateInput
