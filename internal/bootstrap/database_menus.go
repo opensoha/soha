@@ -27,6 +27,13 @@ var builtinMenuSeeds = []menuSeed{
 	{ID: "resource-comparison", Path: "/resource-comparison", LabelZH: "差异对比", LabelEN: "Resource Comparison", IconKey: "panels-top-left", SortOrder: 23, Enabled: true},
 
 	{ID: "home-workbench", Path: "/portal", LabelZH: "首页", LabelEN: "Home", IconKey: "home", SortOrder: 1, Enabled: true},
+	{ID: "asset-workbench", Path: "/assets/overview", LabelZH: "资产工作台", LabelEN: "Assets", IconKey: "package", SortOrder: 55, Enabled: true},
+	{ID: "asset-overview", ParentID: "asset-workbench", Path: "/assets/overview", LabelZH: "资产总览", LabelEN: "Overview", IconKey: "gauge", SortOrder: 1, Enabled: true},
+	{ID: "asset-items", ParentID: "asset-workbench", Path: "/assets/items", LabelZH: "资产台账", LabelEN: "Asset Ledger", IconKey: "laptop", SortOrder: 2, Enabled: true},
+	{ID: "asset-requests", ParentID: "asset-workbench", Path: "/assets/requests", LabelZH: "流转与签收", LabelEN: "Requests & Signoff", IconKey: "repeat", SortOrder: 3, Enabled: true},
+	{ID: "asset-audits", ParentID: "asset-workbench", Path: "/assets/audits", LabelZH: "资产盘点", LabelEN: "Audits", IconKey: "clipboard-check", SortOrder: 4, Enabled: true},
+	{ID: "asset-contracts", ParentID: "asset-workbench", Path: "/assets/contracts", LabelZH: "合同与关系", LabelEN: "Contracts & CMDB", IconKey: "file-text", SortOrder: 5, Enabled: true},
+	{ID: "asset-settings", ParentID: "asset-workbench", Path: "/assets/settings", LabelZH: "资产设置", LabelEN: "Settings", IconKey: "settings", SortOrder: 6, Enabled: true},
 	{ID: "dashboard", Path: "/", LabelZH: "总览", LabelEN: "Dashboard", IconKey: "gauge", SortOrder: 10, Enabled: true},
 	{ID: "cluster-resources-nodes", Path: "/cluster-resources/nodes", LabelZH: "节点", LabelEN: "Nodes", IconKey: "server", SortOrder: 20, Enabled: true},
 	{ID: "cluster-resources-namespaces", Path: "/cluster-resources/namespaces", LabelZH: "命名空间", LabelEN: "Namespaces", IconKey: "blocks", SortOrder: 21, Enabled: true},

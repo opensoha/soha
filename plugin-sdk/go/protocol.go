@@ -38,6 +38,7 @@ const (
 	SlotObserveSignalProvider    Slot = "observe.signal-provider"
 	SlotIdentityCredentialBroker Slot = "identity.credential-broker"
 	SlotNetworkProxyEngine       Slot = "network.proxy-engine"
+	SlotCollaborationProvider    Slot = "collaboration.provider"
 )
 
 type Identity struct {
@@ -75,12 +76,12 @@ var (
 func (id Identity) validate() bool {
 	if len(id.PluginID) > 255 || !pluginIDPattern.MatchString(id.PluginID) ||
 		!versionPattern.MatchString(id.Version) || id.ProtocolMajor != ProtocolMajor ||
-		len(id.Slots) > 5 || len(id.Capabilities) > MaxStreams {
+		len(id.Slots) > 6 || len(id.Capabilities) > MaxStreams {
 		return false
 	}
 	for i, slot := range id.Slots {
 		switch slot {
-		case SlotStorageDriver, SlotAIAuthProvider, SlotObserveSignalProvider, SlotIdentityCredentialBroker, SlotNetworkProxyEngine:
+		case SlotStorageDriver, SlotAIAuthProvider, SlotObserveSignalProvider, SlotIdentityCredentialBroker, SlotNetworkProxyEngine, SlotCollaborationProvider:
 		default:
 			return false
 		}

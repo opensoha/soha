@@ -118,6 +118,7 @@ type Modules struct {
 	Virtualization ModuleToggle `mapstructure:"virtualization"`
 	Docker         ModuleToggle `mapstructure:"docker"`
 	Security       ModuleToggle `mapstructure:"security"`
+	Asset          ModuleToggle `mapstructure:"asset"`
 	CMDB           ModuleToggle `mapstructure:"cmdb"`
 }
 

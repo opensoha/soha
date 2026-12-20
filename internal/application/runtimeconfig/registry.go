@@ -37,6 +37,7 @@ type RegistryOptions struct {
 	ModuleAIGateway                 bool
 	ModuleDelivery                  bool
 	ModuleSecurity                  bool
+	ModuleAsset                     bool
 	ModuleCMDB                      bool
 	MarketplaceURL                  string
 	MarketplaceSourceID             string
@@ -94,6 +95,7 @@ const (
 	KeyModuleAIGateway                 = "modules.ai_gateway.enabled"
 	KeyModuleDelivery                  = "modules.delivery.enabled"
 	KeyModuleSecurity                  = "modules.security.enabled"
+	KeyModuleAsset                     = "modules.asset.enabled"
 	KeyModuleCMDB                      = "modules.cmdb.enabled"
 	KeyMarketplaceURL                  = "plugins.marketplace.url"
 	KeyMarketplaceSourceID             = "plugins.marketplace.source_id"
@@ -214,7 +216,8 @@ func NewRegistry(options RegistryOptions) *Registry {
 		booleanDefinitionWithDescription(KeyModuleAIGateway, "模块", "AI Gateway", "独立网关能力，可脱离 AI 工作台运行；关闭后相关接口与菜单即时不可用", sohaapi.RuntimeConfigApplyModeHot, options.ModuleAIGateway),
 		booleanDefinition(KeyModuleDelivery, "模块", "交付工作台", sohaapi.RuntimeConfigApplyModeHot, options.ModuleDelivery),
 		placeholderModuleDefinition(KeyModuleSecurity, "内网工作台", options.ModuleSecurity),
-		placeholderModuleDefinition(KeyModuleCMDB, "CMDB 工作台", options.ModuleCMDB),
+		booleanDefinitionWithDescription(KeyModuleAsset, "模块", "资产工作台", "企业固定资产、租入资产、损耗耗材、四轨道盘点与联邦轻 CMDB", sohaapi.RuntimeConfigApplyModeHot, options.ModuleAsset || options.ModuleCMDB),
+		placeholderModuleDefinition(KeyModuleCMDB, "CMDB 工作台（兼容别名）", options.ModuleCMDB),
 		{
 			Key: KeyMarketplaceURL, Category: "插件与伴侣", Label: "插件市场地址",
 			Description: "默认插件市场索引或仓库目录 URL",
@@ -753,6 +756,8 @@ func (s Snapshot) ModuleEnabled(id string) bool {
 		return s.Bool(KeyModuleDelivery, false)
 	case "security":
 		return s.Bool(KeyModuleSecurity, false)
+	case "asset":
+		return s.Bool(KeyModuleAsset, false) || s.Bool(KeyModuleCMDB, false)
 	case "cmdb":
 		return s.Bool(KeyModuleCMDB, false)
 	case "aiGateway", "ai-gateway", "ai_gateway":

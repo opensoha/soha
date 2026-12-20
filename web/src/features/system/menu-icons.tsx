@@ -9,6 +9,7 @@ const WORKBENCH_ICONS: Record<string, AnimatedIconName> = {
   compute: 'server',
   ai: 'bot',
   security: 'shield',
+  asset: 'boxes',
   settings: 'settings',
   account: 'user',
 }

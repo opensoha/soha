@@ -1204,6 +1204,7 @@ func allRoutesEnabledConfig() cfgpkg.Config {
 			AIGateway:      cfgpkg.ModuleToggleConfig{Enabled: true},
 			Virtualization: cfgpkg.ModuleToggleConfig{Enabled: true},
 			Docker:         cfgpkg.ModuleToggleConfig{Enabled: true},
+			Asset:          cfgpkg.ModuleToggleConfig{Enabled: true},
 		},
 	}
 }
@@ -1258,6 +1259,8 @@ func routeTestDependencies() Dependencies {
 		PortalInbox:                &portalinboxhandler.Handler{},
 		PortalOnboarding:           &portalonboardinghandler.Handler{},
 		SpaceMap:                   &spacemaphandler.Handler{},
+		Asset:                      apiHandlers.NewAssetHandler(nil),
+		Collaboration:              apiHandlers.NewCollaborationHandler(nil, nil),
 		ControlPlaneBackup:         &backuphandler.Handler{},
 		ProviderPortal:             &providerportalhandler.Handler{},
 	}

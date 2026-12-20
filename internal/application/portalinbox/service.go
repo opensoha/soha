@@ -64,6 +64,12 @@ func (s *Service) bindings() []sourceBinding {
 			list:      s.listAIGateway,
 			decide:    s.decideAIGateway,
 		},
+		{
+			category:  domainportalinbox.CategoryAsset,
+			moduleKey: ModuleKeyAsset,
+			list:      s.listAsset,
+			decide:    s.decideAsset,
+		},
 	}
 }
 
@@ -148,6 +154,20 @@ func (s *Service) decideAIGateway(ctx context.Context, principal domainidentity.
 		return domainportalinbox.DecisionResult{}, unavailableSource("ai gateway")
 	}
 	return s.aiGateway.DecideAIGateway(ctx, principal, subKind, sourceID, input)
+}
+
+func (s *Service) listAsset(ctx context.Context, principal domainidentity.Principal) ([]domainportalinbox.Item, error) {
+	if s == nil || s.asset == nil {
+		return nil, nil
+	}
+	return s.asset.ListAssetItems(ctx, principal)
+}
+
+func (s *Service) decideAsset(ctx context.Context, principal domainidentity.Principal, subKind, sourceID string, input domainportalinbox.DecisionInput) (domainportalinbox.DecisionResult, error) {
+	if s == nil || s.asset == nil {
+		return domainportalinbox.DecisionResult{}, unavailableSource("asset")
+	}
+	return s.asset.DecideAsset(ctx, principal, subKind, sourceID, input)
 }
 
 func unavailableSource(name string) error {

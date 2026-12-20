@@ -31,6 +31,7 @@ import (
 	appaudit "github.com/opensoha/soha/internal/application/audit"
 	appbuild "github.com/opensoha/soha/internal/application/build"
 	appcatalog "github.com/opensoha/soha/internal/application/catalog"
+	appcollab "github.com/opensoha/soha/internal/application/collaboration"
 	appcluster "github.com/opensoha/soha/internal/application/cluster"
 	appcompanion "github.com/opensoha/soha/internal/application/companion"
 	appcompute "github.com/opensoha/soha/internal/application/compute"
@@ -362,7 +363,8 @@ type gatewayServices struct {
 }
 
 type handlerSet struct {
-	deps apiRoutes.Dependencies
+	deps                 apiRoutes.Dependencies
+	collaborationService *appcollab.Service
 }
 
 func newInfrastructure(ctx context.Context, cfg *cfgpkg.Config) (*infrastructure, error) {
@@ -1508,11 +1510,11 @@ func newHandlers(cfg cfgpkg.Config, infra *infrastructure, repos *repositories, 
 	if err != nil {
 		return nil, fmt.Errorf("build platform handler: %w", err)
 	}
-	deps, err := newRouteDependencies(cfg, infra, repos, core, delivery, gateway, platform)
+	deps, collabService, err := newRouteDependencies(cfg, infra, repos, core, delivery, gateway, platform)
 	if err != nil {
 		return nil, err
 	}
-	return &handlerSet{deps: deps}, nil
+	return &handlerSet{deps: deps, collaborationService: collabService}, nil
 }
 
 func newPlatformResourceServices(service *appresource.Service) apiHandlers.ResourceServices {
@@ -1546,13 +1548,13 @@ func newPlatformResourceServices(service *appresource.Service) apiHandlers.Resou
 
 }
 
-func newRouteDependencies(cfg cfgpkg.Config, infra *infrastructure, repos *repositories, core *coreServices, delivery *deliveryServices, gateway *gatewayServices, platform *apiHandlers.PlatformHandler) (apiRoutes.Dependencies, error) {
+func newRouteDependencies(cfg cfgpkg.Config, infra *infrastructure, repos *repositories, core *coreServices, delivery *deliveryServices, gateway *gatewayServices, platform *apiHandlers.PlatformHandler) (apiRoutes.Dependencies, *appcollab.Service, error) {
 	directorySyncHandler := directorysynchandler.New(repos.directorySyncRepository, core.directorySyncService, core.directorySyncConnectors, core.directoryConnections)
 	directorySyncHandler.SetRecorders(core.auditService, core.operationService)
 	directorySyncHandler.SetPermissionResolver(core.permissionResolver)
 	deliveryRoutes, err := newDeliveryRouteServices(cfg, infra, repos, core, delivery)
 	if err != nil {
-		return apiRoutes.Dependencies{}, err
+		return apiRoutes.Dependencies{}, nil, err
 	}
 	if gateway != nil && gateway.aiGatewayService != nil {
 		deliveryOpsProvider, err := appaigateway.NewDeliveryOpsCapabilityProvider(deliveryOpsGatewayAdapter{
@@ -1560,14 +1562,14 @@ func newRouteDependencies(cfg cfgpkg.Config, infra *infrastructure, repos *repos
 			templateUpdates: deliveryRoutes.templateUpdates,
 		})
 		if err != nil {
-			return apiRoutes.Dependencies{}, fmt.Errorf("build delivery ops capabilities: %w", err)
+			return apiRoutes.Dependencies{}, nil, fmt.Errorf("build delivery ops capabilities: %w", err)
 		}
 		if err := gateway.aiGatewayService.AddCapabilityProviders(deliveryOpsProvider); err != nil {
-			return apiRoutes.Dependencies{}, fmt.Errorf("register delivery ops capabilities: %w", err)
+			return apiRoutes.Dependencies{}, nil, fmt.Errorf("register delivery ops capabilities: %w", err)
 		}
 	}
 	if err := deliveryRoutes.startWorkers(cfg.Modules.Delivery.Enabled, infra.lifecycleCtx); err != nil {
-		return apiRoutes.Dependencies{}, err
+		return apiRoutes.Dependencies{}, nil, err
 	}
 	dependencies := apiRoutes.Dependencies{
 		TemplateUpdates:     apiHandlers.NewTemplateUpdateHandler(deliveryRoutes.templateUpdates),
@@ -1583,20 +1585,28 @@ func newRouteDependencies(cfg cfgpkg.Config, infra *infrastructure, repos *repos
 	}
 	wireAIRouteHandlers(&dependencies, cfg, core, delivery, gateway)
 	if cfg.AIGateway.FeishuMesh.Enabled && (!cfg.Modules.AI.Enabled || !cfg.Modules.AIGateway.Enabled) {
-		return apiRoutes.Dependencies{}, errors.New("the Heya Feishu channel requires AI and AI Gateway modules")
+		return apiRoutes.Dependencies{}, nil, errors.New("the Heya Feishu channel requires AI and AI Gateway modules")
 	}
 	var heya *portalHeyaSource
 	if cfg.Modules.AI.Enabled {
 		heya, err = wireAssistantMeshRoutes(cfg, &dependencies, infra, repos, core, delivery, gateway)
 		if err != nil {
-			return apiRoutes.Dependencies{}, err
+			return apiRoutes.Dependencies{}, nil, err
 		}
 	}
-	wirePortalInbox(&dependencies, cfg.Modules, repos, core, delivery, gateway, heya)
+	collabService, err := wireCollaboration(&dependencies, infra.databaseStore.DB(), repos, core)
+	if err != nil {
+		return apiRoutes.Dependencies{}, nil, err
+	}
+	assetService, err := wireAsset(&dependencies, cfg, infra.databaseStore.DB(), repos, core, collabService)
+	if err != nil {
+		return apiRoutes.Dependencies{}, nil, err
+	}
+	wirePortalInbox(&dependencies, cfg.Modules, repos, core, delivery, gateway, heya, assetService)
 	wirePortalOnboarding(&dependencies, infra.databaseStore.DB(), cfg.Modules, core, heya)
 	wireSpaceMap(&dependencies, infra.databaseStore.DB(), core, delivery, gateway, heya)
 	wirePlatformRouteHandlers(&dependencies, cfg, infra, core, delivery, platform)
-	return dependencies, nil
+	return dependencies, collabService, nil
 }
 
 // deliveryRouteServices holds the bound delivery owners before any of their

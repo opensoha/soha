@@ -54,6 +54,7 @@ const WORKBENCH_DEFAULT_PATHS = {
   monitoring: '/monitoring-workbench',
   settings: '/settings/overview',
   security: '/internal-workbench/overview',
+  asset: '/assets/overview',
 } as const
 
 const WORKBENCH_FALLBACK_PATHS: Partial<
@@ -74,6 +75,7 @@ export const WORKBENCH_ENTRY_PERMISSION_KEYS: Record<WorkbenchId, string> = {
   monitoring: 'workbench.monitoring.view',
   settings: 'workbench.settings.view',
   security: 'workbench.security.view',
+  asset: 'workbench.asset.view',
 }
 
 function matchesRoutePrefix(pathname: string, prefixes: string[]) {
@@ -224,6 +226,9 @@ function deriveWorkbenchIdFromPath(pathname: string): WorkbenchId | null {
     pathname.startsWith('/network-access')
   ) {
     return 'security'
+  }
+  if (pathname.startsWith('/assets')) {
+    return 'asset'
   }
   return null
 }
@@ -770,6 +775,7 @@ export function filterSidebarNavByWorkbench(
     monitoring: 'monitoring-workbench',
     settings: 'settings',
     security: 'identity',
+    asset: 'asset-workbench',
   }
   const flattenedRootIds = [
     flattenedWorkbenchRootIds[workbenchId],

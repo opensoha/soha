@@ -17,6 +17,7 @@ const (
 	ModuleKeyNetworkAccess = "security"
 	ModuleKeyHeya          = "ai"
 	ModuleKeyAIGateway     = "aiGateway"
+	ModuleKeyAsset         = "asset"
 )
 
 type DeliverySourcePort interface {
@@ -45,6 +46,11 @@ type AIGatewaySourcePort interface {
 	DecideAIGateway(ctx context.Context, principal domainidentity.Principal, subKind, sourceID string, input domainportalinbox.DecisionInput) (domainportalinbox.DecisionResult, error)
 }
 
+type AssetSourcePort interface {
+	ListAssetItems(ctx context.Context, principal domainidentity.Principal) ([]domainportalinbox.Item, error)
+	DecideAsset(ctx context.Context, principal domainidentity.Principal, subKind, sourceID string, input domainportalinbox.DecisionInput) (domainportalinbox.DecisionResult, error)
+}
+
 type AuditRecorder interface {
 	Record(ctx context.Context, entry domainaudit.Entry) error
 }
@@ -59,6 +65,7 @@ type Service struct {
 	heya              HeyaSourcePort
 	heyaDecisionItems func(context.Context, domainidentity.Principal, string) ([]domainportalinbox.Item, error)
 	aiGateway         AIGatewaySourcePort
+	asset             AssetSourcePort
 	permissions       *appaccess.PermissionResolver
 	audit             AuditRecorder
 	moduleEnabled     ModuleEnabledChecker
@@ -100,6 +107,10 @@ func WithHeyaDecisionItems(list func(context.Context, domainidentity.Principal, 
 
 func WithAIGatewaySource(port AIGatewaySourcePort) Option {
 	return func(service *Service) { service.SetAIGatewaySource(port) }
+}
+
+func WithAssetSource(port AssetSourcePort) Option {
+	return func(service *Service) { service.SetAssetSource(port) }
 }
 
 func WithAuditRecorder(recorder AuditRecorder) Option {
@@ -151,6 +162,13 @@ func (s *Service) SetAIGatewaySource(port AIGatewaySourcePort) {
 		return
 	}
 	s.aiGateway = cleanPort(port)
+}
+
+func (s *Service) SetAssetSource(port AssetSourcePort) {
+	if s == nil {
+		return
+	}
+	s.asset = cleanPort(port)
 }
 
 func (s *Service) SetAuditRecorder(recorder AuditRecorder) {

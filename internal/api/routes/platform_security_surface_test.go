@@ -140,6 +140,7 @@ var nonPlatformMutationSecurityClassifiers = []func(string, string) (nonPlatform
 	appHostingMutationSecuritySurface,
 	networkAccessMutationSecuritySurface,
 	spaceMapMutationSecuritySurface,
+	assetMutationSecuritySurface,
 }
 
 func networkAccessMutationSecuritySurface(method, path string) (nonPlatformMutationSecuritySurfaceEntry, bool) {
@@ -1489,5 +1490,38 @@ func TestPluginSandboxViewerReceivesForbiddenForActiveActions(t *testing.T) {
 				t.Fatalf("response = %d, want 403: %s", recorder.Code, recorder.Body.String())
 			}
 		})
+	}
+}
+
+func assetMutationSecuritySurface(method, path string) (nonPlatformMutationSecuritySurfaceEntry, bool) {
+	action := nonPlatformMutationAction(method, path)
+	switch {
+	case strings.HasPrefix(path, "/api/v1/assets/") && strings.HasSuffix(path, "/isolate"):
+		return nonPlatformMutationEntry("AssetEndpoint", "isolate", appaccess.PermAssetEndpointIsolate, false), true
+	case path == "/api/v1/assets" || strings.HasPrefix(path, "/api/v1/assets/") ||
+		path == "/api/v1/asset-categories" || strings.HasPrefix(path, "/api/v1/asset-categories/") ||
+		path == "/api/v1/asset-locations" || strings.HasPrefix(path, "/api/v1/asset-locations/") ||
+		strings.HasPrefix(path, "/api/v1/asset-identifiers/") ||
+		path == "/api/v1/asset-consumables/stocks" || strings.HasPrefix(path, "/api/v1/asset-consumables/stocks/"):
+		return nonPlatformMutationEntry("Asset", action, appaccess.PermAssetAssetsManage, false), true
+	case path == "/api/v1/asset-requests" || strings.HasPrefix(path, "/api/v1/asset-requests/"):
+		switch {
+		case strings.HasSuffix(path, "/approve"):
+			return nonPlatformMutationEntry("AssetRequest", "approve", appaccess.PermAssetRequestsApprove, false), true
+		case strings.HasSuffix(path, "/fulfill"), strings.HasSuffix(path, "/sync-approval"), strings.HasSuffix(path, "/resend-signoff"):
+			return nonPlatformMutationEntry("AssetRequest", action, appaccess.PermAssetRequestsFulfill, false), true
+		default:
+			return nonPlatformMutationEntry("AssetRequest", action, appaccess.PermIdentityPortalView, false), true
+		}
+	case path == "/api/v1/asset-audits" || strings.HasPrefix(path, "/api/v1/asset-audits/"):
+		return nonPlatformMutationEntry("AssetAudit", action, appaccess.PermAssetAuditsManage, false), true
+	case path == "/api/v1/asset-contracts" || strings.HasPrefix(path, "/api/v1/asset-contracts/"):
+		return nonPlatformMutationEntry("AssetContract", action, appaccess.PermAssetContractsManage, false), true
+	case strings.HasPrefix(path, "/api/v1/collaboration/"):
+		return nonPlatformMutationEntry("CollaborationBinding", action, appaccess.PermAssetCollaborationManage, false), true
+	case strings.HasPrefix(path, "/api/v1/portal/my-assets/"):
+		return nonPlatformMutationEntry("PortalAsset", action, appaccess.PermIdentityPortalView, false), true
+	default:
+		return nonPlatformMutationSecuritySurfaceEntry{}, false
 	}
 }

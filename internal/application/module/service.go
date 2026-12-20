@@ -120,6 +120,15 @@ func (s *Service) List(context.Context) ([]domainmodule.Status, error) {
 			SeedMenus:          []string{"identity", "network-access", "identity-applications", "identity-providers", "identity-outposts"},
 		},
 		{
+			ID:                 "asset",
+			Name:               "资产工作台",
+			DefaultPath:        "/assets/overview",
+			EnabledConfigKey:   "modules.asset.enabled",
+			Dependencies:       []string{},
+			VisiblePermissions: []string{"workbench.asset.view"},
+			SeedMenus:          []string{"asset-workbench", "asset-overview", "asset-items", "asset-requests", "asset-audits", "asset-contracts", "asset-settings"},
+		},
+		{
 			ID:                 "cmdb",
 			Name:               "CMDB 工作台",
 			DefaultPath:        "/cmdb",
@@ -173,6 +182,8 @@ func (s *Service) enabled(id string) bool {
 		return s.cfg.Docker.Enabled
 	case "security":
 		return s.cfg.Security.Enabled
+	case "asset":
+		return s.cfg.Asset.Enabled || s.cfg.CMDB.Enabled
 	case "cmdb":
 		return s.cfg.CMDB.Enabled
 	case "platform":

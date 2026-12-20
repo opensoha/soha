@@ -265,6 +265,8 @@ modules:
     enabled: true
   security:
     enabled: true
+  asset:
+    enabled: true
   cmdb:
     enabled: false
 

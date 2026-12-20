@@ -13,12 +13,14 @@ const ROLE_PERMISSION_WORKBENCH_LABELS: Record<string, string> = {
   ai: 'AI 工作台',
   compute: '计算资源工作台',
   security: '内网工作台',
+  asset: '资产工作台',
   settings: '设置中心',
   unknown: '其他权限',
 }
 
 const PERMISSION_DOMAIN_WORKBENCH: Record<string, string> = {
   ai: 'ai',
+  asset: 'asset',
   access: 'settings',
   apphosting: 'security',
   delivery: 'delivery',

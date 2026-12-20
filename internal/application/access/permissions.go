@@ -23,7 +23,17 @@ const (
 	PermWorkbenchMonitoringView                        = "workbench.monitoring.view"
 	PermWorkbenchPlatformView                          = "workbench.platform.view"
 	PermWorkbenchSecurityView                          = "workbench.security.view"
+	PermWorkbenchAssetView                             = "workbench.asset.view"
 	PermWorkbenchSettingsView                          = "workbench.settings.view"
+	PermAssetAssetsView                                = "asset.assets.view"
+	PermAssetAssetsManage                              = "asset.assets.manage"
+	PermAssetFinancialView                             = "asset.financial.view"
+	PermAssetRequestsApprove                           = "asset.requests.approve"
+	PermAssetRequestsFulfill                           = "asset.requests.fulfill"
+	PermAssetAuditsManage                              = "asset.audits.manage"
+	PermAssetContractsManage                           = "asset.contracts.manage"
+	PermAssetCollaborationManage                       = "asset.collaboration.manage"
+	PermAssetEndpointIsolate                           = "asset.endpoint.isolate"
 	PermOverviewView                                   = "overview.view"
 	PermPlatformNodesView                              = "platform.nodes.view"
 	PermPlatformNodesMetricsView                       = "platform.nodes.metrics.view"
@@ -459,6 +469,13 @@ var opsRolePermissionKeys = []string{
 	PermWorkbenchHomeView,
 	PermWorkbenchMonitoringView,
 	PermWorkbenchPlatformView,
+	PermWorkbenchAssetView,
+	PermAssetAssetsView,
+	PermAssetAssetsManage,
+	PermAssetRequestsApprove,
+	PermAssetRequestsFulfill,
+	PermAssetAuditsManage,
+	PermAssetEndpointIsolate,
 	PermWorkbenchSecurityView,
 	PermWorkbenchSettingsView,
 	PermSoftwarePackageView,
@@ -898,6 +915,8 @@ var readonlyRolePermissionKeys = []string{
 	PermWorkbenchHomeView,
 	PermWorkbenchMonitoringView,
 	PermWorkbenchPlatformView,
+	PermWorkbenchAssetView,
+	PermAssetAssetsView,
 	PermWorkbenchSecurityView,
 	PermWorkbenchSettingsView,
 	PermSoftwarePackageView,
@@ -980,6 +999,9 @@ var auditorRolePermissionKeys = []string{
 	PermWorkbenchHomeView,
 	PermWorkbenchMonitoringView,
 	PermWorkbenchPlatformView,
+	PermWorkbenchAssetView,
+	PermAssetAssetsView,
+	PermAssetFinancialView,
 	PermWorkbenchSecurityView,
 	PermWorkbenchSettingsView,
 	PermSoftwarePackageView,

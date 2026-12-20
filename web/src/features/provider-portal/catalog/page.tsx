@@ -26,6 +26,7 @@ import '../provider-portal-pages.css'
 import { providerPortalQueries } from '../queries'
 import { PortalApplicationAvatar, portalStatusLabels } from '../shared/application-ui'
 import { useAnnouncementInbox } from '@/features/announcements'
+import { PortalMyAssetsCard } from '@/features/asset'
 import { portalApplicationSearchText } from '../shared/formatters'
 import { PortalOnboardingChecklistCard } from '../onboarding/onboarding-checklist-card'
 
@@ -407,6 +408,8 @@ export function SohaProviderPortalPage() {
           )}
         </div>
       </section>
+
+      <PortalMyAssetsCard />
 
       <PortalApplicationInspector
         applicationId={activeInspectedAppId}

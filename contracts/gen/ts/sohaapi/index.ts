@@ -19672,6 +19672,994 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assets/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get asset workbench overview metrics and alerts. */
+        get: operations["getAssetOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List assets with orthogonal status and view filters. */
+        get: operations["listAssets"];
+        put?: never;
+        /** Create an asset record. */
+        post: operations["createAsset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batch import assets from structured rows. */
+        post: operations["importAssets"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export assets as CSV. */
+        get: operations["exportAssets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/discovery-pool": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List observed network terminal devices pending asset reconciliation. */
+        get: operations["listAssetDiscoveryPool"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/discovery-pool/{deviceId}/adopt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Adopt a discovered terminal device into the asset ledger. */
+        post: operations["adoptAssetDiscoveryDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/anomalies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List reconciliation anomalies between ledger and terminal observations. */
+        get: operations["listAssetAnomalies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{assetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get asset detail by ID. */
+        get: operations["getAsset"];
+        put?: never;
+        post?: never;
+        /** Soft-archive an asset record. */
+        delete: operations["archiveAsset"];
+        options?: never;
+        head?: never;
+        /** Update an asset record with optimistic locking. */
+        patch: operations["updateAsset"];
+        trace?: never;
+    };
+    "/assets/{assetId}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List immutable lifecycle events for an asset. */
+        get: operations["listAssetEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{assetId}/impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get federated CMDB impact analysis for an infrastructure asset. */
+        get: operations["getAssetImpactAnalysis"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{assetId}/identifiers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List identifiers bound to an asset. */
+        get: operations["listAssetIdentifiers"];
+        put?: never;
+        /** Bind a new or stocked identifier to an asset. */
+        post: operations["bindAssetIdentifier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{assetId}/runtime-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List federated runtime anchor links for an asset. */
+        get: operations["listAssetRuntimeLinks"];
+        put?: never;
+        /** Create or update a manual runtime anchor link for an asset. */
+        post: operations["upsertAssetRuntimeLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assets/{assetId}/isolate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Trigger network isolation for a lost or overdue unreturned IT asset. */
+        post: operations["isolateAssetEndpoint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List asset categories. */
+        get: operations["listAssetCategories"];
+        put?: never;
+        /** Create an asset category. */
+        post: operations["createAssetCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-categories/{categoryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an unused asset category. */
+        delete: operations["deleteAssetCategory"];
+        options?: never;
+        head?: never;
+        /** Update an asset category. */
+        patch: operations["updateAssetCategory"];
+        trace?: never;
+    };
+    "/asset-locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List hierarchical asset locations. */
+        get: operations["listAssetLocations"];
+        put?: never;
+        /** Create an asset location node. */
+        post: operations["createAssetLocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-locations/by-qr/{qrCode}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolve a room or area QR code and list its assigned assets. */
+        get: operations["getAssetLocationByQR"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-locations/{locationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an unused asset location node. */
+        delete: operations["deleteAssetLocation"];
+        options?: never;
+        head?: never;
+        /** Update an asset location node. */
+        patch: operations["updateAssetLocation"];
+        trace?: never;
+    };
+    "/asset-identifiers/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List pre-encoded idle identifier stock. */
+        get: operations["listAssetIdentifierStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-identifiers/import-stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Batch import pre-encoded QR/barcode/RFID EPC stock tags. */
+        post: operations["importAssetIdentifierStock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-identifiers/{identifierId}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Void a damaged or replaced identifier. */
+        post: operations["voidAssetIdentifier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-consumables/stocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List bulk consumable stocks across warehouses. */
+        get: operations["listAssetConsumableStocks"];
+        put?: never;
+        /** Initialize a bulk consumable stock record in a warehouse. */
+        post: operations["createAssetConsumableStock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-consumables/stocks/{stockId}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record an inbound, outbound, or adjustment movement for consumable stock. */
+        post: operations["moveAssetConsumableStock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-consumables/stocks/{stockId}/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List immutable movement ledger for consumable stock. */
+        get: operations["listAssetConsumableLedger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List asset lifecycle requests. */
+        get: operations["listAssetRequests"];
+        put?: never;
+        /** Create an asset lifecycle request (claim, replace, borrow, return, transfer, repair, scrap). */
+        post: operations["createAssetRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-requests/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get an asset request with signoff details. */
+        get: operations["getAssetRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-requests/{requestId}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit a draft asset request into approval routing. */
+        post: operations["submitAssetRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-requests/{requestId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve or reject a soha_native asset request. */
+        post: operations["approveAssetRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-requests/{requestId}/fulfill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bind concrete asset SN(s) and issue a one-time signoff token card. */
+        post: operations["fulfillAssetRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-requests/{requestId}/signoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit handwritten Canvas signature and complete atomic handover. */
+        post: operations["signoffAssetRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-requests/{requestId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an open asset request and cancel external approval if applicable. */
+        post: operations["cancelAssetRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-requests/{requestId}/sync-approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Manually reconcile external IM approval status. */
+        post: operations["syncAssetRequestApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-requests/{requestId}/resend-signoff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Regenerate one-time signoff token and resend IM signoff card. */
+        post: operations["resendAssetRequestSignoff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-requests/{requestId}/receipt.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download immutable PDF receipt for a signed asset request. */
+        get: operations["downloadAssetRequestReceiptPDF"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-audits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List 4-track asset audits. */
+        get: operations["listAssetAudits"];
+        put?: never;
+        /** Create a draft asset audit. */
+        post: operations["createAssetAudit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-audits/{auditId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get an asset audit summary. */
+        get: operations["getAssetAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-audits/{auditId}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Freeze baseline, auto-verify online terminals, and send aggregated IM self-audit cards. */
+        post: operations["startAssetAudit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-audits/{auditId}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List audit items filtered by track or result status. */
+        get: operations["listAssetAuditItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-audits/{auditId}/verify-qr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify a single asset in an audit via QR, barcode, or NFC scan. */
+        post: operations["verifyAssetAuditQR"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-audits/{auditId}/verify-room": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify a room checklist batch with optional panorama photo evidence. */
+        post: operations["verifyAssetAuditRoom"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-audits/{auditId}/import-rfid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import deduplicated UHF RFID EPC batch from Bluetooth HID or CSV export. */
+        post: operations["importAssetAuditRFID"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-audits/{auditId}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resolve an audit discrepancy. */
+        post: operations["resolveAssetAuditItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-audits/{auditId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finalize an asset audit and generate summary statistics. */
+        post: operations["completeAssetAudit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-contracts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List unified purchase, lease, maintenance, and subscription contracts. */
+        get: operations["listAssetContracts"];
+        put?: never;
+        /** Create an asset contract. */
+        post: operations["createAssetContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-contracts/lease-waste-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Summarize leased assets that are idle or offline beyond the waste threshold. */
+        get: operations["getAssetLeaseWasteReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/asset-contracts/{contractId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get an asset contract by ID. */
+        get: operations["getAssetContract"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update an asset contract. */
+        patch: operations["updateAssetContract"];
+        trace?: never;
+    };
+    "/collaboration/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List built-in and Marketplace collaboration providers. */
+        get: operations["listCollaborationProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collaboration/feishu-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the 3 recommended standard Feishu approval template specifications. */
+        get: operations["listCollaborationFeishuTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collaboration/bindings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List configured collaboration bindings. */
+        get: operations["listCollaborationBindings"];
+        put?: never;
+        /** Create a collaboration binding. */
+        post: operations["createCollaborationBinding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collaboration/bindings/{bindingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a collaboration binding. */
+        get: operations["getCollaborationBinding"];
+        put?: never;
+        post?: never;
+        /** Delete a collaboration binding. */
+        delete: operations["deleteCollaborationBinding"];
+        options?: never;
+        head?: never;
+        /** Update a collaboration binding. */
+        patch: operations["updateCollaborationBinding"];
+        trace?: never;
+    };
+    "/collaboration/bindings/{bindingId}/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check connectivity and credentials of a collaboration binding. */
+        post: operations["checkCollaborationBindingHealth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collaboration/bindings/{bindingId}/verify-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify external approval template widget IDs against field mapping. */
+        post: operations["verifyCollaborationApprovalTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collaboration/asset-approval-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List asset request approval routing rules. */
+        get: operations["listAssetApprovalRules"];
+        /** Upsert an approval routing rule for an asset request kind. */
+        put: operations["upsertAssetApprovalRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/collaboration/webhooks/{providerId}/{bindingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public webhook challenge verification endpoint proxied to provider/plugin. */
+        get: operations["verifyCollaborationWebhook"];
+        put?: never;
+        /** Unified public webhook receiver proxied over private RPC to built-in or plugin providers. */
+        post: operations["receiveCollaborationWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/my-assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get assets held by, pending signoff for, or pending self-audit for the current user. */
+        get: operations["getMyPortalAssets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/my-assets/self-confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Employee self-audit confirmation or anomaly report. */
+        post: operations["selfConfirmPortalAuditItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portal/my-assets/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create and optionally submit an employee self-service asset request. */
+        post: operations["createMyPortalAssetRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -34974,7 +35962,7 @@ export interface components {
             data: components["schemas"]["KubernetesHelmChartDetail"];
         };
         /** @enum {string} */
-        PortalInboxCategory: "delivery" | "app_hosting" | "network_access" | "heya" | "ai_gateway";
+        PortalInboxCategory: "delivery" | "app_hosting" | "network_access" | "heya" | "ai_gateway" | "asset";
         /** @enum {string} */
         PortalInboxView: "actionable" | "submitted" | "all";
         /** @enum {string} */
@@ -37794,7 +38782,7 @@ export interface components {
             [key: string]: string;
         };
         /** @enum {string} */
-        PluginSlotKind: "storage.driver" | "ai.auth-provider" | "observe.signal-provider" | "identity.credential-broker" | "network.proxy-engine";
+        PluginSlotKind: "storage.driver" | "ai.auth-provider" | "observe.signal-provider" | "identity.credential-broker" | "network.proxy-engine" | "collaboration.provider";
         /** @enum {string} */
         PluginBundleMode: "dynamic" | "packaged";
         /** @enum {string} */
@@ -38025,7 +39013,7 @@ export interface components {
         };
         PluginStorageDriverPackage: {
             driverId: string;
-            protocol: string | "object-storage/v1" | "plugin-rpc/v1" | "ai.auth-provider/v1" | "observe.signal-provider/v1" | "identity.credential-broker/v1" | "network.proxy-engine/v1";
+            protocol: string | "object-storage/v1" | "plugin-rpc/v1" | "ai.auth-provider/v1" | "observe.signal-provider/v1" | "identity.credential-broker/v1" | "network.proxy-engine/v1" | "collaboration.provider/v1";
             platforms: {
                 [key: string]: components["schemas"]["PluginReleaseArtifact"];
             };
@@ -39175,6 +40163,8 @@ export interface components {
             /** Format: date-time */
             collectedAt: string;
             networkInterfaces: components["schemas"]["EndpointNetworkInterface"][];
+            hardwareProfile?: components["schemas"]["EndpointHardwareProfile"];
+            factsFingerprint?: string;
         };
         EndpointDevice: {
             id: string;
@@ -44108,6 +45098,860 @@ export interface components {
             providerCachedReadTokens?: number;
             providerCachedWriteTokens?: number;
         };
+        EndpointMemoryModule: {
+            slot?: string;
+            sizeBytes: number;
+            manufacturer?: string;
+            serialNumber?: string;
+        };
+        EndpointDiskInfo: {
+            model?: string;
+            sizeBytes: number;
+            serialNumber?: string;
+            busType?: string;
+        };
+        EndpointDisplayInfo: {
+            manufacturer?: string;
+            model?: string;
+            serialNumber?: string;
+            isInternal: boolean;
+            yearOfMfg?: number;
+        };
+        EndpointHardwareProfile: {
+            hardwareUuid?: string;
+            cpuModel?: string;
+            cpuCores?: number;
+            memoryBytes?: number;
+            memoryModules?: components["schemas"]["EndpointMemoryModule"][];
+            disks?: components["schemas"]["EndpointDiskInfo"][];
+            displays?: components["schemas"]["EndpointDisplayInfo"][];
+        };
+        /** @enum {string} */
+        AssetTrackingMode: "serialized" | "bulk" | "license" | "kit";
+        /** @enum {string} */
+        AssetAuditTrack: "terminal_online" | "im_self" | "room_checklist" | "warehouse_bulk";
+        /** @enum {string} */
+        AssetOwnershipType: "owned" | "leased" | "borrowed_in" | "customer_owned";
+        /** @enum {string} */
+        AssetUsageStatus: "in_stock" | "assigned" | "borrowed" | "in_transit" | "idle";
+        /** @enum {string} */
+        AssetHealthStatus: "healthy" | "faulty" | "in_repair" | "damaged";
+        /** @enum {string} */
+        AssetLifecycleStatus: "pending_acceptance" | "active" | "pending_disposal" | "disposed";
+        /** @enum {string} */
+        AssetIdentifierKind: "qrcode" | "barcode" | "rfid_epc" | "nfc_uid" | "serial" | "hardware_uuid" | "mac";
+        /** @enum {string} */
+        AssetIdentifierStatus: "stock" | "bound" | "voided";
+        /** @enum {string} */
+        AssetRequestKind: "claim" | "replace" | "borrow" | "return" | "transfer" | "repair" | "scrap" | "offboarding_return";
+        /** @enum {string} */
+        AssetRequestStatus: "draft" | "pending_approval" | "approved" | "rejected" | "pending_fulfillment" | "pending_signoff" | "completed" | "canceled";
+        /** @enum {string} */
+        AssetApprovalMode: "none" | "soha_native" | "external";
+        /** @enum {string} */
+        AssetApprovalStatus: "not_required" | "pending" | "approved" | "rejected" | "canceled";
+        /** @enum {string} */
+        AssetContractKind: "purchase" | "lease" | "maintenance" | "subscription";
+        /** @enum {string} */
+        AssetAuditResultStatus: "pending" | "matched" | "surplus" | "missing" | "location_mismatch" | "holder_mismatch" | "damaged" | "moved_during_audit";
+        AssetCategory: {
+            id: string;
+            parentId?: string;
+            code: string;
+            name: string;
+            defaultTrackingMode: components["schemas"]["AssetTrackingMode"];
+            defaultAuditTrack: components["schemas"]["AssetAuditTrack"];
+            attributeSchema?: components["schemas"]["StructuredJSONValue"];
+            sortOrder: number;
+            enabled: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        AssetCategoryInput: {
+            parentId?: string;
+            code: string;
+            name: string;
+            defaultTrackingMode?: components["schemas"]["AssetTrackingMode"];
+            defaultAuditTrack?: components["schemas"]["AssetAuditTrack"];
+            attributeSchema?: components["schemas"]["StructuredJSONValue"];
+            sortOrder?: number;
+            enabled?: boolean;
+        };
+        AssetCategoryEnvelope: {
+            data: components["schemas"]["AssetCategory"];
+        };
+        AssetCategoryListEnvelope: {
+            items: components["schemas"]["AssetCategory"][];
+        };
+        AssetLocation: {
+            id: string;
+            parentId?: string;
+            code: string;
+            name: string;
+            /** @enum {string} */
+            kind: "site" | "building" | "floor" | "room" | "warehouse" | "rack" | "seat";
+            fullPath?: string;
+            locationQrCode?: string;
+            networkSiteId?: string;
+            spacemapFloorId?: string;
+            spacemapPlacementId?: string;
+            custodianUserId?: string;
+            enabled: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        AssetLocationInput: {
+            parentId?: string;
+            code: string;
+            name: string;
+            /** @enum {string} */
+            kind: "site" | "building" | "floor" | "room" | "warehouse" | "rack" | "seat";
+            locationQrCode?: string;
+            networkSiteId?: string;
+            spacemapFloorId?: string;
+            spacemapPlacementId?: string;
+            custodianUserId?: string;
+            enabled?: boolean;
+        };
+        AssetLocationEnvelope: {
+            data: components["schemas"]["AssetLocation"];
+        };
+        AssetLocationListEnvelope: {
+            items: components["schemas"]["AssetLocation"][];
+        };
+        AssetLocationChecklistEnvelope: {
+            location: components["schemas"]["AssetLocation"];
+            assets: components["schemas"]["Asset"][];
+        };
+        Asset: {
+            id: string;
+            assetCode: string;
+            name: string;
+            categoryId: string;
+            categoryName?: string;
+            trackingMode: components["schemas"]["AssetTrackingMode"];
+            auditTrack: components["schemas"]["AssetAuditTrack"];
+            ownershipType: components["schemas"]["AssetOwnershipType"];
+            usageStatus: components["schemas"]["AssetUsageStatus"];
+            healthStatus: components["schemas"]["AssetHealthStatus"];
+            lifecycleStatus: components["schemas"]["AssetLifecycleStatus"];
+            parentAssetId?: string;
+            holderUserId?: string;
+            custodianUserId?: string;
+            departmentTeamId?: string;
+            locationId?: string;
+            locationPath?: string;
+            brand?: string;
+            model?: string;
+            specSummary?: string;
+            purchasePriceCents?: number;
+            salvageValueCents?: number;
+            usefulLifeMonths?: number;
+            estimatedNetValueCents?: number;
+            leaseMonthlyCents?: number;
+            currency: string;
+            purchaseDate?: string;
+            warrantyExpiresAt?: string;
+            /** Format: date-time */
+            lastAuditedAt?: string;
+            photoBlobKeys?: string[];
+            attributes?: components["schemas"]["StructuredJSONValue"];
+            notes?: string;
+            version: number;
+            financialRedacted?: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        AssetInput: {
+            assetCode?: string;
+            name?: string;
+            categoryId?: string;
+            trackingMode?: components["schemas"]["AssetTrackingMode"];
+            auditTrack?: components["schemas"]["AssetAuditTrack"];
+            ownershipType?: components["schemas"]["AssetOwnershipType"];
+            usageStatus?: components["schemas"]["AssetUsageStatus"];
+            healthStatus?: components["schemas"]["AssetHealthStatus"];
+            lifecycleStatus?: components["schemas"]["AssetLifecycleStatus"];
+            parentAssetId?: string;
+            holderUserId?: string;
+            custodianUserId?: string;
+            departmentTeamId?: string;
+            locationId?: string;
+            brand?: string;
+            model?: string;
+            specSummary?: string;
+            purchasePriceCents?: number;
+            salvageValueCents?: number;
+            usefulLifeMonths?: number;
+            leaseMonthlyCents?: number;
+            currency?: string;
+            purchaseDate?: string;
+            warrantyExpiresAt?: string;
+            attributes?: components["schemas"]["StructuredJSONValue"];
+            notes?: string;
+            serialNumber?: string;
+            version?: number;
+        };
+        AssetEnvelope: {
+            data: components["schemas"]["Asset"];
+        };
+        AssetListEnvelope: {
+            items: components["schemas"]["Asset"][];
+            total: number;
+            page: number;
+            pageSize: number;
+        };
+        AssetBatchImportRequest: {
+            rows: components["schemas"]["AssetInput"][];
+        };
+        AssetBatchImportResult: {
+            created: number;
+            updated: number;
+            skipped: number;
+            failed: number;
+            errors?: string[];
+        };
+        AssetBatchImportEnvelope: {
+            data: components["schemas"]["AssetBatchImportResult"];
+        };
+        AssetOverviewCount: {
+            key: string;
+            count: number;
+        };
+        AssetOverviewStats: {
+            totalAssets: number;
+            totalPurchaseValueCents?: number;
+            totalEstimatedNetValueCents?: number;
+            idleLeaseMonthlyWasteCents?: number;
+            inStockCount: number;
+            assignedCount: number;
+            borrowedCount: number;
+            idleCount: number;
+            inRepairCount: number;
+            leasedCount: number;
+            expiringWarrantyCount: number;
+            expiringLeaseCount: number;
+            openAuditCount: number;
+            openAnomalyCount: number;
+            financialRedacted: boolean;
+            byOwnership?: components["schemas"]["AssetOverviewCount"][];
+            byUsage?: components["schemas"]["AssetOverviewCount"][];
+        };
+        AssetOverviewEnvelope: {
+            data: components["schemas"]["AssetOverviewStats"];
+        };
+        AssetIdentifier: {
+            id: string;
+            assetId?: string;
+            kind: components["schemas"]["AssetIdentifierKind"];
+            value: string;
+            status: components["schemas"]["AssetIdentifierStatus"];
+            batchId?: string;
+            printedCode?: string;
+            /** Format: date-time */
+            boundAt?: string;
+            /** Format: date-time */
+            voidedAt?: string;
+            voidReason?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        AssetIdentifierBindInput: {
+            kind: components["schemas"]["AssetIdentifierKind"];
+            value: string;
+            printedCode?: string;
+        };
+        AssetIdentifierVoidInput: {
+            reason?: string;
+        };
+        AssetIdentifierStockItem: {
+            kind: components["schemas"]["AssetIdentifierKind"];
+            value: string;
+            printedCode?: string;
+        };
+        AssetIdentifierStockImportRequest: {
+            batchId: string;
+            items: components["schemas"]["AssetIdentifierStockItem"][];
+        };
+        AssetIdentifierEnvelope: {
+            data: components["schemas"]["AssetIdentifier"];
+        };
+        AssetIdentifierListEnvelope: {
+            items: components["schemas"]["AssetIdentifier"][];
+        };
+        AssetEvent: {
+            id: string;
+            assetId: string;
+            eventType: string;
+            actorUserId?: string;
+            source: string;
+            requestId?: string;
+            summary: string;
+            beforeSnapshot?: components["schemas"]["StructuredJSONValue"];
+            afterSnapshot?: components["schemas"]["StructuredJSONValue"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AssetEventListEnvelope: {
+            items: components["schemas"]["AssetEvent"][];
+        };
+        AssetRuntimeLink: {
+            id: string;
+            assetId: string;
+            /** @enum {string} */
+            targetDomain: "network_device" | "nas_binding" | "docker_host" | "virt_node" | "k8s_cluster" | "secret" | "display_edid";
+            targetId: string;
+            /** @enum {string} */
+            linkSource: "auto_sn" | "auto_uuid" | "auto_mac_suggested" | "auto_edid" | "manual";
+            /** @enum {string} */
+            linkStatus: "suggested" | "confirmed" | "rejected";
+            confidence: number;
+            observedFacts?: components["schemas"]["StructuredJSONValue"];
+            /** Format: date-time */
+            lastObservedAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        AssetRuntimeLinkInput: {
+            /** @enum {string} */
+            targetDomain: "network_device" | "nas_binding" | "docker_host" | "virt_node" | "k8s_cluster" | "secret" | "display_edid";
+            targetId: string;
+            /** @enum {string} */
+            linkStatus?: "suggested" | "confirmed" | "rejected";
+        };
+        AssetRuntimeLinkEnvelope: {
+            data: components["schemas"]["AssetRuntimeLink"];
+        };
+        AssetRuntimeLinkListEnvelope: {
+            items: components["schemas"]["AssetRuntimeLink"][];
+        };
+        AssetImpactNode: {
+            domain: string;
+            id: string;
+            name: string;
+            status?: string;
+            relation?: string;
+        };
+        AssetImpactAnalysis: {
+            assetId: string;
+            assetCode: string;
+            hasProductionImpact: boolean;
+            summary?: string;
+            nodes: components["schemas"]["AssetImpactNode"][];
+        };
+        AssetImpactEnvelope: {
+            data: components["schemas"]["AssetImpactAnalysis"];
+        };
+        AssetDiscoveryItem: {
+            deviceId: string;
+            deviceName: string;
+            ownerUserId: string;
+            platform: string;
+            manufacturer?: string;
+            model?: string;
+            serialNumber?: string;
+            hardwareUuid?: string;
+            /** Format: date-time */
+            lastSeenAt?: string;
+            /** @enum {string} */
+            matchStatus: "matched" | "suggested" | "unmanaged";
+            matchedAssetId?: string;
+            matchedAssetCode?: string;
+            matchReason?: string;
+            dummySerialFiltered?: boolean;
+            displayCount?: number;
+        };
+        AssetDiscoveryListEnvelope: {
+            items: components["schemas"]["AssetDiscoveryItem"][];
+        };
+        AssetAdoptDeviceInput: {
+            assetCode?: string;
+            name?: string;
+            categoryId: string;
+            ownershipType?: components["schemas"]["AssetOwnershipType"];
+            holderUserId?: string;
+            locationId?: string;
+        };
+        AssetAnomaly: {
+            /** @enum {string} */
+            kind: "unmanaged_device" | "holder_mismatch" | "hardware_changed" | "leased_offline_waste" | "disposed_reappeared";
+            /** @enum {string} */
+            severity: "info" | "warning" | "critical";
+            assetId?: string;
+            assetCode?: string;
+            deviceId?: string;
+            summary: string;
+            /** Format: date-time */
+            detectedAt?: string;
+        };
+        AssetAnomalyListEnvelope: {
+            items: components["schemas"]["AssetAnomaly"][];
+        };
+        AssetIsolateInput: {
+            reason: string;
+        };
+        AssetIsolateResult: {
+            assetId: string;
+            deviceId?: string;
+            isolated: boolean;
+            message: string;
+        };
+        AssetIsolateEnvelope: {
+            data: components["schemas"]["AssetIsolateResult"];
+        };
+        AssetConsumableStock: {
+            id: string;
+            assetId: string;
+            assetName?: string;
+            warehouseLocationId: string;
+            warehouseName?: string;
+            quantity: number;
+            safetyStock: number;
+            unit: string;
+            lowStock: boolean;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        AssetConsumableStockInput: {
+            assetId: string;
+            warehouseLocationId: string;
+            quantity?: number;
+            safetyStock?: number;
+            unit?: string;
+        };
+        AssetConsumableMoveInput: {
+            /** @enum {string} */
+            movementType: "in" | "out" | "adjust" | "transfer_in" | "transfer_out";
+            delta: number;
+            recipientUserId?: string;
+            departmentTeamId?: string;
+            reason?: string;
+        };
+        AssetConsumableLedger: {
+            id: string;
+            stockId: string;
+            movementType: string;
+            delta: number;
+            balanceAfter: number;
+            recipientUserId?: string;
+            departmentTeamId?: string;
+            reason?: string;
+            operatorUserId: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AssetConsumableStockEnvelope: {
+            data: components["schemas"]["AssetConsumableStock"];
+        };
+        AssetConsumableStockListEnvelope: {
+            items: components["schemas"]["AssetConsumableStock"][];
+        };
+        AssetConsumableLedgerListEnvelope: {
+            items: components["schemas"]["AssetConsumableLedger"][];
+        };
+        AssetSignoff: {
+            id: string;
+            requestId: string;
+            assetId: string;
+            /** @enum {string} */
+            signoffKind: "receive" | "return" | "replace_handover" | "transfer_accept";
+            signerUserId: string;
+            externalProviderId?: string;
+            accessoriesChecked?: string[];
+            conditionNote?: string;
+            signatureBlobKey?: string;
+            receiptPdfBlobKey?: string;
+            payloadSha256: string;
+            /** Format: date-time */
+            signedAt: string;
+        };
+        AssetRequest: {
+            id: string;
+            requestNo: string;
+            requestKind: components["schemas"]["AssetRequestKind"];
+            status: components["schemas"]["AssetRequestStatus"];
+            requesterUserId: string;
+            targetUserId?: string;
+            targetLocationId?: string;
+            oldAssetId?: string;
+            newAssetId?: string;
+            requestedCategoryId?: string;
+            /** Format: date-time */
+            expectedReturnAt?: string;
+            reason?: string;
+            accessoriesSpec?: string[];
+            approvalMode: components["schemas"]["AssetApprovalMode"];
+            approvalBindingId?: string;
+            externalApprovalId?: string;
+            approvalStatus: components["schemas"]["AssetApprovalStatus"];
+            approverUserId?: string;
+            approvalComment?: string;
+            /** Format: date-time */
+            approvedAt?: string;
+            /** Format: date-time */
+            approvalSyncedAt?: string;
+            /** Format: date-time */
+            signoffExpiresAt?: string;
+            signoffTokenPreview?: string;
+            repairCostCents?: number;
+            vendorName?: string;
+            signoffs?: components["schemas"]["AssetSignoff"][];
+            version: number;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        AssetRequestInput: {
+            requestKind: components["schemas"]["AssetRequestKind"];
+            targetUserId?: string;
+            targetLocationId?: string;
+            oldAssetId?: string;
+            newAssetId?: string;
+            requestedCategoryId?: string;
+            /** Format: date-time */
+            expectedReturnAt?: string;
+            reason?: string;
+            accessoriesSpec?: string[];
+            vendorName?: string;
+            repairCostCents?: number;
+            submitImmediately?: boolean;
+        };
+        AssetApproveInput: {
+            /** @enum {string} */
+            decision: "approve" | "reject";
+            comment?: string;
+        };
+        AssetFulfillInput: {
+            newAssetId?: string;
+            oldAssetId?: string;
+            /** @enum {string} */
+            oldAssetNextStatus?: "in_stock" | "in_repair" | "disposed";
+            accessoriesSpec?: string[];
+        };
+        AssetSignoffInput: {
+            token: string;
+            signaturePngBase64: string;
+            accessoriesChecked?: string[];
+            conditionNote?: string;
+        };
+        AssetCancelInput: {
+            reason?: string;
+        };
+        AssetRequestEnvelope: {
+            data: components["schemas"]["AssetRequest"];
+        };
+        AssetRequestListEnvelope: {
+            items: components["schemas"]["AssetRequest"][];
+        };
+        AssetAudit: {
+            id: string;
+            auditNo: string;
+            title: string;
+            enabledTracks?: components["schemas"]["AssetAuditTrack"][];
+            onlineWindowDays: number;
+            /** @enum {string} */
+            status: "draft" | "running" | "reconciling" | "completed" | "canceled";
+            /** Format: date-time */
+            baselineFrozenAt?: string;
+            /** Format: date-time */
+            dueAt?: string;
+            summaryStats?: components["schemas"]["StructuredJSONValue"];
+            createdBy: string;
+            /** Format: date-time */
+            completedAt?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        AssetAuditInput: {
+            title: string;
+            enabledTracks?: components["schemas"]["AssetAuditTrack"][];
+            onlineWindowDays?: number;
+            /** Format: date-time */
+            dueAt?: string;
+            scopeFilter?: components["schemas"]["StructuredJSONValue"];
+        };
+        AssetAuditItem: {
+            id: string;
+            auditId: string;
+            assetId?: string;
+            assetCode?: string;
+            assetName?: string;
+            auditTrack: components["schemas"]["AssetAuditTrack"];
+            expectedHolderUserId?: string;
+            expectedLocationId?: string;
+            verifyMethod?: string;
+            resultStatus: components["schemas"]["AssetAuditResultStatus"];
+            observedLocationId?: string;
+            observedIdentifier?: string;
+            photoBlobKeys?: string[];
+            verifiedByUserId?: string;
+            /** Format: date-time */
+            verifiedAt?: string;
+            resolutionNote?: string;
+        };
+        AssetAuditVerifyQRInput: {
+            code: string;
+            locationId?: string;
+            /** @enum {string} */
+            verifyMethod?: "qr_scan" | "nfc_tap" | "manual";
+        };
+        AssetAuditVerifyRoomInput: {
+            locationQrCode: string;
+            confirmedAssetIds: string[];
+            missingAssetIds?: string[];
+            panoramaPhotoBase64?: string;
+        };
+        AssetAuditRFIDImportInput: {
+            epcs: string[];
+            locationId?: string;
+        };
+        AssetAuditRFIDImportResult: {
+            totalUniqueEpcs: number;
+            matchedCount: number;
+            crossRoomCount: number;
+            surplusEpcs: string[];
+            missingAssetCount: number;
+        };
+        AssetAuditResolveInput: {
+            itemId: string;
+            resultStatus: components["schemas"]["AssetAuditResultStatus"];
+            resolutionNote?: string;
+        };
+        AssetAuditEnvelope: {
+            data: components["schemas"]["AssetAudit"];
+        };
+        AssetAuditListEnvelope: {
+            items: components["schemas"]["AssetAudit"][];
+        };
+        AssetAuditItemEnvelope: {
+            data: components["schemas"]["AssetAuditItem"];
+        };
+        AssetAuditItemListEnvelope: {
+            items: components["schemas"]["AssetAuditItem"][];
+        };
+        AssetAuditRFIDImportEnvelope: {
+            data: components["schemas"]["AssetAuditRFIDImportResult"];
+        };
+        AssetContract: {
+            id: string;
+            contractNo: string;
+            contractKind: components["schemas"]["AssetContractKind"];
+            title: string;
+            vendorName: string;
+            vendorContact?: string;
+            vendorPhone?: string;
+            startDate?: string;
+            endDate?: string;
+            /** @enum {string} */
+            billingCycle: "one_time" | "monthly" | "quarterly" | "yearly";
+            totalAmountCents?: number;
+            monthlyAmountCents?: number;
+            depositCents?: number;
+            currency: string;
+            autoRenew: boolean;
+            remindDaysBefore: number;
+            /** @enum {string} */
+            status: "draft" | "active" | "expiring" | "expired" | "terminated";
+            assetIds?: string[];
+            notes?: string;
+            financialRedacted: boolean;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        AssetContractInput: {
+            contractNo: string;
+            contractKind: components["schemas"]["AssetContractKind"];
+            title: string;
+            vendorName: string;
+            vendorContact?: string;
+            vendorPhone?: string;
+            startDate?: string;
+            endDate?: string;
+            /** @enum {string} */
+            billingCycle?: "one_time" | "monthly" | "quarterly" | "yearly";
+            totalAmountCents?: number;
+            monthlyAmountCents?: number;
+            depositCents?: number;
+            currency?: string;
+            autoRenew?: boolean;
+            remindDaysBefore?: number;
+            /** @enum {string} */
+            status?: "draft" | "active" | "expiring" | "expired" | "terminated";
+            assetIds?: string[];
+            notes?: string;
+        };
+        AssetContractEnvelope: {
+            data: components["schemas"]["AssetContract"];
+        };
+        AssetContractListEnvelope: {
+            items: components["schemas"]["AssetContract"][];
+        };
+        AssetLeaseWasteItem: {
+            assetId: string;
+            assetCode: string;
+            name: string;
+            holderUserId?: string;
+            monthlyCostCents?: number;
+            offlineDays: number;
+            reason: string;
+        };
+        AssetLeaseWasteReport: {
+            offlineThresholdDays: number;
+            totalLeasedAssets: number;
+            wastedAssetCount: number;
+            monthlyWasteCents?: number;
+            annualizedWasteCents?: number;
+            financialRedacted: boolean;
+            items: components["schemas"]["AssetLeaseWasteItem"][];
+        };
+        AssetLeaseWasteReportEnvelope: {
+            data: components["schemas"]["AssetLeaseWasteReport"];
+        };
+        CollaborationProviderDescriptor: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            source: "builtin" | "plugin";
+            capabilities: ("messaging" | "approval")[];
+            configSchema?: components["schemas"]["StructuredJSONValue"];
+        };
+        CollaborationProviderListEnvelope: {
+            items: components["schemas"]["CollaborationProviderDescriptor"][];
+        };
+        CollaborationFeishuTemplateField: {
+            customId: string;
+            label: string;
+            widgetType: string;
+            required: boolean;
+            sourceField: string;
+        };
+        CollaborationFeishuTemplateSpec: {
+            templateKey: string;
+            suggestedName: string;
+            requestKinds: components["schemas"]["AssetRequestKind"][];
+            approvalFlowHint: string;
+            fields: components["schemas"]["CollaborationFeishuTemplateField"][];
+            defaultFieldMapping: {
+                [key: string]: string;
+            };
+        };
+        CollaborationFeishuTemplateListEnvelope: {
+            items: components["schemas"]["CollaborationFeishuTemplateSpec"][];
+        };
+        CollaborationBinding: {
+            id: string;
+            providerId: string;
+            displayName: string;
+            enabled: boolean;
+            capabilities: ("messaging" | "approval")[];
+            directoryConnectionId?: string;
+            config?: {
+                [key: string]: string;
+            };
+            secretRefId?: string;
+            webhookVerifyKeyRef?: string;
+            webhookPath?: string;
+            lastHealthStatus: string;
+            /** Format: date-time */
+            lastHealthCheckedAt?: string;
+        };
+        CollaborationBindingInput: {
+            providerId: string;
+            displayName: string;
+            enabled?: boolean;
+            directoryConnectionId?: string;
+            config?: {
+                [key: string]: string;
+            };
+            secretRefId?: string;
+            webhookVerifyKeyRef?: string;
+        };
+        CollaborationBindingEnvelope: {
+            data: components["schemas"]["CollaborationBinding"];
+        };
+        CollaborationBindingListEnvelope: {
+            items: components["schemas"]["CollaborationBinding"][];
+        };
+        CollaborationHealthResult: {
+            bindingId: string;
+            healthy: boolean;
+            message: string;
+        };
+        CollaborationHealthEnvelope: {
+            data: components["schemas"]["CollaborationHealthResult"];
+        };
+        CollaborationTemplateVerifyInput: {
+            templateCode: string;
+            fieldMapping: {
+                [key: string]: string;
+            };
+        };
+        CollaborationTemplateVerifyResult: {
+            valid: boolean;
+            templateName?: string;
+            missingWidgets: string[];
+            availableWidgets: string[];
+            message?: string;
+        };
+        CollaborationTemplateVerifyEnvelope: {
+            data: components["schemas"]["CollaborationTemplateVerifyResult"];
+        };
+        AssetApprovalRule: {
+            id: string;
+            requestKind: components["schemas"]["AssetRequestKind"];
+            approvalMode: components["schemas"]["AssetApprovalMode"];
+            bindingId?: string;
+            externalTemplateCode?: string;
+            fieldMapping?: {
+                [key: string]: string;
+            };
+            requireSignoff: boolean;
+            approverRoleIds?: string[];
+        };
+        AssetApprovalRuleInput: {
+            requestKind: components["schemas"]["AssetRequestKind"];
+            approvalMode: components["schemas"]["AssetApprovalMode"];
+            bindingId?: string;
+            externalTemplateCode?: string;
+            fieldMapping?: {
+                [key: string]: string;
+            };
+            requireSignoff?: boolean;
+            approverRoleIds?: string[];
+        };
+        AssetApprovalRuleEnvelope: {
+            data: components["schemas"]["AssetApprovalRule"];
+        };
+        AssetApprovalRuleListEnvelope: {
+            items: components["schemas"]["AssetApprovalRule"][];
+        };
+        AssetSelfConfirmInput: {
+            auditItemId: string;
+            /** @enum {string} */
+            resultStatus: "matched" | "damaged" | "missing" | "holder_mismatch";
+            note?: string;
+            photoBase64?: string;
+        };
+        PortalMyAssets: {
+            heldAssets: components["schemas"]["Asset"][];
+            pendingSignoffs: components["schemas"]["AssetRequest"][];
+            pendingAudits: components["schemas"]["AssetAuditItem"][];
+            recentRequests: components["schemas"]["AssetRequest"][];
+        };
+        PortalMyAssetsEnvelope: {
+            data: components["schemas"]["PortalMyAssets"];
+        };
     };
     responses: {
         /** @description Stable redacted Identity protocol or management error. */
@@ -47209,6 +49053,124 @@ export type DockerOperationLogListEnvelope = components['schemas']['DockerOperat
 export type StructuredJSONValue = unknown;
 export type LLMRelayModelCacheStats = components['schemas']['LLMRelayModelCacheStats'];
 export type LLMRelayUpstreamCacheStats = components['schemas']['LLMRelayUpstreamCacheStats'];
+export type EndpointMemoryModule = components['schemas']['EndpointMemoryModule'];
+export type EndpointDiskInfo = components['schemas']['EndpointDiskInfo'];
+export type EndpointDisplayInfo = components['schemas']['EndpointDisplayInfo'];
+export type EndpointHardwareProfile = components['schemas']['EndpointHardwareProfile'];
+export type AssetTrackingMode = components['schemas']['AssetTrackingMode'];
+export type AssetAuditTrack = components['schemas']['AssetAuditTrack'];
+export type AssetOwnershipType = components['schemas']['AssetOwnershipType'];
+export type AssetUsageStatus = components['schemas']['AssetUsageStatus'];
+export type AssetHealthStatus = components['schemas']['AssetHealthStatus'];
+export type AssetLifecycleStatus = components['schemas']['AssetLifecycleStatus'];
+export type AssetIdentifierKind = components['schemas']['AssetIdentifierKind'];
+export type AssetIdentifierStatus = components['schemas']['AssetIdentifierStatus'];
+export type AssetRequestKind = components['schemas']['AssetRequestKind'];
+export type AssetRequestStatus = components['schemas']['AssetRequestStatus'];
+export type AssetApprovalMode = components['schemas']['AssetApprovalMode'];
+export type AssetApprovalStatus = components['schemas']['AssetApprovalStatus'];
+export type AssetContractKind = components['schemas']['AssetContractKind'];
+export type AssetAuditResultStatus = components['schemas']['AssetAuditResultStatus'];
+export type AssetCategory = components['schemas']['AssetCategory'];
+export type AssetCategoryInput = components['schemas']['AssetCategoryInput'];
+export type AssetCategoryEnvelope = components['schemas']['AssetCategoryEnvelope'];
+export type AssetCategoryListEnvelope = components['schemas']['AssetCategoryListEnvelope'];
+export type AssetLocation = components['schemas']['AssetLocation'];
+export type AssetLocationInput = components['schemas']['AssetLocationInput'];
+export type AssetLocationEnvelope = components['schemas']['AssetLocationEnvelope'];
+export type AssetLocationListEnvelope = components['schemas']['AssetLocationListEnvelope'];
+export type AssetLocationChecklistEnvelope = components['schemas']['AssetLocationChecklistEnvelope'];
+export type Asset = components['schemas']['Asset'];
+export type AssetInput = components['schemas']['AssetInput'];
+export type AssetEnvelope = components['schemas']['AssetEnvelope'];
+export type AssetListEnvelope = components['schemas']['AssetListEnvelope'];
+export type AssetBatchImportRequest = components['schemas']['AssetBatchImportRequest'];
+export type AssetBatchImportResult = components['schemas']['AssetBatchImportResult'];
+export type AssetBatchImportEnvelope = components['schemas']['AssetBatchImportEnvelope'];
+export type AssetOverviewCount = components['schemas']['AssetOverviewCount'];
+export type AssetOverviewStats = components['schemas']['AssetOverviewStats'];
+export type AssetOverviewEnvelope = components['schemas']['AssetOverviewEnvelope'];
+export type AssetIdentifier = components['schemas']['AssetIdentifier'];
+export type AssetIdentifierBindInput = components['schemas']['AssetIdentifierBindInput'];
+export type AssetIdentifierVoidInput = components['schemas']['AssetIdentifierVoidInput'];
+export type AssetIdentifierStockItem = components['schemas']['AssetIdentifierStockItem'];
+export type AssetIdentifierStockImportRequest = components['schemas']['AssetIdentifierStockImportRequest'];
+export type AssetIdentifierEnvelope = components['schemas']['AssetIdentifierEnvelope'];
+export type AssetIdentifierListEnvelope = components['schemas']['AssetIdentifierListEnvelope'];
+export type AssetEvent = components['schemas']['AssetEvent'];
+export type AssetEventListEnvelope = components['schemas']['AssetEventListEnvelope'];
+export type AssetRuntimeLink = components['schemas']['AssetRuntimeLink'];
+export type AssetRuntimeLinkInput = components['schemas']['AssetRuntimeLinkInput'];
+export type AssetRuntimeLinkEnvelope = components['schemas']['AssetRuntimeLinkEnvelope'];
+export type AssetRuntimeLinkListEnvelope = components['schemas']['AssetRuntimeLinkListEnvelope'];
+export type AssetImpactNode = components['schemas']['AssetImpactNode'];
+export type AssetImpactAnalysis = components['schemas']['AssetImpactAnalysis'];
+export type AssetImpactEnvelope = components['schemas']['AssetImpactEnvelope'];
+export type AssetDiscoveryItem = components['schemas']['AssetDiscoveryItem'];
+export type AssetDiscoveryListEnvelope = components['schemas']['AssetDiscoveryListEnvelope'];
+export type AssetAdoptDeviceInput = components['schemas']['AssetAdoptDeviceInput'];
+export type AssetAnomaly = components['schemas']['AssetAnomaly'];
+export type AssetAnomalyListEnvelope = components['schemas']['AssetAnomalyListEnvelope'];
+export type AssetIsolateInput = components['schemas']['AssetIsolateInput'];
+export type AssetIsolateResult = components['schemas']['AssetIsolateResult'];
+export type AssetIsolateEnvelope = components['schemas']['AssetIsolateEnvelope'];
+export type AssetConsumableStock = components['schemas']['AssetConsumableStock'];
+export type AssetConsumableStockInput = components['schemas']['AssetConsumableStockInput'];
+export type AssetConsumableMoveInput = components['schemas']['AssetConsumableMoveInput'];
+export type AssetConsumableLedger = components['schemas']['AssetConsumableLedger'];
+export type AssetConsumableStockEnvelope = components['schemas']['AssetConsumableStockEnvelope'];
+export type AssetConsumableStockListEnvelope = components['schemas']['AssetConsumableStockListEnvelope'];
+export type AssetConsumableLedgerListEnvelope = components['schemas']['AssetConsumableLedgerListEnvelope'];
+export type AssetSignoff = components['schemas']['AssetSignoff'];
+export type AssetRequest = components['schemas']['AssetRequest'];
+export type AssetRequestInput = components['schemas']['AssetRequestInput'];
+export type AssetApproveInput = components['schemas']['AssetApproveInput'];
+export type AssetFulfillInput = components['schemas']['AssetFulfillInput'];
+export type AssetSignoffInput = components['schemas']['AssetSignoffInput'];
+export type AssetCancelInput = components['schemas']['AssetCancelInput'];
+export type AssetRequestEnvelope = components['schemas']['AssetRequestEnvelope'];
+export type AssetRequestListEnvelope = components['schemas']['AssetRequestListEnvelope'];
+export type AssetAudit = components['schemas']['AssetAudit'];
+export type AssetAuditInput = components['schemas']['AssetAuditInput'];
+export type AssetAuditItem = components['schemas']['AssetAuditItem'];
+export type AssetAuditVerifyQRInput = components['schemas']['AssetAuditVerifyQRInput'];
+export type AssetAuditVerifyRoomInput = components['schemas']['AssetAuditVerifyRoomInput'];
+export type AssetAuditRFIDImportInput = components['schemas']['AssetAuditRFIDImportInput'];
+export type AssetAuditRFIDImportResult = components['schemas']['AssetAuditRFIDImportResult'];
+export type AssetAuditResolveInput = components['schemas']['AssetAuditResolveInput'];
+export type AssetAuditEnvelope = components['schemas']['AssetAuditEnvelope'];
+export type AssetAuditListEnvelope = components['schemas']['AssetAuditListEnvelope'];
+export type AssetAuditItemEnvelope = components['schemas']['AssetAuditItemEnvelope'];
+export type AssetAuditItemListEnvelope = components['schemas']['AssetAuditItemListEnvelope'];
+export type AssetAuditRFIDImportEnvelope = components['schemas']['AssetAuditRFIDImportEnvelope'];
+export type AssetContract = components['schemas']['AssetContract'];
+export type AssetContractInput = components['schemas']['AssetContractInput'];
+export type AssetContractEnvelope = components['schemas']['AssetContractEnvelope'];
+export type AssetContractListEnvelope = components['schemas']['AssetContractListEnvelope'];
+export type AssetLeaseWasteItem = components['schemas']['AssetLeaseWasteItem'];
+export type AssetLeaseWasteReport = components['schemas']['AssetLeaseWasteReport'];
+export type AssetLeaseWasteReportEnvelope = components['schemas']['AssetLeaseWasteReportEnvelope'];
+export type CollaborationProviderDescriptor = components['schemas']['CollaborationProviderDescriptor'];
+export type CollaborationProviderListEnvelope = components['schemas']['CollaborationProviderListEnvelope'];
+export type CollaborationFeishuTemplateField = components['schemas']['CollaborationFeishuTemplateField'];
+export type CollaborationFeishuTemplateSpec = components['schemas']['CollaborationFeishuTemplateSpec'];
+export type CollaborationFeishuTemplateListEnvelope = components['schemas']['CollaborationFeishuTemplateListEnvelope'];
+export type CollaborationBinding = components['schemas']['CollaborationBinding'];
+export type CollaborationBindingInput = components['schemas']['CollaborationBindingInput'];
+export type CollaborationBindingEnvelope = components['schemas']['CollaborationBindingEnvelope'];
+export type CollaborationBindingListEnvelope = components['schemas']['CollaborationBindingListEnvelope'];
+export type CollaborationHealthResult = components['schemas']['CollaborationHealthResult'];
+export type CollaborationHealthEnvelope = components['schemas']['CollaborationHealthEnvelope'];
+export type CollaborationTemplateVerifyInput = components['schemas']['CollaborationTemplateVerifyInput'];
+export type CollaborationTemplateVerifyResult = components['schemas']['CollaborationTemplateVerifyResult'];
+export type CollaborationTemplateVerifyEnvelope = components['schemas']['CollaborationTemplateVerifyEnvelope'];
+export type AssetApprovalRule = components['schemas']['AssetApprovalRule'];
+export type AssetApprovalRuleInput = components['schemas']['AssetApprovalRuleInput'];
+export type AssetApprovalRuleEnvelope = components['schemas']['AssetApprovalRuleEnvelope'];
+export type AssetApprovalRuleListEnvelope = components['schemas']['AssetApprovalRuleListEnvelope'];
+export type AssetSelfConfirmInput = components['schemas']['AssetSelfConfirmInput'];
+export type PortalMyAssets = components['schemas']['PortalMyAssets'];
+export type PortalMyAssetsEnvelope = components['schemas']['PortalMyAssetsEnvelope'];
 export type ResponseIdentityError = components['responses']['IdentityError'];
 export type ResponseError = components['responses']['Error'];
 export type ResponseComputeError = components['responses']['ComputeError'];
@@ -89666,6 +91628,1966 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    getAssetOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset overview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetOverviewEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    listAssets: {
+        parameters: {
+            query?: {
+                search?: string;
+                categoryId?: string;
+                locationId?: string;
+                holderUserId?: string;
+                trackingMode?: components["schemas"]["AssetTrackingMode"];
+                ownershipType?: components["schemas"]["AssetOwnershipType"];
+                usageStatus?: components["schemas"]["AssetUsageStatus"];
+                healthStatus?: components["schemas"]["AssetHealthStatus"];
+                lifecycleStatus?: components["schemas"]["AssetLifecycleStatus"];
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Paginated assets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetInput"];
+            };
+        };
+        responses: {
+            /** @description Created asset. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    importAssets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetBatchImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Import result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetBatchImportEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    exportAssets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV asset export. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    listAssetDiscoveryPool: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Discovery pool items. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetDiscoveryListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    adoptAssetDiscoveryDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetAdoptDeviceInput"];
+            };
+        };
+        responses: {
+            /** @description Adopted asset. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listAssetAnomalies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset anomalies. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAnomalyListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    archiveAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archived. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetInput"];
+            };
+        };
+        responses: {
+            /** @description Updated asset. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listAssetEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetEventListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getAssetImpactAnalysis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Federated impact analysis. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetImpactEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listAssetIdentifiers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset identifiers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetIdentifierListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    bindAssetIdentifier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetIdentifierBindInput"];
+            };
+        };
+        responses: {
+            /** @description Bound identifier. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetIdentifierEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listAssetRuntimeLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Runtime links. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRuntimeLinkListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    upsertAssetRuntimeLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetRuntimeLinkInput"];
+            };
+        };
+        responses: {
+            /** @description Runtime link saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRuntimeLinkEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    isolateAssetEndpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetIsolateInput"];
+            };
+        };
+        responses: {
+            /** @description Isolation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetIsolateEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listAssetCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset categories. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCategoryListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createAssetCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetCategoryInput"];
+            };
+        };
+        responses: {
+            /** @description Created category. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCategoryEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    deleteAssetCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    updateAssetCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetCategoryInput"];
+            };
+        };
+        responses: {
+            /** @description Updated category. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetCategoryEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listAssetLocations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset locations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetLocationListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createAssetLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetLocationInput"];
+            };
+        };
+        responses: {
+            /** @description Created location. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetLocationEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getAssetLocationByQR: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                qrCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Location and checklist assets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetLocationChecklistEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    deleteAssetLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                locationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    updateAssetLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                locationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetLocationInput"];
+            };
+        };
+        responses: {
+            /** @description Updated location. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetLocationEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listAssetIdentifierStock: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["AssetIdentifierKind"];
+                batchId?: string;
+                status?: components["schemas"]["AssetIdentifierStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Identifier stock list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetIdentifierListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    importAssetIdentifierStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetIdentifierStockImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Import summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetBatchImportEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    voidAssetIdentifier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identifierId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetIdentifierVoidInput"];
+            };
+        };
+        responses: {
+            /** @description Voided identifier. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetIdentifierEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listAssetConsumableStocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Consumable stocks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetConsumableStockListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createAssetConsumableStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetConsumableStockInput"];
+            };
+        };
+        responses: {
+            /** @description Created stock. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetConsumableStockEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    moveAssetConsumableStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stockId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetConsumableMoveInput"];
+            };
+        };
+        responses: {
+            /** @description Updated stock. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetConsumableStockEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listAssetConsumableLedger: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                stockId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ledger entries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetConsumableLedgerListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    listAssetRequests: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["AssetRequestStatus"];
+                requestKind?: components["schemas"]["AssetRequestKind"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRequestListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createAssetRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetRequestInput"];
+            };
+        };
+        responses: {
+            /** @description Created request. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRequestEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+        };
+    };
+    getAssetRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset request detail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRequestEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    submitAssetRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Submitted request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRequestEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    approveAssetRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetApproveInput"];
+            };
+        };
+        responses: {
+            /** @description Decided request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRequestEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    fulfillAssetRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetFulfillInput"];
+            };
+        };
+        responses: {
+            /** @description Request pending signoff. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRequestEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    signoffAssetRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetSignoffInput"];
+            };
+        };
+        responses: {
+            /** @description Completed request and signoff evidence. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRequestEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    cancelAssetRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AssetCancelInput"];
+            };
+        };
+        responses: {
+            /** @description Canceled request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRequestEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    syncAssetRequestApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reconciled request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRequestEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    resendAssetRequestSignoff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Updated request with fresh token expiry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRequestEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    downloadAssetRequestReceiptPDF: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description PDF receipt. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listAssetAudits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset audits. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAuditListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createAssetAudit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetAuditInput"];
+            };
+        };
+        responses: {
+            /** @description Created audit. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAuditEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getAssetAudit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                auditId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset audit. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAuditEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    startAssetAudit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                auditId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Running audit. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAuditEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listAssetAuditItems: {
+        parameters: {
+            query?: {
+                auditTrack?: components["schemas"]["AssetAuditTrack"];
+                resultStatus?: components["schemas"]["AssetAuditResultStatus"];
+                mineOnly?: boolean;
+            };
+            header?: never;
+            path: {
+                auditId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Audit items. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAuditItemListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    verifyAssetAuditQR: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                auditId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetAuditVerifyQRInput"];
+            };
+        };
+        responses: {
+            /** @description Verified item. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAuditItemEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    verifyAssetAuditRoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                auditId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetAuditVerifyRoomInput"];
+            };
+        };
+        responses: {
+            /** @description Updated room audit items. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAuditItemListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    importAssetAuditRFID: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                auditId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetAuditRFIDImportInput"];
+            };
+        };
+        responses: {
+            /** @description RFID reconciliation report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAuditRFIDImportEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    resolveAssetAuditItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                auditId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetAuditResolveInput"];
+            };
+        };
+        responses: {
+            /** @description Resolved audit item. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAuditItemEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    completeAssetAudit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                auditId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Completed audit. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAuditEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    listAssetContracts: {
+        parameters: {
+            query?: {
+                contractKind?: components["schemas"]["AssetContractKind"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset contracts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetContractListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createAssetContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetContractInput"];
+            };
+        };
+        responses: {
+            /** @description Created contract. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetContractEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getAssetLeaseWasteReport: {
+        parameters: {
+            query?: {
+                offlineDays?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lease waste report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetLeaseWasteReportEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getAssetContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset contract. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetContractEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    updateAssetContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contractId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetContractInput"];
+            };
+        };
+        responses: {
+            /** @description Updated contract. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetContractEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listCollaborationProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Collaboration providers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollaborationProviderListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    listCollaborationFeishuTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recommended Feishu approval templates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollaborationFeishuTemplateListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    listCollaborationBindings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Collaboration bindings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollaborationBindingListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createCollaborationBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollaborationBindingInput"];
+            };
+        };
+        responses: {
+            /** @description Created binding. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollaborationBindingEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    getCollaborationBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bindingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Collaboration binding. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollaborationBindingEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    deleteCollaborationBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bindingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    updateCollaborationBinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bindingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollaborationBindingInput"];
+            };
+        };
+        responses: {
+            /** @description Updated binding. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollaborationBindingEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    checkCollaborationBindingHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bindingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Health check result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollaborationHealthEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    verifyCollaborationApprovalTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bindingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollaborationTemplateVerifyInput"];
+            };
+        };
+        responses: {
+            /** @description Template verification result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollaborationTemplateVerifyEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    listAssetApprovalRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Approval rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetApprovalRuleListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    upsertAssetApprovalRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetApprovalRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Saved approval rule. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetApprovalRuleEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    verifyCollaborationWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                providerId: string;
+                bindingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Challenge response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    receiveCollaborationWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                providerId: string;
+                bindingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StructuredJSONValue"];
+            };
+        };
+        responses: {
+            /** @description Webhook processed or challenge returned. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StructuredJSONValue"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    getMyPortalAssets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Personal asset summary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalMyAssetsEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    selfConfirmPortalAuditItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetSelfConfirmInput"];
+            };
+        };
+        responses: {
+            /** @description Updated audit item. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetAuditItemEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    createMyPortalAssetRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssetRequestInput"];
+            };
+        };
+        responses: {
+            /** @description Created request. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetRequestEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
         };
     };
 }

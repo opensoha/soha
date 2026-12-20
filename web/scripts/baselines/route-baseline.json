@@ -5,6 +5,7 @@
     "registry": "src/routes/registry.ts",
     "manifests": [
       "src/features/access/routes.ts",
+      "src/features/asset/routes.ts",
       "src/features/auth/routes.ts",
       "src/features/companion/routes.ts",
       "src/features/compute/routes.ts",
@@ -19,6 +20,7 @@
       "src/features/identity/providers/routes.ts",
       "src/features/identity/routes.ts",
       "src/features/identity/software/routes.ts",
+      "src/features/mobile-assets/routes.ts",
       "src/features/network-access/routes.ts",
       "src/features/observability/alerts/routes.ts",
       "src/features/observability/dashboards/routes.ts",
@@ -55,14 +57,14 @@
     ]
   },
   "summary": {
-    "runtimePaths": 284,
-    "metadataPaths": 284,
-    "overlappingPaths": 284,
+    "runtimePaths": 294,
+    "metadataPaths": 294,
+    "overlappingPaths": 294,
     "runtimeOnlyPaths": 0,
     "metadataOnlyPaths": 0,
     "inlineJsxPaths": 0,
-    "lazyRouteLoads": 237,
-    "lazySourceModules": 226
+    "lazyRouteLoads": 246,
+    "lazySourceModules": 235
   },
   "paths": {
     "runtime": [
@@ -110,6 +112,13 @@
       "/applications/:applicationId",
       "/applications/:applicationId/application-environments/:applicationEnvironmentId/workloads/:workloadName",
       "/applications/:applicationId/workflows/design",
+      "/assets",
+      "/assets/audits",
+      "/assets/contracts",
+      "/assets/items",
+      "/assets/overview",
+      "/assets/requests",
+      "/assets/settings",
       "/auth/browser-handoff/:handoffId",
       "/auth/device",
       "/auth/oidc/callback",
@@ -194,6 +203,9 @@
       "/internal-workbench/software",
       "/login",
       "/login/callback",
+      "/m/assets/audit/:auditId",
+      "/m/assets/scan/:code",
+      "/m/assets/signoff/:requestId",
       "/manifests",
       "/monitoring-workbench",
       "/monitoring-workbench/alerting",
@@ -396,6 +408,13 @@
       "/applications/:applicationId",
       "/applications/:applicationId/application-environments/:applicationEnvironmentId/workloads/:workloadName",
       "/applications/:applicationId/workflows/design",
+      "/assets",
+      "/assets/audits",
+      "/assets/contracts",
+      "/assets/items",
+      "/assets/overview",
+      "/assets/requests",
+      "/assets/settings",
       "/auth/browser-handoff/:handoffId",
       "/auth/device",
       "/auth/oidc/callback",
@@ -480,6 +499,9 @@
       "/internal-workbench/software",
       "/login",
       "/login/callback",
+      "/m/assets/audit/:auditId",
+      "/m/assets/scan/:code",
+      "/m/assets/signoff/:requestId",
       "/manifests",
       "/monitoring-workbench",
       "/monitoring-workbench/alerting",
@@ -682,6 +704,13 @@
       "/applications/:applicationId",
       "/applications/:applicationId/application-environments/:applicationEnvironmentId/workloads/:workloadName",
       "/applications/:applicationId/workflows/design",
+      "/assets",
+      "/assets/audits",
+      "/assets/contracts",
+      "/assets/items",
+      "/assets/overview",
+      "/assets/requests",
+      "/assets/settings",
       "/auth/browser-handoff/:handoffId",
       "/auth/device",
       "/auth/oidc/callback",
@@ -766,6 +795,9 @@
       "/internal-workbench/software",
       "/login",
       "/login/callback",
+      "/m/assets/audit/:auditId",
+      "/m/assets/scan/:code",
+      "/m/assets/signoff/:requestId",
       "/manifests",
       "/monitoring-workbench",
       "/monitoring-workbench/alerting",
@@ -1058,6 +1090,36 @@
         "exportName": "ArtifactCenterHub",
         "moduleExport": "ArtifactCenterHub",
         "source": "@/features/delivery/hubs/artifact-center-hub"
+      },
+      {
+        "exportName": "AssetAuditsPage",
+        "moduleExport": "AssetAuditsPage",
+        "source": "@/features/asset/audits-page"
+      },
+      {
+        "exportName": "AssetContractsPage",
+        "moduleExport": "AssetContractsPage",
+        "source": "@/features/asset/contracts-page"
+      },
+      {
+        "exportName": "AssetItemsPage",
+        "moduleExport": "AssetItemsPage",
+        "source": "@/features/asset/items-page"
+      },
+      {
+        "exportName": "AssetOverviewPage",
+        "moduleExport": "AssetOverviewPage",
+        "source": "@/features/asset/overview-page"
+      },
+      {
+        "exportName": "AssetRequestsPage",
+        "moduleExport": "AssetRequestsPage",
+        "source": "@/features/asset/requests-page"
+      },
+      {
+        "exportName": "AssetSettingsPage",
+        "moduleExport": "AssetSettingsPage",
+        "source": "@/features/asset/settings-page"
       },
       {
         "exportName": "BackendTLSPolicyDetailPage",
@@ -1503,6 +1565,21 @@
         "exportName": "MenusPage",
         "moduleExport": "MenusPage",
         "source": "@/features/system/menus/page"
+      },
+      {
+        "exportName": "MobileAssetAuditPage",
+        "moduleExport": "MobileAssetAuditPage",
+        "source": "@/features/mobile-assets/audit-page"
+      },
+      {
+        "exportName": "MobileAssetScanPage",
+        "moduleExport": "MobileAssetScanPage",
+        "source": "@/features/mobile-assets/scan-page"
+      },
+      {
+        "exportName": "MobileAssetSignoffPage",
+        "moduleExport": "MobileAssetSignoffPage",
+        "source": "@/features/mobile-assets/signoff-page"
       },
       {
         "exportName": "MonitoringPage",
@@ -2121,6 +2198,12 @@
       "@/features/access/roles/page",
       "@/features/access/teams/page",
       "@/features/access/users/page",
+      "@/features/asset/audits-page",
+      "@/features/asset/contracts-page",
+      "@/features/asset/items-page",
+      "@/features/asset/overview-page",
+      "@/features/asset/requests-page",
+      "@/features/asset/settings-page",
       "@/features/auth/about-page",
       "@/features/auth/browser-handoff-page",
       "@/features/auth/cli-device-page",
@@ -2186,6 +2269,9 @@
       "@/features/identity/overview/page",
       "@/features/identity/providers/list-page",
       "@/features/identity/software/page",
+      "@/features/mobile-assets/audit-page",
+      "@/features/mobile-assets/scan-page",
+      "@/features/mobile-assets/signoff-page",
       "@/features/network-access/admission-settings-redirect",
       "@/features/network-access/content-transfers/page",
       "@/features/network-access/endpoint-devices-redirect",
@@ -2349,6 +2435,12 @@
       "@/features/access/roles/page": ["AccessRolesPage"],
       "@/features/access/teams/page": ["AccessTeamsPage"],
       "@/features/access/users/page": ["AccessUsersPage"],
+      "@/features/asset/audits-page": ["AssetAuditsPage"],
+      "@/features/asset/contracts-page": ["AssetContractsPage"],
+      "@/features/asset/items-page": ["AssetItemsPage"],
+      "@/features/asset/overview-page": ["AssetOverviewPage"],
+      "@/features/asset/requests-page": ["AssetRequestsPage"],
+      "@/features/asset/settings-page": ["AssetSettingsPage"],
       "@/features/auth/about-page": ["AboutPage"],
       "@/features/auth/browser-handoff-page": ["BrowserHandoffPage"],
       "@/features/auth/cli-device-page": ["CLIDevicePage"],
@@ -2419,6 +2511,9 @@
       "@/features/identity/overview/page": ["IdentityOverviewPage"],
       "@/features/identity/providers/list-page": ["IdentityProvidersPage"],
       "@/features/identity/software/page": ["SoftwareLibraryPage"],
+      "@/features/mobile-assets/audit-page": ["MobileAssetAuditPage"],
+      "@/features/mobile-assets/scan-page": ["MobileAssetScanPage"],
+      "@/features/mobile-assets/signoff-page": ["MobileAssetSignoffPage"],
       "@/features/network-access/admission-settings-redirect": [
         "network-access-nas-bindings:default",
         "network-access-radius-services:default",
@@ -2677,5 +2772,5 @@
       "@/features/virtualization/virtual-machines/list-page": ["VirtualizationVmsPage"]
     }
   },
-  "generatedAt": "2026-12-19T10:14:25.703Z"
+  "generatedAt": "2026-12-19T19:07:13.646Z"
 }

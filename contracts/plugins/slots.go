@@ -10,6 +10,7 @@ const (
 	SlotObserveSignalProvider    PluginSlotKind = "observe.signal-provider"
 	SlotIdentityCredentialBroker PluginSlotKind = "identity.credential-broker"
 	SlotNetworkProxyEngine       PluginSlotKind = "network.proxy-engine"
+	SlotCollaborationProvider    PluginSlotKind = "collaboration.provider"
 )
 
 var pluginSlots = []string{
@@ -18,6 +19,7 @@ var pluginSlots = []string{
 	SlotObserveSignalProvider,
 	SlotIdentityCredentialBroker,
 	SlotNetworkProxyEngine,
+	SlotCollaborationProvider,
 }
 
 // PluginBundleMode identifies how a desktop-capable plugin is delivered.

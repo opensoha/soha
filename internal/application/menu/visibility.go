@@ -32,6 +32,8 @@ func workbenchPermissionForMenu(item domainmenu.Record) string {
 		return appaccess.PermWorkbenchSettingsView
 	case hasMenuPathPrefix(path, []string{"/identity", "/internal-workbench", "/network-access"}):
 		return appaccess.PermWorkbenchSecurityView
+	case hasMenuPathPrefix(path, []string{"/assets"}):
+		return appaccess.PermWorkbenchAssetView
 	default:
 		return ""
 	}
@@ -66,6 +68,7 @@ func permissionRuleForMenu(item domainmenu.Record) (visibilityRule, bool) {
 		virtualizationAccessMenuRule,
 		identitySystemMenuRule,
 		platformFamilyMenuRule,
+		assetMenuRule,
 	}
 	for _, resolve := range resolvers {
 		if rule, ok := resolve(item.ID); ok {
@@ -663,4 +666,17 @@ func PermissionRuleKeys(item domainmenu.Record) (permissions []string, required 
 		return nil, nil, false
 	}
 	return append([]string(nil), rule.permissions...), append([]string(nil), rule.requiredPermissions...), true
+}
+
+func assetMenuRule(menuID string) (visibilityRule, bool) {
+	switch menuID {
+	case "asset-workbench":
+		return visibilityRule{permissions: []string{appaccess.PermWorkbenchAssetView}}, true
+	case "asset-overview", "asset-items", "asset-requests", "asset-audits", "asset-contracts":
+		return visibilityRule{permissions: []string{appaccess.PermAssetAssetsView}}, true
+	case "asset-settings":
+		return visibilityRule{permissions: []string{appaccess.PermAssetAssetsManage, appaccess.PermAssetCollaborationManage}}, true
+	default:
+		return visibilityRule{}, false
+	}
 }

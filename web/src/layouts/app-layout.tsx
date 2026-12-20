@@ -241,6 +241,12 @@ function buildWorkbenchOptions(localeCode: 'zh_CN' | 'en_US'): WorkbenchOption[]
         icon: resolveWorkbenchIcon('security'),
       },
       {
+        key: 'asset',
+        label: 'Asset Management',
+        description: 'Fixed assets, IT endpoints, leasing, consumables, and audits',
+        icon: resolveWorkbenchIcon('asset'),
+      },
+      {
         key: 'settings',
         label: 'Settings Center',
         description: 'Login, branding, monitoring, and AI settings',
@@ -296,6 +302,12 @@ function buildWorkbenchOptions(localeCode: 'zh_CN' | 'en_US'): WorkbenchOption[]
       label: '内网工作台',
       description: '身份提供商、应用目录与接入集成',
       icon: resolveWorkbenchIcon('security'),
+    },
+    {
+      key: 'asset',
+      label: '资产工作台',
+      description: '固定资产、IT 终端、租借、耗材与四轨盘点',
+      icon: resolveWorkbenchIcon('asset'),
     },
     {
       key: 'settings',

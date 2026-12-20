@@ -1027,6 +1027,7 @@ var configDefaults = []struct {
 	{"modules.virtualization.enabled", true},
 	{"modules.docker.enabled", true},
 	{"modules.security.enabled", true},
+	{"modules.asset.enabled", true},
 	{"modules.cmdb.enabled", false},
 	{"assets.web.mode", "embed"},
 	{"assets.web.dir", "internal/staticassets/web/dist"},

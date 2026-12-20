@@ -40626,6 +40626,1513 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  # --- Task155: Enterprise Asset Management & Collaboration ---
+  /assets/overview:
+    get:
+      tags: [ Asset ]
+      operationId: getAssetOverview
+      summary: Get asset workbench overview metrics and alerts.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.view ]
+      responses:
+        "200":
+          description: Asset overview.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetOverviewEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /assets:
+    get:
+      tags: [ Asset ]
+      operationId: listAssets
+      summary: List assets with orthogonal status and view filters.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.view ]
+      parameters:
+        - { name: search, in: query, required: false, schema: { type: string } }
+        - { name: categoryId, in: query, required: false, schema: { type: string } }
+        - { name: locationId, in: query, required: false, schema: { type: string } }
+        - { name: holderUserId, in: query, required: false, schema: { type: string } }
+        - { name: trackingMode, in: query, required: false, schema: { $ref: "#/components/schemas/AssetTrackingMode" } }
+        - { name: ownershipType, in: query, required: false, schema: { $ref: "#/components/schemas/AssetOwnershipType" } }
+        - { name: usageStatus, in: query, required: false, schema: { $ref: "#/components/schemas/AssetUsageStatus" } }
+        - { name: healthStatus, in: query, required: false, schema: { $ref: "#/components/schemas/AssetHealthStatus" } }
+        - { name: lifecycleStatus, in: query, required: false, schema: { $ref: "#/components/schemas/AssetLifecycleStatus" } }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1 } }
+        - { name: pageSize, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        "200":
+          description: Paginated assets.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetListEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [ Asset ]
+      operationId: createAsset
+      summary: Create an asset record.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.manage ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetInput" }
+      responses:
+        "201":
+          description: Created asset.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /assets/import:
+    post:
+      tags: [ Asset ]
+      operationId: importAssets
+      summary: Batch import assets from structured rows.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.manage ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetBatchImportRequest" }
+      responses:
+        "200":
+          description: Import result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetBatchImportEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /assets/export:
+    get:
+      tags: [ Asset ]
+      operationId: exportAssets
+      summary: Export assets as CSV.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.view ]
+      responses:
+        "200":
+          description: CSV asset export.
+          content:
+            text/csv:
+              schema: { type: string }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /assets/discovery-pool:
+    get:
+      tags: [ Asset ]
+      operationId: listAssetDiscoveryPool
+      summary: List observed network terminal devices pending asset reconciliation.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.view ]
+      responses:
+        "200":
+          description: Discovery pool items.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetDiscoveryListEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /assets/discovery-pool/{deviceId}/adopt:
+    post:
+      tags: [ Asset ]
+      operationId: adoptAssetDiscoveryDevice
+      summary: Adopt a discovered terminal device into the asset ledger.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.manage ]
+      parameters:
+        - { name: deviceId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetAdoptDeviceInput" }
+      responses:
+        "201":
+          description: Adopted asset.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /assets/anomalies:
+    get:
+      tags: [ Asset ]
+      operationId: listAssetAnomalies
+      summary: List reconciliation anomalies between ledger and terminal observations.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.view ]
+      responses:
+        "200":
+          description: Asset anomalies.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetAnomalyListEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /assets/{assetId}:
+    get:
+      tags: [ Asset ]
+      operationId: getAsset
+      summary: Get asset detail by ID.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.view ]
+      parameters:
+        - { name: assetId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "200":
+          description: Asset detail.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [ Asset ]
+      operationId: updateAsset
+      summary: Update an asset record with optimistic locking.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.manage ]
+      parameters:
+        - { name: assetId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetInput" }
+      responses:
+        "200":
+          description: Updated asset.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [ Asset ]
+      operationId: archiveAsset
+      summary: Soft-archive an asset record.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.manage ]
+      parameters:
+        - { name: assetId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "204": { description: Archived. }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /assets/{assetId}/events:
+    get:
+      tags: [ Asset ]
+      operationId: listAssetEvents
+      summary: List immutable lifecycle events for an asset.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.view ]
+      parameters:
+        - { name: assetId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "200":
+          description: Asset events.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetEventListEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /assets/{assetId}/impact:
+    get:
+      tags: [ Asset ]
+      operationId: getAssetImpactAnalysis
+      summary: Get federated CMDB impact analysis for an infrastructure asset.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.view ]
+      parameters:
+        - { name: assetId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "200":
+          description: Federated impact analysis.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetImpactEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /assets/{assetId}/identifiers:
+    get:
+      tags: [ Asset ]
+      operationId: listAssetIdentifiers
+      summary: List identifiers bound to an asset.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.view ]
+      parameters:
+        - { name: assetId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "200":
+          description: Asset identifiers.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetIdentifierListEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [ Asset ]
+      operationId: bindAssetIdentifier
+      summary: Bind a new or stocked identifier to an asset.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.manage ]
+      parameters:
+        - { name: assetId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetIdentifierBindInput" }
+      responses:
+        "201":
+          description: Bound identifier.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetIdentifierEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /assets/{assetId}/runtime-links:
+    get:
+      tags: [ Asset ]
+      operationId: listAssetRuntimeLinks
+      summary: List federated runtime anchor links for an asset.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.view ]
+      parameters:
+        - { name: assetId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "200":
+          description: Runtime links.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetRuntimeLinkListEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [ Asset ]
+      operationId: upsertAssetRuntimeLink
+      summary: Create or update a manual runtime anchor link for an asset.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.manage ]
+      parameters:
+        - { name: assetId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetRuntimeLinkInput" }
+      responses:
+        "200":
+          description: Runtime link saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetRuntimeLinkEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /assets/{assetId}/isolate:
+    post:
+      tags: [ Asset ]
+      operationId: isolateAssetEndpoint
+      summary: Trigger network isolation for a lost or overdue unreturned IT asset.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.endpoint.isolate ]
+      parameters:
+        - { name: assetId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetIsolateInput" }
+      responses:
+        "200":
+          description: Isolation result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetIsolateEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /asset-categories:
+    get:
+      tags: [ Asset ]
+      operationId: listAssetCategories
+      summary: List asset categories.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.view ]
+      responses:
+        "200":
+          description: Asset categories.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetCategoryListEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [ Asset ]
+      operationId: createAssetCategory
+      summary: Create an asset category.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.manage ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetCategoryInput" }
+      responses:
+        "201":
+          description: Created category.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetCategoryEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /asset-categories/{categoryId}:
+    patch:
+      tags: [ Asset ]
+      operationId: updateAssetCategory
+      summary: Update an asset category.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.manage ]
+      parameters:
+        - { name: categoryId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetCategoryInput" }
+      responses:
+        "200":
+          description: Updated category.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetCategoryEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [ Asset ]
+      operationId: deleteAssetCategory
+      summary: Delete an unused asset category.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.manage ]
+      parameters:
+        - { name: categoryId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /asset-locations:
+    get:
+      tags: [ Asset ]
+      operationId: listAssetLocations
+      summary: List hierarchical asset locations.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.view ]
+      responses:
+        "200":
+          description: Asset locations.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetLocationListEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [ Asset ]
+      operationId: createAssetLocation
+      summary: Create an asset location node.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.manage ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetLocationInput" }
+      responses:
+        "201":
+          description: Created location.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetLocationEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /asset-locations/by-qr/{qrCode}:
+    get:
+      tags: [ Asset ]
+      operationId: getAssetLocationByQR
+      summary: Resolve a room or area QR code and list its assigned assets.
+      x-soha-permissions:
+        mode: all
+        keys: [ identity.portal.view ]
+      parameters:
+        - { name: qrCode, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "200":
+          description: Location and checklist assets.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetLocationChecklistEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /asset-locations/{locationId}:
+    patch:
+      tags: [ Asset ]
+      operationId: updateAssetLocation
+      summary: Update an asset location node.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.manage ]
+      parameters:
+        - { name: locationId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetLocationInput" }
+      responses:
+        "200":
+          description: Updated location.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetLocationEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [ Asset ]
+      operationId: deleteAssetLocation
+      summary: Delete an unused asset location node.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.manage ]
+      parameters:
+        - { name: locationId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /asset-identifiers/stock:
+    get:
+      tags: [ Asset ]
+      operationId: listAssetIdentifierStock
+      summary: List pre-encoded idle identifier stock.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.view ]
+      parameters:
+        - { name: kind, in: query, required: false, schema: { $ref: "#/components/schemas/AssetIdentifierKind" } }
+        - { name: batchId, in: query, required: false, schema: { type: string } }
+        - { name: status, in: query, required: false, schema: { $ref: "#/components/schemas/AssetIdentifierStatus" } }
+      responses:
+        "200":
+          description: Identifier stock list.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetIdentifierListEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /asset-identifiers/import-stock:
+    post:
+      tags: [ Asset ]
+      operationId: importAssetIdentifierStock
+      summary: Batch import pre-encoded QR/barcode/RFID EPC stock tags.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.manage ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetIdentifierStockImportRequest" }
+      responses:
+        "200":
+          description: Import summary.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetBatchImportEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /asset-identifiers/{identifierId}/void:
+    post:
+      tags: [ Asset ]
+      operationId: voidAssetIdentifier
+      summary: Void a damaged or replaced identifier.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.manage ]
+      parameters:
+        - { name: identifierId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetIdentifierVoidInput" }
+      responses:
+        "200":
+          description: Voided identifier.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetIdentifierEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /asset-consumables/stocks:
+    get:
+      tags: [ Asset ]
+      operationId: listAssetConsumableStocks
+      summary: List bulk consumable stocks across warehouses.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.view ]
+      responses:
+        "200":
+          description: Consumable stocks.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetConsumableStockListEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [ Asset ]
+      operationId: createAssetConsumableStock
+      summary: Initialize a bulk consumable stock record in a warehouse.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.manage ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetConsumableStockInput" }
+      responses:
+        "201":
+          description: Created stock.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetConsumableStockEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /asset-consumables/stocks/{stockId}/move:
+    post:
+      tags: [ Asset ]
+      operationId: moveAssetConsumableStock
+      summary: Record an inbound, outbound, or adjustment movement for consumable stock.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.manage ]
+      parameters:
+        - { name: stockId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetConsumableMoveInput" }
+      responses:
+        "200":
+          description: Updated stock.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetConsumableStockEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /asset-consumables/stocks/{stockId}/ledger:
+    get:
+      tags: [ Asset ]
+      operationId: listAssetConsumableLedger
+      summary: List immutable movement ledger for consumable stock.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.view ]
+      parameters:
+        - { name: stockId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "200":
+          description: Ledger entries.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetConsumableLedgerListEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /asset-requests:
+    get:
+      tags: [ Asset ]
+      operationId: listAssetRequests
+      summary: List asset lifecycle requests.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.view ]
+      parameters:
+        - { name: status, in: query, required: false, schema: { $ref: "#/components/schemas/AssetRequestStatus" } }
+        - { name: requestKind, in: query, required: false, schema: { $ref: "#/components/schemas/AssetRequestKind" } }
+      responses:
+        "200":
+          description: Asset requests.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetRequestListEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [ Asset ]
+      operationId: createAssetRequest
+      summary: Create an asset lifecycle request (claim, replace, borrow, return, transfer, repair, scrap).
+      x-soha-permissions:
+        mode: all
+        keys: [ identity.portal.view ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetRequestInput" }
+      responses:
+        "201":
+          description: Created request.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetRequestEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /asset-requests/{requestId}:
+    get:
+      tags: [ Asset ]
+      operationId: getAssetRequest
+      summary: Get an asset request with signoff details.
+      x-soha-permissions:
+        mode: all
+        keys: [ identity.portal.view ]
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "200":
+          description: Asset request detail.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetRequestEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /asset-requests/{requestId}/submit:
+    post:
+      tags: [ Asset ]
+      operationId: submitAssetRequest
+      summary: Submit a draft asset request into approval routing.
+      x-soha-permissions:
+        mode: all
+        keys: [ identity.portal.view ]
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "200":
+          description: Submitted request.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetRequestEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /asset-requests/{requestId}/approve:
+    post:
+      tags: [ Asset ]
+      operationId: approveAssetRequest
+      summary: Approve or reject a soha_native asset request.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.requests.approve ]
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetApproveInput" }
+      responses:
+        "200":
+          description: Decided request.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetRequestEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /asset-requests/{requestId}/fulfill:
+    post:
+      tags: [ Asset ]
+      operationId: fulfillAssetRequest
+      summary: Bind concrete asset SN(s) and issue a one-time signoff token card.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.requests.fulfill ]
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetFulfillInput" }
+      responses:
+        "200":
+          description: Request pending signoff.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetRequestEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /asset-requests/{requestId}/signoff:
+    post:
+      tags: [ Asset ]
+      operationId: signoffAssetRequest
+      summary: Submit handwritten Canvas signature and complete atomic handover.
+      x-soha-permissions:
+        mode: all
+        keys: [ identity.portal.view ]
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetSignoffInput" }
+      responses:
+        "200":
+          description: Completed request and signoff evidence.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetRequestEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /asset-requests/{requestId}/cancel:
+    post:
+      tags: [ Asset ]
+      operationId: cancelAssetRequest
+      summary: Cancel an open asset request and cancel external approval if applicable.
+      x-soha-permissions:
+        mode: all
+        keys: [ identity.portal.view ]
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetCancelInput" }
+      responses:
+        "200":
+          description: Canceled request.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetRequestEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /asset-requests/{requestId}/sync-approval:
+    post:
+      tags: [ Asset ]
+      operationId: syncAssetRequestApproval
+      summary: Manually reconcile external IM approval status.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.requests.fulfill ]
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "200":
+          description: Reconciled request.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetRequestEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /asset-requests/{requestId}/resend-signoff:
+    post:
+      tags: [ Asset ]
+      operationId: resendAssetRequestSignoff
+      summary: Regenerate one-time signoff token and resend IM signoff card.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.requests.fulfill ]
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "200":
+          description: Updated request with fresh token expiry.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetRequestEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /asset-requests/{requestId}/receipt.pdf:
+    get:
+      tags: [ Asset ]
+      operationId: downloadAssetRequestReceiptPDF
+      summary: Download immutable PDF receipt for a signed asset request.
+      x-soha-permissions:
+        mode: all
+        keys: [ identity.portal.view ]
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "200":
+          description: PDF receipt.
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /asset-audits:
+    get:
+      tags: [ Asset ]
+      operationId: listAssetAudits
+      summary: List 4-track asset audits.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.view ]
+      responses:
+        "200":
+          description: Asset audits.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetAuditListEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [ Asset ]
+      operationId: createAssetAudit
+      summary: Create a draft asset audit.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.audits.manage ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetAuditInput" }
+      responses:
+        "201":
+          description: Created audit.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetAuditEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /asset-audits/{auditId}:
+    get:
+      tags: [ Asset ]
+      operationId: getAssetAudit
+      summary: Get an asset audit summary.
+      x-soha-permissions:
+        mode: all
+        keys: [ identity.portal.view ]
+      parameters:
+        - { name: auditId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "200":
+          description: Asset audit.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetAuditEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /asset-audits/{auditId}/start:
+    post:
+      tags: [ Asset ]
+      operationId: startAssetAudit
+      summary: Freeze baseline, auto-verify online terminals, and send aggregated IM self-audit cards.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.audits.manage ]
+      parameters:
+        - { name: auditId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "200":
+          description: Running audit.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetAuditEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+  /asset-audits/{auditId}/items:
+    get:
+      tags: [ Asset ]
+      operationId: listAssetAuditItems
+      summary: List audit items filtered by track or result status.
+      x-soha-permissions:
+        mode: all
+        keys: [ identity.portal.view ]
+      parameters:
+        - { name: auditId, in: path, required: true, schema: { type: string, minLength: 1 } }
+        - { name: auditTrack, in: query, required: false, schema: { $ref: "#/components/schemas/AssetAuditTrack" } }
+        - { name: resultStatus, in: query, required: false, schema: { $ref: "#/components/schemas/AssetAuditResultStatus" } }
+        - { name: mineOnly, in: query, required: false, schema: { type: boolean } }
+      responses:
+        "200":
+          description: Audit items.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetAuditItemListEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+  /asset-audits/{auditId}/verify-qr:
+    post:
+      tags: [ Asset ]
+      operationId: verifyAssetAuditQR
+      summary: Verify a single asset in an audit via QR, barcode, or NFC scan.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.audits.manage ]
+      parameters:
+        - { name: auditId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetAuditVerifyQRInput" }
+      responses:
+        "200":
+          description: Verified item.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetAuditItemEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /asset-audits/{auditId}/verify-room:
+    post:
+      tags: [ Asset ]
+      operationId: verifyAssetAuditRoom
+      summary: Verify a room checklist batch with optional panorama photo evidence.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.audits.manage ]
+      parameters:
+        - { name: auditId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetAuditVerifyRoomInput" }
+      responses:
+        "200":
+          description: Updated room audit items.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetAuditItemListEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /asset-audits/{auditId}/import-rfid:
+    post:
+      tags: [ Asset ]
+      operationId: importAssetAuditRFID
+      summary: Import deduplicated UHF RFID EPC batch from Bluetooth HID or CSV export.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.audits.manage ]
+      parameters:
+        - { name: auditId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetAuditRFIDImportInput" }
+      responses:
+        "200":
+          description: RFID reconciliation report.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetAuditRFIDImportEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /asset-audits/{auditId}/resolve:
+    post:
+      tags: [ Asset ]
+      operationId: resolveAssetAuditItem
+      summary: Resolve an audit discrepancy.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.audits.manage ]
+      parameters:
+        - { name: auditId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetAuditResolveInput" }
+      responses:
+        "200":
+          description: Resolved audit item.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetAuditItemEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /asset-audits/{auditId}/complete:
+    post:
+      tags: [ Asset ]
+      operationId: completeAssetAudit
+      summary: Finalize an asset audit and generate summary statistics.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.audits.manage ]
+      parameters:
+        - { name: auditId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "200":
+          description: Completed audit.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetAuditEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /asset-contracts:
+    get:
+      tags: [ Asset ]
+      operationId: listAssetContracts
+      summary: List unified purchase, lease, maintenance, and subscription contracts.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.view ]
+      parameters:
+        - { name: contractKind, in: query, required: false, schema: { $ref: "#/components/schemas/AssetContractKind" } }
+      responses:
+        "200":
+          description: Asset contracts.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetContractListEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [ Asset ]
+      operationId: createAssetContract
+      summary: Create an asset contract.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.contracts.manage ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetContractInput" }
+      responses:
+        "201":
+          description: Created contract.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetContractEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /asset-contracts/lease-waste-report:
+    get:
+      tags: [ Asset ]
+      operationId: getAssetLeaseWasteReport
+      summary: Summarize leased assets that are idle or offline beyond the waste threshold.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.view ]
+      parameters:
+        - { name: offlineDays, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 365 } }
+      responses:
+        "200":
+          description: Lease waste report.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetLeaseWasteReportEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /asset-contracts/{contractId}:
+    get:
+      tags: [ Asset ]
+      operationId: getAssetContract
+      summary: Get an asset contract by ID.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.assets.view ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "200":
+          description: Asset contract.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetContractEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [ Asset ]
+      operationId: updateAssetContract
+      summary: Update an asset contract.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.contracts.manage ]
+      parameters:
+        - { name: contractId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetContractInput" }
+      responses:
+        "200":
+          description: Updated contract.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetContractEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /collaboration/providers:
+    get:
+      tags: [ Collaboration ]
+      operationId: listCollaborationProviders
+      summary: List built-in and Marketplace collaboration providers.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.collaboration.manage ]
+      responses:
+        "200":
+          description: Collaboration providers.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CollaborationProviderListEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /collaboration/feishu-templates:
+    get:
+      tags: [ Collaboration ]
+      operationId: listCollaborationFeishuTemplates
+      summary: List the 3 recommended standard Feishu approval template specifications.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.collaboration.manage ]
+      responses:
+        "200":
+          description: Recommended Feishu approval templates.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CollaborationFeishuTemplateListEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /collaboration/bindings:
+    get:
+      tags: [ Collaboration ]
+      operationId: listCollaborationBindings
+      summary: List configured collaboration bindings.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.collaboration.manage ]
+      responses:
+        "200":
+          description: Collaboration bindings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CollaborationBindingListEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [ Collaboration ]
+      operationId: createCollaborationBinding
+      summary: Create a collaboration binding.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.collaboration.manage ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CollaborationBindingInput" }
+      responses:
+        "201":
+          description: Created binding.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CollaborationBindingEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /collaboration/bindings/{bindingId}:
+    get:
+      tags: [ Collaboration ]
+      operationId: getCollaborationBinding
+      summary: Get a collaboration binding.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.collaboration.manage ]
+      parameters:
+        - { name: bindingId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "200":
+          description: Collaboration binding.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CollaborationBindingEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [ Collaboration ]
+      operationId: updateCollaborationBinding
+      summary: Update a collaboration binding.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.collaboration.manage ]
+      parameters:
+        - { name: bindingId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CollaborationBindingInput" }
+      responses:
+        "200":
+          description: Updated binding.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CollaborationBindingEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [ Collaboration ]
+      operationId: deleteCollaborationBinding
+      summary: Delete a collaboration binding.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.collaboration.manage ]
+      parameters:
+        - { name: bindingId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /collaboration/bindings/{bindingId}/health:
+    post:
+      tags: [ Collaboration ]
+      operationId: checkCollaborationBindingHealth
+      summary: Check connectivity and credentials of a collaboration binding.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.collaboration.manage ]
+      parameters:
+        - { name: bindingId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "200":
+          description: Health check result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CollaborationHealthEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /collaboration/bindings/{bindingId}/verify-template:
+    post:
+      tags: [ Collaboration ]
+      operationId: verifyCollaborationApprovalTemplate
+      summary: Verify external approval template widget IDs against field mapping.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.collaboration.manage ]
+      parameters:
+        - { name: bindingId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CollaborationTemplateVerifyInput" }
+      responses:
+        "200":
+          description: Template verification result.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CollaborationTemplateVerifyEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /collaboration/asset-approval-rules:
+    get:
+      tags: [ Collaboration ]
+      operationId: listAssetApprovalRules
+      summary: List asset request approval routing rules.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.collaboration.manage ]
+      responses:
+        "200":
+          description: Approval rules.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetApprovalRuleListEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+    put:
+      tags: [ Collaboration ]
+      operationId: upsertAssetApprovalRule
+      summary: Upsert an approval routing rule for an asset request kind.
+      x-soha-permissions:
+        mode: all
+        keys: [ asset.collaboration.manage ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetApprovalRuleInput" }
+      responses:
+        "200":
+          description: Saved approval rule.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetApprovalRuleEnvelope" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /collaboration/webhooks/{providerId}/{bindingId}:
+    get:
+      tags: [ Collaboration ]
+      operationId: verifyCollaborationWebhook
+      summary: Public webhook challenge verification endpoint proxied to provider/plugin.
+      security: []
+      parameters:
+        - { name: providerId, in: path, required: true, schema: { type: string, minLength: 1 } }
+        - { name: bindingId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      responses:
+        "200":
+          description: Challenge response.
+          content:
+            text/plain:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [ Collaboration ]
+      operationId: receiveCollaborationWebhook
+      summary: Unified public webhook receiver proxied over private RPC to built-in or plugin providers.
+      security: []
+      parameters:
+        - { name: providerId, in: path, required: true, schema: { type: string, minLength: 1 } }
+        - { name: bindingId, in: path, required: true, schema: { type: string, minLength: 1 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StructuredJSONValue" }
+      responses:
+        "200":
+          description: Webhook processed or challenge returned.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StructuredJSONValue" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /portal/my-assets:
+    get:
+      tags: [ Asset ]
+      operationId: getMyPortalAssets
+      summary: Get assets held by, pending signoff for, or pending self-audit for the current user.
+      x-soha-permissions:
+        mode: all
+        keys: [ identity.portal.view ]
+      responses:
+        "200":
+          description: Personal asset summary.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortalMyAssetsEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+  /portal/my-assets/self-confirm:
+    post:
+      tags: [ Asset ]
+      operationId: selfConfirmPortalAuditItem
+      summary: Employee self-audit confirmation or anomaly report.
+      x-soha-permissions:
+        mode: all
+        keys: [ identity.portal.view ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetSelfConfirmInput" }
+      responses:
+        "200":
+          description: Updated audit item.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetAuditItemEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /portal/my-assets/requests:
+    post:
+      tags: [ Asset ]
+      operationId: createMyPortalAssetRequest
+      summary: Create and optionally submit an employee self-service asset request.
+      x-soha-permissions:
+        mode: all
+        keys: [ identity.portal.view ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetRequestInput" }
+      responses:
+        "201":
+          description: Created request.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetRequestEnvelope" }
+        "401": { $ref: "#/components/responses/Error" }
 components:
   securitySchemes:
     bearerAuth:
@@ -68506,13 +70013,14 @@ components:
       additionalProperties: false
     PortalInboxCategory:
       type: string
-      enum: [ delivery, app_hosting, network_access, heya, ai_gateway ]
+      enum: [ delivery, app_hosting, network_access, heya, ai_gateway, asset ]
       x-enum-varnames:
         - PortalInboxCategoryDelivery
         - PortalInboxCategoryAppHosting
         - PortalInboxCategoryNetworkAccess
         - PortalInboxCategoryHeya
         - PortalInboxCategoryAIGateway
+        - PortalInboxCategoryAsset
     PortalInboxView:
       type: string
       enum: [ actionable, submitted, all ]
@@ -74187,8 +75695,8 @@ components:
         type: string
     PluginSlotKind:
       type: string
-      enum: [ storage.driver, ai.auth-provider, observe.signal-provider, identity.credential-broker, network.proxy-engine ]
-      x-enum-varnames: [ PluginSlotKindStorageDriver, PluginSlotKindAIAuthProvider, PluginSlotKindObserveSignalProvider, PluginSlotKindIdentityCredentialBroker, PluginSlotKindNetworkProxyEngine ]
+      enum: [ storage.driver, ai.auth-provider, observe.signal-provider, identity.credential-broker, network.proxy-engine, collaboration.provider ]
+      x-enum-varnames: [ PluginSlotKindStorageDriver, PluginSlotKindAIAuthProvider, PluginSlotKindObserveSignalProvider, PluginSlotKindIdentityCredentialBroker, PluginSlotKindNetworkProxyEngine, PluginSlotKindCollaborationProvider ]
     PluginBundleMode:
       type: string
       enum: [ dynamic, packaged ]
@@ -74811,6 +76319,7 @@ components:
             - const: observe.signal-provider/v1
             - const: identity.credential-broker/v1
             - const: network.proxy-engine/v1
+            - const: collaboration.provider/v1
         platforms:
           type: object
           minProperties: 1
@@ -77349,6 +78858,8 @@ components:
           type: array
           maxItems: 64
           items: { $ref: "#/components/schemas/EndpointNetworkInterface" }
+        hardwareProfile: { $ref: "#/components/schemas/EndpointHardwareProfile" }
+        factsFingerprint: { type: string, maxLength: 128 }
       additionalProperties: false
     EndpointDevice:
       type: object
@@ -89162,3 +90673,1131 @@ components:
         responseCacheBypasses: { type: integer, minimum: 0 }
         providerCachedReadTokens: { type: integer, minimum: 0 }
         providerCachedWriteTokens: { type: integer, minimum: 0 }
+    # --- Task155: Endpoint hardware profile + Asset & Collaboration schemas ---
+    EndpointMemoryModule:
+      type: object
+      additionalProperties: false
+      required: [ sizeBytes ]
+      properties:
+        slot: { type: string, maxLength: 128 }
+        sizeBytes: { type: integer, minimum: 0 }
+        manufacturer: { type: string, maxLength: 128 }
+        serialNumber: { type: string, maxLength: 200 }
+    EndpointDiskInfo:
+      type: object
+      additionalProperties: false
+      required: [ sizeBytes ]
+      properties:
+        model: { type: string, maxLength: 200 }
+        sizeBytes: { type: integer, minimum: 0 }
+        serialNumber: { type: string, maxLength: 200 }
+        busType: { type: string, maxLength: 64 }
+    EndpointDisplayInfo:
+      type: object
+      additionalProperties: false
+      required: [ isInternal ]
+      properties:
+        manufacturer: { type: string, maxLength: 128 }
+        model: { type: string, maxLength: 200 }
+        serialNumber: { type: string, maxLength: 200 }
+        isInternal: { type: boolean }
+        yearOfMfg: { type: integer, minimum: 0, maximum: 2200 }
+    EndpointHardwareProfile:
+      type: object
+      additionalProperties: false
+      properties:
+        hardwareUuid: { type: string, maxLength: 200 }
+        cpuModel: { type: string, maxLength: 256 }
+        cpuCores: { type: integer, minimum: 0 }
+        memoryBytes: { type: integer, minimum: 0 }
+        memoryModules:
+          type: array
+          maxItems: 64
+          items: { $ref: "#/components/schemas/EndpointMemoryModule" }
+        disks:
+          type: array
+          maxItems: 64
+          items: { $ref: "#/components/schemas/EndpointDiskInfo" }
+        displays:
+          type: array
+          maxItems: 32
+          items: { $ref: "#/components/schemas/EndpointDisplayInfo" }
+    AssetTrackingMode:
+      type: string
+      enum: [ serialized, bulk, license, kit ]
+    AssetAuditTrack:
+      type: string
+      enum: [ terminal_online, im_self, room_checklist, warehouse_bulk ]
+    AssetOwnershipType:
+      type: string
+      enum: [ owned, leased, borrowed_in, customer_owned ]
+    AssetUsageStatus:
+      type: string
+      enum: [ in_stock, assigned, borrowed, in_transit, idle ]
+    AssetHealthStatus:
+      type: string
+      enum: [ healthy, faulty, in_repair, damaged ]
+    AssetLifecycleStatus:
+      type: string
+      enum: [ pending_acceptance, active, pending_disposal, disposed ]
+    AssetIdentifierKind:
+      type: string
+      enum: [ qrcode, barcode, rfid_epc, nfc_uid, serial, hardware_uuid, mac ]
+    AssetIdentifierStatus:
+      type: string
+      enum: [ stock, bound, voided ]
+    AssetRequestKind:
+      type: string
+      enum: [ claim, replace, borrow, return, transfer, repair, scrap, offboarding_return ]
+    AssetRequestStatus:
+      type: string
+      enum: [ draft, pending_approval, approved, rejected, pending_fulfillment, pending_signoff, completed, canceled ]
+    AssetApprovalMode:
+      type: string
+      enum: [ none, soha_native, external ]
+    AssetApprovalStatus:
+      type: string
+      enum: [ not_required, pending, approved, rejected, canceled ]
+    AssetContractKind:
+      type: string
+      enum: [ purchase, lease, maintenance, subscription ]
+    AssetAuditResultStatus:
+      type: string
+      enum: [ pending, matched, surplus, missing, location_mismatch, holder_mismatch, damaged, moved_during_audit ]
+    AssetCategory:
+      type: object
+      additionalProperties: false
+      required: [ id, code, name, defaultTrackingMode, defaultAuditTrack, sortOrder, enabled ]
+      properties:
+        id: { type: string }
+        parentId: { type: string }
+        code: { type: string }
+        name: { type: string }
+        defaultTrackingMode: { $ref: "#/components/schemas/AssetTrackingMode" }
+        defaultAuditTrack: { $ref: "#/components/schemas/AssetAuditTrack" }
+        attributeSchema: { $ref: "#/components/schemas/StructuredJSONValue" }
+        sortOrder: { type: integer }
+        enabled: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AssetCategoryInput:
+      type: object
+      additionalProperties: false
+      required: [ code, name ]
+      properties:
+        parentId: { type: string }
+        code: { type: string }
+        name: { type: string }
+        defaultTrackingMode: { $ref: "#/components/schemas/AssetTrackingMode" }
+        defaultAuditTrack: { $ref: "#/components/schemas/AssetAuditTrack" }
+        attributeSchema: { $ref: "#/components/schemas/StructuredJSONValue" }
+        sortOrder: { type: integer }
+        enabled: { type: boolean }
+    AssetCategoryEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/AssetCategory" }
+    AssetCategoryListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ items ]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AssetCategory" } }
+    AssetLocation:
+      type: object
+      additionalProperties: false
+      required: [ id, code, name, kind, enabled ]
+      properties:
+        id: { type: string }
+        parentId: { type: string }
+        code: { type: string }
+        name: { type: string }
+        kind: { type: string, enum: [ site, building, floor, room, warehouse, rack, seat ] }
+        fullPath: { type: string }
+        locationQrCode: { type: string }
+        networkSiteId: { type: string }
+        spacemapFloorId: { type: string }
+        spacemapPlacementId: { type: string }
+        custodianUserId: { type: string }
+        enabled: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AssetLocationInput:
+      type: object
+      additionalProperties: false
+      required: [ code, name, kind ]
+      properties:
+        parentId: { type: string }
+        code: { type: string }
+        name: { type: string }
+        kind: { type: string, enum: [ site, building, floor, room, warehouse, rack, seat ] }
+        locationQrCode: { type: string }
+        networkSiteId: { type: string }
+        spacemapFloorId: { type: string }
+        spacemapPlacementId: { type: string }
+        custodianUserId: { type: string }
+        enabled: { type: boolean }
+    AssetLocationEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/AssetLocation" }
+    AssetLocationListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ items ]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AssetLocation" } }
+    AssetLocationChecklistEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ location, assets ]
+      properties:
+        location: { $ref: "#/components/schemas/AssetLocation" }
+        assets: { type: array, items: { $ref: "#/components/schemas/Asset" } }
+    Asset:
+      type: object
+      additionalProperties: false
+      required: [ id, assetCode, name, categoryId, trackingMode, auditTrack, ownershipType, usageStatus, healthStatus, lifecycleStatus, currency, version ]
+      properties:
+        id: { type: string }
+        assetCode: { type: string }
+        name: { type: string }
+        categoryId: { type: string }
+        categoryName: { type: string }
+        trackingMode: { $ref: "#/components/schemas/AssetTrackingMode" }
+        auditTrack: { $ref: "#/components/schemas/AssetAuditTrack" }
+        ownershipType: { $ref: "#/components/schemas/AssetOwnershipType" }
+        usageStatus: { $ref: "#/components/schemas/AssetUsageStatus" }
+        healthStatus: { $ref: "#/components/schemas/AssetHealthStatus" }
+        lifecycleStatus: { $ref: "#/components/schemas/AssetLifecycleStatus" }
+        parentAssetId: { type: string }
+        holderUserId: { type: string }
+        custodianUserId: { type: string }
+        departmentTeamId: { type: string }
+        locationId: { type: string }
+        locationPath: { type: string }
+        brand: { type: string }
+        model: { type: string }
+        specSummary: { type: string }
+        purchasePriceCents: { type: integer }
+        salvageValueCents: { type: integer }
+        usefulLifeMonths: { type: integer }
+        estimatedNetValueCents: { type: integer }
+        leaseMonthlyCents: { type: integer }
+        currency: { type: string }
+        purchaseDate: { type: string }
+        warrantyExpiresAt: { type: string }
+        lastAuditedAt: { type: string, format: date-time }
+        photoBlobKeys: { type: array, items: { type: string } }
+        attributes: { $ref: "#/components/schemas/StructuredJSONValue" }
+        notes: { type: string }
+        version: { type: integer }
+        financialRedacted: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AssetInput:
+      type: object
+      additionalProperties: false
+      properties:
+        assetCode: { type: string }
+        name: { type: string }
+        categoryId: { type: string }
+        trackingMode: { $ref: "#/components/schemas/AssetTrackingMode" }
+        auditTrack: { $ref: "#/components/schemas/AssetAuditTrack" }
+        ownershipType: { $ref: "#/components/schemas/AssetOwnershipType" }
+        usageStatus: { $ref: "#/components/schemas/AssetUsageStatus" }
+        healthStatus: { $ref: "#/components/schemas/AssetHealthStatus" }
+        lifecycleStatus: { $ref: "#/components/schemas/AssetLifecycleStatus" }
+        parentAssetId: { type: string }
+        holderUserId: { type: string }
+        custodianUserId: { type: string }
+        departmentTeamId: { type: string }
+        locationId: { type: string }
+        brand: { type: string }
+        model: { type: string }
+        specSummary: { type: string }
+        purchasePriceCents: { type: integer }
+        salvageValueCents: { type: integer }
+        usefulLifeMonths: { type: integer }
+        leaseMonthlyCents: { type: integer }
+        currency: { type: string }
+        purchaseDate: { type: string }
+        warrantyExpiresAt: { type: string }
+        attributes: { $ref: "#/components/schemas/StructuredJSONValue" }
+        notes: { type: string }
+        serialNumber: { type: string }
+        version: { type: integer }
+    AssetEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/Asset" }
+    AssetListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ items, total, page, pageSize ]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Asset" } }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+    AssetBatchImportRequest:
+      type: object
+      additionalProperties: false
+      required: [ rows ]
+      properties:
+        rows: { type: array, items: { $ref: "#/components/schemas/AssetInput" } }
+    AssetBatchImportResult:
+      type: object
+      additionalProperties: false
+      required: [ created, updated, skipped, failed ]
+      properties:
+        created: { type: integer }
+        updated: { type: integer }
+        skipped: { type: integer }
+        failed: { type: integer }
+        errors: { type: array, items: { type: string } }
+    AssetBatchImportEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/AssetBatchImportResult" }
+    AssetOverviewCount:
+      type: object
+      additionalProperties: false
+      required: [ key, count ]
+      properties:
+        key: { type: string }
+        count: { type: integer }
+    AssetOverviewStats:
+      type: object
+      additionalProperties: false
+      required: [ totalAssets, inStockCount, assignedCount, borrowedCount, idleCount, inRepairCount, leasedCount, expiringWarrantyCount, expiringLeaseCount, openAuditCount, openAnomalyCount, financialRedacted ]
+      properties:
+        totalAssets: { type: integer }
+        totalPurchaseValueCents: { type: integer }
+        totalEstimatedNetValueCents: { type: integer }
+        idleLeaseMonthlyWasteCents: { type: integer }
+        inStockCount: { type: integer }
+        assignedCount: { type: integer }
+        borrowedCount: { type: integer }
+        idleCount: { type: integer }
+        inRepairCount: { type: integer }
+        leasedCount: { type: integer }
+        expiringWarrantyCount: { type: integer }
+        expiringLeaseCount: { type: integer }
+        openAuditCount: { type: integer }
+        openAnomalyCount: { type: integer }
+        financialRedacted: { type: boolean }
+        byOwnership: { type: array, items: { $ref: "#/components/schemas/AssetOverviewCount" } }
+        byUsage: { type: array, items: { $ref: "#/components/schemas/AssetOverviewCount" } }
+    AssetOverviewEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/AssetOverviewStats" }
+    AssetIdentifier:
+      type: object
+      additionalProperties: false
+      required: [ id, kind, value, status ]
+      properties:
+        id: { type: string }
+        assetId: { type: string }
+        kind: { $ref: "#/components/schemas/AssetIdentifierKind" }
+        value: { type: string }
+        status: { $ref: "#/components/schemas/AssetIdentifierStatus" }
+        batchId: { type: string }
+        printedCode: { type: string }
+        boundAt: { type: string, format: date-time }
+        voidedAt: { type: string, format: date-time }
+        voidReason: { type: string }
+        createdAt: { type: string, format: date-time }
+    AssetIdentifierBindInput:
+      type: object
+      additionalProperties: false
+      required: [ kind, value ]
+      properties:
+        kind: { $ref: "#/components/schemas/AssetIdentifierKind" }
+        value: { type: string }
+        printedCode: { type: string }
+    AssetIdentifierVoidInput:
+      type: object
+      additionalProperties: false
+      properties:
+        reason: { type: string }
+    AssetIdentifierStockItem:
+      type: object
+      additionalProperties: false
+      required: [ kind, value ]
+      properties:
+        kind: { $ref: "#/components/schemas/AssetIdentifierKind" }
+        value: { type: string }
+        printedCode: { type: string }
+    AssetIdentifierStockImportRequest:
+      type: object
+      additionalProperties: false
+      required: [ batchId, items ]
+      properties:
+        batchId: { type: string }
+        items: { type: array, items: { $ref: "#/components/schemas/AssetIdentifierStockItem" } }
+    AssetIdentifierEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/AssetIdentifier" }
+    AssetIdentifierListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ items ]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AssetIdentifier" } }
+    AssetEvent:
+      type: object
+      additionalProperties: false
+      required: [ id, assetId, eventType, source, summary, createdAt ]
+      properties:
+        id: { type: string }
+        assetId: { type: string }
+        eventType: { type: string }
+        actorUserId: { type: string }
+        source: { type: string }
+        requestId: { type: string }
+        summary: { type: string }
+        beforeSnapshot: { $ref: "#/components/schemas/StructuredJSONValue" }
+        afterSnapshot: { $ref: "#/components/schemas/StructuredJSONValue" }
+        createdAt: { type: string, format: date-time }
+    AssetEventListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ items ]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AssetEvent" } }
+    AssetRuntimeLink:
+      type: object
+      additionalProperties: false
+      required: [ id, assetId, targetDomain, targetId, linkSource, linkStatus, confidence ]
+      properties:
+        id: { type: string }
+        assetId: { type: string }
+        targetDomain: { type: string, enum: [ network_device, nas_binding, docker_host, virt_node, k8s_cluster, secret, display_edid ] }
+        targetId: { type: string }
+        linkSource: { type: string, enum: [ auto_sn, auto_uuid, auto_mac_suggested, auto_edid, manual ] }
+        linkStatus: { type: string, enum: [ suggested, confirmed, rejected ] }
+        confidence: { type: number }
+        observedFacts: { $ref: "#/components/schemas/StructuredJSONValue" }
+        lastObservedAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AssetRuntimeLinkInput:
+      type: object
+      additionalProperties: false
+      required: [ targetDomain, targetId ]
+      properties:
+        targetDomain: { type: string, enum: [ network_device, nas_binding, docker_host, virt_node, k8s_cluster, secret, display_edid ] }
+        targetId: { type: string }
+        linkStatus: { type: string, enum: [ suggested, confirmed, rejected ] }
+    AssetRuntimeLinkEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/AssetRuntimeLink" }
+    AssetRuntimeLinkListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ items ]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AssetRuntimeLink" } }
+    AssetImpactNode:
+      type: object
+      additionalProperties: false
+      required: [ domain, id, name ]
+      properties:
+        domain: { type: string }
+        id: { type: string }
+        name: { type: string }
+        status: { type: string }
+        relation: { type: string }
+    AssetImpactAnalysis:
+      type: object
+      additionalProperties: false
+      required: [ assetId, assetCode, hasProductionImpact, nodes ]
+      properties:
+        assetId: { type: string }
+        assetCode: { type: string }
+        hasProductionImpact: { type: boolean }
+        summary: { type: string }
+        nodes: { type: array, items: { $ref: "#/components/schemas/AssetImpactNode" } }
+    AssetImpactEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/AssetImpactAnalysis" }
+    AssetDiscoveryItem:
+      type: object
+      additionalProperties: false
+      required: [ deviceId, deviceName, ownerUserId, platform, matchStatus ]
+      properties:
+        deviceId: { type: string }
+        deviceName: { type: string }
+        ownerUserId: { type: string }
+        platform: { type: string }
+        manufacturer: { type: string }
+        model: { type: string }
+        serialNumber: { type: string }
+        hardwareUuid: { type: string }
+        lastSeenAt: { type: string, format: date-time }
+        matchStatus: { type: string, enum: [ matched, suggested, unmanaged ] }
+        matchedAssetId: { type: string }
+        matchedAssetCode: { type: string }
+        matchReason: { type: string }
+        dummySerialFiltered: { type: boolean }
+        displayCount: { type: integer }
+    AssetDiscoveryListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ items ]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AssetDiscoveryItem" } }
+    AssetAdoptDeviceInput:
+      type: object
+      additionalProperties: false
+      required: [ categoryId ]
+      properties:
+        assetCode: { type: string }
+        name: { type: string }
+        categoryId: { type: string }
+        ownershipType: { $ref: "#/components/schemas/AssetOwnershipType" }
+        holderUserId: { type: string }
+        locationId: { type: string }
+    AssetAnomaly:
+      type: object
+      additionalProperties: false
+      required: [ kind, severity, summary ]
+      properties:
+        kind: { type: string, enum: [ unmanaged_device, holder_mismatch, hardware_changed, leased_offline_waste, disposed_reappeared ] }
+        severity: { type: string, enum: [ info, warning, critical ] }
+        assetId: { type: string }
+        assetCode: { type: string }
+        deviceId: { type: string }
+        summary: { type: string }
+        detectedAt: { type: string, format: date-time }
+    AssetAnomalyListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ items ]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AssetAnomaly" } }
+    AssetIsolateInput:
+      type: object
+      additionalProperties: false
+      required: [ reason ]
+      properties:
+        reason: { type: string }
+    AssetIsolateResult:
+      type: object
+      additionalProperties: false
+      required: [ assetId, isolated, message ]
+      properties:
+        assetId: { type: string }
+        deviceId: { type: string }
+        isolated: { type: boolean }
+        message: { type: string }
+    AssetIsolateEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/AssetIsolateResult" }
+    AssetConsumableStock:
+      type: object
+      additionalProperties: false
+      required: [ id, assetId, warehouseLocationId, quantity, safetyStock, unit, lowStock ]
+      properties:
+        id: { type: string }
+        assetId: { type: string }
+        assetName: { type: string }
+        warehouseLocationId: { type: string }
+        warehouseName: { type: string }
+        quantity: { type: integer }
+        safetyStock: { type: integer }
+        unit: { type: string }
+        lowStock: { type: boolean }
+        updatedAt: { type: string, format: date-time }
+    AssetConsumableStockInput:
+      type: object
+      additionalProperties: false
+      required: [ assetId, warehouseLocationId ]
+      properties:
+        assetId: { type: string }
+        warehouseLocationId: { type: string }
+        quantity: { type: integer, minimum: 0 }
+        safetyStock: { type: integer, minimum: 0 }
+        unit: { type: string }
+    AssetConsumableMoveInput:
+      type: object
+      additionalProperties: false
+      required: [ movementType, delta ]
+      properties:
+        movementType: { type: string, enum: [ in, out, adjust, transfer_in, transfer_out ] }
+        delta: { type: integer }
+        recipientUserId: { type: string }
+        departmentTeamId: { type: string }
+        reason: { type: string }
+    AssetConsumableLedger:
+      type: object
+      additionalProperties: false
+      required: [ id, stockId, movementType, delta, balanceAfter, operatorUserId, createdAt ]
+      properties:
+        id: { type: string }
+        stockId: { type: string }
+        movementType: { type: string }
+        delta: { type: integer }
+        balanceAfter: { type: integer }
+        recipientUserId: { type: string }
+        departmentTeamId: { type: string }
+        reason: { type: string }
+        operatorUserId: { type: string }
+        createdAt: { type: string, format: date-time }
+    AssetConsumableStockEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/AssetConsumableStock" }
+    AssetConsumableStockListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ items ]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AssetConsumableStock" } }
+    AssetConsumableLedgerListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ items ]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AssetConsumableLedger" } }
+    AssetSignoff:
+      type: object
+      additionalProperties: false
+      required: [ id, requestId, assetId, signoffKind, signerUserId, payloadSha256, signedAt ]
+      properties:
+        id: { type: string }
+        requestId: { type: string }
+        assetId: { type: string }
+        signoffKind: { type: string, enum: [ receive, return, replace_handover, transfer_accept ] }
+        signerUserId: { type: string }
+        externalProviderId: { type: string }
+        accessoriesChecked: { type: array, items: { type: string } }
+        conditionNote: { type: string }
+        signatureBlobKey: { type: string }
+        receiptPdfBlobKey: { type: string }
+        payloadSha256: { type: string }
+        signedAt: { type: string, format: date-time }
+    AssetRequest:
+      type: object
+      additionalProperties: false
+      required: [ id, requestNo, requestKind, status, requesterUserId, approvalMode, approvalStatus, version ]
+      properties:
+        id: { type: string }
+        requestNo: { type: string }
+        requestKind: { $ref: "#/components/schemas/AssetRequestKind" }
+        status: { $ref: "#/components/schemas/AssetRequestStatus" }
+        requesterUserId: { type: string }
+        targetUserId: { type: string }
+        targetLocationId: { type: string }
+        oldAssetId: { type: string }
+        newAssetId: { type: string }
+        requestedCategoryId: { type: string }
+        expectedReturnAt: { type: string, format: date-time }
+        reason: { type: string }
+        accessoriesSpec: { type: array, items: { type: string } }
+        approvalMode: { $ref: "#/components/schemas/AssetApprovalMode" }
+        approvalBindingId: { type: string }
+        externalApprovalId: { type: string }
+        approvalStatus: { $ref: "#/components/schemas/AssetApprovalStatus" }
+        approverUserId: { type: string }
+        approvalComment: { type: string }
+        approvedAt: { type: string, format: date-time }
+        approvalSyncedAt: { type: string, format: date-time }
+        signoffExpiresAt: { type: string, format: date-time }
+        signoffTokenPreview: { type: string }
+        repairCostCents: { type: integer }
+        vendorName: { type: string }
+        signoffs: { type: array, items: { $ref: "#/components/schemas/AssetSignoff" } }
+        version: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AssetRequestInput:
+      type: object
+      additionalProperties: false
+      required: [ requestKind ]
+      properties:
+        requestKind: { $ref: "#/components/schemas/AssetRequestKind" }
+        targetUserId: { type: string }
+        targetLocationId: { type: string }
+        oldAssetId: { type: string }
+        newAssetId: { type: string }
+        requestedCategoryId: { type: string }
+        expectedReturnAt: { type: string, format: date-time }
+        reason: { type: string }
+        accessoriesSpec: { type: array, items: { type: string } }
+        vendorName: { type: string }
+        repairCostCents: { type: integer }
+        submitImmediately: { type: boolean }
+    AssetApproveInput:
+      type: object
+      additionalProperties: false
+      required: [ decision ]
+      properties:
+        decision: { type: string, enum: [ approve, reject ] }
+        comment: { type: string }
+    AssetFulfillInput:
+      type: object
+      additionalProperties: false
+      properties:
+        newAssetId: { type: string }
+        oldAssetId: { type: string }
+        oldAssetNextStatus: { type: string, enum: [ in_stock, in_repair, disposed ] }
+        accessoriesSpec: { type: array, items: { type: string } }
+    AssetSignoffInput:
+      type: object
+      additionalProperties: false
+      required: [ token, signaturePngBase64 ]
+      properties:
+        token: { type: string, minLength: 8 }
+        signaturePngBase64: { type: string, minLength: 16 }
+        accessoriesChecked: { type: array, items: { type: string } }
+        conditionNote: { type: string }
+    AssetCancelInput:
+      type: object
+      additionalProperties: false
+      properties:
+        reason: { type: string }
+    AssetRequestEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/AssetRequest" }
+    AssetRequestListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ items ]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AssetRequest" } }
+    AssetAudit:
+      type: object
+      additionalProperties: false
+      required: [ id, auditNo, title, onlineWindowDays, status, createdBy ]
+      properties:
+        id: { type: string }
+        auditNo: { type: string }
+        title: { type: string }
+        enabledTracks: { type: array, items: { $ref: "#/components/schemas/AssetAuditTrack" } }
+        onlineWindowDays: { type: integer }
+        status: { type: string, enum: [ draft, running, reconciling, completed, canceled ] }
+        baselineFrozenAt: { type: string, format: date-time }
+        dueAt: { type: string, format: date-time }
+        summaryStats: { $ref: "#/components/schemas/StructuredJSONValue" }
+        createdBy: { type: string }
+        completedAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AssetAuditInput:
+      type: object
+      additionalProperties: false
+      required: [ title ]
+      properties:
+        title: { type: string }
+        enabledTracks: { type: array, items: { $ref: "#/components/schemas/AssetAuditTrack" } }
+        onlineWindowDays: { type: integer, minimum: 1, maximum: 365 }
+        dueAt: { type: string, format: date-time }
+        scopeFilter: { $ref: "#/components/schemas/StructuredJSONValue" }
+    AssetAuditItem:
+      type: object
+      additionalProperties: false
+      required: [ id, auditId, auditTrack, resultStatus ]
+      properties:
+        id: { type: string }
+        auditId: { type: string }
+        assetId: { type: string }
+        assetCode: { type: string }
+        assetName: { type: string }
+        auditTrack: { $ref: "#/components/schemas/AssetAuditTrack" }
+        expectedHolderUserId: { type: string }
+        expectedLocationId: { type: string }
+        verifyMethod: { type: string }
+        resultStatus: { $ref: "#/components/schemas/AssetAuditResultStatus" }
+        observedLocationId: { type: string }
+        observedIdentifier: { type: string }
+        photoBlobKeys: { type: array, items: { type: string } }
+        verifiedByUserId: { type: string }
+        verifiedAt: { type: string, format: date-time }
+        resolutionNote: { type: string }
+    AssetAuditVerifyQRInput:
+      type: object
+      additionalProperties: false
+      required: [ code ]
+      properties:
+        code: { type: string }
+        locationId: { type: string }
+        verifyMethod: { type: string, enum: [ qr_scan, nfc_tap, manual ] }
+    AssetAuditVerifyRoomInput:
+      type: object
+      additionalProperties: false
+      required: [ locationQrCode, confirmedAssetIds ]
+      properties:
+        locationQrCode: { type: string }
+        confirmedAssetIds: { type: array, items: { type: string } }
+        missingAssetIds: { type: array, items: { type: string } }
+        panoramaPhotoBase64: { type: string }
+    AssetAuditRFIDImportInput:
+      type: object
+      additionalProperties: false
+      required: [ epcs ]
+      properties:
+        epcs: { type: array, items: { type: string } }
+        locationId: { type: string }
+    AssetAuditRFIDImportResult:
+      type: object
+      additionalProperties: false
+      required: [ totalUniqueEpcs, matchedCount, crossRoomCount, surplusEpcs, missingAssetCount ]
+      properties:
+        totalUniqueEpcs: { type: integer }
+        matchedCount: { type: integer }
+        crossRoomCount: { type: integer }
+        surplusEpcs: { type: array, items: { type: string } }
+        missingAssetCount: { type: integer }
+    AssetAuditResolveInput:
+      type: object
+      additionalProperties: false
+      required: [ itemId, resultStatus ]
+      properties:
+        itemId: { type: string }
+        resultStatus: { $ref: "#/components/schemas/AssetAuditResultStatus" }
+        resolutionNote: { type: string }
+    AssetAuditEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/AssetAudit" }
+    AssetAuditListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ items ]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AssetAudit" } }
+    AssetAuditItemEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/AssetAuditItem" }
+    AssetAuditItemListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ items ]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AssetAuditItem" } }
+    AssetAuditRFIDImportEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/AssetAuditRFIDImportResult" }
+    AssetContract:
+      type: object
+      additionalProperties: false
+      required: [ id, contractNo, contractKind, title, vendorName, billingCycle, currency, autoRenew, remindDaysBefore, status, financialRedacted ]
+      properties:
+        id: { type: string }
+        contractNo: { type: string }
+        contractKind: { $ref: "#/components/schemas/AssetContractKind" }
+        title: { type: string }
+        vendorName: { type: string }
+        vendorContact: { type: string }
+        vendorPhone: { type: string }
+        startDate: { type: string }
+        endDate: { type: string }
+        billingCycle: { type: string, enum: [ one_time, monthly, quarterly, yearly ] }
+        totalAmountCents: { type: integer }
+        monthlyAmountCents: { type: integer }
+        depositCents: { type: integer }
+        currency: { type: string }
+        autoRenew: { type: boolean }
+        remindDaysBefore: { type: integer }
+        status: { type: string, enum: [ draft, active, expiring, expired, terminated ] }
+        assetIds: { type: array, items: { type: string } }
+        notes: { type: string }
+        financialRedacted: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AssetContractInput:
+      type: object
+      additionalProperties: false
+      required: [ contractNo, contractKind, title, vendorName ]
+      properties:
+        contractNo: { type: string }
+        contractKind: { $ref: "#/components/schemas/AssetContractKind" }
+        title: { type: string }
+        vendorName: { type: string }
+        vendorContact: { type: string }
+        vendorPhone: { type: string }
+        startDate: { type: string }
+        endDate: { type: string }
+        billingCycle: { type: string, enum: [ one_time, monthly, quarterly, yearly ] }
+        totalAmountCents: { type: integer }
+        monthlyAmountCents: { type: integer }
+        depositCents: { type: integer }
+        currency: { type: string }
+        autoRenew: { type: boolean }
+        remindDaysBefore: { type: integer }
+        status: { type: string, enum: [ draft, active, expiring, expired, terminated ] }
+        assetIds: { type: array, items: { type: string } }
+        notes: { type: string }
+    AssetContractEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/AssetContract" }
+    AssetContractListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ items ]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AssetContract" } }
+    AssetLeaseWasteItem:
+      type: object
+      additionalProperties: false
+      required: [ assetId, assetCode, name, reason, offlineDays ]
+      properties:
+        assetId: { type: string }
+        assetCode: { type: string }
+        name: { type: string }
+        holderUserId: { type: string }
+        monthlyCostCents: { type: integer }
+        offlineDays: { type: integer }
+        reason: { type: string }
+    AssetLeaseWasteReport:
+      type: object
+      additionalProperties: false
+      required: [ offlineThresholdDays, totalLeasedAssets, wastedAssetCount, financialRedacted, items ]
+      properties:
+        offlineThresholdDays: { type: integer }
+        totalLeasedAssets: { type: integer }
+        wastedAssetCount: { type: integer }
+        monthlyWasteCents: { type: integer }
+        annualizedWasteCents: { type: integer }
+        financialRedacted: { type: boolean }
+        items: { type: array, items: { $ref: "#/components/schemas/AssetLeaseWasteItem" } }
+    AssetLeaseWasteReportEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/AssetLeaseWasteReport" }
+    CollaborationProviderDescriptor:
+      type: object
+      additionalProperties: false
+      required: [ id, name, source, capabilities ]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        source: { type: string, enum: [ builtin, plugin ] }
+        capabilities: { type: array, items: { type: string, enum: [ messaging, approval ] } }
+        configSchema: { $ref: "#/components/schemas/StructuredJSONValue" }
+    CollaborationProviderListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ items ]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/CollaborationProviderDescriptor" } }
+    CollaborationFeishuTemplateField:
+      type: object
+      additionalProperties: false
+      required: [ customId, label, widgetType, required, sourceField ]
+      properties:
+        customId: { type: string }
+        label: { type: string }
+        widgetType: { type: string }
+        required: { type: boolean }
+        sourceField: { type: string }
+    CollaborationFeishuTemplateSpec:
+      type: object
+      additionalProperties: false
+      required: [ templateKey, suggestedName, requestKinds, approvalFlowHint, fields, defaultFieldMapping ]
+      properties:
+        templateKey: { type: string }
+        suggestedName: { type: string }
+        requestKinds: { type: array, items: { $ref: "#/components/schemas/AssetRequestKind" } }
+        approvalFlowHint: { type: string }
+        fields: { type: array, items: { $ref: "#/components/schemas/CollaborationFeishuTemplateField" } }
+        defaultFieldMapping:
+          type: object
+          additionalProperties: { type: string }
+    CollaborationFeishuTemplateListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ items ]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/CollaborationFeishuTemplateSpec" } }
+    CollaborationBinding:
+      type: object
+      additionalProperties: false
+      required: [ id, providerId, displayName, enabled, capabilities, lastHealthStatus ]
+      properties:
+        id: { type: string }
+        providerId: { type: string }
+        displayName: { type: string }
+        enabled: { type: boolean }
+        capabilities: { type: array, items: { type: string, enum: [ messaging, approval ] } }
+        directoryConnectionId: { type: string }
+        config:
+          type: object
+          additionalProperties: { type: string }
+        secretRefId: { type: string }
+        webhookVerifyKeyRef: { type: string }
+        webhookPath: { type: string }
+        lastHealthStatus: { type: string }
+        lastHealthCheckedAt: { type: string, format: date-time }
+    CollaborationBindingInput:
+      type: object
+      additionalProperties: false
+      required: [ providerId, displayName ]
+      properties:
+        providerId: { type: string }
+        displayName: { type: string }
+        enabled: { type: boolean }
+        directoryConnectionId: { type: string }
+        config:
+          type: object
+          additionalProperties: { type: string }
+        secretRefId: { type: string }
+        webhookVerifyKeyRef: { type: string }
+    CollaborationBindingEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/CollaborationBinding" }
+    CollaborationBindingListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ items ]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/CollaborationBinding" } }
+    CollaborationHealthResult:
+      type: object
+      additionalProperties: false
+      required: [ bindingId, healthy, message ]
+      properties:
+        bindingId: { type: string }
+        healthy: { type: boolean }
+        message: { type: string }
+    CollaborationHealthEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/CollaborationHealthResult" }
+    CollaborationTemplateVerifyInput:
+      type: object
+      additionalProperties: false
+      required: [ templateCode, fieldMapping ]
+      properties:
+        templateCode: { type: string }
+        fieldMapping:
+          type: object
+          additionalProperties: { type: string }
+    CollaborationTemplateVerifyResult:
+      type: object
+      additionalProperties: false
+      required: [ valid, missingWidgets, availableWidgets ]
+      properties:
+        valid: { type: boolean }
+        templateName: { type: string }
+        missingWidgets: { type: array, items: { type: string } }
+        availableWidgets: { type: array, items: { type: string } }
+        message: { type: string }
+    CollaborationTemplateVerifyEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/CollaborationTemplateVerifyResult" }
+    AssetApprovalRule:
+      type: object
+      additionalProperties: false
+      required: [ id, requestKind, approvalMode, requireSignoff ]
+      properties:
+        id: { type: string }
+        requestKind: { $ref: "#/components/schemas/AssetRequestKind" }
+        approvalMode: { $ref: "#/components/schemas/AssetApprovalMode" }
+        bindingId: { type: string }
+        externalTemplateCode: { type: string }
+        fieldMapping:
+          type: object
+          additionalProperties: { type: string }
+        requireSignoff: { type: boolean }
+        approverRoleIds: { type: array, items: { type: string } }
+    AssetApprovalRuleInput:
+      type: object
+      additionalProperties: false
+      required: [ requestKind, approvalMode ]
+      properties:
+        requestKind: { $ref: "#/components/schemas/AssetRequestKind" }
+        approvalMode: { $ref: "#/components/schemas/AssetApprovalMode" }
+        bindingId: { type: string }
+        externalTemplateCode: { type: string }
+        fieldMapping:
+          type: object
+          additionalProperties: { type: string }
+        requireSignoff: { type: boolean }
+        approverRoleIds: { type: array, items: { type: string } }
+    AssetApprovalRuleEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/AssetApprovalRule" }
+    AssetApprovalRuleListEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ items ]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AssetApprovalRule" } }
+    AssetSelfConfirmInput:
+      type: object
+      additionalProperties: false
+      required: [ auditItemId, resultStatus ]
+      properties:
+        auditItemId: { type: string }
+        resultStatus: { type: string, enum: [ matched, damaged, missing, holder_mismatch ] }
+        note: { type: string }
+        photoBase64: { type: string }
+    PortalMyAssets:
+      type: object
+      additionalProperties: false
+      required: [ heldAssets, pendingSignoffs, pendingAudits, recentRequests ]
+      properties:
+        heldAssets: { type: array, items: { $ref: "#/components/schemas/Asset" } }
+        pendingSignoffs: { type: array, items: { $ref: "#/components/schemas/AssetRequest" } }
+        pendingAudits: { type: array, items: { $ref: "#/components/schemas/AssetAuditItem" } }
+        recentRequests: { type: array, items: { $ref: "#/components/schemas/AssetRequest" } }
+    PortalMyAssetsEnvelope:
+      type: object
+      additionalProperties: false
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/PortalMyAssets" }

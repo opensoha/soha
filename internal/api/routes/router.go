@@ -117,6 +117,8 @@ type Dependencies struct {
 	PortalInbox                *portalinboxhandler.Handler
 	PortalOnboarding           *portalonboardinghandler.Handler
 	SpaceMap                   *spacemaphandler.Handler
+	Asset                      *apiHandlers.AssetHandler
+	Collaboration              *apiHandlers.CollaborationHandler
 	ControlPlaneBackup         *backuphandler.Handler
 	ProviderPortal             *providerportalhandler.Handler
 	Authn                      apiMiddleware.AccessTokenParser

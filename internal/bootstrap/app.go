@@ -3,6 +3,7 @@ package bootstrap
 import (
 	"context"
 	"fmt"
+	"time"
 
 	apiHandlers "github.com/opensoha/soha/internal/api/handlers"
 	appaigateway "github.com/opensoha/soha/internal/application/aigateway"
@@ -115,6 +116,9 @@ func New(ctx context.Context) (*App, error) {
 	}
 	if core.runtimeConfigService.ModuleEnabled("ai") {
 		delivery.copilotService.Start(infra.lifecycleCtx)
+	}
+	if core.runtimeConfigService.ModuleEnabled("asset") && handlers.collaborationService != nil {
+		handlers.collaborationService.StartReconciler(infra.lifecycleCtx, 15*time.Minute)
 	}
 	optionalRuntimes.Start(infra.lifecycleCtx, infra.logger)
 	backupDone := startBackupScheduler(infra.lifecycleCtx, backupService, infra.logger)

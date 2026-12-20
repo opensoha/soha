@@ -14,6 +14,7 @@ func TestPluginSlotsAreClosedStandardSet(t *testing.T) {
 		"observe.signal-provider",
 		"identity.credential-broker",
 		"network.proxy-engine",
+		"collaboration.provider",
 	}
 	if got := plugins.ValidPluginSlots(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("ValidPluginSlots() = %v, want %v", got, want)

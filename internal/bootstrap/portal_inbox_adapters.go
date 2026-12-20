@@ -15,6 +15,7 @@ import (
 	appaccess "github.com/opensoha/soha/internal/application/access"
 	appaigateway "github.com/opensoha/soha/internal/application/aigateway"
 	appapphosting "github.com/opensoha/soha/internal/application/apphosting"
+	appasset "github.com/opensoha/soha/internal/application/asset"
 	appdelivery "github.com/opensoha/soha/internal/application/delivery"
 	appnetworkaccess "github.com/opensoha/soha/internal/application/networkaccess"
 	appinbox "github.com/opensoha/soha/internal/application/portalinbox"
@@ -30,7 +31,7 @@ import (
 
 const portalInboxSourceLimit = 200
 
-func wirePortalInbox(deps *apiroutes.Dependencies, modules cfgpkg.ModulesConfig, repos *repositories, core *coreServices, delivery *deliveryServices, gateway *gatewayServices, heya *portalHeyaSource) {
+func wirePortalInbox(deps *apiroutes.Dependencies, modules cfgpkg.ModulesConfig, repos *repositories, core *coreServices, delivery *deliveryServices, gateway *gatewayServices, heya *portalHeyaSource, assetSource *appasset.Service) {
 	opts := []appinbox.Option{
 		appinbox.WithDeliverySource(portalDeliverySource{delivery.workflowService, repos.workflowRepository, delivery.deliveryService, repos.deliveryRepository}),
 		appinbox.WithAppHostingSource(portalAppHostingSource{core.appHostingService, core.permissionResolver}),
@@ -38,6 +39,9 @@ func wirePortalInbox(deps *apiroutes.Dependencies, modules cfgpkg.ModulesConfig,
 		appinbox.WithAIGatewaySource(portalGatewaySource{gateway.aiGatewayService}),
 		appinbox.WithModuleEnabledChecker(portalInboxModules(modules)),
 		appinbox.WithAuditRecorder(core.auditService),
+	}
+	if assetSource != nil {
+		opts = append(opts, appinbox.WithAssetSource(assetSource))
 	}
 	if heya != nil {
 		opts = append(opts, appinbox.WithHeyaSource(heya), appinbox.WithHeyaDecisionItems(heya.listDecisionItems))
@@ -64,6 +68,8 @@ func portalInboxModules(modules cfgpkg.ModulesConfig) appinbox.ModuleEnabledChec
 			return modules.AI.Enabled, ""
 		case appinbox.ModuleKeyAIGateway:
 			return modules.AIGateway.Enabled, ""
+		case appinbox.ModuleKeyAsset:
+			return modules.Asset.Enabled || modules.CMDB.Enabled, ""
 		default:
 			return false, ""
 		}

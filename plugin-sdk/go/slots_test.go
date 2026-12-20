@@ -33,11 +33,17 @@ func (*testSlots) Proxy(_ context.Context, req sdk.ProxyRequest, w io.ReadWriter
 	_, err := io.WriteString(w, req.Address)
 	return nil, err
 }
+func (*testSlots) Collaborate(_ context.Context, req sdk.CollaborationRequest) (json.RawMessage, error) {
+	return json.Marshal(struct {
+		Operation string `json:"operation"`
+		BindingID string `json:"bindingId"`
+	}{req.Operation, req.BindingID})
+}
 
 func TestTypedSlots(t *testing.T) {
 	t.Parallel()
 	id := testIdentity()
-	id.Slots = []sdk.Slot{sdk.SlotStorageDriver, sdk.SlotAIAuthProvider, sdk.SlotObserveSignalProvider, sdk.SlotIdentityCredentialBroker, sdk.SlotNetworkProxyEngine}
+	id.Slots = []sdk.Slot{sdk.SlotStorageDriver, sdk.SlotAIAuthProvider, sdk.SlotObserveSignalProvider, sdk.SlotIdentityCredentialBroker, sdk.SlotNetworkProxyEngine, sdk.SlotCollaborationProvider}
 	server := newServer(t, sdk.ServerOptions{Identity: id})
 	var absent *testSlots
 	if err := server.RegisterStorageDriver(absent); !errors.Is(err, sdk.ErrInvalidRequest) {
@@ -45,7 +51,7 @@ func TestTypedSlots(t *testing.T) {
 	}
 	h := &testSlots{}
 	for _, err := range []error{server.RegisterStorageDriver(h), server.RegisterAIAuthProvider(h),
-		server.RegisterObserveSignalProvider(h), server.RegisterIdentityCredentialBroker(h), server.RegisterNetworkProxyEngine(h)} {
+		server.RegisterObserveSignalProvider(h), server.RegisterIdentityCredentialBroker(h), server.RegisterNetworkProxyEngine(h), server.RegisterCollaborationProvider(h)} {
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -60,6 +66,7 @@ func TestTypedSlots(t *testing.T) {
 		{sdk.SlotObserveSignalProvider, `{"signal":"logs"}`, "", "logs", ""},
 		{sdk.SlotIdentityCredentialBroker, `{"operation":"resolve","reference":"ref-1"}`, "", "", `"ref-1"`},
 		{sdk.SlotNetworkProxyEngine, `{"network":"tcp","address":"host:443"}`, "", "host:443", ""},
+		{sdk.SlotCollaborationProvider, `{"operation":"verify_and_parse_webhook","bindingId":"bind-1"}`, "", "", `{"operation":"verify_and_parse_webhook","bindingId":"bind-1"}`},
 	} {
 		t.Run(string(tt.slot), func(t *testing.T) {
 			stream, err := tester.Client.Open(ctx, string(tt.slot), json.RawMessage(tt.request))

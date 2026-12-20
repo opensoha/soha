@@ -9885,6 +9885,2757 @@
         ],
         "type": "object"
       },
+      "Asset": {
+        "additionalProperties": false,
+        "properties": {
+          "assetCode": {
+            "type": "string"
+          },
+          "attributes": {
+            "$ref": "#/components/schemas/StructuredJSONValue"
+          },
+          "auditTrack": {
+            "$ref": "#/components/schemas/AssetAuditTrack"
+          },
+          "brand": {
+            "type": "string"
+          },
+          "categoryId": {
+            "type": "string"
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "custodianUserId": {
+            "type": "string"
+          },
+          "departmentTeamId": {
+            "type": "string"
+          },
+          "estimatedNetValueCents": {
+            "type": "integer"
+          },
+          "financialRedacted": {
+            "type": "boolean"
+          },
+          "healthStatus": {
+            "$ref": "#/components/schemas/AssetHealthStatus"
+          },
+          "holderUserId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastAuditedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "leaseMonthlyCents": {
+            "type": "integer"
+          },
+          "lifecycleStatus": {
+            "$ref": "#/components/schemas/AssetLifecycleStatus"
+          },
+          "locationId": {
+            "type": "string"
+          },
+          "locationPath": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "ownershipType": {
+            "$ref": "#/components/schemas/AssetOwnershipType"
+          },
+          "parentAssetId": {
+            "type": "string"
+          },
+          "photoBlobKeys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "purchaseDate": {
+            "type": "string"
+          },
+          "purchasePriceCents": {
+            "type": "integer"
+          },
+          "salvageValueCents": {
+            "type": "integer"
+          },
+          "specSummary": {
+            "type": "string"
+          },
+          "trackingMode": {
+            "$ref": "#/components/schemas/AssetTrackingMode"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "usageStatus": {
+            "$ref": "#/components/schemas/AssetUsageStatus"
+          },
+          "usefulLifeMonths": {
+            "type": "integer"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "warrantyExpiresAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "assetCode",
+          "name",
+          "categoryId",
+          "trackingMode",
+          "auditTrack",
+          "ownershipType",
+          "usageStatus",
+          "healthStatus",
+          "lifecycleStatus",
+          "currency",
+          "version"
+        ],
+        "type": "object"
+      },
+      "AssetAdoptDeviceInput": {
+        "additionalProperties": false,
+        "properties": {
+          "assetCode": {
+            "type": "string"
+          },
+          "categoryId": {
+            "type": "string"
+          },
+          "holderUserId": {
+            "type": "string"
+          },
+          "locationId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ownershipType": {
+            "$ref": "#/components/schemas/AssetOwnershipType"
+          }
+        },
+        "required": [
+          "categoryId"
+        ],
+        "type": "object"
+      },
+      "AssetAnomaly": {
+        "additionalProperties": false,
+        "properties": {
+          "assetCode": {
+            "type": "string"
+          },
+          "assetId": {
+            "type": "string"
+          },
+          "detectedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deviceId": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "unmanaged_device",
+              "holder_mismatch",
+              "hardware_changed",
+              "leased_offline_waste",
+              "disposed_reappeared"
+            ],
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "info",
+              "warning",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "severity",
+          "summary"
+        ],
+        "type": "object"
+      },
+      "AssetAnomalyListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssetAnomaly"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "AssetApprovalMode": {
+        "enum": [
+          "none",
+          "soha_native",
+          "external"
+        ],
+        "type": "string"
+      },
+      "AssetApprovalRule": {
+        "additionalProperties": false,
+        "properties": {
+          "approvalMode": {
+            "$ref": "#/components/schemas/AssetApprovalMode"
+          },
+          "approverRoleIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "bindingId": {
+            "type": "string"
+          },
+          "externalTemplateCode": {
+            "type": "string"
+          },
+          "fieldMapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "requestKind": {
+            "$ref": "#/components/schemas/AssetRequestKind"
+          },
+          "requireSignoff": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "requestKind",
+          "approvalMode",
+          "requireSignoff"
+        ],
+        "type": "object"
+      },
+      "AssetApprovalRuleEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AssetApprovalRule"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "AssetApprovalRuleInput": {
+        "additionalProperties": false,
+        "properties": {
+          "approvalMode": {
+            "$ref": "#/components/schemas/AssetApprovalMode"
+          },
+          "approverRoleIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "bindingId": {
+            "type": "string"
+          },
+          "externalTemplateCode": {
+            "type": "string"
+          },
+          "fieldMapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "requestKind": {
+            "$ref": "#/components/schemas/AssetRequestKind"
+          },
+          "requireSignoff": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "requestKind",
+          "approvalMode"
+        ],
+        "type": "object"
+      },
+      "AssetApprovalRuleListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssetApprovalRule"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "AssetApprovalStatus": {
+        "enum": [
+          "not_required",
+          "pending",
+          "approved",
+          "rejected",
+          "canceled"
+        ],
+        "type": "string"
+      },
+      "AssetApproveInput": {
+        "additionalProperties": false,
+        "properties": {
+          "comment": {
+            "type": "string"
+          },
+          "decision": {
+            "enum": [
+              "approve",
+              "reject"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "type": "object"
+      },
+      "AssetAudit": {
+        "additionalProperties": false,
+        "properties": {
+          "auditNo": {
+            "type": "string"
+          },
+          "baselineFrozenAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "completedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "dueAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "enabledTracks": {
+            "items": {
+              "$ref": "#/components/schemas/AssetAuditTrack"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "onlineWindowDays": {
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "running",
+              "reconciling",
+              "completed",
+              "canceled"
+            ],
+            "type": "string"
+          },
+          "summaryStats": {
+            "$ref": "#/components/schemas/StructuredJSONValue"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "auditNo",
+          "title",
+          "onlineWindowDays",
+          "status",
+          "createdBy"
+        ],
+        "type": "object"
+      },
+      "AssetAuditEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AssetAudit"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "AssetAuditInput": {
+        "additionalProperties": false,
+        "properties": {
+          "dueAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "enabledTracks": {
+            "items": {
+              "$ref": "#/components/schemas/AssetAuditTrack"
+            },
+            "type": "array"
+          },
+          "onlineWindowDays": {
+            "maximum": 365,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "scopeFilter": {
+            "$ref": "#/components/schemas/StructuredJSONValue"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "AssetAuditItem": {
+        "additionalProperties": false,
+        "properties": {
+          "assetCode": {
+            "type": "string"
+          },
+          "assetId": {
+            "type": "string"
+          },
+          "assetName": {
+            "type": "string"
+          },
+          "auditId": {
+            "type": "string"
+          },
+          "auditTrack": {
+            "$ref": "#/components/schemas/AssetAuditTrack"
+          },
+          "expectedHolderUserId": {
+            "type": "string"
+          },
+          "expectedLocationId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "observedIdentifier": {
+            "type": "string"
+          },
+          "observedLocationId": {
+            "type": "string"
+          },
+          "photoBlobKeys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "resolutionNote": {
+            "type": "string"
+          },
+          "resultStatus": {
+            "$ref": "#/components/schemas/AssetAuditResultStatus"
+          },
+          "verifiedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "verifiedByUserId": {
+            "type": "string"
+          },
+          "verifyMethod": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "auditId",
+          "auditTrack",
+          "resultStatus"
+        ],
+        "type": "object"
+      },
+      "AssetAuditItemEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AssetAuditItem"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "AssetAuditItemListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssetAuditItem"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "AssetAuditListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssetAudit"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "AssetAuditResolveInput": {
+        "additionalProperties": false,
+        "properties": {
+          "itemId": {
+            "type": "string"
+          },
+          "resolutionNote": {
+            "type": "string"
+          },
+          "resultStatus": {
+            "$ref": "#/components/schemas/AssetAuditResultStatus"
+          }
+        },
+        "required": [
+          "itemId",
+          "resultStatus"
+        ],
+        "type": "object"
+      },
+      "AssetAuditResultStatus": {
+        "enum": [
+          "pending",
+          "matched",
+          "surplus",
+          "missing",
+          "location_mismatch",
+          "holder_mismatch",
+          "damaged",
+          "moved_during_audit"
+        ],
+        "type": "string"
+      },
+      "AssetAuditRFIDImportEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AssetAuditRFIDImportResult"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "AssetAuditRFIDImportInput": {
+        "additionalProperties": false,
+        "properties": {
+          "epcs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "locationId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "epcs"
+        ],
+        "type": "object"
+      },
+      "AssetAuditRFIDImportResult": {
+        "additionalProperties": false,
+        "properties": {
+          "crossRoomCount": {
+            "type": "integer"
+          },
+          "matchedCount": {
+            "type": "integer"
+          },
+          "missingAssetCount": {
+            "type": "integer"
+          },
+          "surplusEpcs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "totalUniqueEpcs": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "totalUniqueEpcs",
+          "matchedCount",
+          "crossRoomCount",
+          "surplusEpcs",
+          "missingAssetCount"
+        ],
+        "type": "object"
+      },
+      "AssetAuditTrack": {
+        "enum": [
+          "terminal_online",
+          "im_self",
+          "room_checklist",
+          "warehouse_bulk"
+        ],
+        "type": "string"
+      },
+      "AssetAuditVerifyQRInput": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "locationId": {
+            "type": "string"
+          },
+          "verifyMethod": {
+            "enum": [
+              "qr_scan",
+              "nfc_tap",
+              "manual"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "AssetAuditVerifyRoomInput": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmedAssetIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "locationQrCode": {
+            "type": "string"
+          },
+          "missingAssetIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "panoramaPhotoBase64": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "locationQrCode",
+          "confirmedAssetIds"
+        ],
+        "type": "object"
+      },
+      "AssetBatchImportEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AssetBatchImportResult"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "AssetBatchImportRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/AssetInput"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "type": "object"
+      },
+      "AssetBatchImportResult": {
+        "additionalProperties": false,
+        "properties": {
+          "created": {
+            "type": "integer"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "failed": {
+            "type": "integer"
+          },
+          "skipped": {
+            "type": "integer"
+          },
+          "updated": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "created",
+          "updated",
+          "skipped",
+          "failed"
+        ],
+        "type": "object"
+      },
+      "AssetCancelInput": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "AssetCategory": {
+        "additionalProperties": false,
+        "properties": {
+          "attributeSchema": {
+            "$ref": "#/components/schemas/StructuredJSONValue"
+          },
+          "code": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "defaultAuditTrack": {
+            "$ref": "#/components/schemas/AssetAuditTrack"
+          },
+          "defaultTrackingMode": {
+            "$ref": "#/components/schemas/AssetTrackingMode"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parentId": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "integer"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "defaultTrackingMode",
+          "defaultAuditTrack",
+          "sortOrder",
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "AssetCategoryEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AssetCategory"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "AssetCategoryInput": {
+        "additionalProperties": false,
+        "properties": {
+          "attributeSchema": {
+            "$ref": "#/components/schemas/StructuredJSONValue"
+          },
+          "code": {
+            "type": "string"
+          },
+          "defaultAuditTrack": {
+            "$ref": "#/components/schemas/AssetAuditTrack"
+          },
+          "defaultTrackingMode": {
+            "$ref": "#/components/schemas/AssetTrackingMode"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parentId": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ],
+        "type": "object"
+      },
+      "AssetCategoryListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssetCategory"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "AssetConsumableLedger": {
+        "additionalProperties": false,
+        "properties": {
+          "balanceAfter": {
+            "type": "integer"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "delta": {
+            "type": "integer"
+          },
+          "departmentTeamId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "movementType": {
+            "type": "string"
+          },
+          "operatorUserId": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "recipientUserId": {
+            "type": "string"
+          },
+          "stockId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "stockId",
+          "movementType",
+          "delta",
+          "balanceAfter",
+          "operatorUserId",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "AssetConsumableLedgerListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssetConsumableLedger"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "AssetConsumableMoveInput": {
+        "additionalProperties": false,
+        "properties": {
+          "delta": {
+            "type": "integer"
+          },
+          "departmentTeamId": {
+            "type": "string"
+          },
+          "movementType": {
+            "enum": [
+              "in",
+              "out",
+              "adjust",
+              "transfer_in",
+              "transfer_out"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "recipientUserId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "movementType",
+          "delta"
+        ],
+        "type": "object"
+      },
+      "AssetConsumableStock": {
+        "additionalProperties": false,
+        "properties": {
+          "assetId": {
+            "type": "string"
+          },
+          "assetName": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lowStock": {
+            "type": "boolean"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "safetyStock": {
+            "type": "integer"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "warehouseLocationId": {
+            "type": "string"
+          },
+          "warehouseName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "assetId",
+          "warehouseLocationId",
+          "quantity",
+          "safetyStock",
+          "unit",
+          "lowStock"
+        ],
+        "type": "object"
+      },
+      "AssetConsumableStockEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AssetConsumableStock"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "AssetConsumableStockInput": {
+        "additionalProperties": false,
+        "properties": {
+          "assetId": {
+            "type": "string"
+          },
+          "quantity": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "safetyStock": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "warehouseLocationId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "assetId",
+          "warehouseLocationId"
+        ],
+        "type": "object"
+      },
+      "AssetConsumableStockListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssetConsumableStock"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "AssetContract": {
+        "additionalProperties": false,
+        "properties": {
+          "assetIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "autoRenew": {
+            "type": "boolean"
+          },
+          "billingCycle": {
+            "enum": [
+              "one_time",
+              "monthly",
+              "quarterly",
+              "yearly"
+            ],
+            "type": "string"
+          },
+          "contractKind": {
+            "$ref": "#/components/schemas/AssetContractKind"
+          },
+          "contractNo": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "depositCents": {
+            "type": "integer"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "financialRedacted": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "monthlyAmountCents": {
+            "type": "integer"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "remindDaysBefore": {
+            "type": "integer"
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "active",
+              "expiring",
+              "expired",
+              "terminated"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "totalAmountCents": {
+            "type": "integer"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "vendorContact": {
+            "type": "string"
+          },
+          "vendorName": {
+            "type": "string"
+          },
+          "vendorPhone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "contractNo",
+          "contractKind",
+          "title",
+          "vendorName",
+          "billingCycle",
+          "currency",
+          "autoRenew",
+          "remindDaysBefore",
+          "status",
+          "financialRedacted"
+        ],
+        "type": "object"
+      },
+      "AssetContractEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AssetContract"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "AssetContractInput": {
+        "additionalProperties": false,
+        "properties": {
+          "assetIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "autoRenew": {
+            "type": "boolean"
+          },
+          "billingCycle": {
+            "enum": [
+              "one_time",
+              "monthly",
+              "quarterly",
+              "yearly"
+            ],
+            "type": "string"
+          },
+          "contractKind": {
+            "$ref": "#/components/schemas/AssetContractKind"
+          },
+          "contractNo": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "depositCents": {
+            "type": "integer"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "monthlyAmountCents": {
+            "type": "integer"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "remindDaysBefore": {
+            "type": "integer"
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "active",
+              "expiring",
+              "expired",
+              "terminated"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "totalAmountCents": {
+            "type": "integer"
+          },
+          "vendorContact": {
+            "type": "string"
+          },
+          "vendorName": {
+            "type": "string"
+          },
+          "vendorPhone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "contractNo",
+          "contractKind",
+          "title",
+          "vendorName"
+        ],
+        "type": "object"
+      },
+      "AssetContractKind": {
+        "enum": [
+          "purchase",
+          "lease",
+          "maintenance",
+          "subscription"
+        ],
+        "type": "string"
+      },
+      "AssetContractListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssetContract"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "AssetDiscoveryItem": {
+        "additionalProperties": false,
+        "properties": {
+          "deviceId": {
+            "type": "string"
+          },
+          "deviceName": {
+            "type": "string"
+          },
+          "displayCount": {
+            "type": "integer"
+          },
+          "dummySerialFiltered": {
+            "type": "boolean"
+          },
+          "hardwareUuid": {
+            "type": "string"
+          },
+          "lastSeenAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "manufacturer": {
+            "type": "string"
+          },
+          "matchedAssetCode": {
+            "type": "string"
+          },
+          "matchedAssetId": {
+            "type": "string"
+          },
+          "matchReason": {
+            "type": "string"
+          },
+          "matchStatus": {
+            "enum": [
+              "matched",
+              "suggested",
+              "unmanaged"
+            ],
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "ownerUserId": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "serialNumber": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "deviceId",
+          "deviceName",
+          "ownerUserId",
+          "platform",
+          "matchStatus"
+        ],
+        "type": "object"
+      },
+      "AssetDiscoveryListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssetDiscoveryItem"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "AssetEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/Asset"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "AssetEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "actorUserId": {
+            "type": "string"
+          },
+          "afterSnapshot": {
+            "$ref": "#/components/schemas/StructuredJSONValue"
+          },
+          "assetId": {
+            "type": "string"
+          },
+          "beforeSnapshot": {
+            "$ref": "#/components/schemas/StructuredJSONValue"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "eventType": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "assetId",
+          "eventType",
+          "source",
+          "summary",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "AssetEventListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssetEvent"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "AssetFulfillInput": {
+        "additionalProperties": false,
+        "properties": {
+          "accessoriesSpec": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "newAssetId": {
+            "type": "string"
+          },
+          "oldAssetId": {
+            "type": "string"
+          },
+          "oldAssetNextStatus": {
+            "enum": [
+              "in_stock",
+              "in_repair",
+              "disposed"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "AssetHealthStatus": {
+        "enum": [
+          "healthy",
+          "faulty",
+          "in_repair",
+          "damaged"
+        ],
+        "type": "string"
+      },
+      "AssetIdentifier": {
+        "additionalProperties": false,
+        "properties": {
+          "assetId": {
+            "type": "string"
+          },
+          "batchId": {
+            "type": "string"
+          },
+          "boundAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AssetIdentifierKind"
+          },
+          "printedCode": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AssetIdentifierStatus"
+          },
+          "value": {
+            "type": "string"
+          },
+          "voidedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "voidReason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "value",
+          "status"
+        ],
+        "type": "object"
+      },
+      "AssetIdentifierBindInput": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/AssetIdentifierKind"
+          },
+          "printedCode": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "value"
+        ],
+        "type": "object"
+      },
+      "AssetIdentifierEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AssetIdentifier"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "AssetIdentifierKind": {
+        "enum": [
+          "qrcode",
+          "barcode",
+          "rfid_epc",
+          "nfc_uid",
+          "serial",
+          "hardware_uuid",
+          "mac"
+        ],
+        "type": "string"
+      },
+      "AssetIdentifierListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssetIdentifier"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "AssetIdentifierStatus": {
+        "enum": [
+          "stock",
+          "bound",
+          "voided"
+        ],
+        "type": "string"
+      },
+      "AssetIdentifierStockImportRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "batchId": {
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssetIdentifierStockItem"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "batchId",
+          "items"
+        ],
+        "type": "object"
+      },
+      "AssetIdentifierStockItem": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/AssetIdentifierKind"
+          },
+          "printedCode": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "value"
+        ],
+        "type": "object"
+      },
+      "AssetIdentifierVoidInput": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "AssetImpactAnalysis": {
+        "additionalProperties": false,
+        "properties": {
+          "assetCode": {
+            "type": "string"
+          },
+          "assetId": {
+            "type": "string"
+          },
+          "hasProductionImpact": {
+            "type": "boolean"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/AssetImpactNode"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "assetId",
+          "assetCode",
+          "hasProductionImpact",
+          "nodes"
+        ],
+        "type": "object"
+      },
+      "AssetImpactEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AssetImpactAnalysis"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "AssetImpactNode": {
+        "additionalProperties": false,
+        "properties": {
+          "domain": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "relation": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain",
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "AssetInput": {
+        "additionalProperties": false,
+        "properties": {
+          "assetCode": {
+            "type": "string"
+          },
+          "attributes": {
+            "$ref": "#/components/schemas/StructuredJSONValue"
+          },
+          "auditTrack": {
+            "$ref": "#/components/schemas/AssetAuditTrack"
+          },
+          "brand": {
+            "type": "string"
+          },
+          "categoryId": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "custodianUserId": {
+            "type": "string"
+          },
+          "departmentTeamId": {
+            "type": "string"
+          },
+          "healthStatus": {
+            "$ref": "#/components/schemas/AssetHealthStatus"
+          },
+          "holderUserId": {
+            "type": "string"
+          },
+          "leaseMonthlyCents": {
+            "type": "integer"
+          },
+          "lifecycleStatus": {
+            "$ref": "#/components/schemas/AssetLifecycleStatus"
+          },
+          "locationId": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "ownershipType": {
+            "$ref": "#/components/schemas/AssetOwnershipType"
+          },
+          "parentAssetId": {
+            "type": "string"
+          },
+          "purchaseDate": {
+            "type": "string"
+          },
+          "purchasePriceCents": {
+            "type": "integer"
+          },
+          "salvageValueCents": {
+            "type": "integer"
+          },
+          "serialNumber": {
+            "type": "string"
+          },
+          "specSummary": {
+            "type": "string"
+          },
+          "trackingMode": {
+            "$ref": "#/components/schemas/AssetTrackingMode"
+          },
+          "usageStatus": {
+            "$ref": "#/components/schemas/AssetUsageStatus"
+          },
+          "usefulLifeMonths": {
+            "type": "integer"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "warrantyExpiresAt": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "AssetIsolateEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AssetIsolateResult"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "AssetIsolateInput": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
+      "AssetIsolateResult": {
+        "additionalProperties": false,
+        "properties": {
+          "assetId": {
+            "type": "string"
+          },
+          "deviceId": {
+            "type": "string"
+          },
+          "isolated": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "assetId",
+          "isolated",
+          "message"
+        ],
+        "type": "object"
+      },
+      "AssetLeaseWasteItem": {
+        "additionalProperties": false,
+        "properties": {
+          "assetCode": {
+            "type": "string"
+          },
+          "assetId": {
+            "type": "string"
+          },
+          "holderUserId": {
+            "type": "string"
+          },
+          "monthlyCostCents": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "offlineDays": {
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "assetId",
+          "assetCode",
+          "name",
+          "reason",
+          "offlineDays"
+        ],
+        "type": "object"
+      },
+      "AssetLeaseWasteReport": {
+        "additionalProperties": false,
+        "properties": {
+          "annualizedWasteCents": {
+            "type": "integer"
+          },
+          "financialRedacted": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssetLeaseWasteItem"
+            },
+            "type": "array"
+          },
+          "monthlyWasteCents": {
+            "type": "integer"
+          },
+          "offlineThresholdDays": {
+            "type": "integer"
+          },
+          "totalLeasedAssets": {
+            "type": "integer"
+          },
+          "wastedAssetCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "offlineThresholdDays",
+          "totalLeasedAssets",
+          "wastedAssetCount",
+          "financialRedacted",
+          "items"
+        ],
+        "type": "object"
+      },
+      "AssetLeaseWasteReportEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AssetLeaseWasteReport"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "AssetLifecycleStatus": {
+        "enum": [
+          "pending_acceptance",
+          "active",
+          "pending_disposal",
+          "disposed"
+        ],
+        "type": "string"
+      },
+      "AssetListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Asset"
+            },
+            "type": "array"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "pageSize": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "type": "object"
+      },
+      "AssetLocation": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "custodianUserId": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "fullPath": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "site",
+              "building",
+              "floor",
+              "room",
+              "warehouse",
+              "rack",
+              "seat"
+            ],
+            "type": "string"
+          },
+          "locationQrCode": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "networkSiteId": {
+            "type": "string"
+          },
+          "parentId": {
+            "type": "string"
+          },
+          "spacemapFloorId": {
+            "type": "string"
+          },
+          "spacemapPlacementId": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "kind",
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "AssetLocationChecklistEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "assets": {
+            "items": {
+              "$ref": "#/components/schemas/Asset"
+            },
+            "type": "array"
+          },
+          "location": {
+            "$ref": "#/components/schemas/AssetLocation"
+          }
+        },
+        "required": [
+          "location",
+          "assets"
+        ],
+        "type": "object"
+      },
+      "AssetLocationEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AssetLocation"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "AssetLocationInput": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "custodianUserId": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "site",
+              "building",
+              "floor",
+              "room",
+              "warehouse",
+              "rack",
+              "seat"
+            ],
+            "type": "string"
+          },
+          "locationQrCode": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "networkSiteId": {
+            "type": "string"
+          },
+          "parentId": {
+            "type": "string"
+          },
+          "spacemapFloorId": {
+            "type": "string"
+          },
+          "spacemapPlacementId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "AssetLocationListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssetLocation"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "AssetOverviewCount": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "count"
+        ],
+        "type": "object"
+      },
+      "AssetOverviewEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AssetOverviewStats"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "AssetOverviewStats": {
+        "additionalProperties": false,
+        "properties": {
+          "assignedCount": {
+            "type": "integer"
+          },
+          "borrowedCount": {
+            "type": "integer"
+          },
+          "byOwnership": {
+            "items": {
+              "$ref": "#/components/schemas/AssetOverviewCount"
+            },
+            "type": "array"
+          },
+          "byUsage": {
+            "items": {
+              "$ref": "#/components/schemas/AssetOverviewCount"
+            },
+            "type": "array"
+          },
+          "expiringLeaseCount": {
+            "type": "integer"
+          },
+          "expiringWarrantyCount": {
+            "type": "integer"
+          },
+          "financialRedacted": {
+            "type": "boolean"
+          },
+          "idleCount": {
+            "type": "integer"
+          },
+          "idleLeaseMonthlyWasteCents": {
+            "type": "integer"
+          },
+          "inRepairCount": {
+            "type": "integer"
+          },
+          "inStockCount": {
+            "type": "integer"
+          },
+          "leasedCount": {
+            "type": "integer"
+          },
+          "openAnomalyCount": {
+            "type": "integer"
+          },
+          "openAuditCount": {
+            "type": "integer"
+          },
+          "totalAssets": {
+            "type": "integer"
+          },
+          "totalEstimatedNetValueCents": {
+            "type": "integer"
+          },
+          "totalPurchaseValueCents": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "totalAssets",
+          "inStockCount",
+          "assignedCount",
+          "borrowedCount",
+          "idleCount",
+          "inRepairCount",
+          "leasedCount",
+          "expiringWarrantyCount",
+          "expiringLeaseCount",
+          "openAuditCount",
+          "openAnomalyCount",
+          "financialRedacted"
+        ],
+        "type": "object"
+      },
+      "AssetOwnershipType": {
+        "enum": [
+          "owned",
+          "leased",
+          "borrowed_in",
+          "customer_owned"
+        ],
+        "type": "string"
+      },
+      "AssetRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "accessoriesSpec": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "approvalBindingId": {
+            "type": "string"
+          },
+          "approvalComment": {
+            "type": "string"
+          },
+          "approvalMode": {
+            "$ref": "#/components/schemas/AssetApprovalMode"
+          },
+          "approvalStatus": {
+            "$ref": "#/components/schemas/AssetApprovalStatus"
+          },
+          "approvalSyncedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "approvedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "approverUserId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expectedReturnAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "externalApprovalId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "newAssetId": {
+            "type": "string"
+          },
+          "oldAssetId": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "repairCostCents": {
+            "type": "integer"
+          },
+          "requestedCategoryId": {
+            "type": "string"
+          },
+          "requesterUserId": {
+            "type": "string"
+          },
+          "requestKind": {
+            "$ref": "#/components/schemas/AssetRequestKind"
+          },
+          "requestNo": {
+            "type": "string"
+          },
+          "signoffExpiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "signoffs": {
+            "items": {
+              "$ref": "#/components/schemas/AssetSignoff"
+            },
+            "type": "array"
+          },
+          "signoffTokenPreview": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AssetRequestStatus"
+          },
+          "targetLocationId": {
+            "type": "string"
+          },
+          "targetUserId": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "vendorName": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "requestNo",
+          "requestKind",
+          "status",
+          "requesterUserId",
+          "approvalMode",
+          "approvalStatus",
+          "version"
+        ],
+        "type": "object"
+      },
+      "AssetRequestEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AssetRequest"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "AssetRequestInput": {
+        "additionalProperties": false,
+        "properties": {
+          "accessoriesSpec": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "expectedReturnAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "newAssetId": {
+            "type": "string"
+          },
+          "oldAssetId": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "repairCostCents": {
+            "type": "integer"
+          },
+          "requestedCategoryId": {
+            "type": "string"
+          },
+          "requestKind": {
+            "$ref": "#/components/schemas/AssetRequestKind"
+          },
+          "submitImmediately": {
+            "type": "boolean"
+          },
+          "targetLocationId": {
+            "type": "string"
+          },
+          "targetUserId": {
+            "type": "string"
+          },
+          "vendorName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "requestKind"
+        ],
+        "type": "object"
+      },
+      "AssetRequestKind": {
+        "enum": [
+          "claim",
+          "replace",
+          "borrow",
+          "return",
+          "transfer",
+          "repair",
+          "scrap",
+          "offboarding_return"
+        ],
+        "type": "string"
+      },
+      "AssetRequestListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssetRequest"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "AssetRequestStatus": {
+        "enum": [
+          "draft",
+          "pending_approval",
+          "approved",
+          "rejected",
+          "pending_fulfillment",
+          "pending_signoff",
+          "completed",
+          "canceled"
+        ],
+        "type": "string"
+      },
+      "AssetRuntimeLink": {
+        "additionalProperties": false,
+        "properties": {
+          "assetId": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "number"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastObservedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "linkSource": {
+            "enum": [
+              "auto_sn",
+              "auto_uuid",
+              "auto_mac_suggested",
+              "auto_edid",
+              "manual"
+            ],
+            "type": "string"
+          },
+          "linkStatus": {
+            "enum": [
+              "suggested",
+              "confirmed",
+              "rejected"
+            ],
+            "type": "string"
+          },
+          "observedFacts": {
+            "$ref": "#/components/schemas/StructuredJSONValue"
+          },
+          "targetDomain": {
+            "enum": [
+              "network_device",
+              "nas_binding",
+              "docker_host",
+              "virt_node",
+              "k8s_cluster",
+              "secret",
+              "display_edid"
+            ],
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "assetId",
+          "targetDomain",
+          "targetId",
+          "linkSource",
+          "linkStatus",
+          "confidence"
+        ],
+        "type": "object"
+      },
+      "AssetRuntimeLinkEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/AssetRuntimeLink"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "AssetRuntimeLinkInput": {
+        "additionalProperties": false,
+        "properties": {
+          "linkStatus": {
+            "enum": [
+              "suggested",
+              "confirmed",
+              "rejected"
+            ],
+            "type": "string"
+          },
+          "targetDomain": {
+            "enum": [
+              "network_device",
+              "nas_binding",
+              "docker_host",
+              "virt_node",
+              "k8s_cluster",
+              "secret",
+              "display_edid"
+            ],
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "targetDomain",
+          "targetId"
+        ],
+        "type": "object"
+      },
+      "AssetRuntimeLinkListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssetRuntimeLink"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "AssetSelfConfirmInput": {
+        "additionalProperties": false,
+        "properties": {
+          "auditItemId": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "photoBase64": {
+            "type": "string"
+          },
+          "resultStatus": {
+            "enum": [
+              "matched",
+              "damaged",
+              "missing",
+              "holder_mismatch"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "auditItemId",
+          "resultStatus"
+        ],
+        "type": "object"
+      },
+      "AssetSignoff": {
+        "additionalProperties": false,
+        "properties": {
+          "accessoriesChecked": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "assetId": {
+            "type": "string"
+          },
+          "conditionNote": {
+            "type": "string"
+          },
+          "externalProviderId": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "payloadSha256": {
+            "type": "string"
+          },
+          "receiptPdfBlobKey": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "signatureBlobKey": {
+            "type": "string"
+          },
+          "signedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "signerUserId": {
+            "type": "string"
+          },
+          "signoffKind": {
+            "enum": [
+              "receive",
+              "return",
+              "replace_handover",
+              "transfer_accept"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "requestId",
+          "assetId",
+          "signoffKind",
+          "signerUserId",
+          "payloadSha256",
+          "signedAt"
+        ],
+        "type": "object"
+      },
+      "AssetSignoffInput": {
+        "additionalProperties": false,
+        "properties": {
+          "accessoriesChecked": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "conditionNote": {
+            "type": "string"
+          },
+          "signaturePngBase64": {
+            "minLength": 16,
+            "type": "string"
+          },
+          "token": {
+            "minLength": 8,
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "signaturePngBase64"
+        ],
+        "type": "object"
+      },
+      "AssetTrackingMode": {
+        "enum": [
+          "serialized",
+          "bulk",
+          "license",
+          "kit"
+        ],
+        "type": "string"
+      },
+      "AssetUsageStatus": {
+        "enum": [
+          "in_stock",
+          "assigned",
+          "borrowed",
+          "in_transit",
+          "idle"
+        ],
+        "type": "string"
+      },
       "AssistantMeshActionEnvelope": {
         "additionalProperties": false,
         "properties": {
@@ -14914,6 +17665,360 @@
           "model",
           "query",
           "documents"
+        ],
+        "type": "object"
+      },
+      "CollaborationBinding": {
+        "additionalProperties": false,
+        "properties": {
+          "capabilities": {
+            "items": {
+              "enum": [
+                "messaging",
+                "approval"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "config": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "directoryConnectionId": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lastHealthCheckedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastHealthStatus": {
+            "type": "string"
+          },
+          "providerId": {
+            "type": "string"
+          },
+          "secretRefId": {
+            "type": "string"
+          },
+          "webhookPath": {
+            "type": "string"
+          },
+          "webhookVerifyKeyRef": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "providerId",
+          "displayName",
+          "enabled",
+          "capabilities",
+          "lastHealthStatus"
+        ],
+        "type": "object"
+      },
+      "CollaborationBindingEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CollaborationBinding"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "CollaborationBindingInput": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "directoryConnectionId": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "providerId": {
+            "type": "string"
+          },
+          "secretRefId": {
+            "type": "string"
+          },
+          "webhookVerifyKeyRef": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "providerId",
+          "displayName"
+        ],
+        "type": "object"
+      },
+      "CollaborationBindingListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CollaborationBinding"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "CollaborationFeishuTemplateField": {
+        "additionalProperties": false,
+        "properties": {
+          "customId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "sourceField": {
+            "type": "string"
+          },
+          "widgetType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "customId",
+          "label",
+          "widgetType",
+          "required",
+          "sourceField"
+        ],
+        "type": "object"
+      },
+      "CollaborationFeishuTemplateListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CollaborationFeishuTemplateSpec"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "CollaborationFeishuTemplateSpec": {
+        "additionalProperties": false,
+        "properties": {
+          "approvalFlowHint": {
+            "type": "string"
+          },
+          "defaultFieldMapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/CollaborationFeishuTemplateField"
+            },
+            "type": "array"
+          },
+          "requestKinds": {
+            "items": {
+              "$ref": "#/components/schemas/AssetRequestKind"
+            },
+            "type": "array"
+          },
+          "suggestedName": {
+            "type": "string"
+          },
+          "templateKey": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "templateKey",
+          "suggestedName",
+          "requestKinds",
+          "approvalFlowHint",
+          "fields",
+          "defaultFieldMapping"
+        ],
+        "type": "object"
+      },
+      "CollaborationHealthEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CollaborationHealthResult"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "CollaborationHealthResult": {
+        "additionalProperties": false,
+        "properties": {
+          "bindingId": {
+            "type": "string"
+          },
+          "healthy": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "bindingId",
+          "healthy",
+          "message"
+        ],
+        "type": "object"
+      },
+      "CollaborationProviderDescriptor": {
+        "additionalProperties": false,
+        "properties": {
+          "capabilities": {
+            "items": {
+              "enum": [
+                "messaging",
+                "approval"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "configSchema": {
+            "$ref": "#/components/schemas/StructuredJSONValue"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "builtin",
+              "plugin"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "source",
+          "capabilities"
+        ],
+        "type": "object"
+      },
+      "CollaborationProviderListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CollaborationProviderDescriptor"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "CollaborationTemplateVerifyEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CollaborationTemplateVerifyResult"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "CollaborationTemplateVerifyInput": {
+        "additionalProperties": false,
+        "properties": {
+          "fieldMapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "templateCode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "templateCode",
+          "fieldMapping"
+        ],
+        "type": "object"
+      },
+      "CollaborationTemplateVerifyResult": {
+        "additionalProperties": false,
+        "properties": {
+          "availableWidgets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "message": {
+            "type": "string"
+          },
+          "missingWidgets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "templateName": {
+            "type": "string"
+          },
+          "valid": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "valid",
+          "missingWidgets",
+          "availableWidgets"
         ],
         "type": "object"
       },
@@ -30706,6 +33811,13 @@
             "format": "date-time",
             "type": "string"
           },
+          "factsFingerprint": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "hardwareProfile": {
+            "$ref": "#/components/schemas/EndpointHardwareProfile"
+          },
           "manufacturer": {
             "maxLength": 128,
             "minLength": 1,
@@ -30787,6 +33899,128 @@
           "EndpointDeviceTypeVirtual",
           "EndpointDeviceTypeUnknown"
         ]
+      },
+      "EndpointDiskInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "busType": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "model": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "serialNumber": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "sizeBytes": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sizeBytes"
+        ],
+        "type": "object"
+      },
+      "EndpointDisplayInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "isInternal": {
+            "type": "boolean"
+          },
+          "manufacturer": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "model": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "serialNumber": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "yearOfMfg": {
+            "maximum": 2200,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "isInternal"
+        ],
+        "type": "object"
+      },
+      "EndpointHardwareProfile": {
+        "additionalProperties": false,
+        "properties": {
+          "cpuCores": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cpuModel": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "disks": {
+            "items": {
+              "$ref": "#/components/schemas/EndpointDiskInfo"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "displays": {
+            "items": {
+              "$ref": "#/components/schemas/EndpointDisplayInfo"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "hardwareUuid": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "memoryBytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "memoryModules": {
+            "items": {
+              "$ref": "#/components/schemas/EndpointMemoryModule"
+            },
+            "maxItems": 64,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "EndpointMemoryModule": {
+        "additionalProperties": false,
+        "properties": {
+          "manufacturer": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "serialNumber": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "sizeBytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "slot": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "required": [
+          "sizeBytes"
+        ],
+        "type": "object"
       },
       "EndpointNetworkInterface": {
         "additionalProperties": false,
@@ -81160,7 +84394,8 @@
           "ai.auth-provider",
           "observe.signal-provider",
           "identity.credential-broker",
-          "network.proxy-engine"
+          "network.proxy-engine",
+          "collaboration.provider"
         ],
         "type": "string",
         "x-enum-varnames": [
@@ -81168,7 +84403,8 @@
           "PluginSlotKindAIAuthProvider",
           "PluginSlotKindObserveSignalProvider",
           "PluginSlotKindIdentityCredentialBroker",
-          "PluginSlotKindNetworkProxyEngine"
+          "PluginSlotKindNetworkProxyEngine",
+          "PluginSlotKindCollaborationProvider"
         ]
       },
       "PluginSourceInfo": {
@@ -81270,6 +84506,9 @@
               },
               {
                 "const": "network.proxy-engine/v1"
+              },
+              {
+                "const": "collaboration.provider/v1"
               }
             ],
             "type": "string"
@@ -81661,7 +84900,8 @@
           "app_hosting",
           "network_access",
           "heya",
-          "ai_gateway"
+          "ai_gateway",
+          "asset"
         ],
         "type": "string",
         "x-enum-varnames": [
@@ -81669,7 +84909,8 @@
           "PortalInboxCategoryAppHosting",
           "PortalInboxCategoryNetworkAccess",
           "PortalInboxCategoryHeya",
-          "PortalInboxCategoryAIGateway"
+          "PortalInboxCategoryAIGateway",
+          "PortalInboxCategoryAsset"
         ]
       },
       "PortalInboxCounts": {
@@ -82079,6 +85320,54 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "PortalMyAssets": {
+        "additionalProperties": false,
+        "properties": {
+          "heldAssets": {
+            "items": {
+              "$ref": "#/components/schemas/Asset"
+            },
+            "type": "array"
+          },
+          "pendingAudits": {
+            "items": {
+              "$ref": "#/components/schemas/AssetAuditItem"
+            },
+            "type": "array"
+          },
+          "pendingSignoffs": {
+            "items": {
+              "$ref": "#/components/schemas/AssetRequest"
+            },
+            "type": "array"
+          },
+          "recentRequests": {
+            "items": {
+              "$ref": "#/components/schemas/AssetRequest"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "heldAssets",
+          "pendingSignoffs",
+          "pendingAudits",
+          "recentRequests"
+        ],
+        "type": "object"
+      },
+      "PortalMyAssetsEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PortalMyAssets"
+          }
+        },
+        "required": [
+          "data"
+        ],
         "type": "object"
       },
       "PortalOnboardingChecklist": {
@@ -117429,6 +120718,2923 @@
         }
       }
     },
+    "/asset-audits": {
+      "get": {
+        "operationId": "listAssetAudits",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetAuditListEnvelope"
+                }
+              }
+            },
+            "description": "Asset audits."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List 4-track asset audits.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.view"
+          ],
+          "mode": "all"
+        }
+      },
+      "post": {
+        "operationId": "createAssetAudit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetAuditInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetAuditEnvelope"
+                }
+              }
+            },
+            "description": "Created audit."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Create a draft asset audit.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.audits.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-audits/{auditId}": {
+      "get": {
+        "operationId": "getAssetAudit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "auditId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetAuditEnvelope"
+                }
+              }
+            },
+            "description": "Asset audit."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Get an asset audit summary.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-audits/{auditId}/complete": {
+      "post": {
+        "operationId": "completeAssetAudit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "auditId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetAuditEnvelope"
+                }
+              }
+            },
+            "description": "Completed audit."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Finalize an asset audit and generate summary statistics.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.audits.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-audits/{auditId}/import-rfid": {
+      "post": {
+        "operationId": "importAssetAuditRFID",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "auditId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetAuditRFIDImportInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetAuditRFIDImportEnvelope"
+                }
+              }
+            },
+            "description": "RFID reconciliation report."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Import deduplicated UHF RFID EPC batch from Bluetooth HID or CSV export.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.audits.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-audits/{auditId}/items": {
+      "get": {
+        "operationId": "listAssetAuditItems",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "auditId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "auditTrack",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AssetAuditTrack"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resultStatus",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AssetAuditResultStatus"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mineOnly",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetAuditItemListEnvelope"
+                }
+              }
+            },
+            "description": "Audit items."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List audit items filtered by track or result status.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-audits/{auditId}/resolve": {
+      "post": {
+        "operationId": "resolveAssetAuditItem",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "auditId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetAuditResolveInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetAuditItemEnvelope"
+                }
+              }
+            },
+            "description": "Resolved audit item."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Resolve an audit discrepancy.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.audits.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-audits/{auditId}/start": {
+      "post": {
+        "operationId": "startAssetAudit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "auditId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetAuditEnvelope"
+                }
+              }
+            },
+            "description": "Running audit."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Freeze baseline, auto-verify online terminals, and send aggregated IM self-audit cards.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.audits.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-audits/{auditId}/verify-qr": {
+      "post": {
+        "operationId": "verifyAssetAuditQR",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "auditId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetAuditVerifyQRInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetAuditItemEnvelope"
+                }
+              }
+            },
+            "description": "Verified item."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Verify a single asset in an audit via QR, barcode, or NFC scan.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.audits.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-audits/{auditId}/verify-room": {
+      "post": {
+        "operationId": "verifyAssetAuditRoom",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "auditId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetAuditVerifyRoomInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetAuditItemListEnvelope"
+                }
+              }
+            },
+            "description": "Updated room audit items."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Verify a room checklist batch with optional panorama photo evidence.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.audits.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-categories": {
+      "get": {
+        "operationId": "listAssetCategories",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetCategoryListEnvelope"
+                }
+              }
+            },
+            "description": "Asset categories."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List asset categories.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.view"
+          ],
+          "mode": "all"
+        }
+      },
+      "post": {
+        "operationId": "createAssetCategory",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetCategoryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetCategoryEnvelope"
+                }
+              }
+            },
+            "description": "Created category."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Create an asset category.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-categories/{categoryId}": {
+      "delete": {
+        "operationId": "deleteAssetCategory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "categoryId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Delete an unused asset category.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.manage"
+          ],
+          "mode": "all"
+        }
+      },
+      "patch": {
+        "operationId": "updateAssetCategory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "categoryId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetCategoryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetCategoryEnvelope"
+                }
+              }
+            },
+            "description": "Updated category."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Update an asset category.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-consumables/stocks": {
+      "get": {
+        "operationId": "listAssetConsumableStocks",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetConsumableStockListEnvelope"
+                }
+              }
+            },
+            "description": "Consumable stocks."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List bulk consumable stocks across warehouses.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.view"
+          ],
+          "mode": "all"
+        }
+      },
+      "post": {
+        "operationId": "createAssetConsumableStock",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetConsumableStockInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetConsumableStockEnvelope"
+                }
+              }
+            },
+            "description": "Created stock."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Initialize a bulk consumable stock record in a warehouse.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-consumables/stocks/{stockId}/ledger": {
+      "get": {
+        "operationId": "listAssetConsumableLedger",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "stockId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetConsumableLedgerListEnvelope"
+                }
+              }
+            },
+            "description": "Ledger entries."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List immutable movement ledger for consumable stock.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-consumables/stocks/{stockId}/move": {
+      "post": {
+        "operationId": "moveAssetConsumableStock",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "stockId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetConsumableMoveInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetConsumableStockEnvelope"
+                }
+              }
+            },
+            "description": "Updated stock."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Record an inbound, outbound, or adjustment movement for consumable stock.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-contracts": {
+      "get": {
+        "operationId": "listAssetContracts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "contractKind",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AssetContractKind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetContractListEnvelope"
+                }
+              }
+            },
+            "description": "Asset contracts."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List unified purchase, lease, maintenance, and subscription contracts.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.view"
+          ],
+          "mode": "all"
+        }
+      },
+      "post": {
+        "operationId": "createAssetContract",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetContractInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetContractEnvelope"
+                }
+              }
+            },
+            "description": "Created contract."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Create an asset contract.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.contracts.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-contracts/{contractId}": {
+      "get": {
+        "operationId": "getAssetContract",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contractId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetContractEnvelope"
+                }
+              }
+            },
+            "description": "Asset contract."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Get an asset contract by ID.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.view"
+          ],
+          "mode": "all"
+        }
+      },
+      "patch": {
+        "operationId": "updateAssetContract",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contractId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetContractInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetContractEnvelope"
+                }
+              }
+            },
+            "description": "Updated contract."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Update an asset contract.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.contracts.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-contracts/lease-waste-report": {
+      "get": {
+        "operationId": "getAssetLeaseWasteReport",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "offlineDays",
+            "required": false,
+            "schema": {
+              "maximum": 365,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetLeaseWasteReportEnvelope"
+                }
+              }
+            },
+            "description": "Lease waste report."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Summarize leased assets that are idle or offline beyond the waste threshold.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-identifiers/{identifierId}/void": {
+      "post": {
+        "operationId": "voidAssetIdentifier",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "identifierId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetIdentifierVoidInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetIdentifierEnvelope"
+                }
+              }
+            },
+            "description": "Voided identifier."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Void a damaged or replaced identifier.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-identifiers/import-stock": {
+      "post": {
+        "operationId": "importAssetIdentifierStock",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetIdentifierStockImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetBatchImportEnvelope"
+                }
+              }
+            },
+            "description": "Import summary."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Batch import pre-encoded QR/barcode/RFID EPC stock tags.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-identifiers/stock": {
+      "get": {
+        "operationId": "listAssetIdentifierStock",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AssetIdentifierKind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "batchId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AssetIdentifierStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetIdentifierListEnvelope"
+                }
+              }
+            },
+            "description": "Identifier stock list."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List pre-encoded idle identifier stock.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-locations": {
+      "get": {
+        "operationId": "listAssetLocations",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetLocationListEnvelope"
+                }
+              }
+            },
+            "description": "Asset locations."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List hierarchical asset locations.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.view"
+          ],
+          "mode": "all"
+        }
+      },
+      "post": {
+        "operationId": "createAssetLocation",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetLocationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetLocationEnvelope"
+                }
+              }
+            },
+            "description": "Created location."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Create an asset location node.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-locations/{locationId}": {
+      "delete": {
+        "operationId": "deleteAssetLocation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "locationId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Delete an unused asset location node.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.manage"
+          ],
+          "mode": "all"
+        }
+      },
+      "patch": {
+        "operationId": "updateAssetLocation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "locationId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetLocationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetLocationEnvelope"
+                }
+              }
+            },
+            "description": "Updated location."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Update an asset location node.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-locations/by-qr/{qrCode}": {
+      "get": {
+        "operationId": "getAssetLocationByQR",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "qrCode",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetLocationChecklistEnvelope"
+                }
+              }
+            },
+            "description": "Location and checklist assets."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Resolve a room or area QR code and list its assigned assets.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-requests": {
+      "get": {
+        "operationId": "listAssetRequests",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AssetRequestStatus"
+            }
+          },
+          {
+            "in": "query",
+            "name": "requestKind",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AssetRequestKind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetRequestListEnvelope"
+                }
+              }
+            },
+            "description": "Asset requests."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List asset lifecycle requests.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.view"
+          ],
+          "mode": "all"
+        }
+      },
+      "post": {
+        "operationId": "createAssetRequest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetRequestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetRequestEnvelope"
+                }
+              }
+            },
+            "description": "Created request."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Create an asset lifecycle request (claim, replace, borrow, return, transfer, repair, scrap).",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-requests/{requestId}": {
+      "get": {
+        "operationId": "getAssetRequest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetRequestEnvelope"
+                }
+              }
+            },
+            "description": "Asset request detail."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Get an asset request with signoff details.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-requests/{requestId}/approve": {
+      "post": {
+        "operationId": "approveAssetRequest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetApproveInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetRequestEnvelope"
+                }
+              }
+            },
+            "description": "Decided request."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Approve or reject a soha_native asset request.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.requests.approve"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-requests/{requestId}/cancel": {
+      "post": {
+        "operationId": "cancelAssetRequest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetCancelInput"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetRequestEnvelope"
+                }
+              }
+            },
+            "description": "Canceled request."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Cancel an open asset request and cancel external approval if applicable.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-requests/{requestId}/fulfill": {
+      "post": {
+        "operationId": "fulfillAssetRequest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetFulfillInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetRequestEnvelope"
+                }
+              }
+            },
+            "description": "Request pending signoff."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Bind concrete asset SN(s) and issue a one-time signoff token card.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.requests.fulfill"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-requests/{requestId}/receipt.pdf": {
+      "get": {
+        "operationId": "downloadAssetRequestReceiptPDF",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "PDF receipt."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Download immutable PDF receipt for a signed asset request.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-requests/{requestId}/resend-signoff": {
+      "post": {
+        "operationId": "resendAssetRequestSignoff",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetRequestEnvelope"
+                }
+              }
+            },
+            "description": "Updated request with fresh token expiry."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Regenerate one-time signoff token and resend IM signoff card.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.requests.fulfill"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-requests/{requestId}/signoff": {
+      "post": {
+        "operationId": "signoffAssetRequest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetSignoffInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetRequestEnvelope"
+                }
+              }
+            },
+            "description": "Completed request and signoff evidence."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Submit handwritten Canvas signature and complete atomic handover.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-requests/{requestId}/submit": {
+      "post": {
+        "operationId": "submitAssetRequest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetRequestEnvelope"
+                }
+              }
+            },
+            "description": "Submitted request."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Submit a draft asset request into approval routing.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/asset-requests/{requestId}/sync-approval": {
+      "post": {
+        "operationId": "syncAssetRequestApproval",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetRequestEnvelope"
+                }
+              }
+            },
+            "description": "Reconciled request."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Manually reconcile external IM approval status.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.requests.fulfill"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/assets": {
+      "get": {
+        "operationId": "listAssets",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "categoryId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "locationId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "holderUserId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "trackingMode",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AssetTrackingMode"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ownershipType",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AssetOwnershipType"
+            }
+          },
+          {
+            "in": "query",
+            "name": "usageStatus",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AssetUsageStatus"
+            }
+          },
+          {
+            "in": "query",
+            "name": "healthStatus",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AssetHealthStatus"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lifecycleStatus",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AssetLifecycleStatus"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetListEnvelope"
+                }
+              }
+            },
+            "description": "Paginated assets."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List assets with orthogonal status and view filters.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.view"
+          ],
+          "mode": "all"
+        }
+      },
+      "post": {
+        "operationId": "createAsset",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetEnvelope"
+                }
+              }
+            },
+            "description": "Created asset."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Create an asset record.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/assets/{assetId}": {
+      "delete": {
+        "operationId": "archiveAsset",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assetId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Archived."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Soft-archive an asset record.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.manage"
+          ],
+          "mode": "all"
+        }
+      },
+      "get": {
+        "operationId": "getAsset",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assetId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetEnvelope"
+                }
+              }
+            },
+            "description": "Asset detail."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Get asset detail by ID.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.view"
+          ],
+          "mode": "all"
+        }
+      },
+      "patch": {
+        "operationId": "updateAsset",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assetId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetEnvelope"
+                }
+              }
+            },
+            "description": "Updated asset."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Update an asset record with optimistic locking.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/assets/{assetId}/events": {
+      "get": {
+        "operationId": "listAssetEvents",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assetId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetEventListEnvelope"
+                }
+              }
+            },
+            "description": "Asset events."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List immutable lifecycle events for an asset.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/assets/{assetId}/identifiers": {
+      "get": {
+        "operationId": "listAssetIdentifiers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assetId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetIdentifierListEnvelope"
+                }
+              }
+            },
+            "description": "Asset identifiers."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List identifiers bound to an asset.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.view"
+          ],
+          "mode": "all"
+        }
+      },
+      "post": {
+        "operationId": "bindAssetIdentifier",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assetId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetIdentifierBindInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetIdentifierEnvelope"
+                }
+              }
+            },
+            "description": "Bound identifier."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Bind a new or stocked identifier to an asset.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/assets/{assetId}/impact": {
+      "get": {
+        "operationId": "getAssetImpactAnalysis",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assetId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetImpactEnvelope"
+                }
+              }
+            },
+            "description": "Federated impact analysis."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Get federated CMDB impact analysis for an infrastructure asset.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/assets/{assetId}/isolate": {
+      "post": {
+        "operationId": "isolateAssetEndpoint",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assetId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetIsolateInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetIsolateEnvelope"
+                }
+              }
+            },
+            "description": "Isolation result."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Trigger network isolation for a lost or overdue unreturned IT asset.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.endpoint.isolate"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/assets/{assetId}/runtime-links": {
+      "get": {
+        "operationId": "listAssetRuntimeLinks",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assetId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetRuntimeLinkListEnvelope"
+                }
+              }
+            },
+            "description": "Runtime links."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List federated runtime anchor links for an asset.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.view"
+          ],
+          "mode": "all"
+        }
+      },
+      "post": {
+        "operationId": "upsertAssetRuntimeLink",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assetId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetRuntimeLinkInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetRuntimeLinkEnvelope"
+                }
+              }
+            },
+            "description": "Runtime link saved."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Create or update a manual runtime anchor link for an asset.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/assets/anomalies": {
+      "get": {
+        "operationId": "listAssetAnomalies",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetAnomalyListEnvelope"
+                }
+              }
+            },
+            "description": "Asset anomalies."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List reconciliation anomalies between ledger and terminal observations.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/assets/discovery-pool": {
+      "get": {
+        "operationId": "listAssetDiscoveryPool",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetDiscoveryListEnvelope"
+                }
+              }
+            },
+            "description": "Discovery pool items."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List observed network terminal devices pending asset reconciliation.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/assets/discovery-pool/{deviceId}/adopt": {
+      "post": {
+        "operationId": "adoptAssetDiscoveryDevice",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "deviceId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetAdoptDeviceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetEnvelope"
+                }
+              }
+            },
+            "description": "Adopted asset."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Adopt a discovered terminal device into the asset ledger.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/assets/export": {
+      "get": {
+        "operationId": "exportAssets",
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "CSV asset export."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Export assets as CSV.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/assets/import": {
+      "post": {
+        "operationId": "importAssets",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetBatchImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetBatchImportEnvelope"
+                }
+              }
+            },
+            "description": "Import result."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Batch import assets from structured rows.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/assets/overview": {
+      "get": {
+        "operationId": "getAssetOverview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetOverviewEnvelope"
+                }
+              }
+            },
+            "description": "Asset overview."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Get asset workbench overview metrics and alerts.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.assets.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
     "/audit/logs": {
       "get": {
         "operationId": "listPlatformAuditLogs",
@@ -131048,6 +137254,568 @@
         "x-soha-permissions": {
           "mode": "authenticated"
         }
+      }
+    },
+    "/collaboration/asset-approval-rules": {
+      "get": {
+        "operationId": "listAssetApprovalRules",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetApprovalRuleListEnvelope"
+                }
+              }
+            },
+            "description": "Approval rules."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List asset request approval routing rules.",
+        "tags": [
+          "Collaboration"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.collaboration.manage"
+          ],
+          "mode": "all"
+        }
+      },
+      "put": {
+        "operationId": "upsertAssetApprovalRule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetApprovalRuleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetApprovalRuleEnvelope"
+                }
+              }
+            },
+            "description": "Saved approval rule."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Upsert an approval routing rule for an asset request kind.",
+        "tags": [
+          "Collaboration"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.collaboration.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/collaboration/bindings": {
+      "get": {
+        "operationId": "listCollaborationBindings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollaborationBindingListEnvelope"
+                }
+              }
+            },
+            "description": "Collaboration bindings."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List configured collaboration bindings.",
+        "tags": [
+          "Collaboration"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.collaboration.manage"
+          ],
+          "mode": "all"
+        }
+      },
+      "post": {
+        "operationId": "createCollaborationBinding",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollaborationBindingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollaborationBindingEnvelope"
+                }
+              }
+            },
+            "description": "Created binding."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Create a collaboration binding.",
+        "tags": [
+          "Collaboration"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.collaboration.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/collaboration/bindings/{bindingId}": {
+      "delete": {
+        "operationId": "deleteCollaborationBinding",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bindingId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Delete a collaboration binding.",
+        "tags": [
+          "Collaboration"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.collaboration.manage"
+          ],
+          "mode": "all"
+        }
+      },
+      "get": {
+        "operationId": "getCollaborationBinding",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bindingId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollaborationBindingEnvelope"
+                }
+              }
+            },
+            "description": "Collaboration binding."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Get a collaboration binding.",
+        "tags": [
+          "Collaboration"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.collaboration.manage"
+          ],
+          "mode": "all"
+        }
+      },
+      "patch": {
+        "operationId": "updateCollaborationBinding",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bindingId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollaborationBindingInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollaborationBindingEnvelope"
+                }
+              }
+            },
+            "description": "Updated binding."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Update a collaboration binding.",
+        "tags": [
+          "Collaboration"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.collaboration.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/collaboration/bindings/{bindingId}/health": {
+      "post": {
+        "operationId": "checkCollaborationBindingHealth",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bindingId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollaborationHealthEnvelope"
+                }
+              }
+            },
+            "description": "Health check result."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Check connectivity and credentials of a collaboration binding.",
+        "tags": [
+          "Collaboration"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.collaboration.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/collaboration/bindings/{bindingId}/verify-template": {
+      "post": {
+        "operationId": "verifyCollaborationApprovalTemplate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bindingId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollaborationTemplateVerifyInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollaborationTemplateVerifyEnvelope"
+                }
+              }
+            },
+            "description": "Template verification result."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Verify external approval template widget IDs against field mapping.",
+        "tags": [
+          "Collaboration"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.collaboration.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/collaboration/feishu-templates": {
+      "get": {
+        "operationId": "listCollaborationFeishuTemplates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollaborationFeishuTemplateListEnvelope"
+                }
+              }
+            },
+            "description": "Recommended Feishu approval templates."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List the 3 recommended standard Feishu approval template specifications.",
+        "tags": [
+          "Collaboration"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.collaboration.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/collaboration/providers": {
+      "get": {
+        "operationId": "listCollaborationProviders",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollaborationProviderListEnvelope"
+                }
+              }
+            },
+            "description": "Collaboration providers."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "List built-in and Marketplace collaboration providers.",
+        "tags": [
+          "Collaboration"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "asset.collaboration.manage"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/collaboration/webhooks/{providerId}/{bindingId}": {
+      "get": {
+        "operationId": "verifyCollaborationWebhook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "providerId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "bindingId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Challenge response."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [],
+        "summary": "Public webhook challenge verification endpoint proxied to provider/plugin.",
+        "tags": [
+          "Collaboration"
+        ]
+      },
+      "post": {
+        "operationId": "receiveCollaborationWebhook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "providerId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "bindingId",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StructuredJSONValue"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StructuredJSONValue"
+                }
+              }
+            },
+            "description": "Webhook processed or challenge returned."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [],
+        "summary": "Unified public webhook receiver proxied over private RPC to built-in or plugin providers.",
+        "tags": [
+          "Collaboration"
+        ]
       }
     },
     "/companion/interactions": {
@@ -170676,6 +177444,119 @@
         },
         "tags": [
           "ProviderPortal"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/portal/my-assets": {
+      "get": {
+        "operationId": "getMyPortalAssets",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalMyAssetsEnvelope"
+                }
+              }
+            },
+            "description": "Personal asset summary."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Get assets held by, pending signoff for, or pending self-audit for the current user.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/portal/my-assets/requests": {
+      "post": {
+        "operationId": "createMyPortalAssetRequest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetRequestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetRequestEnvelope"
+                }
+              }
+            },
+            "description": "Created request."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Create and optionally submit an employee self-service asset request.",
+        "tags": [
+          "Asset"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "identity.portal.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/portal/my-assets/self-confirm": {
+      "post": {
+        "operationId": "selfConfirmPortalAuditItem",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetSelfConfirmInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetAuditItemEnvelope"
+                }
+              }
+            },
+            "description": "Updated audit item."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Employee self-audit confirmation or anomaly report.",
+        "tags": [
+          "Asset"
         ],
         "x-soha-permissions": {
           "keys": [

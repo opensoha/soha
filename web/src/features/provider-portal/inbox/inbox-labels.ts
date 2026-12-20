@@ -32,6 +32,11 @@ export const inboxCategories: Record<
     shortLabel: ['AI', 'AI'],
     count: 'aiGateway',
   },
+  asset: {
+    label: ['资产审批', 'Asset approvals'],
+    shortLabel: ['资产', 'Assets'],
+    count: 'totalActionable',
+  },
 }
 
 export const inboxCategoryKeys = Object.keys(inboxCategories) as PortalInboxCategory[]

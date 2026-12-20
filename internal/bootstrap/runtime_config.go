@@ -123,6 +123,7 @@ func runtimeRegistryOptions(cfg cfgpkg.Config) appruntimeconfig.RegistryOptions 
 		ModuleAIGateway:               cfg.Modules.AIGateway.Enabled,
 		ModuleDelivery:                cfg.Modules.Delivery.Enabled,
 		ModuleSecurity:                cfg.Modules.Security.Enabled,
+		ModuleAsset:                   cfg.Modules.Asset.Enabled,
 		ModuleCMDB:                    cfg.Modules.CMDB.Enabled,
 		MarketplaceURL:                cfg.Plugins.Marketplace.URL,
 		MarketplaceSourceID:           cfg.Plugins.Marketplace.SourceID,

@@ -1,7 +1,7 @@
 {
   "schemaVersion": "authorization.opensoha.io/v1",
   "catalogVersion": "2.0.0",
-  "contentHash": "sha256:216ab3dede93d4319a8798a60b01bd7506d27a52d8ec3dccb30b7840f49b386f",
+  "contentHash": "sha256:8ff867228e131189631deecce60eefe5e671723ffbd170cfc70a91c0135ac603",
   "permissions": [
     {
       "key": "access.directory.create",
@@ -1735,6 +1735,147 @@
       "action": "view",
       "displayName": "查看所维护的托管应用与版本",
       "riskLevel": "read",
+      "scopeKinds": [
+        "tenant",
+        "workspace",
+        "resource"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "asset.assets.manage",
+      "domain": "asset",
+      "resource": "assets",
+      "action": "manage",
+      "displayName": "管理资产台账与标签",
+      "riskLevel": "mutate",
+      "scopeKinds": [
+        "tenant",
+        "workspace",
+        "resource"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "asset.assets.view",
+      "domain": "asset",
+      "resource": "assets",
+      "action": "view",
+      "displayName": "查看资产台账",
+      "riskLevel": "read",
+      "scopeKinds": [
+        "tenant",
+        "workspace",
+        "resource"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "asset.audits.manage",
+      "domain": "asset",
+      "resource": "audits",
+      "action": "manage",
+      "displayName": "管理资产盘点",
+      "riskLevel": "mutate",
+      "scopeKinds": [
+        "tenant",
+        "workspace",
+        "resource"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "asset.collaboration.manage",
+      "domain": "asset",
+      "resource": "collaboration",
+      "action": "manage",
+      "displayName": "管理协同与审批规则",
+      "riskLevel": "mutate",
+      "scopeKinds": [
+        "tenant",
+        "workspace"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "asset.contracts.manage",
+      "domain": "asset",
+      "resource": "contracts",
+      "action": "manage",
+      "displayName": "管理资产合同",
+      "riskLevel": "mutate",
+      "scopeKinds": [
+        "tenant",
+        "workspace"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "asset.endpoint.isolate",
+      "domain": "asset",
+      "resource": "endpoint",
+      "action": "isolate",
+      "displayName": "隔离资产关联终端",
+      "riskLevel": "execute",
+      "scopeKinds": [
+        "tenant",
+        "workspace",
+        "resource"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "asset.financial.view",
+      "domain": "asset",
+      "resource": "financial",
+      "action": "view",
+      "displayName": "查看资产财务金额",
+      "riskLevel": "read",
+      "scopeKinds": [
+        "tenant",
+        "workspace"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "asset.requests.approve",
+      "domain": "asset",
+      "resource": "requests",
+      "action": "approve",
+      "displayName": "审批资产流转申请",
+      "riskLevel": "execute",
+      "scopeKinds": [
+        "tenant",
+        "workspace",
+        "resource"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "asset.requests.fulfill",
+      "domain": "asset",
+      "resource": "requests",
+      "action": "fulfill",
+      "displayName": "办理资产发放与回收",
+      "riskLevel": "mutate",
       "scopeKinds": [
         "tenant",
         "workspace",
@@ -9935,6 +10076,21 @@
       "resource": "ai",
       "action": "view",
       "displayName": "访问 AI 工作台",
+      "riskLevel": "read",
+      "scopeKinds": [
+        "tenant",
+        "workspace"
+      ],
+      "approvalPolicy": "never",
+      "status": "active",
+      "assignable": true
+    },
+    {
+      "key": "workbench.asset.view",
+      "domain": "workbench",
+      "resource": "asset",
+      "action": "view",
+      "displayName": "访问资产工作台",
       "riskLevel": "read",
       "scopeKinds": [
         "tenant",
