@@ -312,8 +312,14 @@ func (s *DeclarativeService) ApplyDeliverySnapshot(ctx context.Context, principa
 		if deployment.ID == "" {
 			deployment = domainmanifest.Deployment{ID: uuid.NewString(), PackageID: item.ID, BindingID: binding.ID, CreatedAt: time.Now().UTC()}
 		}
-		deployment.Spec = domainmanifest.DeploymentSpec{DesiredRevision: snapshot.Revision, DesiredDigest: snapshot.RenderedDigest, DeliverySnapshot: &snapshot,
-			ReconcilePolicy: domainmanifest.ReconcilePolicyContinuous, DriftPolicy: domainmanifest.DriftPolicyReport, DeletionPolicy: domainmanifest.DeletionPolicyOrphan}
+		deployment.Spec = domainmanifest.DeploymentSpec{
+			DesiredRevision:  snapshot.Revision,
+			DesiredDigest:    snapshot.RenderedDigest,
+			DeliverySnapshot: &snapshot,
+			ReconcilePolicy:  domainmanifest.ReconcilePolicyContinuous,
+			DriftPolicy:      firstNonEmptyString(binding.DriftPolicy, domainmanifest.DriftPolicyReport),
+			DeletionPolicy:   firstNonEmptyString(binding.DeletionPolicy, domainmanifest.DeletionPolicyOrphan),
+		}
 		deployment.UpdatedAt = time.Now().UTC()
 		deployment, err = s.repository.SetDesiredRevision(ctx, deployment, snapshot.ExpectedGeneration)
 		if err != nil {

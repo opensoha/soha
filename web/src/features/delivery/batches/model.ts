@@ -3,7 +3,26 @@ import type {
   DeliveryBatchTemplateDefinition,
   DeliveryTargetInput,
   DeliveryWorkflowDefinition,
+  ReleaseTarget,
 } from '../types'
+
+export const deliveryTargetExecutorLabel = (target?: Pick<ReleaseTarget, 'executorKind'>): string => {
+  switch (target?.executorKind) {
+    case 'docker_compose':
+      return 'Docker Compose'
+    case 'vm_package':
+      return 'ECS / 虚拟机'
+    case 'artifact_publish':
+      return '渠道分发'
+    case 'helm_sdk':
+      return 'Helm'
+    case 'manifest_ssa':
+      return 'Manifest / CRD'
+    case 'workload_patch':
+    default:
+      return 'K8s'
+  }
+}
 
 export const deliveryActionLabels = {
   build_deploy: '构建并部署',
@@ -75,6 +94,21 @@ export const DELIVERY_RECIPE_PRESETS: Array<{
     name: '生产发布流',
     schemaVersion: 2,
     stages: ['build', 'preflight', 'test_plan', 'manual_approval', 'deploy', 'health'],
+  },
+  {
+    name: '全链路发布流',
+    schemaVersion: 2,
+    stages: [
+      'build',
+      'preflight',
+      'test_plan',
+      'manual_approval',
+      'deploy',
+      'publish',
+      'health',
+      'notify',
+      'rollback',
+    ],
   },
 ]
 export const isBatchTerminal = (status: string) =>

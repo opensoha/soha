@@ -22,6 +22,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/restmapper"
+	sigyaml "sigs.k8s.io/yaml"
 )
 
 const manifestRuntimeTimeout = 30 * time.Second
@@ -52,6 +53,8 @@ func (d *Direct) Execute(ctx context.Context, payload domainmanifest.TaskPayload
 		return applyDocuments(ctx, bundle.Dynamic, mapper, payload)
 	case domainmanifest.TaskActionObserve, domainmanifest.TaskActionAdopt:
 		return observeDocuments(ctx, bundle.Dynamic, mapper, payload)
+	case domainmanifest.TaskActionDelete:
+		return deleteDocuments(ctx, bundle.Dynamic, mapper, payload)
 	case domainmanifest.TaskActionRolloutControl:
 		return executeRolloutDocuments(ctx, bundle.Dynamic, payload)
 	default:
@@ -80,6 +83,12 @@ func preflightDocuments(ctx context.Context, client dynamic.Interface, mapper re
 	}
 	diagnostics := make([]domainmanifest.Diagnostic, 0)
 	for _, document := range payload.Documents {
+		if payload.RootResource == nil && domainmanifest.SensitiveKind(document.APIVersion, document.Kind) {
+			if err := validateDeclarativeCRFields(document); err != nil {
+				diagnostics = append(diagnostics, runtimeDiagnostic("dry_run", document, err))
+				continue
+			}
+		}
 		_, _, err := patchDocument(ctx, client, mapper, payload, document, true)
 		if err != nil {
 			diagnostics = append(diagnostics, runtimeDiagnostic("dry_run", document, err))
@@ -110,10 +119,164 @@ func applyDocuments(ctx context.Context, client dynamic.Interface, mapper restMa
 		}
 		inventory = append(inventory, inventoryItem(payload, document, desired, applied))
 	}
+	result := domainmanifest.TaskResult{InitializationPlanID: payload.InitializationPlanID, Action: payload.Action, DeploymentID: payload.DeploymentID, Generation: payload.Generation, RenderedDigest: payload.RenderedDigest, Diagnostics: diagnostics, Inventory: inventory}
 	if len(diagnostics) > 0 {
-		return domainmanifest.TaskResult{InitializationPlanID: payload.InitializationPlanID, Action: payload.Action, DeploymentID: payload.DeploymentID, Generation: payload.Generation, RenderedDigest: payload.RenderedDigest, Diagnostics: diagnostics, Inventory: inventory}, fmt.Errorf("manifest apply failed for %d resource(s)", len(diagnostics))
+		return result, fmt.Errorf("manifest apply failed for %d resource(s)", len(diagnostics))
 	}
-	return domainmanifest.TaskResult{InitializationPlanID: payload.InitializationPlanID, Action: payload.Action, DeploymentID: payload.DeploymentID, Generation: payload.Generation, RenderedDigest: payload.RenderedDigest, Diagnostics: diagnostics, Inventory: inventory}, nil
+	if payload.DeletionPolicy == domainmanifest.DeletionPolicyDeleteManaged && payload.RootResource == nil && payload.InitializationPlanID == "" {
+		pruned, pruneDiags := pruneOrphanedManagedResources(ctx, client, mapper, payload)
+		result.PrunedResources = pruned
+		result.Diagnostics = append(result.Diagnostics, pruneDiags...)
+	}
+	return result, nil
+}
+
+func deleteDocuments(ctx context.Context, client dynamic.Interface, mapper restMapper, payload domainmanifest.TaskPayload) (domainmanifest.TaskResult, error) {
+	if isRolloutTask(payload) || isGitOpsTask(payload) || payload.RootResource != nil || payload.InitializationPlanID != "" {
+		return domainmanifest.TaskResult{}, fmt.Errorf("delete action is unsupported for this manifest target")
+	}
+	targets := make([]domainmanifest.ResourceInventory, 0, len(payload.Inventory)+len(payload.Documents))
+	if len(payload.Inventory) > 0 {
+		targets = append(targets, payload.Inventory...)
+	} else {
+		for _, doc := range payload.Documents {
+			targets = append(targets, domainmanifest.ResourceInventory{
+				APIVersion: doc.APIVersion, Kind: doc.Kind, Namespace: doc.Namespace, Name: doc.Name,
+			})
+		}
+	}
+	pruned, diagnostics := deleteManagedTargets(ctx, client, mapper, payload, targets)
+	result := domainmanifest.TaskResult{
+		Action: payload.Action, DeploymentID: payload.DeploymentID, Generation: payload.Generation,
+		RenderedDigest: payload.RenderedDigest, Diagnostics: diagnostics,
+		Inventory: []domainmanifest.ResourceInventory{}, PrunedResources: pruned,
+	}
+	if len(diagnostics) > 0 {
+		return result, fmt.Errorf("manifest delete failed for %d resource(s)", len(diagnostics))
+	}
+	return result, nil
+}
+
+func pruneOrphanedManagedResources(ctx context.Context, client dynamic.Interface, mapper restMapper, payload domainmanifest.TaskPayload) ([]domainmanifest.PrunedResource, []domainmanifest.Diagnostic) {
+	desired := make(map[string]struct{}, len(payload.Documents))
+	for _, doc := range payload.Documents {
+		desired[resourceIdentityKey(doc.APIVersion, doc.Kind, doc.Namespace, doc.Name)] = struct{}{}
+	}
+	orphans := make([]domainmanifest.ResourceInventory, 0)
+	for _, item := range payload.Inventory {
+		if _, keep := desired[resourceIdentityKey(item.APIVersion, item.Kind, item.Namespace, item.Name)]; !keep {
+			orphans = append(orphans, item)
+		}
+	}
+	if len(orphans) == 0 {
+		return nil, nil
+	}
+	return deleteManagedTargets(ctx, client, mapper, payload, orphans)
+}
+
+func deleteManagedTargets(ctx context.Context, client dynamic.Interface, mapper restMapper, payload domainmanifest.TaskPayload, targets []domainmanifest.ResourceInventory) ([]domainmanifest.PrunedResource, []domainmanifest.Diagnostic) {
+	pruned := make([]domainmanifest.PrunedResource, 0, len(targets))
+	diagnostics := make([]domainmanifest.Diagnostic, 0)
+	fieldManager := firstString(payload.FieldManager, "opensoha-delivery/v1")
+	bg := metav1.DeletePropagationBackground
+	for _, item := range targets {
+		if item.Kind == "Namespace" || item.Kind == "CustomResourceDefinition" || item.Kind == "PersistentVolume" {
+			pruned = append(pruned, domainmanifest.PrunedResource{APIVersion: item.APIVersion, Kind: item.Kind, Namespace: item.Namespace, Name: item.Name, UID: item.UID, Status: "skipped", Message: "protected kind cannot be pruned automatically"})
+			continue
+		}
+		if item.Namespace == "" || item.Namespace != payload.Namespace {
+			pruned = append(pruned, domainmanifest.PrunedResource{APIVersion: item.APIVersion, Kind: item.Kind, Namespace: item.Namespace, Name: item.Name, UID: item.UID, Status: "skipped", Message: "resource is outside the deployment namespace"})
+			continue
+		}
+		gv, err := schema.ParseGroupVersion(item.APIVersion)
+		if err != nil {
+			diagnostics = append(diagnostics, domainmanifest.Diagnostic{Stage: "delete", Severity: "error", Code: "invalid_api_version", Message: err.Error(), APIVersion: item.APIVersion, Kind: item.Kind, Namespace: item.Namespace, Name: item.Name})
+			continue
+		}
+		mapping, err := mapper.RESTMapping(schema.GroupKind{Group: gv.Group, Kind: item.Kind}, gv.Version)
+		if err != nil {
+			if meta.IsNoMatchError(err) {
+				pruned = append(pruned, domainmanifest.PrunedResource{APIVersion: item.APIVersion, Kind: item.Kind, Namespace: item.Namespace, Name: item.Name, UID: item.UID, Status: "not_found", Message: "CRD or resource type is no longer registered"})
+				continue
+			}
+			diagnostics = append(diagnostics, domainmanifest.Diagnostic{Stage: "delete", Severity: "error", Code: "runtime_error", Message: err.Error(), APIVersion: item.APIVersion, Kind: item.Kind, Namespace: item.Namespace, Name: item.Name})
+			continue
+		}
+		if mapping.Scope.Name() != meta.RESTScopeNameNamespace {
+			pruned = append(pruned, domainmanifest.PrunedResource{APIVersion: item.APIVersion, Kind: item.Kind, Namespace: item.Namespace, Name: item.Name, UID: item.UID, Status: "skipped", Message: "cluster-scoped resource cannot be pruned automatically"})
+			continue
+		}
+		res := resourceInterface(client, mapping, item.Namespace)
+		queryCtx, cancel := context.WithTimeout(ctx, manifestRuntimeTimeout)
+		live, getErr := res.Get(queryCtx, item.Name, metav1.GetOptions{})
+		cancel()
+		if apierrors.IsNotFound(getErr) {
+			pruned = append(pruned, domainmanifest.PrunedResource{APIVersion: item.APIVersion, Kind: item.Kind, Namespace: item.Namespace, Name: item.Name, UID: item.UID, Status: "not_found"})
+			continue
+		}
+		if getErr != nil {
+			diagnostics = append(diagnostics, domainmanifest.Diagnostic{Stage: "delete", Severity: "error", Code: "runtime_error", Message: getErr.Error(), APIVersion: item.APIVersion, Kind: item.Kind, Namespace: item.Namespace, Name: item.Name})
+			continue
+		}
+		if item.UID != "" && string(live.GetUID()) != item.UID {
+			pruned = append(pruned, domainmanifest.PrunedResource{APIVersion: item.APIVersion, Kind: item.Kind, Namespace: item.Namespace, Name: item.Name, UID: string(live.GetUID()), Status: "skipped", Message: "live resource UID differs from tracked inventory"})
+			diagnostics = append(diagnostics, domainmanifest.Diagnostic{Stage: "delete", Severity: "warning", Code: "uid_mismatch", Message: "skipped pruning because live resource UID changed", APIVersion: item.APIVersion, Kind: item.Kind, Namespace: item.Namespace, Name: item.Name})
+			continue
+		}
+		if item.UID == "" && !managedByFieldManager(live, fieldManager) && len(live.GetManagedFields()) > 0 {
+			pruned = append(pruned, domainmanifest.PrunedResource{APIVersion: item.APIVersion, Kind: item.Kind, Namespace: item.Namespace, Name: item.Name, UID: string(live.GetUID()), Status: "skipped", Message: "live resource is not managed by this deployment field manager"})
+			continue
+		}
+		liveUID := live.GetUID()
+		delOpts := metav1.DeleteOptions{PropagationPolicy: &bg}
+		if liveUID != "" {
+			delOpts.Preconditions = &metav1.Preconditions{UID: &liveUID}
+		}
+		delCtx, delCancel := context.WithTimeout(ctx, manifestRuntimeTimeout)
+		delErr := res.Delete(delCtx, item.Name, delOpts)
+		delCancel()
+		if apierrors.IsNotFound(delErr) {
+			pruned = append(pruned, domainmanifest.PrunedResource{APIVersion: item.APIVersion, Kind: item.Kind, Namespace: item.Namespace, Name: item.Name, UID: string(liveUID), Status: "not_found"})
+			continue
+		}
+		if delErr != nil {
+			diagnostics = append(diagnostics, domainmanifest.Diagnostic{Stage: "delete", Severity: "error", Code: "runtime_error", Message: delErr.Error(), APIVersion: item.APIVersion, Kind: item.Kind, Namespace: item.Namespace, Name: item.Name})
+			continue
+		}
+		pruned = append(pruned, domainmanifest.PrunedResource{APIVersion: item.APIVersion, Kind: item.Kind, Namespace: item.Namespace, Name: item.Name, UID: string(liveUID), Status: "deleted"})
+	}
+	return pruned, diagnostics
+}
+
+func managedByFieldManager(obj *unstructured.Unstructured, manager string) bool {
+	for _, entry := range obj.GetManagedFields() {
+		if entry.Manager == manager {
+			return true
+		}
+	}
+	return false
+}
+
+func resourceIdentityKey(apiVersion, kind, namespace, name string) string {
+	return apiVersion + "/" + kind + "/" + namespace + "/" + name
+}
+
+func validateDeclarativeCRFields(document domainmanifest.RenderedDocument) error {
+	var object map[string]any
+	if err := json.Unmarshal([]byte(document.Content), &object); err != nil {
+		return err
+	}
+	if _, hasStatus := object["status"]; hasStatus {
+		return fmt.Errorf("declarative custom resource must not specify top-level status")
+	}
+	if metaObj, ok := object["metadata"].(map[string]any); ok {
+		for _, volatile := range []string{"uid", "resourceVersion", "managedFields"} {
+			if _, exists := metaObj[volatile]; exists {
+				return fmt.Errorf("declarative custom resource must not specify metadata.%s", volatile)
+			}
+		}
+	}
+	return nil
 }
 
 func observeDocuments(ctx context.Context, client dynamic.Interface, mapper restMapper, payload domainmanifest.TaskPayload) (domainmanifest.TaskResult, error) {
@@ -126,6 +289,8 @@ func observeDocuments(ctx context.Context, client dynamic.Interface, mapper rest
 	diagnostics := make([]domainmanifest.Diagnostic, 0)
 	inventory := make([]domainmanifest.ResourceInventory, 0, len(payload.Documents))
 	driftResources := make([]domainmanifest.DriftResource, 0)
+	adoptedByPath := make(map[string][]string)
+	adoptedOrder := make([]string, 0)
 	for _, document := range payload.Documents {
 		desired, mapping, err := prepareRuntimeDocument(mapper, payload, document)
 		if err != nil {
@@ -159,13 +324,41 @@ func observeDocuments(ctx context.Context, client dynamic.Interface, mapper rest
 		if len(fields) > 0 {
 			if payload.RootResource != nil {
 				fields = []domainmanifest.DriftField{{Path: "/spec", DesiredValue: "[restricted]", ObservedValue: "[restricted]"}}
+			} else {
+				for i := range fields {
+					if contractresource.IsSensitiveFieldPath(document.APIVersion, document.Kind, fields[i].Path) {
+						fields[i].DesiredValue = "[redacted]"
+						fields[i].ObservedValue = "[redacted]"
+					}
+				}
 			}
 			driftResources = append(driftResources, domainmanifest.DriftResource{APIVersion: document.APIVersion, Kind: document.Kind, Namespace: document.Namespace, Name: document.Name, Fields: fields})
+		}
+		if payload.Action == domainmanifest.TaskActionAdopt && payload.RootResource == nil {
+			projected := projectDesired(desired.Object, live.Object)
+			projected = contractresource.RedactSensitiveMap(document.APIVersion, document.Kind, projected)
+			if renderedYAML, yErr := sigyaml.Marshal(projected); yErr == nil {
+				docPath := firstString(document.Path, document.Name+".yaml")
+				if _, seen := adoptedByPath[docPath]; !seen {
+					adoptedOrder = append(adoptedOrder, docPath)
+				}
+				adoptedByPath[docPath] = append(adoptedByPath[docPath], strings.TrimSpace(string(renderedYAML)))
+			}
+		}
+	}
+	var adoptedFiles []domainmanifest.File
+	if len(adoptedOrder) > 0 {
+		adoptedFiles = make([]domainmanifest.File, 0, len(adoptedOrder))
+		for _, docPath := range adoptedOrder {
+			adoptedFiles = append(adoptedFiles, domainmanifest.File{
+				Path:    docPath,
+				Content: strings.Join(adoptedByPath[docPath], "\n---\n") + "\n",
+			})
 		}
 	}
 	now := time.Now().UTC()
 	drift := &domainmanifest.DriftReport{Drifted: len(driftResources) > 0, ObservedAt: now, Resources: driftResources, EvidenceRefs: []string{}}
-	result := domainmanifest.TaskResult{InitializationPlanID: payload.InitializationPlanID, Action: payload.Action, DeploymentID: payload.DeploymentID, Generation: payload.Generation, RenderedDigest: payload.RenderedDigest, Diagnostics: diagnostics, Inventory: inventory, Drift: drift}
+	result := domainmanifest.TaskResult{InitializationPlanID: payload.InitializationPlanID, Action: payload.Action, DeploymentID: payload.DeploymentID, Generation: payload.Generation, RenderedDigest: payload.RenderedDigest, Diagnostics: diagnostics, Inventory: inventory, Drift: drift, AdoptedFiles: adoptedFiles}
 	if len(diagnostics) > 0 {
 		return result, fmt.Errorf("manifest observe failed for %d resource(s)", len(diagnostics))
 	}
@@ -336,14 +529,18 @@ func digestObject(value any) string {
 
 func runtimeDiagnostic(stage string, document domainmanifest.RenderedDocument, err error) domainmanifest.Diagnostic {
 	code := "runtime_error"
-	if apierrors.IsConflict(err) {
+	message := err.Error()
+	if meta.IsNoMatchError(err) {
+		code = "crd_not_installed"
+		message = fmt.Sprintf("resource type %s %s is not installed in the cluster; install the CRD first", document.APIVersion, document.Kind)
+	} else if apierrors.IsConflict(err) {
 		code = "field_conflict"
 	} else if apierrors.IsForbidden(err) || apierrors.IsUnauthorized(err) {
 		code = "access_denied"
 	} else if apierrors.IsNotFound(err) {
 		code = "resource_not_found"
 	}
-	return domainmanifest.Diagnostic{Stage: stage, Severity: "error", Code: code, Message: err.Error(), Path: document.Path, APIVersion: document.APIVersion, Kind: document.Kind, Namespace: document.Namespace, Name: document.Name}
+	return domainmanifest.Diagnostic{Stage: stage, Severity: "error", Code: code, Message: message, Path: document.Path, APIVersion: document.APIVersion, Kind: document.Kind, Namespace: document.Namespace, Name: document.Name}
 }
 
 func resourceHealth(item *unstructured.Unstructured) string {

@@ -1569,6 +1569,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/source-connections/{sourceConnectionID}/repositories/{repositoryID}/commits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listSourceRepositoryCommits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/source-connections/{sourceConnectionID}/repositories/{repositoryID}/files": {
         parameters: {
             query?: never;
@@ -1742,6 +1758,38 @@ export interface paths {
         get: operations["getApplicationServiceComposeRuntime"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{applicationID}/application-environments/{applicationEnvironmentID}/services/{serviceID}/compose-revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listApplicationServiceComposeRevisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{applicationID}/application-environments/{applicationEnvironmentID}/services/{serviceID}/compose-rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rollbackApplicationServiceCompose"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2416,57 +2464,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/builds": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description List authorized executions, newest first. Definition filters are applied before the limit. */
-        get: operations["listBuildRecords"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/workflows": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description List authorized executions, newest first. Definition filters are applied before the limit. */
-        get: operations["listWorkflowRuns"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/builds/trigger": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Trigger an application build. No environment or deployment target is required. */
-        post: operations["triggerBuild"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/delivery/documents/preview": {
         parameters: {
             query?: never;
@@ -2580,6 +2577,23 @@ export interface paths {
         put?: never;
         /** @description GitLab Standard Webhooks HMAC-SHA256 over event ID, timestamp and exact body. Requires a signed timestamp within five minutes. Stable event IDs deduplicate delivery; conflicting content is rejected. Legacy unsigned tokens are not accepted. */
         post: operations["receiveDeliveryTriggerWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/triggers/{triggerID}/webhooks/{provider}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Signed multi-Git webhook endpoint supporting GitLab Standard Webhooks, GitHub (X-Hub-Signature-256), Gitea (X-Gitea-Signature), and generic Standard Webhooks. Constant-time HMAC-SHA256 is verified over exact raw request bytes. */
+        post: operations["receiveDeliveryTriggerProviderWebhook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3404,6 +3418,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["adoptManifestDeployment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/delivery/manifest-deployments/{manifestDeploymentID}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["deleteManifestDeployment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -15030,74 +15060,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/workflows/{workflowRunID}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Existing Core operation. Server rechecks current permission, resource scope and workflow policy; CLI confirmation grants no authorization. */
-        get: operations["getWorkflowRun"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/workflows/{workflowRunID}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Existing Core operation. Server rechecks current permission, resource scope and workflow policy; CLI confirmation grants no authorization. */
-        post: operations["approveWorkflowRun"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/workflows/{workflowRunID}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Existing Core operation. Server rechecks current permission, resource scope and workflow policy; CLI confirmation grants no authorization. */
-        post: operations["rejectWorkflowRun"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/delivery/runtime/workflows/{workflowRunID}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Existing Core operation. Server rechecks current permission, resource scope and workflow policy; CLI confirmation grants no authorization. */
-        get: operations["getWorkflowRuntimeDetail"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/monitoring/summary": {
         parameters: {
             query?: never;
@@ -15466,40 +15428,6 @@ export interface paths {
         put?: never;
         /** @description Existing Core operation. Server rechecks current permission, resource scope and workflow policy; CLI confirmation grants no authorization. */
         post: operations["cancelDirectorySynchronizationRun"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/workflow-requests": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Claim one request key per current actor before triggering any workflow. Same key with changed input conflicts. A retained receipt survives run deletion; duplicates never trigger again, including an unknown dispatch outcome. New path deliberately has no old-server fallback. Current authorization is rechecked on every access. The legacy application runner is not promoted to replay-safe execution. */
-        post: operations["submitWorkflowRequest"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/workflow-requests/{requestKey}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Read the original current-actor receipt without creating or resuming a run. A missing receipt does not prove that an earlier submission cannot commit later. */
-        get: operations["getWorkflowRequestReceipt"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -18405,38 +18333,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/delivery/runtime/builds/{buildID}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getDeliveryRuntimeBuild"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/delivery/runtime/releases/{releaseID}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getDeliveryRuntimeRelease"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/delivery/runtime/release-bundles/{bundleID}": {
         parameters: {
             query?: never;
@@ -18463,70 +18359,6 @@ export interface paths {
         get: operations["getDeliveryRuntimeExecutionTask"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/builds/{buildID}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getBuild"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/releases": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["listReleases"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/releases/{releaseID}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getRelease"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/releases/trigger": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["triggerRelease"];
         delete?: never;
         options?: never;
         head?: never;
@@ -19836,49 +19668,12 @@ export interface components {
         NetworkRADIUSPoolList: {
             items: components["schemas"]["NetworkRADIUSPool"][];
         };
-        WorkflowRequestInput: {
-            idempotencyKey: string;
-            workflow: components["schemas"]["WorkflowTriggerRequest"];
-        };
-        WorkflowRequestReceipt: {
-            id: string;
-            requestKey: string;
-            runId: string;
-            /** @enum {string} */
-            submissionStatus: "accepted" | "unknown" | "rejected";
-            errorCode?: string;
-            run?: components["schemas"]["WorkflowRun"];
-        };
-        WorkflowRequestReceiptEnvelope: {
-            data: components["schemas"]["WorkflowRequestReceipt"];
-        };
         OperationCommentInput: {
             comment?: string;
         };
         AlertOwnershipInput: {
             ownerTeam: string;
             assignee: string;
-        };
-        WorkflowTriggerRequest: {
-            applicationId: string;
-            applicationEnvironmentId?: string;
-            workflowName?: string;
-            clusterId?: string;
-            namespace?: string;
-            deploymentName?: string;
-            buildSourceId?: string;
-            refType?: string;
-            refName?: string;
-            imageTag?: string;
-            releaseName?: string;
-            containerName?: string;
-            variables?: components["schemas"]["TemplateParameterValues"];
-            buildArgs?: components["schemas"]["TemplateParameterValues"];
-            triggerBuild?: boolean;
-            triggerRelease?: boolean;
-        };
-        WorkflowRunEnvelope: {
-            data: components["schemas"]["WorkflowRun"];
         };
         CLIAuthOptions: {
             enabled: boolean;
@@ -21649,7 +21444,7 @@ export interface components {
             displayEndpoint?: string;
             enabled: boolean;
             defaultConnection: boolean;
-            capabilities: ("repositories" | "branches" | "tags" | "files")[];
+            capabilities: ("repositories" | "branches" | "tags" | "commits" | "files")[];
         };
         SourceConnectionEnvelope: {
             data: components["schemas"]["SourceConnection"];
@@ -21686,6 +21481,25 @@ export interface components {
         };
         SourceTagListEnvelope: {
             items: components["schemas"]["SourceTag"][];
+        };
+        SourceCommit: {
+            id: string;
+            shortId: string;
+            title: string;
+            message?: string;
+            authorName?: string;
+            /** Format: email */
+            authorEmail?: string;
+            /** Format: date-time */
+            committedAt: string;
+            /** Format: uri */
+            webUrl?: string;
+        };
+        SourceCommitListEnvelope: {
+            items: components["schemas"]["SourceCommit"][];
+            page: number;
+            limit: number;
+            hasMore: boolean;
         };
         /** @enum {string} */
         SourceFileEncoding: "utf8" | "base64";
@@ -26082,7 +25896,7 @@ export interface components {
             data: components["schemas"]["StreamTicket"];
         };
         /** @enum {string} */
-        RepositoryProvider: "gitlab" | "git";
+        RepositoryProvider: "gitlab" | "github" | "gitea" | "git";
         /** @enum {string} */
         RepositoryProtocol: "https" | "ssh";
         Repository: {
@@ -26355,13 +26169,15 @@ export interface components {
                 [key: string]: string | number | boolean;
             };
         };
-        /** @description A trusted GitLab pipeline in the primary bound source repository. Its protected tag pins the CI definition; the pipeline must check out SOHA_SOURCE_COMMIT and emit soha-artifact.json from the named job. Source and pipeline commits are frozen separately. */
+        /** @description A trusted external pipeline (GitLab CI, GitHub Actions, or generic signed webhook) in the primary bound source repository. Source and pipeline commits are frozen separately; completion requires verified artifact report and registry digest checks. */
         ExternalPipelineConfiguration: {
             /** @enum {string} */
-            provider: "gitlab";
+            provider: "gitlab" | "github_actions" | "webhook";
             pipelineTag: string;
             artifactJob: string;
             registryId: string;
+            workflowFile?: string;
+            webhookIntegrationId?: string;
         };
         /** @description Server-frozen external CI identity in ExecutionTask.payload.externalPipeline. Credentials remain in the source and registry connections. */
         ExternalPipelineExecutionSpec: {
@@ -26806,6 +26622,7 @@ export interface components {
             requireChannelAck?: boolean;
             probeUrl?: string;
             probeExpectedStatus?: number;
+            withdrawWebhookUrl?: string;
         };
         /** @description Frozen deployment identities and digests. Compose content and environment values remain encrypted on the server. Preflight is an existing Docker operation and does not start containers. */
         DockerDeliverySnapshot: {
@@ -26909,6 +26726,13 @@ export interface components {
         };
         DeploymentTemplateHelmSource: {
             repositoryUrl: string;
+            /** @enum {string} */
+            sourceType?: "repository" | "oci" | "git";
+            gitRepositoryId?: string;
+            /** @enum {string} */
+            gitRefType?: "branch" | "tag" | "commit";
+            gitRef?: string;
+            chartPath?: string;
             chart: string;
             version: string;
             connectionId?: string;
@@ -26935,10 +26759,14 @@ export interface components {
             imageMappings?: components["schemas"]["HelmImageMapping"][];
             /** @default 300 */
             timeoutSeconds?: number;
+            /** @default false */
+            allowCrds?: boolean;
         };
         HelmChartInspectionInput: {
             applicationEnvironmentId: string;
             source: components["schemas"]["DeploymentTemplateHelmSource"];
+            /** @default false */
+            allowCrds?: boolean;
         };
         HelmChartInspection: {
             name: string;
@@ -26986,6 +26814,8 @@ export interface components {
             preflightTaskId: string;
             releaseBundleId?: string;
             timeoutSeconds?: number;
+            /** @default false */
+            allowCrds?: boolean;
         };
         /** @description Confidential runner input. Never returned through ordinary plan, task, history or log reads. */
         HelmPreparedRelease: {
@@ -27981,7 +27811,7 @@ export interface components {
         };
         DeliveryTriggerWebhook: {
             /** @enum {string} */
-            provider: "gitlab_standard";
+            provider: "gitlab_standard" | "github" | "gitea" | "standard_webhook";
             repositoryId: string;
             /** @enum {string} */
             refType: "branch" | "tag";
@@ -28083,6 +27913,32 @@ export interface components {
             };
         } & {
             [key: string]: unknown;
+        };
+        /** @description Bounded webhook payload schema covering GitLab Standard Webhooks, GitHub, Gitea, and generic Standard Webhooks events. Raw request bytes are used for HMAC verification. */
+        DeliveryProviderWebhookPayload: {
+            event?: string;
+            object_kind?: string;
+            action?: string;
+            ref?: string;
+            ref_type?: string;
+            refType?: string;
+            refName?: string;
+            after?: string;
+            sha?: string;
+            commit?: string;
+            deleted?: boolean;
+            repositoryId?: string;
+            project?: {
+                id?: number;
+            };
+            repository?: {
+                id?: number;
+                full_name?: string;
+            };
+            release?: {
+                tag_name?: string;
+                target_commitish?: string;
+            };
         };
         DeliveryTriggerEnvelope: {
             data: components["schemas"]["DeliveryTrigger"];
@@ -28236,28 +28092,6 @@ export interface components {
         DeliveryTemplateSyncRunListEnvelope: {
             data: components["schemas"]["DeliveryTemplateSyncRun"][];
         };
-        BuildTriggerRequest: {
-            applicationId: string;
-            applicationEnvironmentId?: string;
-            serviceId?: string;
-            repositoryId?: string;
-            buildSourceId?: string;
-            /**
-             * @default branch
-             * @enum {string}
-             */
-            refType?: "branch" | "tag" | "commit";
-            refName: string;
-            imageTag?: string;
-            resolvedCommit?: string;
-            repositoryRefs?: components["schemas"]["BuildRepositoryRefInput"][];
-            buildArgs?: components["schemas"]["TemplateParameterValues"];
-            variables?: components["schemas"]["TemplateParameterValues"];
-        };
-        BuildTriggerEnvelope: {
-            data: components["schemas"]["BuildRecord"];
-            requestId?: string;
-        };
         WorkflowCatalogScope: {
             applicationId: string;
             applicationName: string;
@@ -28310,6 +28144,14 @@ export interface components {
             data: components["schemas"]["WorkflowCatalogPage"];
             requestId?: string;
         };
+        DeliveryNotificationConfig: {
+            policyId?: string;
+            channelIds?: string[];
+            /** @default true */
+            onSuccess?: boolean;
+            /** @default true */
+            onFailure?: boolean;
+        };
         DeliveryWorkflowDefinition: {
             name: string;
             /**
@@ -28325,6 +28167,7 @@ export interface components {
             workflowTemplateVersion?: number;
             /** @description Optional dynamic delivery stages resolved from a v2 workflow template or explicit workflow definition. Defaults to standard build, plan, deploy, health when omitted; environment floor policies cannot be bypassed. */
             stages?: ("build" | "plan" | "preflight" | "test_plan" | "manual_approval" | "deploy" | "publish" | "health" | "notify" | "rollback")[];
+            notification?: components["schemas"]["DeliveryNotificationConfig"];
             targets: components["schemas"]["DeliveryTargetInput"][];
         };
         DeliveryWorkflowInput: {
@@ -28380,6 +28223,7 @@ export interface components {
             executionMode: "service_serial" | "build_all_then_deploy";
             stopOnFailure: boolean;
             maxConcurrency: number;
+            notification?: components["schemas"]["DeliveryNotificationConfig"];
         };
         DeliveryBatch: {
             /** @description True when targets, counts and status are limited by access or list filters. Whole-batch cancel and retry actions require the complete authorized batch. */
@@ -28430,12 +28274,14 @@ export interface components {
             dispatchAttempted?: boolean;
             targetId?: string;
             /** @enum {string} */
-            stage?: "build" | "plan" | "deploy" | "health" | "barrier";
+            stage?: "build" | "plan" | "test_plan" | "deploy" | "publish" | "health" | "notify" | "rollback" | "barrier";
             buildRecordId?: string;
             releaseBundleId?: string;
             deliveryPlanId?: string;
             executionTaskId?: string;
             manifestDeploymentId?: string;
+            vmDeploymentId?: string;
+            channelPublicationId?: string;
             nodeId: string;
             name: string;
             type: string;
@@ -29119,7 +28965,17 @@ export interface components {
             data: components["schemas"]["ProgressiveRolloutStatus"];
         };
         /** @enum {string} */
-        ManifestTaskAction: "preflight" | "apply" | "observe" | "repair" | "adopt" | "rollback" | "sync" | "rollout_control";
+        ManifestTaskAction: "preflight" | "apply" | "observe" | "repair" | "adopt" | "rollback" | "sync" | "rollout_control" | "delete";
+        ManifestPrunedResource: {
+            apiVersion: string;
+            kind: string;
+            namespace: string;
+            name: string;
+            uid?: string;
+            /** @enum {string} */
+            status: "deleted" | "not_found" | "skipped";
+            message?: string;
+        };
         /** @description Server-frozen imported namespaced CR identity and user-reviewed generation. Publication requires the original imported target with metadata ownershipMode=managed, rootCRGeneration matching the reviewed generation, and configRef selecting its Manifest binding. Only spec may be updated; missing roots are never created. Current user or token permissions, external ownership and UID are rechecked. Requires manifest.root-cr.v1 Agent capability and manifest_root_cr_v1 provider. Configuration copies, revisions, plans and deployments retain the sensitive configuration read permission; ordinary task summaries omit root documents. */
         ManifestRootResource: {
             targetId: string;
@@ -29153,6 +29009,7 @@ export interface components {
             clusterId?: string;
             namespace?: string;
             fieldManager?: string;
+            deletionPolicy?: components["schemas"]["ManifestDeletionPolicy"];
             /** @default false */
             forceConflicts?: boolean;
             idempotencyKey: string;
@@ -29223,6 +29080,7 @@ export interface components {
             inventory: components["schemas"]["ManifestResourceInventory"][];
             drift?: components["schemas"]["ManifestDriftReport"];
             adoptedFiles?: components["schemas"]["ManifestFile"][];
+            prunedResources?: components["schemas"]["ManifestPrunedResource"][];
             evidenceRefs?: string[];
             resolvedCommit?: string;
             treeDigest?: string;
@@ -30388,6 +30246,54 @@ export interface components {
         };
         DeliveryComposeRuntimeEnvelope: {
             data: components["schemas"]["DeliveryComposeRuntime"];
+        };
+        ComposeDeliveryRevision: {
+            deliveryPlanId: string;
+            releaseBundleId: string;
+            bundleVersion?: string;
+            projectDigest: string;
+            renderedDigest: string;
+            deployOperationId: string;
+            images?: {
+                [key: string]: string;
+            };
+            configFileDigests?: {
+                [key: string]: string;
+            };
+            createdBy?: string;
+            /** Format: date-time */
+            confirmedAt: string;
+            current?: boolean;
+        };
+        ComposeDeliveryRevisionListEnvelope: {
+            items: components["schemas"]["ComposeDeliveryRevision"][];
+        };
+        ComposeRollbackInput: {
+            targetDeliveryPlanId?: string;
+            releaseBundleId?: string;
+            reason?: string;
+            idempotencyKey?: string;
+        };
+        ComposeRollbackResult: {
+            operationId: string;
+            status: string;
+            hostId: string;
+            projectId: string;
+            targetId: string;
+            sourceDeliveryPlanId: string;
+            releaseBundleId: string;
+            renderedDigest: string;
+            images?: {
+                [key: string]: string;
+            };
+            configFileDigests?: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ComposeRollbackResultEnvelope: {
+            data: components["schemas"]["ComposeRollbackResult"];
         };
         /** @description Bounded post-switch verification probe for a Virtual Machine deployment. */
         VMHealthCheckSpec: {
@@ -43205,26 +43111,6 @@ export interface components {
             data: components["schemas"]["TemplateUsageItem"][];
             meta: components["schemas"]["ResponseMeta"];
         };
-        BuildRecordEnvelope: {
-            data: components["schemas"]["BuildRecord"];
-            meta: components["schemas"]["ResponseMeta"];
-        };
-        ReleaseRecordEnvelope: {
-            data: components["schemas"]["ReleaseRecord"];
-            meta: components["schemas"]["ResponseMeta"];
-        };
-        ReleaseRecordListEnvelope: {
-            data: components["schemas"]["ReleaseRecord"][];
-            meta: components["schemas"]["ResponseMeta"];
-        };
-        ReleaseTriggerRequest: {
-            applicationId: string;
-            environmentId: string;
-            applicationEnvironmentId?: string;
-            bundleId?: string;
-            version?: string;
-            comment?: string;
-        };
         DeliveryWorkloadRuntimeDetail: {
             applicationId?: string;
             applicationEnvironmentId?: string;
@@ -44340,13 +44226,8 @@ export type NetworkRADIUSPoolInput = components['schemas']['NetworkRADIUSPoolInp
 export type NetworkRADIUSConfigurationInput = components['schemas']['NetworkRADIUSConfigurationInput'];
 export type NetworkRADIUSControlInput = components['schemas']['NetworkRADIUSControlInput'];
 export type NetworkRADIUSPoolList = components['schemas']['NetworkRADIUSPoolList'];
-export type WorkflowRequestInput = components['schemas']['WorkflowRequestInput'];
-export type WorkflowRequestReceipt = components['schemas']['WorkflowRequestReceipt'];
-export type WorkflowRequestReceiptEnvelope = components['schemas']['WorkflowRequestReceiptEnvelope'];
 export type OperationCommentInput = components['schemas']['OperationCommentInput'];
 export type AlertOwnershipInput = components['schemas']['AlertOwnershipInput'];
-export type WorkflowTriggerRequest = components['schemas']['WorkflowTriggerRequest'];
-export type WorkflowRunEnvelope = components['schemas']['WorkflowRunEnvelope'];
 export type CLIAuthOptions = components['schemas']['CLIAuthOptions'];
 export type CLIDeviceAuthorizationCreateRequest = components['schemas']['CLIDeviceAuthorizationCreateRequest'];
 export type CLIDeviceAuthorization = components['schemas']['CLIDeviceAuthorization'];
@@ -44590,6 +44471,8 @@ export type SourceBranch = components['schemas']['SourceBranch'];
 export type SourceBranchListEnvelope = components['schemas']['SourceBranchListEnvelope'];
 export type SourceTag = components['schemas']['SourceTag'];
 export type SourceTagListEnvelope = components['schemas']['SourceTagListEnvelope'];
+export type SourceCommit = components['schemas']['SourceCommit'];
+export type SourceCommitListEnvelope = components['schemas']['SourceCommitListEnvelope'];
 export type SourceFileEncoding = components['schemas']['SourceFileEncoding'];
 export type SourceFile = components['schemas']['SourceFile'];
 export type SourceFileEnvelope = components['schemas']['SourceFileEnvelope'];
@@ -45332,6 +45215,7 @@ export type DeliveryTriggerInput = components['schemas']['DeliveryTriggerInput']
 export type DeliveryTrigger = components['schemas']['DeliveryTrigger'];
 export type DeliveryTriggerEvent = components['schemas']['DeliveryTriggerEvent'];
 export type DeliveryGitLabPushEvent = components['schemas']['DeliveryGitLabPushEvent'];
+export type DeliveryProviderWebhookPayload = components['schemas']['DeliveryProviderWebhookPayload'];
 export type DeliveryTriggerEnvelope = components['schemas']['DeliveryTriggerEnvelope'];
 export type DeliveryTriggerListEnvelope = components['schemas']['DeliveryTriggerListEnvelope'];
 export type DeliveryTriggerEventEnvelope = components['schemas']['DeliveryTriggerEventEnvelope'];
@@ -45353,8 +45237,6 @@ export type DeliveryDocumentSourceInfoEnvelope = components['schemas']['Delivery
 export type DeliveryTemplateSourceListEnvelope = components['schemas']['DeliveryTemplateSourceListEnvelope'];
 export type DeliveryTemplateSourceAssociationListEnvelope = components['schemas']['DeliveryTemplateSourceAssociationListEnvelope'];
 export type DeliveryTemplateSyncRunListEnvelope = components['schemas']['DeliveryTemplateSyncRunListEnvelope'];
-export type BuildTriggerRequest = components['schemas']['BuildTriggerRequest'];
-export type BuildTriggerEnvelope = components['schemas']['BuildTriggerEnvelope'];
 export type WorkflowCatalogScope = components['schemas']['WorkflowCatalogScope'];
 export type WorkflowCatalogEntry = components['schemas']['WorkflowCatalogEntry'];
 export type WorkflowCatalogOption = components['schemas']['WorkflowCatalogOption'];
@@ -45363,6 +45245,7 @@ export type DeliveryExecutionHistoryPage = components['schemas']['DeliveryExecut
 export type DeliveryExecutionHistoryEnvelope = components['schemas']['DeliveryExecutionHistoryEnvelope'];
 export type WorkflowCatalogPage = components['schemas']['WorkflowCatalogPage'];
 export type WorkflowCatalogEnvelope = components['schemas']['WorkflowCatalogEnvelope'];
+export type DeliveryNotificationConfig = components['schemas']['DeliveryNotificationConfig'];
 export type DeliveryWorkflowDefinition = components['schemas']['DeliveryWorkflowDefinition'];
 export type DeliveryWorkflowInput = components['schemas']['DeliveryWorkflowInput'];
 export type DeliveryWorkflow = components['schemas']['DeliveryWorkflow'];
@@ -45440,6 +45323,7 @@ export type ProgressiveRolloutMetric = components['schemas']['ProgressiveRollout
 export type ProgressiveRolloutStatus = components['schemas']['ProgressiveRolloutStatus'];
 export type ProgressiveRolloutStatusEnvelope = components['schemas']['ProgressiveRolloutStatusEnvelope'];
 export type ManifestTaskAction = components['schemas']['ManifestTaskAction'];
+export type ManifestPrunedResource = components['schemas']['ManifestPrunedResource'];
 export type ManifestRootResource = components['schemas']['ManifestRootResource'];
 export type ManifestExecutionTaskPayload = components['schemas']['ManifestExecutionTaskPayload'];
 export type ManifestExecutionTask = components['schemas']['ManifestExecutionTask'];
@@ -45571,6 +45455,11 @@ export type DeliveryComposeEndpoint = components['schemas']['DeliveryComposeEndp
 export type DeliveryComposeContainer = components['schemas']['DeliveryComposeContainer'];
 export type DeliveryComposeRuntime = components['schemas']['DeliveryComposeRuntime'];
 export type DeliveryComposeRuntimeEnvelope = components['schemas']['DeliveryComposeRuntimeEnvelope'];
+export type ComposeDeliveryRevision = components['schemas']['ComposeDeliveryRevision'];
+export type ComposeDeliveryRevisionListEnvelope = components['schemas']['ComposeDeliveryRevisionListEnvelope'];
+export type ComposeRollbackInput = components['schemas']['ComposeRollbackInput'];
+export type ComposeRollbackResult = components['schemas']['ComposeRollbackResult'];
+export type ComposeRollbackResultEnvelope = components['schemas']['ComposeRollbackResultEnvelope'];
 export type VMHealthCheckSpec = components['schemas']['VMHealthCheckSpec'];
 export type VMHostTransportOverride = components['schemas']['VMHostTransportOverride'];
 export type VMDeliveryConfiguration = components['schemas']['VMDeliveryConfiguration'];
@@ -47090,10 +46979,6 @@ export type AnnouncementEnvelope = components['schemas']['AnnouncementEnvelope']
 export type AnnouncementListEnvelope = components['schemas']['AnnouncementListEnvelope'];
 export type TemplateUsageItem = components['schemas']['TemplateUsageItem'];
 export type TemplateUsageListEnvelope = components['schemas']['TemplateUsageListEnvelope'];
-export type BuildRecordEnvelope = components['schemas']['BuildRecordEnvelope'];
-export type ReleaseRecordEnvelope = components['schemas']['ReleaseRecordEnvelope'];
-export type ReleaseRecordListEnvelope = components['schemas']['ReleaseRecordListEnvelope'];
-export type ReleaseTriggerRequest = components['schemas']['ReleaseTriggerRequest'];
 export type DeliveryWorkloadRuntimeDetail = components['schemas']['DeliveryWorkloadRuntimeDetail'];
 export type DeliveryWorkloadRuntimeEnvelope = components['schemas']['DeliveryWorkloadRuntimeEnvelope'];
 export type OperationStatusResponse = components['schemas']['OperationStatusResponse'];
@@ -50670,7 +50555,10 @@ export interface operations {
     };
     listSourceRepositoryBranches: {
         parameters: {
-            query?: never;
+            query?: {
+                search?: string;
+                limit?: number;
+            };
             header?: never;
             path: {
                 sourceConnectionID: components["parameters"]["SourceConnectionID"];
@@ -50697,7 +50585,10 @@ export interface operations {
     };
     listSourceRepositoryTags: {
         parameters: {
-            query?: never;
+            query?: {
+                search?: string;
+                limit?: number;
+            };
             header?: never;
             path: {
                 sourceConnectionID: components["parameters"]["SourceConnectionID"];
@@ -50717,6 +50608,39 @@ export interface operations {
                     "application/json": components["schemas"]["SourceTagListEnvelope"];
                 };
             };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    listSourceRepositoryCommits: {
+        parameters: {
+            query?: {
+                ref?: string;
+                search?: string;
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                sourceConnectionID: components["parameters"]["SourceConnectionID"];
+                /** @description Opaque provider-neutral repository identifier. Clients must URL-encode it and must not infer a provider path format. */
+                repositoryID: components["parameters"]["SourceRepositoryID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Provider-neutral commit page for a repository. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceCommitListEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
@@ -51082,6 +51006,66 @@ export interface operations {
             401: components["responses"]["Error"];
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
+        };
+    };
+    listApplicationServiceComposeRevisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationID: components["parameters"]["ApplicationID"];
+                applicationEnvironmentID: components["parameters"]["ApplicationEnvironmentID"];
+                serviceID: components["parameters"]["ServiceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmed Docker Compose delivery revisions available for native rollback. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComposeDeliveryRevisionListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+        };
+    };
+    rollbackApplicationServiceCompose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                applicationID: components["parameters"]["ApplicationID"];
+                applicationEnvironmentID: components["parameters"]["ApplicationEnvironmentID"];
+                serviceID: components["parameters"]["ServiceID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComposeRollbackInput"];
+            };
+        };
+        responses: {
+            /** @description Native Docker Compose rollback queued from a frozen confirmed revision. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComposeRollbackResultEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
         };
     };
     getApplicationServiceVMRuntime: {
@@ -52674,95 +52658,6 @@ export interface operations {
             409: components["responses"]["Error"];
         };
     };
-    listBuildRecords: {
-        parameters: {
-            query?: {
-                applicationId?: string;
-                buildSourceId?: string;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Authorized execution records */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["BuildRecord"][];
-                    };
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            500: components["responses"]["Error"];
-        };
-    };
-    listWorkflowRuns: {
-        parameters: {
-            query?: {
-                applicationId?: string;
-                applicationEnvironmentId?: string;
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Authorized execution records */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        data: components["schemas"]["WorkflowRun"][];
-                    };
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            500: components["responses"]["Error"];
-        };
-    };
-    triggerBuild: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BuildTriggerRequest"];
-            };
-        };
-        responses: {
-            /** @description Build accepted */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BuildTriggerEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            500: components["responses"]["Error"];
-        };
-    };
     previewDeliveryDocuments: {
         parameters: {
             query?: never;
@@ -53011,6 +52906,49 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["DeliveryGitLabPushEvent"];
+            };
+        };
+        responses: {
+            /** @description Event durably accepted or previously accepted; this is not build or deployment completion */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryTriggerEventEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+            413: components["responses"]["Error"];
+        };
+    };
+    receiveDeliveryTriggerProviderWebhook: {
+        parameters: {
+            query?: never;
+            header?: {
+                "webhook-id"?: string;
+                "webhook-timestamp"?: string;
+                "webhook-signature"?: string;
+                "X-Hub-Signature-256"?: string;
+                "X-GitHub-Event"?: string;
+                "X-GitHub-Delivery"?: string;
+                "X-Gitea-Signature"?: string;
+                "X-Gitea-Event"?: string;
+                "X-Gitea-Delivery"?: string;
+            };
+            path: {
+                triggerID: string;
+                provider: "gitlab_standard" | "github" | "gitea" | "standard_webhook";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryProviderWebhookPayload"];
             };
         };
         responses: {
@@ -54905,6 +54843,35 @@ export interface operations {
         };
         responses: {
             /** @description Durable live-state adoption task; completion creates a reviewable draft only. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManifestDeploymentActionEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            404: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    deleteManifestDeployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                manifestDeploymentID: components["parameters"]["ManifestDeploymentID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManifestDeploymentActionInput"];
+            };
+        };
+        responses: {
+            /** @description Durable managed-resource deletion task for a declarative Manifest deployment. */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -79057,122 +79024,6 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
-    getWorkflowRun: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                workflowRunID: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Authorized operation result; legacy response fields are preserved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkflowRunEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-        };
-    };
-    approveWorkflowRun: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                workflowRunID: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OperationCommentInput"];
-            };
-        };
-        responses: {
-            /** @description Authorized operation result; legacy response fields are preserved. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkflowRunEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-        };
-    };
-    rejectWorkflowRun: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                workflowRunID: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OperationCommentInput"];
-            };
-        };
-        responses: {
-            /** @description Authorized operation result; legacy response fields are preserved. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkflowRunEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-        };
-    };
-    getWorkflowRuntimeDetail: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                workflowRunID: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Authorized operation result; legacy response fields are preserved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GenericDataEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-        };
-    };
     getMonitoringSummary: {
         parameters: {
             query?: never;
@@ -79793,61 +79644,6 @@ export interface operations {
             403: components["responses"]["Error"];
             404: components["responses"]["Error"];
             409: components["responses"]["Error"];
-        };
-    };
-    submitWorkflowRequest: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WorkflowRequestInput"];
-            };
-        };
-        responses: {
-            /** @description Original submission receipt. accepted means accepted by the owning workflow service, not completed. unknown must never be automatically resubmitted. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkflowRequestReceiptEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    getWorkflowRequestReceipt: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                requestKey: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Original submission receipt. accepted means accepted by the owning workflow service, not completed. unknown must never be automatically resubmitted. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkflowRequestReceiptEnvelope"];
-                };
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            503: components["responses"]["Error"];
         };
     };
     getDockerVolumeDLPPolicy: {
@@ -86776,62 +86572,6 @@ export interface operations {
             503: components["responses"]["Error"];
         };
     };
-    getDeliveryRuntimeBuild: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                buildID: components["parameters"]["BuildID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Runtime build detail. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BuildRecordEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    getDeliveryRuntimeRelease: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                releaseID: components["parameters"]["ReleaseID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Runtime release detail. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReleaseRecordEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
     getDeliveryRuntimeReleaseBundle: {
         parameters: {
             query?: never;
@@ -86878,121 +86618,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExecutionTaskEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    getBuild: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                buildID: components["parameters"]["BuildID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Build record detail. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BuildRecordEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    listReleases: {
-        parameters: {
-            query?: {
-                applicationId?: string;
-                environmentId?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Release records. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReleaseRecordListEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    getRelease: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                releaseID: components["parameters"]["ReleaseID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Release record detail. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReleaseRecordEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    triggerRelease: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReleaseTriggerRequest"];
-            };
-        };
-        responses: {
-            /** @description Release triggered. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReleaseRecordEnvelope"];
                 };
             };
             400: components["responses"]["Error"];

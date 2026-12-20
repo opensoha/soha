@@ -539,9 +539,9 @@ describe('access route authorization', () => {
 
   it('derives route workspace ownership for application, resource, and system routes', () => {
     expect(getRouteWorkspace(getRoute('applications'))).toBe('application')
-    expect(getRouteWorkspace(getRoute('delivery-testing'))).toBe('application')
-    expect(getRouteWorkspace(getRoute('delivery-templates'))).toBe('application')
-    expect(getRouteWorkspace(getRoute('delivery-infrastructure'))).toBe('application')
+    expect(getRouteWorkspace(getRoute('delivery-test-plans'))).toBe('application')
+    expect(getRouteWorkspace(getRoute('delivery-deployment-templates'))).toBe('application')
+    expect(getRouteWorkspace(getRoute('delivery-environments'))).toBe('application')
     expect(getRouteWorkspace(getRoute('delivery-analysis'))).toBe('application')
     expect(getRouteWorkspace(getRoute('workloads-pods'))).toBe('resource')
     expect(getRouteWorkspace(getRoute('system-menus'))).toBe('system')
@@ -679,30 +679,24 @@ describe('access route authorization', () => {
         'delivery.release-board.view',
         'delivery.workflows.view',
       ],
-      visibleMenuIds: ['release-board', 'application-environments', 'builds', 'delivery-overview'],
+      visibleMenuIds: [
+        'delivery-workflows',
+        'delivery-applications',
+        'delivery-overview',
+      ],
       visibleMenus: [
         {
-          id: 'release-board',
-          path: '/release-board',
-          labelZh: '构建发布',
-          labelEn: 'Build & Release',
+          id: 'delivery-workflows',
+          path: '/delivery/workflows',
+          labelZh: '工作流',
+          labelEn: 'Workflows',
           iconKey: 'activity',
           section: 'deliver',
           sortOrder: 1,
           enabled: true,
         },
         {
-          id: 'application-environments',
-          path: '/application-environments',
-          labelZh: '应用环境绑定',
-          labelEn: 'Application Bindings',
-          iconKey: 'blocks',
-          section: 'deliver',
-          sortOrder: 2,
-          enabled: true,
-        },
-        {
-          id: 'builds',
+          id: 'delivery-applications',
           path: '/applications',
           labelZh: '应用中心',
           labelEn: 'Applications',
@@ -731,14 +725,14 @@ describe('access route authorization', () => {
 
     expect(deliveryNav.map((item) => item.id)).toEqual([
       'delivery-overview',
-      'builds',
-      'release-board',
+      'delivery-applications',
+      'delivery-workflows',
     ])
     expect(deliveryNav.map((item) => item.section)).toEqual(['', 'delivery', 'delivery'])
     expect(findFirstAccessiblePathForWorkbench('delivery', snapshot)).toBe('/delivery/overview')
   })
 
-  it('groups delivery workbench menus into eight hub entries and prunes legacy leaves', () => {
+  it('groups delivery workbench menus into 20 canonical entries across four sections', () => {
     const snapshot = buildSnapshot({
       permissionKeys: [
         'workspace.application.view',
@@ -753,96 +747,51 @@ describe('access route authorization', () => {
         'delivery.deployment-templates.view',
         'delivery.workflow-templates.view',
         'delivery.registries.view',
+        'settings.system-integrations.view',
       ],
       visibleMenuIds: [
         'delivery-overview',
-        'builds',
-        'release-board',
-        'delivery-testing',
-        'execution-history',
-        'release-bundles',
-        'delivery-templates',
-        'delivery-infrastructure',
+        'delivery-applications',
+        'delivery-workflows',
+        'delivery-batches',
+        'delivery-execution-tasks',
         'delivery-analysis',
-        'releases',
+        'delivery-test-plans',
+        'delivery-test-runs',
+        'delivery-quality-gates',
+        'delivery-release-bundles',
+        'delivery-artifacts',
+        'delivery-channels',
         'delivery-blueprints',
-        'build-templates',
-        'deployment-templates',
-        'workflow-templates',
-        'delivery-environment-directory',
-        'registries',
-        'application-environments',
-        'delivery-manifest-library',
+        'delivery-deployment-templates',
+        'delivery-build-templates',
+        'delivery-workflow-templates',
+        'delivery-environments',
+        'delivery-registries',
+        'delivery-runners',
+        'delivery-signing-keys',
       ],
       visibleMenus: [
-        { id: 'workflow-templates', path: '/workflow-templates', section: 'deliver', sortOrder: 1 },
-        { id: 'releases', path: '/releases', section: 'deliver', sortOrder: 3 },
-        {
-          id: 'release-bundles',
-          path: '/delivery/release-bundles',
-          section: 'deliver',
-          sortOrder: 4,
-        },
-        { id: 'release-board', path: '/release-board', section: 'deliver', sortOrder: 5 },
-        { id: 'delivery-analysis', path: '/delivery/analysis', section: 'deliver', sortOrder: 7 },
-        { id: 'delivery-testing', path: '/delivery/testing', section: 'deliver', sortOrder: 8 },
-        {
-          id: 'delivery-manifest-library',
-          path: '/delivery/manifests',
-          section: 'deliver',
-          sortOrder: 10,
-        },
-        {
-          id: 'application-environments',
-          path: '/application-environments',
-          section: 'deliver',
-          sortOrder: 11,
-        },
-        {
-          id: 'delivery-blueprints',
-          path: '/delivery/blueprints',
-          section: 'deliver',
-          sortOrder: 12,
-        },
-        { id: 'build-templates', path: '/build-templates', section: 'deliver', sortOrder: 13 },
-        {
-          id: 'deployment-templates',
-          path: '/deployment-templates',
-          section: 'delivery-platform',
-          sortOrder: 25,
-        },
-        {
-          id: 'delivery-environment-directory',
-          path: '/delivery/environments',
-          section: 'deliver',
-          sortOrder: 14,
-        },
-        { id: 'registries', path: '/registries', section: 'deliver', sortOrder: 15 },
-        {
-          id: 'delivery-overview',
-          path: '/delivery/overview',
-          section: 'deliver',
-          sortOrder: 100,
-        },
-        { id: 'builds', path: '/applications', section: 'deliver', sortOrder: 99 },
-        {
-          id: 'execution-history',
-          path: '/execution-history',
-          section: 'deliver',
-          sortOrder: 16,
-        },
-        {
-          id: 'delivery-templates',
-          path: '/delivery/templates',
-          section: 'deliver',
-          sortOrder: 17,
-        },
-        {
-          id: 'delivery-infrastructure',
-          path: '/delivery/infrastructure',
-          section: 'deliver',
-          sortOrder: 18,
-        },
+        { id: 'delivery-overview', path: '/delivery/overview', section: '', sortOrder: 0 },
+        { id: 'delivery-applications', path: '/applications', section: 'delivery', sortOrder: 10 },
+        { id: 'delivery-workflows', path: '/delivery/workflows', section: 'delivery', sortOrder: 20 },
+        { id: 'delivery-batches', path: '/delivery/batches', section: 'delivery', sortOrder: 30 },
+        { id: 'delivery-execution-tasks', path: '/delivery/execution-tasks', section: 'delivery', sortOrder: 40 },
+        { id: 'delivery-analysis', path: '/delivery/analysis', section: 'delivery', sortOrder: 50 },
+        { id: 'delivery-test-plans', path: '/delivery/test-plans', section: 'delivery-quality-artifacts', sortOrder: 10 },
+        { id: 'delivery-test-runs', path: '/delivery/test-runs', section: 'delivery-quality-artifacts', sortOrder: 20 },
+        { id: 'delivery-quality-gates', path: '/delivery/quality-gates', section: 'delivery-quality-artifacts', sortOrder: 30 },
+        { id: 'delivery-release-bundles', path: '/delivery/release-bundles', section: 'delivery-quality-artifacts', sortOrder: 40 },
+        { id: 'delivery-artifacts', path: '/delivery/artifacts', section: 'delivery-quality-artifacts', sortOrder: 50 },
+        { id: 'delivery-channels', path: '/delivery/channels', section: 'delivery-quality-artifacts', sortOrder: 60 },
+        { id: 'delivery-blueprints', path: '/delivery/blueprints', section: 'delivery-templates', sortOrder: 10 },
+        { id: 'delivery-deployment-templates', path: '/delivery/deployment-templates', section: 'delivery-templates', sortOrder: 20 },
+        { id: 'delivery-build-templates', path: '/delivery/build-templates', section: 'delivery-templates', sortOrder: 30 },
+        { id: 'delivery-workflow-templates', path: '/delivery/workflow-templates', section: 'delivery-templates', sortOrder: 40 },
+        { id: 'delivery-environments', path: '/delivery/environments', section: 'delivery-platform', sortOrder: 10 },
+        { id: 'delivery-registries', path: '/delivery/registries', section: 'delivery-platform', sortOrder: 20 },
+        { id: 'delivery-runners', path: '/delivery/runners', section: 'delivery-platform', sortOrder: 30 },
+        { id: 'delivery-signing-keys', path: '/delivery/signing-keys', section: 'delivery-platform', sortOrder: 40 },
       ],
     })
 
@@ -853,13 +802,25 @@ describe('access route authorization', () => {
 
     expect(deliveryNav.map((item) => `${item.id}:${item.section}`)).toEqual([
       'delivery-overview:',
-      'builds:delivery',
-      'release-board:delivery',
-      'delivery-testing:delivery',
-      'execution-history:delivery-records',
-      'release-bundles:delivery-records',
-      'delivery-templates:delivery-platform',
-      'delivery-infrastructure:delivery-platform',
+      'delivery-applications:delivery',
+      'delivery-workflows:delivery',
+      'delivery-batches:delivery',
+      'delivery-execution-tasks:delivery',
+      'delivery-analysis:delivery',
+      'delivery-test-plans:delivery-quality-artifacts',
+      'delivery-test-runs:delivery-quality-artifacts',
+      'delivery-quality-gates:delivery-quality-artifacts',
+      'delivery-release-bundles:delivery-quality-artifacts',
+      'delivery-artifacts:delivery-quality-artifacts',
+      'delivery-channels:delivery-quality-artifacts',
+      'delivery-blueprints:delivery-templates',
+      'delivery-deployment-templates:delivery-templates',
+      'delivery-build-templates:delivery-templates',
+      'delivery-workflow-templates:delivery-templates',
+      'delivery-environments:delivery-platform',
+      'delivery-registries:delivery-platform',
+      'delivery-runners:delivery-platform',
+      'delivery-signing-keys:delivery-platform',
     ])
   })
 
@@ -874,97 +835,22 @@ describe('access route authorization', () => {
         'delivery.execution-tasks.view',
       ],
       visibleMenuIds: [
-        'builds',
-        'delivery-testing',
-        'execution-history',
+        'delivery-applications',
+        'delivery-execution-tasks',
         'delivery-analysis',
-        'release-bundles',
-        'execution-tasks',
+        'delivery-test-plans',
+        'delivery-test-runs',
+        'delivery-quality-gates',
+        'delivery-release-bundles',
       ],
       visibleMenus: [
-        { id: 'builds', path: '/applications', section: 'delivery', sortOrder: 10 },
-        { id: 'delivery-testing', path: '/delivery/testing', section: 'delivery', sortOrder: 40 },
+        { id: 'delivery-applications', path: '/applications', section: 'delivery', sortOrder: 10 },
+        { id: 'delivery-execution-tasks', path: '/delivery/execution-tasks', section: 'delivery', sortOrder: 40 },
         { id: 'delivery-analysis', path: '/delivery/analysis', section: 'delivery', sortOrder: 50 },
-        {
-          id: 'execution-history',
-          path: '/execution-history',
-          section: 'delivery-records',
-          sortOrder: 10,
-        },
-        {
-          id: 'release-bundles',
-          path: '/delivery/release-bundles',
-          section: 'delivery-records',
-          sortOrder: 10,
-        },
-        {
-          id: 'execution-tasks',
-          path: '/delivery/execution-tasks',
-          section: 'delivery-records',
-          sortOrder: 20,
-        },
-      ],
-    })
-    const readonlySnapshot = buildSnapshot({
-      permissionKeys: [
-        'workspace.application.view',
-        'delivery.applications.view',
-        'delivery.application-services.view',
-        'delivery.application-environments.view',
-        'delivery.release-board.view',
-        'delivery.release-bundles.view',
-        'delivery.execution-tasks.view',
-        'delivery.workflows.view',
-        'delivery.releases.view',
-      ],
-      visibleMenuIds: [
-        'builds',
-        'delivery-testing',
-        'execution-history',
-        'delivery-analysis',
-        'release-bundles',
-        'execution-tasks',
-        'workflows',
-        'releases',
-        'delivery-templates',
-        'delivery-infrastructure',
-      ],
-      visibleMenus: [
-        { id: 'builds', path: '/applications', section: 'delivery', sortOrder: 10 },
-        { id: 'delivery-testing', path: '/delivery/testing', section: 'delivery', sortOrder: 40 },
-        { id: 'delivery-analysis', path: '/delivery/analysis', section: 'delivery', sortOrder: 50 },
-        {
-          id: 'execution-history',
-          path: '/execution-history',
-          section: 'delivery-records',
-          sortOrder: 10,
-        },
-        {
-          id: 'release-bundles',
-          path: '/delivery/release-bundles',
-          section: 'delivery-records',
-          sortOrder: 10,
-        },
-        {
-          id: 'execution-tasks',
-          path: '/delivery/execution-tasks',
-          section: 'delivery-records',
-          sortOrder: 20,
-        },
-        { id: 'workflows', path: '/workflows', section: 'delivery-records', sortOrder: 30 },
-        { id: 'releases', path: '/releases', section: 'delivery-records', sortOrder: 40 },
-        {
-          id: 'delivery-templates',
-          path: '/delivery/templates',
-          section: 'delivery-platform',
-          sortOrder: 10,
-        },
-        {
-          id: 'delivery-infrastructure',
-          path: '/delivery/infrastructure',
-          section: 'delivery-platform',
-          sortOrder: 20,
-        },
+        { id: 'delivery-test-plans', path: '/delivery/test-plans', section: 'delivery-quality-artifacts', sortOrder: 10 },
+        { id: 'delivery-test-runs', path: '/delivery/test-runs', section: 'delivery-quality-artifacts', sortOrder: 20 },
+        { id: 'delivery-quality-gates', path: '/delivery/quality-gates', section: 'delivery-quality-artifacts', sortOrder: 30 },
+        { id: 'delivery-release-bundles', path: '/delivery/release-bundles', section: 'delivery-quality-artifacts', sortOrder: 40 },
       ],
     })
     const operatorSnapshot = buildSnapshot({
@@ -979,65 +865,27 @@ describe('access route authorization', () => {
         'delivery.registries.view',
       ],
       visibleMenuIds: [
-        'builds',
-        'release-board',
-        'execution-history',
-        'delivery-templates',
-        'delivery-infrastructure',
-        'application-environments',
-        'build-templates',
-        'workflow-templates',
-        'registries',
+        'delivery-applications',
+        'delivery-workflows',
+        'delivery-batches',
+        'delivery-build-templates',
+        'delivery-workflow-templates',
+        'delivery-environments',
+        'delivery-registries',
       ],
       visibleMenus: [
-        { id: 'builds', path: '/applications', section: 'delivery', sortOrder: 10 },
-        { id: 'release-board', path: '/release-board', section: 'delivery', sortOrder: 30 },
-        {
-          id: 'execution-history',
-          path: '/execution-history',
-          section: 'delivery-records',
-          sortOrder: 10,
-        },
-        {
-          id: 'delivery-templates',
-          path: '/delivery/templates',
-          section: 'delivery-platform',
-          sortOrder: 10,
-        },
-        {
-          id: 'delivery-infrastructure',
-          path: '/delivery/infrastructure',
-          section: 'delivery-platform',
-          sortOrder: 20,
-        },
-        {
-          id: 'build-templates',
-          path: '/build-templates',
-          section: 'delivery-platform',
-          sortOrder: 20,
-        },
-        {
-          id: 'workflow-templates',
-          path: '/workflow-templates',
-          section: 'delivery-platform',
-          sortOrder: 30,
-        },
-        {
-          id: 'application-environments',
-          path: '/application-environments',
-          section: 'delivery-platform',
-          sortOrder: 50,
-        },
-        { id: 'registries', path: '/registries', section: 'delivery-platform', sortOrder: 70 },
+        { id: 'delivery-applications', path: '/applications', section: 'delivery', sortOrder: 10 },
+        { id: 'delivery-workflows', path: '/delivery/workflows', section: 'delivery', sortOrder: 20 },
+        { id: 'delivery-batches', path: '/delivery/batches', section: 'delivery', sortOrder: 30 },
+        { id: 'delivery-build-templates', path: '/delivery/build-templates', section: 'delivery-templates', sortOrder: 30 },
+        { id: 'delivery-workflow-templates', path: '/delivery/workflow-templates', section: 'delivery-templates', sortOrder: 40 },
+        { id: 'delivery-environments', path: '/delivery/environments', section: 'delivery-platform', sortOrder: 10 },
+        { id: 'delivery-registries', path: '/delivery/registries', section: 'delivery-platform', sortOrder: 20 },
       ],
     })
 
     const testerNav = filterSidebarNavByWorkbench(
       filterSidebarNavByWorkspace(getAccessibleSidebarNav(testerSnapshot), 'application'),
-      'delivery',
-    )
-    const readonlyNav = filterSidebarNavByWorkbench(
-      filterSidebarNavByWorkspace(getAccessibleSidebarNav(readonlySnapshot), 'application'),
       'delivery',
     )
     const operatorNav = filterSidebarNavByWorkbench(
@@ -1046,67 +894,43 @@ describe('access route authorization', () => {
     )
 
     expect(testerNav.map((item) => item.id)).toEqual([
-      'builds',
-      'delivery-testing',
-      'execution-history',
-      'release-bundles',
+      'delivery-applications',
+      'delivery-execution-tasks',
+      'delivery-analysis',
+      'delivery-test-plans',
+      'delivery-test-runs',
+      'delivery-quality-gates',
+      'delivery-release-bundles',
     ])
-    expect(canAccessRoute(getRoute('release-board'), testerSnapshot)).toBe(true)
-    expect(canAccessRoute(getRoute('build-templates'), testerSnapshot)).toBe(false)
-
-    expect(readonlyNav.map((item) => item.id)).toEqual([
-      'builds',
-      'delivery-testing',
-      'execution-history',
-      'release-bundles',
-      'delivery-templates',
-      'delivery-infrastructure',
-    ])
-    expect(canAccessRoute(getRoute('release-board'), readonlySnapshot)).toBe(true)
-    expect(canAccessRoute(getRoute('application-environments'), readonlySnapshot)).toBe(true)
-    expect(canAccessRoute(getRoute('workflow-templates'), readonlySnapshot)).toBe(false)
+    expect(canAccessRoute(getRoute('delivery-workflows'), testerSnapshot)).toBe(false)
+    expect(canAccessRoute(getRoute('delivery-build-templates'), testerSnapshot)).toBe(false)
 
     expect(operatorNav.map((item) => item.id)).toEqual([
-      'builds',
-      'release-board',
-      'execution-history',
-      'delivery-templates',
-      'delivery-infrastructure',
+      'delivery-applications',
+      'delivery-workflows',
+      'delivery-batches',
+      'delivery-build-templates',
+      'delivery-workflow-templates',
+      'delivery-environments',
+      'delivery-registries',
     ])
-    expect(canAccessRoute(getRoute('application-environments'), operatorSnapshot)).toBe(true)
-    expect(canAccessRoute(getRoute('workflow-templates'), operatorSnapshot)).toBe(true)
+    expect(canAccessRoute(getRoute('delivery-environments'), operatorSnapshot)).toBe(true)
+    expect(canAccessRoute(getRoute('delivery-workflow-templates'), operatorSnapshot)).toBe(true)
 
     const registryOnlySnapshot = buildSnapshot({
       permissionKeys: ['workspace.application.view', 'delivery.registries.view'],
-      visibleMenuIds: ['delivery-infrastructure'],
+      visibleMenuIds: ['delivery-registries'],
       visibleMenus: [
         {
-          id: 'delivery-infrastructure',
-          path: '/delivery/infrastructure',
+          id: 'delivery-registries',
+          path: '/delivery/registries',
           section: 'delivery-platform',
           sortOrder: 20,
         },
       ],
     })
-    expect(canAccessRoute(getRoute('registries'), registryOnlySnapshot)).toBe(true)
-    expect(canAccessRoute(getRoute('delivery-infrastructure'), registryOnlySnapshot)).toBe(true)
+    expect(canAccessRoute(getRoute('delivery-registries'), registryOnlySnapshot)).toBe(true)
     expect(canAccessRoute(getRoute('delivery-environments'), registryOnlySnapshot)).toBe(false)
-
-    const releaseOnlySnapshot = buildSnapshot({
-      permissionKeys: ['workspace.application.view', 'delivery.releases.view'],
-      visibleMenuIds: ['execution-history'],
-      visibleMenus: [
-        {
-          id: 'execution-history',
-          path: '/execution-history',
-          section: 'delivery-records',
-          sortOrder: 10,
-        },
-      ],
-    })
-    expect(canAccessRoute(getRoute('releases'), releaseOnlySnapshot)).toBe(true)
-    expect(canAccessRoute(getRoute('execution-history'), releaseOnlySnapshot)).toBe(true)
-    expect(canAccessRoute(getRoute('delivery-analysis'), releaseOnlySnapshot)).toBe(false)
   })
 
   it('preserves empty backend menu sections inside a workbench', () => {
@@ -1719,8 +1543,8 @@ describe('access route authorization', () => {
 
   it('derives passive and hidden scope modes for non-platform workspaces', () => {
     expect(getRouteScopeMode(getRoute('applications'))).toBe('passive')
-    expect(getRouteScopeMode(getRoute('delivery-templates'))).toBe('passive')
-    expect(getRouteScopeMode(getRoute('delivery-infrastructure'))).toBe('passive')
+    expect(getRouteScopeMode(getRoute('delivery-deployment-templates'))).toBe('passive')
+    expect(getRouteScopeMode(getRoute('delivery-environments'))).toBe('passive')
     expect(getRouteScopeMode(getRoute('system-menus'))).toBe('passive')
     expect(getRouteScopeMode(getRoute('login'))).toBe('hidden')
   })

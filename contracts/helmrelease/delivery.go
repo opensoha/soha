@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
+	"sigs.k8s.io/yaml"
 )
 
 const (
@@ -23,22 +24,36 @@ const (
 	MaxChartFiles         = 1000
 )
 
+// ChartValidationOptions controls opt-in archive validation rules such as
+// allowing validated CRD manifests under crds/.
+type ChartValidationOptions struct {
+	AllowCRDs bool
+}
+
 var (
 	helmName            = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$`)
 	helmVersion         = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$`)
 	helmSHA256          = regexp.MustCompile(`^sha256:[a-f0-9]{64}$`)
+	helmCommitPattern   = regexp.MustCompile(`^([a-fA-F0-9]{40}|[a-fA-F0-9]{64})$`)
 	helmSecretReference = regexp.MustCompile(`^soha://secrets/[A-Za-z0-9._-]+(?:/versions/[1-9][0-9]*)?$`)
 )
 
 // ValidateSource rejects executable/local sources and ambiguous, mutable chart references.
 // Credential authorization and resolution belong to the consuming application.
 func ValidateSource(source sohaapi.DeploymentTemplateHelmSource) error {
-	u, err := url.Parse(source.RepositoryURL)
-	if err != nil || u.Hostname() == "" || (u.Scheme != "https" && u.Scheme != "oci") || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" {
-		return errors.New("helm repository must be an HTTPS or OCI URL without embedded credentials, query or fragment")
-	}
-	if strings.Contains(u.Path, "\\") || path.Clean("/"+u.Path) != strings.TrimSuffix("/"+strings.TrimPrefix(u.Path, "/"), "/") && u.Path != "" && u.Path != "/" {
-		return errors.New("helm repository path must be canonical")
+	isGit := source.SourceType == sohaapi.DeploymentTemplateHelmSourceSourceTypeGit || strings.TrimSpace(source.GitRepositoryID) != ""
+	if isGit {
+		if err := validateGitHelmSource(source); err != nil {
+			return err
+		}
+	} else {
+		u, err := url.Parse(source.RepositoryURL)
+		if err != nil || u.Hostname() == "" || (u.Scheme != "https" && u.Scheme != "oci") || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" {
+			return errors.New("helm repository must be an HTTPS or OCI URL without embedded credentials, query or fragment")
+		}
+		if strings.Contains(u.Path, "\\") || path.Clean("/"+u.Path) != strings.TrimSuffix("/"+strings.TrimPrefix(u.Path, "/"), "/") && u.Path != "" && u.Path != "/" {
+			return errors.New("helm repository path must be canonical")
+		}
 	}
 	if !helmName.MatchString(source.Chart) || len(source.Chart) > 253 || !helmVersion.MatchString(source.Version) {
 		return errors.New("helm chart requires a chart name and an exact semantic version")
@@ -47,7 +62,10 @@ func ValidateSource(source sohaapi.DeploymentTemplateHelmSource) error {
 		return errors.New("helm chart digest must be a SHA-256 digest")
 	}
 	if source.ConnectionID != "" {
-		return errors.New("helm chart connections are unavailable; use scoped secret references")
+		connID := strings.TrimSpace(source.ConnectionID)
+		if connID == "" || connID != source.ConnectionID || len(connID) > 128 || strings.ContainsAny(connID, " \t\r\n") {
+			return errors.New("helm chart connectionId must be a valid identifier")
+		}
 	}
 	if source.SecretRefs != nil {
 		for alias, reference := range *source.SecretRefs {
@@ -58,6 +76,45 @@ func ValidateSource(source sohaapi.DeploymentTemplateHelmSource) error {
 				return errors.New("helm chart credentials require Soha secret references")
 			}
 		}
+	}
+	return nil
+}
+
+func validateGitHelmSource(source sohaapi.DeploymentTemplateHelmSource) error {
+	rawURL := strings.TrimSpace(source.RepositoryURL)
+	if strings.HasPrefix(rawURL, "git@") {
+		if strings.ContainsAny(rawURL, "?# \t\r\n") || !strings.Contains(rawURL, ":") {
+			return errors.New("helm git repository SSH URL is invalid")
+		}
+	} else {
+		u, err := url.Parse(rawURL)
+		if err != nil || u.Hostname() == "" || (u.Scheme != "https" && u.Scheme != "ssh") || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" {
+			return errors.New("helm git repository must be an HTTPS or SSH URL without embedded credentials, query or fragment")
+		}
+	}
+	if strings.TrimSpace(source.GitRef) == "" {
+		return errors.New("helm git source requires gitRef")
+	}
+	refType := source.GitRefType
+	if refType == "" {
+		refType = sohaapi.DeploymentTemplateHelmSourceGitRefTypeBranch
+	}
+	switch refType {
+	case sohaapi.DeploymentTemplateHelmSourceGitRefTypeBranch, sohaapi.DeploymentTemplateHelmSourceGitRefTypeTag:
+	case sohaapi.DeploymentTemplateHelmSourceGitRefTypeCommit:
+		if !helmCommitPattern.MatchString(strings.TrimSpace(source.GitRef)) {
+			return errors.New("helm git commit ref must be a full commit hash")
+		}
+	default:
+		return errors.New("unsupported helm gitRefType")
+	}
+	chartPath := strings.TrimSpace(source.ChartPath)
+	if chartPath == "" {
+		return errors.New("helm git source requires chartPath")
+	}
+	cleaned := path.Clean(chartPath)
+	if path.IsAbs(chartPath) || cleaned == ".." || strings.HasPrefix(cleaned, "../") || strings.ContainsAny(chartPath, "\\\x00:") {
+		return errors.New("helm git chartPath must be a clean relative path")
 	}
 	return nil
 }
@@ -96,11 +153,19 @@ func SHA256(content []byte) string {
 // ValidateChartArchive bounds both compressed and expanded input before an SDK loads it.
 // Symlinks, duplicate entries and dependency downloads are never followed here.
 func ValidateChartArchive(content []byte) error {
+	return ValidateChartArchiveWithOptions(content, ChartValidationOptions{})
+}
+
+func ValidateChartArchiveWithOptions(content []byte, opts ChartValidationOptions) error {
 	budget, files := int64(MaxChartExpandedBytes), 0
-	return validateChartArchive(content, &budget, &files, 0)
+	return validateChartArchiveWithOptions(content, &budget, &files, 0, opts)
 }
 
 func validateChartArchive(content []byte, budget *int64, files *int, depth int) error {
+	return validateChartArchiveWithOptions(content, budget, files, depth, ChartValidationOptions{})
+}
+
+func validateChartArchiveWithOptions(content []byte, budget *int64, files *int, depth int, opts ChartValidationOptions) error {
 	if len(content) == 0 || len(content) > MaxChartArchiveBytes {
 		return errors.New("helm chart archive exceeds the 5 MiB limit or is empty")
 	}
@@ -135,7 +200,22 @@ func validateChartArchive(content []byte, budget *int64, files *int, depth int) 
 		root, seen[name] = folder, true
 		*files++
 		if strings.Contains(name, "/crds/") {
-			return errors.New("application Helm charts cannot install cluster-scoped CRDs; install them through platform management first")
+			if !opts.AllowCRDs {
+				return errors.New("application Helm charts cannot install cluster-scoped CRDs; install them through platform management first")
+			}
+			if header.Typeflag == tar.TypeReg {
+				ext := strings.ToLower(path.Ext(name))
+				if ext != ".yaml" && ext != ".yml" {
+					return errors.New("helm crds directory may contain only YAML CRD manifests")
+				}
+				crdData, err := io.ReadAll(reader)
+				if err != nil {
+					return errors.New("read Helm CRD manifest")
+				}
+				if err := validateCRDManifestBytes(crdData); err != nil {
+					return err
+				}
+			}
 		}
 		if header.Typeflag == tar.TypeReg && path.Base(name) == "values.schema.json" {
 			content, err := io.ReadAll(reader)
@@ -151,13 +231,40 @@ func validateChartArchive(content []byte, budget *int64, files *int, depth int) 
 			if err != nil {
 				return errors.New("read Helm chart dependency")
 			}
-			if err := validateChartArchive(child, budget, files, depth+1); err != nil {
+			if err := validateChartArchiveWithOptions(child, budget, files, depth+1, opts); err != nil {
 				return err
 			}
 		}
 	}
 	if _, err := io.Copy(io.Discard, bounded); err != nil || *budget <= 0 || !seen[root+"/Chart.yaml"] {
 		return errors.New("helm chart archive is invalid, oversized or missing Chart.yaml")
+	}
+	return nil
+}
+
+func validateCRDManifestBytes(content []byte) error {
+	chunks := bytes.Split(content, []byte("\n---"))
+	found := false
+	for _, chunk := range chunks {
+		trimmed := bytes.TrimSpace(chunk)
+		if len(trimmed) == 0 {
+			continue
+		}
+		var doc map[string]any
+		if err := yaml.Unmarshal(trimmed, &doc); err != nil {
+			return errors.New("helm CRD manifest must be valid YAML")
+		}
+		if len(doc) == 0 {
+			continue
+		}
+		kind, _ := doc["kind"].(string)
+		if kind != "CustomResourceDefinition" {
+			return errors.New("helm crds directory may contain only CustomResourceDefinition objects")
+		}
+		found = true
+	}
+	if !found {
+		return errors.New("helm CRD manifest must define at least one CustomResourceDefinition")
 	}
 	return nil
 }

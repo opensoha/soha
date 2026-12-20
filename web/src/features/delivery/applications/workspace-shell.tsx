@@ -1,18 +1,22 @@
 import { Suspense, useEffect, useRef, useState, type ComponentType, type RefObject } from 'react'
-import { Button, Input, Select, Typography } from 'antd'
+import { Button, Tooltip } from 'antd'
 import { AnimatedIcon } from '@/components/animated-icon'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import type { EnvironmentServiceReferenceSummary } from '@opensoha/contracts/gen/ts/sohaapi'
 import { ManagementIconButton, ManagementState } from '@/components/management-list'
-import { MetadataTag } from '@/components/status-tag'
+import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { hasPermission } from '@/features/auth'
 import { useAIPageContext } from '@/features/copilot'
 import { localeText, useI18n } from '@/i18n'
 import { isApiError } from '@/services/api-error'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
-import { ApplicationEnvironmentNavigation } from '../navigation'
+import {
+  ApplicationEnvironmentNavigation,
+  ApplicationIdentity,
+  ApplicationNavigation,
+} from '../navigation'
 import type { DeliveryApplication } from '../types'
 import { environmentReferenceQuery } from './service-reference-api'
 import { computeServiceSlots, type ServiceSlot } from './service-slot-projection'
@@ -24,8 +28,6 @@ import {
 import { ServiceOverviewPanel } from './service-overview-panel'
 import { APPLICATION_SETTINGS_KEYS, applicationWorkspacePath } from './workspace-navigation'
 import './workspace.css'
-
-const { Text } = Typography
 
 const serviceSlotLabels = {
   local: '本地',
@@ -100,7 +102,6 @@ function ApplicationWorkspace({ applicationId, Detail }: WorkspaceMountProps) {
     environmentQuery,
     runtimeSummary,
     runtimeQuery,
-    runtimePending,
     observationStatus,
     environments,
     activeEnvironmentId,
@@ -109,16 +110,9 @@ function ApplicationWorkspace({ applicationId, Detail }: WorkspaceMountProps) {
     services,
     permissionSnapshotQuery,
     invalidEnvironment,
-    visibleServiceCards,
-    filteredServiceCards,
     serviceOverview,
-    selectService,
-    serviceStatus,
-    serviceSearch,
-    setServiceSearch,
-    serviceKindFilter,
-    setServiceKindFilter,
-    selectionValue,
+    isMatrixView,
+    setMatrixView,
   } = workspace
 
   const permissionSnapshot = readableQueryData(permissionSnapshotQuery)?.data
@@ -160,7 +154,7 @@ function ApplicationWorkspace({ applicationId, Detail }: WorkspaceMountProps) {
     if (actions.current) actions.current.refreshRuntime()
     else refreshWorkspaceRuntime(workspace, refreshEnvironmentReferences)
   }
-  const showOverview = serviceOverview && !invalidEnvironment
+  const showOverview = !invalidEnvironment
   const mountDetail =
     actionsReady ||
     pendingAction ||
@@ -183,9 +177,153 @@ function ApplicationWorkspace({ applicationId, Detail }: WorkspaceMountProps) {
     Boolean(application),
   )
 
+  const canCreateService = hasPermission(permissionSnapshot, 'delivery.application-services.create')
+  const canCreateBinding = hasPermission(
+    permissionSnapshot,
+    'delivery.application-environments.create',
+  )
+  const productionIds = environments
+    .filter((item) => item.isProduction)
+    .map((item) => item.environmentId)
+  const observationTooltip =
+    observationStatus === 'available' && runtimeSummary
+      ? `${OBSERVATION_LABELS.available} · 最近观测 ${formatDateTime(runtimeSummary.observedAt)}`
+      : observationStatus
+        ? OBSERVATION_LABELS[observationStatus]
+        : undefined
+  const showObservationPill =
+    Boolean(application) && observationStatus && observationStatus !== 'available'
+  const canRetryObservation =
+    observationStatus !== 'forbidden' &&
+    observationStatus !== 'unconfigured' &&
+    runtimeQuery.isEnabled
+
+  const openSettings = () => {
+    const next = new URLSearchParams(searchParams)
+    next.set('tab', 'services')
+    next.set('settings', 'application')
+    if (activeEnvironmentId) next.set('applicationEnvironmentId', activeEnvironmentId)
+    if (focusedServiceId) next.set('serviceId', focusedServiceId)
+    setSearchParams(next)
+  }
+
+  const inlineHeader = (
+    <div className="soha-application-workspace-bar">
+      <div className="soha-application-workspace-bar__main">
+        <ApplicationNavigation />
+        <ApplicationIdentity />
+        {application && environmentData ? (
+          <>
+            <span className="soha-application-workspace-bar__divider" aria-hidden="true" />
+            <ApplicationEnvironmentNavigation
+              environments={environments}
+              activeId={activeEnvironmentId}
+              productionIds={productionIds}
+              clusterName={activeRuntimeClusterId}
+              observationTooltip={observationTooltip}
+              matrixActive={isMatrixView}
+              onSelectMatrix={() => setMatrixView(true)}
+              serviceSummary={
+                activeEnvironmentId && services.length ? (
+                  <span aria-label="当前环境服务目标统计">
+                    本地 {slotCounts.local} · 引用 {slotCounts.reference} · 未配置{' '}
+                    {slotCounts.unconfigured}
+                    {slotCounts.unknown ? ` · 待核对 ${slotCounts.unknown}` : ''}
+                  </span>
+                ) : undefined
+              }
+              onCreate={canCreateBinding ? () => openAction('createEnvironment') : undefined}
+            />
+          </>
+        ) : null}
+        {showObservationPill ? (
+          <span className="soha-application-workspace-bar__obs">
+            <Tooltip
+              title={
+                observationStatus === 'partial' && runtimeSummary
+                  ? `最近观测 ${formatDateTime(runtimeSummary.observedAt)}`
+                  : observationStatus === 'unconfigured'
+                    ? '配置应用环境和服务目标后可查看运行实例。'
+                    : OBSERVATION_LABELS[observationStatus]
+              }
+            >
+              <span>
+                <StatusTag
+                  value={
+                    observationStatus === 'forbidden'
+                      ? 'warning'
+                      : observationStatus === 'unconfigured'
+                        ? 'default'
+                        : observationStatus === 'partial'
+                          ? 'warning'
+                          : 'error'
+                  }
+                  label={OBSERVATION_LABELS[observationStatus]}
+                />
+              </span>
+            </Tooltip>
+            {canRetryObservation ? (
+              <Button
+                type="link"
+                size="small"
+                loading={runtimeQuery.isFetching}
+                onClick={refreshRuntime}
+              >
+                重试
+              </Button>
+            ) : null}
+          </span>
+        ) : null}
+      </div>
+      {application ? (
+        <div className="soha-application-workspace-bar__actions">
+          {canCreateService ? (
+            <Button
+              type="primary"
+              size="small"
+              icon={<AnimatedIcon name="plus" />}
+              onClick={() => openAction('createService')}
+            >
+              添加服务
+            </Button>
+          ) : null}
+          <Button
+            size="small"
+            icon={<AnimatedIcon name="rocket" />}
+            onClick={() => {
+              const next = new URLSearchParams(searchParams)
+              next.set('tab', 'delivery')
+              if (activeEnvironmentId) next.set('applicationEnvironmentId', activeEnvironmentId)
+              if (focusedServiceId) next.set('serviceId', focusedServiceId)
+              setSearchParams(next)
+            }}
+          >
+            交付流水线
+          </Button>
+          <ManagementIconButton
+            size="small"
+            icon={<AnimatedIcon name="refresh-cw" />}
+            aria-label="刷新应用运行态"
+            tooltip="刷新应用运行态"
+            loading={runtimeQuery.isFetching}
+            onClick={refreshRuntime}
+          />
+          <ManagementIconButton
+            size="small"
+            icon={<AnimatedIcon name="settings" />}
+            aria-label={settingsLabel}
+            tooltip={settingsLabel}
+            onClick={openSettings}
+          />
+        </div>
+      ) : null}
+    </div>
+  )
+
   if (!application && applicationQuery.isPending && workspace.canReadApplication) {
     return (
       <div className="soha-page">
+        {inlineHeader}
         <ManagementState kind="loading" title="正在加载应用" />
       </div>
     )
@@ -196,6 +334,7 @@ function ApplicationWorkspace({ applicationId, Detail }: WorkspaceMountProps) {
     const noPermission = !workspace.canReadApplication || queryAccessDenied(applicationQuery)
     return (
       <div className="soha-page">
+        {inlineHeader}
         <ManagementState
           kind={notFound ? 'not-found' : noPermission ? 'no-permission' : 'error'}
           title={notFound ? '应用不存在' : noPermission ? '无应用查看权限' : '应用加载失败'}
@@ -211,32 +350,9 @@ function ApplicationWorkspace({ applicationId, Detail }: WorkspaceMountProps) {
     )
   }
 
-  const canCreateService = hasPermission(permissionSnapshot, 'delivery.application-services.create')
-  const canCreateBinding = hasPermission(
-    permissionSnapshot,
-    'delivery.application-environments.create',
-  )
-  const productionIds = environments
-    .filter((item) => item.isProduction)
-    .map((item) => item.environmentId)
   return (
     <div className="soha-page soha-application-workbench">
-      <ApplicationEnvironmentNavigation
-        environments={environments}
-        activeId={activeEnvironmentId}
-        productionIds={productionIds}
-        clusterName={activeRuntimeClusterId}
-        serviceSummary={
-          activeEnvironmentId && services.length ? (
-            <span aria-label="当前环境服务目标统计">
-              本地 {slotCounts.local} · 引用 {slotCounts.reference} · 未配置{' '}
-              {slotCounts.unconfigured}
-              {slotCounts.unknown ? ` · 待核对 ${slotCounts.unknown}` : ''}
-            </span>
-          ) : undefined
-        }
-        onCreate={canCreateBinding ? () => openAction('createEnvironment') : undefined}
-      />
+      {inlineHeader}
       {!environmentData ? (
         <ManagementState
           compact
@@ -262,42 +378,6 @@ function ApplicationWorkspace({ applicationId, Detail }: WorkspaceMountProps) {
           }
         />
       ) : null}
-      {observationStatus && observationStatus !== 'available' ? (
-        <ManagementState
-          compact
-          bordered={false}
-          kind={
-            observationStatus === 'forbidden'
-              ? 'no-permission'
-              : observationStatus === 'unconfigured'
-                ? 'not-configured'
-                : 'error'
-          }
-          title={OBSERVATION_LABELS[observationStatus]}
-          description={
-            observationStatus === 'partial' && runtimeSummary
-              ? `最近观测 ${formatDateTime(runtimeSummary.observedAt)}`
-              : observationStatus === 'unconfigured'
-                ? '配置应用环境和服务目标后可查看运行实例。'
-                : undefined
-          }
-          actions={
-            observationStatus !== 'forbidden' &&
-            observationStatus !== 'unconfigured' &&
-            runtimeQuery.isEnabled ? (
-              <Button loading={runtimeQuery.isFetching} onClick={refreshRuntime}>
-                重试当前环境
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : observationStatus === 'available' && runtimeSummary ? (
-        <Text type="secondary">
-          {OBSERVATION_LABELS.available} · 最近观测 {formatDateTime(runtimeSummary.observedAt)}
-        </Text>
-      ) : runtimePending ? (
-        <ManagementState compact bordered={false} kind="loading" title="待观测" />
-      ) : null}
       {invalidEnvironment ? (
         <ManagementState
           kind="not-found"
@@ -320,119 +400,15 @@ function ApplicationWorkspace({ applicationId, Detail }: WorkspaceMountProps) {
       <section
         aria-label="服务工作台"
         className="soha-service-console"
-        data-scroll-view
         data-invalid-environment={invalidEnvironment || undefined}
       >
-        {!invalidEnvironment ? (
-          <aside className="soha-service-selector">
-            <div className="soha-service-selector__heading">
-              <strong>
-                服务{' '}
-                <Text type="secondary">
-                  {filteredServiceCards.length} / {visibleServiceCards.length}
-                </Text>
-              </strong>
-              <ManagementIconButton
-                icon={<AnimatedIcon name="settings" />}
-                aria-label={settingsLabel}
-                tooltip={settingsLabel}
-                onClick={() => {
-                  const next = new URLSearchParams(searchParams)
-                  next.set('tab', 'services')
-                  next.set('settings', 'application')
-                  if (activeEnvironmentId) next.set('applicationEnvironmentId', activeEnvironmentId)
-                  if (focusedServiceId) next.set('serviceId', focusedServiceId)
-                  setSearchParams(next)
-                }}
-              />
-            </div>
-            <Button
-              className="soha-service-selector__overview"
-              aria-current={serviceOverview ? 'page' : undefined}
-              onClick={() => selectService('all')}
-            >
-              服务总览
-            </Button>
-            <Input
-              aria-label="搜索服务"
-              placeholder="搜索名称或标识"
-              value={serviceSearch}
-              onChange={(event) => setServiceSearch(event.target.value)}
-              allowClear
-            />
-            <Select
-              aria-label="筛选服务类型"
-              value={serviceKindFilter}
-              options={[
-                { value: 'all', label: '全部服务类型' },
-                ...Array.from(new Set(visibleServiceCards.map((service) => service.kind))).map(
-                  (kind) => ({ value: kind, label: kind }),
-                ),
-              ]}
-              onChange={setServiceKindFilter}
-            />
-            <nav aria-label="服务列表" className="soha-service-selector__list">
-              {filteredServiceCards.map((service) => {
-                const status = serviceStatus(service.workloads, service.id)
-                return (
-                  <button
-                    key={service.id}
-                    type="button"
-                    aria-current={selectionValue === service.id ? 'page' : undefined}
-                    onClick={() => selectService(service.id)}
-                    title={service.name}
-                  >
-                    <span className="soha-service-selector__icon" aria-hidden="true">
-                      <AnimatedIcon name="blocks" />
-                    </span>
-                    <span className="soha-service-selector__identity">
-                      <strong>{service.name}</strong>
-                      <small>{service.kind}</small>
-                      <ServiceSlotBadge slot={serviceSlots.get(service.id)} />
-                    </span>
-                    <span
-                      className={`soha-service-status-dot is-${status.tone}`}
-                      role="img"
-                      aria-label={status.label}
-                      title={status.label}
-                    />
-                  </button>
-                )
-              })}
-            </nav>
-            {!filteredServiceCards.length && visibleServiceCards.length ? (
-              <ManagementState compact bordered={false} kind="empty" title="没有匹配的服务" />
-            ) : null}
-            <Select
-              className="soha-service-selector__mobile"
-              aria-label="选择服务"
-              value={selectionValue}
-              showSearch={{ optionFilterProp: 'label' }}
-              options={filteredServiceCards
-                .map((service) => {
-                  const slot = serviceSlots.get(service.id)
-                  return {
-                    value: service.id,
-                    label: slot
-                      ? `${service.name} · ${serviceSlotLabels[slot.kind]}`
-                      : service.name,
-                  }
-                })
-                .concat([{ value: 'all', label: '服务总览' }])}
-              onChange={selectService}
-            />
-            {canCreateService ? (
-              <Button block icon={<AnimatedIcon name="plus" />} onClick={() => openAction('createService')}>
-                添加服务
-              </Button>
-            ) : null}
-          </aside>
-        ) : null}
         <div className="soha-service-console__body">
           <div className="soha-application-pane">
             {showOverview ? (
               <ServiceOverviewPanel
                 workspace={workspace}
+                serviceSlots={serviceSlots}
+                slotCounts={slotCounts}
                 canConfigure={
                   observationStatus !== 'forbidden' &&
                   (hasPermission(permissionSnapshot, 'delivery.workflows.view') ||

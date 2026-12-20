@@ -45,3 +45,15 @@ func TestSourceFactoryUsesPinnedClientForRepositoryIdentity(t *testing.T) {
 		t.Fatalf("pinned identity read failed: %v", err)
 	}
 }
+
+func TestB6AdapterFactoriesBuildGitHubGiteaAndWebhookPipeline(t *testing.T) {
+	if _, err := (gitHubSourceAdapterFactory{}).Build(domain.Integration{Configuration: []sohaapi.SystemIntegrationConfigurationField{{Key: "org", Value: "acme"}}}, map[string]string{"token": "tok"}, &http.Client{}); err != nil {
+		t.Fatalf("github factory build: %v", err)
+	}
+	if _, err := (giteaSourceAdapterFactory{}).Build(domain.Integration{Configuration: []sohaapi.SystemIntegrationConfigurationField{{Key: "base_url", Value: "https://gitea.example"}}}, map[string]string{"token": "tok"}, &http.Client{}); err != nil {
+		t.Fatalf("gitea factory build: %v", err)
+	}
+	if _, err := (pipelineWebhookAdapterFactory{}).Build(domain.Integration{Configuration: []sohaapi.SystemIntegrationConfigurationField{{Key: "base_url", Value: "https://ci.example"}}}, map[string]string{"token": "tok"}, &http.Client{}); err != nil {
+		t.Fatalf("pipeline webhook factory build: %v", err)
+	}
+}

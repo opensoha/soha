@@ -27,33 +27,55 @@ import (
 	"sigs.k8s.io/yaml"
 )
 
+// HelmGitChartFetcher loads a packaged Helm chart archive from a Git source.
+type HelmGitChartFetcher interface {
+	FetchChartArchive(ctx context.Context, repositoryID, repositoryURL, refType, refValue, chartPath string) ([]byte, error)
+}
+
 // HelmChartLoader fetches chart packages without reading host registry credentials
 // or running Helm plugins. Cluster access and mutations are separate adapters.
-type HelmChartLoader struct{}
+type HelmChartLoader struct {
+	GitCharts HelmGitChartFetcher
+}
 
-func (HelmChartLoader) LoadChart(ctx context.Context, source sohaapi.DeploymentTemplateHelmSource, credentials map[string]string) (sohaapi.HelmChartInspection, []byte, error) {
+func (l HelmChartLoader) LoadChart(ctx context.Context, source sohaapi.DeploymentTemplateHelmSource, credentials map[string]string) (sohaapi.HelmChartInspection, []byte, error) {
+	return l.LoadChartWithOptions(ctx, source, credentials, helmrelease.ChartValidationOptions{})
+}
+
+func (l HelmChartLoader) LoadChartWithOptions(ctx context.Context, source sohaapi.DeploymentTemplateHelmSource, credentials map[string]string, opts helmrelease.ChartValidationOptions) (sohaapi.HelmChartInspection, []byte, error) {
 	var result sohaapi.HelmChartInspection
 	if err := helmrelease.ValidateSource(source); err != nil {
 		return result, nil, fmt.Errorf("%w: %v", apperrors.ErrInvalidArgument, err)
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	client, transport, err := helmChartHTTPClient(ctx, credentials["CHART_CA_CERT"])
-	if err != nil {
-		return result, nil, err
-	}
-	defer transport.CloseIdleConnections()
 	var content []byte
-	if strings.HasPrefix(source.RepositoryURL, "oci://") {
-		content, err = pullOCIChart(client, source, credentials)
+	var err error
+	if source.SourceType == sohaapi.DeploymentTemplateHelmSourceSourceTypeGit || strings.TrimSpace(source.GitRepositoryID) != "" {
+		if l.GitCharts == nil {
+			return result, nil, fmt.Errorf("%w: Helm Git chart source is unavailable", apperrors.ErrClusterUnready)
+		}
+		content, err = l.GitCharts.FetchChartArchive(ctx, source.GitRepositoryID, source.RepositoryURL, string(source.GitRefType), source.GitRef, source.ChartPath)
+		if err != nil {
+			return result, nil, fmt.Errorf("%w: Helm Git chart fetch failed: %v", apperrors.ErrClusterUnready, err)
+		}
 	} else {
-		content, err = pullHTTPSChart(ctx, client, source, credentials)
+		client, transport, clientErr := helmChartHTTPClient(ctx, credentials["CHART_CA_CERT"])
+		if clientErr != nil {
+			return result, nil, clientErr
+		}
+		defer transport.CloseIdleConnections()
+		if strings.HasPrefix(source.RepositoryURL, "oci://") {
+			content, err = pullOCIChart(client, source, credentials)
+		} else {
+			content, err = pullHTTPSChart(ctx, client, source, credentials)
+		}
+		if err != nil {
+			// Provider failures can contain authenticated URLs or upstream response bodies.
+			return result, nil, fmt.Errorf("%w: Helm chart download failed; verify source, credentials, TLS and the size limit", apperrors.ErrClusterUnready)
+		}
 	}
-	if err != nil {
-		// Provider failures can contain authenticated URLs or upstream response bodies.
-		return result, nil, fmt.Errorf("%w: Helm chart download failed; verify source, credentials, TLS and the size limit", apperrors.ErrClusterUnready)
-	}
-	if err := helmrelease.ValidateChartArchive(content); err != nil {
+	if err := helmrelease.ValidateChartArchiveWithOptions(content, opts); err != nil {
 		return result, nil, fmt.Errorf("%w: %v", apperrors.ErrInvalidArgument, err)
 	}
 	result.Digest = helmrelease.SHA256(content)

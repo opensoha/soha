@@ -14,6 +14,7 @@ const (
 	TaskActionRollback       = "rollback"
 	TaskActionSync           = "sync"
 	TaskActionRolloutControl = "rollout_control"
+	TaskActionDelete         = "delete"
 
 	TaskKindPreflight = "manifest_preflight"
 	TaskKindApply     = "manifest_apply"
@@ -22,6 +23,7 @@ const (
 	TaskKindAdopt     = "manifest_adopt"
 	TaskKindRollback  = "manifest_rollback"
 	TaskKindSync      = "manifest_sync"
+	TaskKindDelete    = "manifest_delete"
 
 	TaskProviderDirect = "manifest_direct"
 	// Keep first publication out of legacy workers which only understand SSA.
@@ -128,6 +130,7 @@ type TaskPayload struct {
 	ClusterID            string                                  `json:"clusterId,omitempty"`
 	Namespace            string                                  `json:"namespace,omitempty"`
 	FieldManager         string                                  `json:"fieldManager,omitempty"`
+	DeletionPolicy       string                                  `json:"deletionPolicy,omitempty"`
 	ForceConflicts       bool                                    `json:"forceConflicts"`
 	IdempotencyKey       string                                  `json:"idempotencyKey"`
 	Documents            []RenderedDocument                      `json:"documents,omitempty"`
@@ -145,6 +148,16 @@ type TaskPayload struct {
 	RequestedBy          string                                  `json:"requestedBy,omitempty"`
 }
 
+type PrunedResource struct {
+	APIVersion string `json:"apiVersion"`
+	Kind       string `json:"kind"`
+	Namespace  string `json:"namespace"`
+	Name       string `json:"name"`
+	UID        string `json:"uid,omitempty"`
+	Status     string `json:"status"`
+	Message    string `json:"message,omitempty"`
+}
+
 type TaskResult struct {
 	InitializationPlanID string                            `json:"initializationPlanId,omitempty"`
 	Rollout              *sohaapi.ProgressiveRolloutStatus `json:"rollout,omitempty"`
@@ -158,6 +171,7 @@ type TaskResult struct {
 	Inventory            []ResourceInventory               `json:"inventory"`
 	Drift                *DriftReport                      `json:"drift,omitempty"`
 	AdoptedFiles         []File                            `json:"adoptedFiles,omitempty"`
+	PrunedResources      []PrunedResource                  `json:"prunedResources,omitempty"`
 	EvidenceRefs         []string                          `json:"evidenceRefs,omitempty"`
 	ResolvedCommit       string                            `json:"resolvedCommit,omitempty"`
 	TreeDigest           string                            `json:"treeDigest,omitempty"`

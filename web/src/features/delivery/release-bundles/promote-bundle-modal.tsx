@@ -1,10 +1,10 @@
-import { App, Form, Input, Modal, Select, Space, Typography } from 'antd'
+import { App, Form, Input, Select, Space, Typography } from 'antd'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { MutationFeedback, ReadFeedback } from '@/components/request-feedback'
+import { DeliveryFormInspector } from '../shared/delivery-form-inspector'
 import { deliveryMutations } from '../mutations'
 import { deliveryQueries } from '../queries'
 import type { ReleaseBundle } from '../types'
-import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 const { Text } = Typography
 
@@ -50,20 +50,14 @@ export function PromoteBundleModal({
   }
 
   return (
-    <Modal
+    <DeliveryFormInspector
       open
-      width={620}
+      width={520}
       title={`同清单晋级 · ${bundle.version}`}
-      okText="确认晋级"
-      cancelText="取消"
-      confirmLoading={promote.isPending}
-      destroyOnHidden
-      onOk={() => void submit().catch(() => undefined)}
-      onCancel={() => {
-        if (!promote.isPending) onClose()
-      }}
-      style={viewportModalStyle}
-      styles={operationModalStyles}
+      submitLabel="确认晋级"
+      submitting={promote.isPending}
+      onSubmit={() => void submit().catch(() => undefined)}
+      onClose={onClose}
     >
       <Space orientation="vertical" size={12} style={{ width: '100%' }}>
         <Space orientation="vertical" size={2} style={{ width: '100%' }}>
@@ -114,6 +108,6 @@ export function PromoteBundleModal({
           </Form.Item>
         </Form>
       </Space>
-    </Modal>
+    </DeliveryFormInspector>
   )
 }

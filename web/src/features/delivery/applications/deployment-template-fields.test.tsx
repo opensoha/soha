@@ -28,6 +28,8 @@ vi.mock('../api', () => ({
     deploymentTemplates: { list: vi.fn(), versions: vi.fn(), version: vi.fn(), preview: vi.fn() },
     environments: { list: vi.fn() },
     buildTemplates: { list: vi.fn(), versions: vi.fn() },
+    registries: { list: vi.fn(async () => []) },
+    repositories: { list: vi.fn(async () => []) },
   },
 }))
 vi.mock('../manifests/api', () => ({ manifestApi: { get: vi.fn() } }))

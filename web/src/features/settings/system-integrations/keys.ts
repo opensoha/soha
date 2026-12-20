@@ -31,7 +31,7 @@ export const sourceControlKeys = {
   connections: () => ['settings', 'source-control', 'connections'] as const,
   repositories: (connectionId: string) =>
     ['settings', 'source-control', connectionId.trim(), 'repositories'] as const,
-  branches: (connectionId: string, repositoryId: string) =>
+  branches: (connectionId: string, repositoryId: string, search = '') =>
     [
       'settings',
       'source-control',
@@ -39,5 +39,36 @@ export const sourceControlKeys = {
       'repositories',
       repositoryId.trim(),
       'branches',
+      search.trim(),
+    ] as const,
+  tags: (connectionId: string, repositoryId: string, search = '') =>
+    [
+      'settings',
+      'source-control',
+      connectionId.trim(),
+      'repositories',
+      repositoryId.trim(),
+      'tags',
+      search.trim(),
+    ] as const,
+  commits: (
+    connectionId: string,
+    repositoryId: string,
+    ref = '',
+    search = '',
+    page = 1,
+    limit = 50,
+  ) =>
+    [
+      'settings',
+      'source-control',
+      connectionId.trim(),
+      'repositories',
+      repositoryId.trim(),
+      'commits',
+      ref.trim(),
+      search.trim(),
+      page,
+      limit,
     ] as const,
 }

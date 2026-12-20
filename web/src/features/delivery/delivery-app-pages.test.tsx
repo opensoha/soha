@@ -5,7 +5,7 @@ import { act, StrictMode } from 'react'
 import { App as AntApp } from 'antd'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot } from 'react-dom/client'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   BuildTemplatesPage,
@@ -19,9 +19,7 @@ import { ApplicationsPage } from './applications/list-page'
 import { ExecutionTasksPage } from './execution-tasks/list-page'
 import { ApiError } from '@/services/api-error'
 import { ReleaseBundlesPage } from './release-bundles/list-page'
-import { ReleasesPage } from './releases/list-page'
 import { runtimeEvidencePath } from './template-usage-runtime-links'
-import { ApplicationEnvironmentsPage } from './environments/list-page'
 import { EnvironmentCatalogPage } from './environments/catalog-page'
 import { ExecutionHistoryPage } from './release-board/page'
 import { WorkflowCatalog } from './release-board/workflow-catalog'
@@ -32,7 +30,8 @@ import { parse, stringify } from 'yaml'
 import { RegistriesPage } from './registries/page'
 import { DeploymentTemplatesPage } from './deployment-templates/page'
 import { DeliveryAnalysisPage } from './workbench/analysis-page'
-import { DeliveryTestingPage } from './workbench/testing-page'
+import { DeliveryQualityGatesPage } from './testing/gates-page'
+import { DeliveryTestPlansPage } from './testing/plans-page'
 const workflowDefinition = {
   schemaVersion: 2,
   mode: 'release_dag',
@@ -1344,18 +1343,17 @@ describe('ApplicationsPage workspace layout', () => {
     expect(container.textContent).toContain('全部')
     expect(container.textContent).toContain('erp-front')
     expect(container.textContent).toContain('企业订单与库存管理门户')
-    expect(container.textContent).toContain('暂无备注')
+    expect(container.textContent).not.toContain('暂无备注')
     expect(container.textContent).toContain('已停用')
     expect(container.querySelector('[title="erp-front / frontend"]')).not.toBeNull()
     expect(container.textContent).toContain('mall')
+    expect(container.textContent).not.toContain('查看应用')
     expect(container.textContent).not.toContain('执行中')
     expect(container.textContent).not.toContain('失败待处理')
     expect(container.textContent).not.toContain('环境范围')
     expect(container.querySelector('input[placeholder="搜索应用或服务类型"]')).not.toBeNull()
     const panel = container.querySelector('.soha-application-center-panel')!
-    const toolbar = panel.querySelector(
-      '.soha-management-query-card .soha-application-center-toolbar',
-    )!
+    const toolbar = panel.querySelector('.soha-workbench-toolbar')!
     expect(toolbar.querySelector('[aria-label="应用列表范围"]')).not.toBeNull()
     expect(toolbar.querySelector('[aria-label="刷新应用"]')).not.toBeNull()
     expect(panel.querySelector('.soha-application-card-grid')).not.toBeNull()
@@ -1453,7 +1451,7 @@ describe('ApplicationsPage workspace layout', () => {
 
     await clickButton(findButton(container, '创建应用'))
 
-    const modal = document.querySelector('.ant-modal') as HTMLElement
+    const modal = document.querySelector('.ant-drawer-open') as HTMLElement
     expect(modal.textContent).toContain('创建应用')
     expect(modal.textContent).not.toContain('快速创建')
     expect(modal.textContent).not.toContain('手工接入')
@@ -1512,8 +1510,8 @@ describe('ApplicationsPage workspace layout', () => {
         </>,
         `/applications?action=create&mode=${mode}&templateId=blueprint-1`,
       )
-      const modal = document.querySelector<HTMLElement>('.ant-modal')!
-      expect(modal.querySelector('.ant-modal-title')?.textContent).toBe('创建应用')
+      const modal = document.querySelector<HTMLElement>('.ant-drawer-open')!
+      expect(modal.querySelector('.ant-drawer-title')?.textContent).toBe('创建应用')
       expect(modal.querySelectorAll('.ant-form-item')).toHaveLength(4)
       expect(modal.querySelector('.ant-segmented')).toBeNull()
       expect(modal.querySelector<HTMLInputElement>('#name')?.value).toBe('')
@@ -1536,7 +1534,7 @@ describe('ApplicationsPage workspace layout', () => {
     const container = await renderWithProviders(<ApplicationsPage />, '/applications?action=create')
     expect(hasButtonText(container, '创建应用')).toBe(false)
     expect(container.querySelector('[aria-label="管理 ERP Front Main"]')).not.toBeNull()
-    const modal = document.querySelector<HTMLElement>('.ant-modal')!
+    const modal = document.querySelector<HTMLElement>('.ant-drawer-open')!
     expect(modal.textContent).toContain('无权创建应用')
     expect(modal.querySelector('form')).toBeNull()
     expect(testState.apiPost).not.toHaveBeenCalled()
@@ -1559,7 +1557,7 @@ describe('ApplicationsPage workspace layout', () => {
         edit.click()
         await new Promise((resolve) => setTimeout(resolve, 0))
       })
-      return document.querySelector<HTMLElement>('.ant-modal')!
+      return document.querySelector<HTMLElement>('.ant-drawer-open')!
     }
 
     let modal = await openEditor('ERP Front Main')
@@ -1588,8 +1586,8 @@ describe('ApplicationsPage workspace layout', () => {
     await setInputValue(modal.querySelector<HTMLTextAreaElement>('#description')!, '未保存的编辑')
     await clickButton(findButton(modal, '取消'))
     await clickButton(findButton(container, '创建应用'))
-    modal = Array.from(document.querySelectorAll<HTMLElement>('.ant-modal')).find((item) =>
-      item.querySelector('.ant-modal-title')?.textContent?.includes('创建应用'),
+    modal = Array.from(document.querySelectorAll<HTMLElement>('.ant-drawer-open')).find((item) =>
+      item.querySelector('.ant-drawer-title')?.textContent?.includes('创建应用'),
     )!
     expect(modal.querySelector<HTMLInputElement>('#name')?.value).toBe('')
     expect(modal.querySelector<HTMLInputElement>('#key')?.value).toBe('')
@@ -1617,7 +1615,7 @@ describe('ApplicationsPage workspace layout', () => {
     const container = await renderWithProviders(<ApplicationsPage />)
     expect(container.textContent).toContain('1 个服务')
     expect(container.textContent).toContain('0 个服务')
-    expect(container.textContent).toContain('Helm Release')
+    expect(container.textContent).not.toContain('Helm Release')
     expect(testState.apiGet).not.toHaveBeenCalledWith('/applications/app-1/runtime')
 
     await selectCatalogOption(container, '列表')
@@ -1629,7 +1627,7 @@ describe('ApplicationsPage workspace layout', () => {
     )
     expect(container.querySelectorAll('.soha-application-card')).toHaveLength(1)
     expect(
-      container.querySelector('[aria-label="查看应用 ERP Front Main"]')?.getAttribute('href'),
+      container.querySelector('a.soha-application-card__link[aria-label="ERP Front Main"]')?.getAttribute('href'),
     ).toBe('/applications/app-1')
     expect(container.textContent).not.toContain('Mall API')
   })
@@ -1884,39 +1882,6 @@ describe('ApplicationsPage workspace layout', () => {
     expect(testState.apiPut).not.toHaveBeenCalled()
   })
 
-  it('keeps the application environment index read-only and enters the owning app', async () => {
-    const container = await renderWithProviders(
-      <Routes>
-        <Route path="/application-environments" element={<ApplicationEnvironmentsPage />} />
-        <Route path="/applications/:applicationId" element={<LocationProbe />} />
-      </Routes>,
-      '/application-environments',
-    )
-
-    expect(testState.apiGet).toHaveBeenCalledWith('/application-environments')
-    expect(testState.apiGet).toHaveBeenCalledWith('/applications')
-    expect(container.textContent).toContain('ERP Front Main')
-    expect(container.textContent).toContain('test')
-    expect(container.textContent).toContain('Release DAG')
-    expect(container.textContent).toContain('1')
-    expect(hasButtonText(container, '新建绑定')).toBe(false)
-    expect(hasButtonText(container, '导入集群服务')).toBe(false)
-    expect(container.querySelector('[aria-label="编辑绑定"]')).toBeNull()
-    expect(container.querySelector('[aria-label="删除绑定"]')).toBeNull()
-
-    await clickButton(
-      container.querySelector<HTMLButtonElement>('button[aria-label^="更多操作"]')!,
-    )
-    await clickButton(
-      Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((el) =>
-        el.textContent?.includes('进入应用环境'),
-      ) as HTMLButtonElement,
-    )
-    expect(container.querySelector('[data-testid="location-probe"]')?.textContent).toBe(
-      '/applications/app-1?tab=services&applicationEnvironmentId=binding-1',
-    )
-  })
-
   it('shows the read-only platform environment catalog and application usage', async () => {
     const container = await renderWithProviders(
       <EnvironmentCatalogPage />,
@@ -2099,12 +2064,12 @@ describe('ApplicationsPage workspace layout', () => {
   it('aligns deployment template tools and resets local pagination when searching', async () => {
     testState.permissionSnapshot.permissionKeys = ['delivery.deployment-templates.view']
     const container = await renderWithProviders(<DeploymentTemplatesPage />)
-    const header = container.querySelector('.soha-admin-table-header')!
-    expect(header.querySelector('[aria-label="切换表格密度"]')).not.toBeNull()
-    expect(header.querySelector('[aria-label="刷新列表"]')).not.toBeNull()
-    expect(header.querySelector('[aria-label="列设置"]')).not.toBeNull()
-    expect(header.textContent).not.toContain('新建模板')
-    expect(container.querySelector('.soha-admin-table-toolbar')).toBeNull()
+    const toolbar = container.querySelector('.soha-admin-table-toolbar')!
+    expect(toolbar.querySelector('[aria-label="切换表格密度"]')).not.toBeNull()
+    expect(toolbar.querySelector('[aria-label="刷新"]')).not.toBeNull()
+    expect(toolbar.querySelector('[aria-label="列设置"]')).not.toBeNull()
+    expect(toolbar.textContent).not.toContain('新建模板')
+    expect(container.querySelector('.soha-workbench-toolbar.is-inline')).not.toBeNull()
     const nextPage = container.querySelector('.ant-pagination-item-2') as HTMLElement
     await act(async () => {
       nextPage.click()
@@ -2115,36 +2080,36 @@ describe('ApplicationsPage workspace layout', () => {
       container.querySelector('[aria-label="搜索部署模板"]') as HTMLInputElement,
       '部署模板 2',
     )
-    expect(container.querySelector('tbody')?.textContent).not.toContain('部署模板 2')
-    expect(container.querySelector('.ant-pagination-item-active')?.textContent).toBe('2')
-    await clickButton(findButton(container, '查询'))
     expect(container.querySelector('tbody')?.textContent).toContain('部署模板 2')
     expect(container.querySelector('.ant-pagination-item-active')?.textContent).toBe('1')
-    await clickButton(findButton(container, '重置'))
+    await setInputValue(
+      container.querySelector('[aria-label="搜索部署模板"]') as HTMLInputElement,
+      '',
+    )
     expect(container.querySelectorAll('tbody tr[data-row-key]')).toHaveLength(15)
     const count = testState.apiGet.mock.calls.filter(
       ([path]) => path === '/deployment-templates',
     ).length
-    await clickButton(header.querySelector('[aria-label="刷新列表"]') as HTMLButtonElement)
+    await clickButton(toolbar.querySelector('[aria-label="刷新"]') as HTMLButtonElement)
     expect(
       testState.apiGet.mock.calls.filter(([path]) => path === '/deployment-templates'),
     ).toHaveLength(count + 1)
-    await clickButton(header.querySelector('[aria-label="切换表格密度"]') as HTMLButtonElement)
+    await clickButton(toolbar.querySelector('[aria-label="切换表格密度"]') as HTMLButtonElement)
     expect(container.querySelector('.ant-table-medium')).not.toBeNull()
   })
 
   it('keeps the shared delivery table controls together and functional', async () => {
     const container = await renderWithProviders(<RegistriesPage />, '/registries')
-    const header = container.querySelector('.soha-admin-table-header')!
-    expect(header.textContent).toContain('添加仓库')
-    expect(container.querySelector('.soha-admin-table-toolbar')).toBeNull()
-    expect(header.querySelector('[aria-label="列设置"]')).not.toBeNull()
+    const toolbar = container.querySelector('.soha-admin-table-toolbar')!
+    expect(toolbar.textContent).toContain('添加仓库')
+    expect(container.querySelector('.soha-workbench-toolbar.is-inline')).not.toBeNull()
+    expect(toolbar.querySelector('[aria-label="列设置"]')).not.toBeNull()
     const count = testState.apiGet.mock.calls.filter(([path]) => path === '/registries').length
-    await clickButton(header.querySelector('[aria-label="刷新"]') as HTMLButtonElement)
+    await clickButton(toolbar.querySelector('[aria-label="刷新"]') as HTMLButtonElement)
     expect(testState.apiGet.mock.calls.filter(([path]) => path === '/registries')).toHaveLength(
       count + 1,
     )
-    await clickButton(header.querySelector('[aria-label="切换表格密度"]') as HTMLButtonElement)
+    await clickButton(toolbar.querySelector('[aria-label="切换表格密度"]') as HTMLButtonElement)
     expect(container.querySelector('.ant-table-medium')).not.toBeNull()
   })
 
@@ -2170,7 +2135,7 @@ describe('ApplicationsPage workspace layout', () => {
         el.textContent?.includes('编辑仓库'),
       ) as HTMLButtonElement,
     )
-    const modal = document.querySelector('.ant-modal') as HTMLElement
+    const modal = document.querySelector('.ant-drawer-open') as HTMLElement
     expect(modal.querySelector<HTMLInputElement>('#name')?.value).toBe('Harbor Prod')
     expect(modal.querySelector<HTMLInputElement>('#secret')?.value).toBe('')
 
@@ -2201,33 +2166,6 @@ describe('ApplicationsPage workspace layout', () => {
     })
   })
 
-  it('keeps release history read only and links to its detail', async () => {
-    testState.permissionSnapshot.permissionKeys = [
-      ...defaultPermissionKeys,
-      'delivery.releases.trigger',
-    ]
-    const container = await renderWithProviders(
-      <>
-        <ReleasesPage />
-        <LocationProbe />
-      </>,
-      '/releases',
-    )
-
-    expect(testState.apiGet).toHaveBeenCalledWith('/releases')
-    expect(container.textContent).toContain('app-1')
-    expect(container.querySelector('[aria-label="部署"]')).toBeNull()
-    await clickButton(container.querySelector('button[aria-label^="更多操作"]') as HTMLButtonElement)
-    await clickButton(
-      Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((el) =>
-        el.textContent?.includes('查看发布详情'),
-      ) as HTMLButtonElement,
-    )
-    expect(container.querySelector('[data-testid="location-probe"]')?.textContent).toBe(
-      '/releases/release-1',
-    )
-  })
-
   it.each([
     '/release-board?view=definitions',
     '/release-board?tab=workflows',
@@ -2235,12 +2173,10 @@ describe('ApplicationsPage workspace layout', () => {
   ])('keeps workflow definitions and separate execution records at %s', async (path) => {
     const container = await renderWithProviders(<WorkflowCatalog />, path)
     expect(testState.apiGet).toHaveBeenCalledWith('/delivery/workflow-catalog?offset=0&limit=12')
-    expect(container.querySelector('section[aria-label="工作流中心"]')).not.toBeNull()
+    expect(container.querySelector('section[aria-label="工作流"]')).not.toBeNull()
     expect(container.querySelector('.soha-workflow-catalog.ant-card')).toBeNull()
-    expect(
-      container.querySelector('.soha-management-query-card .soha-workflow-catalog__toolbar'),
-    ).not.toBeNull()
-    expect(container.querySelector('.soha-management-query-card form')).toBeNull()
+    expect(container.querySelector('.soha-workbench-toolbar')).not.toBeNull()
+    expect(container.querySelector('.soha-workbench-toolbar form')).toBeNull()
     expect(container.querySelector('[role="tablist"]')).toBeNull()
     expect(container.querySelector('[aria-label="筛选环境"]')).toBeNull()
     expect(container.querySelector('.soha-release-board__runs')).toBeNull()
@@ -2248,47 +2184,6 @@ describe('ApplicationsPage workspace layout', () => {
     expect(testState.apiGet).not.toHaveBeenCalledWith('/workflows?limit=200')
     expect(testState.apiGet).not.toHaveBeenCalledWith('/delivery-batches?limit=200')
     expect(testState.apiGet).not.toHaveBeenCalledWith('/builds?limit=200')
-  })
-
-  it('shows genuine running and pending approval runs and opens the selected stage', async () => {
-    const container = await renderWithProviders(<WorkflowCatalog />, '/release-board')
-    expect(testState.apiGet).toHaveBeenCalledWith(
-      '/delivery/execution-history?status=running&limit=12',
-    )
-    expect(testState.apiGet).toHaveBeenCalledWith(
-      '/delivery/execution-history?status=approval&limit=12',
-    )
-    expect(container.textContent).toContain('build-release-main')
-    expect(container.textContent).toContain('deploy-prod')
-    expect(container.textContent).not.toContain('mall-api-release')
-    expect(
-      container.querySelector('a[href="/workflows/workflow-running?stage=build"]'),
-    ).not.toBeNull()
-    const approvalRow = findButton(container, 'deploy-prod')
-    expect(approvalRow.textContent).toContain('待审批')
-    expect(approvalRow.textContent).not.toContain('workflow-1')
-    await clickButton(approvalRow)
-    expect(container.querySelector('[aria-label="所选执行"] header')?.textContent).toContain(
-      'workflow-1',
-    )
-    expect(container.textContent).toContain('Waiting for production approver')
-    expect(container.querySelector('a[href="/workflows/workflow-1?stage=approve"]')).not.toBeNull()
-    await act(async () => {
-      Array.from(container.querySelectorAll('label'))
-        .find((label) => label.textContent === '最近执行')
-        ?.click()
-    })
-    await waitForText(container, 'mall-api-release')
-    expect(container.textContent).toContain('mall-api-release')
-    expect(container.textContent).not.toContain('deploy-prod')
-    expect(container.querySelector('a[href="/execution-history"]')).not.toBeNull()
-    expect(
-      container.querySelector('a[href="/delivery/testing?releaseBundleId=bundle-mall"]'),
-    ).not.toBeNull()
-    await clickButton(findButton(container, 'billing-worker-release'))
-    expect(
-      container.querySelector('a[href="/delivery/analysis?executionTaskId=task-failed"]'),
-    ).not.toBeNull()
   })
 
   it.each([false, true])(
@@ -2350,156 +2245,6 @@ describe('ApplicationsPage workspace layout', () => {
     },
   )
 
-  it.each([401, 403, 503])(
-    'keeps history evidence only for transient read failures (HTTP %s)',
-    async (status) => {
-      const view = await renderWithProviders(<ExecutionHistoryPage />, '/execution-history')
-      expect(view.textContent).toContain('build-release-main')
-      testState.apiGet.mockRejectedValueOnce(
-        new ApiError(status, 'history read rejected', {
-          method: 'GET',
-          requestId: 'req-history-read',
-        }),
-      )
-      await clickButton(findButton(view, '刷新执行记录'))
-      await waitForText(document.body, 'req-history-read')
-      if (status === 503) {
-        expect(view.textContent).toContain('build-release-main')
-        expect(document.querySelector('.soha-read-feedback-notification')?.textContent).toContain(
-          '上次读取结果',
-        )
-      } else expect(view.textContent).not.toContain('build-release-main')
-    },
-  )
-
-  it('keeps an unknown history approval on its original workflow and blocks a second decision', async () => {
-    testState.permissionSnapshot.permissionKeys = [
-      ...defaultPermissionKeys,
-      'delivery.application-environments.approve',
-    ]
-    const view = await renderWithProviders(<ExecutionHistoryPage />, '/execution-history')
-    testState.apiPost.mockRejectedValueOnce(
-      new ApiError(503, 'history approval response lost', {
-        method: 'POST',
-        requestId: 'req-history-approval',
-      }),
-    )
-    await clickButton(
-      view.querySelector<HTMLButtonElement>('[aria-label="批准工作流 deploy-prod"]')!,
-    )
-    await clickButton(
-      document.querySelector<HTMLButtonElement>('.ant-popconfirm-buttons .ant-btn-primary')!,
-    )
-    await waitForText(document.body, '请求结果不明')
-    expect(document.querySelector('.soha-operation-feedback')?.textContent).toContain('workflow-1')
-    expect(document.querySelector('.soha-operation-feedback')?.textContent).toContain(
-      'req-history-approval',
-    )
-    await clickButton(findButton(view, '刷新执行记录'))
-    expect(
-      view.querySelector<HTMLButtonElement>('[aria-label="批准工作流 deploy-prod"]')?.disabled,
-    ).toBe(true)
-    expect(testState.apiPost.mock.calls.filter(([path]) => path.endsWith('/approve'))).toHaveLength(
-      1,
-    )
-  })
-
-  it('renders permission-scoped workflow runs as a release card board', async () => {
-    testState.permissionSnapshot.permissionKeys = [
-      ...defaultPermissionKeys,
-      'delivery.application-environments.approve',
-    ]
-    const container = await renderWithProviders(
-      <>
-        <ExecutionHistoryPage />
-        <LocationProbe />
-      </>,
-      '/execution-history',
-    )
-
-    expect(testState.apiGet).toHaveBeenCalledWith('/delivery/execution-history?status=all&limit=12')
-    expect(testState.apiGet).not.toHaveBeenCalledWith('/delivery/release-board')
-    expect(container.querySelector('section[aria-label="执行记录"]')).not.toBeNull()
-    expect(container.querySelector('.soha-release-board__runs.ant-card')).toBeNull()
-    expect(container.querySelector('.soha-management-query-card')).toBeNull()
-    expect(
-      container.querySelector('.soha-management-query-form [aria-label="刷新执行记录"]'),
-    ).not.toBeNull()
-    expect(container.textContent).not.toContain('最近 200 条')
-    expect(container.textContent).not.toContain('正在进行')
-    expect(container.textContent).not.toContain('执行历史')
-    expect(container.textContent).toContain('build-release-main')
-    expect(container.textContent).toContain('ERP Front Main')
-    expect(container.textContent).toContain('Mall API')
-    expect(container.textContent).toContain('Billing Worker')
-    expect(container.textContent).toContain('2/3 节点')
-    expect(container.textContent).toContain('当前节点：构建镜像')
-    expect(container.querySelectorAll('.soha-release-run-card')).toHaveLength(5)
-    expect(container.querySelectorAll('.soha-overview-metric-card')).toHaveLength(0)
-    expect(container.querySelector('[role=tablist]')).toBeNull()
-    expect(container.querySelector('a[href="/release-board"]')).toBeNull()
-    expect(container.textContent).toContain('Standalone Docker')
-    expect(testState.apiGet).not.toHaveBeenCalledWith('/delivery-batches?limit=200')
-    expect(container.textContent).not.toContain('环境绑定')
-    expect(container.textContent).not.toContain('候选版本')
-    expect(container.querySelector('table')).toBeNull()
-
-    const runsPanel = container.querySelector('.soha-release-board__runs') as HTMLElement
-    expect(runsPanel).not.toBeNull()
-    expect(runsPanel.textContent).toContain('下一页')
-    expect(runsPanel.querySelector('[aria-label="按状态筛选执行记录"]')).not.toBeNull()
-    expect(runsPanel.querySelector('[aria-label="批准工作流 deploy-prod"]')).not.toBeNull()
-    expect(runsPanel.querySelector('[aria-label="拒绝工作流 deploy-prod"]')).not.toBeNull()
-
-    await clickButton(
-      runsPanel.querySelector('[aria-label="批准工作流 deploy-prod"]') as HTMLButtonElement,
-    )
-    expect(testState.apiPost).not.toHaveBeenCalledWith('/workflows/workflow-1/approve', {
-      comment: 'Approved from execution history',
-    })
-    await clickButton(
-      document.querySelector('.ant-popconfirm-buttons .ant-btn-primary') as HTMLButtonElement,
-    )
-    expect(testState.apiPost).toHaveBeenCalledWith('/workflows/workflow-1/approve', {
-      comment: 'Approved from execution history',
-    })
-
-    await clickButton(
-      container.querySelector('[aria-label="查看工作流 build-release-main"]') as HTMLButtonElement,
-    )
-    expect(container.querySelector('[data-testid="location-probe"]')?.textContent).toBe(
-      '/workflows/workflow-running',
-    )
-
-    await setInputValue(
-      runsPanel.querySelector('[aria-label="搜索执行记录"]') as HTMLInputElement,
-      'billing',
-    )
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 25))
-    })
-    expect(runsPanel.querySelectorAll('.soha-release-run-card')).toHaveLength(1)
-    expect(runsPanel.textContent).toContain('Billing Worker')
-    expect(runsPanel.textContent).not.toContain('Mall API')
-
-    await setInputValue(
-      runsPanel.querySelector('[aria-label="搜索执行记录"]') as HTMLInputElement,
-      '',
-    )
-    const failedFilter = Array.from(
-      runsPanel.querySelectorAll<HTMLElement>('.ant-segmented-item'),
-    ).find((item) => item.textContent === '失败') as HTMLElement
-    await act(async () => {
-      failedFilter.click()
-    })
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 25))
-    })
-    expect(runsPanel.querySelectorAll('.soha-release-run-card')).toHaveLength(1)
-    expect(runsPanel.textContent).toContain('billing-worker-release')
-    expect(runsPanel.textContent).not.toContain('build-release-main')
-  })
-
   it('restores history filters and cursor, then clears paging when filters change', async () => {
     const container = await renderWithProviders(
       <>
@@ -2524,43 +2269,6 @@ describe('ApplicationsPage workspace layout', () => {
     expect(testState.apiGet).toHaveBeenCalledWith(
       '/delivery/execution-history?applicationId=app-1&status=failed&search=mall&limit=12',
     )
-  })
-
-  it('shows workflow board loading failures and empty results distinctly', async () => {
-    testState.workflowsError = true
-    const failed = await renderWithProviders(<ExecutionHistoryPage />, '/execution-history')
-
-    expect(document.querySelector('.soha-read-feedback-notification')?.textContent).toContain(
-      '执行记录读取失败',
-    )
-    expect(failed.textContent).not.toContain('暂无匹配的执行记录')
-
-    testState.workflowsError = false
-    await clickButton(
-      document.querySelector(
-        '.soha-read-feedback-notification [aria-label="重试读取执行记录"]',
-      ) as HTMLButtonElement,
-    )
-    expect(failed.textContent).toContain('build-release-main')
-
-    testState.workflowsEmpty = true
-    const empty = await renderWithProviders(<ExecutionHistoryPage />, '/execution-history')
-    expect(empty.textContent).toContain('暂无匹配的执行记录')
-    expect(empty.textContent).not.toContain('正在进行')
-    expect(empty.textContent).not.toContain('执行历史')
-  })
-
-  it('does not request workflow records without workflow view permission', async () => {
-    testState.permissionSnapshot.permissionKeys = defaultPermissionKeys.filter(
-      (permission) => permission !== 'delivery.workflows.view',
-    )
-    const container = await renderWithProviders(<ExecutionHistoryPage />, '/execution-history')
-
-    expect(testState.apiGet).not.toHaveBeenCalledWith('/workflows?limit=200')
-    expect(testState.apiGet).toHaveBeenCalledWith('/delivery/execution-history?status=all&limit=12')
-    expect(container.textContent).toContain('Standalone Docker')
-    expect(container.textContent).not.toContain('build-release-main')
-    expect(container.querySelector('.soha-workflow-catalog')).toBeNull()
   })
 
   it('renders execution task summary for delivery triage', async () => {
@@ -2759,15 +2467,9 @@ describe('ApplicationsPage workspace layout', () => {
   })
 
   it('routes runtime evidence directly to dedicated detail pages', () => {
-    expect(runtimeEvidencePath({ kind: 'build', id: 'build-1' } as any)).toBe(
-      '/builds/build-1?highlight=build-1',
-    )
-    expect(runtimeEvidencePath({ kind: 'workflow', id: 'workflow-1' } as any)).toBe(
-      '/workflows/workflow-1?highlight=workflow-1',
-    )
-    expect(runtimeEvidencePath({ kind: 'release', id: 'release-1' } as any)).toBe(
-      '/releases/release-1?highlight=release-1',
-    )
+    expect(runtimeEvidencePath({ kind: 'build', id: 'build-1' } as any)).toBe('')
+    expect(runtimeEvidencePath({ kind: 'workflow', id: 'workflow-1' } as any)).toBe('')
+    expect(runtimeEvidencePath({ kind: 'release', id: 'release-1' } as any)).toBe('')
     expect(runtimeEvidencePath({ kind: 'release_bundle', id: 'bundle-1' } as any)).toBe(
       '/delivery/release-bundles/bundle-1?highlight=bundle-1',
     )
@@ -2784,19 +2486,17 @@ describe('ApplicationsPage workspace layout', () => {
     ).toBe('/applications/app-1?tab=services&applicationEnvironmentId=binding-1')
   })
 
-  it('renders the first-class Testing Center three-view shell and loads quality gates on demand', async () => {
+  it('renders standalone Quality Gates page and loads governance on demand', async () => {
     const container = await renderWithProviders(
       <>
-        <DeliveryTestingPage />
+        <DeliveryQualityGatesPage />
         <LocationProbe />
       </>,
-      '/delivery/testing?view=gates&releaseBundleId=bundle-2',
+      '/delivery/quality-gates?releaseBundleId=bundle-2',
     )
 
-    expect(container.textContent).toContain('测试中心')
-    expect(
-      Array.from(container.querySelectorAll('[role="tab"]')).map((tab) => tab.textContent),
-    ).toEqual(['测试计划', '执行记录', '质量门禁'])
+    expect(container.querySelector('.soha-page')).not.toBeNull()
+    expect(container.querySelector('[role="tab"]')).toBeNull()
     expect(testState.apiGet).toHaveBeenCalledWith(
       '/delivery/test-governance?releaseBundleId=bundle-2&limit=50',
     )
@@ -2826,11 +2526,11 @@ describe('ApplicationsPage workspace layout', () => {
     expect(container.querySelectorAll('.soha-overview-metric-card')).toHaveLength(0)
   })
 
-  it('hides Testing Center data queries when the caller lacks delivery view permissions', async () => {
+  it('hides Test Plans data queries when the caller lacks delivery view permissions', async () => {
     testState.permissionSnapshot.permissionKeys = []
-    const container = await renderWithProviders(<DeliveryTestingPage />, '/delivery/testing')
+    const container = await renderWithProviders(<DeliveryTestPlansPage />, '/delivery/test-plans')
 
-    expect(container.textContent).toContain('当前账号暂无测试中心查看权限')
+    expect(container.textContent).toContain('当前账号暂无测试计划查看权限')
     expect(testState.apiGet).not.toHaveBeenCalledWith(
       expect.stringContaining('/delivery/test-plans'),
     )

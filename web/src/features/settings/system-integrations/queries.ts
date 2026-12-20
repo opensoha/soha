@@ -39,10 +39,36 @@ export const sourceControlQueries = {
       enabled: enabled && Boolean(connectionId.trim()),
       retry: false,
     }),
-  branches: (connectionId: string, repositoryId: string, enabled = true) =>
+  branches: (connectionId: string, repositoryId: string, enabled = true, search = '') =>
     queryOptions({
-      queryKey: sourceControlKeys.branches(connectionId, repositoryId),
-      queryFn: () => sourceControlApi.branches(connectionId, repositoryId),
+      queryKey: sourceControlKeys.branches(connectionId, repositoryId, search),
+      queryFn: () => sourceControlApi.branches(connectionId, repositoryId, search),
+      enabled: enabled && Boolean(connectionId.trim()) && Boolean(repositoryId.trim()),
+      retry: false,
+    }),
+  tags: (connectionId: string, repositoryId: string, enabled = true, search = '') =>
+    queryOptions({
+      queryKey: sourceControlKeys.tags(connectionId, repositoryId, search),
+      queryFn: () => sourceControlApi.tags(connectionId, repositoryId, search),
+      enabled: enabled && Boolean(connectionId.trim()) && Boolean(repositoryId.trim()),
+      retry: false,
+    }),
+  commits: (
+    connectionId: string,
+    repositoryId: string,
+    options: { ref?: string; search?: string; page?: number; limit?: number } = {},
+    enabled = true,
+  ) =>
+    queryOptions({
+      queryKey: sourceControlKeys.commits(
+        connectionId,
+        repositoryId,
+        options.ref,
+        options.search,
+        options.page,
+        options.limit,
+      ),
+      queryFn: () => sourceControlApi.commits(connectionId, repositoryId, options),
       enabled: enabled && Boolean(connectionId.trim()) && Boolean(repositoryId.trim()),
       retry: false,
     }),

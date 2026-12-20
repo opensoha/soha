@@ -566,12 +566,18 @@ func onCallRefMatches(candidate string, wanted string) bool {
 func (s *Service) resolveOnCallAssignment(ctx context.Context, input domainalert.OnCallResolveInput) (map[string]any, error) {
 	rawInput := input
 	context := normalizeOnCallResolveInput(input)
-	if strings.TrimSpace(context.AlertID) != "" {
+	if strings.TrimSpace(context.AlertID) != "" && s.alertEvents != nil {
 		event, err := s.alertEvents.GetEvent(ctx, strings.TrimSpace(context.AlertID))
 		if err != nil {
 			return nil, err
 		}
 		context = mergeOnCallResolveInput(onCallResolveInputFromEvent(event), rawInput)
+	}
+	if s.onCallAssignments == nil {
+		return map[string]any{
+			"resolutionStatus": "no_match",
+			"context":          onCallResolveContextPayload(context),
+		}, nil
 	}
 	rules, err := s.onCallAssignments.ListOnCallAssignmentRules(ctx)
 	if err != nil {
@@ -1198,7 +1204,10 @@ func (s *Service) buildNotificationOutputs(ctx context.Context, policy domainale
 	if err != nil || len(channels) == 0 {
 		return []map[string]any{{"status": "preview_failed", "summary": "no notification channels available", "policyId": policy.ID}}
 	}
-	templates, _ := s.notificationTemplates.ListNotificationTemplates(ctx)
+	var templates []domainalert.NotificationTemplate
+	if s.notificationTemplates != nil {
+		templates, _ = s.notificationTemplates.ListNotificationTemplates(ctx)
+	}
 	channelMap := make(map[string]domainalert.NotificationChannel, len(channels))
 	for _, item := range channels {
 		channelMap[item.ID] = item

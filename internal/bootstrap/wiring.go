@@ -511,6 +511,10 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 		zap.String("event", "system_integration.evidence.record_failed"),
 	))
 	systemIntegrationService.RegisterSourceAdapter("gitlab", gitLabSourceAdapterFactory{})
+	systemIntegrationService.RegisterSourceAdapter("github", gitHubSourceAdapterFactory{})
+	systemIntegrationService.RegisterSourceAdapter("gitea", giteaSourceAdapterFactory{})
+	systemIntegrationService.RegisterExternalPipelineAdapter("webhook", pipelineWebhookAdapterFactory{})
+	systemIntegrationService.RegisterConnectionTester("ci_cd", "webhook", pipelineWebhookTesterFactory{})
 	systemIntegrationService.RegisterOAuthProvider("gitlab", gitlabinfra.NewOAuthProvider())
 	objectStoreFactory := softwareobjectstoreinfra.Factory{}
 	systemIntegrationService.RegisterConnectionTester("storage", "s3", objectStoreFactory)
@@ -1304,6 +1308,7 @@ func newDeliveryServices(lifecycleCtx context.Context, cfg cfgpkg.Config, infra 
 	core.executionService.SetRunnerIdentityReader(repos.deliveryRepository)
 	wireDeliveryObjectStorage(deliveryService, core)
 	wireDeliveryChannelPublishers(deliveryService, core)
+	wireDeliveryNotifications(deliveryService, workflowService, core)
 	deliveryTestService := newDeliveryTestService(infra, repos, core, deliveryService)
 	deliveryTestService.SetGovernanceEvaluator(governanceService)
 	core.executionService.SetTestRunCallbackHandler(deliveryTestService.SettleExecutionTaskCallback)
@@ -1643,14 +1648,19 @@ func newDeliveryRouteServices(cfg cfgpkg.Config, infra *infrastructure, repos *r
 		GitOps:      manifestRenderer,
 		Direct:      manifestruntimeinfra.NewDirect(infra.clusterManager),
 		Git:         manifestGit,
-		Tasks:       core.executionService,
-		Sources:     repos.applicationRepository,
+		Tasks:         core.executionService,
+		Sources:       repos.applicationRepository,
+		FloorPolicies: manifestFloorPolicyAdapter{catalog: repos.catalogRepository},
 	})
 	manifestDeclarativeService.SetDeploymentTemplateReader(core.catalogService)
 	manifestService.SetRevisionPromoter(manifestDeclarativeService)
 	delivery.deliveryService.SetManifestDelivery(manifestDeclarativeService)
 	delivery.deliveryService.SetHelmDelivery(appdelivery.HelmDeliveryDependencies{
-		Charts: resourcebackendinfra.HelmChartLoader{}, Runtime: core.resourceService.Helm(), Secrets: core.secretService, Keys: cfg.Security.CredentialEncryptionKeys,
+		Charts:      resourcebackendinfra.HelmChartLoader{GitCharts: manifestruntimeinfra.NewHelmGitChartFetcher(deliveryGit, repos.applicationRepository)},
+		Runtime:     core.resourceService.Helm(),
+		Secrets:     core.secretService,
+		Connections: core.registryService,
+		Keys:        cfg.Security.CredentialEncryptionKeys,
 	})
 	core.executionService.SetExecutionTaskHydrator(sshExecutionHydrator{delivery: delivery.deliveryService, virtualization: delivery.virtualizationService})
 	core.secretService.SetReferenceReader(delivery.virtualizationService.ListCredentialReferences)
@@ -1761,7 +1771,6 @@ func wirePlatformRouteHandlers(dependencies *apiRoutes.Dependencies, cfg cfgpkg.
 	dependencies.Workflows = apiHandlers.NewWorkflowHandler(delivery.workflowService)
 	dependencies.DeliveryBatches = apiHandlers.NewDeliveryBatchHandler(delivery.workflowService)
 	dependencies.Registries = apiHandlers.NewRegistryHandler(core.registryService)
-	dependencies.Releases = apiHandlers.NewReleaseHandler(core.releaseService)
 	dependencies.Plugins = apiHandlers.NewPluginHandlerWithServices(
 		core.pluginService, core.pluginService, core.pluginService, core.pluginService,
 	)

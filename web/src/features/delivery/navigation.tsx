@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Breadcrumb, Button, Input, Popover, Select } from 'antd'
+import { Breadcrumb, Button, Input, Popover, Select, Tooltip } from 'antd'
 import { AnimatedIcon } from '@/components/animated-icon'
 import { ManagementState } from '@/components/management-list'
 import { useQuery } from '@tanstack/react-query'
@@ -45,6 +45,22 @@ function useApplicationNavigation() {
   }
 }
 
+const applicationVisitMemory = new Map<string, Map<string, string>>()
+
+function getUserVisitMemory(userId?: string): Map<string, string> {
+  const key = userId || '__anon__'
+  let map = applicationVisitMemory.get(key)
+  if (!map) {
+    map = new Map<string, string>()
+    applicationVisitMemory.set(key, map)
+  }
+  return map
+}
+
+export function resetApplicationVisitMemory() {
+  applicationVisitMemory.clear()
+}
+
 export function ApplicationIdentity() {
   const navigate = useNavigate()
   const { applicationId, environmentId, search, design, workload } = useApplicationNavigation()
@@ -56,7 +72,6 @@ export function ApplicationIdentity() {
   const [switching, setSwitching] = useState(false)
   const [filter, setFilter] = useState('')
   const trigger = useRef<HTMLButtonElement>(null)
-  const visits = useRef(new Map<string, string>())
   const permissions = usePermissionSnapshot()
   const canBrowse = hasPermission(permissions.data?.data, 'delivery.applications.view')
   const applications = useQuery(deliveryQueries.applications.list(switching && canBrowse))
@@ -71,8 +86,12 @@ export function ApplicationIdentity() {
     if (userId && application?.id) visitApplication(userId, application.id)
   }, [userId, application?.id, visitApplication])
   const context = search.toString()
+  const lastUserId = useRef(userId)
   useEffect(() => {
-    visits.current.clear()
+    if (lastUserId.current !== userId) {
+      applicationVisitMemory.delete(lastUserId.current || '__anon__')
+      lastUserId.current = userId
+    }
   }, [userId])
   useEffect(() => {
     if (application?.id !== applicationId || design) return
@@ -81,8 +100,8 @@ export function ApplicationIdentity() {
       const value = new URLSearchParams(context).get(key)
       if (value) saved.set(key, value)
     }
-    visits.current.set(applicationId, saved.toString())
-  }, [application?.id, applicationId, context, design])
+    getUserVisitMemory(userId).set(applicationId, saved.toString())
+  }, [application?.id, applicationId, context, design, userId])
   const candidates = (applications.data ?? []).filter((app) =>
     [app.name, app.key, app.group, app.ownerTeam].some((value) =>
       value?.toLowerCase().includes(filter.trim().toLowerCase()),
@@ -91,7 +110,6 @@ export function ApplicationIdentity() {
   return (
     <div className="soha-application-identity">
       <div className="soha-application-identity__switcher">
-        <strong>{application?.name || applicationId}</strong>
         {canBrowse ? (
           <Popover
             trigger="click"
@@ -145,7 +163,7 @@ export function ApplicationIdentity() {
                           setSwitching(false)
                           setFilter('')
                           navigate(
-                            `/applications/${encodeURIComponent(app.id)}?${visits.current.get(app.id) || 'tab=services'}`,
+                            `/applications/${encodeURIComponent(app.id)}?${getUserVisitMemory(userId).get(app.id) || 'tab=services'}`,
                           )
                         }}
                       >
@@ -154,8 +172,10 @@ export function ApplicationIdentity() {
                           <small>{app.ownerTeam || app.group || app.key}</small>
                         </span>
                         {app.id === applicationId ? (
-                          <AnimatedIcon name="check"
-                            aria-label={english ? 'Current application' : '当前应用'} />
+                          <AnimatedIcon
+                            name="check"
+                            aria-label={english ? 'Current application' : '当前应用'}
+                          />
                         ) : null}
                       </button>
                     ))}
@@ -172,15 +192,19 @@ export function ApplicationIdentity() {
           >
             <Button
               ref={trigger}
+              className="soha-application-identity__trigger"
               aria-label={english ? 'Switch application' : '切换应用'}
               type="text"
-              icon={<AnimatedIcon name="arrow-left-right" />}
+              size="small"
               aria-expanded={switching}
             >
-              {english ? 'Switch' : '切换应用'}
+              <strong>{application?.name || applicationId}</strong>
+              <AnimatedIcon name="chevron-down" />
             </Button>
           </Popover>
-        ) : null}
+        ) : (
+          <strong>{application?.name || applicationId}</strong>
+        )}
       </div>
       {design || workload ? (
         <>
@@ -231,6 +255,9 @@ export function ApplicationEnvironmentNavigation({
   productionIds,
   clusterName,
   serviceSummary,
+  observationTooltip,
+  matrixActive = false,
+  onSelectMatrix,
   onCreate,
 }: {
   environments: ApplicationRuntimeEnvironment[]
@@ -238,6 +265,9 @@ export function ApplicationEnvironmentNavigation({
   productionIds: string[]
   clusterName?: string
   serviceSummary?: ReactNode
+  observationTooltip?: string
+  matrixActive?: boolean
+  onSelectMatrix?: () => void
   onCreate?: () => void
 }) {
   const { applicationId, search } = useApplicationNavigation()
@@ -249,69 +279,110 @@ export function ApplicationEnvironmentNavigation({
       className="soha-application-environments"
       aria-label={english ? 'Application environments' : '应用环境'}
     >
-      <strong>{english ? 'Environment' : '应用环境'}</strong>
       <nav aria-label={english ? 'Choose environment' : '选择环境'}>
+        {environments.length > 0 && onSelectMatrix ? (
+          <Tooltip
+            title={
+              english
+                ? 'Compare all services across all environments'
+                : '在多服务 × 多环境矩阵中对比全貌'
+            }
+          >
+            <button
+              className="soha-application-environment"
+              type="button"
+              aria-current={matrixActive ? 'page' : undefined}
+              onClick={onSelectMatrix}
+            >
+              <span>{english ? 'All envs' : '全部环境'}</span>
+            </button>
+          </Tooltip>
+        ) : null}
         {environments.map((environment) => {
           const id = environment.applicationEnvironmentId
           const production = productionIds.includes(environment.environmentId)
-          return (
+          const active = !matrixActive && id === activeId
+          const tooltipParts = [
+            production
+              ? environment.requiresApproval
+                ? english
+                  ? 'Production · approval required'
+                  : '生产 · 发布需审批'
+                : english
+                  ? 'Production'
+                  : '生产环境'
+              : environment.requiresApproval
+                ? english
+                  ? 'Approval required'
+                  : '发布需审批'
+                : undefined,
+            active && clusterName ? clusterName : undefined,
+            active && observationTooltip ? observationTooltip : undefined,
+          ].filter(Boolean)
+          const button = (
             <button
               className="soha-application-environment"
               key={id}
               type="button"
-              aria-current={id === activeId ? 'page' : undefined}
+              aria-current={active ? 'page' : undefined}
               data-production={production || undefined}
-              onClick={() =>
-                navigate(
-                  `/applications/${encodeURIComponent(applicationId)}?${applicationEnvironmentSearch(search, id)}`,
-                )
-              }
+              onClick={() => {
+                const next = applicationEnvironmentSearch(search, id)
+                next.delete('view')
+                navigate(`/applications/${encodeURIComponent(applicationId)}?${next}`)
+              }}
             >
               <span>
                 {environment.environmentName ||
                   environment.environmentKey ||
                   environment.environmentId}
               </span>
-              {production ? (
-                <small>
-                  {environment.requiresApproval
-                    ? english
-                      ? 'Production · approval required'
-                      : '生产 · 发布需审批'
-                    : english
-                      ? 'Production'
-                      : '生产环境'}
-                </small>
-              ) : null}
-              {id === activeId ? <small>{english ? 'Current' : '当前环境'}</small> : null}
+              {production ? <small className="soha-env-prod-badge">PROD</small> : null}
             </button>
+          )
+          if (!tooltipParts.length && !(active && serviceSummary)) return button
+          return (
+            <Tooltip
+              key={id}
+              title={
+                <span className="soha-application-env-tooltip">
+                  {tooltipParts.map((part) => (
+                    <span key={part}>{part}</span>
+                  ))}
+                  {active && serviceSummary ? <span>{serviceSummary}</span> : null}
+                </span>
+              }
+            >
+              {button}
+            </Tooltip>
           )
         })}
         {onCreate ? (
-          <Button type="text" icon={<AnimatedIcon name="plus" />} onClick={onCreate}>
-            {english ? 'Add environment' : '添加环境'}
-          </Button>
+          <Tooltip title={english ? 'Add environment' : '添加环境'}>
+            <Button
+              type="text"
+              size="small"
+              aria-label={english ? 'Add environment' : '添加环境'}
+              icon={<AnimatedIcon name="plus" />}
+              onClick={onCreate}
+            />
+          </Tooltip>
         ) : null}
       </nav>
-      {serviceSummary || clusterName ? (
-        <span className="soha-application-environments__cluster">
-          {serviceSummary}
-          {serviceSummary && clusterName ? ' · ' : null}
-          {clusterName}
-        </span>
-      ) : null}
     </section>
   )
 }
 
 export function ApplicationNavigation() {
   const { localeCode } = useI18n()
+  const label = localeCode === 'en_US' ? 'Applications' : '应用中心'
   return (
     <nav aria-label={localeCode === 'en_US' ? 'Application navigation' : '应用导航'}>
-      <Link className="soha-application-back" to="/applications">
-        <AnimatedIcon name="arrow-left" />
-        {localeCode === 'en_US' ? 'Applications' : '应用中心'}
-      </Link>
+      <Tooltip title={localeCode === 'en_US' ? 'Back to Applications' : '返回应用中心'}>
+        <Link className="soha-application-back" to="/applications" aria-label={label}>
+          <AnimatedIcon name="arrow-left" />
+        </Link>
+      </Tooltip>
     </nav>
   )
 }

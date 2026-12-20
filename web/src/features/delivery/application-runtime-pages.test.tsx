@@ -10,10 +10,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApplicationDetailPage } from './applications/detail-page'
 import { ApplicationWorkspaceRoute } from './applications/workspace-shell'
 import { WorkflowCatalog } from './release-board/workflow-catalog'
-import { ApplicationNavigation, ApplicationIdentity, ApplicationBreadcrumb } from './navigation'
+import { ApplicationBreadcrumb } from './navigation'
 import { ApplicationWorkflowDesignerPage } from './applications/workflow-designer-page'
 import { deliveryQueries } from './queries'
 import { I18nProvider } from '@/i18n'
+import { SplitCardDrawerHost, useSplitCardDrawerStore } from '@/components/split-card-drawer'
 import { api } from '@/services/api-client'
 import { ApiError } from '@/services/api-error'
 import { usePreferencesStore } from '@/stores/preferences-store'
@@ -1420,6 +1421,7 @@ async function renderWithProviders(
   const root = createRoot(container)
   roots.push(root)
 
+  useSplitCardDrawerStore.getState().setViewportMetrics(1280, false)
   await act(async () => {
     root.render(
       <I18nProvider>
@@ -1427,7 +1429,7 @@ async function renderWithProviders(
           <MemoryRouter initialEntries={[route]}>
             <AntApp>
               <Routes>
-                <Route path="/execution-history" element={<LocationProbe />} />
+                <Route path="/delivery/batches" element={<LocationProbe />} />
                 <Route
                   path="/applications/:applicationId/application-environments/:applicationEnvironmentId/workloads/:workloadName"
                   element={<LocationProbe />}
@@ -1437,9 +1439,8 @@ async function renderWithProviders(
                   element={
                     <>
                       <ApplicationBreadcrumb />
-                      <ApplicationIdentity />
-                      <ApplicationNavigation />
                       {node}
+                      <SplitCardDrawerHost />
                       <LocationProbe />
                     </>
                   }
@@ -1449,9 +1450,8 @@ async function renderWithProviders(
                   element={
                     <>
                       <ApplicationBreadcrumb />
-                      <ApplicationIdentity />
-                      <ApplicationNavigation />
                       {node}
+                      <SplitCardDrawerHost />
                       <LocationProbe />
                     </>
                   }
@@ -1493,11 +1493,15 @@ async function openSection(container: HTMLElement, text: string) {
     ] || text
   if (name === '服务' || name === '工作流') {
     await act(async () => {
-      document.querySelector<HTMLButtonElement>('.ant-drawer-open .ant-drawer-close')?.click()
+      document
+        .querySelector<HTMLButtonElement>(
+          '.soha-split-card-drawer:not([hidden]) .soha-split-card-drawer__close-btn, .ant-drawer-open .ant-drawer-close',
+        )
+        ?.click()
     })
     if (name === '工作流') {
       await act(async () => {
-        findButton(container, '发布').click()
+        findButton(container, '交付流水线').click()
       })
       await act(async () => {
         await vi.dynamicImportSettled()
@@ -1624,6 +1628,7 @@ describe('ApplicationDetailPage workbench', () => {
     roots = []
     for (const container of containers) container.remove()
     containers = []
+    useSplitCardDrawerStore.getState().resetSplitCard()
     vi.clearAllMocks()
   })
 
@@ -1643,14 +1648,16 @@ describe('ApplicationDetailPage workbench', () => {
       })
     }
     const firstRow = () =>
-      container.querySelector<HTMLButtonElement>('nav[aria-label="服务列表"] button')
+      container.querySelector<HTMLButtonElement>('.soha-service-card__identity')
     await setSearch('no matching service')
     expect(firstRow()).toBeNull()
     await setSearch('')
     const row = firstRow()
     expect(row).toBeTruthy()
     await act(async () => row?.click())
-    expect(row?.getAttribute('aria-current')).toBe('page')
+    expect(
+      container.querySelector('.soha-service-card--compact')?.getAttribute('aria-current'),
+    ).toBe('true')
     expect(container.querySelector('input[aria-label="搜索服务"]')).toBe(input)
     expect(container.textContent).toContain('正在加载服务详情')
   })
@@ -1665,10 +1672,12 @@ describe('ApplicationDetailPage workbench', () => {
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     )
     expect(container.querySelector('.soha-application-navigation')).toBeNull()
-    expect(container.querySelectorAll('[aria-label="服务列表"] button')).toHaveLength(1)
+    expect(container.querySelectorAll('.soha-service-card--compact')).toHaveLength(1)
     const pane = container.querySelector('.soha-service-console__body')
     await openSection(container, '环境配置')
-    expect(document.querySelector('.ant-drawer-open')?.textContent).toContain('新增环境')
+    expect(
+      document.querySelector('.soha-split-card-drawer:not([hidden])')?.textContent,
+    ).toContain('新增环境')
     expect(document.querySelector('.soha-application-settings__content')?.textContent).toContain(
       '部署与审批',
     )
@@ -1693,12 +1702,17 @@ describe('ApplicationDetailPage workbench', () => {
     )
     await openSection(container, '工作流')
     await vi.waitFor(() =>
-      expect(document.querySelector('.ant-drawer-open')?.textContent).toContain('交付配置'),
+      expect(
+        document.querySelector('.soha-split-card-drawer:not([hidden])')?.textContent,
+      ).toContain('交付配置'),
     )
-    expect(document.querySelector('.ant-drawer-open')?.textContent).not.toContain('环境工作流')
-    expect(document.body.querySelectorAll('[role="tablist"]')).toHaveLength(1)
+    expect(
+      document.querySelector('.soha-split-card-drawer:not([hidden])')?.textContent,
+    ).not.toContain('环境工作流')
+    expect(document.body.querySelectorAll('[role="tablist"]')).toHaveLength(0)
     expect(container.querySelector('.soha-service-console__body')).toBe(pane)
     await openSection(container, '服务')
+    expect(document.body.querySelectorAll('[role="tablist"]')).toHaveLength(1)
     expect(container.querySelector('.soha-service-console__body')).toBe(pane)
     expect(container.querySelector('[aria-label="应用环境"]')).not.toBeNull()
   }, 15_000)
@@ -1712,9 +1726,9 @@ describe('ApplicationDetailPage workbench', () => {
     await act(async () => {
       await vi.dynamicImportSettled()
     })
-    const service = container.querySelector<HTMLButtonElement>('[aria-label="服务列表"] button')!
+    const service = container.querySelector<HTMLElement>('.soha-service-card--compact')!
     expect(service.textContent).toContain('Checkout API')
-    expect(service.getAttribute('aria-current')).toBe('page')
+    expect(service.getAttribute('aria-current')).toBe('true')
     await act(async () => {
       service.click()
       await vi.dynamicImportSettled()
@@ -1726,7 +1740,12 @@ describe('ApplicationDetailPage workbench', () => {
     const header = container.querySelector('header.soha-service-summary')!
     expect(header.querySelector('[aria-label="服务运行事实"]')).toBeNull()
     expect(header.querySelector('[role="tablist"]')).not.toBeNull()
-    expect(header.querySelector('[aria-label="返回服务总览"]')).not.toBeNull()
+    expect(header.querySelector('[aria-label="返回服务总览"]')).toBeNull()
+    expect(
+      container.querySelector('[data-testid="application-service-detail-inspector"]'),
+    ).not.toBeNull()
+    expect(container.querySelector('[aria-label="切换服务"]')).not.toBeNull()
+    expect(container.querySelector('[aria-label="切换环境"]')).not.toBeNull()
     expect(container.querySelectorAll('.soha-rollout-stages > li')).toHaveLength(0)
     expect(container.querySelector('.soha-service-summary details')).toBeNull()
     const serviceActions = container.querySelector('.soha-service-actions')
@@ -1780,14 +1799,16 @@ describe('ApplicationDetailPage workbench', () => {
     expect(container.querySelector('[data-testid="location"]')?.textContent).toBe(
       '/applications/app-1?tab=services&applicationEnvironmentId=binding-test&serviceId=svc-api&serviceTab=runtime',
     )
-    const selector = container.querySelector('.soha-service-selector')!
-    expect(selector.querySelector('[aria-label="新建服务"]')).toBeNull()
+    const workspaceBar = container.querySelector('.soha-application-workspace-bar')!
+    expect(workspaceBar.querySelector('[aria-label="新建服务"]')).toBeNull()
     await act(async () => {
-      selector.querySelector<HTMLButtonElement>('[aria-label="应用设置"]')!.click()
+      workspaceBar.querySelector<HTMLButtonElement>('[aria-label="应用设置"]')!.click()
     })
     await vi.waitFor(() =>
       expect(
-        document.querySelector('.ant-drawer-open [aria-label="编辑服务 Checkout API"]'),
+        document.querySelector(
+          '.soha-split-card-drawer:not([hidden]) [aria-label="编辑服务 Checkout API"]',
+        ),
       ).not.toBeNull(),
     )
     const settingsURL = new URL(
@@ -1801,12 +1822,12 @@ describe('ApplicationDetailPage workbench', () => {
       serviceId: 'svc-api',
       serviceTab: 'runtime',
     })
-    const settings = document.querySelector('.ant-drawer-open')!
+    const settings = document.querySelector('.soha-split-card-drawer:not([hidden])')!
     expect(settings.textContent).toContain('应用设置')
     expect(settings.textContent).toContain('新建服务')
     expect(settings.querySelector('[aria-label="编辑服务 Checkout API"]')).not.toBeNull()
     await act(async () => {
-      settings.querySelector<HTMLButtonElement>('.ant-drawer-close')!.click()
+      settings.querySelector<HTMLButtonElement>('.soha-split-card-drawer__close-btn')!.click()
     })
     expect(container.querySelector('[data-testid="location"]')?.textContent).toBe(
       '/applications/app-1?tab=services&applicationEnvironmentId=binding-test&serviceId=svc-api&serviceTab=runtime',
@@ -2318,8 +2339,8 @@ describe('ApplicationDetailPage workbench', () => {
       ),
     ).toBe(false)
     expect(
-      container.querySelector('.soha-service-selector__overview')?.getAttribute('aria-current'),
-    ).toBe('page')
+      container.querySelector('[data-testid="application-service-detail-inspector"]'),
+    ).toBeNull()
     await act(async () => {
       container.querySelector<HTMLButtonElement>('.soha-service-card__identity')!.click()
     })
@@ -2328,7 +2349,7 @@ describe('ApplicationDetailPage workbench', () => {
       'serviceId=svc-api',
     )
     await act(async () => {
-      container.querySelector<HTMLButtonElement>('.soha-service-selector__overview')!.click()
+      container.querySelector<HTMLButtonElement>('button[aria-label="关闭右侧卡片"]')!.click()
     })
     expect(container.querySelector('[aria-label="服务卡片"]')).not.toBeNull()
     expect(container.querySelector('[data-testid="location"]')?.textContent).not.toContain(
@@ -2417,9 +2438,9 @@ describe('ApplicationDetailPage workbench', () => {
       <ApplicationDetailPage />,
       '/applications/app-1?serviceId=svc-api',
     )
-    const rail = container.querySelector<HTMLElement>('.soha-service-selector')!
-    expect(findButton(rail, '添加服务')).not.toBeNull()
-    const input = rail.querySelector<HTMLInputElement>('[aria-label="搜索服务"]')!
+    const workspaceBar = container.querySelector<HTMLElement>('.soha-application-workspace-bar')!
+    expect(findButton(workspaceBar, '添加服务')).not.toBeNull()
+    const input = container.querySelector<HTMLInputElement>('[aria-label="搜索服务"]')!
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(
         input,
@@ -2427,13 +2448,13 @@ describe('ApplicationDetailPage workbench', () => {
       )
       input.dispatchEvent(new Event('input', { bubbles: true }))
     })
-    expect(rail.querySelectorAll('[aria-label="服务列表"] button')).toHaveLength(0)
-    expect(rail.textContent).toContain('没有匹配的服务')
-    expect(container.querySelector('.soha-service-console__body')?.textContent).toContain(
-      'Checkout API',
-    )
+    expect(container.querySelectorAll('.soha-service-card--compact')).toHaveLength(0)
+    expect(container.textContent).toContain('没有匹配的服务')
+    expect(
+      container.querySelector('[data-testid="application-service-detail-inspector"]')?.textContent,
+    ).toContain('Checkout API')
     await act(async () => {
-      findButton(rail, '添加服务').click()
+      findButton(workspaceBar, '添加服务').click()
     })
     await vi.waitFor(() =>
       expect(document.querySelector('.soha-application-settings__content')?.textContent).toContain(
@@ -2566,7 +2587,7 @@ describe('ApplicationDetailPage workbench', () => {
       expect(inFlight.size).toBe(4)
       expect(peak).toBe(4)
       await act(async () =>
-        container.querySelector<HTMLButtonElement>('.soha-service-selector__overview')!.click(),
+        container.querySelector<HTMLButtonElement>('button[aria-label="关闭右侧卡片"]')!.click(),
       )
       await vi.waitFor(() => expect(inFlight.size).toBe(0))
       expect(
@@ -2665,7 +2686,7 @@ describe('ApplicationDetailPage workbench', () => {
       '/applications/app-1?tab=services&serviceId=svc-api',
     )
 
-    expect(container.querySelector('[aria-label="服务列表"] button')).not.toBeNull()
+    expect(container.querySelector('.soha-service-card--compact')).not.toBeNull()
     expect(container.textContent).not.toContain('payments-worker')
 
     expect(container.querySelectorAll('[aria-label="应用环境"]')).toHaveLength(1)
@@ -2673,7 +2694,7 @@ describe('ApplicationDetailPage workbench', () => {
     const productionOption = Array.from(
       container.querySelectorAll<HTMLButtonElement>('[aria-label="选择环境"] button'),
     ).find((item) => item.textContent?.includes('线上'))!
-    expect(productionOption.textContent).toContain('生产')
+    expect(productionOption.textContent).toContain('PROD')
     await act(async () => {
       productionOption.click()
       await new Promise((resolve) => setTimeout(resolve, 0))
@@ -2681,7 +2702,7 @@ describe('ApplicationDetailPage workbench', () => {
 
     await vi.waitFor(() => expect(container.textContent).toContain('当前环境尚未部署此服务'))
     expect(container.querySelector('.soha-pod-card')).toBeNull()
-    expect(container.querySelector('[aria-label="服务列表"] button')).not.toBeNull()
+    expect(container.querySelector('.soha-service-card--compact')).not.toBeNull()
     expect(container.querySelector('[data-testid="location"]')?.textContent).toContain(
       'applicationEnvironmentId=binding-production',
     )
@@ -2822,7 +2843,7 @@ describe('ApplicationDetailPage workbench', () => {
     const serviceEditor = document.querySelector(
       '.soha-application-settings__content',
     ) as HTMLElement
-    expect(document.querySelectorAll('.ant-drawer-open')).toHaveLength(1)
+    expect(document.querySelectorAll('.soha-split-card-drawer:not([hidden])')).toHaveLength(1)
     expect(document.querySelector('.soha-settings-drawer-title')?.textContent).toContain('添加服务')
     expect(document.querySelector('[aria-label="设置分区"]')?.hasAttribute('hidden')).toBe(true)
     expect(serviceEditor.textContent).toContain('服务来源')
@@ -2959,7 +2980,7 @@ describe('ApplicationDetailPage workbench', () => {
       await click(editor.querySelector<HTMLInputElement>('input[value="build"]')!)
       await click(editor.querySelector<HTMLInputElement>('input[value="new"]')!)
       await click(findButton(editor, '从代码源接入'))
-      expect(document.querySelectorAll('.ant-drawer-open')).toHaveLength(1)
+      expect(document.querySelectorAll('.soha-split-card-drawer:not([hidden])')).toHaveLength(1)
       expect(
         Array.from(document.querySelectorAll<HTMLElement>('.ant-modal')).filter(
           (modal) => modal.style.display !== 'none',
@@ -3450,7 +3471,9 @@ describe('ApplicationDetailPage workbench', () => {
     expect(container.querySelector('.soha-page > .ant-alert')).toBeNull()
     expect(container.textContent).not.toContain('交付证据定位')
     await vi.waitFor(() =>
-      expect(document.querySelector('.ant-drawer-open')?.textContent).toContain('构建与更新'),
+      expect(
+        document.querySelector('.soha-split-card-drawer:not([hidden])')?.textContent,
+      ).toContain('构建与更新'),
     )
     expect(document.body.textContent).toContain('Release DAG')
     expect(container.textContent).not.toContain('构建 / 发布记录')
@@ -3764,7 +3787,7 @@ describe('ApplicationDetailPage workbench', () => {
       expect(container.querySelector('.soha-service-console')).not.toBeNull()
       await vi.waitFor(() => expect(container.textContent).toContain('状态读取失败'))
       expect(container.textContent).toContain('Checkout API')
-      expect(findButton(container, '重试当前环境')).not.toBeNull()
+      expect(findButton(container, '重试')).not.toBeNull()
       expect(container.textContent).not.toContain('应用不存在')
       expect(container.textContent).not.toContain('应用加载失败')
     },
@@ -3875,7 +3898,7 @@ describe('ApplicationDetailPage workbench', () => {
       historyBuild.querySelector<HTMLButtonElement>('[aria-label="查看记录"]')!.click()
     })
     expect(historyCatalog.querySelector('[data-testid="location"]')?.textContent).toBe(
-      '/execution-history?applicationId=app-1&buildSourceId=source-api',
+      '/delivery/batches?applicationId=app-1&buildSourceId=source-api',
     )
     expect(api.post).not.toHaveBeenCalled()
   })
@@ -3913,50 +3936,28 @@ describe('ApplicationDetailPage workbench', () => {
     expect(document.querySelector('.ant-drawer-open')).toBeNull()
   })
 
-  it.each([false, true])(
-    'builds without an environment or workload (runtime unavailable: %s)',
-    async (runtimeUnavailable) => {
-      const previousGet = testState.apiGet.getMockImplementation()!
-      testState.apiGet.mockImplementation(async (path: string) => {
-        if (path === '/applications/app-1/runtime' && runtimeUnavailable)
-          throw new Error('Runtime unavailable')
-        const result = await previousGet(path)
-        if (path === '/applications/app-1/detail' && result.data && 'bindings' in result.data)
-          result.data.bindings = []
-        if (path === '/applications/app-1/runtime' && result.data && 'environments' in result.data)
-          result.data.environments = []
-        return result
-      })
-      try {
-        await renderWithProviders(
-          <ApplicationDetailPage />,
-          '/applications/app-1?tab=delivery&buildSourceId=source-api&launch=build',
-        )
-        const button = findButton(document.body, '运行构建')
-        expect(button.disabled).toBe(false)
-        expect(api.post).not.toHaveBeenCalled()
-        await act(async () => {
-          button.click()
-          await new Promise((resolve) => setTimeout(resolve, 30))
-        })
-        expect(api.post).toHaveBeenCalledWith(
-          '/builds/trigger',
-          expect.objectContaining({
-            applicationId: 'app-1',
-            buildSourceId: 'source-api',
-            refName: expect.any(String),
-          }),
-        )
-        expect(api.post).not.toHaveBeenCalledWith('/delivery/plans', expect.anything())
-        const payload = vi
-          .mocked(api.post)
-          .mock.calls.find(([path]) => path === '/builds/trigger')?.[1]
-        expect(payload).not.toHaveProperty('applicationEnvironmentId')
-      } finally {
-        testState.apiGet.mockImplementation(previousGet)
-      }
-    },
-  )
+  it('requires an environment binding instead of calling legacy /builds/trigger', async () => {
+    const previousGet = testState.apiGet.getMockImplementation()!
+    testState.apiGet.mockImplementation(async (path: string) => {
+      const result = await previousGet(path)
+      if (path === '/applications/app-1/detail' && result.data && 'bindings' in result.data)
+        result.data.bindings = []
+      if (path === '/applications/app-1/runtime' && result.data && 'environments' in result.data)
+        result.data.environments = []
+      return result
+    })
+    try {
+      await renderWithProviders(
+        <ApplicationDetailPage />,
+        '/applications/app-1?tab=delivery&buildSourceId=source-api&launch=build',
+      )
+      const button = findButton(document.body, '运行构建')
+      expect(button.disabled).toBe(true)
+      expect(api.post).not.toHaveBeenCalledWith('/builds/trigger', expect.anything())
+    } finally {
+      testState.apiGet.mockImplementation(previousGet)
+    }
+  })
 
   it('disables running for readonly users', async () => {
     testState.permissionSnapshot.permissionKeys = [...readonlyPermissionKeys]
@@ -3988,7 +3989,7 @@ describe('ApplicationDetailPage workbench', () => {
     )
     expect(workflowContainer.querySelector('.soha-service-console')).not.toBeNull()
     const workflowPanel = document.querySelector(
-      '.ant-drawer-open .soha-application-workflow-list',
+      '.soha-split-card-drawer:not([hidden]) .soha-application-workflow-list',
     )!
     const workflowButtons = Array.from(workflowPanel.querySelectorAll('button')).map((button) =>
       button.textContent?.trim(),

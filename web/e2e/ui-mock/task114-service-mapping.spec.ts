@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
+import { activeInspectorByTitle } from '../fixtures/shell'
 import { task114Response } from '../fixtures/task114-delivery'
 
 for (const width of [1440, 390]) {
@@ -85,7 +86,7 @@ for (const width of [1440, 390]) {
       })
       await page.goto('/applications')
       await page.getByRole('button', { name: /接入已有资源$/ }).click()
-      const dialog = page.getByRole('dialog', { name: '导入集群服务' })
+      const dialog = activeInspectorByTitle(page, '导入集群服务')
       if (source === 'helm') await dialog.getByText('Helm Release', { exact: true }).click()
       if (source === 'helm')
         await expect(dialog.getByRole('radio', { name: 'Helm Release', exact: true })).toBeChecked()

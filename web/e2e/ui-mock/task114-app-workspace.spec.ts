@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
-import { activeInspector } from '../fixtures/shell'
+import { activeInspector, closeInspectorButton } from '../fixtures/shell'
 import { task114Response } from '../fixtures/task114-delivery'
 
 for (const height of [1206, 800]) {
-  test(`Task114 service rail stays independent across tabs at ${height}px height`, async ({
+  test(`Task114 Plan A service inspector switches tabs without internal sidebar at ${height}px height`, async ({
     context,
     page,
   }) => {
@@ -31,10 +31,13 @@ for (const height of [1206, 800]) {
     await page.goto(
       '/applications/retail?applicationEnvironmentId=retail-test&serviceId=order-api&serviceTab=runtime',
     )
-    const rail = page.locator('.soha-service-selector')
-    await expect(page.getByRole('heading', { name: '订单 API', exact: true })).toBeVisible()
-    await expect(page.locator('.soha-service-runtime-overview')).toBeVisible()
-    const initial = (await rail.boundingBox())!
+    await expect(page.locator('.soha-service-selector')).toHaveCount(0)
+    const inspector = activeInspector(page, 'application-service-detail-inspector')
+    await expect(inspector).toBeVisible()
+    await expect(inspector.getByRole('heading', { name: '订单 API', exact: true })).toBeVisible()
+    await expect(inspector.getByRole('combobox', { name: '切换服务' })).toBeVisible()
+    await expect(inspector.getByRole('combobox', { name: '切换环境' })).toBeVisible()
+    await expect(inspector.locator('.soha-service-runtime-overview')).toBeVisible()
     for (const name of [
       /^Pods/,
       /^指标$/,
@@ -44,34 +47,13 @@ for (const height of [1206, 800]) {
       /^测试$/,
       /^记录$/,
     ]) {
-      await page.getByRole('tab', { name }).click()
-      await expect(page.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true')
-      await page.evaluate(
-        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
-      )
-      await expect
-        .poll(async () => (await rail.boundingBox())!.height)
-        .toBeCloseTo(initial.height, 0)
-      expect((await rail.boundingBox())!.y).toBeCloseTo(initial.y, 0)
+      await inspector.getByRole('tab', { name }).click()
+      await expect(inspector.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true')
     }
-    await page.getByRole('tab', { name: /^Pods/ }).click()
-    const services = rail.locator('.soha-service-selector__list')
-    await services.hover()
-    await page.mouse.wheel(0, 200)
-    if (height === 800)
-      await expect.poll(() => services.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
-    const leftScroll = await services.evaluate((el) => el.scrollTop)
-    const pods = page.locator('.soha-pod-list-scroll')
-    await pods.hover()
-    await page.mouse.wheel(0, 400)
-    await expect.poll(() => pods.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
-    expect(await services.evaluate((el) => el.scrollTop)).toBe(leftScroll)
-    await expect(rail.getByRole('button', { name: /添加服务$/ })).toBeInViewport()
-    await expect(page.getByRole('heading', { name: '订单 API', exact: true })).toBeInViewport()
-    await page.getByRole('tab', { name: /^资源关系$/ }).click()
-    expect(await services.evaluate((el) => el.scrollTop)).toBe(leftScroll)
-    await rail.getByRole('button', { name: '服务总览', exact: true }).click()
-    await expect.poll(async () => (await rail.boundingBox())!.height).toBeCloseTo(initial.height, 0)
+    await expect(page.getByRole('list', { name: '服务卡片', exact: true })).toBeVisible()
+    await closeInspectorButton(page).click()
+    await expect(page).not.toHaveURL(/serviceId=/)
+    await expect(inspector).toHaveCount(0)
     verifyBrowserEvidence(evidence)
   })
 }
@@ -87,36 +69,64 @@ for (const width of [1440, 390]) {
     await page.goto(
       '/applications/retail?tab=services&applicationEnvironmentId=retail-test&serviceId=order-api',
     )
-    await expect(page.getByRole('heading', { name: '订单 API', exact: true })).toBeVisible()
-    const rail = page.locator('.soha-service-selector')
-    await expect(rail.getByRole('button', { name: /添加服务$/ })).toBeVisible()
-    await rail.getByRole('textbox', { name: '搜索服务', exact: true }).fill('no-match')
-    await expect(rail).toContainText('没有匹配的服务')
-    await expect(page.getByRole('heading', { name: '订单 API', exact: true })).toBeVisible()
-    await rail.getByRole('textbox', { name: '搜索服务', exact: true }).fill('')
-    await page.getByRole('tab', { name: /^Pods/ }).click()
-    const monitor = page.getByRole('button', { name: '查看监控 order-api-pod-0', exact: true })
+    const inspector = activeInspector(page, 'application-service-detail-inspector')
+    await expect(inspector.getByRole('heading', { name: '订单 API', exact: true })).toBeVisible()
+    const workspaceBar = page.locator('.soha-application-workspace-bar')
+    if (width === 390) {
+      await closeInspectorButton(page).click()
+      await expect(inspector).toHaveCount(0)
+      await expect(workspaceBar.getByRole('button', { name: /添加服务$/ })).toBeVisible()
+      await page.getByRole('textbox', { name: '搜索服务', exact: true }).fill('no-match')
+      await expect(page.locator('.soha-service-overview-grid')).toContainText('没有匹配的服务')
+      await page.getByRole('textbox', { name: '搜索服务', exact: true }).fill('')
+      await page
+        .getByRole('list', { name: '服务卡片', exact: true })
+        .getByRole('button', { name: '订单 API', exact: true })
+        .click()
+      await expect(inspector.getByRole('heading', { name: '订单 API', exact: true })).toBeVisible()
+    } else {
+      await expect(workspaceBar.getByRole('button', { name: /添加服务$/ })).toBeVisible()
+      await page.getByRole('textbox', { name: '搜索服务', exact: true }).fill('no-match')
+      await expect(page.locator('.soha-service-overview-grid')).toContainText('没有匹配的服务')
+      await expect(inspector.getByRole('heading', { name: '订单 API', exact: true })).toBeVisible()
+      await page.getByRole('textbox', { name: '搜索服务', exact: true }).fill('')
+    }
+    await inspector.getByRole('tab', { name: /^Pods/ }).click()
+    const monitor = inspector.getByRole('button', { name: '查看监控 order-api-pod-0', exact: true })
     await monitor.scrollIntoViewIfNeeded()
-    await expect(page.locator('.soha-pod-card-chart canvas').first()).toBeVisible()
+    await expect(inspector.locator('.soha-pod-card-chart canvas').first()).toBeVisible()
     await monitor.click()
-    await expect(page.getByRole('tab', { name: '指标', exact: true })).toHaveAttribute(
+    await expect(inspector.getByRole('tab', { name: '指标', exact: true })).toHaveAttribute(
       'aria-selected',
       'true',
     )
-    await expect(page.locator('.soha-service-metrics')).toContainText('order-api-pod-0')
-    await expect(activeInspector(page)).toHaveCount(0)
-    await page
-      .getByRole('navigation', { name: '选择环境', exact: true })
-      .getByRole('button', { name: /生产环境/ })
-      .click()
-    await expect(page).toHaveURL(/applicationEnvironmentId=retail-prod/)
-    await expect(page).not.toHaveURL(/metricPod=/)
-    await expect(page.locator('.soha-service-console__body')).not.toContainText('order-api-pod-0')
-    await page
-      .getByRole('navigation', { name: '选择环境', exact: true })
-      .getByRole('button', { name: /测试环境/ })
-      .click()
-    await expect(page.locator('.soha-service-metrics')).toContainText('请选择 Pod 查看指标')
+    await expect(inspector.locator('.soha-service-metrics')).toContainText('order-api-pod-0')
+    if (width === 390) {
+      await closeInspectorButton(page).click()
+      await page
+        .getByRole('navigation', { name: '选择环境', exact: true })
+        .getByRole('button', { name: /生产环境/ })
+        .click()
+      await expect(page).toHaveURL(/applicationEnvironmentId=retail-prod/)
+      await expect(page).not.toHaveURL(/metricPod=/)
+      await page
+        .getByRole('navigation', { name: '选择环境', exact: true })
+        .getByRole('button', { name: /测试环境/ })
+        .click()
+    } else {
+      await page
+        .getByRole('navigation', { name: '选择环境', exact: true })
+        .getByRole('button', { name: /生产环境/ })
+        .click()
+      await expect(page).toHaveURL(/applicationEnvironmentId=retail-prod/)
+      await expect(page).not.toHaveURL(/metricPod=/)
+      await expect(inspector).not.toContainText('order-api-pod-0')
+      await page
+        .getByRole('navigation', { name: '选择环境', exact: true })
+        .getByRole('button', { name: /测试环境/ })
+        .click()
+      await expect(inspector.locator('.soha-service-metrics')).toContainText('请选择 Pod 查看指标')
+    }
     await page.getByRole('button', { name: '切换应用', exact: true }).click()
     const picker = page.getByRole('region', { name: '应用切换面板', exact: true })
     await picker.getByRole('textbox', { name: '搜索应用', exact: true }).fill('数据平台')
@@ -129,8 +139,10 @@ for (const width of [1440, 390]) {
       .getByRole('button', { name: /零售业务/ })
       .click()
     await expect(page).toHaveURL(/applicationEnvironmentId=retail-test/)
-    await expect(page).toHaveURL(/serviceTab=metrics/)
-    await expect(page.getByRole('heading', { name: '订单 API', exact: true })).toBeVisible()
+    if (width === 1440) {
+      await expect(page).toHaveURL(/serviceTab=metrics/)
+      await expect(inspector.getByRole('heading', { name: '订单 API', exact: true })).toBeVisible()
+    }
     await expect(picker).toBeHidden()
     const geometry = await page.evaluate(() => ({
       width: document.documentElement.clientWidth,

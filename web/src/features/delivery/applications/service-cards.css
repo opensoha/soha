@@ -1,20 +1,20 @@
 .soha-service-overview-grid {
   min-width: 0;
-  border: 1px solid var(--soha-border);
-  border-radius: var(--soha-radius-panel);
-  background: var(--soha-paper);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 .soha-service-catalog__toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--soha-border);
+  min-width: 0;
 }
-.soha-service-catalog__toolbar .ant-typography {
-  margin-inline-start: 6px;
+.soha-service-catalog__summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.soha-service-slot-summary {
+  font-size: var(--soha-font-size-supporting, 12px);
 }
 .soha-service-catalog__actions {
   display: flex;
@@ -23,16 +23,35 @@
 }
 .soha-service-catalog__scroll {
   min-height: 0;
-  padding: 12px;
+  padding: 0;
 }
 .soha-service-card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 218px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 236px), 1fr));
   gap: 12px;
+}
+.soha-service-card--compact.ant-card {
+  cursor: pointer;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+.soha-service-card--compact.ant-card:hover {
+  border-color: var(--soha-primary);
+}
+.soha-service-card--compact.ant-card.is-selected {
+  border-color: var(--soha-primary);
+  background: var(--soha-nav-active-bg);
+}
+.soha-service-card__tags {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 .soha-service-card--compact .soha-service-card__body {
   display: grid;
-  grid-template-rows: 24px 22px 40px;
+  grid-template-rows: 24px auto auto;
   gap: 8px;
   padding: 12px;
 }
@@ -72,4 +91,93 @@
 .soha-pod-list-scroll:focus-visible {
   outline: 2px solid var(--soha-primary);
   outline-offset: -2px;
+}
+.soha-service-matrix-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--soha-border);
+  border-radius: var(--soha-radius-md, 10px);
+}
+.soha-service-matrix {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 560px;
+  font-size: var(--soha-font-size-body, 13px);
+}
+.soha-service-matrix th,
+.soha-service-matrix td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--soha-border);
+  border-right: 1px solid var(--soha-border);
+  text-align: left;
+  vertical-align: middle;
+}
+.soha-service-matrix tr:last-child th,
+.soha-service-matrix tr:last-child td {
+  border-bottom: 0;
+}
+.soha-service-matrix th:last-child,
+.soha-service-matrix td:last-child {
+  border-right: 0;
+}
+.soha-service-matrix thead th {
+  background: var(--soha-slot);
+  font-weight: 600;
+}
+.soha-service-matrix thead th.is-active {
+  background: var(--soha-nav-active-bg);
+}
+.soha-service-matrix__service-col {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--soha-paper);
+  min-width: 180px;
+}
+.soha-service-matrix thead .soha-service-matrix__service-col {
+  background: var(--soha-slot);
+}
+.soha-service-matrix__env-head,
+.soha-service-matrix__service-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.soha-service-matrix__env-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.soha-service-matrix__cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--soha-radius-control, 8px);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+.soha-service-matrix__cell:hover {
+  background: var(--soha-slot);
+  border-color: var(--soha-border);
+}
+.soha-service-matrix__cell.is-selected {
+  background: var(--soha-nav-active-bg);
+  border-color: var(--soha-primary);
+}
+.soha-service-overview-grid .ant-table-row.is-selected > td {
+  background: var(--soha-nav-active-bg);
+}
+.soha-service-matrix__cell:focus-visible {
+  outline: 2px solid var(--soha-primary);
+  outline-offset: -2px;
+}
+.soha-service-matrix__ready {
+  font-size: var(--soha-font-size-supporting, 12px);
+  font-variant-numeric: tabular-nums;
 }

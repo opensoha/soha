@@ -27,8 +27,8 @@ func (h *WorkflowHandler) ListExecutionHistory(c *gin.Context) {
 		}
 		f.Limit = limit
 	}
-	service, ok := h.service.(executionHistoryService)
-	if !ok {
+	service := h.service
+	if service == nil {
 		writeError(c, apperrors.ErrUnsupportedOperation)
 		return
 	}

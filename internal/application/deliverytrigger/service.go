@@ -260,7 +260,11 @@ func (s *Service) configureIdentity(ctx context.Context, item *domain.StoredTrig
 		item.SigningSecret = input.WebhookSigningSecret
 	}
 	if item.Type == "webhook" {
-		if _, err := decodeSigningSecret(item.SigningSecret); err != nil {
+		provider := ""
+		if item.Webhook != nil {
+			provider = string(item.Webhook.Provider)
+		}
+		if _, err := decodeSigningSecretForProvider(provider, item.SigningSecret); err != nil {
 			return executor, err
 		}
 	} else {

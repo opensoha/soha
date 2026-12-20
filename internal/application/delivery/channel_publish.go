@@ -143,6 +143,10 @@ func (s *Service) authorizeChannelEnvironment(ctx context.Context, principal dom
 }
 
 func (s *Service) PublishChannelArtifact(ctx context.Context, principal domainidentity.Principal, input domaindelivery.ChannelPublishInput) (domaindelivery.ChannelPublication, error) {
+	return s.publishChannelArtifactWithID(ctx, principal, "", input)
+}
+
+func (s *Service) publishChannelArtifactWithID(ctx context.Context, principal domainidentity.Principal, requestedID string, input domaindelivery.ChannelPublishInput) (domaindelivery.ChannelPublication, error) {
 	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermDeliveryReleasesTrigger); err != nil {
 		return domaindelivery.ChannelPublication{}, err
 	}
@@ -150,7 +154,7 @@ func (s *Service) PublishChannelArtifact(ctx context.Context, principal domainid
 	if err != nil {
 		return domaindelivery.ChannelPublication{}, err
 	}
-	pub, cfg, files, err := s.prepareChannelPublication(ctx, principal, input)
+	pub, cfg, files, err := s.prepareChannelPublication(ctx, principal, requestedID, input)
 	if err != nil {
 		return domaindelivery.ChannelPublication{}, err
 	}
@@ -187,7 +191,7 @@ func failChannelPublication(pub *domaindelivery.ChannelPublication, err error) {
 	pub.AckTokenHash = ""
 }
 
-func (s *Service) prepareChannelPublication(ctx context.Context, principal domainidentity.Principal, input domaindelivery.ChannelPublishInput) (domaindelivery.ChannelPublication, *sohaapi.ArtifactPublishConfiguration, []domaindelivery.BundlePackageFile, error) {
+func (s *Service) prepareChannelPublication(ctx context.Context, principal domainidentity.Principal, requestedID string, input domaindelivery.ChannelPublishInput) (domaindelivery.ChannelPublication, *sohaapi.ArtifactPublishConfiguration, []domaindelivery.BundlePackageFile, error) {
 	var pub domaindelivery.ChannelPublication
 	appID, bindingID := strings.TrimSpace(input.ApplicationID), strings.TrimSpace(input.ApplicationEnvironmentID)
 	if appID == "" || bindingID == "" {
@@ -233,7 +237,7 @@ func (s *Service) prepareChannelPublication(ctx context.Context, principal domai
 	}
 	now := time.Now().UTC()
 	pub = domaindelivery.ChannelPublication{
-		ID: uuid.NewString(), ApplicationID: appID, ApplicationEnvironmentID: bindingID,
+		ID: firstNonEmpty(strings.TrimSpace(requestedID), uuid.NewString()), ApplicationID: appID, ApplicationEnvironmentID: bindingID,
 		ServiceID: target.ServiceID, TargetID: target.ID, ReleaseBundleID: bundle.ID, ExecutionTaskID: buildID,
 		ChannelKind: string(cfg.ChannelKind), ChannelKey: strings.TrimSpace(cfg.ChannelKey), ChannelName: strings.TrimSpace(cfg.ChannelName),
 		Version: firstNonEmpty(input.Version, bundle.Version), ManifestDigest: digest, SelectedFileDigests: freezeChannelFiles(files, s.channelAPIBasePath(ctx)),
@@ -466,6 +470,7 @@ func (s *Service) publishChannelSoftware(ctx context.Context, principal domainid
 	if err := validateChannelSoftwareFiles(files); err != nil {
 		return err
 	}
+	packageIDs := make([]string, 0, len(files))
 	for i, file := range files {
 		stream, err := s.openChannelArtifact(ctx, file)
 		if err != nil {
@@ -483,10 +488,19 @@ func (s *Service) publishChannelSoftware(ctx context.Context, principal domainid
 		if !traceDigestMatches(receipt.SHA256, file.SHA256) {
 			return fmt.Errorf("%w: software library reported a different artifact digest", apperrors.ErrConflict)
 		}
+		if strings.TrimSpace(receipt.PackageID) != "" {
+			packageIDs = append(packageIDs, strings.TrimSpace(receipt.PackageID))
+		}
 		pub.SelectedFileDigests[i].DownloadURL = receipt.DownloadPath
 		if i == 0 {
 			pub.DownloadURL, pub.ExternalReferenceID = receipt.DownloadPath, receipt.PackageID
 		}
+	}
+	if len(packageIDs) > 0 {
+		if pub.Metadata == nil {
+			pub.Metadata = map[string]any{}
+		}
+		pub.Metadata["softwarePackageIds"] = packageIDs
 	}
 	return nil
 }
@@ -547,6 +561,10 @@ func (s *Service) publishChannelAppHosting(ctx context.Context, principal domain
 		return fmt.Errorf("%w: app hosting publication failed", apperrors.ErrServiceUnavailable)
 	}
 	pub.ExternalReferenceID, pub.PreviewURL, pub.ExternalURL = receipt.RevisionID, receipt.PreviewURL, receipt.PreviewURL
+	if pub.Metadata == nil {
+		pub.Metadata = map[string]any{}
+	}
+	pub.Metadata["appHostingAppId"] = strings.TrimSpace(cfg.AppHostingAppID)
 	return nil
 }
 
@@ -598,7 +616,10 @@ func (s *Service) publishChannelManifests(ctx context.Context, pub *domaindelive
 	if _, _, err := s.channelObjectStore.Put(ctx, integrationID, latestKey, bytes.NewReader(body)); err != nil {
 		return fmt.Errorf("%w: channel latest manifest write failed", apperrors.ErrServiceUnavailable)
 	}
-	pub.Metadata["manifestObjectKey"], pub.Metadata["latestObjectKey"] = manifestKey, latestKey
+	if pub.Metadata == nil {
+		pub.Metadata = map[string]any{}
+	}
+	pub.Metadata["manifestObjectKey"], pub.Metadata["latestObjectKey"], pub.Metadata["storageIntegrationId"] = manifestKey, latestKey, integrationID
 	return nil
 }
 
@@ -660,17 +681,236 @@ func (s *Service) WithdrawChannelPublication(ctx context.Context, principal doma
 		return domaindelivery.ChannelPublication{}, fmt.Errorf("%w: channel publication is already withdrawn", apperrors.ErrConflict)
 	}
 	now := time.Now().UTC()
+	reason := strings.TrimSpace(input.Reason)
+	if pub.Metadata == nil {
+		pub.Metadata = map[string]any{}
+	}
+	cfg := s.lookupChannelTargetConfig(ctx, principal, pub)
+	if err := s.executeChannelWithdrawSideEffects(ctx, principal, repo, &pub, cfg, reason, now); err != nil {
+		return domaindelivery.ChannelPublication{}, err
+	}
 	pub.TargetEffectiveStatus, pub.WithdrawnAt = domaindelivery.ChannelEffectiveWithdrawn, &now
 	pub.AckTokenHash = ""
-	if reason := strings.TrimSpace(input.Reason); reason != "" {
-		if pub.Metadata == nil {
-			pub.Metadata = map[string]any{}
-		}
+	if reason != "" {
 		pub.Metadata["withdrawReason"] = reason
 	}
-	pub, err = repo.UpdateChannelPublication(ctx, pub)
+	saveCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	pub, err = repo.UpdateChannelPublication(saveCtx, pub)
 	if err == nil {
-		s.recordArtifactAction(ctx, principal, "delivery.channel.withdraw", "ChannelPublication", pub.ID)
+		s.recordArtifactAction(saveCtx, principal, "delivery.channel.withdraw", "ChannelPublication", pub.ID)
 	}
 	return pub, err
+}
+
+func (s *Service) lookupChannelTargetConfig(ctx context.Context, principal domainidentity.Principal, pub domaindelivery.ChannelPublication) *sohaapi.ArtifactPublishConfiguration {
+	if s.catalog == nil || pub.ApplicationEnvironmentID == "" || pub.TargetID == "" {
+		return nil
+	}
+	binding, err := s.catalog.GetApplicationEnvironment(ctx, principal, pub.ApplicationEnvironmentID)
+	if err != nil {
+		return nil
+	}
+	for _, target := range binding.Targets {
+		if target.ID == pub.TargetID && target.ArtifactPublish != nil {
+			return target.ArtifactPublish
+		}
+	}
+	return nil
+}
+
+func (s *Service) executeChannelWithdrawSideEffects(ctx context.Context, principal domainidentity.Principal, repo channelPublicationRepository, pub *domaindelivery.ChannelPublication, cfg *sohaapi.ArtifactPublishConfiguration, reason string, withdrawnAt time.Time) error {
+	switch pub.ChannelKind {
+	case domaindelivery.ChannelKindSoftwareLibrary:
+		return s.withdrawChannelSoftware(ctx, principal, pub)
+	case domaindelivery.ChannelKindObjectStorageOrAppHosting:
+		var cfgAppHostingID, cfgIntegrationID string
+		if cfg != nil {
+			cfgAppHostingID = strings.TrimSpace(cfg.AppHostingAppID)
+			cfgIntegrationID = strings.TrimSpace(cfg.StorageIntegrationID)
+		}
+		if appHostingAppID := firstNonEmpty(cfgAppHostingID, metadataString(pub.Metadata, "appHostingAppId")); appHostingAppID != "" {
+			return s.withdrawChannelAppHosting(ctx, principal, pub, appHostingAppID, reason)
+		}
+		return s.withdrawChannelManifests(ctx, repo, pub, cfgIntegrationID)
+	case domaindelivery.ChannelKindControlledWebhook:
+		if err := s.dispatchChannelWithdrawWebhook(ctx, principal, *pub, cfg, reason, withdrawnAt); err != nil {
+			return err
+		}
+		pub.Metadata["withdrawWebhookDispatched"] = true
+		return nil
+	default:
+		return nil
+	}
+}
+
+func (s *Service) withdrawChannelSoftware(ctx context.Context, principal domainidentity.Principal, pub *domaindelivery.ChannelPublication) error {
+	packageIDs := metadataStringSlice(pub.Metadata, "softwarePackageIds")
+	if len(packageIDs) == 0 && strings.TrimSpace(pub.ExternalReferenceID) != "" {
+		packageIDs = []string{strings.TrimSpace(pub.ExternalReferenceID)}
+	}
+	if len(packageIDs) == 0 {
+		return nil
+	}
+	if s.channelSoftware == nil {
+		return fmt.Errorf("%w: software library is unavailable", apperrors.ErrServiceUnavailable)
+	}
+	remover, ok := s.channelSoftware.(ChannelSoftwareRemover)
+	if !ok {
+		return fmt.Errorf("%w: software library withdrawal is unavailable", apperrors.ErrServiceUnavailable)
+	}
+	for _, pkgID := range packageIDs {
+		if err := remover.DeletePackage(ctx, principal, pkgID); err != nil && !errors.Is(err, apperrors.ErrNotFound) {
+			return channelSoftwareError(err, "software library withdrawal failed")
+		}
+	}
+	pub.Metadata["withdrawnSoftwarePackageIds"] = packageIDs
+	return nil
+}
+
+func (s *Service) withdrawChannelAppHosting(ctx context.Context, principal domainidentity.Principal, pub *domaindelivery.ChannelPublication, appHostingAppID, reason string) error {
+	if s.channelAppHosting == nil {
+		return fmt.Errorf("%w: app hosting is unavailable", apperrors.ErrServiceUnavailable)
+	}
+	if strings.TrimSpace(pub.ExternalReferenceID) == "" {
+		return nil
+	}
+	reverter, ok := s.channelAppHosting.(ChannelAppHostingReverter)
+	if !ok {
+		return nil
+	}
+	revertedTo, err := reverter.RevertStaticRevision(ctx, principal, appHostingAppID, pub.ExternalReferenceID, reason)
+	if err != nil {
+		return fmt.Errorf("%w: app hosting rollback during withdrawal failed", apperrors.ErrServiceUnavailable)
+	}
+	if revertedTo != "" {
+		pub.Metadata["revertedToRevisionId"] = revertedTo
+	}
+	return nil
+}
+
+func (s *Service) withdrawChannelManifests(ctx context.Context, repo channelPublicationRepository, pub *domaindelivery.ChannelPublication, cfgIntegrationID string) error {
+	manifestKey := metadataString(pub.Metadata, "manifestObjectKey")
+	latestKey := metadataString(pub.Metadata, "latestObjectKey")
+	if manifestKey == "" && latestKey == "" {
+		return nil
+	}
+	if s.channelObjectStore == nil {
+		return fmt.Errorf("%w: channel object storage is unavailable", apperrors.ErrServiceUnavailable)
+	}
+	deleter, ok := s.channelObjectStore.(ChannelObjectDeleter)
+	if !ok {
+		return fmt.Errorf("%w: channel object deletion is unavailable", apperrors.ErrServiceUnavailable)
+	}
+	integrationID := firstNonEmpty(cfgIntegrationID, metadataString(pub.Metadata, "storageIntegrationId"))
+	ctx, cancel := context.WithTimeout(ctx, channelHTTPTimeout)
+	defer cancel()
+
+	channelVersionManifestMu.Lock()
+	defer channelVersionManifestMu.Unlock()
+
+	if manifestKey != "" {
+		if err := deleter.Delete(ctx, integrationID, manifestKey); err != nil && !channelManifestMissing(err) {
+			return fmt.Errorf("%w: channel version manifest deletion failed", apperrors.ErrServiceUnavailable)
+		}
+		pub.Metadata["manifestObjectDeleted"] = true
+	}
+	if latestKey == "" || s.artifactStorage == nil {
+		return nil
+	}
+	matches, err := s.latestManifestMatches(ctx, integrationID, latestKey, pub.ManifestDigest, pub.Version)
+	if err != nil || !matches {
+		return err
+	}
+	restoredVersion, restored, err := s.restorePriorChannelLatest(ctx, repo, *pub, integrationID, latestKey)
+	if err != nil {
+		return err
+	}
+	if restored {
+		pub.Metadata["latestRolledBackToVersion"] = restoredVersion
+		return nil
+	}
+	if err := deleter.Delete(ctx, integrationID, latestKey); err != nil && !channelManifestMissing(err) {
+		return fmt.Errorf("%w: channel latest manifest deletion failed", apperrors.ErrServiceUnavailable)
+	}
+	pub.Metadata["latestObjectDeleted"] = true
+	return nil
+}
+
+func (s *Service) latestManifestMatches(ctx context.Context, integrationID, key, digest, version string) (bool, error) {
+	stream, err := s.artifactStorage.Open(ctx, integrationID, key)
+	if err != nil {
+		if channelManifestMissing(err) {
+			return false, nil
+		}
+		return false, fmt.Errorf("%w: channel latest manifest could not be checked", apperrors.ErrServiceUnavailable)
+	}
+	defer func() { _ = stream.Close() }()
+	body, err := io.ReadAll(io.LimitReader(stream, maxChannelManifestBytes+1))
+	if err != nil || len(body) > maxChannelManifestBytes {
+		return false, fmt.Errorf("%w: channel latest manifest could not be read", apperrors.ErrServiceUnavailable)
+	}
+	var current struct {
+		ManifestDigest string `json:"manifestDigest"`
+		Version        string `json:"version"`
+	}
+	if err := json.Unmarshal(body, &current); err != nil {
+		return false, nil
+	}
+	return traceDigestMatches(current.ManifestDigest, digest) && (version == "" || current.Version == version), nil
+}
+
+func (s *Service) restorePriorChannelLatest(ctx context.Context, repo channelPublicationRepository, withdrawn domaindelivery.ChannelPublication, integrationID, latestKey string) (string, bool, error) {
+	items, err := repo.ListChannelPublications(ctx, domaindelivery.ChannelPublicationFilter{
+		ApplicationID:            withdrawn.ApplicationID,
+		ApplicationEnvironmentID: withdrawn.ApplicationEnvironmentID,
+		ChannelKey:               withdrawn.ChannelKey,
+		Limit:                    50,
+	})
+	if err != nil {
+		return "", false, nil
+	}
+	var candidates []domaindelivery.ChannelPublication
+	for _, item := range items {
+		if item.ID == withdrawn.ID || item.TargetID != withdrawn.TargetID || item.TargetEffectiveStatus != domaindelivery.ChannelEffectivePublishedVisible {
+			continue
+		}
+		if metadataString(item.Metadata, "manifestObjectKey") == "" {
+			continue
+		}
+		candidates = append(candidates, item)
+	}
+	slices.SortFunc(candidates, func(a, b domaindelivery.ChannelPublication) int {
+		at, bt := a.CreatedAt, b.CreatedAt
+		if a.PublishedAt != nil {
+			at = *a.PublishedAt
+		}
+		if b.PublishedAt != nil {
+			bt = *b.PublishedAt
+		}
+		if at.After(bt) {
+			return -1
+		}
+		if at.Before(bt) {
+			return 1
+		}
+		return 0
+	})
+	for _, prior := range candidates {
+		priorKey := metadataString(prior.Metadata, "manifestObjectKey")
+		priorIntegration := firstNonEmpty(metadataString(prior.Metadata, "storageIntegrationId"), integrationID)
+		stream, err := s.artifactStorage.Open(ctx, priorIntegration, priorKey)
+		if err != nil {
+			continue
+		}
+		body, readErr := readExistingChannelManifest(stream, prior.ManifestDigest)
+		if readErr != nil {
+			continue
+		}
+		if _, _, err := s.channelObjectStore.Put(ctx, integrationID, latestKey, bytes.NewReader(body)); err != nil {
+			return "", false, fmt.Errorf("%w: channel latest manifest rollback failed", apperrors.ErrServiceUnavailable)
+		}
+		return prior.Version, true, nil
+	}
+	return "", false, nil
 }

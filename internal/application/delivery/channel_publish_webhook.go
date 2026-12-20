@@ -36,9 +36,22 @@ const (
 	channelAckTimeWindow = 15 * time.Minute
 	channelPublishEvent  = "delivery.channel.publish"
 	channelAckEvent      = "delivery.channel.ack"
+	channelWithdrawEvent = "delivery.channel.withdraw"
 	channelAckExpiryKey  = "ackExpiresAt"
 	maxChannelProbeBody  = 64 << 10
 )
+
+type channelWithdrawWebhookPayload struct {
+	PublicationID            string    `json:"publicationId"`
+	ApplicationID            string    `json:"applicationId"`
+	ApplicationEnvironmentID string    `json:"applicationEnvironmentId"`
+	ChannelKey               string    `json:"channelKey"`
+	Version                  string    `json:"version"`
+	ManifestDigest           string    `json:"manifestDigest"`
+	ExternalReferenceID      string    `json:"externalReferenceId,omitempty"`
+	Reason                   string    `json:"reason,omitempty"`
+	WithdrawnAt              time.Time `json:"withdrawnAt"`
+}
 
 type channelWebhookPayload struct {
 	PublicationID            string                               `json:"publicationId"`
@@ -105,6 +118,13 @@ func (s *Service) dispatchChannelWebhook(ctx context.Context, principal domainid
 	pending.Metadata = make(map[string]any, len(pub.Metadata)+1)
 	maps.Copy(pending.Metadata, pub.Metadata)
 	pending.Metadata[channelAckExpiryKey] = now.Add(channelAckTTL).Format(time.RFC3339Nano)
+	pending.Metadata["webhookUrl"] = strings.TrimSpace(cfg.WebhookURL)
+	if withdrawURL := strings.TrimSpace(cfg.WithdrawWebhookURL); withdrawURL != "" {
+		pending.Metadata["withdrawWebhookUrl"] = withdrawURL
+	}
+	if len(cfg.AllowedWebhookHosts) > 0 {
+		pending.Metadata["allowedWebhookHosts"] = slices.Clone(cfg.AllowedWebhookHosts)
+	}
 	pending, err = repo.UpdateChannelPublication(ctx, pending)
 	if err != nil {
 		return err
@@ -415,4 +435,100 @@ func channelProbeMatches(response *http.Response, pub domaindelivery.ChannelPubl
 		(evidence.Version == "" || evidence.Version == pub.Version) &&
 		(evidence.ManifestDigest == "" || traceDigestMatches(evidence.ManifestDigest, pub.ManifestDigest)) &&
 		(evidence.SHA256 == "" || traceDigestMatches(evidence.SHA256, pub.ManifestDigest))
+}
+
+func (s *Service) dispatchChannelWithdrawWebhook(ctx context.Context, principal domainidentity.Principal, pub domaindelivery.ChannelPublication, cfg *sohaapi.ArtifactPublishConfiguration, reason string, withdrawnAt time.Time) error {
+	ctx, cancel := context.WithTimeout(ctx, channelHTTPTimeout)
+	defer cancel()
+	var cfgWithdrawURL, cfgWebhookURL, cfgSecretRef string
+	var cfgAllowHosts []string
+	var allowPrivate bool
+	if cfg != nil {
+		cfgWithdrawURL = strings.TrimSpace(cfg.WithdrawWebhookURL)
+		cfgWebhookURL = strings.TrimSpace(cfg.WebhookURL)
+		cfgSecretRef = strings.TrimSpace(cfg.WebhookSecretRef)
+		cfgAllowHosts = cfg.AllowedWebhookHosts
+		allowPrivate = cfg.AllowPrivateNetwork
+	}
+	rawEndpoint := firstNonEmpty(
+		cfgWithdrawURL,
+		metadataString(pub.Metadata, "withdrawWebhookUrl"),
+		cfgWebhookURL,
+		metadataString(pub.Metadata, "webhookUrl"),
+	)
+	endpoint, err := parseChannelEndpoint(rawEndpoint)
+	if err != nil {
+		return err
+	}
+	allowHosts := cfgAllowHosts
+	if len(allowHosts) == 0 {
+		allowHosts = metadataStringSlice(pub.Metadata, "allowedWebhookHosts")
+	}
+	if len(allowHosts) > 0 && !slices.ContainsFunc(allowHosts, func(host string) bool {
+		return strings.EqualFold(strings.TrimSpace(host), endpoint.Hostname())
+	}) {
+		return fmt.Errorf("%w: withdraw webhook hostname is outside the channel allowlist", apperrors.ErrAccessDenied)
+	}
+	client, err := s.buildChannelHTTPClient(ctx, endpoint, allowPrivate)
+	if err != nil {
+		return err
+	}
+	defer client.CloseIdleConnections()
+	secretRef := firstNonEmpty(cfgSecretRef, pub.AckSecretRef)
+	secret, err := s.resolveChannelSigningSecret(ctx, principal, secretRef)
+	if err != nil {
+		return err
+	}
+	body, err := json.Marshal(channelWithdrawWebhookPayload{
+		PublicationID:            pub.ID,
+		ApplicationID:            pub.ApplicationID,
+		ApplicationEnvironmentID: pub.ApplicationEnvironmentID,
+		ChannelKey:               pub.ChannelKey,
+		Version:                  pub.Version,
+		ManifestDigest:           pub.ManifestDigest,
+		ExternalReferenceID:      pub.ExternalReferenceID,
+		Reason:                   reason,
+		WithdrawnAt:              withdrawnAt,
+	})
+	if err != nil {
+		return fmt.Errorf("%w: could not encode channel withdraw webhook", apperrors.ErrInvalidArgument)
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint.String(), bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("%w: invalid withdraw webhook request", apperrors.ErrInvalidArgument)
+	}
+	timestamp := strconv.FormatInt(withdrawnAt.Unix(), 10)
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("X-Soha-Event", channelWithdrawEvent)
+	request.Header.Set("X-Soha-Publication-Id", pub.ID)
+	request.Header.Set("X-Soha-Timestamp", timestamp)
+	request.Header.Set("X-Soha-Signature-256", channelSignature(secret, timestamp, channelWithdrawEvent, pub.ID, body))
+	status, err := channelHTTPStatus(client, request)
+	if err != nil {
+		return err
+	}
+	if status < 200 || status >= 300 {
+		return fmt.Errorf("%w: channel withdraw webhook returned HTTP %d", apperrors.ErrServiceUnavailable, status)
+	}
+	return nil
+}
+
+func metadataStringSlice(meta map[string]any, key string) []string {
+	if meta == nil {
+		return nil
+	}
+	switch value := meta[key].(type) {
+	case []string:
+		return slices.Clone(value)
+	case []any:
+		out := make([]string, 0, len(value))
+		for _, item := range value {
+			if s, ok := item.(string); ok && strings.TrimSpace(s) != "" {
+				out = append(out, strings.TrimSpace(s))
+			}
+		}
+		return out
+	default:
+		return nil
+	}
 }

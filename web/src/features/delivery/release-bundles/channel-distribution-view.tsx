@@ -6,7 +6,6 @@ import {
   Button,
   Form,
   Input,
-  Modal,
   Popover,
   QRCode,
   Select,
@@ -15,18 +14,19 @@ import {
   Typography,
 } from 'antd'
 import { AnimatedIcon } from '@/components/animated-icon'
-import { AdminTable } from '@/components/admin-table'
 import { ContextFeedback } from '@/components/context-feedback'
 import { ReadFeedback } from '@/components/request-feedback'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
+import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
+import { DeliveryTable } from '../delivery-table'
+import { DeliveryFormInspector } from '../shared/delivery-form-inspector'
 import { deliveryMutations } from '../mutations'
 import { deliveryQueries } from '../queries'
 import type {
   DeliveryChannelPublication,
-  DeliveryChannelPublicationListParams,
   DeliveryChannelPublishRequest,
 } from '../types'
 import {
@@ -35,7 +35,6 @@ import {
   channelKindLabel,
   channelVerificationStatusMeta,
 } from './channel-status'
-import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 const { Text } = Typography
 
@@ -56,11 +55,7 @@ export function ChannelDistributionView() {
   const permissionSnapshot = readableQueryData(permissionSnapshotQuery)?.data
   const canPublish = hasPermission(permissionSnapshot, 'delivery.releases.trigger')
 
-  const [applicationFilter, setApplicationFilter] = useState<string>()
-  const [channelKindFilter, setChannelKindFilter] =
-    useState<DeliveryChannelPublicationListParams['channelKind']>()
-  const [effectiveStatusFilter, setEffectiveStatusFilter] =
-    useState<DeliveryChannelPublicationListParams['targetEffectiveStatus']>()
+  const [search, setSearch] = useState('')
   const [publishOpen, setPublishOpen] = useState(false)
   const [publishError, setPublishError] = useState<string>()
   const [form] = Form.useForm<PublishFormValues>()
@@ -74,13 +69,27 @@ export function ChannelDistributionView() {
 
   const publicationsQuery = useQuery(
     deliveryQueries.channelPublications.list({
-      applicationId: applicationFilter,
-      channelKind: channelKindFilter,
-      targetEffectiveStatus: effectiveStatusFilter,
       limit: 50,
     }),
   )
   const publications = publicationsQuery.data ?? []
+  const filteredPublications = useMemo(() => {
+    const normalized = search.trim().toLowerCase()
+    if (!normalized) return publications
+    return publications.filter((record) =>
+      [
+        record.channelName,
+        record.channelKey,
+        record.channelKind,
+        channelKindLabel(record.channelKind),
+        record.version,
+        record.manifestDigest,
+        record.executionStatus,
+        record.targetEffectiveStatus,
+        record.verificationStatus,
+      ].some((value) => value?.toLowerCase().includes(normalized)),
+    )
+  }, [publications, search])
 
   const appDetailQuery = useQuery(
     deliveryQueries.applications.detail(selectedModalAppId ?? '', publishOpen && Boolean(selectedModalAppId)),
@@ -171,81 +180,54 @@ export function ChannelDistributionView() {
 
   return (
     <Space orientation="vertical" size={12} style={{ width: '100%' }}>
-      <Space style={{ justifyContent: 'space-between', width: '100%' }} wrap>
-        <Space size={8} wrap>
-          <Select
-            allowClear
-            placeholder="按应用筛选"
-            style={{ width: 200 }}
-            value={applicationFilter}
-            onChange={(value) => setApplicationFilter(value)}
-            options={applications.map((app) => ({ label: app.name || app.key, value: app.id }))}
+      <ReadFeedback query={publicationsQuery} label="渠道分发记录" />
+
+      <DeliveryTable
+        rowKey="id"
+        toolbar={
+          <WorkbenchListToolbar
+            inline
+            search={{
+              value: search,
+              onChange: setSearch,
+              placeholder: '搜索渠道、版本、摘要或状态',
+            }}
           />
-          <Select
-            allowClear
-            placeholder="渠道类型"
-            style={{ width: 170 }}
-            value={channelKindFilter}
-            onChange={(value) => setChannelKindFilter(value)}
-            options={[
-              { label: '软件库', value: 'soha_software_library' },
-              { label: '对象存储 / 托管', value: 'object_storage_or_apphosting' },
-              { label: '受控 Webhook', value: 'controlled_webhook' },
-            ]}
-          />
-          <Select
-            allowClear
-            placeholder="渠道生效状态"
-            style={{ width: 160 }}
-            value={effectiveStatusFilter}
-            onChange={(value) => setEffectiveStatusFilter(value)}
-            options={[
-              { label: '等待渠道确认', value: 'pending_channel_ack' },
-              { label: '已对外可见', value: 'published_visible' },
-              { label: '已撤回', value: 'withdrawn' },
-              { label: '分发失败', value: 'failed' },
-            ]}
-          />
-        </Space>
-        <Space size={8} wrap>
-          <Button
-            icon={<AnimatedIcon name="refresh-cw" />}
-            loading={publicationsQuery.isFetching}
-            onClick={() => void publicationsQuery.refetch()}
-          >
-            刷新
-          </Button>
-          {canPublish ? (
+        }
+        toolbarSummary={`共 ${filteredPublications.length} 条`}
+        primaryActions={
+          canPublish ? (
             <Button
               type="primary"
               icon={<AnimatedIcon name="cloud-upload" />}
               onClick={() => {
                 setPublishError(undefined)
-                if (applicationFilter) {
-                  form.setFieldValue('applicationId', applicationFilter)
-                }
                 setPublishOpen(true)
               }}
             >
               发布到渠道
             </Button>
-          ) : null}
-        </Space>
-      </Space>
-
-      <ReadFeedback query={publicationsQuery} label="渠道分发记录" />
-
-      <AdminTable
-        rowKey="id"
-        tableSize="middle"
+          ) : null
+        }
+        refreshing={publicationsQuery.isFetching}
+        onRefresh={() => void publicationsQuery.refetch()}
+        isError={publicationsQuery.isError}
+        error={publicationsQuery.error}
+        hasReadData={publicationsQuery.data !== undefined}
+        onRetry={() => void publicationsQuery.refetch()}
         loading={publicationsQuery.isPending}
-        dataSource={publications}
+        dataSource={filteredPublications}
         pagination={{ pageSize: 15, hideOnSinglePage: true }}
+        localSorting
         columns={
           [
             {
               title: '分发渠道',
               key: 'channel',
+              sorter: (a, b) =>
+                (a.channelName || a.channelKey || a.channelKind).localeCompare(
+                  b.channelName || b.channelKey || b.channelKind,
+                ),
               render: (_, record) => (
                 <Space orientation="vertical" size={2}>
                   <Text strong ellipsis={{ tooltip: true }}>
@@ -258,6 +240,7 @@ export function ChannelDistributionView() {
             {
               title: '版本与清单摘要',
               key: 'version',
+              sorter: (a, b) => (a.version || '').localeCompare(b.version || ''),
               render: (_, record) => (
                 <Space orientation="vertical" size={2}>
                   <Text strong ellipsis={{ tooltip: true }}>
@@ -280,6 +263,8 @@ export function ChannelDistributionView() {
             {
               title: '分发文件',
               key: 'files',
+              sorter: (a, b) =>
+                (a.selectedFileDigests?.length ?? 0) - (b.selectedFileDigests?.length ?? 0),
               render: (_, record) => {
                 const files = record.selectedFileDigests ?? []
                 if (!files.length) return <Text type="secondary">0 个文件</Text>
@@ -309,6 +294,8 @@ export function ChannelDistributionView() {
             {
               title: '三态状态',
               key: 'statuses',
+              sorter: (a, b) =>
+                (a.targetEffectiveStatus || '').localeCompare(b.targetEffectiveStatus || ''),
               render: (_, record) => {
                 const execution = channelExecutionStatusMeta(record.executionStatus)
                 const effective = channelEffectiveStatusMeta(record.targetEffectiveStatus)
@@ -414,19 +401,17 @@ export function ChannelDistributionView() {
         }
       />
 
-      <Modal
+      <DeliveryFormInspector
         open={publishOpen}
         title="发布不可变版本包到渠道"
-        okText="发起渠道分发"
-        confirmLoading={publishMutation.isPending}
-        destroyOnHidden
-        onCancel={() => {
+        submitLabel="发起渠道分发"
+        submitting={publishMutation.isPending}
+        onClose={() => {
           setPublishOpen(false)
           setPublishError(undefined)
         }}
-        onOk={() => void handlePublishSubmit()}
-        style={viewportModalStyle}
-        styles={operationModalStyles}
+        onSubmit={() => void handlePublishSubmit()}
+        width={520}
       >
         <Space orientation="vertical" size={12} style={{ width: '100%' }}>
           {publishError ? <ContextFeedback type="error" showIcon title={publishError} /> : null}
@@ -514,7 +499,7 @@ export function ChannelDistributionView() {
             </Form.Item>
           </Form>
         </Space>
-      </Modal>
+      </DeliveryFormInspector>
     </Space>
   )
 }

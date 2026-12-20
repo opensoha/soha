@@ -419,6 +419,11 @@ func resolveBuildProviderKind(source *domainapp.BuildSource) string {
 		return "buildpacks_runner"
 	}
 	if source.Type == domainapp.BuildSourceTypeExternalPipeline {
+		if cfg, err := domainapp.ExternalPipelineConfiguration(source.Config); err == nil {
+			if kind := domainbuild.ExternalPipelineProviderKind(cfg.Provider); kind != "" {
+				return kind
+			}
+		}
 		return domainbuild.ExternalPipelineProvider
 	}
 	if configured := configString(source, "providerKind"); configured != "" {

@@ -16,6 +16,7 @@ import {
   type ReleaseDagDefinition,
 } from '@/components/release-flow-dag-definition'
 import { deliveryMutations } from '../mutations'
+import { ApplicationIdentity, ApplicationNavigation } from '../navigation'
 import { deliveryQueries } from '../queries'
 import type { ApplicationEnvironment, WorkflowTemplate } from '../types'
 
@@ -414,10 +415,16 @@ export function ApplicationWorkflowDesignerPage() {
   const { applicationId = '' } = useParams()
   const [searchParams] = useSearchParams()
   return (
-    <ApplicationWorkflowDesignerSession
-      key={`${applicationId}:${searchParams.toString()}`}
-      applicationId={applicationId}
-      searchParams={searchParams}
-    />
+    <div className="soha-page soha-application-workflow-designer">
+      <div className="soha-application-inline-header">
+        <ApplicationNavigation />
+        <ApplicationIdentity />
+      </div>
+      <ApplicationWorkflowDesignerSession
+        key={`${applicationId}:${searchParams.toString()}`}
+        applicationId={applicationId}
+        searchParams={searchParams}
+      />
+    </div>
   )
 }

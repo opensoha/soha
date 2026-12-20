@@ -7,7 +7,6 @@ import type {
   HelmChartInspection,
   HelmChartInspectionInput,
   BuildpacksCapability,
-  BuildTriggerRequest,
   RepositoryAnalysis,
   RepositoryAnalysisInput,
   RegistryConnectionListEnvelope,
@@ -15,6 +14,9 @@ import type {
   ProgressiveRolloutControlInput,
   ResourceRelationsView,
   DeliveryPlanServiceReferenceImpact,
+  ComposeDeliveryRevisionListEnvelope,
+  ComposeRollbackInput,
+  ComposeRollbackResultEnvelope,
 } from '@opensoha/contracts/gen/ts/sohaapi'
 import type {
   DeliveryDocumentSourceInfo,
@@ -66,7 +68,6 @@ import type {
   ApplicationServiceComponent,
   ApplicationWorkloadRuntimeDetail,
   ApplicationWorkflowInput,
-  BuildRecord,
   BuildTemplate,
   BuildTemplateInput,
   ServiceDeploymentTemplate,
@@ -84,7 +85,6 @@ import type {
   DeliveryExecutionLog,
   DeliveryGatewayManifest,
   DeliveryGatewayReadinessParams,
-  DeliveryListParams,
   ReleaseBoardListParams,
   ReleaseBundleListParams,
   ExecutionTaskListParams,
@@ -120,13 +120,10 @@ import type {
   RegistryInput,
   ReleaseBoardEntry,
   ReleaseBundle,
-  ReleaseRecord,
   RenderedDeliverySpec,
   ResourceMetrics,
   RolloutHistoryRecord,
   TemplateUsageSummary,
-  WorkflowDecisionInput,
-  WorkflowRun,
   WorkflowTemplate,
   KubernetesServiceImportInput,
   KubernetesServiceImportResult,
@@ -192,31 +189,11 @@ function deliveryArtifactDownloadPath(artifactId: string) {
 export function deliveryRuntimeDetailPath(kind: DeliveryRuntimeKind, id: string) {
   const encoded = segment(id)
   switch (kind) {
-    case 'build':
-      return `/delivery/runtime/builds/${encoded}`
-    case 'workflow':
-      return `/delivery/runtime/workflows/${encoded}`
-    case 'release':
-      return `/delivery/runtime/releases/${encoded}`
     case 'release_bundle':
       return `/delivery/runtime/release-bundles/${encoded}`
     case 'execution_task':
       return `/delivery/runtime/execution-tasks/${encoded}`
   }
-}
-
-function applicationListPath(
-  base: '/builds' | '/releases' | '/workflows',
-  params: DeliveryListParams,
-) {
-  return withQuery(base, {
-    applicationId: params.applicationId?.trim(),
-    ...(base === '/builds' ? { buildSourceId: params.buildSourceId?.trim() } : {}),
-    ...(base === '/workflows'
-      ? { applicationEnvironmentId: params.applicationEnvironmentId?.trim() }
-      : {}),
-    limit: params.limit,
-  })
 }
 
 function workloadRuntimePath(ref: DeliveryWorkloadRef) {
@@ -782,39 +759,6 @@ export const deliveryApi = {
         ),
       ),
   },
-  builds: {
-    trigger: (payload: BuildTriggerRequest) =>
-      unwrap(api.post<ApiResponse<BuildRecord>>('/builds/trigger', payload)),
-    list: (params: DeliveryListParams = {}, signal?: AbortSignal) =>
-      unwrap(
-        api.get<ApiResponse<BuildRecord[]>>(
-          applicationListPath('/builds', params),
-          signal ? { signal } : undefined,
-        ),
-      ),
-  },
-  workflows: {
-    list: (params: DeliveryListParams = {}, signal?: AbortSignal) =>
-      unwrap(
-        api.get<ApiResponse<WorkflowRun[]>>(
-          applicationListPath('/workflows', params),
-          signal ? { signal } : undefined,
-        ),
-      ),
-    approve: ({ id, comment }: WorkflowDecisionInput) =>
-      discard(api.post(`/workflows/${segment(id)}/approve`, { comment })),
-    reject: ({ id, comment }: WorkflowDecisionInput) =>
-      discard(api.post(`/workflows/${segment(id)}/reject`, { comment })),
-  },
-  releases: {
-    list: (params: DeliveryListParams = {}, signal?: AbortSignal) =>
-      unwrap(
-        api.get<ApiResponse<ReleaseRecord[]>>(
-          applicationListPath('/releases', params),
-          signal ? { signal } : undefined,
-        ),
-      ),
-  },
   registries: {
     list: async () => (await api.getEnvelope<RegistryConnectionListEnvelope>('/registries')).items,
     create: (payload: RegistryInput) => discard(api.post('/registries', payload)),
@@ -1081,6 +1025,31 @@ export const deliveryApi = {
         api.get<ApiResponse<DeliveryComposeRuntime>>(
           `/applications/${segment(applicationId)}/application-environments/${segment(bindingId)}/services/${segment(serviceId)}/compose-runtime`,
           signal ? { signal } : undefined,
+        ),
+      ),
+    composeRevisions: async (
+      applicationId: string,
+      bindingId: string,
+      serviceId: string,
+      limit = 20,
+      signal?: AbortSignal,
+    ) =>
+      (
+        await api.getEnvelope<ComposeDeliveryRevisionListEnvelope>(
+          `/applications/${segment(applicationId)}/application-environments/${segment(bindingId)}/services/${segment(serviceId)}/compose-revisions?limit=${encodeURIComponent(String(limit))}`,
+          signal ? { signal } : undefined,
+        )
+      ).items,
+    composeRollback: (
+      applicationId: string,
+      bindingId: string,
+      serviceId: string,
+      input: ComposeRollbackInput,
+    ) =>
+      unwrap(
+        api.post<ComposeRollbackResultEnvelope>(
+          `/applications/${segment(applicationId)}/application-environments/${segment(bindingId)}/services/${segment(serviceId)}/compose-rollback`,
+          input,
         ),
       ),
     vmRuntime: (

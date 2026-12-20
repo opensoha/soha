@@ -66,6 +66,9 @@ func (s *Service) resolveDeliveryRecipe(ctx context.Context, principal domainide
 	if input.StopOnFailure == nil {
 		input.StopOnFailure = &recipe.StopOnFailure
 	}
+	if input.Notification == nil && recipe.Notification != nil {
+		input.Notification = recipe.Notification
+	}
 	return input, item.ContentDigest, nil
 }
 

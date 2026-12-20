@@ -220,14 +220,10 @@ describe('DeliveryOverviewPage', () => {
     })
     const container = await renderOverview()
     const path = (href: string) => container.querySelectorAll(`a[href="${href}"]`)
-    expect(path('/workflows/run-live')).toHaveLength(1)
-    expect(path('/workflows/run-live')[0].textContent).toContain('等待执行器')
-    expect(path('/workflows/run-live')[0].textContent).toContain('当前阶段 构建镜像')
+    expect(path('/workflows/run-live')).toHaveLength(0)
     expect(path('/delivery/batches/batch-live')).toHaveLength(1)
     expect(path('/delivery/batches/batch-live')[0].textContent).toContain('当前阶段 构建 · 就绪')
     expect(path('/delivery/batches/batch-live')[0].textContent).not.toMatch(/target-1:health|部署/)
-    expect(path('/workflows/run-review')).toHaveLength(1)
-    expect(path('/workflows/run-done')).toHaveLength(1)
     expect(path('/delivery/analysis?applicationEnvironmentId=blocked')).toHaveLength(1)
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 10))
@@ -238,8 +234,8 @@ describe('DeliveryOverviewPage', () => {
     expect(statTexts.join('|')).toContain('应用2')
     expect(statTexts.join('|')).toContain('服务3')
     expect(statTexts.join('|')).toContain('发布目标涉及集群2')
-    expect(statTexts.join('|')).toContain('正在运行2')
-    expect(statTexts.join('|')).toContain('待处理2')
+    expect(statTexts.join('|')).toContain('正在运行1')
+    expect(statTexts.join('|')).toContain('待处理1')
     expect(container.querySelectorAll('.soha-delivery-pipe').length).toBeGreaterThan(0)
     expect(
       apiGetMock.mock.calls.some(([requestPath]) =>

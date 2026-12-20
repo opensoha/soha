@@ -8,7 +8,7 @@ import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { environmentReferenceQuery } from '../applications/service-reference-api'
 import { deliveryQueries } from '../queries'
 import type { DeliveryTargetInput, ReleaseTarget } from '../types'
-import { deliveryActionLabels } from './model'
+import { deliveryActionLabels, deliveryTargetExecutorLabel } from './model'
 import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 type TargetForm = DeliveryTargetInput & {
@@ -93,6 +93,9 @@ export function DeliveryTargetEditor({
   const docker =
     selectedTarget?.executorKind === 'docker_compose' ? selectedTarget.docker : undefined
   const helm = selectedTarget?.executorKind === 'helm_sdk' ? selectedTarget.helm : undefined
+  const packageTarget =
+    selectedTarget?.executorKind === 'vm_package' ||
+    selectedTarget?.executorKind === 'artifact_publish'
   const rollback = !!helm && action === 'config_update' && helmOperation === 'rollback'
   const history = useQuery(
     kubernetesHelmQueries.releaseHistory(
@@ -259,8 +262,12 @@ export function DeliveryTargetEditor({
                 value: item.id,
                 disabled: blockObserveOnly && observeOnlyTarget(item),
                 label: item.docker
-                  ? `Docker · ${item.docker.hostId} / ${item.docker.projectId}`
-                  : `${item.clusterId} / ${item.namespace} / ${item.workloadName || item.id}${blockObserveOnly && observeOnlyTarget(item) ? '（仅观察）' : ''}`,
+                  ? `${deliveryTargetExecutorLabel(item)} · ${item.docker.hostId} / ${item.docker.projectId}`
+                  : item.vm
+                    ? `${deliveryTargetExecutorLabel(item)} · ${item.id}`
+                    : item.artifactPublish
+                      ? `${deliveryTargetExecutorLabel(item)} · ${item.artifactPublish.channelName || item.artifactPublish.channelKey || item.artifactPublish.channelKind}`
+                      : `${deliveryTargetExecutorLabel(item)} · ${item.clusterId} / ${item.namespace} / ${item.workloadName || item.id}${blockObserveOnly && observeOnlyTarget(item) ? '（仅观察）' : ''}`,
               }))}
             />
           </Form.Item>
@@ -271,10 +278,21 @@ export function DeliveryTargetEditor({
               showSearch={{ optionFilterProp: 'label' }}
               loading={bundles.isLoading}
               options={readableQueryData(bundles)
-                ?.filter((item) => item.applicationId === applicationId && !!item.artifactDigest)
+                ?.filter(
+                  (item) =>
+                    item.applicationId === applicationId &&
+                    (packageTarget
+                      ? Boolean(
+                          item.artifactDigest ||
+                            item.packageFiles?.length ||
+                            item.artifacts?.length ||
+                            item.artifactKind === 'file_artifact',
+                        )
+                      : Boolean(item.artifactDigest)),
+                )
                 .map((item) => ({
                   value: item.id,
-                  label: `${item.version} · ${item.artifactDigest}`,
+                  label: `${item.version} · ${item.artifactDigest || item.artifactKind || item.id}`,
                 }))}
             />
           </Form.Item>

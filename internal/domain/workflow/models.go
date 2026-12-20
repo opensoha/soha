@@ -27,6 +27,8 @@ type NodeRun struct {
 	DeliveryPlanID       string                                 `json:"deliveryPlanId,omitempty"`
 	ExecutionTaskID      string                                 `json:"executionTaskId,omitempty"`
 	ManifestDeploymentID string                                 `json:"manifestDeploymentId,omitempty"`
+	VMDeploymentID       string                                 `json:"vmDeploymentId,omitempty"`
+	ChannelPublicationID string                                 `json:"channelPublicationId,omitempty"`
 	NodeID               string                                 `json:"nodeId"`
 	Name                 string                                 `json:"name"`
 	Type                 string                                 `json:"type"`

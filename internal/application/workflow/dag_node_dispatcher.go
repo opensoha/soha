@@ -28,6 +28,7 @@ func newDAGNodeDispatcher(service *Service) *dagNodeDispatcher {
 			releases:   service.releases,
 			resources:  service.resources,
 			alerts:     service.alerts,
+			notifier:   service.notifier,
 			taskStore:  service.taskStore,
 			httpClient: service.httpClient,
 		}),

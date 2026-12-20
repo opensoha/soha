@@ -1,8 +1,10 @@
 import type {
   SourceBranchListEnvelope,
+  SourceCommitListEnvelope,
   SourceConnectionListEnvelope,
   SourceFileEnvelope,
   SourceRepositoryListEnvelope,
+  SourceTagListEnvelope,
   StorageDriverListEnvelope,
   SystemIntegrationEnvelope,
   SystemIntegrationListEnvelope,
@@ -45,12 +47,43 @@ export const sourceControlApi = {
         `${sourcePath(connectionId, '/repositories')}?limit=200`,
       )
     ).items,
-  branches: async (connectionId: string, repositoryId: string) =>
-    (
+  branches: async (connectionId: string, repositoryId: string, search?: string, limit = 50) => {
+    const query = new URLSearchParams()
+    if (search?.trim()) query.set('search', search.trim())
+    if (limit !== 50) query.set('limit', String(limit))
+    const suffix = query.size ? `/branches?${query}` : '/branches'
+    return (
       await api.getEnvelope<SourceBranchListEnvelope>(
-        sourceRepositoryPath(connectionId, repositoryId, '/branches'),
+        sourceRepositoryPath(connectionId, repositoryId, suffix),
       )
-    ).items,
+    ).items
+  },
+  tags: async (connectionId: string, repositoryId: string, search?: string, limit = 50) => {
+    const query = new URLSearchParams()
+    if (search?.trim()) query.set('search', search.trim())
+    if (limit !== 50) query.set('limit', String(limit))
+    const suffix = query.size ? `/tags?${query}` : '/tags'
+    return (
+      await api.getEnvelope<SourceTagListEnvelope>(
+        sourceRepositoryPath(connectionId, repositoryId, suffix),
+      )
+    ).items
+  },
+  commits: async (
+    connectionId: string,
+    repositoryId: string,
+    options: { ref?: string; search?: string; page?: number; limit?: number } = {},
+  ) => {
+    const query = new URLSearchParams()
+    if (options.ref?.trim()) query.set('ref', options.ref.trim())
+    if (options.search?.trim()) query.set('search', options.search.trim())
+    if (options.page) query.set('page', String(options.page))
+    if (options.limit) query.set('limit', String(options.limit))
+    const suffix = query.size ? `/commits?${query}` : '/commits'
+    return api.getEnvelope<SourceCommitListEnvelope>(
+      sourceRepositoryPath(connectionId, repositoryId, suffix),
+    )
+  },
   file: async (connectionId: string, repositoryId: string, ref: string, path: string) => {
     const query = new URLSearchParams({ ref, path })
     return (

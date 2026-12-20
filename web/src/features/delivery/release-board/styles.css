@@ -441,71 +441,119 @@
 
 .soha-workflow-catalog__card-heading {
   display: flex;
-  align-items: start;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: 8px;
+  margin-bottom: 0;
+  min-width: 0;
 }
 .soha-workflow-catalog__card-heading strong {
-  overflow-wrap: anywhere;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.soha-workflow-catalog__card-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+.soha-workflow-catalog__card-tags .ant-tag {
+  margin-inline-end: 0;
 }
 .soha-workflow-catalog__card-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: flex-end;
+  gap: 8px;
   flex-wrap: wrap;
-  margin-top: 20px;
+  margin-top: 0;
 }
 
 .soha-workflow-catalog__list {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
   gap: 12px;
+  align-items: stretch;
+}
+.soha-workflow-definition.ant-card {
+  min-width: 0;
+  height: 100%;
+  border-color: var(--soha-border);
+  border-radius: var(--soha-radius-panel);
+  box-shadow: none;
+  transition: border-color 160ms ease;
+}
+.soha-workflow-definition.ant-card:hover,
+.soha-workflow-definition.ant-card:focus-within {
+  border-color: var(--soha-primary);
 }
 .soha-workflow-definition > .ant-card-body {
-  display: grid;
-  grid-template-columns: minmax(180px, 1fr) minmax(240px, 320px) auto;
-  align-items: center;
-  gap: 28px;
-  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  min-width: 0;
+  gap: 10px;
+  padding: 12px 14px;
 }
 .soha-workflow-definition__identity {
   min-width: 0;
-  display: grid;
-  gap: 8px;
-  overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
-.soha-workflow-definition__identity strong {
-  font-size: 15px;
+.soha-workflow-definition__meta {
+  font-size: 12px;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.soha-workflow-definition__footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--soha-border);
 }
 .soha-workflow-definition .soha-workflow-catalog__card-actions {
   margin: 0;
+  flex: 0 0 auto;
 }
 .soha-execution-trend {
+  flex: 1 1 auto;
   min-width: 0;
 }
 .soha-execution-trend__heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  font-size: 12px;
+  gap: 8px;
+  font-size: 11px;
+  line-height: 1.3;
 }
 .soha-execution-trend__plot {
   display: flex;
   align-items: flex-end;
-  gap: 2px;
-  height: 48px;
+  gap: 3px;
+  height: 34px;
   margin-top: 6px;
 }
 .soha-execution-trend__point {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  width: 14px;
-  height: 48px;
-  flex: 0 0 14px;
+  width: 11px;
+  height: 34px;
+  flex: 0 0 11px;
   background: var(--soha-slot);
+  border-radius: 2px;
+  overflow: hidden;
 }
 .soha-execution-trend__fill {
   display: block;
@@ -533,48 +581,34 @@
   color: var(--soha-muted);
 }
 .soha-execution-trend__empty {
-  min-height: 42px;
+  min-height: 34px;
+  margin-top: 6px;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  gap: 4px;
+  font-size: 12px;
   color: var(--soha-muted);
 }
-@media (max-width: 1100px) {
-  .soha-workflow-definition > .ant-card-body {
-    grid-template-columns: minmax(160px, 1fr) minmax(280px, 1.5fr);
-    gap: 16px;
-  }
-  .soha-workflow-definition .soha-workflow-catalog__card-actions {
-    grid-column: 1 / -1;
-    justify-content: flex-end;
-  }
-}
-@media (max-width: 640px) {
-  .soha-workflow-definition > .ant-card-body {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 16px;
+@media (max-width: 420px) {
+  .soha-workflow-definition__footer {
+    flex-wrap: wrap;
   }
 }
 
 @container soha-stage (max-width: 810px) {
   .soha-workflow-center__workbench,
-  .soha-release-run-card.ant-card .ant-card-body,
-  .soha-workflow-definition > .ant-card-body {
+  .soha-release-run-card.ant-card .ant-card-body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .soha-workflow-center__workbench {
     grid-template-columns: minmax(0, 1fr);
   }
-  .soha-workflow-definition .soha-workflow-catalog__card-actions {
-    grid-column: 1 / -1;
-    justify-content: flex-end;
-  }
 }
 
 @container soha-stage (max-width: 650px) {
   .soha-release-run-card.ant-card .ant-card-body,
-  .soha-release-run-card__details,
-  .soha-workflow-definition > .ant-card-body {
+  .soha-release-run-card__details {
     grid-template-columns: minmax(0, 1fr);
   }
   .soha-release-run-card__footer {

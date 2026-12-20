@@ -51,32 +51,11 @@ function hasFailure(status?: string) {
 function environmentEvidence(entry: ReleaseBoardEntry) {
   return [
     {
-      title: '构建记录',
-      kind: 'build',
-      path: '/builds',
-      record: entry.latestBuild,
-      at: entry.latestBuild?.finishedAt || entry.latestBuild?.startedAt,
-    },
-    {
-      title: '工作流运行',
-      kind: 'workflow',
-      path: '/workflows',
-      record: entry.latestWorkflow,
-      at: entry.latestWorkflow?.updatedAt,
-    },
-    {
       title: '执行任务',
       kind: 'task',
       path: '/delivery/execution-tasks',
       record: entry.latestExecutionTask,
       at: entry.latestExecutionTask && executionTaskUpdatedAt(entry.latestExecutionTask),
-    },
-    {
-      title: '发布记录',
-      kind: 'release',
-      path: '/releases',
-      record: entry.latestRelease,
-      at: entry.latestRelease?.deployedAt,
     },
     {
       title: '版本包',
@@ -126,7 +105,6 @@ export function DeliveryAnalysisPage() {
   const canViewBundles = hasPermission(snapshot, 'delivery.release-bundles.view')
   const canViewApplications = hasPermission(snapshot, 'delivery.applications.view')
   const canViewWorkflows = hasPermission(snapshot, 'delivery.workflows.view')
-  const canViewReleases = hasPermission(snapshot, 'delivery.releases.view')
   const canViewHistory = canViewApplications || canViewWorkflows
   const tasksQuery = useQuery(
     deliveryQueries.executionTasks.list({
@@ -226,7 +204,7 @@ export function DeliveryAnalysisPage() {
           applicationEnvironmentId: selected.applicationEnvironmentId,
         })
       : canViewHistory
-        ? '/release-board'
+        ? '/delivery/workflows'
         : undefined
   const loading =
     (canViewTasks && tasksQuery.isLoading) ||
@@ -242,10 +220,7 @@ export function DeliveryAnalysisPage() {
     !loading &&
     !issues.some((issue) => issue.key === requestedKey && issue.id === requestedId)
   const detailPermissions: Record<string, boolean> = {
-    build: canViewApplications,
-    workflow: canViewWorkflows,
     task: canViewTasks,
-    release: canViewReleases,
     bundle: canViewBundles,
   }
   const failureMessage = task?.operationState?.failureMessage
@@ -368,7 +343,7 @@ export function DeliveryAnalysisPage() {
                       清除筛选
                     </Button>
                   ) : canViewHistory ? (
-                    <Link to="/execution-history">查看最近执行</Link>
+                    <Link to="/delivery/batches">查看最近执行</Link>
                   ) : null}
                   {analysisActions}
                 </div>
@@ -502,7 +477,7 @@ export function DeliveryAnalysisPage() {
                     type="primary"
                     onClick={() =>
                       navigate(
-                        '/delivery/testing?' + new URLSearchParams({ releaseBundleId: bundleId }),
+                        '/delivery/quality-gates?' + new URLSearchParams({ releaseBundleId: bundleId }),
                       )
                     }
                   >

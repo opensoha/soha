@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { useAuthStore } from './auth-store'
 import { usePlatformScopeStore } from './platform-scope-store'
 
-export type SplitDetailDomain = 'platform' | 'compute'
+export type SplitDetailDomain = 'platform' | 'compute' | 'delivery'
 
 export interface SplitDetailLocation {
   pathname: string
@@ -80,12 +80,14 @@ export function normalizeSplitPathname(path: string): string {
 
 function inferSplitDetailDomain(pathname: string): SplitDetailDomain {
   const normalized = normalizeSplitPathname(pathname)
-  return normalized.startsWith('/compute/') ? 'compute' : 'platform'
+  if (normalized.startsWith('/compute/')) return 'compute'
+  if (normalized.startsWith('/delivery/')) return 'delivery'
+  return 'platform'
 }
 
 function splitDetailResourceKey(detail: SplitDetailEntry): string {
   const normalizedPath = normalizeSplitPathname(detail.pathname)
-  if (inferSplitDetailDomain(normalizedPath) === 'compute') {
+  if (inferSplitDetailDomain(normalizedPath) !== 'platform') {
     return normalizedPath
   }
   const namespace = new URLSearchParams(detail.search).get('namespace')?.trim() ?? ''
@@ -112,9 +114,9 @@ export const usePlatformSplitDetailStore = create<PlatformSplitDetailState>((set
     const armedFromPathname = options?.fromPathname ?? null
     const armedFromList = options?.fromList ?? true
     const armedDomain = options?.domain ?? inferSplitDetailDomain(armedTarget)
-    // Compute workbench is cluster-agnostic and must stay isolated from K8s clusterId scope.
+    // Compute and delivery workbenches are cluster-agnostic and must stay isolated from K8s clusterId scope.
     const armedClusterId =
-      armedDomain === 'compute'
+      armedDomain !== 'platform'
         ? null
         : options && 'clusterId' in options
           ? (options.clusterId ?? null)
@@ -139,7 +141,7 @@ export const usePlatformSplitDetailStore = create<PlatformSplitDetailState>((set
       background,
       detailPathname: detail.pathname,
       detailSearch: detail.search,
-      clusterId: domain === 'compute' ? null : meta.clusterId,
+      clusterId: domain !== 'platform' ? null : meta.clusterId,
       sessionGeneration: meta.sessionGeneration,
       history: [detail],
       historyIndex: 0,
@@ -247,7 +249,7 @@ function isPlainLeftClick(event?: SplitTriggerEvent): boolean {
 }
 
 function isFromListSurface(event?: SplitTriggerEvent): boolean {
-  return event?.currentTarget instanceof Element
+  return typeof Element !== 'undefined' && event?.currentTarget instanceof Element
     ? !event.currentTarget.closest('.soha-split-card-drawer, .soha-split-card-drawer-floating')
     : true
 }
@@ -277,6 +279,21 @@ export function armComputeSplitDetail(
     fromPathname,
     fromList: isFromListSurface(event),
     domain: 'compute',
+    clusterId: null,
+  })
+}
+
+/** Arm Pane-4 split detail navigation for Delivery routes without attaching K8s cluster scope. */
+export function armDeliverySplitDetail(
+  to: string,
+  event?: SplitTriggerEvent,
+  fromPathname?: string | null,
+) {
+  if (!isPlainLeftClick(event)) return
+  usePlatformSplitDetailStore.getState().arm(to, {
+    fromPathname,
+    fromList: isFromListSurface(event),
+    domain: 'delivery',
     clusterId: null,
   })
 }

@@ -356,17 +356,6 @@ a {
   pointer-events: none;
 }
 
-.soha-shell.is-immersive-fullscreen .soha-application-topbar {
-  height: 0 !important;
-  min-height: 0 !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  border: 0 !important;
-  opacity: 0;
-  overflow: hidden !important;
-  pointer-events: none;
-}
-
 .soha-immersive-exit-pill {
   position: fixed;
   left: 18px;
@@ -3377,14 +3366,6 @@ body.soha-is-resizing-k8s-nav {
 
 .soha-shell.is-subnav-hidden .soha-content {
   --soha-content-pad-x: 10px;
-}
-
-.soha-shell.is-application-workspace .soha-workspace-body {
-  padding-left: 8px;
-}
-
-.soha-main:has(> .soha-application-topbar) > .soha-workspace-body {
-  padding-top: 8px;
 }
 
 .soha-workspace-body > .soha-content {

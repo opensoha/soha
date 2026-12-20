@@ -1,6 +1,9 @@
 package resource
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"strings"
+)
 
 // ManifestHealth gives Direct and Agent execution the same conservative health
 // interpretation. Successful persistence alone is health evidence only for
@@ -57,7 +60,11 @@ func ManifestHealth(object map[string]any) string {
 	case "batch/v1/Job":
 		return item.jobHealth()
 	default:
-		return item.conditionHealth(true)
+		health := item.conditionHealth(true)
+		if health != "unknown" {
+			return health
+		}
+		return item.phaseHealth()
 	}
 }
 
@@ -90,6 +97,7 @@ type manifestHealthObject struct {
 		CurrentRevision        string `json:"currentRevision"`
 		UpdateRevision         string `json:"updateRevision"`
 		Phase                  string `json:"phase"`
+		State                  string `json:"state"`
 		LoadBalancer           struct {
 			Ingress []json.RawMessage `json:"ingress"`
 		} `json:"loadBalancer"`
@@ -172,13 +180,13 @@ func (item manifestHealthObject) conditionHealth(requireCurrentGeneration bool) 
 		if requireCurrentGeneration && (item.Metadata.Generation < 1 || max(condition.ObservedGeneration, item.Status.ObservedGeneration) < item.Metadata.Generation) {
 			continue
 		}
-		if condition.Status == "True" && (condition.Type == "Failed" || condition.Type == "Degraded" || condition.Type == "ReplicaFailure") {
+		if condition.Status == "True" && (condition.Type == "Failed" || condition.Type == "Degraded" || condition.Type == "ReplicaFailure" || condition.Type == "Error") {
 			return "degraded"
 		}
 		if condition.Type == "Progressing" && condition.Status == "False" && condition.Reason == "ProgressDeadlineExceeded" {
 			return "degraded"
 		}
-		if condition.Type == "Ready" || condition.Type == "Available" || condition.Type == "Complete" || condition.Type == "Established" {
+		if condition.Type == "Ready" || condition.Type == "Available" || condition.Type == "Complete" || condition.Type == "Established" || condition.Type == "Synced" {
 			if condition.Status == "True" {
 				result = "healthy"
 			} else {
@@ -190,4 +198,24 @@ func (item manifestHealthObject) conditionHealth(requireCurrentGeneration bool) 
 		return "progressing"
 	}
 	return result
+}
+
+func (item manifestHealthObject) phaseHealth() string {
+	if item.Metadata.Generation >= 1 && item.Status.ObservedGeneration > 0 && item.Status.ObservedGeneration < item.Metadata.Generation {
+		return "progressing"
+	}
+	candidate := strings.ToLower(strings.TrimSpace(item.Status.Phase))
+	if candidate == "" {
+		candidate = strings.ToLower(strings.TrimSpace(item.Status.State))
+	}
+	switch candidate {
+	case "ready", "running", "active", "bound", "available", "healthy", "succeeded", "completed", "synced":
+		return "healthy"
+	case "failed", "error", "degraded", "unhealthy":
+		return "degraded"
+	case "pending", "creating", "initializing", "updating", "reconciling", "provisioning", "upgrading":
+		return "progressing"
+	default:
+		return "unknown"
+	}
 }

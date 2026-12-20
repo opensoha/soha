@@ -114,7 +114,7 @@ func (r *Repository) updateDeliveryTask(ctx context.Context, item domaindelivery
 			stored = current
 			return nil
 		}
-		if current.ProviderKind == "external_pipeline.gitlab" {
+		if strings.HasPrefix(current.ProviderKind, "external_pipeline.") {
 			if err := mergeExternalPipelineTask(current, &item); err != nil {
 				return err
 			}

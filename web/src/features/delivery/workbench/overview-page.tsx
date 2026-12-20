@@ -65,7 +65,7 @@ interface OverviewRecord {
   status: string
   statusLabel?: string
   path?: string
-  runtimeKind?: 'build' | 'execution_task' | 'workflow'
+  runtimeKind?: 'execution_task'
   runtimeId?: string
   batchSummary?: DeliveryBatch
   steps?: OverviewStep[]
@@ -110,7 +110,7 @@ function summarizeBatchSteps(batch: DeliveryBatch): OverviewStep[] {
 
 function historyRecord(
   entry: DeliveryExecutionHistoryEntry,
-  names: Map<string, string>,
+  _names: Map<string, string>,
 ): OverviewRecord | undefined {
   const key = entry.kind + '/' + entry.id
   if (entry.batch) {
@@ -146,47 +146,6 @@ function historyRecord(
       path: `/delivery/batches/${encodeURIComponent(batch.id)}`,
       batchSummary: batch,
       steps: summarizeBatchSteps(batch),
-    }
-  }
-  if (entry.application) {
-    const run = entry.application
-    const nodes = run.nodeRuns?.length ? run.nodeRuns : run.steps
-    const current = nodes.find(
-      (node) => node.status !== 'pending' && ACTIVE_HISTORY_STATUSES.has(node.status),
-    )
-    const application =
-      names.get(run.applicationId) ||
-      (typeof run.metadata?.applicationName === 'string'
-        ? run.metadata.applicationName
-        : run.applicationId)
-    return {
-      key,
-      title: run.workflowName,
-      description: [application, run.deploymentName].filter(Boolean).join(' · '),
-      stage: current?.name,
-      status: run.status,
-      path: run.deliveryBatchId
-        ? `/delivery/batches/${encodeURIComponent(run.deliveryBatchId)}`
-        : `/workflows/${encodeURIComponent(run.id)}`,
-      runtimeKind: 'workflow',
-      runtimeId: run.id,
-      steps: nodes.slice(0, 6).map((node, index) => ({
-        key: `${node.name}-${index}`,
-        label: node.name,
-        state: resolveStepState(node.status),
-      })),
-    }
-  }
-  if (entry.build) {
-    const build = entry.build
-    return {
-      key,
-      title: names.get(build.applicationId) || build.applicationId,
-      description: ['构建', build.sourceSystem].filter(Boolean).join(' · '),
-      status: build.status,
-      path: `/builds/${encodeURIComponent(build.id)}`,
-      runtimeKind: 'build',
-      runtimeId: build.id,
     }
   }
 }
@@ -509,7 +468,7 @@ export function DeliveryOverviewPage() {
       label: '发布目标涉及集群',
       value: board.isSuccess ? new Set(clusters).size : '—',
       helper: '发布目标集群分布',
-      to: '/release-board',
+      to: '/delivery/workflows',
     })
   }
   if (canViewEnvironments && !canViewBoard) {
@@ -540,7 +499,7 @@ export function DeliveryOverviewPage() {
       value: activeRecords.length,
       helper: '流水线与批次活动',
       tone: 'link',
-      to: canViewHistory ? '/release-board?view=active' : '/delivery/execution-tasks',
+      to: canViewHistory ? '/delivery/batches?status=running' : '/delivery/execution-tasks',
     })
   }
   if (showWaiting) {
@@ -605,7 +564,7 @@ export function DeliveryOverviewPage() {
         </div>
         <Space size={8} wrap>
           {canViewBoard ? (
-            <Link to="/release-board">
+            <Link to="/delivery/workflows">
               <Button>发布看板</Button>
             </Link>
           ) : canViewTasks ? (
@@ -696,7 +655,7 @@ export function DeliveryOverviewPage() {
                           <SectionLink
                             to={
                               canViewHistory
-                                ? '/release-board?view=active'
+                                ? '/delivery/batches?status=running'
                                 : '/delivery/execution-tasks'
                             }
                           >
@@ -759,7 +718,7 @@ export function DeliveryOverviewPage() {
                       <SectionLink
                         to={
                           canViewHistory
-                            ? '/release-board?view=recent'
+                            ? '/delivery/batches'
                             : '/delivery/execution-tasks'
                         }
                       >

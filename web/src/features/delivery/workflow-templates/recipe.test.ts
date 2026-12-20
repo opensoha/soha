@@ -49,6 +49,21 @@ describe('dynamic delivery recipes', () => {
         schemaVersion: 2,
         stages: ['build', 'preflight', 'test_plan', 'manual_approval', 'deploy', 'health'],
       },
+      {
+        name: '全链路发布流',
+        schemaVersion: 2,
+        stages: [
+          'build',
+          'preflight',
+          'test_plan',
+          'manual_approval',
+          'deploy',
+          'publish',
+          'health',
+          'notify',
+          'rollback',
+        ],
+      },
     ])
     expect(applyRecipePreset(definition, DELIVERY_RECIPE_PRESETS[2])).toMatchObject({
       schemaVersion: 2,

@@ -109,3 +109,52 @@ func verifyHelmChartSourceRejections(t *testing.T, source sohaapi.DeploymentTemp
 		t.Fatal("private chart downloaded without scoped credentials")
 	}
 }
+
+type stubHelmGitChartFetcher struct {
+	archive []byte
+}
+
+func (f stubHelmGitChartFetcher) FetchChartArchive(context.Context, string, string, string, string, string) ([]byte, error) {
+	return f.archive, nil
+}
+
+func TestLoadHelmChartFromGitWithCRDOptions(t *testing.T) {
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(gz)
+	for name, content := range map[string]string{
+		"app/Chart.yaml":        "apiVersion: v2\nname: app\nversion: 1.2.3\n",
+		"app/crds/widgets.yaml": "apiVersion: apiextensions.k8s.io/v1\nkind: CustomResourceDefinition\nmetadata:\n  name: widgets.example.com\n",
+	} {
+		if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o600, Size: int64(len(content))}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tw.Write([]byte(content)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := gz.Close(); err != nil {
+		t.Fatal(err)
+	}
+	loader := HelmChartLoader{GitCharts: stubHelmGitChartFetcher{archive: buf.Bytes()}}
+	source := sohaapi.DeploymentTemplateHelmSource{
+		SourceType:      sohaapi.DeploymentTemplateHelmSourceSourceTypeGit,
+		RepositoryURL:   "https://git.example.test/platform/charts.git",
+		GitRepositoryID: "repo-1",
+		GitRefType:      sohaapi.DeploymentTemplateHelmSourceGitRefTypeTag,
+		GitRef:          "v1.2.3",
+		ChartPath:       "charts/app",
+		Chart:           "app",
+		Version:         "1.2.3",
+	}
+	if _, _, err := loader.LoadChartWithOptions(context.Background(), source, nil, helmrelease.ChartValidationOptions{AllowCRDs: false}); err == nil {
+		t.Fatal("expected Git chart with CRD to be rejected when AllowCRDs=false")
+	}
+	got, _, err := loader.LoadChartWithOptions(context.Background(), source, nil, helmrelease.ChartValidationOptions{AllowCRDs: true})
+	if err != nil || got.Name != "app" || got.Version != "1.2.3" {
+		t.Fatalf("expected Git chart with CRD to succeed when AllowCRDs=true, got %+v err=%v", got, err)
+	}
+}

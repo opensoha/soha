@@ -7,7 +7,6 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	portalinboxhandler "github.com/opensoha/soha/internal/api/handlers/portalinbox"
@@ -18,12 +17,12 @@ import (
 	appdelivery "github.com/opensoha/soha/internal/application/delivery"
 	appnetworkaccess "github.com/opensoha/soha/internal/application/networkaccess"
 	appinbox "github.com/opensoha/soha/internal/application/portalinbox"
-	appworkflow "github.com/opensoha/soha/internal/application/workflow"
 	domainaigateway "github.com/opensoha/soha/internal/domain/aigateway"
 	domaindelivery "github.com/opensoha/soha/internal/domain/delivery"
 	identity "github.com/opensoha/soha/internal/domain/identity"
 	domainnetworkaccess "github.com/opensoha/soha/internal/domain/networkaccess"
 	inbox "github.com/opensoha/soha/internal/domain/portalinbox"
+	domainworkflow "github.com/opensoha/soha/internal/domain/workflow"
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
@@ -32,7 +31,7 @@ const portalInboxSourceLimit = 200
 
 func wirePortalInbox(deps *apiroutes.Dependencies, modules cfgpkg.ModulesConfig, repos *repositories, core *coreServices, delivery *deliveryServices, gateway *gatewayServices, heya *portalHeyaSource) {
 	opts := []appinbox.Option{
-		appinbox.WithDeliverySource(portalDeliverySource{delivery.workflowService, repos.workflowRepository, delivery.deliveryService, repos.deliveryRepository}),
+		appinbox.WithDeliverySource(portalDeliverySource{delivery.deliveryService, repos.deliveryRepository}),
 		appinbox.WithAppHostingSource(portalAppHostingSource{core.appHostingService, core.permissionResolver}),
 		appinbox.WithNetworkAccessSource(portalNetworkSource{core.networkEndpointResponseService}),
 		appinbox.WithAIGatewaySource(portalGatewaySource{gateway.aiGatewayService}),
@@ -71,37 +70,27 @@ func portalInboxModules(modules cfgpkg.ModulesConfig) appinbox.ModuleEnabledChec
 }
 
 type portalDeliverySource struct {
-	workflows  *appworkflow.Service
-	runReader  appworkflow.PendingRunApprovalReader
 	plans      *appdelivery.Service
 	planReader appdelivery.PendingPlanApprovalReader
 }
 
 func (s portalDeliverySource) ListDeliveryItems(ctx context.Context, principal identity.Principal) ([]inbox.Item, error) {
-	runs, err := s.workflows.ListPendingRunApprovals(ctx, principal, s.runReader, portalInboxSourceLimit)
-	if err != nil {
-		return nil, err
-	}
-	items := make([]inbox.Item, 0, len(runs))
-	for _, run := range runs {
-		created, _ := time.Parse(time.RFC3339Nano, run.CreatedAt)
-		items = append(items, inbox.Item{
-			SubKind: inbox.SubKindDeliveryWorkflow, SourceID: run.ID, Title: run.WorkflowName, CreatedAt: created,
-			ResourceName: run.DeploymentName, EnvironmentOrScope: run.Namespace, CanApprove: true, CanReject: true,
-			TargetPath: "/workflows/" + url.PathEscape(run.ID),
-		})
-	}
 	plans, err := s.plans.ListPendingPlanApprovals(ctx, principal, s.planReader, portalInboxSourceLimit)
 	if err != nil {
 		return nil, err
 	}
+	items := make([]inbox.Item, 0, len(plans))
 	for _, plan := range plans {
+		targetPath := "/delivery/batches"
+		if plan.Source != domainworkflow.ScopeDeliveryBatch && plan.ApplicationID != "" {
+			targetPath = "/applications/" + url.PathEscape(plan.ApplicationID)
+		}
 		items = append(items, inbox.Item{
 			SubKind: inbox.SubKindDeliveryPlan, SourceID: plan.ID, Title: plan.ApplicationName, Summary: plan.TargetSummary,
 			ResourceName: plan.ApplicationName, EnvironmentOrScope: plan.EnvironmentKey, RequesterUserID: plan.CreatedBy,
 			RiskLevel: inbox.RiskLevel(plan.RiskLevel), CreatedAt: plan.CreatedAt,
 			CanApprove: plan.CreatedBy != principal.UserID, CanReject: plan.CreatedBy != principal.UserID,
-			TargetPath: "/applications/" + url.PathEscape(plan.ApplicationID),
+			TargetPath: targetPath,
 		})
 	}
 	return items, nil
@@ -109,13 +98,6 @@ func (s portalDeliverySource) ListDeliveryItems(ctx context.Context, principal i
 
 func (s portalDeliverySource) DecideDelivery(ctx context.Context, principal identity.Principal, kind, id string, input inbox.DecisionInput) (inbox.DecisionResult, error) {
 	switch kind {
-	case inbox.SubKindDeliveryWorkflow:
-		if input.Decision == inbox.DecisionApprove {
-			_, err := s.workflows.Approve(ctx, principal, id, input.Reason)
-			return inbox.DecisionResult{}, err
-		}
-		_, err := s.workflows.Reject(ctx, principal, id, input.Reason)
-		return inbox.DecisionResult{}, err
 	case inbox.SubKindDeliveryPlan:
 		_, err := s.plans.DecideDeliveryPlanApproval(ctx, principal, id, domaindelivery.DeliveryPlanApprovalInput{Action: string(input.Decision), Comment: input.Reason})
 		return inbox.DecisionResult{}, err

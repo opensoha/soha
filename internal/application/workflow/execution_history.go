@@ -32,8 +32,8 @@ func (s *Service) ListExecutionHistory(ctx context.Context, principal domainiden
 		return page, err
 	}
 	f.IncludeWorkflows = s.authorizePermission(ctx, principal, appaccess.PermDeliveryWorkflowsView) == nil
-	f.IncludeBuilds = s.authorizePermission(ctx, principal, appaccess.PermDeliveryApplicationsView) == nil
-	if !f.IncludeWorkflows && !f.IncludeBuilds {
+	f.IncludeBuilds = false
+	if !f.IncludeWorkflows {
 		return page, apperrors.ErrAccessDenied
 	}
 	repo, ok := s.repo.(executionHistoryRepository)
@@ -51,6 +51,9 @@ func (s *Service) ListExecutionHistory(ctx context.Context, principal domainiden
 		}
 		for _, candidate := range candidates {
 			after = &candidate
+			if candidate.Kind != "batch" {
+				continue
+			}
 			entry, err := s.executionHistoryEntry(ctx, principal, candidate, f)
 			if errors.Is(err, apperrors.ErrAccessDenied) || errors.Is(err, apperrors.ErrNotFound) {
 				continue
@@ -92,22 +95,6 @@ func (s *Service) executionHistoryEntry(ctx context.Context, principal domainide
 		}
 		batch = filterDeliveryBatch(batch, visible)
 		entry.Batch = &batch
-	case "application":
-		run, err := s.Get(ctx, principal, position.ID)
-		if err != nil {
-			return entry, err
-		}
-		entry.Application = &run
-	case "build":
-		reader, ok := s.builds.(executionBuildReader)
-		if !ok {
-			return entry, fmt.Errorf("%w: build history unavailable", apperrors.ErrUnsupportedOperation)
-		}
-		build, err := reader.Get(ctx, principal, position.ID)
-		if err != nil {
-			return entry, err
-		}
-		entry.Build = &build
 	default:
 		return entry, apperrors.ErrInvalidArgument
 	}
@@ -150,7 +137,7 @@ func normalizeExecutionHistoryFilter(f *domainworkflow.ExecutionHistoryFilter) (
 	if json.Unmarshal(data, &position) != nil || position.CreatedAt.IsZero() || position.ID == "" {
 		return nil, fmt.Errorf("%w: invalid history cursor", apperrors.ErrInvalidArgument)
 	}
-	if position.Kind != "batch" && position.Kind != "application" && position.Kind != "build" {
+	if position.Kind != "batch" {
 		return nil, fmt.Errorf("%w: invalid history cursor", apperrors.ErrInvalidArgument)
 	}
 	return &position, nil

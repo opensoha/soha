@@ -66,3 +66,39 @@ func TestFrozenExternalPipelineRechecksItsRegistryAfterConfigurationChanges(t *t
 		t.Fatal("lost CI provider")
 	}
 }
+
+func TestFrozenExternalPipelineSupportsGitHubActionsAndWebhookProviderKinds(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		pipeline map[string]any
+		wantKind string
+	}{
+		{
+			name:     "github actions",
+			pipeline: map[string]any{"provider": "github_actions", "pipelineTag": "ci-v1", "artifactJob": "publish", "registryId": "reg-1", "workflowFile": "build.yml"},
+			wantKind: domainbuild.ExternalPipelineProviderGitHubActions,
+		},
+		{
+			name:     "webhook",
+			pipeline: map[string]any{"provider": "webhook", "pipelineTag": "ci-v1", "artifactJob": "publish", "registryId": "reg-1", "webhookIntegrationId": "wh-1"},
+			wantKind: domainbuild.ExternalPipelineProviderWebhook,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			config := map[string]any{"externalPipeline": tc.pipeline, "repositoryBindings": []any{map[string]any{"repositoryId": "repo", "checkoutPath": "", "defaultBranch": "main"}}}
+			app := buildAppFake{
+				app:          domainapp.App{ID: "app", Key: "app", DefaultTag: "v1", BuildSources: []domainapp.BuildSource{{ID: "source", IsDefault: true, Type: domainapp.BuildSourceTypeExternalPipeline, BuildImage: "registry.example/api", Config: config}}},
+				service:      domainapp.Service{ID: "service", ApplicationID: "app", BuildSourceID: "source", Containers: []domainapp.ServiceContainer{{Name: "api", ImageRepository: "registry.example/api"}}},
+				repositories: map[string]domainapp.SourceRepository{"repo": {ID: "repo", URL: "https://git.example/team/api.git", ApplicationIDs: []string{"app"}}},
+			}
+			preflight := &externalPipelinePreflight{}
+			s := New(&buildRepoFake{}, app, nil, &frozenExecutionFake{}, nil, nil, nil, nil)
+			s.SetRepositoryRefResolver(&buildRefFake{commit: strings.Repeat("a", 40)})
+			s.SetExternalPipeline(preflight, preflight)
+			prepared, err := s.PrepareDeliveryBuild(t.Context(), domainidentity.Principal{}, domainbuild.TriggerInput{ApplicationID: "app", ServiceID: "service", BuildSourceID: "source", RefType: "branch", RefName: "main"})
+			if err != nil || prepared.ProviderKind != tc.wantKind {
+				t.Fatalf("got kind=%q err=%v, want %q", prepared.ProviderKind, err, tc.wantKind)
+			}
+		})
+	}
+}

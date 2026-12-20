@@ -713,13 +713,13 @@ func TestDefaultMenuSeedsPlaceApplicationCenterFirstInDelivery(t *testing.T) {
 	items := defaultMenuSeeds()
 	var applicationCenter *menuSeed
 	for i := range items {
-		if items[i].ID == "builds" {
+		if items[i].ID == "delivery-applications" {
 			applicationCenter = &items[i]
 			break
 		}
 	}
 	if applicationCenter == nil {
-		t.Fatal("default menu seeds missing builds")
+		t.Fatal("default menu seeds missing delivery-applications")
 	}
 
 	for _, item := range items {
@@ -735,22 +735,26 @@ func TestDefaultMenuSeedsPlaceApplicationCenterFirstInDelivery(t *testing.T) {
 func TestDefaultMenuSeedsGroupDeliveryWorkbenchByUserTask(t *testing.T) {
 	items := defaultMenuSeeds()
 	expected := map[string]string{
-		"builds":                         "delivery",
-		"delivery-overview":              "",
-		"delivery-manifest-library":      "delivery",
-		"delivery-onboarding":            "delivery",
-		"release-board":                  "delivery",
-		"delivery-testing":               "delivery",
-		"delivery-analysis":              "delivery",
-		"release-bundles":                "delivery-records",
-		"releases":                       "delivery-records",
-		"delivery-templates":             "delivery-platform",
-		"delivery-infrastructure":        "delivery-platform",
-		"delivery-blueprints":            "delivery-platform",
-		"build-templates":                "delivery-platform",
-		"workflow-templates":             "delivery-platform",
-		"delivery-environment-directory": "delivery-platform",
-		"registries":                     "delivery-platform",
+		"delivery-overview":             "",
+		"delivery-applications":         "delivery",
+		"delivery-workflows":            "delivery",
+		"delivery-batches":              "delivery",
+		"delivery-execution-tasks":      "delivery",
+		"delivery-analysis":             "delivery",
+		"delivery-test-plans":           "delivery-quality-artifacts",
+		"delivery-test-runs":            "delivery-quality-artifacts",
+		"delivery-quality-gates":        "delivery-quality-artifacts",
+		"delivery-release-bundles":      "delivery-quality-artifacts",
+		"delivery-artifacts":            "delivery-quality-artifacts",
+		"delivery-channels":             "delivery-quality-artifacts",
+		"delivery-blueprints":           "delivery-templates",
+		"delivery-deployment-templates": "delivery-templates",
+		"delivery-build-templates":      "delivery-templates",
+		"delivery-workflow-templates":   "delivery-templates",
+		"delivery-environments":         "delivery-platform",
+		"delivery-registries":           "delivery-platform",
+		"delivery-runners":              "delivery-platform",
+		"delivery-signing-keys":         "delivery-platform",
 	}
 	for _, item := range items {
 		section, ok := expected[item.ID]

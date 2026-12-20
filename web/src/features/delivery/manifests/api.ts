@@ -147,7 +147,7 @@ export const manifestApi = {
     ),
   deploymentAction: (
     id: string,
-    action: 'reconcile' | 'repair' | 'adopt' | 'rollback',
+    action: 'reconcile' | 'repair' | 'adopt' | 'rollback' | 'delete',
     input: Record<string, unknown>,
   ) =>
     unwrap(

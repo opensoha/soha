@@ -6,7 +6,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { DeliveryTestingPage } from '../workbench/testing-page'
+import { DeliveryTestPlansPage } from './plans-page'
+import { DeliveryTestRunsPage } from './runs-page'
+import { DeliveryQualityGatesPage } from './gates-page'
 import { sanitizeReturnTo } from './api'
 
 const apiMocks = vi.hoisted(() => ({
@@ -71,7 +73,7 @@ afterEach(async () => {
   vi.clearAllMocks()
 })
 
-async function renderTesting(initialEntry: string) {
+async function renderTesting(node: React.ReactNode, initialEntry: string) {
   const container = document.createElement('div')
   document.body.appendChild(container)
   const root = createRoot(container)
@@ -81,9 +83,7 @@ async function renderTesting(initialEntry: string) {
     root.render(
       <AntdApp>
         <QueryClientProvider client={queryClient}>
-          <MemoryRouter initialEntries={[initialEntry]}>
-            <DeliveryTestingPage />
-          </MemoryRouter>
+          <MemoryRouter initialEntries={[initialEntry]}>{node}</MemoryRouter>
         </QueryClientProvider>
       </AntdApp>,
     )
@@ -94,8 +94,8 @@ async function renderTesting(initialEntry: string) {
   return container
 }
 
-describe('First-Class Testing Center', () => {
-  it('renders 3 conjunction-free tabs and preserves safe returnTo context', async () => {
+describe('Standalone Delivery Testing Pages', () => {
+  it('renders standalone test plans page and preserves safe returnTo context', async () => {
     apiMocks.get.mockImplementation((url: string) => {
       if (url.startsWith('/delivery/test-plans')) {
         return Promise.resolve({
@@ -122,13 +122,11 @@ describe('First-Class Testing Center', () => {
     })
 
     const container = await renderTesting(
-      '/delivery/testing?view=plans&returnTo=%2Fapplications%2Fapp-1%3Ftab%3Dservices%26serviceId%3Dsvc-1',
+      <DeliveryTestPlansPage />,
+      '/delivery/test-plans?returnTo=%2Fapplications%2Fapp-1%3Ftab%3Dservices%26serviceId%3Dsvc-1',
     )
-    const tabLabels = Array.from(container.querySelectorAll('[role="tab"]')).map(
-      (node) => node.textContent?.trim() ?? '',
-    )
-    expect(tabLabels).toEqual(['测试计划', '执行记录', '质量门禁'])
-    expect(tabLabels.every((label) => !label.includes('与'))).toBe(true)
+    expect(container.querySelector('.soha-page')).not.toBeNull()
+    expect(container.querySelector('[role="tab"]')).toBeNull()
     expect(container.textContent).toContain('返回原服务')
     expect(container.textContent).toContain('订单接口冒烟')
     expect(container.textContent).toContain('os=linux')
@@ -194,7 +192,7 @@ describe('First-Class Testing Center', () => {
       return Promise.resolve({ data: [] })
     })
 
-    const container = await renderTesting('/delivery/testing?view=runs')
+    const container = await renderTesting(<DeliveryTestRunsPage />, '/delivery/test-runs')
     expect(container.textContent).toContain('调试通过（仅排障）')
     expect(container.textContent).toContain('可晋级通过（已证实实测版本）')
     expect(container.textContent).toContain('sha256:v1')
@@ -233,7 +231,7 @@ describe('First-Class Testing Center', () => {
       return Promise.resolve({ data: [] })
     })
 
-    const container = await renderTesting('/delivery/testing?view=gates')
+    const container = await renderTesting(<DeliveryQualityGatesPage />, '/delivery/quality-gates')
     expect(container.textContent).toContain('禁止晋级')
     expect(container.textContent).toContain('订单接口冒烟')
     expect(container.textContent).toContain('仅排障（不可晋级）')

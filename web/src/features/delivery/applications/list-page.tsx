@@ -1,15 +1,14 @@
 import { lazy, Suspense, useId, useMemo } from 'react'
 import './catalog.css'
-import { App, Button, Card, Dropdown, Input, Modal, Segmented, Select, Typography } from 'antd'
+import { App, Button, Card, Dropdown, Segmented, Select, Typography } from 'antd'
 import { AnimatedIcon } from '@/components/animated-icon'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   ManagementIconButton,
-  ManagementRefreshButton,
   ManagementState,
 } from '@/components/management-list'
-import { scrollableModalBodyStyle, viewportModalStyle, operationModalStyles } from '@/components/modal-styles'
-import { BooleanTag, MetadataTag } from '@/components/status-tag'
+import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
+import { MetadataTag } from '@/components/status-tag'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { useAuthStore } from '@/stores/auth-store'
 import { usePreferencesStore } from '@/stores/preferences-store'
@@ -21,6 +20,7 @@ import {
   splitApplicationGroups,
   useApplicationCenterState,
 } from '../application-center-model'
+import { DeliveryFormInspector } from '../shared/delivery-form-inspector'
 import type { ApplicationServiceKind, DeliveryApplication } from '../types'
 
 const { Text } = Typography
@@ -134,52 +134,56 @@ export function ApplicationsPage() {
           className="soha-application-center-results"
           aria-labelledby={`${catalogId}-heading`}
         >
-          <h1 className="soha-application-center-heading" id={`${catalogId}-heading`}>
+          <h1
+            className="soha-application-center-heading soha-application-center-sr-only"
+            id={`${catalogId}-heading`}
+          >
             应用中心
           </h1>
           <div className="soha-application-center-panel">
-            <Card
-              variant="outlined"
-              className="soha-management-query-card"
-              classNames={{ body: 'soha-application-center-toolbar' }}
-            >
-              <Segmented<NonNullable<ApplicationListFilters['scope']>>
-                aria-label="应用列表范围"
-                name={`${catalogId}-scope`}
-                value={filters.scope ?? 'all'}
-                options={[
+            <WorkbenchListToolbar
+              search={{
+                value: filters.search ?? '',
+                onChange: (value) => setFilters(userId, { ...filters, search: value }),
+                placeholder: '搜索应用或服务类型',
+                ariaLabel: '搜索应用或服务类型',
+              }}
+              segments={{
+                'aria-label': '应用列表范围',
+                name: `${catalogId}-scope`,
+                value: filters.scope ?? 'all',
+                options: [
                   { value: 'all', label: '全部应用' },
                   { value: 'favorites', label: '我的收藏' },
                   { value: 'recent', label: '最近访问' },
-                ]}
-                onChange={(scope) => setFilters(userId, { ...filters, scope })}
-              />
-              <div className="soha-application-center-controls">
-                <div className="soha-application-center-filters">
-                  <Input
-                    aria-label="搜索应用或服务类型"
-                    placeholder="搜索应用或服务类型"
-                    prefix={<AnimatedIcon name="search" />}
-                    allowClear
-                    value={filters.search ?? ''}
-                    onChange={(event) =>
-                      setFilters(userId, { ...filters, search: event.target.value })
-                    }
-                  />
-                  <Select
-                    aria-label="应用分组"
-                    value={filters.group ?? 'all'}
-                    showSearch={{ optionFilterProp: 'label' }}
-                    options={[
-                      { label: '全部分组', value: 'all' },
-                      { label: '未分组', value: 'unassigned' },
-                      ...managementState.applicationGroupOptions.map((group) => ({
-                        label: group,
-                        value: group,
-                      })),
-                    ]}
-                    onChange={(group) => setFilters(userId, { ...filters, group })}
-                  />
+                ],
+                onChange: (scope) =>
+                  setFilters(userId, {
+                    ...filters,
+                    scope: scope as NonNullable<ApplicationListFilters['scope']>,
+                  }),
+              }}
+              leadingExtra={
+                <Select
+                  aria-label="应用分组"
+                  value={filters.group ?? 'all'}
+                  showSearch={{ optionFilterProp: 'label' }}
+                  options={[
+                    { label: '全部分组', value: 'all' },
+                    { label: '未分组', value: 'unassigned' },
+                    ...managementState.applicationGroupOptions.map((group) => ({
+                      label: group,
+                      value: group,
+                    })),
+                  ]}
+                  onChange={(group) => setFilters(userId, { ...filters, group })}
+                />
+              }
+              onRefresh={() => void applicationsQuery.refetch()}
+              refreshing={applicationsQuery.isFetching}
+              refreshLabel="刷新应用"
+              actions={
+                <>
                   <Segmented<NonNullable<ApplicationListFilters['view']>>
                     aria-label="应用显示方式"
                     name={`${catalogId}-view`}
@@ -208,14 +212,6 @@ export function ApplicationsPage() {
                     ]}
                     onChange={(view) => setFilters(userId, { ...filters, view })}
                   />
-                </div>
-                <div className="soha-application-center-toolbar__actions">
-                  <ManagementRefreshButton
-                    tooltip="刷新"
-                    aria-label="刷新应用"
-                    loading={applicationsQuery.isFetching}
-                    onClick={() => void applicationsQuery.refetch()}
-                  />
                   {canImport ? (
                     <Button
                       icon={<AnimatedIcon name="import" />}
@@ -229,13 +225,17 @@ export function ApplicationsPage() {
                     </Button>
                   ) : null}
                   {managementState.canCreateApplication ? (
-                    <Button type="primary" icon={<AnimatedIcon name="plus" />} onClick={openCreateApplication}>
+                    <Button
+                      type="primary"
+                      icon={<AnimatedIcon name="plus" />}
+                      onClick={openCreateApplication}
+                    >
                       创建应用
                     </Button>
                   ) : null}
-                </div>
-              </div>
-            </Card>
+                </>
+              }
+            />
 
             {applicationsQuery.isLoading ? (
               <ManagementState compact bordered={false} kind="loading" title="正在加载应用" />
@@ -297,7 +297,7 @@ export function ApplicationsPage() {
                 }
                 role="list"
               >
-                {visibleRows.map(({ app, groups, kinds }) => {
+                {visibleRows.map(({ app, groups }) => {
                   const applicationPath = `/applications/${encodeURIComponent(app.id)}`
                   const isFavorite = favorites.includes(app.id)
                   return (
@@ -308,99 +308,117 @@ export function ApplicationsPage() {
                       size="small"
                     >
                       <div className="soha-application-card__header">
-                        <Link className="soha-application-card__link" to={applicationPath}>
+                        <Link
+                          className="soha-application-card__link"
+                          to={applicationPath}
+                          aria-label={app.name}
+                        >
                           <span className="soha-application-card__icon" aria-hidden="true">
                             <AnimatedIcon name="cluster" />
                           </span>
                           <span className="soha-application-card__identity">
-                            <Text strong ellipsis title={app.name}>
-                              {app.name}
-                            </Text>
-                            <Text type="secondary" ellipsis title={app.description}>
-                              {app.description || '暂无备注'}
-                            </Text>
+                            <span className="soha-application-card__title-row">
+                              <Text strong ellipsis title={app.name}>
+                                {app.name}
+                              </Text>
+                              {!app.enabled ? <MetadataTag label="已停用" /> : null}
+                            </span>
+                            {app.description ? (
+                              <Text type="secondary" ellipsis title={app.description}>
+                                {app.description}
+                              </Text>
+                            ) : null}
                           </span>
                         </Link>
-                        {userId ? (
-                          <ManagementIconButton
-                            className="soha-application-card__favorite"
-                            aria-label={`${isFavorite ? '取消收藏' : '收藏'} ${app.name}`}
-                            aria-pressed={isFavorite}
-                            icon={isFavorite ? <AnimatedIcon name="star-filled" /> : <AnimatedIcon name="star" />}
-                            tooltip={isFavorite ? '取消收藏' : '收藏到当前浏览器'}
-                            onClick={() => toggleFavorite(userId, app.id)}
-                          />
-                        ) : null}
-                        {managementState.canUpdateApplication ||
-                        managementState.canDeleteApplication ? (
-                          <Dropdown
-                            trigger={['click']}
-                            menu={{
-                              items: [
-                                ...(managementState.canUpdateApplication
-                                  ? [{ key: 'edit', label: '编辑', icon: <AnimatedIcon name="pencil" /> }]
-                                  : []),
-                                ...(managementState.canDeleteApplication
-                                  ? [
-                                      {
-                                        key: 'delete',
-                                        label: '删除',
-                                        danger: true,
-                                        icon: <AnimatedIcon name="trash-2" />,
-                                      },
-                                    ]
-                                  : []),
-                              ],
-                              onClick: ({ key }) => {
-                                if (key === 'edit') {
-                                  openEditApplication(app)
-                                  return
-                                }
-                                modal.confirm({
-                                  title: '确认删除应用？',
-                                  content: `将删除 ${app.name} 及其环境、部署配置和历史记录，且不可恢复。集群中的实际工作负载不会卸载。`,
-                                  okText: '删除',
-                                  cancelText: '取消',
-                                  okButtonProps: { danger: true },
-                                  onOk: () => managementState.deleteAppMutation.mutateAsync(app.id),
-                                })
-                              },
-                            }}
-                          >
+                        <div className="soha-application-card__actions">
+                          {userId ? (
                             <ManagementIconButton
-                              className="soha-application-card__more"
-                              aria-label={`管理 ${app.name}`}
-                              icon={<AnimatedIcon name="more-vertical" />}
-                              tooltip="更多操作"
+                              className="soha-application-card__favorite"
+                              aria-label={`${isFavorite ? '取消收藏' : '收藏'} ${app.name}`}
+                              aria-pressed={isFavorite}
+                              icon={
+                                isFavorite ? (
+                                  <AnimatedIcon name="star-filled" />
+                                ) : (
+                                  <AnimatedIcon name="star" />
+                                )
+                              }
+                              tooltip={isFavorite ? '取消收藏' : '收藏到当前浏览器'}
+                              onClick={() => toggleFavorite(userId, app.id)}
                             />
-                          </Dropdown>
-                        ) : null}
+                          ) : null}
+                          {managementState.canUpdateApplication ||
+                          managementState.canDeleteApplication ? (
+                            <Dropdown
+                              trigger={['click']}
+                              menu={{
+                                items: [
+                                  ...(managementState.canUpdateApplication
+                                    ? [
+                                        {
+                                          key: 'edit',
+                                          label: '编辑',
+                                          icon: <AnimatedIcon name="pencil" />,
+                                        },
+                                      ]
+                                    : []),
+                                  ...(managementState.canDeleteApplication
+                                    ? [
+                                        {
+                                          key: 'delete',
+                                          label: '删除',
+                                          danger: true,
+                                          icon: <AnimatedIcon name="trash-2" />,
+                                        },
+                                      ]
+                                    : []),
+                                ],
+                                onClick: ({ key }) => {
+                                  if (key === 'edit') {
+                                    openEditApplication(app)
+                                    return
+                                  }
+                                  modal.confirm({
+                                    title: '确认删除应用？',
+                                    content: `将删除 ${app.name} 及其环境、部署配置和历史记录，且不可恢复。集群中的实际工作负载不会卸载。`,
+                                    okText: '删除',
+                                    cancelText: '取消',
+                                    okButtonProps: { danger: true },
+                                    onOk: () => managementState.deleteAppMutation.mutateAsync(app.id),
+                                  })
+                                },
+                              }}
+                            >
+                              <ManagementIconButton
+                                className="soha-application-card__more"
+                                aria-label={`管理 ${app.name}`}
+                                icon={<AnimatedIcon name="more-vertical" />}
+                                tooltip="更多操作"
+                              />
+                            </Dropdown>
+                          ) : null}
+                        </div>
                       </div>
-                      <div className="soha-application-card__status">
-                        <BooleanTag value={app.enabled} trueLabel="已启用" falseLabel="已停用" />
-                        {canViewServices ? (
-                          <Text type="secondary">
-                            {app.serviceCount !== undefined
-                              ? `${app.serviceCount} 个服务`
-                              : '服务数量不可用'}
-                          </Text>
-                        ) : null}
-                      </div>
-                      <div className="soha-application-card__metadata">
-                        {kinds.map((kind) => (
-                          <MetadataTag key={kind} label={SERVICE_KIND_LABELS[kind] ?? kind} />
-                        ))}
-                        <Text type="secondary" ellipsis title={groups.join(' / ') || '未分组'}>
-                          {groups.length > 1
-                            ? `${groups[0]} +${groups.length - 1}`
-                            : groups[0] || '未分组'}
-                        </Text>
-                      </div>
-                      <div className="soha-application-card__footer">
-                        <Link to={applicationPath} aria-label={`查看应用 ${app.name}`}>
-                          查看应用 <AnimatedIcon name="arrow-right" />
-                        </Link>
-                      </div>
+                      {(canViewServices || groups.length > 0) ? (
+                        <div className="soha-application-card__meta">
+                          {canViewServices ? (
+                            <Text type="secondary">
+                              {app.serviceCount !== undefined
+                                ? `${app.serviceCount} 个服务`
+                                : '服务数量不可用'}
+                            </Text>
+                          ) : (
+                            <span />
+                          )}
+                          {groups.length > 0 ? (
+                            <Text type="secondary" ellipsis title={groups.join(' / ')}>
+                              {groups.length > 1
+                                ? `${groups[0]} +${groups.length - 1}`
+                                : groups[0]}
+                            </Text>
+                          ) : null}
+                        </div>
+                      ) : null}
                     </Card>
                   )
                 })}
@@ -432,15 +450,12 @@ export function ApplicationsPage() {
           )}
         </Suspense>
       ) : null}
-      <Modal
+      <DeliveryFormInspector
         title="创建应用"
         open={entryOpen}
-        onCancel={closeApplicationEntry}
+        onClose={closeApplicationEntry}
         footer={null}
-        destroyOnHidden
         width={560}
-        style={viewportModalStyle}
-        styles={{ ...operationModalStyles, body: scrollableModalBodyStyle }}
       >
         {managementState.canCreateApplication ? (
           <ApplicationForm
@@ -455,7 +470,7 @@ export function ApplicationsPage() {
         ) : (
           <ManagementState compact kind="no-permission" title="无权创建应用" />
         )}
-      </Modal>
+      </DeliveryFormInspector>
     </>
   )
 }

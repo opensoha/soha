@@ -24,21 +24,6 @@ export function runtimeEvidencePath(item: TemplateUsageRuntimeItem) {
       highlight: item.releaseBundleId || item.id,
     })
   }
-  if (item.kind === 'workflow') {
-    return withParams(`/workflows/${encoded(item.id)}`, {
-      highlight: item.id,
-    })
-  }
-  if (item.kind === 'release') {
-    return withParams(`/releases/${encoded(item.id)}`, {
-      highlight: item.id,
-    })
-  }
-  if (item.kind === 'build') {
-    return withParams(`/builds/${encoded(item.id)}`, {
-      highlight: item.id,
-    })
-  }
   if (item.applicationEnvironmentId && item.applicationId) {
     return withParams(`/applications/${encoded(item.applicationId)}`, {
       tab: 'services',

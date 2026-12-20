@@ -17,6 +17,10 @@ import (
 // install/upgrade/rollback, including hooks. It never evaluates source templates
 // again. The original source digest remains part of the delivery snapshot.
 func FrozenChartArchive(original []byte, manifest string, hooks []string) ([]byte, error) {
+	return FrozenChartArchiveWithOptions(original, manifest, hooks, ChartValidationOptions{})
+}
+
+func FrozenChartArchiveWithOptions(original []byte, manifest string, hooks []string, opts ChartValidationOptions) ([]byte, error) {
 	if len(manifest) > 2<<20 || len(hooks) > 50 {
 		return nil, errors.New("helm rendered resources exceed the snapshot limit")
 	}
@@ -27,7 +31,7 @@ func FrozenChartArchive(original []byte, manifest string, hooks []string) ([]byt
 	if total > 4<<20 {
 		return nil, errors.New("helm rendered hooks exceed the snapshot limit")
 	}
-	if err := ValidateChartArchive(original); err != nil {
+	if err := ValidateChartArchiveWithOptions(original, opts); err != nil {
 		return nil, err
 	}
 	metadata, err := chartMetadata(original)
@@ -42,6 +46,13 @@ func FrozenChartArchive(original []byte, manifest string, hooks []string) ([]byt
 	files := []struct{ name, content string }{{"Chart.yaml", string(metadataBytes)}, {"values.yaml", "{}\n"}, {"templates/resources.yaml", "{{ print " + strconv.Quote(manifest) + " }}"}}
 	for index, hook := range hooks {
 		files = append(files, struct{ name, content string }{fmt.Sprintf("templates/hook-%d.yaml", index), "{{ print " + strconv.Quote(hook) + " }}"})
+	}
+	if opts.AllowCRDs {
+		crdFiles, err := extractChartCRDs(original)
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, crdFiles...)
 	}
 	var buffer bytes.Buffer
 	zip := gzip.NewWriter(&buffer)
@@ -61,6 +72,36 @@ func FrozenChartArchive(original []byte, manifest string, hooks []string) ([]byt
 		return nil, err
 	}
 	return buffer.Bytes(), nil
+}
+
+func extractChartCRDs(content []byte) ([]struct{ name, content string }, error) {
+	zip, err := gzip.NewReader(bytes.NewReader(content))
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = zip.Close() }()
+	reader := tar.NewReader(zip)
+	var out []struct{ name, content string }
+	for {
+		header, err := reader.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return nil, err
+		}
+		if header.Typeflag != tar.TypeReg {
+			continue
+		}
+		if _, rel, ok := strings.Cut(header.Name, "/crds/"); ok && rel != "" {
+			data, err := io.ReadAll(io.LimitReader(reader, MaxChartExpandedBytes))
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, struct{ name, content string }{"crds/" + rel, string(data)})
+		}
+	}
+	return out, nil
 }
 
 func chartMetadata(content []byte) (map[string]any, error) {

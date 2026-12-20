@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	openapi_types "github.com/oapi-codegen/runtime/types"
 	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
@@ -92,6 +93,48 @@ func (c *Client) ListRepositoryTags(ctx context.Context, repositoryID, search st
 		items = append(items, sohaapi.SourceTag{Name: item.Name, CommitID: item.Commit.ID})
 	}
 	return items, nil
+}
+
+func (c *Client) ListRepositoryCommits(ctx context.Context, repositoryID, ref, search string, page, limit int) (sohaapi.SourceCommitListEnvelope, error) {
+	if err := c.validateConfigured(); err != nil {
+		return sohaapi.SourceCommitListEnvelope{}, err
+	}
+	repositoryID = strings.TrimSpace(repositoryID)
+	if repositoryID == "" {
+		return sohaapi.SourceCommitListEnvelope{}, fmt.Errorf("%w: gitlab repository id is required", apperrors.ErrInvalidArgument)
+	}
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 || limit > 100 {
+		limit = 50
+	}
+	params := url.Values{
+		"page":     {strconv.Itoa(page)},
+		"per_page": {strconv.Itoa(limit + 1)},
+	}
+	if value := strings.TrimSpace(ref); value != "" {
+		params.Set("ref_name", value)
+	}
+	if value := strings.TrimSpace(search); value != "" {
+		params.Set("search", value)
+	}
+	var response []commitResponse
+	if err := c.get(ctx, "/projects/"+url.PathEscape(repositoryID)+"/repository/commits", params, &response); err != nil {
+		return sohaapi.SourceCommitListEnvelope{}, err
+	}
+	hasMore := len(response) > limit
+	if hasMore {
+		response = response[:limit]
+	}
+	items := make([]sohaapi.SourceCommit, 0, len(response))
+	for _, item := range response {
+		items = append(items, sohaapi.SourceCommit{
+			ID: item.ID, ShortID: item.ShortID, Title: item.Title, Message: item.Message,
+			AuthorName: item.AuthorName, AuthorEmail: openapi_types.Email(item.AuthorEmail), CommittedAt: item.CommittedDate, WebURL: item.WebURL,
+		})
+	}
+	return sohaapi.SourceCommitListEnvelope{Items: items, Page: page, Limit: limit, HasMore: hasMore}, nil
 }
 
 func (c *Client) listRepositoryReferences(ctx context.Context, repositoryID, search string, limit int, kind string, out *[]branchResponse) error {

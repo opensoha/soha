@@ -207,7 +207,7 @@ export function WorkflowTemplatesPage() {
               onClick={() => {
                 if (recipe && shown)
                   navigate(
-                    `/release-board?${new URLSearchParams({ create: 'workflow', templateId: shown.id, templateVersion: String(selectedVersion) })}`,
+                    `/delivery/workflows?${new URLSearchParams({ create: 'workflow', templateId: shown.id, templateVersion: String(selectedVersion) })}`,
                   )
                 else if (shown) setUsingVersion(shown)
               }}

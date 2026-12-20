@@ -3,7 +3,6 @@ import { useMemo, useState, type Key } from 'react'
 import {
   Button,
   Checkbox,
-  Drawer,
   Input,
   InputNumber,
   Select,
@@ -25,6 +24,7 @@ import type {
 } from '@opensoha/contracts/gen/ts/sohaapi'
 import { AdminTable } from '@/components/admin-table'
 import { ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { StatusTag } from '@/components/status-tag'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
@@ -283,12 +283,12 @@ export function TemplateAdoptionDrawer({
     })
   }
   return (
-    <Drawer
+    <SplitInspector
       open
       title={`模板采用 · ${scope.templateId}`}
-      size="min(1180px, 100vw)"
+      width={760}
+      defaultWide
       onClose={onClose}
-      className="soha-template-adoption"
       footer={
         <div className="soha-template-adoption__footer">
           <Space wrap>
@@ -298,7 +298,7 @@ export function TemplateAdoptionDrawer({
                 重新选择应用
               </Button>
             ) : null}
-            <Link to="/execution-history">核对交付批次</Link>
+            <Link to="/delivery/batches">核对交付批次</Link>
           </Space>
           <Space wrap>
             {!result ? (
@@ -348,6 +348,7 @@ export function TemplateAdoptionDrawer({
         </div>
       }
     >
+      <div className="soha-template-adoption">
       <Space orientation="vertical" size={20} className="soha-template-adoption__full">
         <Steps
           current={batch.isSuccess ? 2 : result ? 1 : 0}
@@ -694,6 +695,7 @@ export function TemplateAdoptionDrawer({
           </>
         )}
       </Space>
-    </Drawer>
+      </div>
+    </SplitInspector>
   )
 }
