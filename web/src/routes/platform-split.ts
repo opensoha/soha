@@ -2,13 +2,18 @@ import { matchPath, type PathMatch } from 'react-router-dom'
 import { registeredRouteDefinitions } from './registry'
 import type { ResolvedAppRouteDefinition } from './route-types'
 
-export type SplitDetailDomain = 'platform' | 'compute'
+export type SplitDetailDomain = 'platform' | 'compute' | 'delivery'
 
 const EXCLUDED_SPLIT_DETAIL_IDS = new Set(['extensions-group-detail'])
 const COMPUTE_SPLIT_DETAIL_IDS = new Set([
   'virtualization-workbench-vm-detail',
   'docker-workbench-host-detail',
   'docker-workbench-project-detail',
+])
+const DELIVERY_SPLIT_DETAIL_IDS = new Set([
+  'delivery-batch-detail',
+  'release-bundles-detail',
+  'execution-tasks-detail',
 ])
 
 export const splitDetailDefinitions: readonly ResolvedAppRouteDefinition[] =
@@ -20,7 +25,8 @@ export const splitDetailDefinitions: readonly ResolvedAppRouteDefinition[] =
       definition.meta.path.includes(':') &&
       ((definition.meta.group === 'platform' &&
         !EXCLUDED_SPLIT_DETAIL_IDS.has(definition.meta.id)) ||
-        COMPUTE_SPLIT_DETAIL_IDS.has(definition.meta.id)),
+        COMPUTE_SPLIT_DETAIL_IDS.has(definition.meta.id) ||
+        DELIVERY_SPLIT_DETAIL_IDS.has(definition.meta.id)),
   )
 
 /** Backwards-compatible alias kept for existing K8s consumers and tests. */
@@ -29,7 +35,9 @@ export const platformSplitDetailDefinitions = splitDetailDefinitions
 const splitDetailIds = new Set(splitDetailDefinitions.map((definition) => definition.meta.id))
 
 export function getSplitDetailDomain(definition: ResolvedAppRouteDefinition): SplitDetailDomain {
-  return definition.meta.group === 'compute' ? 'compute' : 'platform'
+  if (definition.meta.group === 'compute') return 'compute'
+  if (definition.meta.group === 'delivery') return 'delivery'
+  return 'platform'
 }
 
 export function isSplitDetailDefinition(definition: ResolvedAppRouteDefinition): boolean {

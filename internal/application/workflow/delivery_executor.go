@@ -70,7 +70,13 @@ func (e *dagRunExecutor) advanceDeliveryRun(ctx context.Context, repo DeliveryRe
 		return err
 	}
 	if state.run.StopReason != "" {
-		return e.cancelDeliveryNodes(ctx, repo, state)
+		if err := e.cancelDeliveryNodes(ctx, repo, state); err != nil {
+			return err
+		}
+		if state.run.StopReason == "failure" {
+			return e.advanceDeliveryRecoveryNodes(ctx, repo, batch, state)
+		}
+		return nil
 	}
 	if err := e.executeDeliveryNodes(ctx, repo, state, activeDeliveryNodes(state)); err != nil {
 		return err
@@ -79,7 +85,13 @@ func (e *dagRunExecutor) advanceDeliveryRun(ctx context.Context, repo DeliveryRe
 		return err
 	}
 	if state.run.StopReason != "" {
-		return e.cancelDeliveryNodes(ctx, repo, state)
+		if err := e.cancelDeliveryNodes(ctx, repo, state); err != nil {
+			return err
+		}
+		if state.run.StopReason == "failure" {
+			return e.advanceDeliveryRecoveryNodes(ctx, repo, batch, state)
+		}
+		return nil
 	}
 	ready, _ := state.collectReadyNodes()
 	limit := min(batch.Definition.MaxConcurrency, e.nodes.parallelism) - len(activeDeliveryNodes(state))
@@ -101,9 +113,45 @@ func (e *dagRunExecutor) advanceDeliveryRun(ctx context.Context, repo DeliveryRe
 		return err
 	}
 	if state.run.StopReason != "" {
-		return e.cancelDeliveryNodes(ctx, repo, state)
+		if err := e.cancelDeliveryNodes(ctx, repo, state); err != nil {
+			return err
+		}
+		if state.run.StopReason == "failure" {
+			return e.advanceDeliveryRecoveryNodes(ctx, repo, batch, state)
+		}
+		return nil
 	}
 	return nil
+}
+
+func (e *dagRunExecutor) advanceDeliveryRecoveryNodes(ctx context.Context, repo DeliveryRepository, batch domainworkflow.DeliveryBatch, state *dagRunState) error {
+	var recovery []dagWorkflowNode
+	for range len(state.definition.Nodes) + 1 {
+		ready, progressed := state.collectReadyNodes()
+		recovery = recovery[:0]
+		for _, node := range ready {
+			if isRecoveryDeliveryStage(node.Stage) {
+				recovery = append(recovery, node)
+			}
+		}
+		if len(recovery) > 0 || !progressed {
+			break
+		}
+	}
+	limit := min(batch.Definition.MaxConcurrency, e.nodes.parallelism) - len(activeDeliveryNodes(state))
+	if limit <= 0 || len(recovery) == 0 {
+		return nil
+	}
+	recovery = recovery[:min(len(recovery), limit)]
+	state.markNodesRunning(recovery)
+	if err := e.persistDeliveryRun(ctx, repo, state, false); err != nil {
+		return err
+	}
+	return e.executeDeliveryNodes(ctx, repo, state, recovery)
+}
+
+func isRecoveryDeliveryStage(stage string) bool {
+	return stage == "rollback" || stage == "notify"
 }
 
 func (e *dagRunExecutor) executeDeliveryNodes(ctx context.Context, repo DeliveryRepository, state *dagRunState, nodes []dagWorkflowNode) error {
@@ -169,6 +217,9 @@ func (e *dagRunExecutor) cancelDeliveryNodes(ctx context.Context, repo DeliveryR
 		if entry.Status != "pending" && entry.Status != "" {
 			continue
 		}
+		if state.run.StopReason == "failure" && isRecoveryDeliveryStage(node.Stage) {
+			continue
+		}
 		entry.Status, entry.Summary = "canceled", "not dispatched because this delivery was stopped"
 		entry.FinishedAt = time.Now().UTC().Format(time.RFC3339)
 		state.nodeRuns[node.ID], state.statuses[node.ID] = entry, entry.Status
@@ -191,9 +242,20 @@ func deliveryRunStatus(batch domainworkflow.DeliveryBatch, state *dagRunState) s
 	active := activeDeliveryNodes(state)
 	if state.run.StopReason != "" {
 		if len(active) > 0 {
-			return "canceling"
+			for _, node := range active {
+				if state.run.StopReason != "failure" || !isRecoveryDeliveryStage(node.Stage) {
+					return "canceling"
+				}
+			}
+			return workflowStatusWaitingExecution
 		}
 		if state.run.StopReason == "failure" {
+			for _, node := range state.definition.Nodes {
+				status := state.nodeRuns[node.ID].Status
+				if isRecoveryDeliveryStage(node.Stage) && (status == "" || status == "pending") {
+					return "running"
+				}
+			}
 			return "failed"
 		}
 		return "canceled"
@@ -215,7 +277,11 @@ func deliveryRunStatus(batch domainworkflow.DeliveryBatch, state *dagRunState) s
 		if target.Target.Action == "build" {
 			last = target.Target.ID + ":done"
 		} else if _, hasHealth := state.nodeRuns[last]; !hasHealth {
-			last = target.Target.ID + ":deploy"
+			if _, hasPublish := state.nodeRuns[target.Target.ID+":publish"]; hasPublish {
+				last = target.Target.ID + ":publish"
+			} else {
+				last = target.Target.ID + ":deploy"
+			}
 		}
 		if state.nodeRuns[last].Status == "completed" {
 			completed++

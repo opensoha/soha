@@ -48,6 +48,9 @@
           ],
           "type": "string"
         },
+        "notification": {
+          "$ref": "#/$defs/DeliveryNotificationConfig"
+        },
         "schemaVersion": {
           "enum": [
             1,
@@ -813,6 +816,37 @@
       ],
       "type": "object"
     },
+    "DeliveryNotificationConfig": {
+      "additionalProperties": false,
+      "properties": {
+        "channelIds": {
+          "items": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maxItems": 20,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "onFailure": {
+          "default": true,
+          "type": "boolean",
+          "x-go-pointer": true
+        },
+        "onSuccess": {
+          "default": true,
+          "type": "boolean",
+          "x-go-pointer": true
+        },
+        "policyId": {
+          "maxLength": 128,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
     "DeliveryTargetInput": {
       "additionalProperties": false,
       "allOf": [
@@ -1002,6 +1036,9 @@
           "maxLength": 160,
           "minLength": 1,
           "type": "string"
+        },
+        "notification": {
+          "$ref": "#/$defs/DeliveryNotificationConfig"
         },
         "stages": {
           "description": "Optional dynamic delivery stages resolved from a v2 workflow template or explicit workflow definition. Defaults to standard build, plan, deploy, health when omitted; environment floor policies cannot be bypassed.",
@@ -1223,12 +1260,35 @@
           "minLength": 1,
           "type": "string"
         },
+        "chartPath": {
+          "maxLength": 512,
+          "minLength": 1,
+          "type": "string"
+        },
         "connectionId": {
           "minLength": 1,
           "type": "string"
         },
         "digest": {
           "pattern": "^sha256:[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "gitRef": {
+          "maxLength": 255,
+          "minLength": 1,
+          "type": "string"
+        },
+        "gitRefType": {
+          "enum": [
+            "branch",
+            "tag",
+            "commit"
+          ],
+          "type": "string"
+        },
+        "gitRepositoryId": {
+          "maxLength": 128,
+          "minLength": 1,
           "type": "string"
         },
         "repositoryUrl": {
@@ -1239,6 +1299,14 @@
         "secretRefs": {
           "$ref": "#/$defs/SecretReferenceMap",
           "description": "Application-authorized CHART_USERNAME, CHART_PASSWORD and optional CHART_CA_CERT references. Credentials are resolved only for the selected source."
+        },
+        "sourceType": {
+          "enum": [
+            "repository",
+            "oci",
+            "git"
+          ],
+          "type": "string"
         },
         "values": {
           "$ref": "#/$defs/TemplateParameterValues"

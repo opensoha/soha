@@ -1,6 +1,9 @@
 package docker
 
 import (
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"strings"
 	"testing"
 	"time"
@@ -111,12 +114,12 @@ func composeProjectionPermissions() *appaccess.PermissionResolver {
 	}})
 }
 
-func TestDockerDeliveryRejectsSealedConfigFilesAtDispatch(t *testing.T) {
+func TestDockerDeliveryMaterializesAndHydratesConfigFiles(t *testing.T) {
 	repo := newMemoryDockerRepo()
 	now := time.Now().UTC()
 	repo.hosts["host"] = domaindocker.Host{ID: "host", Status: "online", AgentID: "agent", DockerVersion: "28", ComposeVersion: "2", LastHeartbeatAt: &now}
 	image := "registry.example/web@sha256:" + strings.Repeat("c", 64)
-	repo.projects["project"] = domaindocker.Project{ID: "project", HostID: "host", Slug: "stable", ComposeContent: "services:\n  web:\n    image: " + image + "\n"}
+	repo.projects["project"] = domaindocker.Project{ID: "project", HostID: "host", Slug: "stable", ComposeContent: "services:\n  web:\n    image: " + image + "\n    volumes:\n      - ./config/site.ini:/etc/site.ini:ro\n"}
 	key, err := keyring.NewKey("test", "docker-delivery-config-test-key", now.Add(-time.Hour), nil)
 	require.NoError(t, err)
 	keys, err := keyring.New(key, nil)
@@ -125,48 +128,63 @@ func TestDockerDeliveryRejectsSealedConfigFilesAtDispatch(t *testing.T) {
 	principal := dockerTestPrincipal()
 	frozen, err := s.FreezeDeliveryProject(t.Context(), principal, "host", "project")
 	require.NoError(t, err)
-	digests := map[string]string{"config/site.ini": "sha256:" + strings.Repeat("a", 64)}
+
+	content := []byte("mode=prod\n")
+	sum := sha256.Sum256(content)
+	digest := "sha256:" + hex.EncodeToString(sum[:])
+	digests := map[string]string{"config/site.ini": digest}
+	files := []domaindocker.MaterializedConfigFile{{
+		TargetRelativePath: "config/site.ini",
+		SHA256:             digest,
+		Mode:               "0640",
+		ContentBase64:      base64.StdEncoding.EncodeToString(content),
+	}}
 	mappings := map[string]string{"web": "main"}
-	prepared, err := s.PrepareDeliveryProjectWithConfigFiles(t.Context(), principal, frozen.Ciphertext, mappings, nil, digests)
+
+	// Legacy digest-only seal still fails closed at dispatch because contents are missing.
+	digestOnly, err := s.PrepareDeliveryProjectWithConfigFiles(t.Context(), principal, frozen.Ciphertext, mappings, nil, digests)
+	require.NoError(t, err)
+	snapshot := sohaapi.DockerDeliverySnapshot{
+		DeliveryPlanID: "plan", TargetID: "target", HostID: "host", ProjectID: "project",
+		ProjectDigest: digestOnly.ProjectDigest, RenderedDigest: digestOnly.RenderedDigest, ConfigFileDigests: digests,
+	}
+	run := domainworkflow.Run{ID: "run", Scope: domainworkflow.ScopeDeliveryBatch}
+	deployCtx := domainworkflow.WithNodeExecution(t.Context(), run, domainworkflow.NodeRun{NodeID: "node", TargetID: "target", Stage: "deploy"})
+	_, err = s.QueueDeliveryProject(deployCtx, principal, snapshot, digestOnly.Ciphertext, "delivery_deploy")
+	require.ErrorIs(t, err, apperrors.ErrConflict)
+
+	// Full materialization succeeds, seals contents, queues, and hydrates into Agent payload.
+	prepared, err := s.PrepareDeliveryProjectWithConfigFileContents(t.Context(), principal, frozen.Ciphertext, mappings, nil, digests, files)
 	require.NoError(t, err)
 	require.Equal(t, image, prepared.Images["web"])
 	changed := map[string]string{"config/site.ini": "sha256:" + strings.Repeat("b", 64)}
-	_, err = s.PrepareDeliveryProjectWithConfigFiles(t.Context(), principal, prepared.Ciphertext, mappings, nil, changed)
+	_, err = s.PrepareDeliveryProjectWithConfigFileContents(t.Context(), principal, prepared.Ciphertext, mappings, nil, changed, files)
 	require.ErrorIs(t, err, apperrors.ErrConflict)
 
-	snapshot := sohaapi.DockerDeliverySnapshot{
-		DeliveryPlanID: "plan", TargetID: "target", HostID: "host", ProjectID: "project",
-		ProjectDigest: prepared.ProjectDigest, RenderedDigest: prepared.RenderedDigest, ConfigFileDigests: digests,
-	}
+	snapshot.ProjectDigest = prepared.ProjectDigest
+	snapshot.RenderedDigest = prepared.RenderedDigest
 	originalClaim, err := deliveryProjectClaim(principal, snapshot, "validate")
 	require.NoError(t, err)
-	snapshot.ConfigFileDigests = changed
-	changedClaim, err := deliveryProjectClaim(principal, snapshot, "validate")
+	mismatched := snapshot
+	mismatched.ConfigFileDigests = changed
+	changedClaim, err := deliveryProjectClaim(principal, mismatched, "validate")
 	require.NoError(t, err)
 	require.Equal(t, originalClaim.id, changedClaim.id)
 	require.NotEqual(t, originalClaim.inputHash, changedClaim.inputHash)
-	for _, tc := range []struct {
-		action string
-		stage  string
-	}{
-		{"validate", "plan"},
-		{"delivery_deploy", "deploy"},
-	} {
-		t.Run(tc.action, func(t *testing.T) {
-			run := domainworkflow.Run{ID: "run", Scope: domainworkflow.ScopeDeliveryBatch}
-			ctx := domainworkflow.WithNodeExecution(t.Context(), run, domainworkflow.NodeRun{NodeID: "node", TargetID: "target", Stage: tc.stage})
-			_, err := s.QueueDeliveryProject(ctx, principal, snapshot, frozen.Ciphertext, tc.action)
-			require.ErrorIs(t, err, apperrors.ErrUnsupportedOperation)
-			noDigests := snapshot
-			noDigests.ConfigFileDigests = nil
-			_, err = s.QueueDeliveryProject(ctx, principal, noDigests, prepared.Ciphertext, tc.action)
-			require.ErrorIs(t, err, apperrors.ErrUnsupportedOperation)
-			_, err = s.hydrateDeliveryOperation(domaindocker.Operation{
-				HostID: snapshot.HostID, ProjectID: snapshot.ProjectID,
-				Payload: map[string]any{"action": tc.action, "deliveryCiphertext": prepared.Ciphertext},
-			})
-			require.ErrorIs(t, err, apperrors.ErrUnsupportedOperation)
-			require.Empty(t, repo.operations)
-		})
-	}
+
+	op, err := s.QueueDeliveryProject(deployCtx, principal, snapshot, prepared.Ciphertext, "delivery_deploy")
+	require.NoError(t, err)
+	hydrated, err := s.hydrateDeliveryOperation(op)
+	require.NoError(t, err)
+	require.Equal(t, files, hydrated.Payload["configFiles"])
+	require.Equal(t, digests, hydrated.Payload["configFileDigests"])
+
+	// Native rollback works even after live project config drifts.
+	drifted := repo.projects["project"]
+	drifted.ComposeContent = "services:\n  web:\n    image: registry.example/web@sha256:" + strings.Repeat("d", 64) + "\n"
+	repo.projects["project"] = drifted
+	rollbackOp, err := s.QueueDeliveryRollback(t.Context(), principal, snapshot, prepared.Ciphertext, "bad release", "rollback-key-1")
+	require.NoError(t, err)
+	require.Equal(t, "plan", rollbackOp.Payload["rollbackFromPlanId"])
+	require.Equal(t, "delivery_deploy", rollbackOp.Payload["action"])
 }

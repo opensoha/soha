@@ -303,15 +303,27 @@
   overflow-wrap: anywhere;
 }
 @media (max-width: 520px) {
+  .soha-pod-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .soha-pod-card-metrics {
+    grid-column: 1;
+    grid-row: auto;
+  }
   .soha-service-detail .soha-pod-card {
-    gap: 4px 12px;
-    padding: 8px 12px;
+    gap: 3px 10px;
+    padding: 6px 10px;
+  }
+  .soha-service-detail .soha-pod-card-metrics {
+    gap: 4px;
+    padding: 0;
   }
   .soha-service-detail .soha-pod-card-facts {
-    column-gap: 6px;
+    column-gap: 5px;
+    row-gap: 2px;
   }
   .soha-service-detail .soha-pod-card-facts > span + span {
-    padding-left: 6px;
+    padding-left: 5px;
   }
   .soha-pod-drawer-context {
     grid-template-columns: minmax(0, 1fr);
@@ -332,6 +344,16 @@
   .soha-pod-events .soha-pod-detail-events > .ant-card-head .ant-card-extra > .ant-space {
     display: flex;
     justify-content: space-between;
+  }
+}
+
+@container soha-inspector (max-width: 810px) {
+  .soha-pod-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .soha-pod-card-metrics {
+    grid-column: 1;
+    grid-row: auto;
   }
 }
 

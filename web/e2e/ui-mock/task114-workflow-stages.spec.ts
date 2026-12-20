@@ -136,16 +136,13 @@ for (const width of [1440, 390]) {
     await stages.screenshot({ path: testInfo.outputPath('workflow-stages.png') })
     await deploy.focus()
     await page.keyboard.press('Enter')
-    await expect(page).toHaveURL(/\/workflows\/retail-run\?stage=deploy\+%2F\+api/)
-    const inspection = page.getByRole('region', { name: '节点证据', exact: true })
-    await expect(inspection.getByRole('heading', { name: '部署服务', exact: true })).toBeVisible()
-    await expect(inspection).toContainText('镜像已提交，等待控制器就绪')
-    await page.screenshot({ path: testInfo.outputPath('workflow-node-evidence.png') })
-    await page.getByRole('button', { name: '生产确认，等待审批', exact: true }).click()
-    await expect(inspection.getByRole('heading', { name: '生产确认', exact: true })).toBeVisible()
+    await expect(page).toHaveURL(/\/delivery\/batches(\?applicationId=retail|\/)/)
     await page.goBack()
     await expect(page).toHaveURL(/applicationEnvironmentId=retail-test/)
-    await page.getByText('环境工作流', { exact: true }).click()
+    const summaryAfterBack = page.getByText('环境工作流', { exact: true })
+    if (!(await summaryAfterBack.evaluate((el) => (el.parentElement as HTMLDetailsElement)?.open))) {
+      await summaryAfterBack.click()
+    }
     await expect(
       stages.getByRole('button', { name: '部署服务，执行中', exact: true }),
     ).toBeVisible()
@@ -162,8 +159,6 @@ for (const width of [1440, 390]) {
     expect(geometry.scroll).toBe(geometry.width)
     historyVisible = false
     await expect(stages).toHaveCount(0, { timeout: 10_000 })
-    await page.goto('/workflows/retail-run?stage=removed-node')
-    await expect(page.getByRole('alert')).toContainText('所选节点不在本次执行记录中')
     historyVisible = true
     canViewWorkflows = false
     await page.goto(appUrl)

@@ -1692,7 +1692,13 @@ func (r *Runner) prepareComposeWorkspace(operation DockerOperation) (string, []s
 	} else if err := os.Remove(envPath); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return dir, nil, fmt.Errorf("remove stale .env: %w", err)
 	}
-	return dir, []string{fmt.Sprintf("compose workspace prepared at %s", dir)}, nil
+	logs := []string{fmt.Sprintf("compose workspace prepared at %s", dir)}
+	configLogs, err := materializeDeliveryConfigFiles(dir, operation.Payload)
+	logs = append(logs, configLogs...)
+	if err != nil {
+		return dir, logs, err
+	}
+	return dir, logs, nil
 }
 
 func composeArgsForAction(action string) []string {

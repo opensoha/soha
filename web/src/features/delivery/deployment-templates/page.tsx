@@ -2,19 +2,17 @@ import { MutationFeedback } from '@/components/request-feedback'
 import { readableQueryData } from '@/utils/query-feedback'
 import { TemplateMigrationFields, migrationPolicyInput } from '../template-migration'
 import { lazy, Suspense, useState } from 'react'
-import { App, Button, Form, Input, Modal, Space, Switch, Tabs, Typography } from 'antd'
+import { App, Button, Form, Input, Space, Switch, Tabs, Typography } from 'antd'
 import { AnimatedIcon } from '@/components/animated-icon'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ManagementDataPage } from '@/components/management-data-page'
-import {
-  ManagementKeywordField,
-  ManagementQueryActions,
-  ManagementState,
-} from '@/components/management-list'
+import { ManagementState } from '@/components/management-list'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
+import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
 import { MetadataTag, BooleanTag } from '@/components/status-tag'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
+import { DeliveryTable } from '../delivery-table'
 import { deliveryQueries } from '../queries'
 import { deliveryMutations } from '../mutations'
 import { TemplatePublicationStatus, TemplateVersionHistory } from '../template-versions'
@@ -25,7 +23,6 @@ import { useUnsavedDocument } from '../documents/use-unsaved-document'
 import { TemplateUpdateEntry } from '../template-updates/entry'
 import { TemplateSourcesButton } from '../template-sources/entry'
 import { DocumentSourcePanel } from '../template-sources/source-panel'
-import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 const SourceEditor = lazy(() =>
   import('../documents/source-editor').then((module) => ({
@@ -124,12 +121,7 @@ export function DeploymentTemplatesPage() {
   )
   const sourceReadOnly = Boolean(editor?.item && (!source.isSuccess || source.data.association))
   const [search, setSearch] = useState('')
-  const [appliedSearch, setAppliedSearch] = useState('')
   const [page, setPage] = useState(1)
-  const applySearch = (value: string) => {
-    setAppliedSearch(value.trim())
-    setPage(1)
-  }
   useUnsavedDocument(Boolean(editor?.dirty || sourceDirty))
   const openEditor = (item?: ServiceDeploymentTemplate, copy = false, helm = false) => {
     const original = item ? deploymentTemplateInput(item) : emptyTemplate
@@ -197,62 +189,57 @@ export function DeploymentTemplatesPage() {
         title="没有部署模板查看权限"
       />
     )
+  const filteredTemplates = (readableQueryData(query) ?? []).filter((item) =>
+    `${item.name} ${item.key}`.toLowerCase().includes(search.trim().toLowerCase()),
+  )
   return (
-    <>
-      <ManagementDataPage
-        query={{
-          onFinish: () => applySearch(search),
-          actions: (
-            <ManagementQueryActions
-              onReset={() => {
-                setSearch('')
-                applySearch('')
-              }}
-            />
-          ),
-          children: (
-            <ManagementKeywordField
-              inputProps={{ 'aria-label': '搜索部署模板' }}
-              placeholder="搜索名称或 Key"
-              value={search}
-              onChange={setSearch}
-            />
-          ),
-        }}
-        table={{
-          rowKey: 'id',
-          loading: query.isLoading,
-          error: query.error,
-          hasReadData: readableQueryData(query) !== undefined,
-          dataSource: (readableQueryData(query) ?? []).filter((item) =>
-            `${item.name} ${item.key}`.toLowerCase().includes(appliedSearch.toLowerCase()),
-          ),
-          enableDensity: true,
-          onRefresh: () => query.refetch(),
-          refreshing: query.isFetching,
-          columnSettingPlacement: 'header',
-          columnSettingIconOnly: true,
-          pagination: { current: page, onPageChange: setPage, onPageSizeChange: () => setPage(1) },
-          headerExtra: (
-            <Space>
-              <TemplateSourcesButton />
-              <Button
-                disabled={!allowed('create') && !allowed('update')}
-                onClick={() => setImporting(true)}
-              >
-                导入文件
+    <div className="soha-page">
+      <DeliveryTable
+        rowKey="id"
+        toolbar={
+          <WorkbenchListToolbar
+            inline
+            search={{
+              value: search,
+              onChange: (value) => {
+                setSearch(value)
+                setPage(1)
+              },
+              ariaLabel: '搜索部署模板',
+              placeholder: '搜索名称或 Key',
+            }}
+          />
+        }
+        toolbarSummary={`共 ${filteredTemplates.length} 条`}
+        loading={query.isLoading}
+        error={query.error}
+        hasReadData={readableQueryData(query) !== undefined}
+        dataSource={filteredTemplates}
+        localSorting
+        enableDensity
+        onRefresh={() => query.refetch()}
+        refreshing={query.isFetching}
+        pagination={{ current: page, onPageChange: setPage, onPageSizeChange: () => setPage(1) }}
+        primaryActions={
+          <Space>
+            <TemplateSourcesButton />
+            <Button
+              disabled={!allowed('create') && !allowed('update')}
+              onClick={() => setImporting(true)}
+            >
+              导入文件
+            </Button>
+            {allowed('create') ? (
+              <Button onClick={() => openEditor(undefined, false, true)}>新建 Helm 模板</Button>
+            ) : null}
+            {allowed('create') ? (
+              <Button type="primary" icon={<AnimatedIcon name="plus" />} onClick={() => openEditor()}>
+                新建模板
               </Button>
-              {allowed('create') ? (
-                <Button onClick={() => openEditor(undefined, false, true)}>新建 Helm 模板</Button>
-              ) : null}
-              {allowed('create') ? (
-                <Button type="primary" icon={<AnimatedIcon name="plus" />} onClick={() => openEditor()}>
-                  新建模板
-                </Button>
-              ) : null}
-            </Space>
-          ),
-          columns: [
+            ) : null}
+          </Space>
+        }
+        columns={[
             {
               title: '名称',
               dataIndex: 'name',
@@ -370,52 +357,50 @@ export function DeploymentTemplatesPage() {
                 />
               ),
             },
-          ],
-        }}
-        afterTable={
-          <>
-            <TemplateVersionHistory
-              kind="deployment"
-              templateId={versionHistoryTargetId}
-              hideTrigger
-              open={Boolean(versionHistoryTargetId)}
-              onOpenChange={(next) => {
-                if (!next) setVersionHistoryTargetId('')
-              }}
-            />
-            <TemplateUpdateEntry
-              kind="deployment"
-              templateId={updateCheckTargetId}
-              hideTrigger
-              open={Boolean(updateCheckTargetId)}
-              onOpenChange={(next) => {
-                if (!next) setUpdateCheckTargetId('')
-              }}
-            />
-            <Modal
-              title={editor?.item ? editor.item.name : '新建部署模板'}
-            open={Boolean(editor)}
-            onCancel={close}
-            width={900}
-            footer={
-              <Space>
-                <Button onClick={close}>关闭</Button>
-                {allowed(editor?.item ? 'update' : 'create') &&
-                editor?.item?.publicationState !== 'deprecated' ? (
-                  <Button
-                    type="primary"
-                    disabled={sourceDirty || sourceReadOnly}
-                    loading={create.isPending || update.isPending}
-                    onClick={() => void save().catch(() => {})}
-                  >
-                    保存草稿
-                  </Button>
-                ) : null}
-              </Space>
-            }
-            style={viewportModalStyle}
-            styles={operationModalStyles}
-          >
+          ]}
+        />
+        <TemplateVersionHistory
+          kind="deployment"
+          templateId={versionHistoryTargetId}
+          hideTrigger
+          open={Boolean(versionHistoryTargetId)}
+          onOpenChange={(next) => {
+            if (!next) setVersionHistoryTargetId('')
+          }}
+        />
+        <TemplateUpdateEntry
+          kind="deployment"
+          templateId={updateCheckTargetId}
+          hideTrigger
+          open={Boolean(updateCheckTargetId)}
+          onOpenChange={(next) => {
+            if (!next) setUpdateCheckTargetId('')
+          }}
+        />
+        <SplitInspector
+          title={editor?.item ? editor.item.name : '新建部署模板'}
+          open={Boolean(editor)}
+          onClose={close}
+              width={720}
+              defaultWide
+              destroyOnHidden
+              footer={
+                <div className="soha-delivery-form-footer">
+                  <Button onClick={close}>关闭</Button>
+                  {allowed(editor?.item ? 'update' : 'create') &&
+                  editor?.item?.publicationState !== 'deprecated' ? (
+                    <Button
+                      type="primary"
+                      disabled={sourceDirty || sourceReadOnly}
+                      loading={create.isPending || update.isPending}
+                      onClick={() => void save().catch(() => {})}
+                    >
+                      保存草稿
+                    </Button>
+                  ) : null}
+                </div>
+              }
+            >
             {editor?.item ? (
               <DocumentSourcePanel kind="DeploymentTemplate" id={editor.item.id} />
             ) : null}
@@ -522,15 +507,12 @@ export function DeploymentTemplatesPage() {
                 />
               </Suspense>
             ) : null}
-            </Modal>
-          </>
-        }
-      />
+            </SplitInspector>
       {importing ? (
         <Suspense fallback={<ManagementState kind="loading" />}>
           <ImportDialog onClose={() => setImporting(false)} />
         </Suspense>
       ) : null}
-    </>
+    </div>
   )
 }

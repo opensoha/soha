@@ -60,6 +60,8 @@ interface SourceFormValue {
 interface BindingFormValue {
   enabled: boolean
   overlay: string
+  driftPolicy: ManifestDeployment['spec']['driftPolicy']
+  deletionPolicy: ManifestDeployment['spec']['deletionPolicy']
   kustomize?: ManifestKustomizeOptions
 }
 
@@ -152,6 +154,8 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
     bindingForm.setFieldsValue({
       enabled: selectedBinding.enabled,
       overlay: JSON.stringify(selectedBinding.overlay ?? {}, null, 2),
+      driftPolicy: selectedBinding.driftPolicy,
+      deletionPolicy: selectedBinding.deletionPolicy,
       kustomize: selectedBinding.kustomize ?? { entryPath: '', images: [] },
     })
   }, [bindingForm, selectedBinding])
@@ -208,8 +212,8 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
         kustomize: item.renderer === 'kustomize' ? values.kustomize : undefined,
         rolloutStrategyId: selectedBinding.rolloutStrategyId,
         verificationPolicyId: selectedBinding.verificationPolicyId,
-        driftPolicy: selectedBinding.driftPolicy,
-        deletionPolicy: selectedBinding.deletionPolicy,
+        driftPolicy: values.driftPolicy ?? selectedBinding.driftPolicy,
+        deletionPolicy: values.deletionPolicy ?? selectedBinding.deletionPolicy,
         enabled: values.enabled,
         expectedVersion: selectedBinding.version,
       },
@@ -451,6 +455,21 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
                       ),
                   }
                 : null,
+              canTriggerDeployment
+                ? {
+                    key: 'delete',
+                    label: '删除托管资源',
+                    danger: true,
+                    icon: <AnimatedIcon name="trash-2" />,
+                    onClick: () =>
+                      void runDeploymentAction(
+                        value,
+                        'delete',
+                        deploymentMutation,
+                        message.success,
+                      ),
+                  }
+                : null,
             ]}
           />
         ),
@@ -488,6 +507,33 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
                 disabled={!canUpdateDeployment}
                 checkedChildren="启用"
                 unCheckedChildren="停用"
+              />
+            </Form.Item>
+            <Form.Item
+              label="漂移策略"
+              name="driftPolicy"
+              tooltip="自动自愈仅在策略门控允许且无需审批时触发。"
+            >
+              <Select
+                disabled={!canUpdateDeployment}
+                options={[
+                  { value: 'report', label: '仅上报漂移' },
+                  { value: 'repair', label: '策略门控自动自愈' },
+                  { value: 'adopt', label: '采纳集群变更' },
+                ]}
+              />
+            </Form.Item>
+            <Form.Item
+              label="孤儿资源清理"
+              name="deletionPolicy"
+              tooltip="delete_managed 会在应用成功后安全 Prune 已移除的托管资源。"
+            >
+              <Select
+                disabled={!canUpdateDeployment}
+                options={[
+                  { value: 'orphan', label: '保留孤儿资源' },
+                  { value: 'delete_managed', label: '安全 Prune 托管孤儿资源' },
+                ]}
               />
             </Form.Item>
             {item.renderer === 'kustomize' ? (
@@ -833,11 +879,11 @@ function splitPatterns(value?: string) {
 
 async function runDeploymentAction(
   deployment: ManifestDeployment,
-  action: 'reconcile' | 'repair' | 'adopt' | 'rollback',
+  action: 'reconcile' | 'repair' | 'adopt' | 'rollback' | 'delete',
   mutation: {
     mutateAsync: (variables: {
       id: string
-      action: 'reconcile' | 'repair' | 'adopt' | 'rollback'
+      action: 'reconcile' | 'repair' | 'adopt' | 'rollback' | 'delete'
       input: Record<string, unknown>
     }) => Promise<{ task: ManifestExecutionTask }>
   },

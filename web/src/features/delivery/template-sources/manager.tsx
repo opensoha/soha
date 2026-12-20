@@ -17,6 +17,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ManagementState } from '@/components/management-list'
 import { MutationFeedback, ReadFeedback } from '@/components/request-feedback'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { useConfirmDialog } from '@/components/use-confirm-dialog'
 import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
@@ -53,15 +54,66 @@ export function TemplateSourceManager({
   const [offset, setOffset] = useState(0)
   const [id, setId] = useState(initialId ?? '')
   const [editing, setEditing] = useState<{ source?: DeliveryTemplateSource }>()
+  const [editorDirty, setEditorDirty] = useState(false)
+  const [editorSaving, setEditorSaving] = useState(false)
+  const confirmOpenRef = useRef(false)
+  const { modal } = App.useApp()
   const sources = useQuery(deliveryQueries.templateSources.list(offset, allowed('view')))
   const sourceList = readableQueryData(sources)
   const selectedId = id || sourceList?.[0]?.id || ''
   const detail = useQuery(deliveryQueries.templateSources.detail(selectedId, allowed('view')))
   const source = queryAccessDenied(sources) ? undefined : readableQueryData(detail)
   const sourceReadFailed = sources.isError || detail.isError
+  const closeEditor = () => {
+    setEditing(undefined)
+    setEditorDirty(false)
+    setEditorSaving(false)
+  }
+  const canCloseInspector = () => {
+    if (!editing) return true
+    if (editorSaving) return false
+    if (!editorDirty) return true
+    if (confirmOpenRef.current) return false
+    confirmOpenRef.current = true
+    modal.confirm({
+      title: '放弃未保存的来源配置？',
+      okButtonProps: { danger: true },
+      onOk: () => {
+        confirmOpenRef.current = false
+        closeEditor()
+        onClose()
+      },
+      onCancel: () => {
+        confirmOpenRef.current = false
+      },
+    })
+    return false
+  }
   return (
-    <Modal open title="Git 来源" width={1060} footer={null} onCancel={onClose} style={viewportModalStyle} styles={operationModalStyles}>
-      <Space orientation="vertical" style={{ width: '100%' }}>
+    <SplitInspector
+      open
+      title={editing ? (editing.source ? '编辑 Git 来源' : '添加 Git 来源') : 'Git 来源'}
+      width={760}
+      defaultWide
+      footer={null}
+      destroyOnHidden
+      canClose={canCloseInspector}
+      onClose={onClose}
+    >
+      {editing ? (
+        <SourceEditor
+          source={editing.source}
+          readOnly={sourceReadFailed || !allowed(editing.source ? 'update' : 'create')}
+          onDirtyChange={setEditorDirty}
+          onSavingChange={setEditorSaving}
+          onClose={closeEditor}
+          onSaved={(saved) => {
+            setId(saved.id)
+            closeEditor()
+          }}
+        />
+      ) : (
+        <Space orientation="vertical" style={{ width: '100%' }}>
         <Space wrap>
           <Select
             aria-label="Git 来源"
@@ -212,30 +264,24 @@ export function TemplateSourceManager({
             description="选择已登记的代码仓库、引用和目录，导入其中的 Soha 交付文档。"
           />
         )}
-      </Space>
-      {editing ? (
-        <SourceEditor
-          source={editing.source}
-          readOnly={sourceReadFailed || !allowed(editing.source ? 'update' : 'create')}
-          onClose={() => setEditing(undefined)}
-          onSaved={(saved) => {
-            setId(saved.id)
-            setEditing(undefined)
-          }}
-        />
-      ) : null}
-    </Modal>
+        </Space>
+      )}
+    </SplitInspector>
   )
 }
 
 function SourceEditor({
   source,
   readOnly,
+  onDirtyChange,
+  onSavingChange,
   onClose,
   onSaved,
 }: {
   source?: DeliveryTemplateSource
   readOnly: boolean
+  onDirtyChange: (dirty: boolean) => void
+  onSavingChange: (saving: boolean) => void
   onClose: () => void
   onSaved: (source: DeliveryTemplateSource) => void
 }) {
@@ -250,47 +296,43 @@ function SourceEditor({
   const client = useQueryClient()
   const repositories = useQuery(deliveryQueries.repositories.list({ search, limit: 200 }))
   const save = useMutation({
-    mutationFn: (input: DeliveryTemplateSourceInput) =>
-      source
+    mutationFn: (input: DeliveryTemplateSourceInput) => {
+      onSavingChange(true)
+      return source
         ? deliveryApi.templateSources.update(source.id, input)
-        : deliveryApi.templateSources.create(input),
+        : deliveryApi.templateSources.create(input)
+    },
     onSuccess: async (saved) => {
       await client.invalidateQueries({ queryKey: deliveryKeys.all })
       message.success('Git 来源配置已保存')
       onSaved(saved)
     },
+    onSettled: () => {
+      onSavingChange(false)
+    },
   })
+  const handleCancel = () => {
+    if (save.isPending) return
+    if (!dirty) {
+      onClose()
+      return
+    }
+    void confirmDialog({ title: '放弃未保存的来源配置？', danger: true }).then((ok) => {
+      if (ok) onClose()
+    })
+  }
+  const handleSave = () => {
+    if (readOnlyRef.current || save.isPending) return
+    void form
+      .validateFields()
+      .then((values) => {
+        if (!readOnlyRef.current)
+          save.mutate({ ...values, expectedGeneration: source?.generation ?? 0 })
+      })
+      .catch(() => {})
+  }
   return (
-    <Modal
-      open
-      title={source ? '编辑 Git 来源' : '添加 Git 来源'}
-      width={700}
-      okText="保存配置"
-      confirmLoading={save.isPending}
-      okButtonProps={{ disabled: readOnly || save.isPending }}
-      onOk={() => {
-        if (readOnlyRef.current || save.isPending) return
-        void form
-          .validateFields()
-          .then((values) => {
-            if (!readOnlyRef.current)
-              save.mutate({ ...values, expectedGeneration: source?.generation ?? 0 })
-          })
-          .catch(() => {})
-      }}
-      onCancel={() => {
-        if (save.isPending) return
-        if (!dirty) {
-          onClose()
-          return
-        }
-        void confirmDialog({ title: '放弃未保存的来源配置？', danger: true }).then((ok) => {
-          if (ok) onClose()
-        })
-      }}
-      style={viewportModalStyle}
-      styles={operationModalStyles}
-    >
+    <div>
       <MutationFeedback
         operations={[{ mutation: save, label: '保存 Git 来源配置', target: source?.name }]}
       />
@@ -299,7 +341,10 @@ function SourceEditor({
         form={form}
         layout="vertical"
         disabled={readOnly || save.isPending}
-        onValuesChange={() => setDirty(true)}
+        onValuesChange={() => {
+          setDirty(true)
+          onDirtyChange(true)
+        }}
         initialValues={
           source ?? {
             name: '',
@@ -377,7 +422,20 @@ function SourceEditor({
           <Switch />
         </Form.Item>
       </Form>
-    </Modal>
+      <div className="soha-delivery-form-footer">
+        <Button disabled={save.isPending} onClick={handleCancel}>
+          取消
+        </Button>
+        <Button
+          type="primary"
+          loading={save.isPending}
+          disabled={readOnly || save.isPending}
+          onClick={handleSave}
+        >
+          保存配置
+        </Button>
+      </div>
+    </div>
   )
 }
 

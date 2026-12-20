@@ -20,6 +20,17 @@ import (
 
 var sourceGitUserPattern = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]*$`)
 
+func sourceProviderBaseURL(item domain.Integration) string {
+	config := configurationMap(item.Configuration)
+	if baseURL := strings.TrimRight(config["base_url"], "/"); baseURL != "" {
+		return baseURL
+	}
+	if item.ProviderType == domain.ProviderGitHub {
+		return "https://api.github.com"
+	}
+	return ""
+}
+
 // Explicit connection network policy also governs repository discovery and
 // registration. Legacy connections without this policy keep their transport.
 func sourceConnectionHTTPClient(ctx context.Context, item domain.Integration) (*http.Client, error) {
@@ -27,9 +38,22 @@ func sourceConnectionHTTPClient(ctx context.Context, item domain.Integration) (*
 	if config["git_ca_certificate"] == "" && config["git_allowed_cidrs"] == "" && config["git_allowed_endpoints"] == "" {
 		return nil, nil
 	}
-	base, err := parseSourceGitURL(config["base_url"])
+	base, err := parseSourceGitURL(sourceProviderBaseURL(item))
 	if err != nil || base.Scheme != "https" {
 		return nil, fmt.Errorf("%w: Git connection network policy requires HTTPS", apperrors.ErrInvalidArgument)
+	}
+	_, allowed, err := sourceGitAllowlist(config)
+	if err != nil {
+		return nil, err
+	}
+	return netguard.PinnedHTTPSClient(ctx, base.Hostname(), sourceGitPort(base), allowed, config["git_ca_certificate"])
+}
+
+func webhookPipelineHTTPClient(ctx context.Context, item domain.Integration) (*http.Client, error) {
+	config := configurationMap(item.Configuration)
+	base, err := parseSourceGitURL(strings.TrimRight(config["base_url"], "/"))
+	if err != nil || base.Scheme != "https" || base.User != nil {
+		return nil, fmt.Errorf("%w: webhook pipeline requires an HTTPS integration endpoint", apperrors.ErrInvalidArgument)
 	}
 	_, allowed, err := sourceGitAllowlist(config)
 	if err != nil {
@@ -99,7 +123,7 @@ func (s *Service) ResolveDeliveryGitAccess(ctx context.Context, repository domai
 
 func deliveryGitPolicy(item domain.Integration, repositoryURL string) (domainapp.GitSourceAccess, *url.URL, []netip.Prefix, error) {
 	config := configurationMap(item.Configuration)
-	base, err := parseSourceGitURL(config["base_url"])
+	base, err := parseSourceGitURL(sourceProviderBaseURL(item))
 	if err != nil || base.Scheme != "https" {
 		return domainapp.GitSourceAccess{}, nil, nil, fmt.Errorf("%w: template sources require an HTTPS source connection", apperrors.ErrInvalidArgument)
 	}
@@ -112,6 +136,9 @@ func deliveryGitPolicy(item domain.Integration, repositoryURL string) (domainapp
 		return domainapp.GitSourceAccess{}, nil, nil, err
 	}
 	endpoints = append(endpoints, sourceGitOrigin(base), "ssh://"+net.JoinHostPort(base.Hostname(), "22"))
+	if item.ProviderType == domain.ProviderGitHub && strings.EqualFold(base.Hostname(), "api.github.com") {
+		endpoints = append(endpoints, "https://github.com:443", "ssh://github.com:22")
+	}
 	matched := false
 	for _, endpoint := range endpoints {
 		matched = matched || endpoint == sourceGitOrigin(clone)

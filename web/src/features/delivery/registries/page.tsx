@@ -1,19 +1,20 @@
-import { useRef, useState } from 'react'
-import { App, Button, Form, Input, Modal, Select, Space, Switch } from 'antd'
+import { useMemo, useRef, useState } from 'react'
+import { App, Button, Form, Input, Select, Space, Switch } from 'antd'
 import { AnimatedIcon } from '@/components/animated-icon'
 import type { TableColumnsType } from 'antd'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { ReadFeedback, MutationFeedback } from '@/components/request-feedback'
+import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
 import { writeOutcomeUnknown } from '@/utils/query-feedback'
 import { BooleanTag, MetadataTag } from '@/components/status-tag'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { DeliveryTable } from '../delivery-table'
+import { DeliveryFormInspector } from '../shared/delivery-form-inspector'
 import { deliveryMutations } from '../mutations'
 import { deliveryQueries } from '../queries'
 import type { RegistryInput, RegistryRecord } from '../types'
-import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 type ColumnProps<T> = TableColumnsType<T>[number]
 
@@ -22,6 +23,7 @@ export function RegistriesPage() {
   const queryClient = useQueryClient()
   const permissionSnapshotQuery = usePermissionSnapshot()
   const [form] = Form.useForm<RegistryInput>()
+  const [search, setSearch] = useState('')
   const [modalVisible, setModalVisible] = useState(false)
   const [editing, setEditing] = useState<RegistryRecord | null>(null)
   const permissionSnapshot = permissionSnapshotQuery.data?.data
@@ -30,6 +32,16 @@ export function RegistriesPage() {
   const canDeleteRegistry = hasPermission(permissionSnapshot, 'delivery.registries.delete')
 
   const registriesQuery = useQuery(deliveryQueries.registries.list())
+  const filteredRegistries = useMemo(() => {
+    const rows = registriesQuery.data ?? []
+    const normalized = search.trim().toLowerCase()
+    if (!normalized) return rows
+    return rows.filter((item) =>
+      [item.name, item.registryType, item.endpoint, item.namespace, item.username].some((value) =>
+        value?.toLowerCase().includes(normalized),
+      ),
+    )
+  }, [registriesQuery.data, search])
   const createMutation = useMutation(deliveryMutations.registries.create(queryClient))
   const updateMutation = useMutation(deliveryMutations.registries.update(queryClient))
   const deleteMutation = useMutation(deliveryMutations.registries.delete(queryClient))
@@ -89,6 +101,9 @@ export function RegistriesPage() {
     {
       title: '凭据',
       dataIndex: 'metadata',
+      sorter: (a, b) =>
+        Number(Boolean(a.metadata.secretConfigured)) -
+        Number(Boolean(b.metadata.secretConfigured)),
       render: (_: RegistryRecord['metadata'], record: RegistryRecord) => (
         <BooleanTag
           value={record.metadata.secretConfigured}
@@ -168,7 +183,18 @@ export function RegistriesPage() {
         ]}
       />
       <DeliveryTable
-        actions={
+        toolbar={
+          <WorkbenchListToolbar
+            inline
+            search={{
+              value: search,
+              onChange: setSearch,
+              placeholder: '搜索仓库名称、类型、Endpoint 或命名空间',
+            }}
+          />
+        }
+        toolbarSummary={`共 ${filteredRegistries.length} 个`}
+        primaryActions={
           canCreateRegistry ? (
             <Button
               icon={<AnimatedIcon name="plus" />}
@@ -191,18 +217,16 @@ export function RegistriesPage() {
         onRetry={() => registriesQuery.refetch()}
         localSorting
         columns={columns}
-        dataSource={registriesQuery.data ?? []}
+        dataSource={filteredRegistries}
         rowKey="id"
         loading={registriesQuery.isLoading}
       />
-      <Modal
+      <DeliveryFormInspector
         title={editing ? '编辑仓库' : '添加仓库'}
         open={modalVisible}
-        onCancel={closeModal}
+        onClose={closeModal}
         footer={null}
-        destroyOnHidden
-        style={viewportModalStyle}
-        styles={operationModalStyles}
+        width={520}
       >
         <MutationFeedback
           operations={[
@@ -339,7 +363,7 @@ export function RegistriesPage() {
             </Button>
           </div>
         </Form>
-      </Modal>
+      </DeliveryFormInspector>
     </div>
   )
 }

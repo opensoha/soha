@@ -18,6 +18,7 @@ import (
 	sohaapi "github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	appaccess "github.com/opensoha/soha/internal/application/access"
 	domainaudit "github.com/opensoha/soha/internal/domain/audit"
+	domainbuild "github.com/opensoha/soha/internal/domain/build"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainoperation "github.com/opensoha/soha/internal/domain/operation"
 	domain "github.com/opensoha/soha/internal/domain/systemintegration"
@@ -53,6 +54,10 @@ type SourceAdapterFactory interface {
 	Build(domain.Integration, map[string]string, *http.Client) (SourceAdapter, error)
 }
 
+type ExternalPipelineAdapterFactory interface {
+	Build(domain.Integration, map[string]string, *http.Client) (domainbuild.PipelineProvider, error)
+}
+
 type ConnectionTester interface {
 	TestConnection(context.Context) error
 }
@@ -67,19 +72,20 @@ type Service struct {
 	permissions     *appaccess.PermissionResolver
 	audit           AuditRecorder
 	operations      OperationRecorder
-	keys            keyring.Ring
-	adapters        map[string]SourceAdapterFactory
-	testers         map[string]ConnectionTesterFactory
-	oauth           map[string]OAuthProvider
-	now             func() time.Time
-	logger          *zap.Logger
-	storageDrivers  *StorageDriverRegistry
-	storageSecrets  storageSecrets
-	storageMutation sync.Mutex
+	keys             keyring.Ring
+	adapters         map[string]SourceAdapterFactory
+	pipelineAdapters map[string]ExternalPipelineAdapterFactory
+	testers          map[string]ConnectionTesterFactory
+	oauth            map[string]OAuthProvider
+	now              func() time.Time
+	logger           *zap.Logger
+	storageDrivers   *StorageDriverRegistry
+	storageSecrets   storageSecrets
+	storageMutation  sync.Mutex
 }
 
 func New(repo domain.Repository, permissions *appaccess.PermissionResolver, audit AuditRecorder, operations OperationRecorder, keys keyring.Ring) *Service {
-	return &Service{repo: repo, permissions: permissions, audit: audit, operations: operations, keys: keys, adapters: map[string]SourceAdapterFactory{}, testers: map[string]ConnectionTesterFactory{}, oauth: map[string]OAuthProvider{}, now: time.Now}
+	return &Service{repo: repo, permissions: permissions, audit: audit, operations: operations, keys: keys, adapters: map[string]SourceAdapterFactory{}, pipelineAdapters: map[string]ExternalPipelineAdapterFactory{}, testers: map[string]ConnectionTesterFactory{}, oauth: map[string]OAuthProvider{}, now: time.Now}
 }
 
 func (s *Service) SetInstrumentation(logger *zap.Logger) { s.logger = logger }
@@ -88,6 +94,13 @@ func (s *Service) RegisterSourceAdapter(providerType string, factory SourceAdapt
 	providerType = strings.ToLower(strings.TrimSpace(providerType))
 	if providerType != "" && factory != nil {
 		s.adapters[providerType] = factory
+	}
+}
+
+func (s *Service) RegisterExternalPipelineAdapter(providerType string, factory ExternalPipelineAdapterFactory) {
+	providerType = strings.ToLower(strings.TrimSpace(providerType))
+	if providerType != "" && factory != nil {
+		s.pipelineAdapters[providerType] = factory
 	}
 }
 
@@ -526,25 +539,101 @@ func validateProviderConfiguration(category, providerType string, enabled bool, 
 		}
 		return validateS3StorageConfiguration(enabled, fields, credentials)
 	}
-	if category != domain.CategorySourceControl || providerType != domain.ProviderGitLab {
+	if category == domain.CategoryCICD && providerType == domain.ProviderWebhook {
+		return validateWebhookPipelineConfiguration(enabled, fields, credentials)
+	}
+	if category != domain.CategorySourceControl {
 		return nil
 	}
 	config := configurationMap(fields)
+	switch providerType {
+	case domain.ProviderGitLab:
+		baseURL := strings.TrimRight(config["base_url"], "/")
+		parsed, err := url.Parse(baseURL)
+		if baseURL == "" || err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+			return fmt.Errorf("%w: gitlab base_url must be an HTTP(S) URL", apperrors.ErrInvalidArgument)
+		}
+		if _, _, err := sourceGitAllowlist(config); err != nil {
+			return err
+		}
+		if value := config["per_page"]; value != "" {
+			parsedValue, err := strconv.Atoi(value)
+			if err != nil || parsedValue < 1 || parsedValue > 200 {
+				return fmt.Errorf("%w: gitlab per_page must be between 1 and 200", apperrors.ErrInvalidArgument)
+			}
+		}
+		return validateGitLabAuthentication(config, enabled, credentials)
+	case domain.ProviderGitHub:
+		if baseURL := strings.TrimRight(config["base_url"], "/"); baseURL != "" && !validHTTPURL(baseURL) {
+			return fmt.Errorf("%w: github base_url must be an HTTP(S) URL", apperrors.ErrInvalidArgument)
+		}
+		if _, _, err := sourceGitAllowlist(config); err != nil {
+			return err
+		}
+		if value := config["per_page"]; value != "" {
+			parsedValue, err := strconv.Atoi(value)
+			if err != nil || parsedValue < 1 || parsedValue > 200 {
+				return fmt.Errorf("%w: github per_page must be between 1 and 200", apperrors.ErrInvalidArgument)
+			}
+		}
+		if enabled {
+			if _, ok := credentials["token"]; !ok {
+				return fmt.Errorf("%w: github token is required when enabled", apperrors.ErrInvalidArgument)
+			}
+		}
+		return nil
+	case domain.ProviderGitea:
+		baseURL := strings.TrimRight(config["base_url"], "/")
+		if baseURL == "" || !validHTTPURL(baseURL) {
+			return fmt.Errorf("%w: gitea base_url must be an HTTP(S) URL", apperrors.ErrInvalidArgument)
+		}
+		if _, _, err := sourceGitAllowlist(config); err != nil {
+			return err
+		}
+		if value := config["per_page"]; value != "" {
+			parsedValue, err := strconv.Atoi(value)
+			if err != nil || parsedValue < 1 || parsedValue > 200 {
+				return fmt.Errorf("%w: gitea per_page must be between 1 and 200", apperrors.ErrInvalidArgument)
+			}
+		}
+		if enabled {
+			if _, ok := credentials["token"]; !ok {
+				return fmt.Errorf("%w: gitea token is required when enabled", apperrors.ErrInvalidArgument)
+			}
+		}
+		return nil
+	default:
+		return nil
+	}
+}
+
+func validateWebhookPipelineConfiguration(enabled bool, fields []sohaapi.SystemIntegrationConfigurationField, credentials map[string]struct{}) error {
+	config := configurationMap(fields)
 	baseURL := strings.TrimRight(config["base_url"], "/")
-	parsed, err := url.Parse(baseURL)
-	if baseURL == "" || err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return fmt.Errorf("%w: gitlab base_url must be an HTTP(S) URL", apperrors.ErrInvalidArgument)
+	parsed, err := parseSourceGitURL(baseURL)
+	if baseURL == "" || err != nil || parsed.Scheme != "https" || parsed.User != nil {
+		return fmt.Errorf("%w: webhook pipeline base_url must be an HTTPS URL", apperrors.ErrInvalidArgument)
 	}
 	if _, _, err := sourceGitAllowlist(config); err != nil {
 		return err
 	}
-	if value := config["per_page"]; value != "" {
-		parsedValue, err := strconv.Atoi(value)
-		if err != nil || parsedValue < 1 || parsedValue > 200 {
-			return fmt.Errorf("%w: gitlab per_page must be between 1 and 200", apperrors.ErrInvalidArgument)
+	for _, key := range []string{"dispatch_path", "status_path", "cancel_path", "lookup_path"} {
+		value := strings.TrimSpace(config[key])
+		if value == "" {
+			continue
+		}
+		if !strings.HasPrefix(value, "/") || strings.Contains(value, "..") || len(value) > 256 || strings.ContainsAny(value, "\x00\r\n\\") {
+			return fmt.Errorf("%w: invalid webhook pipeline %s", apperrors.ErrInvalidArgument, key)
 		}
 	}
-	return validateGitLabAuthentication(config, enabled, credentials)
+	if enabled {
+		_, hasToken := credentials["token"]
+		_, hasSecret := credentials["signing_secret"]
+		if !hasToken && !hasSecret {
+			return fmt.Errorf("%w: webhook pipeline requires token or signing_secret when enabled", apperrors.ErrInvalidArgument)
+		}
+	}
+	return nil
 }
 
 func validateS3StorageConfiguration(enabled bool, fields []sohaapi.SystemIntegrationConfigurationField, credentials map[string]struct{}) error {
@@ -704,7 +793,9 @@ func validCategory(value string) bool {
 	}
 }
 
-func sourceCapabilities() []string { return []string{"repositories", "branches", "tags", "files"} }
+func sourceCapabilities() []string {
+	return []string{"repositories", "branches", "tags", "commits", "files"}
+}
 
 func redactProviderError(err error) string {
 	if err == nil {

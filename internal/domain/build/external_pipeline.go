@@ -2,12 +2,35 @@ package build
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	sohaapi "github.com/opensoha/soha/contracts/gen/go/sohaapi"
 )
 
-const ExternalPipelineProvider = "external_pipeline.gitlab"
+const (
+	ExternalPipelineProvider              = "external_pipeline.gitlab"
+	ExternalPipelineProviderGitLab        = "external_pipeline.gitlab"
+	ExternalPipelineProviderGitHubActions = "external_pipeline.github_actions"
+	ExternalPipelineProviderWebhook       = "external_pipeline.webhook"
+)
+
+func ExternalPipelineProviderKind(provider sohaapi.ExternalPipelineConfigurationProvider) string {
+	switch provider {
+	case sohaapi.ExternalPipelineGitLab:
+		return ExternalPipelineProviderGitLab
+	case sohaapi.ExternalPipelineGitHubActions:
+		return ExternalPipelineProviderGitHubActions
+	case sohaapi.ExternalPipelineWebhook:
+		return ExternalPipelineProviderWebhook
+	default:
+		return ""
+	}
+}
+
+func IsExternalPipelineProvider(providerKind string) bool {
+	return strings.HasPrefix(strings.TrimSpace(providerKind), "external_pipeline.")
+}
 
 type PipelineRequest struct {
 	TaskID, Image string

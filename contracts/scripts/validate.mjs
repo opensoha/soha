@@ -208,7 +208,6 @@ const requiredOpenapiFixtureSchemas = [
   "DeliveryDocument",
   "DeliveryTemplateSourceInput",
   "WorkflowCatalogPage",
-  "BuildTriggerRequest",
   "HelmDeliveryConfiguration",
   "HelmDeliverySnapshot",
   "DockerDeliveryConfiguration",

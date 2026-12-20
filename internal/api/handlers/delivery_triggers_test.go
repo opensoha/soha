@@ -76,3 +76,56 @@ func TestDeliveryTriggerRejectsExecutionInjection(t *testing.T) {
 		}
 	}
 }
+
+type providerTriggerHandlerStub struct {
+	DeliveryTriggerService
+	headers domain.WebhookHeaders
+	body    string
+	calls   int
+}
+
+func (s *providerTriggerHandlerStub) ReceiveProviderWebhook(_ context.Context, id string, headers domain.WebhookHeaders, body []byte) (domain.Event, error) {
+	s.headers, s.body, s.calls = headers, string(body), s.calls+1
+	return domain.Event{ID: id, EventID: headers.GitHubDelivery + headers.GiteaDelivery + headers.WebhookID}, nil
+}
+
+func TestDeliveryProviderWebhookDispatchesAndRejectsMixedHeaders(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	service := &providerTriggerHandlerStub{}
+	router := gin.New()
+	router.POST("/triggers/:triggerID/webhooks/:provider", NewDeliveryTriggerHandler(service).ProviderWebhook)
+
+	// Valid GitHub headers
+	req := httptest.NewRequest(http.MethodPost, "/triggers/t1/webhooks/github", strings.NewReader(`{"ref":"refs/heads/main"}`))
+	req.Header.Set("X-Hub-Signature-256", "sha256="+strings.Repeat("a", 64))
+	req.Header.Set("X-GitHub-Event", "push")
+	req.Header.Set("X-GitHub-Delivery", "d1")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+	if rec.Code != http.StatusAccepted || service.calls != 1 || service.headers.Provider != "github" {
+		t.Fatalf("github dispatch failed: code=%d calls=%d headers=%+v", rec.Code, service.calls, service.headers)
+	}
+
+	// Mixed header families rejected
+	mixed := httptest.NewRequest(http.MethodPost, "/triggers/t1/webhooks/github", strings.NewReader(`{}`))
+	mixed.Header.Set("X-Hub-Signature-256", "sha256="+strings.Repeat("a", 64))
+	mixed.Header.Set("X-GitHub-Event", "push")
+	mixed.Header.Set("X-GitHub-Delivery", "d2")
+	mixed.Header.Set("X-Gitea-Signature", strings.Repeat("b", 64))
+	mixedRec := httptest.NewRecorder()
+	router.ServeHTTP(mixedRec, mixed)
+	if mixedRec.Code != http.StatusUnauthorized || service.calls != 1 {
+		t.Fatalf("expected 401 for mixed headers, got %d", mixedRec.Code)
+	}
+
+	// Route provider mismatch rejected
+	mismatch := httptest.NewRequest(http.MethodPost, "/triggers/t1/webhooks/gitea", strings.NewReader(`{}`))
+	mismatch.Header.Set("X-Hub-Signature-256", "sha256="+strings.Repeat("a", 64))
+	mismatch.Header.Set("X-GitHub-Event", "push")
+	mismatch.Header.Set("X-GitHub-Delivery", "d3")
+	mismatchRec := httptest.NewRecorder()
+	router.ServeHTTP(mismatchRec, mismatch)
+	if mismatchRec.Code != http.StatusUnauthorized || service.calls != 1 {
+		t.Fatalf("expected 401 for provider mismatch, got %d", mismatchRec.Code)
+	}
+}

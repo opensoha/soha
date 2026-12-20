@@ -8209,106 +8209,6 @@
         }
       }
     },
-    "GET /builds": {
-      "operationId": "listBuildRecords",
-      "parameters": [
-        {
-          "in": "query",
-          "name": "applicationId",
-          "required": false,
-          "schema": {
-            "type": "string"
-          }
-        },
-        {
-          "in": "query",
-          "name": "buildSourceId",
-          "required": false,
-          "schema": {
-            "type": "string"
-          }
-        },
-        {
-          "in": "query",
-          "name": "limit",
-          "required": false,
-          "schema": {
-            "type": "integer"
-          }
-        }
-      ],
-      "responses": {
-        "200": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "properties": {
-                  "data": {
-                    "items": {
-                      "$ref": "#/components/schemas/BuildRecord"
-                    },
-                    "type": "array"
-                  }
-                },
-                "required": [
-                  "data"
-                ],
-                "type": "object"
-              }
-            }
-          }
-        },
-        "400": {
-          "$ref": "#/components/responses/Error"
-        },
-        "401": {
-          "$ref": "#/components/responses/Error"
-        },
-        "403": {
-          "$ref": "#/components/responses/Error"
-        },
-        "500": {
-          "$ref": "#/components/responses/Error"
-        }
-      }
-    },
-    "GET /builds/{buildID}": {
-      "operationId": "getBuild",
-      "parameters": [
-        {
-          "$ref": "#/components/parameters/BuildID"
-        }
-      ],
-      "responses": {
-        "200": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BuildRecordEnvelope"
-              }
-            }
-          }
-        },
-        "400": {
-          "$ref": "#/components/responses/Error"
-        },
-        "401": {
-          "$ref": "#/components/responses/Error"
-        },
-        "403": {
-          "$ref": "#/components/responses/Error"
-        },
-        "404": {
-          "$ref": "#/components/responses/Error"
-        },
-        "409": {
-          "$ref": "#/components/responses/Error"
-        },
-        "503": {
-          "$ref": "#/components/responses/Error"
-        }
-      }
-    },
     "GET /clusters": {
       "operationId": "listKubernetesClusters",
       "parameters": [],
@@ -17016,43 +16916,6 @@
         }
       }
     },
-    "GET /delivery/runtime/builds/{buildID}": {
-      "operationId": "getDeliveryRuntimeBuild",
-      "parameters": [
-        {
-          "$ref": "#/components/parameters/BuildID"
-        }
-      ],
-      "responses": {
-        "200": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BuildRecordEnvelope"
-              }
-            }
-          }
-        },
-        "400": {
-          "$ref": "#/components/responses/Error"
-        },
-        "401": {
-          "$ref": "#/components/responses/Error"
-        },
-        "403": {
-          "$ref": "#/components/responses/Error"
-        },
-        "404": {
-          "$ref": "#/components/responses/Error"
-        },
-        "409": {
-          "$ref": "#/components/responses/Error"
-        },
-        "503": {
-          "$ref": "#/components/responses/Error"
-        }
-      }
-    },
     "GET /delivery/runtime/execution-tasks/{taskID}": {
       "operationId": "getDeliveryRuntimeExecutionTask",
       "parameters": [
@@ -17123,82 +16986,6 @@
           "$ref": "#/components/responses/Error"
         },
         "503": {
-          "$ref": "#/components/responses/Error"
-        }
-      }
-    },
-    "GET /delivery/runtime/releases/{releaseID}": {
-      "operationId": "getDeliveryRuntimeRelease",
-      "parameters": [
-        {
-          "$ref": "#/components/parameters/ReleaseID"
-        }
-      ],
-      "responses": {
-        "200": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReleaseRecordEnvelope"
-              }
-            }
-          }
-        },
-        "400": {
-          "$ref": "#/components/responses/Error"
-        },
-        "401": {
-          "$ref": "#/components/responses/Error"
-        },
-        "403": {
-          "$ref": "#/components/responses/Error"
-        },
-        "404": {
-          "$ref": "#/components/responses/Error"
-        },
-        "409": {
-          "$ref": "#/components/responses/Error"
-        },
-        "503": {
-          "$ref": "#/components/responses/Error"
-        }
-      }
-    },
-    "GET /delivery/runtime/workflows/{workflowRunID}": {
-      "operationId": "getWorkflowRuntimeDetail",
-      "parameters": [
-        {
-          "in": "path",
-          "name": "workflowRunID",
-          "required": true,
-          "schema": {
-            "type": "string"
-          }
-        }
-      ],
-      "responses": {
-        "200": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GenericDataEnvelope"
-              }
-            }
-          }
-        },
-        "400": {
-          "$ref": "#/components/responses/Error"
-        },
-        "401": {
-          "$ref": "#/components/responses/Error"
-        },
-        "403": {
-          "$ref": "#/components/responses/Error"
-        },
-        "404": {
-          "$ref": "#/components/responses/Error"
-        },
-        "409": {
           "$ref": "#/components/responses/Error"
         }
       }
@@ -26814,93 +26601,6 @@
         }
       }
     },
-    "GET /releases": {
-      "operationId": "listReleases",
-      "parameters": [
-        {
-          "in": "query",
-          "name": "applicationId",
-          "required": false,
-          "schema": {
-            "type": "string"
-          }
-        },
-        {
-          "in": "query",
-          "name": "environmentId",
-          "required": false,
-          "schema": {
-            "type": "string"
-          }
-        }
-      ],
-      "responses": {
-        "200": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReleaseRecordListEnvelope"
-              }
-            }
-          }
-        },
-        "400": {
-          "$ref": "#/components/responses/Error"
-        },
-        "401": {
-          "$ref": "#/components/responses/Error"
-        },
-        "403": {
-          "$ref": "#/components/responses/Error"
-        },
-        "404": {
-          "$ref": "#/components/responses/Error"
-        },
-        "409": {
-          "$ref": "#/components/responses/Error"
-        },
-        "503": {
-          "$ref": "#/components/responses/Error"
-        }
-      }
-    },
-    "GET /releases/{releaseID}": {
-      "operationId": "getRelease",
-      "parameters": [
-        {
-          "$ref": "#/components/parameters/ReleaseID"
-        }
-      ],
-      "responses": {
-        "200": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReleaseRecordEnvelope"
-              }
-            }
-          }
-        },
-        "400": {
-          "$ref": "#/components/responses/Error"
-        },
-        "401": {
-          "$ref": "#/components/responses/Error"
-        },
-        "403": {
-          "$ref": "#/components/responses/Error"
-        },
-        "404": {
-          "$ref": "#/components/responses/Error"
-        },
-        "409": {
-          "$ref": "#/components/responses/Error"
-        },
-        "503": {
-          "$ref": "#/components/responses/Error"
-        }
-      }
-    },
     "GET /repositories": {
       "operationId": "listRepositories",
       "parameters": [
@@ -29352,42 +29052,6 @@
         }
       }
     },
-    "GET /workflow-requests/{requestKey}": {
-      "operationId": "getWorkflowRequestReceipt",
-      "parameters": [
-        {
-          "in": "path",
-          "name": "requestKey",
-          "required": true,
-          "schema": {
-            "type": "string"
-          }
-        }
-      ],
-      "responses": {
-        "200": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WorkflowRequestReceiptEnvelope"
-              }
-            }
-          }
-        },
-        "401": {
-          "$ref": "#/components/responses/Error"
-        },
-        "403": {
-          "$ref": "#/components/responses/Error"
-        },
-        "404": {
-          "$ref": "#/components/responses/Error"
-        },
-        "503": {
-          "$ref": "#/components/responses/Error"
-        }
-      }
-    },
     "GET /workflow-templates": {
       "operationId": "listWorkflowTemplates",
       "parameters": [],
@@ -29519,108 +29183,6 @@
           "$ref": "#/components/responses/Error"
         },
         "404": {
-          "$ref": "#/components/responses/Error"
-        }
-      }
-    },
-    "GET /workflows": {
-      "operationId": "listWorkflowRuns",
-      "parameters": [
-        {
-          "in": "query",
-          "name": "applicationId",
-          "required": false,
-          "schema": {
-            "type": "string"
-          }
-        },
-        {
-          "in": "query",
-          "name": "applicationEnvironmentId",
-          "required": false,
-          "schema": {
-            "type": "string"
-          }
-        },
-        {
-          "in": "query",
-          "name": "limit",
-          "required": false,
-          "schema": {
-            "type": "integer"
-          }
-        }
-      ],
-      "responses": {
-        "200": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "properties": {
-                  "data": {
-                    "items": {
-                      "$ref": "#/components/schemas/WorkflowRun"
-                    },
-                    "type": "array"
-                  }
-                },
-                "required": [
-                  "data"
-                ],
-                "type": "object"
-              }
-            }
-          }
-        },
-        "400": {
-          "$ref": "#/components/responses/Error"
-        },
-        "401": {
-          "$ref": "#/components/responses/Error"
-        },
-        "403": {
-          "$ref": "#/components/responses/Error"
-        },
-        "500": {
-          "$ref": "#/components/responses/Error"
-        }
-      }
-    },
-    "GET /workflows/{workflowRunID}": {
-      "operationId": "getWorkflowRun",
-      "parameters": [
-        {
-          "in": "path",
-          "name": "workflowRunID",
-          "required": true,
-          "schema": {
-            "type": "string"
-          }
-        }
-      ],
-      "responses": {
-        "200": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WorkflowRunEnvelope"
-              }
-            }
-          }
-        },
-        "400": {
-          "$ref": "#/components/responses/Error"
-        },
-        "401": {
-          "$ref": "#/components/responses/Error"
-        },
-        "403": {
-          "$ref": "#/components/responses/Error"
-        },
-        "404": {
-          "$ref": "#/components/responses/Error"
-        },
-        "409": {
           "$ref": "#/components/responses/Error"
         }
       }
@@ -36925,46 +36487,6 @@
           "$ref": "#/components/responses/Error"
         },
         "409": {
-          "$ref": "#/components/responses/Error"
-        }
-      }
-    },
-    "POST /builds/trigger": {
-      "operationId": "triggerBuild",
-      "parameters": [],
-      "requestBody": {
-        "required": true,
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/BuildTriggerRequest"
-            }
-          }
-        }
-      },
-      "responses": {
-        "202": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BuildTriggerEnvelope"
-              }
-            }
-          }
-        },
-        "400": {
-          "$ref": "#/components/responses/Error"
-        },
-        "401": {
-          "$ref": "#/components/responses/Error"
-        },
-        "403": {
-          "$ref": "#/components/responses/Error"
-        },
-        "404": {
-          "$ref": "#/components/responses/Error"
-        },
-        "500": {
           "$ref": "#/components/responses/Error"
         }
       }
@@ -50202,49 +49724,6 @@
         }
       }
     },
-    "POST /releases/trigger": {
-      "operationId": "triggerRelease",
-      "parameters": [],
-      "requestBody": {
-        "required": true,
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/ReleaseTriggerRequest"
-            }
-          }
-        }
-      },
-      "responses": {
-        "202": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReleaseRecordEnvelope"
-              }
-            }
-          }
-        },
-        "400": {
-          "$ref": "#/components/responses/Error"
-        },
-        "401": {
-          "$ref": "#/components/responses/Error"
-        },
-        "403": {
-          "$ref": "#/components/responses/Error"
-        },
-        "404": {
-          "$ref": "#/components/responses/Error"
-        },
-        "409": {
-          "$ref": "#/components/responses/Error"
-        },
-        "503": {
-          "$ref": "#/components/responses/Error"
-        }
-      }
-    },
     "POST /repositories": {
       "operationId": "createRepository",
       "parameters": [],
@@ -51738,46 +51217,6 @@
         }
       }
     },
-    "POST /workflow-requests": {
-      "operationId": "submitWorkflowRequest",
-      "parameters": [],
-      "requestBody": {
-        "required": true,
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/WorkflowRequestInput"
-            }
-          }
-        }
-      },
-      "responses": {
-        "202": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WorkflowRequestReceiptEnvelope"
-              }
-            }
-          }
-        },
-        "400": {
-          "$ref": "#/components/responses/Error"
-        },
-        "401": {
-          "$ref": "#/components/responses/Error"
-        },
-        "403": {
-          "$ref": "#/components/responses/Error"
-        },
-        "409": {
-          "$ref": "#/components/responses/Error"
-        },
-        "503": {
-          "$ref": "#/components/responses/Error"
-        }
-      }
-    },
     "POST /workflow-templates": {
       "operationId": "createWorkflowTemplate",
       "parameters": [],
@@ -51829,104 +51268,6 @@
               }
             }
           }
-        },
-        "403": {
-          "$ref": "#/components/responses/Error"
-        },
-        "404": {
-          "$ref": "#/components/responses/Error"
-        },
-        "409": {
-          "$ref": "#/components/responses/Error"
-        }
-      }
-    },
-    "POST /workflows/{workflowRunID}/approve": {
-      "operationId": "approveWorkflowRun",
-      "parameters": [
-        {
-          "in": "path",
-          "name": "workflowRunID",
-          "required": true,
-          "schema": {
-            "type": "string"
-          }
-        }
-      ],
-      "requestBody": {
-        "required": true,
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/OperationCommentInput"
-            }
-          }
-        }
-      },
-      "responses": {
-        "202": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WorkflowRunEnvelope"
-              }
-            }
-          }
-        },
-        "400": {
-          "$ref": "#/components/responses/Error"
-        },
-        "401": {
-          "$ref": "#/components/responses/Error"
-        },
-        "403": {
-          "$ref": "#/components/responses/Error"
-        },
-        "404": {
-          "$ref": "#/components/responses/Error"
-        },
-        "409": {
-          "$ref": "#/components/responses/Error"
-        }
-      }
-    },
-    "POST /workflows/{workflowRunID}/reject": {
-      "operationId": "rejectWorkflowRun",
-      "parameters": [
-        {
-          "in": "path",
-          "name": "workflowRunID",
-          "required": true,
-          "schema": {
-            "type": "string"
-          }
-        }
-      ],
-      "requestBody": {
-        "required": true,
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/OperationCommentInput"
-            }
-          }
-        }
-      },
-      "responses": {
-        "202": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WorkflowRunEnvelope"
-              }
-            }
-          }
-        },
-        "400": {
-          "$ref": "#/components/responses/Error"
-        },
-        "401": {
-          "$ref": "#/components/responses/Error"
         },
         "403": {
           "$ref": "#/components/responses/Error"
@@ -68388,22 +67729,6 @@
       ],
       "type": "object"
     },
-    "BuildRecordEnvelope": {
-      "additionalProperties": false,
-      "properties": {
-        "data": {
-          "$ref": "#/components/schemas/BuildRecord"
-        },
-        "meta": {
-          "$ref": "#/components/schemas/ResponseMeta"
-        }
-      },
-      "required": [
-        "data",
-        "meta"
-      ],
-      "type": "object"
-    },
     "BuildRepositoryBinding": {
       "additionalProperties": false,
       "properties": {
@@ -68823,74 +68148,6 @@
       },
       "required": [
         "data"
-      ],
-      "type": "object"
-    },
-    "BuildTriggerEnvelope": {
-      "properties": {
-        "data": {
-          "$ref": "#/components/schemas/BuildRecord"
-        },
-        "requestId": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "data"
-      ],
-      "type": "object"
-    },
-    "BuildTriggerRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "applicationEnvironmentId": {
-          "type": "string"
-        },
-        "applicationId": {
-          "type": "string"
-        },
-        "buildArgs": {
-          "$ref": "#/components/schemas/TemplateParameterValues"
-        },
-        "buildSourceId": {
-          "type": "string"
-        },
-        "imageTag": {
-          "type": "string"
-        },
-        "refName": {
-          "type": "string"
-        },
-        "refType": {
-          "enum": [
-            "branch",
-            "commit",
-            "tag"
-          ],
-          "type": "string"
-        },
-        "repositoryId": {
-          "type": "string"
-        },
-        "repositoryRefs": {
-          "items": {
-            "$ref": "#/components/schemas/BuildRepositoryRefInput"
-          },
-          "type": "array"
-        },
-        "resolvedCommit": {
-          "type": "string"
-        },
-        "serviceId": {
-          "type": "string"
-        },
-        "variables": {
-          "$ref": "#/components/schemas/TemplateParameterValues"
-        }
-      },
-      "required": [
-        "applicationId",
-        "refName"
       ],
       "type": "object"
     },
@@ -129517,41 +128774,6 @@
       ],
       "type": "object"
     },
-    "ReleaseRecordEnvelope": {
-      "additionalProperties": false,
-      "properties": {
-        "data": {
-          "$ref": "#/components/schemas/ReleaseRecord"
-        },
-        "meta": {
-          "$ref": "#/components/schemas/ResponseMeta"
-        }
-      },
-      "required": [
-        "data",
-        "meta"
-      ],
-      "type": "object"
-    },
-    "ReleaseRecordListEnvelope": {
-      "additionalProperties": false,
-      "properties": {
-        "data": {
-          "items": {
-            "$ref": "#/components/schemas/ReleaseRecord"
-          },
-          "type": "array"
-        },
-        "meta": {
-          "$ref": "#/components/schemas/ResponseMeta"
-        }
-      },
-      "required": [
-        "data",
-        "meta"
-      ],
-      "type": "object"
-    },
     "ReleaseTarget": {
       "additionalProperties": false,
       "properties": {
@@ -129708,34 +128930,6 @@
         "namespace",
         "workloadKind",
         "workloadName"
-      ],
-      "type": "object"
-    },
-    "ReleaseTriggerRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "applicationEnvironmentId": {
-          "type": "string"
-        },
-        "applicationId": {
-          "type": "string"
-        },
-        "bundleId": {
-          "type": "string"
-        },
-        "comment": {
-          "type": "string"
-        },
-        "environmentId": {
-          "type": "string"
-        },
-        "version": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "applicationId",
-        "environmentId"
       ],
       "type": "object"
     },
@@ -136644,6 +135838,10 @@
           "type": "string"
         },
         "avatarUrl": {
+          "type": "string"
+        },
+        "createdAt": {
+          "format": "date-time",
           "type": "string"
         },
         "displayName": {
@@ -143582,69 +142780,6 @@
       ],
       "type": "object"
     },
-    "WorkflowRequestInput": {
-      "additionalProperties": false,
-      "properties": {
-        "idempotencyKey": {
-          "type": "string"
-        },
-        "workflow": {
-          "$ref": "#/components/schemas/WorkflowTriggerRequest"
-        }
-      },
-      "required": [
-        "idempotencyKey",
-        "workflow"
-      ],
-      "type": "object"
-    },
-    "WorkflowRequestReceipt": {
-      "additionalProperties": false,
-      "properties": {
-        "errorCode": {
-          "type": "string"
-        },
-        "id": {
-          "type": "string"
-        },
-        "requestKey": {
-          "type": "string"
-        },
-        "run": {
-          "$ref": "#/components/schemas/WorkflowRun"
-        },
-        "runId": {
-          "type": "string"
-        },
-        "submissionStatus": {
-          "enum": [
-            "accepted",
-            "rejected",
-            "unknown"
-          ],
-          "type": "string"
-        }
-      },
-      "required": [
-        "id",
-        "requestKey",
-        "runId",
-        "submissionStatus"
-      ],
-      "type": "object"
-    },
-    "WorkflowRequestReceiptEnvelope": {
-      "additionalProperties": false,
-      "properties": {
-        "data": {
-          "$ref": "#/components/schemas/WorkflowRequestReceipt"
-        }
-      },
-      "required": [
-        "data"
-      ],
-      "type": "object"
-    },
     "WorkflowRun": {
       "additionalProperties": false,
       "properties": {
@@ -143712,18 +142847,6 @@
         "steps",
         "updatedAt",
         "workflowName"
-      ],
-      "type": "object"
-    },
-    "WorkflowRunEnvelope": {
-      "additionalProperties": false,
-      "properties": {
-        "data": {
-          "$ref": "#/components/schemas/WorkflowRun"
-        }
-      },
-      "required": [
-        "data"
       ],
       "type": "object"
     },
@@ -143874,63 +142997,6 @@
       },
       "required": [
         "data"
-      ],
-      "type": "object"
-    },
-    "WorkflowTriggerRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "applicationEnvironmentId": {
-          "type": "string"
-        },
-        "applicationId": {
-          "type": "string"
-        },
-        "buildArgs": {
-          "$ref": "#/components/schemas/TemplateParameterValues"
-        },
-        "buildSourceId": {
-          "type": "string"
-        },
-        "clusterId": {
-          "type": "string"
-        },
-        "containerName": {
-          "type": "string"
-        },
-        "deploymentName": {
-          "type": "string"
-        },
-        "imageTag": {
-          "type": "string"
-        },
-        "namespace": {
-          "type": "string"
-        },
-        "refName": {
-          "type": "string"
-        },
-        "refType": {
-          "type": "string"
-        },
-        "releaseName": {
-          "type": "string"
-        },
-        "triggerBuild": {
-          "type": "boolean"
-        },
-        "triggerRelease": {
-          "type": "boolean"
-        },
-        "variables": {
-          "$ref": "#/components/schemas/TemplateParameterValues"
-        },
-        "workflowName": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "applicationId"
       ],
       "type": "object"
     },

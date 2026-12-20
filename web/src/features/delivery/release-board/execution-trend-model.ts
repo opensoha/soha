@@ -77,7 +77,7 @@ export function executionPoints(
       id: record.id,
       status: record.status,
       createdAt: record.createdAt,
-      href: `${'sourceSystem' in record ? '/builds' : 'rootRunId' in record ? '/delivery/batches' : '/workflows'}/${encodeURIComponent(record.id)}`,
+      href: `/delivery/batches/${encodeURIComponent(record.id)}`,
       version:
         'metadata' in record && typeof record.metadata?.imageTag === 'string'
           ? record.metadata.imageTag

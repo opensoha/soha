@@ -12,9 +12,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter, Route, Routes, useLocation, useSearchParams } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { BuildDetailPage } from './builds/detail-page'
 import { ExecutionTaskDetailPage } from './execution-tasks/detail-page'
-import { ReleaseDetailPage } from './releases/detail-page'
 import { ApplicationWorkloadDetailPage } from './runtime/workload-detail-page'
 import { I18nProvider } from '@/i18n'
 import { api } from '@/services/api-client'
@@ -762,19 +760,6 @@ describe('delivery runtime detail pages', () => {
     containers = []
   })
 
-  it('loads a build detail route directly from the runtime get API', async () => {
-    const container = await renderWithProviders(<BuildDetailPage />, '/builds/build-1')
-    expect(testState.apiGet).toHaveBeenCalledWith('/delivery/runtime/builds/build-1')
-    expect(testState.apiGet).not.toHaveBeenCalledWith('/builds')
-    expect(testState.apiGet).not.toHaveBeenCalledWith('/applications/app-1/detail')
-    expect(container.textContent).toContain('构建详情')
-    expect(container.textContent).toContain('build-1')
-    expect(container.textContent).toContain('已确认全部停止')
-    expect(
-      container.querySelector('a[href="https://gitlab.example.com/team/app/-/pipelines/101"]'),
-    ).not.toBeNull()
-  })
-
   it('loads an execution task detail route and renders logs and artifacts', async () => {
     const container = await renderWithProviders(
       <ExecutionTaskDetailPage />,
@@ -792,46 +777,7 @@ describe('delivery runtime detail pages', () => {
     expect(container.querySelector('a[href^="javascript:"]')).toBeNull()
   })
 
-  it('shows a not-found state when the record does not exist', async () => {
-    testState.apiGet.mockImplementationOnce(async (path: string) => {
-      if (path === '/delivery/runtime/releases/release-missing') {
-        const error = new Error('not found') as Error & { status: number }
-        error.status = 404
-        throw error
-      }
-      throw new Error(`Unhandled GET ${path}`)
-    })
-    const container = await renderWithProviders(<ReleaseDetailPage />, '/releases/release-missing')
-    expect(testState.apiGet).toHaveBeenCalledWith('/delivery/runtime/releases/release-missing')
-    expect(container.textContent).toContain('未找到')
-    expect(container.textContent).toContain('Release')
-  })
-
-  it.each([401, 403])(
-    'hides cached workflow evidence after HTTP %s rejects the read',
-    async (status) => {
-      const container = await renderWithProviders(
-        <RuntimeDetailContent kind="workflow" recordId="workflow-cache" />,
-        '/workflows/workflow-cache',
-      )
-      expect(container.textContent).toContain('protected cached workflow')
-      testState.apiGet.mockImplementationOnce(async () => {
-        throw new ApiError(status, 'execution access denied', { requestId: 'req-runtime-denied' })
-      })
-      await act(async () => {
-        await queryClients.at(-1)!.refetchQueries()
-      })
-      for (let i = 0; i < 3; i++)
-        await act(async () => {
-          await new Promise((resolve) => setTimeout(resolve, 0))
-        })
-      expect(container.textContent).not.toContain('protected cached workflow')
-      expect(container.textContent).toContain('execution access denied')
-      expect(container.textContent).toContain('req-runtime-denied')
-    },
-  )
-
-  it.each(['build', 'release', 'release_bundle', 'execution_task'] as const)(
+  it.each(['release_bundle', 'execution_task'] as const)(
     'preserves %s evidence on 503 and hides it on 403 in full and embedded views',
     async (kind) => {
       for (const embedded of [false, true]) {
@@ -851,7 +797,6 @@ describe('delivery runtime detail pages', () => {
               kind: 'image',
               ref: 'protected/image:v1',
               digest: 'sha256:protected',
-              workflowRunId: 'origin/run',
               executionTaskId: 'origin/task',
               releaseBundleId: 'origin/bundle',
             },
@@ -860,12 +805,12 @@ describe('delivery runtime detail pages', () => {
         testState.apiGet.mockResolvedValueOnce({ data } as never)
         const view = await renderWithProviders(
           <RuntimeDetailContent kind={kind} recordId={`cached-${kind}`} embedded={embedded} />,
-          '/builds/read-cache',
+          '/delivery/execution-tasks/read-cache',
         )
         expect(view.textContent).toContain('protected/image:v1')
         expect(view.textContent).toContain('sha256:protected')
         expect([...view.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toContain(
-          '/workflows/origin%2Frun',
+          '/delivery/execution-tasks/origin%2Ftask',
         )
         const headerTag = view.querySelector('.soha-management-detail-header .soha-status-tag')
         if (headerTag) expect(headerTag.className).not.toContain('success')
@@ -901,20 +846,20 @@ describe('delivery runtime detail pages', () => {
     },
   )
 
-  it('shows not-found when a cached build is deleted instead of retaining its artifacts', async () => {
+  it('shows not-found when a cached execution task is deleted instead of retaining its artifacts', async () => {
     testState.apiGet.mockResolvedValueOnce({
       data: {
-        kind: 'build',
-        object: { id: 'deleted-build', status: 'completed', metadata: {} },
+        kind: 'execution_task',
+        object: { id: 'deleted-task', status: 'completed', metadata: {} },
         artifacts: [{ kind: 'image', ref: 'deleted/image:v1' }],
       },
     } as never)
     const view = await renderWithProviders(
-      <RuntimeDetailContent kind="build" recordId="deleted-build" />,
-      '/builds/deleted-build',
+      <RuntimeDetailContent kind="execution_task" recordId="deleted-task" />,
+      '/delivery/execution-tasks/deleted-task',
     )
     expect(view.textContent).toContain('deleted/image:v1')
-    testState.apiGet.mockRejectedValueOnce(new ApiError(404, 'build not found', { method: 'GET' }))
+    testState.apiGet.mockRejectedValueOnce(new ApiError(404, 'task not found', { method: 'GET' }))
     await act(async () => {
       await queryClients.at(-1)!.refetchQueries()
     })

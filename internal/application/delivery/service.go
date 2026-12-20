@@ -185,6 +185,7 @@ type Service struct {
 	channelHTTPClient   ChannelHTTPClientFactory
 	vmGateway           VMHostExecutionGateway
 	vmRunners           VMRunnerIdentityReader
+	notifier            DeliveryNotifier
 	helm                HelmDeliveryDependencies
 }
 
@@ -1949,6 +1950,9 @@ func (s *Service) executeApplicationDeploy(ctx context.Context, principal domain
 				return result, err
 			}
 			continue
+		}
+		if packagePreflightTarget(target) {
+			return result, fmt.Errorf("%w: %s targets must execute via delivery batch or dedicated runtime endpoint", apperrors.ErrUnsupportedOperation, target.ExecutorKind)
 		}
 		releaseRecord, err := s.triggerApplicationRelease(ctx, principal, app, binding, target, input)
 		if err != nil {

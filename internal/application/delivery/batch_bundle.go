@@ -16,11 +16,15 @@ import (
 // A shared build keeps its original environment and provenance. Each other
 // environment receives a bundle derived by the active plan node, before approval.
 func (s *Service) batchTargetBundle(ctx context.Context, principal domainidentity.Principal, target domainworkflow.DeliveryTargetInput, bundleID string) (string, error) {
+	return s.batchTargetBundleWithOptions(ctx, principal, target, bundleID, false)
+}
+
+func (s *Service) batchTargetBundleWithOptions(ctx context.Context, principal domainidentity.Principal, target domainworkflow.DeliveryTargetInput, bundleID string, allowFileArtifact bool) (string, error) {
 	bundle, err := s.GetReleaseBundle(ctx, principal, bundleID)
 	if err != nil {
 		return "", err
 	}
-	if _, err := s.manifestArtifacts(ctx, principal, target.ApplicationID, target.ServiceID, bundleID); err != nil {
+	if _, err := s.serviceBundleManifestArtifacts(ctx, principal, target.ApplicationID, target.ServiceID, bundleID, allowFileArtifact); err != nil {
 		return "", err
 	}
 	if bundle.ApplicationEnvironmentID == target.ApplicationEnvironmentID {

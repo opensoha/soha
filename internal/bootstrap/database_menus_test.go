@@ -51,20 +51,26 @@ func TestDefaultComputeWorkbenchSectionsDoNotUseObservabilityGrouping(t *testing
 
 func TestDefaultDeliveryMenuSeedsUseTaskSpecificIcons(t *testing.T) {
 	want := map[string]string{
-		"delivery-overview":              "gauge",
-		"builds":                         "blocks",
-		"release-board":                  "activity",
-		"delivery-testing":               "shield",
-		"delivery-analysis":              "inspect",
-		"release-bundles":                "clipboard-list",
-		"releases":                       "file-clock",
-		"delivery-blueprints":            "puzzle",
-		"build-templates":                "code",
-		"workflow-templates":             "sync",
-		"delivery-environment-directory": "cluster",
-		"registries":                     "storage",
-		"delivery-templates":             "boxes",
-		"delivery-infrastructure":        "wrench",
+		"delivery-overview":             "gauge",
+		"delivery-applications":         "blocks",
+		"delivery-workflows":            "activity",
+		"delivery-batches":              "history",
+		"delivery-execution-tasks":      "file-clock",
+		"delivery-analysis":             "inspect",
+		"delivery-test-plans":           "clipboard-list",
+		"delivery-test-runs":            "radio-tower",
+		"delivery-quality-gates":        "shield",
+		"delivery-release-bundles":      "boxes",
+		"delivery-artifacts":            "image",
+		"delivery-channels":             "megaphone",
+		"delivery-blueprints":           "puzzle",
+		"delivery-deployment-templates": "panels-top-left",
+		"delivery-build-templates":      "code",
+		"delivery-workflow-templates":   "sync",
+		"delivery-environments":         "cluster",
+		"delivery-registries":           "storage",
+		"delivery-runners":              "server",
+		"delivery-signing-keys":         "key",
 	}
 	used := make(map[string]string, len(want))
 	for _, item := range defaultMenuSeeds() {
@@ -86,31 +92,34 @@ func TestDefaultDeliveryMenuSeedsUseTaskSpecificIcons(t *testing.T) {
 	}
 }
 
-func TestDefaultDeliveryMenuSeedsRemoveRedundantWorkflowLists(t *testing.T) {
-	removed := map[string]bool{"execution-tasks": true, "workflows": true}
+func TestDefaultDeliveryMenuSeedsRemoveRetiredLegacyMenus(t *testing.T) {
+	removed := map[string]bool{
+		"execution-tasks":                true,
+		"workflows":                      true,
+		"builds":                         true,
+		"release-board":                  true,
+		"delivery-testing":               true,
+		"execution-history":              true,
+		"release-bundles":                true,
+		"delivery-templates":             true,
+		"delivery-infrastructure":        true,
+		"delivery-onboarding":            true,
+		"delivery-manifest-library":      true,
+		"releases":                       true,
+		"build-templates":                true,
+		"deployment-templates":           true,
+		"workflow-templates":             true,
+		"delivery-environment-directory": true,
+		"registries":                     true,
+	}
 	for _, item := range defaultMenuSeeds() {
 		if removed[item.ID] {
-			t.Fatalf("redundant delivery menu remains seeded: %s", item.ID)
+			t.Fatalf("retired delivery menu remains seeded: %s", item.ID)
 		}
 	}
 }
 
-func TestWorkflowCenterReplacesDeliveryBatchMenuSeeds(t *testing.T) {
-	found := false
-	for _, item := range defaultMenuSeeds() {
-		if item.ID == "delivery-workflows" || item.ID == "delivery-batches" {
-			t.Fatalf("obsolete delivery menu is still seeded: %#v", item)
-		}
-		if item.ID == "release-board" {
-			found = item.Path == "/release-board" && item.LabelZH == "工作流中心" && item.Enabled
-		}
-	}
-	if !found {
-		t.Fatal("workflow center menu is missing")
-	}
-}
-
-func TestDeliveryWorkbenchSeedsExposeHubEntries(t *testing.T) {
+func TestDeliveryWorkbenchSeedsExposeCanonicalEntries(t *testing.T) {
 	want := map[string]struct {
 		path    string
 		labelZH string
@@ -118,14 +127,26 @@ func TestDeliveryWorkbenchSeedsExposeHubEntries(t *testing.T) {
 		section string
 		sort    int
 	}{
-		"delivery-overview":       {path: "/delivery/overview", labelZH: "总览", labelEN: "Overview", section: "", sort: 0},
-		"builds":                  {path: "/applications", labelZH: "应用中心", labelEN: "Application Center", section: "delivery", sort: 10},
-		"release-board":           {path: "/release-board", labelZH: "工作流中心", labelEN: "Workflow Center", section: "delivery", sort: 20},
-		"delivery-testing":        {path: "/delivery/testing", labelZH: "测试中心", labelEN: "Testing Center", section: "delivery", sort: 30},
-		"execution-history":       {path: "/execution-history", labelZH: "交付记录", labelEN: "Delivery Records", section: "delivery-records", sort: 10},
-		"release-bundles":         {path: "/delivery/release-bundles", labelZH: "制品中心", labelEN: "Artifact Center", section: "delivery-records", sort: 20},
-		"delivery-templates":      {path: "/delivery/templates", labelZH: "模板中心", labelEN: "Template Center", section: "delivery-platform", sort: 10},
-		"delivery-infrastructure": {path: "/delivery/infrastructure", labelZH: "基础设施", labelEN: "Infrastructure", section: "delivery-platform", sort: 20},
+		"delivery-overview":             {path: "/delivery/overview", labelZH: "总览", labelEN: "Overview", section: "", sort: 0},
+		"delivery-applications":         {path: "/applications", labelZH: "应用中心", labelEN: "Application Center", section: "delivery", sort: 10},
+		"delivery-workflows":            {path: "/delivery/workflows", labelZH: "工作流", labelEN: "Workflows", section: "delivery", sort: 20},
+		"delivery-batches":              {path: "/delivery/batches", labelZH: "交付批次", labelEN: "Delivery Batches", section: "delivery", sort: 30},
+		"delivery-execution-tasks":      {path: "/delivery/execution-tasks", labelZH: "执行队列", labelEN: "Execution Queue", section: "delivery", sort: 40},
+		"delivery-analysis":             {path: "/delivery/analysis", labelZH: "问题分析", labelEN: "Issue Analysis", section: "delivery", sort: 50},
+		"delivery-test-plans":           {path: "/delivery/test-plans", labelZH: "测试计划", labelEN: "Test Plans", section: "delivery-quality-artifacts", sort: 10},
+		"delivery-test-runs":            {path: "/delivery/test-runs", labelZH: "测试记录", labelEN: "Test Runs", section: "delivery-quality-artifacts", sort: 20},
+		"delivery-quality-gates":        {path: "/delivery/quality-gates", labelZH: "质量门禁", labelEN: "Quality Gates", section: "delivery-quality-artifacts", sort: 30},
+		"delivery-release-bundles":      {path: "/delivery/release-bundles", labelZH: "版本包", labelEN: "Release Bundles", section: "delivery-quality-artifacts", sort: 40},
+		"delivery-artifacts":            {path: "/delivery/artifacts", labelZH: "制品清单", labelEN: "Artifacts", section: "delivery-quality-artifacts", sort: 50},
+		"delivery-channels":             {path: "/delivery/channels", labelZH: "渠道分发", labelEN: "Channels", section: "delivery-quality-artifacts", sort: 60},
+		"delivery-blueprints":           {path: "/delivery/blueprints", labelZH: "应用蓝图", labelEN: "Blueprints", section: "delivery-templates", sort: 10},
+		"delivery-deployment-templates": {path: "/delivery/deployment-templates", labelZH: "部署模板", labelEN: "Deployment Templates", section: "delivery-templates", sort: 20},
+		"delivery-build-templates":      {path: "/delivery/build-templates", labelZH: "构建模板", labelEN: "Build Templates", section: "delivery-templates", sort: 30},
+		"delivery-workflow-templates":   {path: "/delivery/workflow-templates", labelZH: "流程模板", labelEN: "Workflow Templates", section: "delivery-templates", sort: 40},
+		"delivery-environments":         {path: "/delivery/environments", labelZH: "环境目录", labelEN: "Environments", section: "delivery-platform", sort: 10},
+		"delivery-registries":           {path: "/delivery/registries", labelZH: "镜像仓库", labelEN: "Registries", section: "delivery-platform", sort: 20},
+		"delivery-runners":              {path: "/delivery/runners", labelZH: "运行器池", labelEN: "Runner Pools", section: "delivery-platform", sort: 30},
+		"delivery-signing-keys":         {path: "/delivery/signing-keys", labelZH: "验签密钥", labelEN: "Signing Keys", section: "delivery-platform", sort: 40},
 	}
 
 	seeds := defaultMenuSeeds()
@@ -136,29 +157,10 @@ func TestDeliveryWorkbenchSeedsExposeHubEntries(t *testing.T) {
 	for id, expected := range want {
 		item, ok := byID[id]
 		if !ok {
-			t.Fatalf("delivery hub menu %q is missing", id)
+			t.Fatalf("delivery menu %q is missing", id)
 		}
 		if !item.Enabled || item.Path != expected.path || item.LabelZH != expected.labelZH || item.LabelEN != expected.labelEN || item.Section != expected.section || item.SortOrder != expected.sort {
-			t.Fatalf("delivery hub menu %s = enabled %v path %q labels %q/%q section %q sort %d", id, item.Enabled, item.Path, item.LabelZH, item.LabelEN, item.Section, item.SortOrder)
-		}
-	}
-
-	for _, id := range []string{
-		"delivery-analysis",
-		"releases",
-		"delivery-blueprints",
-		"build-templates",
-		"deployment-templates",
-		"workflow-templates",
-		"delivery-environment-directory",
-		"registries",
-	} {
-		item, ok := byID[id]
-		if !ok {
-			t.Fatalf("legacy delivery menu %q is missing", id)
-		}
-		if item.Enabled {
-			t.Fatalf("legacy delivery menu %q must stay disabled", id)
+			t.Fatalf("delivery menu %s = enabled %v path %q labels %q/%q section %q sort %d", id, item.Enabled, item.Path, item.LabelZH, item.LabelEN, item.Section, item.SortOrder)
 		}
 	}
 }
@@ -167,24 +169,39 @@ func TestReconcileConsolidatedDeliveryMenusUpdatesUpgradeRows(t *testing.T) {
 	db, mock := newMockBootstrapDB(t)
 	now := time.Now().UTC()
 	seeds := defaultMenuSeeds()
-	enabled := map[string]bool{
-		"delivery-overview": true, "builds": true, "release-board": true, "delivery-testing": true,
-		"execution-history": true, "release-bundles": true, "delivery-templates": true, "delivery-infrastructure": true,
-		"delivery-analysis": false, "releases": false, "delivery-blueprints": false, "build-templates": false,
-		"deployment-templates": false, "workflow-templates": false, "delivery-environment-directory": false, "registries": false,
+
+	mock.ExpectExec(`UPDATE menus SET parent_id = NULL, updated_at = \$1 WHERE parent_id IN .* AND id NOT IN .*`).
+		WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectExec(`DELETE FROM menu_role_bindings WHERE menu_id IN .*`).
+		WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectExec(`DELETE FROM menus WHERE id IN .*`).
+		WillReturnResult(sqlmock.NewResult(0, 0))
+
+	for _, required := range []string{"execution-tasks", "workflows", "application-environments"} {
+		found := false
+		for _, id := range retiredDeliveryWorkbenchMenuIDs {
+			if id == required {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Fatalf("retiredDeliveryWorkbenchMenuIDs missing %q", required)
+		}
 	}
+
+	remaining := len(canonicalDeliveryWorkbenchMenuIDs)
 	for _, item := range seeds {
-		wantEnabled, ok := enabled[item.ID]
-		if !ok {
+		if _, ok := canonicalDeliveryWorkbenchMenuIDs[item.ID]; !ok {
 			continue
 		}
-		mock.ExpectExec(`UPDATE menus SET label_zh = \$1, label_en = \$2, icon_key = \$3, section = \$4, sort_order = \$5, enabled = \$6, updated_at = \$7 WHERE id = \$8`).
-			WithArgs(item.LabelZH, item.LabelEN, item.IconKey, item.Section, item.SortOrder, wantEnabled, now, item.ID).
+		mock.ExpectExec(`(?s)INSERT INTO menus \(id, parent_id, path, label_zh, label_en, icon_key, section, sort_order, enabled, created_at, updated_at\) VALUES \(\$1, \$2, \$3, \$4, \$5, \$6, \$7, \$8, \$9, \$10, \$11\) ON CONFLICT \(id\) DO UPDATE SET parent_id = EXCLUDED\.parent_id, path = EXCLUDED\.path, label_zh = EXCLUDED\.label_zh, label_en = EXCLUDED\.label_en, icon_key = EXCLUDED\.icon_key, section = EXCLUDED\.section, sort_order = EXCLUDED\.sort_order, enabled = EXCLUDED\.enabled, updated_at = EXCLUDED\.updated_at`).
+			WithArgs(item.ID, nullableMenu(item.ParentID), item.Path, item.LabelZH, item.LabelEN, item.IconKey, item.Section, item.SortOrder, item.Enabled, now, now).
 			WillReturnResult(sqlmock.NewResult(0, 1))
-		delete(enabled, item.ID)
+		remaining--
 	}
-	if len(enabled) != 0 {
-		t.Fatalf("missing consolidated seeds: %v", enabled)
+	if remaining != 0 {
+		t.Fatalf("missing canonical delivery seeds: %d", remaining)
 	}
 	if err := reconcileConsolidatedDeliveryMenus(t.Context(), db, seeds, now); err != nil {
 		t.Fatal(err)

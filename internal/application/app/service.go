@@ -515,8 +515,8 @@ func validateSourceRepositoryInput(input domainapp.SourceRepositoryInput) error 
 		return fmt.Errorf("%w: repository name is required", apperrors.ErrInvalidArgument)
 	}
 	provider := strings.ToLower(strings.TrimSpace(input.Provider))
-	if provider != "gitlab" && provider != "git" {
-		return fmt.Errorf("%w: repository provider must be gitlab or git", apperrors.ErrInvalidArgument)
+	if provider != "gitlab" && provider != "github" && provider != "gitea" && provider != "git" {
+		return fmt.Errorf("%w: repository provider must be gitlab, github, gitea, or git", apperrors.ErrInvalidArgument)
 	}
 	protocol := strings.ToLower(strings.TrimSpace(input.Protocol))
 	if protocol != "https" && protocol != "ssh" {

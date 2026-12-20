@@ -37,6 +37,11 @@ func (h *Helm) AuthorizeHelmDelivery(ctx context.Context, principal domainidenti
 	if err != nil {
 		return "", err
 	}
+	if snapshot.AllowCrds && mutate {
+		if _, _, err := h.authorize(ctx, principal, snapshot.ClusterID, "", "CustomResourceDefinition", domainaccess.ActionCreate); err != nil {
+			return "", fmt.Errorf("%w: Helm allowCrds requires cluster CustomResourceDefinition create permission", apperrors.ErrAccessDenied)
+		}
+	}
 	if connection.Summary.ConnectionMode == domaincluster.ConnectionModeAgent {
 		if mutate {
 			if snapshot.Operation == sohaapi.HelmDeliverySnapshotOperationRollback {

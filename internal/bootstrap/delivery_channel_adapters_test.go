@@ -30,6 +30,35 @@ func (f channelSoftwareUploadFunc) Upload(ctx context.Context, p domainidentity.
 	return f(ctx, p, input, content)
 }
 
+func (f channelSoftwareUploadFunc) Delete(context.Context, domainidentity.Principal, string) error {
+	return nil
+}
+
+type channelSoftwareServiceStub struct {
+	upload func(context.Context, domainidentity.Principal, appsoftware.UploadInput, io.Reader) (appsoftware.Package, error)
+	del    func(context.Context, domainidentity.Principal, string) error
+}
+
+func (s channelSoftwareServiceStub) Upload(ctx context.Context, p domainidentity.Principal, input appsoftware.UploadInput, content io.Reader) (appsoftware.Package, error) {
+	return s.upload(ctx, p, input, content)
+}
+
+func (s channelSoftwareServiceStub) Delete(ctx context.Context, p domainidentity.Principal, id string) error {
+	return s.del(ctx, p, id)
+}
+
+func TestDeliveryChannelSoftwareAdapterDelete(t *testing.T) {
+	var deletedID string
+	adapter := deliveryChannelSoftwareAdapter{service: channelSoftwareServiceStub{
+		del: func(_ context.Context, _ domainidentity.Principal, id string) error {
+			deletedID = id
+			return nil
+		},
+	}}
+	require.NoError(t, adapter.DeletePackage(t.Context(), domainidentity.Principal{UserID: "ops"}, "pkg-123"))
+	require.Equal(t, "pkg-123", deletedID)
+}
+
 func TestDeliveryChannelSoftwareAdapter(t *testing.T) {
 	request := appdelivery.ChannelSoftwareUploadRequest{
 		StorageIntegrationID: "storage", SoftwareID: "desktop", Name: "Desktop", Description: "release notes",
@@ -69,8 +98,10 @@ func TestDeliveryChannelSoftwareAdapter(t *testing.T) {
 }
 
 type channelHostedAppServiceStub struct {
-	get    func(context.Context, domainidentity.Principal, string) (sohaapi.HostedApp, error)
-	upload func(context.Context, domainidentity.Principal, string, domainapphosting.UploadRevisionInput, io.Reader) (sohaapi.HostedAppDeploymentReceipt, error)
+	get      func(context.Context, domainidentity.Principal, string) (sohaapi.HostedApp, error)
+	upload   func(context.Context, domainidentity.Principal, string, domainapphosting.UploadRevisionInput, io.Reader) (sohaapi.HostedAppDeploymentReceipt, error)
+	listRevs func(context.Context, domainidentity.Principal, string, int, int) (sohaapi.HostedAppRevisionList, error)
+	rollback func(context.Context, domainidentity.Principal, string, sohaapi.HostedAppRollbackRequest) (sohaapi.HostedAppDeploymentReceipt, error)
 }
 
 func (s channelHostedAppServiceStub) GetApp(ctx context.Context, p domainidentity.Principal, appID string) (sohaapi.HostedApp, error) {
@@ -79,6 +110,50 @@ func (s channelHostedAppServiceStub) GetApp(ctx context.Context, p domainidentit
 
 func (s channelHostedAppServiceStub) UploadRevision(ctx context.Context, p domainidentity.Principal, appID string, input domainapphosting.UploadRevisionInput, content io.Reader) (sohaapi.HostedAppDeploymentReceipt, error) {
 	return s.upload(ctx, p, appID, input, content)
+}
+
+func (s channelHostedAppServiceStub) ListRevisions(ctx context.Context, p domainidentity.Principal, appID string, limit, offset int) (sohaapi.HostedAppRevisionList, error) {
+	if s.listRevs != nil {
+		return s.listRevs(ctx, p, appID, limit, offset)
+	}
+	return sohaapi.HostedAppRevisionList{}, nil
+}
+
+func (s channelHostedAppServiceStub) Rollback(ctx context.Context, p domainidentity.Principal, appID string, req sohaapi.HostedAppRollbackRequest) (sohaapi.HostedAppDeploymentReceipt, error) {
+	if s.rollback != nil {
+		return s.rollback(ctx, p, appID, req)
+	}
+	return sohaapi.HostedAppDeploymentReceipt{}, nil
+}
+
+func TestDeliveryChannelAppHostingAdapterRevert(t *testing.T) {
+	var rolledBackTo string
+	adapter := deliveryChannelAppHostingAdapter{service: channelHostedAppServiceStub{
+		get: func(context.Context, domainidentity.Principal, string) (sohaapi.HostedApp, error) {
+			return sohaapi.HostedApp{ID: "hosted-app", ActiveRevisionID: "rev-2", Kind: sohaapi.HostedAppKindStatic}, nil
+		},
+		listRevs: func(context.Context, domainidentity.Principal, string, int, int) (sohaapi.HostedAppRevisionList, error) {
+			return sohaapi.HostedAppRevisionList{Items: []sohaapi.HostedAppRevision{
+				{ID: "rev-2", Status: sohaapi.HostedAppRevisionStatusReady},
+				{ID: "rev-1", Status: sohaapi.HostedAppRevisionStatusReady},
+			}}, nil
+		},
+		rollback: func(_ context.Context, _ domainidentity.Principal, _ string, req sohaapi.HostedAppRollbackRequest) (sohaapi.HostedAppDeploymentReceipt, error) {
+			rolledBackTo = req.TargetRevisionID
+			return sohaapi.HostedAppDeploymentReceipt{}, nil
+		},
+	}}
+	reverted, err := adapter.RevertStaticRevision(t.Context(), domainidentity.Principal{UserID: "ops"}, "hosted-app", "rev-2", "withdraw")
+	require.NoError(t, err)
+	require.Equal(t, "rev-1", reverted)
+	require.Equal(t, "rev-1", rolledBackTo)
+
+	// Already superseded revision is a no-op.
+	rolledBackTo = ""
+	reverted, err = adapter.RevertStaticRevision(t.Context(), domainidentity.Principal{UserID: "ops"}, "hosted-app", "rev-0", "withdraw")
+	require.NoError(t, err)
+	require.Empty(t, reverted)
+	require.Empty(t, rolledBackTo)
 }
 
 func TestDeliveryChannelAppHostingAdapter(t *testing.T) {

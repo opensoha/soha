@@ -20,5 +20,6 @@ func registerSystemIntegrationRoutes(protected gin.IRoutes, deps Dependencies) {
 	protected.GET("/source-connections/:sourceConnectionID/repositories", deps.SystemIntegrations.ListRepositories)
 	protected.GET("/source-connections/:sourceConnectionID/repositories/:repositoryID/branches", deps.SystemIntegrations.ListBranches)
 	protected.GET("/source-connections/:sourceConnectionID/repositories/:repositoryID/tags", deps.SystemIntegrations.ListTags)
+	protected.GET("/source-connections/:sourceConnectionID/repositories/:repositoryID/commits", deps.SystemIntegrations.ListCommits)
 	protected.GET("/source-connections/:sourceConnectionID/repositories/:repositoryID/files", deps.SystemIntegrations.GetFile)
 }

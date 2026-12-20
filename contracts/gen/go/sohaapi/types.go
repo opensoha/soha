@@ -2727,27 +2727,6 @@ func (e BuildSourceInputType) Valid() bool {
 	}
 }
 
-// Defines values for BuildTriggerRequestRefType.
-const (
-	BuildTriggerRequestRefTypeBranch BuildTriggerRequestRefType = "branch"
-	BuildTriggerRequestRefTypeCommit BuildTriggerRequestRefType = "commit"
-	BuildTriggerRequestRefTypeTag    BuildTriggerRequestRefType = "tag"
-)
-
-// Valid indicates whether the value is a known member of the BuildTriggerRequestRefType enum.
-func (e BuildTriggerRequestRefType) Valid() bool {
-	switch e {
-	case BuildTriggerRequestRefTypeBranch:
-		return true
-	case BuildTriggerRequestRefTypeCommit:
-		return true
-	case BuildTriggerRequestRefTypeTag:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for BuildpacksCapabilityRuntime.
 const (
 	BuildpacksCapabilityRuntimePack   BuildpacksCapabilityRuntime = "pack"
@@ -5345,13 +5324,22 @@ func (e DeliveryTriggerInputType) Valid() bool {
 
 // Defines values for DeliveryTriggerWebhookProvider.
 const (
-	GitlabStandard DeliveryTriggerWebhookProvider = "gitlab_standard"
+	DeliveryTriggerWebhookProviderGitea           DeliveryTriggerWebhookProvider = "gitea"
+	DeliveryTriggerWebhookProviderGithub          DeliveryTriggerWebhookProvider = "github"
+	DeliveryTriggerWebhookProviderGitlabStandard  DeliveryTriggerWebhookProvider = "gitlab_standard"
+	DeliveryTriggerWebhookProviderStandardWebhook DeliveryTriggerWebhookProvider = "standard_webhook"
 )
 
 // Valid indicates whether the value is a known member of the DeliveryTriggerWebhookProvider enum.
 func (e DeliveryTriggerWebhookProvider) Valid() bool {
 	switch e {
-	case GitlabStandard:
+	case DeliveryTriggerWebhookProviderGitea:
+		return true
+	case DeliveryTriggerWebhookProviderGithub:
+		return true
+	case DeliveryTriggerWebhookProviderGitlabStandard:
+		return true
+	case DeliveryTriggerWebhookProviderStandardWebhook:
 		return true
 	default:
 		return false
@@ -5745,6 +5733,48 @@ func (e DeploymentTemplateHealthMode) Valid() bool {
 	}
 }
 
+// Defines values for DeploymentTemplateHelmSourceGitRefType.
+const (
+	DeploymentTemplateHelmSourceGitRefTypeBranch DeploymentTemplateHelmSourceGitRefType = "branch"
+	DeploymentTemplateHelmSourceGitRefTypeCommit DeploymentTemplateHelmSourceGitRefType = "commit"
+	DeploymentTemplateHelmSourceGitRefTypeTag    DeploymentTemplateHelmSourceGitRefType = "tag"
+)
+
+// Valid indicates whether the value is a known member of the DeploymentTemplateHelmSourceGitRefType enum.
+func (e DeploymentTemplateHelmSourceGitRefType) Valid() bool {
+	switch e {
+	case DeploymentTemplateHelmSourceGitRefTypeBranch:
+		return true
+	case DeploymentTemplateHelmSourceGitRefTypeCommit:
+		return true
+	case DeploymentTemplateHelmSourceGitRefTypeTag:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeploymentTemplateHelmSourceSourceType.
+const (
+	DeploymentTemplateHelmSourceSourceTypeGit        DeploymentTemplateHelmSourceSourceType = "git"
+	DeploymentTemplateHelmSourceSourceTypeOci        DeploymentTemplateHelmSourceSourceType = "oci"
+	DeploymentTemplateHelmSourceSourceTypeRepository DeploymentTemplateHelmSourceSourceType = "repository"
+)
+
+// Valid indicates whether the value is a known member of the DeploymentTemplateHelmSourceSourceType enum.
+func (e DeploymentTemplateHelmSourceSourceType) Valid() bool {
+	switch e {
+	case DeploymentTemplateHelmSourceSourceTypeGit:
+		return true
+	case DeploymentTemplateHelmSourceSourceTypeOci:
+		return true
+	case DeploymentTemplateHelmSourceSourceTypeRepository:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DeploymentTemplateSourceRenderer.
 const (
 	DeploymentTemplateRendererHelm      DeploymentTemplateSourceRenderer = "helm"
@@ -6008,16 +6038,16 @@ func (e DockerContainerPortInputProtocol) Valid() bool {
 
 // Defines values for DockerContainerStartInputSourceKind.
 const (
-	DockerContainerStartInputSourceKindGitDockerfile DockerContainerStartInputSourceKind = "git_dockerfile"
-	DockerContainerStartInputSourceKindImage         DockerContainerStartInputSourceKind = "image"
+	GitDockerfile DockerContainerStartInputSourceKind = "git_dockerfile"
+	Image         DockerContainerStartInputSourceKind = "image"
 )
 
 // Valid indicates whether the value is a known member of the DockerContainerStartInputSourceKind enum.
 func (e DockerContainerStartInputSourceKind) Valid() bool {
 	switch e {
-	case DockerContainerStartInputSourceKindGitDockerfile:
+	case GitDockerfile:
 		return true
-	case DockerContainerStartInputSourceKindImage:
+	case Image:
 		return true
 	default:
 		return false
@@ -7166,13 +7196,19 @@ func (e ExecutionTaskControlInputAction) Valid() bool {
 
 // Defines values for ExternalPipelineConfigurationProvider.
 const (
-	ExternalPipelineGitLab ExternalPipelineConfigurationProvider = "gitlab"
+	ExternalPipelineGitHubActions ExternalPipelineConfigurationProvider = "github_actions"
+	ExternalPipelineGitLab        ExternalPipelineConfigurationProvider = "gitlab"
+	ExternalPipelineWebhook       ExternalPipelineConfigurationProvider = "webhook"
 )
 
 // Valid indicates whether the value is a known member of the ExternalPipelineConfigurationProvider enum.
 func (e ExternalPipelineConfigurationProvider) Valid() bool {
 	switch e {
+	case ExternalPipelineGitHubActions:
+		return true
 	case ExternalPipelineGitLab:
+		return true
+	case ExternalPipelineWebhook:
 		return true
 	default:
 		return false
@@ -11259,6 +11295,27 @@ func (e ManifestPreflightResultCapability) Valid() bool {
 	}
 }
 
+// Defines values for ManifestPrunedResourceStatus.
+const (
+	ManifestPrunedResourceStatusDeleted  ManifestPrunedResourceStatus = "deleted"
+	ManifestPrunedResourceStatusNotFound ManifestPrunedResourceStatus = "not_found"
+	ManifestPrunedResourceStatusSkipped  ManifestPrunedResourceStatus = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the ManifestPrunedResourceStatus enum.
+func (e ManifestPrunedResourceStatus) Valid() bool {
+	switch e {
+	case ManifestPrunedResourceStatusDeleted:
+		return true
+	case ManifestPrunedResourceStatusNotFound:
+		return true
+	case ManifestPrunedResourceStatusSkipped:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ManifestReconcilePolicy.
 const (
 	ManifestReconcilePolicyContinuous ManifestReconcilePolicy = "continuous"
@@ -11407,6 +11464,7 @@ func (e ManifestSyncTrigger) Valid() bool {
 const (
 	ManifestTaskActionAdopt          ManifestTaskAction = "adopt"
 	ManifestTaskActionApply          ManifestTaskAction = "apply"
+	ManifestTaskActionDelete         ManifestTaskAction = "delete"
 	ManifestTaskActionObserve        ManifestTaskAction = "observe"
 	ManifestTaskActionPreflight      ManifestTaskAction = "preflight"
 	ManifestTaskActionRepair         ManifestTaskAction = "repair"
@@ -11421,6 +11479,8 @@ func (e ManifestTaskAction) Valid() bool {
 	case ManifestTaskActionAdopt:
 		return true
 	case ManifestTaskActionApply:
+		return true
+	case ManifestTaskActionDelete:
 		return true
 	case ManifestTaskActionObserve:
 		return true
@@ -15923,16 +15983,22 @@ func (e RepositoryProtocol) Valid() bool {
 
 // Defines values for RepositoryProvider.
 const (
-	Git    RepositoryProvider = "git"
-	Gitlab RepositoryProvider = "gitlab"
+	RepositoryProviderGit    RepositoryProvider = "git"
+	RepositoryProviderGitea  RepositoryProvider = "gitea"
+	RepositoryProviderGithub RepositoryProvider = "github"
+	RepositoryProviderGitlab RepositoryProvider = "gitlab"
 )
 
 // Valid indicates whether the value is a known member of the RepositoryProvider enum.
 func (e RepositoryProvider) Valid() bool {
 	switch e {
-	case Git:
+	case RepositoryProviderGit:
 		return true
-	case Gitlab:
+	case RepositoryProviderGitea:
+		return true
+	case RepositoryProviderGithub:
+		return true
+	case RepositoryProviderGitlab:
 		return true
 	default:
 		return false
@@ -16596,6 +16662,7 @@ func (e SoftwarePackageVisibility) Valid() bool {
 // Defines values for SourceConnectionCapabilities.
 const (
 	Branches     SourceConnectionCapabilities = "branches"
+	Commits      SourceConnectionCapabilities = "commits"
 	Files        SourceConnectionCapabilities = "files"
 	Repositories SourceConnectionCapabilities = "repositories"
 	Tags         SourceConnectionCapabilities = "tags"
@@ -16605,6 +16672,8 @@ const (
 func (e SourceConnectionCapabilities) Valid() bool {
 	switch e {
 	case Branches:
+		return true
+	case Commits:
 		return true
 	case Files:
 		return true
@@ -18695,11 +18764,15 @@ func (e WorkflowCatalogEntrySourceKind) Valid() bool {
 
 // Defines values for WorkflowNodeRunStage.
 const (
-	WorkflowNodeRunStageBarrier WorkflowNodeRunStage = "barrier"
-	WorkflowNodeRunStageBuild   WorkflowNodeRunStage = "build"
-	WorkflowNodeRunStageDeploy  WorkflowNodeRunStage = "deploy"
-	WorkflowNodeRunStageHealth  WorkflowNodeRunStage = "health"
-	WorkflowNodeRunStagePlan    WorkflowNodeRunStage = "plan"
+	WorkflowNodeRunStageBarrier  WorkflowNodeRunStage = "barrier"
+	WorkflowNodeRunStageBuild    WorkflowNodeRunStage = "build"
+	WorkflowNodeRunStageDeploy   WorkflowNodeRunStage = "deploy"
+	WorkflowNodeRunStageHealth   WorkflowNodeRunStage = "health"
+	WorkflowNodeRunStageNotify   WorkflowNodeRunStage = "notify"
+	WorkflowNodeRunStagePlan     WorkflowNodeRunStage = "plan"
+	WorkflowNodeRunStagePublish  WorkflowNodeRunStage = "publish"
+	WorkflowNodeRunStageRollback WorkflowNodeRunStage = "rollback"
+	WorkflowNodeRunStageTestPlan WorkflowNodeRunStage = "test_plan"
 )
 
 // Valid indicates whether the value is a known member of the WorkflowNodeRunStage enum.
@@ -18713,28 +18786,15 @@ func (e WorkflowNodeRunStage) Valid() bool {
 		return true
 	case WorkflowNodeRunStageHealth:
 		return true
+	case WorkflowNodeRunStageNotify:
+		return true
 	case WorkflowNodeRunStagePlan:
 		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for WorkflowRequestReceiptSubmissionStatus.
-const (
-	WorkflowRequestReceiptSubmissionStatusAccepted WorkflowRequestReceiptSubmissionStatus = "accepted"
-	WorkflowRequestReceiptSubmissionStatusRejected WorkflowRequestReceiptSubmissionStatus = "rejected"
-	WorkflowRequestReceiptSubmissionStatusUnknown  WorkflowRequestReceiptSubmissionStatus = "unknown"
-)
-
-// Valid indicates whether the value is a known member of the WorkflowRequestReceiptSubmissionStatus enum.
-func (e WorkflowRequestReceiptSubmissionStatus) Valid() bool {
-	switch e {
-	case WorkflowRequestReceiptSubmissionStatusAccepted:
+	case WorkflowNodeRunStagePublish:
 		return true
-	case WorkflowRequestReceiptSubmissionStatusRejected:
+	case WorkflowNodeRunStageRollback:
 		return true
-	case WorkflowRequestReceiptSubmissionStatusUnknown:
+	case WorkflowNodeRunStageTestPlan:
 		return true
 	default:
 		return false
@@ -20265,36 +20325,60 @@ func (e ListDeliveryTriggersParamsTargetKind) Valid() bool {
 	}
 }
 
+// Defines values for ReceiveDeliveryTriggerProviderWebhookParamsProvider.
+const (
+	Gitea           ReceiveDeliveryTriggerProviderWebhookParamsProvider = "gitea"
+	Github          ReceiveDeliveryTriggerProviderWebhookParamsProvider = "github"
+	GitlabStandard  ReceiveDeliveryTriggerProviderWebhookParamsProvider = "gitlab_standard"
+	StandardWebhook ReceiveDeliveryTriggerProviderWebhookParamsProvider = "standard_webhook"
+)
+
+// Valid indicates whether the value is a known member of the ReceiveDeliveryTriggerProviderWebhookParamsProvider enum.
+func (e ReceiveDeliveryTriggerProviderWebhookParamsProvider) Valid() bool {
+	switch e {
+	case Gitea:
+		return true
+	case Github:
+		return true
+	case GitlabStandard:
+		return true
+	case StandardWebhook:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListDeliveryVMDeploymentsParamsStatus.
 const (
-	ListDeliveryVMDeploymentsParamsStatusCancelRequested ListDeliveryVMDeploymentsParamsStatus = "cancel_requested"
-	ListDeliveryVMDeploymentsParamsStatusCanceled        ListDeliveryVMDeploymentsParamsStatus = "canceled"
-	ListDeliveryVMDeploymentsParamsStatusCompleted       ListDeliveryVMDeploymentsParamsStatus = "completed"
-	ListDeliveryVMDeploymentsParamsStatusFailed          ListDeliveryVMDeploymentsParamsStatus = "failed"
-	ListDeliveryVMDeploymentsParamsStatusPartialSuccess  ListDeliveryVMDeploymentsParamsStatus = "partial_success"
-	ListDeliveryVMDeploymentsParamsStatusQueued          ListDeliveryVMDeploymentsParamsStatus = "queued"
-	ListDeliveryVMDeploymentsParamsStatusRunning         ListDeliveryVMDeploymentsParamsStatus = "running"
-	ListDeliveryVMDeploymentsParamsStatusUnknown         ListDeliveryVMDeploymentsParamsStatus = "unknown"
+	CancelRequested ListDeliveryVMDeploymentsParamsStatus = "cancel_requested"
+	Canceled        ListDeliveryVMDeploymentsParamsStatus = "canceled"
+	Completed       ListDeliveryVMDeploymentsParamsStatus = "completed"
+	Failed          ListDeliveryVMDeploymentsParamsStatus = "failed"
+	PartialSuccess  ListDeliveryVMDeploymentsParamsStatus = "partial_success"
+	Queued          ListDeliveryVMDeploymentsParamsStatus = "queued"
+	Running         ListDeliveryVMDeploymentsParamsStatus = "running"
+	Unknown         ListDeliveryVMDeploymentsParamsStatus = "unknown"
 )
 
 // Valid indicates whether the value is a known member of the ListDeliveryVMDeploymentsParamsStatus enum.
 func (e ListDeliveryVMDeploymentsParamsStatus) Valid() bool {
 	switch e {
-	case ListDeliveryVMDeploymentsParamsStatusCancelRequested:
+	case CancelRequested:
 		return true
-	case ListDeliveryVMDeploymentsParamsStatusCanceled:
+	case Canceled:
 		return true
-	case ListDeliveryVMDeploymentsParamsStatusCompleted:
+	case Completed:
 		return true
-	case ListDeliveryVMDeploymentsParamsStatusFailed:
+	case Failed:
 		return true
-	case ListDeliveryVMDeploymentsParamsStatusPartialSuccess:
+	case PartialSuccess:
 		return true
-	case ListDeliveryVMDeploymentsParamsStatusQueued:
+	case Queued:
 		return true
-	case ListDeliveryVMDeploymentsParamsStatusRunning:
+	case Running:
 		return true
-	case ListDeliveryVMDeploymentsParamsStatusUnknown:
+	case Unknown:
 		return true
 	default:
 		return false
@@ -23331,6 +23415,7 @@ type ArtifactPublishConfiguration struct {
 	Visibility           string                                  `json:"visibility,omitempty"`
 	WebhookSecretRef     string                                  `json:"webhookSecretRef,omitempty"`
 	WebhookURL           string                                  `json:"webhookUrl,omitempty"`
+	WithdrawWebhookURL   string                                  `json:"withdrawWebhookUrl,omitempty"`
 }
 
 // ArtifactPublishConfigurationChannelKind defines model for ArtifactPublishConfiguration.ChannelKind.
@@ -25100,12 +25185,6 @@ type BuildRecord struct {
 	Status        string                         `json:"status"`
 }
 
-// BuildRecordEnvelope defines model for BuildRecordEnvelope.
-type BuildRecordEnvelope struct {
-	Data BuildRecord  `json:"data"`
-	Meta ResponseMeta `json:"meta"`
-}
-
 // BuildRepositoryBinding defines model for BuildRepositoryBinding.
 type BuildRepositoryBinding struct {
 	AllowCommitSelection bool   `json:"allowCommitSelection,omitempty"`
@@ -25165,7 +25244,7 @@ type BuildSourceConfig struct {
 	DefaultTag           string                       `json:"defaultTag,omitempty"`
 	DockerfilePath       string                       `json:"dockerfilePath,omitempty"`
 
-	// ExternalPipeline A trusted GitLab pipeline in the primary bound source repository. Its protected tag pins the CI definition; the pipeline must check out SOHA_SOURCE_COMMIT and emit soha-artifact.json from the named job. Source and pipeline commits are frozen separately.
+	// ExternalPipeline A trusted external pipeline (GitLab CI, GitHub Actions, or generic signed webhook) in the primary bound source repository. Source and pipeline commits are frozen separately; completion requires verified artifact report and registry digest checks.
 	ExternalPipeline   *ExternalPipelineConfiguration                              `json:"externalPipeline,omitempty"`
 	PipelineRef        string                                                      `json:"pipelineRef,omitempty"`
 	ProviderKind       string                                                      `json:"providerKind,omitempty"`
@@ -25296,31 +25375,6 @@ type BuildTemplateInput struct {
 type BuildTemplateListEnvelope struct {
 	Data []BuildTemplate `json:"data"`
 }
-
-// BuildTriggerEnvelope defines model for BuildTriggerEnvelope.
-type BuildTriggerEnvelope struct {
-	Data      BuildRecord `json:"data"`
-	RequestID string      `json:"requestId,omitempty"`
-}
-
-// BuildTriggerRequest defines model for BuildTriggerRequest.
-type BuildTriggerRequest struct {
-	ApplicationEnvironmentID string                     `json:"applicationEnvironmentId,omitempty"`
-	ApplicationID            string                     `json:"applicationId"`
-	BuildArgs                *TemplateParameterValues   `json:"buildArgs,omitempty"`
-	BuildSourceID            string                     `json:"buildSourceId,omitempty"`
-	ImageTag                 string                     `json:"imageTag,omitempty"`
-	RefName                  string                     `json:"refName"`
-	RefType                  BuildTriggerRequestRefType `json:"refType,omitempty"`
-	RepositoryID             string                     `json:"repositoryId,omitempty"`
-	RepositoryRefs           []BuildRepositoryRefInput  `json:"repositoryRefs,omitempty"`
-	ResolvedCommit           string                     `json:"resolvedCommit,omitempty"`
-	ServiceID                string                     `json:"serviceId,omitempty"`
-	Variables                *TemplateParameterValues   `json:"variables,omitempty"`
-}
-
-// BuildTriggerRequestRefType defines model for BuildTriggerRequest.RefType.
-type BuildTriggerRequestRefType string
 
 // BuildpacksCapability defines model for BuildpacksCapability.
 type BuildpacksCapability struct {
@@ -26162,6 +26216,54 @@ type CompanionUnlockDefinition struct {
 
 // CompanionUnlockDefinitionKind defines model for CompanionUnlockDefinition.Kind.
 type CompanionUnlockDefinitionKind string
+
+// ComposeDeliveryRevision defines model for ComposeDeliveryRevision.
+type ComposeDeliveryRevision struct {
+	BundleVersion     string            `json:"bundleVersion,omitempty"`
+	ConfigFileDigests map[string]string `json:"configFileDigests,omitempty"`
+	ConfirmedAt       time.Time         `json:"confirmedAt"`
+	CreatedBy         string            `json:"createdBy,omitempty"`
+	Current           bool              `json:"current,omitempty"`
+	DeliveryPlanID    string            `json:"deliveryPlanId"`
+	DeployOperationID string            `json:"deployOperationId"`
+	Images            map[string]string `json:"images,omitempty"`
+	ProjectDigest     string            `json:"projectDigest"`
+	ReleaseBundleID   string            `json:"releaseBundleId"`
+	RenderedDigest    string            `json:"renderedDigest"`
+}
+
+// ComposeDeliveryRevisionListEnvelope defines model for ComposeDeliveryRevisionListEnvelope.
+type ComposeDeliveryRevisionListEnvelope struct {
+	Items []ComposeDeliveryRevision `json:"items"`
+}
+
+// ComposeRollbackInput defines model for ComposeRollbackInput.
+type ComposeRollbackInput struct {
+	IdempotencyKey       string `json:"idempotencyKey,omitempty"`
+	Reason               string `json:"reason,omitempty"`
+	ReleaseBundleID      string `json:"releaseBundleId,omitempty"`
+	TargetDeliveryPlanID string `json:"targetDeliveryPlanId,omitempty"`
+}
+
+// ComposeRollbackResult defines model for ComposeRollbackResult.
+type ComposeRollbackResult struct {
+	ConfigFileDigests    map[string]string `json:"configFileDigests,omitempty"`
+	CreatedAt            time.Time         `json:"createdAt"`
+	HostID               string            `json:"hostId"`
+	Images               map[string]string `json:"images,omitempty"`
+	OperationID          string            `json:"operationId"`
+	ProjectID            string            `json:"projectId"`
+	ReleaseBundleID      string            `json:"releaseBundleId"`
+	RenderedDigest       string            `json:"renderedDigest"`
+	SourceDeliveryPlanID string            `json:"sourceDeliveryPlanId"`
+	Status               string            `json:"status"`
+	TargetID             string            `json:"targetId"`
+}
+
+// ComposeRollbackResultEnvelope defines model for ComposeRollbackResultEnvelope.
+type ComposeRollbackResultEnvelope struct {
+	Data ComposeRollbackResult `json:"data"`
+}
 
 // ComputeAccessMode defines model for ComputeAccessMode.
 type ComputeAccessMode string
@@ -27057,6 +27159,7 @@ type DeliveryBatchTemplateDefinition struct {
 	ExecutionMode  DeliveryBatchTemplateDefinitionExecutionMode `json:"executionMode"`
 	MaxConcurrency int                                          `json:"maxConcurrency"`
 	Mode           DeliveryBatchTemplateDefinitionMode          `json:"mode"`
+	Notification   *DeliveryNotificationConfig                  `json:"notification,omitempty"`
 	SchemaVersion  DeliveryBatchTemplateDefinitionSchemaVersion `json:"schemaVersion"`
 
 	// Stages Ordered batch stages. Schema v1 requires exactly build, plan, deploy, health; schema v2 supports dynamic subsets (such as build, deploy) while enforcing environment floor policies.
@@ -27930,6 +28033,14 @@ type DeliveryManualChecklistSubmission struct {
 	Summary          string                    `json:"summary,omitempty"`
 }
 
+// DeliveryNotificationConfig defines model for DeliveryNotificationConfig.
+type DeliveryNotificationConfig struct {
+	ChannelIDs []string `json:"channelIds,omitempty"`
+	OnFailure  *bool    `json:"onFailure,omitempty"`
+	OnSuccess  *bool    `json:"onSuccess,omitempty"`
+	PolicyID   string   `json:"policyId,omitempty"`
+}
+
 // DeliveryObservedTargetProof defines model for DeliveryObservedTargetProof.
 type DeliveryObservedTargetProof struct {
 	CanaryMixedTraffic   bool                          `json:"canaryMixedTraffic,omitempty"`
@@ -28058,6 +28169,33 @@ type DeliveryPlanServiceReferenceImpact struct {
 	PlanID                         string                                `json:"planId"`
 	Revision                       string                                `json:"revision"`
 	SourceApplicationEnvironmentID string                                `json:"sourceApplicationEnvironmentId"`
+}
+
+// DeliveryProviderWebhookPayload Bounded webhook payload schema covering GitLab Standard Webhooks, GitHub, Gitea, and generic Standard Webhooks events. Raw request bytes are used for HMAC verification.
+type DeliveryProviderWebhookPayload struct {
+	Action     string `json:"action,omitempty"`
+	After      string `json:"after,omitempty"`
+	Commit     string `json:"commit,omitempty"`
+	Deleted    bool   `json:"deleted,omitempty"`
+	Event      string `json:"event,omitempty"`
+	ObjectKind string `json:"object_kind,omitempty"`
+	Project    *struct {
+		ID int `json:"id,omitempty"`
+	} `json:"project,omitempty"`
+	Ref          string `json:"ref,omitempty"`
+	RefName      string `json:"refName,omitempty"`
+	RefType      string `json:"refType,omitempty"`
+	SnakeRefType string `json:"ref_type,omitempty"`
+	Release      *struct {
+		TagName         string `json:"tag_name,omitempty"`
+		TargetCommitish string `json:"target_commitish,omitempty"`
+	} `json:"release,omitempty"`
+	Repository *struct {
+		FullName string `json:"full_name,omitempty"`
+		ID       int    `json:"id,omitempty"`
+	} `json:"repository,omitempty"`
+	RepositoryID string `json:"repositoryId,omitempty"`
+	Sha          string `json:"sha,omitempty"`
 }
 
 // DeliveryReleaseBundlePromoteRequest defines model for DeliveryReleaseBundlePromoteRequest.
@@ -29057,6 +29195,7 @@ type DeliveryWorkflowDefinition struct {
 	MaxConcurrency int                            `json:"maxConcurrency,omitempty"`
 	Mode           DeliveryWorkflowDefinitionMode `json:"mode,omitempty"`
 	Name           string                         `json:"name"`
+	Notification   *DeliveryNotificationConfig    `json:"notification,omitempty"`
 
 	// Stages Optional dynamic delivery stages resolved from a v2 workflow template or explicit workflow definition. Defaults to standard build, plan, deploy, health when omitted; environment floor policies cannot be bypassed.
 	Stages                  []DeliveryWorkflowDefinitionStages `json:"stages,omitempty"`
@@ -29170,14 +29309,25 @@ type DeploymentTemplateHealthMode string
 
 // DeploymentTemplateHelmSource defines model for DeploymentTemplateHelmSource.
 type DeploymentTemplateHelmSource struct {
-	Chart         string                  `json:"chart"`
-	ConnectionID  string                  `json:"connectionId,omitempty"`
-	Digest        string                  `json:"digest,omitempty"`
-	RepositoryURL string                  `json:"repositoryUrl"`
-	SecretRefs    *SecretReferenceMap     `json:"secretRefs,omitempty"`
-	Values        TemplateParameterValues `json:"values"`
-	Version       string                  `json:"version"`
+	Chart           string                                 `json:"chart"`
+	ChartPath       string                                 `json:"chartPath,omitempty"`
+	ConnectionID    string                                 `json:"connectionId,omitempty"`
+	Digest          string                                 `json:"digest,omitempty"`
+	GitRef          string                                 `json:"gitRef,omitempty"`
+	GitRefType      DeploymentTemplateHelmSourceGitRefType `json:"gitRefType,omitempty"`
+	GitRepositoryID string                                 `json:"gitRepositoryId,omitempty"`
+	RepositoryURL   string                                 `json:"repositoryUrl"`
+	SecretRefs      *SecretReferenceMap                    `json:"secretRefs,omitempty"`
+	SourceType      DeploymentTemplateHelmSourceSourceType `json:"sourceType,omitempty"`
+	Values          TemplateParameterValues                `json:"values"`
+	Version         string                                 `json:"version"`
 }
+
+// DeploymentTemplateHelmSourceGitRefType defines model for DeploymentTemplateHelmSource.GitRefType.
+type DeploymentTemplateHelmSourceGitRefType string
+
+// DeploymentTemplateHelmSourceSourceType defines model for DeploymentTemplateHelmSource.SourceType.
+type DeploymentTemplateHelmSourceSourceType string
 
 // DeploymentTemplatePreview defines model for DeploymentTemplatePreview.
 type DeploymentTemplatePreview struct {
@@ -31643,12 +31793,14 @@ type ExternalPipelineArtifactReport struct {
 	Version        int    `json:"version"`
 }
 
-// ExternalPipelineConfiguration A trusted GitLab pipeline in the primary bound source repository. Its protected tag pins the CI definition; the pipeline must check out SOHA_SOURCE_COMMIT and emit soha-artifact.json from the named job. Source and pipeline commits are frozen separately.
+// ExternalPipelineConfiguration A trusted external pipeline (GitLab CI, GitHub Actions, or generic signed webhook) in the primary bound source repository. Source and pipeline commits are frozen separately; completion requires verified artifact report and registry digest checks.
 type ExternalPipelineConfiguration struct {
-	ArtifactJob string                                `json:"artifactJob"`
-	PipelineTag string                                `json:"pipelineTag"`
-	Provider    ExternalPipelineConfigurationProvider `json:"provider"`
-	RegistryID  string                                `json:"registryId"`
+	ArtifactJob          string                                `json:"artifactJob"`
+	PipelineTag          string                                `json:"pipelineTag"`
+	Provider             ExternalPipelineConfigurationProvider `json:"provider"`
+	RegistryID           string                                `json:"registryId"`
+	WebhookIntegrationID string                                `json:"webhookIntegrationId,omitempty"`
+	WorkflowFile         string                                `json:"workflowFile,omitempty"`
 }
 
 // ExternalPipelineConfigurationProvider defines model for ExternalPipelineConfiguration.Provider.
@@ -31656,7 +31808,7 @@ type ExternalPipelineConfigurationProvider string
 
 // ExternalPipelineExecutionSpec Server-frozen external CI identity in ExecutionTask.payload.externalPipeline. Credentials remain in the source and registry connections.
 type ExternalPipelineExecutionSpec struct {
-	// Configuration A trusted GitLab pipeline in the primary bound source repository. Its protected tag pins the CI definition; the pipeline must check out SOHA_SOURCE_COMMIT and emit soha-artifact.json from the named job. Source and pipeline commits are frozen separately.
+	// Configuration A trusted external pipeline (GitLab CI, GitHub Actions, or generic signed webhook) in the primary bound source repository. Source and pipeline commits are frozen separately; completion requires verified artifact report and registry digest checks.
 	Configuration      ExternalPipelineConfiguration `json:"configuration"`
 	ConnectionEndpoint string                        `json:"connectionEndpoint"`
 	PipelineCommit     string                        `json:"pipelineCommit"`
@@ -32091,12 +32243,14 @@ type HelmChartInspectionEnvelope struct {
 
 // HelmChartInspectionInput defines model for HelmChartInspectionInput.
 type HelmChartInspectionInput struct {
+	AllowCrds                bool                         `json:"allowCrds,omitempty"`
 	ApplicationEnvironmentID string                       `json:"applicationEnvironmentId"`
 	Source                   DeploymentTemplateHelmSource `json:"source"`
 }
 
 // HelmDeliveryConfiguration defines model for HelmDeliveryConfiguration.
 type HelmDeliveryConfiguration struct {
+	AllowCrds      bool                         `json:"allowCrds,omitempty"`
 	ImageMappings  []HelmImageMapping           `json:"imageMappings,omitempty"`
 	ReleaseName    string                       `json:"releaseName"`
 	Source         DeploymentTemplateHelmSource `json:"source"`
@@ -32115,6 +32269,7 @@ type HelmDeliveryResource struct {
 
 // HelmDeliverySnapshot defines model for HelmDeliverySnapshot.
 type HelmDeliverySnapshot struct {
+	AllowCrds                bool                          `json:"allowCrds,omitempty"`
 	ApplicationEnvironmentID string                        `json:"applicationEnvironmentId"`
 	ApplicationID            string                        `json:"applicationId"`
 	Chart                    string                        `json:"chart"`
@@ -39122,6 +39277,7 @@ type ManifestExecutionTaskPayload struct {
 	Action          ManifestTaskAction         `json:"action"`
 	BindingID       string                     `json:"bindingId,omitempty"`
 	ClusterID       string                     `json:"clusterId,omitempty"`
+	DeletionPolicy  ManifestDeletionPolicy     `json:"deletionPolicy,omitempty"`
 	DeploymentID    string                     `json:"deploymentId,omitempty"`
 	Documents       []ManifestRenderedDocument `json:"documents,omitempty"`
 	ExcludePatterns []string                   `json:"excludePatterns,omitempty"`
@@ -39174,6 +39330,7 @@ type ManifestExecutionTaskResult struct {
 	InitializationPlanID string                      `json:"initializationPlanId,omitempty"`
 	Inventory            []ManifestResourceInventory `json:"inventory"`
 	Preflight            *ManifestPreflightResult    `json:"preflight,omitempty"`
+	PrunedResources      []ManifestPrunedResource    `json:"prunedResources,omitempty"`
 	RenderedDigest       string                      `json:"renderedDigest,omitempty"`
 	ResolvedCommit       string                      `json:"resolvedCommit,omitempty"`
 
@@ -39300,6 +39457,20 @@ type ManifestPreflightResult struct {
 
 // ManifestPreflightResultCapability defines model for ManifestPreflightResult.Capability.
 type ManifestPreflightResultCapability string
+
+// ManifestPrunedResource defines model for ManifestPrunedResource.
+type ManifestPrunedResource struct {
+	APIVersion string                       `json:"apiVersion"`
+	Kind       string                       `json:"kind"`
+	Message    string                       `json:"message,omitempty"`
+	Name       string                       `json:"name"`
+	Namespace  string                       `json:"namespace"`
+	Status     ManifestPrunedResourceStatus `json:"status"`
+	UID        string                       `json:"uid,omitempty"`
+}
+
+// ManifestPrunedResourceStatus defines model for ManifestPrunedResource.Status.
+type ManifestPrunedResourceStatus string
 
 // ManifestReconcilePolicy defines model for ManifestReconcilePolicy.
 type ManifestReconcilePolicy string
@@ -45572,18 +45743,6 @@ type ReleaseRecord struct {
 	Status         string                         `json:"status"`
 }
 
-// ReleaseRecordEnvelope defines model for ReleaseRecordEnvelope.
-type ReleaseRecordEnvelope struct {
-	Data ReleaseRecord `json:"data"`
-	Meta ResponseMeta  `json:"meta"`
-}
-
-// ReleaseRecordListEnvelope defines model for ReleaseRecordListEnvelope.
-type ReleaseRecordListEnvelope struct {
-	Data []ReleaseRecord `json:"data"`
-	Meta ResponseMeta    `json:"meta"`
-}
-
 // ReleaseTarget defines model for ReleaseTarget.
 type ReleaseTarget struct {
 	ApplicationEnvironmentID string `json:"applicationEnvironmentId"`
@@ -45650,16 +45809,6 @@ type ReleaseTargetInput struct {
 	WaveKey      string                   `json:"waveKey,omitempty"`
 	WorkloadKind string                   `json:"workloadKind"`
 	WorkloadName string                   `json:"workloadName"`
-}
-
-// ReleaseTriggerRequest defines model for ReleaseTriggerRequest.
-type ReleaseTriggerRequest struct {
-	ApplicationEnvironmentID string `json:"applicationEnvironmentId,omitempty"`
-	ApplicationID            string `json:"applicationId"`
-	BundleID                 string `json:"bundleId,omitempty"`
-	Comment                  string `json:"comment,omitempty"`
-	EnvironmentID            string `json:"environmentId"`
-	Version                  string `json:"version,omitempty"`
 }
 
 // RenderedDeliverySpec defines model for RenderedDeliverySpec.
@@ -46916,6 +47065,26 @@ type SourceBranch struct {
 // SourceBranchListEnvelope defines model for SourceBranchListEnvelope.
 type SourceBranchListEnvelope struct {
 	Items []SourceBranch `json:"items"`
+}
+
+// SourceCommit defines model for SourceCommit.
+type SourceCommit struct {
+	AuthorEmail openapi_types.Email `json:"authorEmail,omitempty"`
+	AuthorName  string              `json:"authorName,omitempty"`
+	CommittedAt time.Time           `json:"committedAt"`
+	ID          string              `json:"id"`
+	Message     string              `json:"message,omitempty"`
+	ShortID     string              `json:"shortId"`
+	Title       string              `json:"title"`
+	WebURL      string              `json:"webUrl,omitempty"`
+}
+
+// SourceCommitListEnvelope defines model for SourceCommitListEnvelope.
+type SourceCommitListEnvelope struct {
+	HasMore bool           `json:"hasMore"`
+	Items   []SourceCommit `json:"items"`
+	Limit   int            `json:"limit"`
+	Page    int            `json:"page"`
 }
 
 // SourceConnection defines model for SourceConnection.
@@ -50460,6 +50629,7 @@ type WorkflowCatalogScope struct {
 // WorkflowNodeRun defines model for WorkflowNodeRun.
 type WorkflowNodeRun struct {
 	BuildRecordID        string                 `json:"buildRecordId,omitempty"`
+	ChannelPublicationID string                 `json:"channelPublicationId,omitempty"`
 	ControlCall          *ToolInvocationRequest `json:"controlCall,omitempty"`
 	DeliveryPlanID       string                 `json:"deliveryPlanId,omitempty"`
 	DispatchAttempted    bool                   `json:"dispatchAttempted,omitempty"`
@@ -50478,34 +50648,11 @@ type WorkflowNodeRun struct {
 	Summary              string                 `json:"summary,omitempty"`
 	TargetID             string                 `json:"targetId,omitempty"`
 	Type                 string                 `json:"type"`
+	VMDeploymentID       string                 `json:"vmDeploymentId,omitempty"`
 }
 
 // WorkflowNodeRunStage defines model for WorkflowNodeRun.Stage.
 type WorkflowNodeRunStage string
-
-// WorkflowRequestInput defines model for WorkflowRequestInput.
-type WorkflowRequestInput struct {
-	IdempotencyKey string                 `json:"idempotencyKey"`
-	Workflow       WorkflowTriggerRequest `json:"workflow"`
-}
-
-// WorkflowRequestReceipt defines model for WorkflowRequestReceipt.
-type WorkflowRequestReceipt struct {
-	ErrorCode        string                                 `json:"errorCode,omitempty"`
-	ID               string                                 `json:"id"`
-	RequestKey       string                                 `json:"requestKey"`
-	Run              *WorkflowRun                           `json:"run,omitempty"`
-	RunID            string                                 `json:"runId"`
-	SubmissionStatus WorkflowRequestReceiptSubmissionStatus `json:"submissionStatus"`
-}
-
-// WorkflowRequestReceiptSubmissionStatus defines model for WorkflowRequestReceipt.SubmissionStatus.
-type WorkflowRequestReceiptSubmissionStatus string
-
-// WorkflowRequestReceiptEnvelope defines model for WorkflowRequestReceiptEnvelope.
-type WorkflowRequestReceiptEnvelope struct {
-	Data WorkflowRequestReceipt `json:"data"`
-}
 
 // WorkflowRun defines model for WorkflowRun.
 type WorkflowRun struct {
@@ -50527,11 +50674,6 @@ type WorkflowRun struct {
 
 // WorkflowRunScope defines model for WorkflowRun.Scope.
 type WorkflowRunScope string
-
-// WorkflowRunEnvelope defines model for WorkflowRunEnvelope.
-type WorkflowRunEnvelope struct {
-	Data WorkflowRun `json:"data"`
-}
 
 // WorkflowStep defines model for WorkflowStep.
 type WorkflowStep struct {
@@ -50597,26 +50739,6 @@ type WorkflowTemplateInput struct {
 // WorkflowTemplateListEnvelope defines model for WorkflowTemplateListEnvelope.
 type WorkflowTemplateListEnvelope struct {
 	Data []WorkflowTemplate `json:"data"`
-}
-
-// WorkflowTriggerRequest defines model for WorkflowTriggerRequest.
-type WorkflowTriggerRequest struct {
-	ApplicationEnvironmentID string                   `json:"applicationEnvironmentId,omitempty"`
-	ApplicationID            string                   `json:"applicationId"`
-	BuildArgs                *TemplateParameterValues `json:"buildArgs,omitempty"`
-	BuildSourceID            string                   `json:"buildSourceId,omitempty"`
-	ClusterID                string                   `json:"clusterId,omitempty"`
-	ContainerName            string                   `json:"containerName,omitempty"`
-	DeploymentName           string                   `json:"deploymentName,omitempty"`
-	ImageTag                 string                   `json:"imageTag,omitempty"`
-	Namespace                string                   `json:"namespace,omitempty"`
-	RefName                  string                   `json:"refName,omitempty"`
-	RefType                  string                   `json:"refType,omitempty"`
-	ReleaseName              string                   `json:"releaseName,omitempty"`
-	TriggerBuild             bool                     `json:"triggerBuild,omitempty"`
-	TriggerRelease           bool                     `json:"triggerRelease,omitempty"`
-	Variables                *TemplateParameterValues `json:"variables,omitempty"`
-	WorkflowName             string                   `json:"workflowName,omitempty"`
 }
 
 // WorkspaceHostedAppDeploymentRequest defines model for WorkspaceHostedAppDeploymentRequest.
@@ -50706,9 +50828,6 @@ type AutomationPolicyID = string
 
 // BrowserHandoffID defines model for BrowserHandoffID.
 type BrowserHandoffID = string
-
-// BuildID defines model for BuildID.
-type BuildID = string
 
 // BuildTemplateID defines model for BuildTemplateID.
 type BuildTemplateID = string
@@ -51012,9 +51131,6 @@ type RegistryConnectionID = string
 
 // RelayState defines model for RelayState.
 type RelayState = string
-
-// ReleaseID defines model for ReleaseID.
-type ReleaseID = string
 
 // RepositoryID defines model for RepositoryID.
 type RepositoryID = string
@@ -52026,13 +52142,6 @@ type ListCLISessionsParams struct {
 type HandleProviderCallbackParams struct {
 	Code  OIDCCode  `form:"code,omitempty" json:"code,omitempty"`
 	State OIDCState `form:"state,omitempty" json:"state,omitempty"`
-}
-
-// ListBuildRecordsParams defines parameters for ListBuildRecords.
-type ListBuildRecordsParams struct {
-	ApplicationID string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
-	BuildSourceID string `form:"buildSourceId,omitempty" json:"buildSourceId,omitempty"`
-	Limit         int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListKubernetesClusterRoleBindingsParams defines parameters for ListKubernetesClusterRoleBindings.
@@ -53529,6 +53638,22 @@ type ReceiveDeliveryTriggerWebhookParams struct {
 	WebhookSignature string `json:"webhook-signature"`
 }
 
+// ReceiveDeliveryTriggerProviderWebhookParams defines parameters for ReceiveDeliveryTriggerProviderWebhook.
+type ReceiveDeliveryTriggerProviderWebhookParams struct {
+	WebhookID        string `json:"webhook-id,omitempty"`
+	WebhookTimestamp string `json:"webhook-timestamp,omitempty"`
+	WebhookSignature string `json:"webhook-signature,omitempty"`
+	XHubSignature256 string `json:"X-Hub-Signature-256,omitempty"`
+	XGitHubEvent     string `json:"X-GitHub-Event,omitempty"`
+	XGitHubDelivery  string `json:"X-GitHub-Delivery,omitempty"`
+	XGiteaSignature  string `json:"X-Gitea-Signature,omitempty"`
+	XGiteaEvent      string `json:"X-Gitea-Event,omitempty"`
+	XGiteaDelivery   string `json:"X-Gitea-Delivery,omitempty"`
+}
+
+// ReceiveDeliveryTriggerProviderWebhookParamsProvider defines parameters for ReceiveDeliveryTriggerProviderWebhook.
+type ReceiveDeliveryTriggerProviderWebhookParamsProvider string
+
 // ListDeliveryVMDeploymentsParams defines parameters for ListDeliveryVMDeployments.
 type ListDeliveryVMDeploymentsParams struct {
 	ApplicationID            string                                `form:"applicationId,omitempty" json:"applicationId,omitempty"`
@@ -54216,12 +54341,6 @@ type ListRegistryConnectionsParams struct {
 	Limit int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
-// ListReleasesParams defines parameters for ListReleases.
-type ListReleasesParams struct {
-	ApplicationID string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
-	EnvironmentID string `form:"environmentId,omitempty" json:"environmentId,omitempty"`
-}
-
 // ListRepositoriesParams defines parameters for ListRepositories.
 type ListRepositoriesParams struct {
 	ApplicationID string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
@@ -54286,10 +54405,30 @@ type ListSourceRepositoriesParams struct {
 	Limit  int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListSourceRepositoryBranchesParams defines parameters for ListSourceRepositoryBranches.
+type ListSourceRepositoryBranchesParams struct {
+	Search string `form:"search,omitempty" json:"search,omitempty"`
+	Limit  int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListSourceRepositoryCommitsParams defines parameters for ListSourceRepositoryCommits.
+type ListSourceRepositoryCommitsParams struct {
+	Ref    string `form:"ref,omitempty" json:"ref,omitempty"`
+	Search string `form:"search,omitempty" json:"search,omitempty"`
+	Page   int    `form:"page,omitempty" json:"page,omitempty"`
+	Limit  int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // GetSourceRepositoryFileParams defines parameters for GetSourceRepositoryFile.
 type GetSourceRepositoryFileParams struct {
 	Ref  string `form:"ref" json:"ref"`
 	Path string `form:"path" json:"path"`
+}
+
+// ListSourceRepositoryTagsParams defines parameters for ListSourceRepositoryTags.
+type ListSourceRepositoryTagsParams struct {
+	Search string `form:"search,omitempty" json:"search,omitempty"`
+	Limit  int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListSpaceMapAssistantVisitsParams defines parameters for ListSpaceMapAssistantVisits.
@@ -54481,13 +54620,6 @@ type ListVirtualizationWorkerPoolsParams struct {
 // DeleteVirtualizationWorkerPoolParams defines parameters for DeleteVirtualizationWorkerPool.
 type DeleteVirtualizationWorkerPoolParams struct {
 	ExpectedRevision int `form:"expectedRevision" json:"expectedRevision"`
-}
-
-// ListWorkflowRunsParams defines parameters for ListWorkflowRuns.
-type ListWorkflowRunsParams struct {
-	ApplicationID            string `form:"applicationId,omitempty" json:"applicationId,omitempty"`
-	ApplicationEnvironmentID string `form:"applicationEnvironmentId,omitempty" json:"applicationEnvironmentId,omitempty"`
-	Limit                    int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ResolveDirectoryConflictJSONRequestBody defines body for ResolveDirectoryConflict for application/json ContentType.
@@ -54931,6 +55063,9 @@ type CreateApplicationJSONRequestBody = ApplicationInput
 // UpdateApplicationJSONRequestBody defines body for UpdateApplication for application/json ContentType.
 type UpdateApplicationJSONRequestBody = ApplicationInput
 
+// RollbackApplicationServiceComposeJSONRequestBody defines body for RollbackApplicationServiceCompose for application/json ContentType.
+type RollbackApplicationServiceComposeJSONRequestBody = ComposeRollbackInput
+
 // SaveApplicationEnvironmentWorkflowJSONRequestBody defines body for SaveApplicationEnvironmentWorkflow for application/json ContentType.
 type SaveApplicationEnvironmentWorkflowJSONRequestBody = ApplicationWorkflowInput
 
@@ -55101,9 +55236,6 @@ type UpdateBuildTemplateJSONRequestBody = BuildTemplateInput
 
 // PublishBuildTemplateJSONRequestBody defines body for PublishBuildTemplate for application/json ContentType.
 type PublishBuildTemplateJSONRequestBody = TemplatePublishInput
-
-// TriggerBuildJSONRequestBody defines body for TriggerBuild for application/json ContentType.
-type TriggerBuildJSONRequestBody = BuildTriggerRequest
 
 // CreateKubernetesClusterJSONRequestBody defines body for CreateKubernetesCluster for application/json ContentType.
 type CreateKubernetesClusterJSONRequestBody = KubernetesClusterRegistrationRequest
@@ -55504,6 +55636,9 @@ type RejectManifestDeliveryIntentJSONRequestBody = ManifestDeliveryIntentDecisio
 // AdoptManifestDeploymentJSONRequestBody defines body for AdoptManifestDeployment for application/json ContentType.
 type AdoptManifestDeploymentJSONRequestBody = ManifestDeploymentActionInput
 
+// DeleteManifestDeploymentJSONRequestBody defines body for DeleteManifestDeployment for application/json ContentType.
+type DeleteManifestDeploymentJSONRequestBody = ManifestDeploymentActionInput
+
 // ReconcileManifestDeploymentJSONRequestBody defines body for ReconcileManifestDeployment for application/json ContentType.
 type ReconcileManifestDeploymentJSONRequestBody = ManifestDeploymentActionInput
 
@@ -55614,6 +55749,9 @@ type UpdateDeliveryTriggerJSONRequestBody = DeliveryTriggerInput
 
 // ReceiveDeliveryTriggerWebhookJSONRequestBody defines body for ReceiveDeliveryTriggerWebhook for application/json ContentType.
 type ReceiveDeliveryTriggerWebhookJSONRequestBody = DeliveryGitLabPushEvent
+
+// ReceiveDeliveryTriggerProviderWebhookJSONRequestBody defines body for ReceiveDeliveryTriggerProviderWebhook for application/json ContentType.
+type ReceiveDeliveryTriggerProviderWebhookJSONRequestBody = DeliveryProviderWebhookPayload
 
 // CreateDeliveryVMDeploymentJSONRequestBody defines body for CreateDeliveryVMDeployment for application/json ContentType.
 type CreateDeliveryVMDeploymentJSONRequestBody = DeliveryVMDeployRequest
@@ -56233,9 +56371,6 @@ type CreateRegistryConnectionJSONRequestBody = RegistryConnectionInput
 // UpdateRegistryConnectionJSONRequestBody defines body for UpdateRegistryConnection for application/json ContentType.
 type UpdateRegistryConnectionJSONRequestBody = RegistryConnectionInput
 
-// TriggerReleaseJSONRequestBody defines body for TriggerRelease for application/json ContentType.
-type TriggerReleaseJSONRequestBody = ReleaseTriggerRequest
-
 // CreateRepositoryJSONRequestBody defines body for CreateRepository for application/json ContentType.
 type CreateRepositoryJSONRequestBody = RepositoryInput
 
@@ -56386,9 +56521,6 @@ type SaveVirtualizationWorkerPoolJSONRequestBody = VirtualizationWorkerPoolInput
 // CreateVirtualizationWorkerJSONRequestBody defines body for CreateVirtualizationWorker for application/json ContentType.
 type CreateVirtualizationWorkerJSONRequestBody = VirtualizationWorkerCreateInput
 
-// SubmitWorkflowRequestJSONRequestBody defines body for SubmitWorkflowRequest for application/json ContentType.
-type SubmitWorkflowRequestJSONRequestBody = WorkflowRequestInput
-
 // CreateWorkflowTemplateJSONRequestBody defines body for CreateWorkflowTemplate for application/json ContentType.
 type CreateWorkflowTemplateJSONRequestBody = WorkflowTemplateInput
 
@@ -56397,12 +56529,6 @@ type UpdateWorkflowTemplateJSONRequestBody = WorkflowTemplateInput
 
 // PublishWorkflowTemplateJSONRequestBody defines body for PublishWorkflowTemplate for application/json ContentType.
 type PublishWorkflowTemplateJSONRequestBody = TemplatePublishInput
-
-// ApproveWorkflowRunJSONRequestBody defines body for ApproveWorkflowRun for application/json ContentType.
-type ApproveWorkflowRunJSONRequestBody = OperationCommentInput
-
-// RejectWorkflowRunJSONRequestBody defines body for RejectWorkflowRun for application/json ContentType.
-type RejectWorkflowRunJSONRequestBody = OperationCommentInput
 
 // Getter for additional properties for AgentRun. Returns the specified
 // element and whether it was found

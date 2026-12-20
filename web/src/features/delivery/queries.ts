@@ -6,7 +6,6 @@ import {
   deliveryKeys,
   normalizeBatchListParams,
   normalizeDeliveryId,
-  normalizeDeliveryListParams,
   normalizeDeploymentRef,
   normalizeGatewayReadinessParams,
   normalizeTargetCandidateParams,
@@ -28,7 +27,6 @@ import type {
   DeliveryExecutionHistoryParams,
   DeliveryDeploymentRef,
   DeliveryGatewayReadinessParams,
-  DeliveryListParams,
   ReleaseBoardListParams,
   ReleaseBundleListParams,
   ExecutionTaskListParams,
@@ -630,36 +628,6 @@ export const deliveryQueries = {
       })
     },
   },
-  builds: {
-    list: (params: DeliveryListParams = {}, enabled = true) => {
-      const normalized = normalizeDeliveryListParams(params)
-      return queryOptions({
-        queryKey: deliveryKeys.builds.list(normalized),
-        queryFn: ({ signal }) => deliveryApi.builds.list(normalized, signal),
-        enabled,
-      })
-    },
-  },
-  workflows: {
-    list: (params: DeliveryListParams = {}, options: DeliveryQueryOptions = {}) => {
-      const normalized = normalizeDeliveryListParams(params)
-      return queryOptions({
-        queryKey: deliveryKeys.workflows.list(normalized),
-        queryFn: ({ signal }) => deliveryApi.workflows.list(normalized, signal),
-        ...pollingOptions(options),
-      })
-    },
-  },
-  releases: {
-    list: (params: DeliveryListParams = {}, options: DeliveryQueryOptions = {}) => {
-      const normalized = normalizeDeliveryListParams(params)
-      return queryOptions({
-        queryKey: deliveryKeys.releases.list(normalized),
-        queryFn: ({ signal }) => deliveryApi.releases.list(normalized, signal),
-        ...pollingOptions(options),
-      })
-    },
-  },
   registries: {
     list: (enabled = true) =>
       queryOptions({
@@ -866,6 +834,24 @@ export const deliveryQueries = {
         queryFn: ({ signal }) =>
           deliveryApi.workloads.composeRuntime(applicationId, bindingId, serviceId, signal),
         enabled: enabled && hasValue(applicationId) && hasValue(bindingId) && hasValue(serviceId),
+        retry: false,
+        retryOnMount: false,
+      })
+    },
+    composeRevisions: (app: string, binding: string, service: string, enabled = true) => {
+      const applicationId = normalizeDeliveryId(app)
+      const bindingId = normalizeDeliveryId(binding)
+      const serviceId = normalizeDeliveryId(service)
+      return queryOptions({
+        queryKey: deliveryKeys.workloads.composeRevisions(applicationId, bindingId, serviceId),
+        queryFn: ({ signal }) =>
+          deliveryApi.workloads.composeRevisions(applicationId, bindingId, serviceId, 20, signal),
+        enabled:
+          enabled &&
+          typeof deliveryApi.workloads.composeRevisions === 'function' &&
+          hasValue(applicationId) &&
+          hasValue(bindingId) &&
+          hasValue(serviceId),
         retry: false,
         retryOnMount: false,
       })

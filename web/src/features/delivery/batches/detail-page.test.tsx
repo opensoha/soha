@@ -384,23 +384,23 @@ it('hides whole-batch cancel and retry actions for a filtered history view', asy
   expect(document.body.textContent).toContain('按参数重跑整个流程')
 })
 
-it('restores a build evidence drawer from a batch deep link', async () => {
+it('restores an execution task evidence drawer from a batch deep link', async () => {
   client.setQueryData(deliveryKeys.batches.detail('batch'), batch)
   const detail = vi.spyOn(deliveryApi.runtime, 'detail').mockResolvedValue({
     object: {
-      id: 'build-deep',
+      id: 'task-deep',
       applicationId: 'app',
-      sourceSystem: 'manual',
+      taskKind: 'build',
       status: 'failed',
       createdAt: '2026-09-12T00:00:00Z',
-      metadata: {},
+      updatedAt: '2026-09-12T00:00:00Z',
     },
-    kind: 'build',
+    kind: 'execution_task',
     permissions: { canView: true },
   } as never)
   await render(
     <DeliveryBatchDetailPage />,
-    '/delivery/batches/batch?evidenceKind=build&evidenceId=build-deep',
+    '/delivery/batches/batch?evidenceKind=execution_task&evidenceId=task-deep',
   )
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 50))
@@ -410,10 +410,10 @@ it('restores a build evidence drawer from a batch deep link', async () => {
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, 0))
       })
-      expect(detail).toHaveBeenCalledWith('build', 'build-deep')
+      expect(detail).toHaveBeenCalledWith('execution_task', 'task-deep')
       expect(
         document.querySelector('[data-testid="delivery-batch-evidence-inspector"]')?.textContent,
-      ).toContain('build-deep')
+      ).toContain('task-deep')
     },
     { timeout: 3000 },
   )

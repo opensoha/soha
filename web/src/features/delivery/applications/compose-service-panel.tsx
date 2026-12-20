@@ -1,12 +1,14 @@
-import { useQuery } from '@tanstack/react-query'
-import { Button, Card, Descriptions, Empty, Space, Tag, Typography } from 'antd'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { App, Button, Card, Descriptions, Empty, Popconfirm, Space, Tag, Typography } from 'antd'
 import { AnimatedIcon } from '@/components/animated-icon'
 import { Link } from 'react-router-dom'
 import { ManagementState } from '@/components/management-list'
 import { ReadFeedback } from '@/components/request-feedback'
 import { StatusTag } from '@/components/status-tag'
+import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { formatDateTime } from '@/utils/time'
 import { deliveryQueries } from '../queries'
+import { deliveryMutations } from '../mutations'
 import { formatArtifactBytes } from '../release-bundles/channel-status'
 import type { DeliveryComposeContainer, DeliveryComposeEndpoint } from '../types'
 
@@ -153,6 +155,10 @@ export function ComposeServicePanel({
   serviceId: string
   canViewDockerRuntime?: boolean
 }) {
+  const { message } = App.useApp()
+  const queryClient = useQueryClient()
+  const permissions = usePermissionSnapshot().data?.data
+  const canRollback = hasPermission(permissions, 'delivery.releases.trigger')
   const runtimeQuery = useQuery(
     deliveryQueries.workloads.composeRuntime(
       applicationId,
@@ -161,6 +167,23 @@ export function ComposeServicePanel({
       canViewDockerRuntime,
     ),
   )
+  const revisionsQuery = useQuery(
+    deliveryQueries.workloads.composeRevisions(
+      applicationId,
+      applicationEnvironmentId,
+      serviceId,
+      canViewDockerRuntime,
+    ),
+  )
+  const rollbackMutation = useMutation({
+    ...deliveryMutations.workloads.composeRollback(queryClient),
+    onSuccess: (result) => {
+      message.success(`Compose 回滚任务已创建：${result.operationId}`)
+    },
+    onError: (err: Error) => {
+      message.error(err.message)
+    },
+  })
 
   if (!canViewDockerRuntime) {
     return (
@@ -240,6 +263,57 @@ export function ComposeServicePanel({
               <Space orientation="vertical" size={6} style={{ width: '100%' }}>
                 {runtime.endpoints.map((endpoint, idx) => (
                   <ComposeEndpointRow key={`${endpoint.url}:${idx}`} endpoint={endpoint} />
+                ))}
+              </Space>
+            </Card>
+          ) : null}
+
+          {revisionsQuery.data?.length ? (
+            <Card size="small" title="历史版本与原生回滚">
+              <Space orientation="vertical" size={8} style={{ width: '100%' }}>
+                {revisionsQuery.data.map((revision) => (
+                  <Space
+                    key={revision.deliveryPlanId}
+                    wrap
+                    style={{ justifyContent: 'space-between', width: '100%' }}
+                  >
+                    <Space size={6} wrap>
+                      <Text strong>{revision.bundleVersion || revision.releaseBundleId}</Text>
+                      {revision.current ? <Tag color="blue">当前版本</Tag> : null}
+                      <Text type="secondary">{formatDateTime(revision.confirmedAt)}</Text>
+                      <Text code ellipsis={{ tooltip: true }}>
+                        {revision.renderedDigest.slice(0, 18)}
+                      </Text>
+                    </Space>
+                    {!revision.current && canRollback ? (
+                      <Popconfirm
+                        title="确认回滚到此 Compose 快照？"
+                        description="将回放该版本冻结的镜像摘要与配置文件挂载。"
+                        okText="确认回滚"
+                        cancelText="取消"
+                        onConfirm={() =>
+                          rollbackMutation.mutate({
+                            applicationId,
+                            applicationEnvironmentId,
+                            serviceId,
+                            input: {
+                              targetDeliveryPlanId: revision.deliveryPlanId,
+                              releaseBundleId: revision.releaseBundleId,
+                              reason: '用户从 Compose 运行态面板发起原生回滚',
+                            },
+                          })
+                        }
+                      >
+                        <Button
+                          size="small"
+                          icon={<AnimatedIcon name="rotate-ccw" />}
+                          loading={rollbackMutation.isPending}
+                        >
+                          回滚到此版本
+                        </Button>
+                      </Popconfirm>
+                    ) : null}
+                  </Space>
                 ))}
               </Space>
             </Card>

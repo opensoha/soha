@@ -227,7 +227,7 @@ export function ServiceDeliveryForm({
         size="small"
         extra={
           <Link
-            to={`/execution-history?${new URLSearchParams({ applicationId: service.applicationId, serviceId: service.id, tab: 'workflows' })}`}
+            to={`/delivery/batches?${new URLSearchParams({ applicationId: service.applicationId, serviceId: service.id, tab: 'workflows' })}`}
           >
             全部记录
           </Link>

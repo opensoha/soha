@@ -1,9 +1,10 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { lazy, Suspense, useState } from 'react'
-import { Button, Drawer, Select, Space, Typography } from 'antd'
+import { Button, Select, Space, Typography } from 'antd'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { ManagementState } from '@/components/management-list'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { ReadFeedback } from '@/components/request-feedback'
 import { useOperationMutation } from '@/components/use-operation-mutation'
 import { deliveryQueries } from '../queries'
@@ -35,13 +36,19 @@ export function RootCRConfigurationDrawer(props: Props) {
     hasPermission(permissions, 'delivery.application-environments.view') &&
     hasPermission(permissions, 'platform.configuration.secret-data.view')
   return (
-    <Drawer title="根 CR 配置与发布控制" open size="large" destroyOnHidden onClose={props.onClose}>
+    <SplitInspector
+      title="根 CR 配置与发布控制"
+      open
+      width={680}
+      destroyOnHidden
+      onClose={props.onClose}
+    >
       {canRead ? (
         <RootCRConfigurationLoader {...props} />
       ) : (
         <ManagementState compact kind="no-permission" title="读取根 CR 配置需要敏感数据权限" />
       )}
-    </Drawer>
+    </SplitInspector>
   )
 }
 

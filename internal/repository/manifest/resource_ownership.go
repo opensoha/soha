@@ -36,7 +36,7 @@ func lockManifestTarget(ctx context.Context, tx *gorm.DB, bindingID string) (str
 	var busy bool
 	if err := tx.Raw(`SELECT EXISTS (
  SELECT 1 FROM manifest_operation_runs operation JOIN execution_tasks task ON task.id = operation.execution_task_id
- WHERE operation.binding_id = ? AND operation.action IN ('apply','repair','rollback','adopt')
+ WHERE operation.binding_id = ? AND operation.action IN ('apply','repair','rollback','adopt','delete')
  AND task.status IN ('queued','dispatching','running','canceling'))`, bindingID).Row().Scan(&busy); err != nil {
 		return "", err
 	}
@@ -72,7 +72,7 @@ func checkManifestResourceOwners(tx *gorm.DB, clusterID, bindingID string, docum
 
 func lockManifestOperation(ctx context.Context, tx *gorm.DB, run domainmanifest.OperationRun, task domaindelivery.ExecutionTask) error {
 	switch run.Action {
-	case domainmanifest.TaskActionApply, domainmanifest.TaskActionRepair, domainmanifest.TaskActionRollback, domainmanifest.TaskActionAdopt:
+	case domainmanifest.TaskActionApply, domainmanifest.TaskActionRepair, domainmanifest.TaskActionRollback, domainmanifest.TaskActionAdopt, domainmanifest.TaskActionDelete:
 	default:
 		return nil
 	}

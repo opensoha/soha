@@ -9878,6 +9878,10 @@
           "webhookUrl": {
             "maxLength": 2048,
             "type": "string"
+          },
+          "withdrawWebhookUrl": {
+            "maxLength": 2048,
+            "type": "string"
           }
         },
         "required": [
@@ -15402,22 +15406,6 @@
         ],
         "type": "object"
       },
-      "BuildRecordEnvelope": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/BuildRecord"
-          },
-          "meta": {
-            "$ref": "#/components/schemas/ResponseMeta"
-          }
-        },
-        "required": [
-          "data",
-          "meta"
-        ],
-        "type": "object"
-      },
       "BuildRepositoryBinding": {
         "additionalProperties": false,
         "properties": {
@@ -15862,77 +15850,6 @@
         },
         "required": [
           "data"
-        ],
-        "type": "object"
-      },
-      "BuildTriggerEnvelope": {
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/BuildRecord"
-          },
-          "requestId": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "data"
-        ],
-        "type": "object"
-      },
-      "BuildTriggerRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "applicationEnvironmentId": {
-            "type": "string"
-          },
-          "applicationId": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "buildArgs": {
-            "$ref": "#/components/schemas/TemplateParameterValues"
-          },
-          "buildSourceId": {
-            "type": "string"
-          },
-          "imageTag": {
-            "type": "string"
-          },
-          "refName": {
-            "minLength": 1,
-            "type": "string"
-          },
-          "refType": {
-            "default": "branch",
-            "enum": [
-              "branch",
-              "tag",
-              "commit"
-            ],
-            "type": "string"
-          },
-          "repositoryId": {
-            "type": "string"
-          },
-          "repositoryRefs": {
-            "items": {
-              "$ref": "#/components/schemas/BuildRepositoryRefInput"
-            },
-            "type": "array"
-          },
-          "resolvedCommit": {
-            "type": "string"
-          },
-          "serviceId": {
-            "type": "string"
-          },
-          "variables": {
-            "$ref": "#/components/schemas/TemplateParameterValues"
-          }
-        },
-        "required": [
-          "applicationId",
-          "refName"
         ],
         "type": "object"
       },
@@ -18494,6 +18411,204 @@
           "kind",
           "level",
           "ref"
+        ],
+        "type": "object"
+      },
+      "ComposeDeliveryRevision": {
+        "additionalProperties": false,
+        "properties": {
+          "bundleVersion": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "configFileDigests": {
+            "additionalProperties": {
+              "pattern": "^sha256:[a-f0-9]{64}$",
+              "type": "string"
+            },
+            "maxProperties": 32,
+            "type": "object"
+          },
+          "confirmedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "deliveryPlanId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "deployOperationId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "images": {
+            "additionalProperties": {
+              "maxLength": 1024,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxProperties": 100,
+            "type": "object"
+          },
+          "projectDigest": {
+            "pattern": "^sha256:[a-f0-9]{64}$",
+            "type": "string"
+          },
+          "releaseBundleId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "renderedDigest": {
+            "pattern": "^sha256:[a-f0-9]{64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deliveryPlanId",
+          "releaseBundleId",
+          "projectDigest",
+          "renderedDigest",
+          "deployOperationId",
+          "confirmedAt"
+        ],
+        "type": "object"
+      },
+      "ComposeDeliveryRevisionListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ComposeDeliveryRevision"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "ComposeRollbackInput": {
+        "additionalProperties": false,
+        "properties": {
+          "idempotencyKey": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 512,
+            "type": "string"
+          },
+          "releaseBundleId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "targetDeliveryPlanId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ComposeRollbackResult": {
+        "additionalProperties": false,
+        "properties": {
+          "configFileDigests": {
+            "additionalProperties": {
+              "pattern": "^sha256:[a-f0-9]{64}$",
+              "type": "string"
+            },
+            "maxProperties": 32,
+            "type": "object"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "hostId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "images": {
+            "additionalProperties": {
+              "maxLength": 1024,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxProperties": 100,
+            "type": "object"
+          },
+          "operationId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "projectId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "releaseBundleId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "renderedDigest": {
+            "pattern": "^sha256:[a-f0-9]{64}$",
+            "type": "string"
+          },
+          "sourceDeliveryPlanId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "status": {
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "targetId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "operationId",
+          "status",
+          "hostId",
+          "projectId",
+          "targetId",
+          "sourceDeliveryPlanId",
+          "releaseBundleId",
+          "renderedDigest",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "ComposeRollbackResultEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ComposeRollbackResult"
+          }
+        },
+        "required": [
+          "data"
         ],
         "type": "object"
       },
@@ -21227,6 +21342,9 @@
             ],
             "type": "string"
           },
+          "notification": {
+            "$ref": "#/components/schemas/DeliveryNotificationConfig"
+          },
           "schemaVersion": {
             "enum": [
               1,
@@ -23854,6 +23972,37 @@
         ],
         "type": "object"
       },
+      "DeliveryNotificationConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "channelIds": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "onFailure": {
+            "default": true,
+            "type": "boolean",
+            "x-go-pointer": true
+          },
+          "onSuccess": {
+            "default": true,
+            "type": "boolean",
+            "x-go-pointer": true
+          },
+          "policyId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "DeliveryObservedTargetProof": {
         "additionalProperties": false,
         "properties": {
@@ -24270,6 +24419,99 @@
           "items",
           "hasRestrictedConsumers"
         ],
+        "type": "object"
+      },
+      "DeliveryProviderWebhookPayload": {
+        "additionalProperties": false,
+        "description": "Bounded webhook payload schema covering GitLab Standard Webhooks, GitHub, Gitea, and generic Standard Webhooks events. Raw request bytes are used for HMAC verification.",
+        "properties": {
+          "action": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "after": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "commit": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "event": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "object_kind": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "project": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "ref": {
+            "maxLength": 1024,
+            "type": "string"
+          },
+          "ref_type": {
+            "maxLength": 32,
+            "type": "string",
+            "x-go-name": "SnakeRefType"
+          },
+          "refName": {
+            "maxLength": 512,
+            "type": "string"
+          },
+          "refType": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "release": {
+            "additionalProperties": false,
+            "properties": {
+              "tag_name": {
+                "maxLength": 512,
+                "type": "string"
+              },
+              "target_commitish": {
+                "maxLength": 512,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "repository": {
+            "additionalProperties": false,
+            "properties": {
+              "full_name": {
+                "maxLength": 512,
+                "type": "string"
+              },
+              "id": {
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "repositoryId": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "sha": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "DeliveryReleaseBundlePromoteRequest": {
@@ -26868,7 +27110,10 @@
         "properties": {
           "provider": {
             "enum": [
-              "gitlab_standard"
+              "gitlab_standard",
+              "github",
+              "gitea",
+              "standard_webhook"
             ],
             "type": "string"
           },
@@ -27604,6 +27849,9 @@
             "minLength": 1,
             "type": "string"
           },
+          "notification": {
+            "$ref": "#/components/schemas/DeliveryNotificationConfig"
+          },
           "stages": {
             "description": "Optional dynamic delivery stages resolved from a v2 workflow template or explicit workflow definition. Defaults to standard build, plan, deploy, health when omitted; environment floor policies cannot be bypassed.",
             "items": {
@@ -27933,12 +28181,35 @@
             "minLength": 1,
             "type": "string"
           },
+          "chartPath": {
+            "maxLength": 512,
+            "minLength": 1,
+            "type": "string"
+          },
           "connectionId": {
             "minLength": 1,
             "type": "string"
           },
           "digest": {
             "pattern": "^sha256:[a-f0-9]{64}$",
+            "type": "string"
+          },
+          "gitRef": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "gitRefType": {
+            "enum": [
+              "branch",
+              "tag",
+              "commit"
+            ],
+            "type": "string"
+          },
+          "gitRepositoryId": {
+            "maxLength": 128,
+            "minLength": 1,
             "type": "string"
           },
           "repositoryUrl": {
@@ -27949,6 +28220,14 @@
           "secretRefs": {
             "$ref": "#/components/schemas/SecretReferenceMap",
             "description": "Application-authorized CHART_USERNAME, CHART_PASSWORD and optional CHART_CA_CERT references. Credentials are resolved only for the selected source."
+          },
+          "sourceType": {
+            "enum": [
+              "repository",
+              "oci",
+              "git"
+            ],
+            "type": "string"
           },
           "values": {
             "$ref": "#/components/schemas/TemplateParameterValues"
@@ -36712,7 +36991,7 @@
             "type": "string"
           },
           "jobId": {
-            "pattern": "^[1-9][0-9]*$",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$",
             "type": "string"
           },
           "pipelineCommit": {
@@ -36720,7 +36999,7 @@
             "type": "string"
           },
           "pipelineId": {
-            "pattern": "^[1-9][0-9]*$",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$",
             "type": "string"
           },
           "sourceCommit": {
@@ -36751,7 +37030,7 @@
       },
       "ExternalPipelineConfiguration": {
         "additionalProperties": false,
-        "description": "A trusted GitLab pipeline in the primary bound source repository. Its protected tag pins the CI definition; the pipeline must check out SOHA_SOURCE_COMMIT and emit soha-artifact.json from the named job. Source and pipeline commits are frozen separately.",
+        "description": "A trusted external pipeline (GitLab CI, GitHub Actions, or generic signed webhook) in the primary bound source repository. Source and pipeline commits are frozen separately; completion requires verified artifact report and registry digest checks.",
         "properties": {
           "artifactJob": {
             "maxLength": 255,
@@ -36765,15 +37044,29 @@
           },
           "provider": {
             "enum": [
-              "gitlab"
+              "gitlab",
+              "github_actions",
+              "webhook"
             ],
             "type": "string",
             "x-enum-varnames": [
-              "ExternalPipelineGitLab"
+              "ExternalPipelineGitLab",
+              "ExternalPipelineGitHubActions",
+              "ExternalPipelineWebhook"
             ]
           },
           "registryId": {
             "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "webhookIntegrationId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "workflowFile": {
+            "maxLength": 255,
             "minLength": 1,
             "type": "string"
           }
@@ -36848,7 +37141,7 @@
             "type": "string"
           },
           "artifactJobId": {
-            "pattern": "^[1-9][0-9]*$",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$",
             "type": "string"
           },
           "pipelineCommit": {
@@ -36856,7 +37149,7 @@
             "type": "string"
           },
           "runId": {
-            "pattern": "^[1-9][0-9]*$",
+            "pattern": "^[A-Za-z0-9._:-]{1,128}$",
             "type": "string"
           },
           "status": {
@@ -38197,6 +38490,10 @@
       "HelmChartInspectionInput": {
         "additionalProperties": false,
         "properties": {
+          "allowCrds": {
+            "default": false,
+            "type": "boolean"
+          },
           "applicationEnvironmentId": {
             "minLength": 1,
             "type": "string"
@@ -38214,6 +38511,10 @@
       "HelmDeliveryConfiguration": {
         "additionalProperties": false,
         "properties": {
+          "allowCrds": {
+            "default": false,
+            "type": "boolean"
+          },
           "imageMappings": {
             "items": {
               "$ref": "#/components/schemas/HelmImageMapping"
@@ -38280,6 +38581,10 @@
       "HelmDeliverySnapshot": {
         "additionalProperties": false,
         "properties": {
+          "allowCrds": {
+            "default": false,
+            "type": "boolean"
+          },
           "applicationEnvironmentId": {
             "minLength": 1,
             "type": "string"
@@ -61752,6 +62057,9 @@
           "clusterId": {
             "type": "string"
           },
+          "deletionPolicy": {
+            "$ref": "#/components/schemas/ManifestDeletionPolicy"
+          },
           "deploymentId": {
             "type": "string"
           },
@@ -61925,6 +62233,13 @@
           },
           "preflight": {
             "$ref": "#/components/schemas/ManifestPreflightResult"
+          },
+          "prunedResources": {
+            "items": {
+              "$ref": "#/components/schemas/ManifestPrunedResource"
+            },
+            "maxItems": 1000,
+            "type": "array"
           },
           "renderedDigest": {
             "type": "string"
@@ -62329,6 +62644,54 @@
           "renderedDigest",
           "resourceCount",
           "diagnostics"
+        ],
+        "type": "object"
+      },
+      "ManifestPrunedResource": {
+        "additionalProperties": false,
+        "properties": {
+          "apiVersion": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "kind": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 1024,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 253,
+            "minLength": 1,
+            "type": "string"
+          },
+          "namespace": {
+            "maxLength": 63,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "deleted",
+              "not_found",
+              "skipped"
+            ],
+            "type": "string"
+          },
+          "uid": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "required": [
+          "apiVersion",
+          "kind",
+          "namespace",
+          "name",
+          "status"
         ],
         "type": "object"
       },
@@ -63182,7 +63545,8 @@
           "adopt",
           "rollback",
           "sync",
-          "rollout_control"
+          "rollout_control",
+          "delete"
         ],
         "type": "string",
         "x-enum-varnames": [
@@ -63193,7 +63557,8 @@
           "ManifestTaskActionAdopt",
           "ManifestTaskActionRollback",
           "ManifestTaskActionSync",
-          "ManifestTaskActionRolloutControl"
+          "ManifestTaskActionRolloutControl",
+          "ManifestTaskActionDelete"
         ]
       },
       "ManifestTemplateSelection": {
@@ -86464,41 +86829,6 @@
         ],
         "type": "object"
       },
-      "ReleaseRecordEnvelope": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/ReleaseRecord"
-          },
-          "meta": {
-            "$ref": "#/components/schemas/ResponseMeta"
-          }
-        },
-        "required": [
-          "data",
-          "meta"
-        ],
-        "type": "object"
-      },
-      "ReleaseRecordListEnvelope": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "items": {
-              "$ref": "#/components/schemas/ReleaseRecord"
-            },
-            "type": "array"
-          },
-          "meta": {
-            "$ref": "#/components/schemas/ResponseMeta"
-          }
-        },
-        "required": [
-          "data",
-          "meta"
-        ],
-        "type": "object"
-      },
       "ReleaseTarget": {
         "additionalProperties": false,
         "properties": {
@@ -86659,34 +86989,6 @@
           "workloadKind",
           "workloadName",
           "enabled"
-        ],
-        "type": "object"
-      },
-      "ReleaseTriggerRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "applicationEnvironmentId": {
-            "type": "string"
-          },
-          "applicationId": {
-            "type": "string"
-          },
-          "bundleId": {
-            "type": "string"
-          },
-          "comment": {
-            "type": "string"
-          },
-          "environmentId": {
-            "type": "string"
-          },
-          "version": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "applicationId",
-          "environmentId"
         ],
         "type": "object"
       },
@@ -87142,6 +87444,8 @@
       "RepositoryProvider": {
         "enum": [
           "gitlab",
+          "github",
+          "gitea",
           "git"
         ],
         "type": "string"
@@ -91283,6 +91587,75 @@
         ],
         "type": "object"
       },
+      "SourceCommit": {
+        "additionalProperties": false,
+        "properties": {
+          "authorEmail": {
+            "format": "email",
+            "type": "string"
+          },
+          "authorName": {
+            "type": "string"
+          },
+          "committedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "shortId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "webUrl": {
+            "format": "uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "shortId",
+          "title",
+          "committedAt"
+        ],
+        "type": "object"
+      },
+      "SourceCommitListEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "hasMore": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SourceCommit"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "page",
+          "limit",
+          "hasMore"
+        ],
+        "type": "object"
+      },
       "SourceConnection": {
         "additionalProperties": false,
         "properties": {
@@ -91292,6 +91665,7 @@
                 "repositories",
                 "branches",
                 "tags",
+                "commits",
                 "files"
               ],
               "type": "string"
@@ -102204,6 +102578,9 @@
           "buildRecordId": {
             "type": "string"
           },
+          "channelPublicationId": {
+            "type": "string"
+          },
           "controlCall": {
             "$ref": "#/components/schemas/ToolInvocationRequest"
           },
@@ -102244,8 +102621,12 @@
             "enum": [
               "build",
               "plan",
+              "test_plan",
               "deploy",
+              "publish",
               "health",
+              "notify",
+              "rollback",
               "barrier"
             ],
             "type": "string"
@@ -102264,6 +102645,9 @@
           },
           "type": {
             "type": "string"
+          },
+          "vmDeploymentId": {
+            "type": "string"
           }
         },
         "required": [
@@ -102271,77 +102655,6 @@
           "name",
           "type",
           "status"
-        ],
-        "type": "object"
-      },
-      "WorkflowRequestInput": {
-        "additionalProperties": false,
-        "properties": {
-          "idempotencyKey": {
-            "maxLength": 128,
-            "minLength": 8,
-            "pattern": "^[A-Za-z0-9._:-]+$",
-            "type": "string"
-          },
-          "workflow": {
-            "$ref": "#/components/schemas/WorkflowTriggerRequest"
-          }
-        },
-        "required": [
-          "idempotencyKey",
-          "workflow"
-        ],
-        "type": "object"
-      },
-      "WorkflowRequestReceipt": {
-        "additionalProperties": false,
-        "properties": {
-          "errorCode": {
-            "type": "string"
-          },
-          "id": {
-            "type": "string"
-          },
-          "requestKey": {
-            "type": "string"
-          },
-          "run": {
-            "$ref": "#/components/schemas/WorkflowRun"
-          },
-          "runId": {
-            "type": "string"
-          },
-          "submissionStatus": {
-            "enum": [
-              "accepted",
-              "unknown",
-              "rejected"
-            ],
-            "type": "string",
-            "x-enum-varnames": [
-              "WorkflowRequestReceiptSubmissionStatusAccepted",
-              "WorkflowRequestReceiptSubmissionStatusUnknown",
-              "WorkflowRequestReceiptSubmissionStatusRejected"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "requestKey",
-          "runId",
-          "submissionStatus"
-        ],
-        "type": "object"
-      },
-      "WorkflowRequestReceiptEnvelope": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/WorkflowRequestReceipt"
-          }
-        },
-        "required": [
-          "data"
         ],
         "type": "object"
       },
@@ -102412,18 +102725,6 @@
           "steps",
           "createdAt",
           "updatedAt"
-        ],
-        "type": "object"
-      },
-      "WorkflowRunEnvelope": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/WorkflowRun"
-          }
-        },
-        "required": [
-          "data"
         ],
         "type": "object"
       },
@@ -102586,63 +102887,6 @@
         },
         "required": [
           "data"
-        ],
-        "type": "object"
-      },
-      "WorkflowTriggerRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "applicationEnvironmentId": {
-            "type": "string"
-          },
-          "applicationId": {
-            "type": "string"
-          },
-          "buildArgs": {
-            "$ref": "#/components/schemas/TemplateParameterValues"
-          },
-          "buildSourceId": {
-            "type": "string"
-          },
-          "clusterId": {
-            "type": "string"
-          },
-          "containerName": {
-            "type": "string"
-          },
-          "deploymentName": {
-            "type": "string"
-          },
-          "imageTag": {
-            "type": "string"
-          },
-          "namespace": {
-            "type": "string"
-          },
-          "refName": {
-            "type": "string"
-          },
-          "refType": {
-            "type": "string"
-          },
-          "releaseName": {
-            "type": "string"
-          },
-          "triggerBuild": {
-            "type": "boolean"
-          },
-          "triggerRelease": {
-            "type": "boolean"
-          },
-          "variables": {
-            "$ref": "#/components/schemas/TemplateParameterValues"
-          },
-          "workflowName": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "applicationId"
         ],
         "type": "object"
       },
@@ -119907,6 +120151,116 @@
         }
       }
     },
+    "/applications/{applicationID}/application-environments/{applicationEnvironmentID}/services/{serviceID}/compose-revisions": {
+      "get": {
+        "operationId": "listApplicationServiceComposeRevisions",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ApplicationID"
+          },
+          {
+            "$ref": "#/components/parameters/ApplicationEnvironmentID"
+          },
+          {
+            "$ref": "#/components/parameters/ServiceID"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComposeDeliveryRevisionListEnvelope"
+                }
+              }
+            },
+            "description": "Confirmed Docker Compose delivery revisions available for native rollback."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Applications",
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.application-environments.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/applications/{applicationID}/application-environments/{applicationEnvironmentID}/services/{serviceID}/compose-rollback": {
+      "post": {
+        "operationId": "rollbackApplicationServiceCompose",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ApplicationID"
+          },
+          {
+            "$ref": "#/components/parameters/ApplicationEnvironmentID"
+          },
+          {
+            "$ref": "#/components/parameters/ServiceID"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComposeRollbackInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComposeRollbackResultEnvelope"
+                }
+              }
+            },
+            "description": "Native Docker Compose rollback queued from a frozen confirmed revision."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Applications",
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.releases.trigger"
+          ],
+          "mode": "all"
+        }
+      }
+    },
     "/applications/{applicationID}/application-environments/{applicationEnvironmentID}/services/{serviceID}/compose-runtime": {
       "get": {
         "operationId": "getApplicationServiceComposeRuntime",
@@ -125958,184 +126312,6 @@
         "x-soha-permissions": {
           "keys": [
             "delivery.build-templates.view"
-          ],
-          "mode": "all"
-        }
-      }
-    },
-    "/builds": {
-      "get": {
-        "description": "List authorized executions, newest first. Definition filters are applied before the limit.",
-        "operationId": "listBuildRecords",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "applicationId",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "buildSourceId",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "schema": {
-              "default": 50,
-              "maximum": 200,
-              "minimum": 1,
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "data": {
-                      "items": {
-                        "$ref": "#/components/schemas/BuildRecord"
-                      },
-                      "type": "array"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Authorized execution records"
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Delivery"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "delivery.applications.view"
-          ],
-          "mode": "all"
-        }
-      }
-    },
-    "/builds/{buildID}": {
-      "get": {
-        "operationId": "getBuild",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/BuildID"
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BuildRecordEnvelope"
-                }
-              }
-            },
-            "description": "Build record detail."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          },
-          "503": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Delivery"
-        ],
-        "x-soha-implementation-status": "implemented",
-        "x-soha-permissions": {
-          "keys": [
-            "delivery.applications.view"
-          ],
-          "mode": "all"
-        }
-      }
-    },
-    "/builds/trigger": {
-      "post": {
-        "description": "Trigger an application build. No environment or deployment target is required.",
-        "operationId": "triggerBuild",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BuildTriggerRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BuildTriggerEnvelope"
-                }
-              }
-            },
-            "description": "Build accepted"
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Delivery"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "delivery.builds.trigger"
           ],
           "mode": "all"
         }
@@ -146871,6 +147047,56 @@
         }
       }
     },
+    "/delivery/manifest-deployments/{manifestDeploymentID}/delete": {
+      "post": {
+        "operationId": "deleteManifestDeployment",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/ManifestDeploymentID"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManifestDeploymentActionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManifestDeploymentActionEnvelope"
+                }
+              }
+            },
+            "description": "Durable managed-resource deletion task for a declarative Manifest deployment."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Delivery"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "delivery.manifest-deployments.trigger"
+          ],
+          "mode": "all"
+        }
+      }
+    },
     "/delivery/manifest-deployments/{manifestDeploymentID}/reconcile": {
       "post": {
         "operationId": "reconcileManifestDeployment",
@@ -148583,56 +148809,6 @@
         }
       }
     },
-    "/delivery/runtime/builds/{buildID}": {
-      "get": {
-        "operationId": "getDeliveryRuntimeBuild",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/BuildID"
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BuildRecordEnvelope"
-                }
-              }
-            },
-            "description": "Runtime build detail."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          },
-          "503": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Delivery"
-        ],
-        "x-soha-implementation-status": "implemented",
-        "x-soha-permissions": {
-          "keys": [
-            "delivery.applications.view"
-          ],
-          "mode": "all"
-        }
-      }
-    },
     "/delivery/runtime/execution-tasks/{taskID}": {
       "get": {
         "operationId": "getDeliveryRuntimeExecutionTask",
@@ -148728,110 +148904,6 @@
         "x-soha-permissions": {
           "keys": [
             "delivery.release-bundles.view"
-          ],
-          "mode": "all"
-        }
-      }
-    },
-    "/delivery/runtime/releases/{releaseID}": {
-      "get": {
-        "operationId": "getDeliveryRuntimeRelease",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/ReleaseID"
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReleaseRecordEnvelope"
-                }
-              }
-            },
-            "description": "Runtime release detail."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          },
-          "503": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Delivery"
-        ],
-        "x-soha-implementation-status": "implemented",
-        "x-soha-permissions": {
-          "keys": [
-            "delivery.releases.view"
-          ],
-          "mode": "all"
-        }
-      }
-    },
-    "/delivery/runtime/workflows/{workflowRunID}": {
-      "get": {
-        "description": "Existing Core operation. Server rechecks current permission, resource scope and workflow policy; CLI confirmation grants no authorization.",
-        "operationId": "getWorkflowRuntimeDetail",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "workflowRunID",
-            "required": true,
-            "schema": {
-              "maxLength": 128,
-              "minLength": 1,
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GenericDataEnvelope"
-                }
-              }
-            },
-            "description": "Authorized operation result; legacy response fields are preserved."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Delivery"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "delivery.workflows.view"
           ],
           "mode": "all"
         }
@@ -151066,6 +151138,170 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/DeliveryGitLabPushEvent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryTriggerEventEnvelope"
+                }
+              }
+            },
+            "description": "Event durably accepted or previously accepted; this is not build or deployment completion"
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [],
+        "tags": [
+          "Delivery"
+        ]
+      }
+    },
+    "/delivery/triggers/{triggerID}/webhooks/{provider}": {
+      "post": {
+        "description": "Signed multi-Git webhook endpoint supporting GitLab Standard Webhooks, GitHub (X-Hub-Signature-256), Gitea (X-Gitea-Signature), and generic Standard Webhooks. Constant-time HMAC-SHA256 is verified over exact raw request bytes.",
+        "operationId": "receiveDeliveryTriggerProviderWebhook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "triggerID",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "enum": [
+                "gitlab_standard",
+                "github",
+                "gitea",
+                "standard_webhook"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "webhook-id",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "webhook-timestamp",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9]{1,12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "webhook-signature",
+            "required": false,
+            "schema": {
+              "maxLength": 2000,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Hub-Signature-256",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-GitHub-Event",
+            "required": false,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-GitHub-Delivery",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Gitea-Signature",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Gitea-Event",
+            "required": false,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Gitea-Delivery",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryProviderWebhookPayload"
               }
             }
           },
@@ -177901,172 +178137,6 @@
         }
       }
     },
-    "/releases": {
-      "get": {
-        "operationId": "listReleases",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "applicationId",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "environmentId",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReleaseRecordListEnvelope"
-                }
-              }
-            },
-            "description": "Release records."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          },
-          "503": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Delivery"
-        ],
-        "x-soha-implementation-status": "implemented",
-        "x-soha-permissions": {
-          "keys": [
-            "delivery.releases.view"
-          ],
-          "mode": "all"
-        }
-      }
-    },
-    "/releases/{releaseID}": {
-      "get": {
-        "operationId": "getRelease",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/ReleaseID"
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReleaseRecordEnvelope"
-                }
-              }
-            },
-            "description": "Release record detail."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          },
-          "503": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Delivery"
-        ],
-        "x-soha-implementation-status": "implemented",
-        "x-soha-permissions": {
-          "keys": [
-            "delivery.releases.view"
-          ],
-          "mode": "all"
-        }
-      }
-    },
-    "/releases/trigger": {
-      "post": {
-        "operationId": "triggerRelease",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReleaseTriggerRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReleaseRecordEnvelope"
-                }
-              }
-            },
-            "description": "Release triggered."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          },
-          "503": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Delivery"
-        ],
-        "x-soha-implementation-status": "implemented",
-        "x-soha-permissions": {
-          "keys": [
-            "delivery.releases.trigger"
-          ],
-          "mode": "all"
-        }
-      }
-    },
     "/repositories": {
       "get": {
         "operationId": "listRepositories",
@@ -180777,6 +180847,26 @@
           },
           {
             "$ref": "#/components/parameters/SourceRepositoryID"
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -180789,6 +180879,91 @@
               }
             },
             "description": "Provider-neutral branches for a repository."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Source Control"
+        ],
+        "x-soha-permissions": {
+          "keys": [
+            "settings.system-integrations.view"
+          ],
+          "mode": "all"
+        }
+      }
+    },
+    "/source-connections/{sourceConnectionID}/repositories/{repositoryID}/commits": {
+      "get": {
+        "operationId": "listSourceRepositoryCommits",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SourceConnectionID"
+          },
+          {
+            "$ref": "#/components/parameters/SourceRepositoryID"
+          },
+          {
+            "in": "query",
+            "name": "ref",
+            "required": false,
+            "schema": {
+              "maxLength": 512,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceCommitListEnvelope"
+                }
+              }
+            },
+            "description": "Provider-neutral commit page for a repository."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
           },
           "401": {
             "$ref": "#/components/responses/Error"
@@ -180883,6 +181058,26 @@
           },
           {
             "$ref": "#/components/parameters/SourceRepositoryID"
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -184909,110 +185104,6 @@
         }
       }
     },
-    "/workflow-requests": {
-      "post": {
-        "description": "Claim one request key per current actor before triggering any workflow. Same key with changed input conflicts. A retained receipt survives run deletion; duplicates never trigger again, including an unknown dispatch outcome. New path deliberately has no old-server fallback. Current authorization is rechecked on every access. The legacy application runner is not promoted to replay-safe execution.",
-        "operationId": "submitWorkflowRequest",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WorkflowRequestInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkflowRequestReceiptEnvelope"
-                }
-              }
-            },
-            "description": "Original submission receipt. accepted means accepted by the owning workflow service, not completed. unknown must never be automatically resubmitted."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          },
-          "503": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Delivery"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "delivery.workflows.trigger"
-          ],
-          "mode": "all"
-        }
-      }
-    },
-    "/workflow-requests/{requestKey}": {
-      "get": {
-        "description": "Read the original current-actor receipt without creating or resuming a run. A missing receipt does not prove that an earlier submission cannot commit later.",
-        "operationId": "getWorkflowRequestReceipt",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "requestKey",
-            "required": true,
-            "schema": {
-              "maxLength": 128,
-              "minLength": 8,
-              "pattern": "^[A-Za-z0-9._:-]+$",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkflowRequestReceiptEnvelope"
-                }
-              }
-            },
-            "description": "Original submission receipt. accepted means accepted by the owning workflow service, not completed. unknown must never be automatically resubmitted."
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "503": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Delivery"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "delivery.workflows.trigger"
-          ],
-          "mode": "all"
-        }
-      }
-    },
     "/workflow-templates": {
       "get": {
         "operationId": "listWorkflowTemplates",
@@ -185362,264 +185453,6 @@
         "x-soha-permissions": {
           "keys": [
             "delivery.workflow-templates.view"
-          ],
-          "mode": "all"
-        }
-      }
-    },
-    "/workflows": {
-      "get": {
-        "description": "List authorized executions, newest first. Definition filters are applied before the limit.",
-        "operationId": "listWorkflowRuns",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "applicationId",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "applicationEnvironmentId",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "schema": {
-              "default": 50,
-              "maximum": 200,
-              "minimum": 1,
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "data": {
-                      "items": {
-                        "$ref": "#/components/schemas/WorkflowRun"
-                      },
-                      "type": "array"
-                    }
-                  },
-                  "required": [
-                    "data"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Authorized execution records"
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "500": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Delivery"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "delivery.workflows.view"
-          ],
-          "mode": "all"
-        }
-      }
-    },
-    "/workflows/{workflowRunID}": {
-      "get": {
-        "description": "Existing Core operation. Server rechecks current permission, resource scope and workflow policy; CLI confirmation grants no authorization.",
-        "operationId": "getWorkflowRun",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "workflowRunID",
-            "required": true,
-            "schema": {
-              "maxLength": 128,
-              "minLength": 1,
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkflowRunEnvelope"
-                }
-              }
-            },
-            "description": "Authorized operation result; legacy response fields are preserved."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Delivery"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "delivery.workflows.view"
-          ],
-          "mode": "all"
-        }
-      }
-    },
-    "/workflows/{workflowRunID}/approve": {
-      "post": {
-        "description": "Existing Core operation. Server rechecks current permission, resource scope and workflow policy; CLI confirmation grants no authorization.",
-        "operationId": "approveWorkflowRun",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "workflowRunID",
-            "required": true,
-            "schema": {
-              "maxLength": 128,
-              "minLength": 1,
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OperationCommentInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkflowRunEnvelope"
-                }
-              }
-            },
-            "description": "Authorized operation result; legacy response fields are preserved."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Delivery"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "delivery.application-environments.approve"
-          ],
-          "mode": "all"
-        }
-      }
-    },
-    "/workflows/{workflowRunID}/reject": {
-      "post": {
-        "description": "Existing Core operation. Server rechecks current permission, resource scope and workflow policy; CLI confirmation grants no authorization.",
-        "operationId": "rejectWorkflowRun",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "workflowRunID",
-            "required": true,
-            "schema": {
-              "maxLength": 128,
-              "minLength": 1,
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OperationCommentInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkflowRunEnvelope"
-                }
-              }
-            },
-            "description": "Authorized operation result; legacy response fields are preserved."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Delivery"
-        ],
-        "x-soha-permissions": {
-          "keys": [
-            "delivery.application-environments.approve"
           ],
           "mode": "all"
         }

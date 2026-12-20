@@ -14,6 +14,7 @@ import (
 	domainapp "github.com/opensoha/soha/internal/domain/application"
 	domainbuild "github.com/opensoha/soha/internal/domain/build"
 	domaincatalog "github.com/opensoha/soha/internal/domain/catalog"
+	domaindelivery "github.com/opensoha/soha/internal/domain/delivery"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainmanifest "github.com/opensoha/soha/internal/domain/manifest"
 	domainworkflow "github.com/opensoha/soha/internal/domain/workflow"
@@ -75,7 +76,7 @@ func (s *Service) ValidateDeliveryTarget(ctx context.Context, principal domainid
 
 func hasDeliveryReleaseTarget(binding domaincatalog.ApplicationEnvironment, serviceID, targetID string) bool {
 	for _, target := range binding.Targets {
-		if target.ID == targetID && target.Metadata["serviceId"] == serviceID {
+		if target.ID == targetID && target.ResolvedServiceID() == serviceID {
 			return true
 		}
 	}
@@ -185,6 +186,12 @@ func (s *Service) freezeDeliveryDeployment(ctx context.Context, principal domain
 	if target.ExecutorKind == "helm_sdk" && target.Helm != nil {
 		return s.freezeHelmDeployment(ctx, principal, service, binding, target, snapshot)
 	}
+	if target.ExecutorKind == vmPackageExecutor && target.VM != nil {
+		return s.freezeVMDeployment(ctx, principal, service, binding, target, snapshot)
+	}
+	if target.ExecutorKind == artifactPublishExecutor && target.ArtifactPublish != nil {
+		return s.freezeChannelDeployment(ctx, principal, service, binding, target, snapshot)
+	}
 	if snapshot.Target.HelmRevision > 0 {
 		return fmt.Errorf("%w: helmRevision requires a Helm target", apperrors.ErrInvalidArgument)
 	}
@@ -223,6 +230,73 @@ func (s *Service) freezeDeliveryDeployment(ctx context.Context, principal domain
 	}
 	_, err = s.manifestArtifacts(ctx, principal, service.ApplicationID, service.ID, snapshot.Target.ReleaseBundleID)
 	return err
+}
+
+func (s *Service) freezeVMDeployment(ctx context.Context, principal domainidentity.Principal, service domainapp.Service, binding domaincatalog.ApplicationEnvironment, target domaincatalog.ReleaseTarget, snapshot *domainworkflow.DeliveryTargetSnapshot) error {
+	if snapshot.Target.HelmRevision > 0 {
+		return fmt.Errorf("%w: helmRevision requires a Helm target", apperrors.ErrInvalidArgument)
+	}
+	if err := s.authorizeVM(ctx, principal, appaccess.PermDeliveryReleasesTrigger, appaccess.PermVirtualizationVMsConnect); err != nil {
+		return err
+	}
+	selected, err := selectVMTarget(binding, target.ID, service.ID)
+	if err != nil {
+		return err
+	}
+	bundleID := strings.TrimSpace(snapshot.Target.ReleaseBundleID)
+	if snapshot.Target.Action != "build_deploy" && bundleID == "" {
+		return apperrors.NewBusiness(apperrors.ErrInvalidArgument, "delivery_artifact_missing", "No verified artifact is selected or deployed. Build an artifact or select an existing one first.", "尚无已验证或已部署的产物，请先构建产物，或选择已有产物进行部署。")
+	}
+	if bundleID != "" {
+		bundle, err := s.scopedReleaseBundle(ctx, principal, bundleID)
+		if err != nil {
+			return err
+		}
+		if _, _, err := selectVMArtifact(bundle, service.ApplicationID, strings.TrimSpace(selected.VM.ArtifactFilePath)); err != nil {
+			return err
+		}
+	}
+	snapshot.FrozenReleaseTarget = &selected
+	snapshot.Target.ReleaseTargetID = selected.ID
+	return nil
+}
+
+func (s *Service) freezeChannelDeployment(ctx context.Context, principal domainidentity.Principal, service domainapp.Service, binding domaincatalog.ApplicationEnvironment, target domaincatalog.ReleaseTarget, snapshot *domainworkflow.DeliveryTargetSnapshot) error {
+	if snapshot.Target.HelmRevision > 0 {
+		return fmt.Errorf("%w: helmRevision requires a Helm target", apperrors.ErrInvalidArgument)
+	}
+	if _, err := s.authorizeChannelEnvironment(ctx, principal, service.ApplicationID, binding.ID); err != nil {
+		return err
+	}
+	selected, err := selectChannelTarget(binding, target.ID, service.ID)
+	if err != nil {
+		return err
+	}
+	bundleID := strings.TrimSpace(snapshot.Target.ReleaseBundleID)
+	if snapshot.Target.Action != "build_deploy" && bundleID == "" {
+		return apperrors.NewBusiness(apperrors.ErrInvalidArgument, "delivery_artifact_missing", "No verified artifact is selected or deployed. Build an artifact or select an existing one first.", "尚无已验证或已部署的产物，请先构建产物，或选择已有产物进行部署。")
+	}
+	if bundleID != "" {
+		bundle, err := s.scopedReleaseBundle(ctx, principal, bundleID)
+		if err != nil {
+			return err
+		}
+		if _, _, err := s.channelBundleManifest(ctx, principal, bundle, service.ApplicationID); err != nil {
+			return err
+		}
+		files, err := domaindelivery.SelectBundleFilesForChannel(bundle, selected.ArtifactPublish.FileSelectors, nil)
+		if err != nil {
+			return err
+		}
+		if string(selected.ArtifactPublish.ChannelKind) == domaindelivery.ChannelKindObjectStorageOrAppHosting && strings.TrimSpace(selected.ArtifactPublish.AppHostingAppID) != "" {
+			if _, err := selectChannelArchive(files); err != nil {
+				return err
+			}
+		}
+	}
+	snapshot.FrozenReleaseTarget = &selected
+	snapshot.Target.ReleaseTargetID = selected.ID
+	return nil
 }
 
 func (s *Service) deliveryConfigurationDigest(ctx context.Context, principal domainidentity.Principal, service domainapp.Service, binding domaincatalog.ApplicationEnvironment, intent *domainmanifest.DeliveryConfiguration, target *domaincatalog.ReleaseTarget) (string, error) {

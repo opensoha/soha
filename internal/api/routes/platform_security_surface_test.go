@@ -466,7 +466,7 @@ func deliveryMutationSecuritySurface(method, path string) (nonPlatformMutationSe
 		}
 		return nonPlatformMutationSecuritySurfaceEntry{ResourceKind: "TemplateAdoption", Action: action, PermissionKey: permission, DynamicPermission: true, ScopeRequired: true}, true
 	}
-	if strings.HasPrefix(path, "/api/v1/delivery/triggers") && !strings.HasSuffix(path, "/webhook") {
+	if strings.HasPrefix(path, "/api/v1/delivery/triggers") && !strings.HasSuffix(path, "/webhook") && !strings.Contains(path, "/webhooks/") {
 		permission := appaccess.PermDeliveryTriggersCreate
 		if method == "PUT" {
 			permission = appaccess.PermDeliveryTriggersUpdate
@@ -568,15 +568,10 @@ var deliveryMutationRules = []deliveryMutationRule{
 	{prefix: "/api/v1/build-templates", resourceKind: "BuildTemplate", permission: appaccess.PermDeliveryBuildTemplatesManage, scopeRequired: true},
 	{method: "POST", prefix: "/api/v1/workflow-templates/", suffix: "/publish", resourceKind: "WorkflowTemplate", action: "publish", permission: appaccess.ManagedActionPermission(appaccess.PermDeliveryWorkflowTemplatesManage, "update"), scopeRequired: true},
 	{prefix: "/api/v1/workflow-templates", resourceKind: "WorkflowTemplate", permission: appaccess.PermDeliveryWorkflowTemplatesManage, scopeRequired: true},
-	{prefix: "/api/v1/builds/trigger", resourceKind: "Build", action: "trigger", permission: appaccess.PermDeliveryBuildsTrigger, scopeRequired: true},
 	{method: "POST", prefix: "/api/v1/delivery-batches/", suffix: "/cancel", resourceKind: "DeliveryBatch", action: "cancel", permission: appaccess.PermDeliveryWorkflowsTrigger, scopeRequired: true},
 	{method: "POST", prefix: "/api/v1/delivery-batches", resourceKind: "DeliveryBatch", action: "trigger", permission: appaccess.PermDeliveryWorkflowsTrigger, scopeRequired: true},
 	{prefix: "/api/v1/delivery-workflows", resourceKind: "DeliveryWorkflow", permission: appaccess.PermDeliveryWorkflowsTrigger, scopeRequired: true},
-	{method: "POST", prefix: "/api/v1/workflow-requests", resourceKind: "WorkflowRequest", action: "trigger", permission: appaccess.PermDeliveryWorkflowsTrigger, scopeRequired: true},
-	{prefix: "/api/v1/workflows/", suffix: "/approve", resourceKind: "WorkflowApproval", action: "approve", permission: appaccess.PermDeliveryWorkflowsTrigger, scopeRequired: true},
-	{prefix: "/api/v1/workflows/", suffix: "/reject", resourceKind: "WorkflowApproval", action: "reject", permission: appaccess.PermDeliveryWorkflowsTrigger, scopeRequired: true},
 	{prefix: "/api/v1/registries", resourceKind: "RegistryConnection", permission: appaccess.PermDeliveryRegistriesManage},
-	{prefix: "/api/v1/releases/trigger", resourceKind: "Release", action: "trigger", permission: appaccess.PermDeliveryReleasesTrigger, scopeRequired: true},
 	{method: "POST", prefix: "/api/v1/delivery/execution-tasks/", suffix: "/rollout", resourceKind: "ManifestDeployment", action: "trigger", permission: appaccess.PermDeliveryManifestDeploymentsManage, scopeRequired: true},
 	{prefix: "/api/v1/delivery/blueprints", contains: "/render-spec", resourceKind: "DeliveryBlueprint", action: "render", permission: appaccess.PermDeliveryApplicationsCreate, scopeRequired: true},
 	{prefix: "/api/v1/delivery/blueprints", contains: "/bootstrap-application", resourceKind: "DeliveryBlueprint", action: "bootstrap", permission: appaccess.PermDeliveryApplicationsCreate, scopeRequired: true},

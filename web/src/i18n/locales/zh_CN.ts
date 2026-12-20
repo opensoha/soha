@@ -562,8 +562,8 @@ export const zhCN: Dictionary = {
   'page.workloads.jobs.desc': '查看批处理作业的完成状态、并发度与执行结果。',
   'page.workloads.cronjobs.title': 'CronJobs',
   'page.workloads.cronjobs.desc': '查看定时任务调度策略、暂停状态和最近执行结果。',
-  'page.releaseBoard.title': '发布看板',
-  'page.releaseBoard.desc': '查看当前运行和最近结束的构建发布工作流记录。',
+  'page.releaseBoard.title': '工作流',
+  'page.releaseBoard.desc': '管理工作流定义、快捷触发、YAML 导入与最近执行趋势。',
   'page.workflowTemplates.title': '发布流程模板',
   'page.workflowTemplates.desc':
     '使用 React Flow 画布维护可复用的 DAG 发布流程模板，支持顺序、并行和自动布局。',

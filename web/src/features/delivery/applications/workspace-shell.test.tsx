@@ -50,7 +50,9 @@ let host: HTMLDivElement
 let root: ReturnType<typeof createRoot>
 let client: QueryClient
 const button = (label: string) =>
-  Array.from(host.querySelectorAll('button')).find((item) => item.textContent?.trim() === label)
+  Array.from(host.querySelectorAll('button')).find(
+    (item) => item.textContent?.trim() === label || item.getAttribute('aria-label') === label,
+  )
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -138,10 +140,10 @@ it.each([
     await vi.waitFor(() => expect(host.querySelector('[aria-label="服务卡片"]')).not.toBeNull())
     expect(host.textContent).toContain('待观测')
     expect(load).not.toHaveBeenCalled()
-    const rail = host.querySelector('[aria-label="服务列表"]')
+    const cards = host.querySelector('[aria-label="服务卡片"]')
     await act(async () => button(label)!.click())
     expect(load).toHaveBeenCalledOnce()
-    expect(host.querySelector('[aria-label="服务列表"]')).toBe(rail)
+    expect(host.querySelector('[aria-label="服务卡片"]')).toBe(cards)
     expect(handlers[action]).not.toHaveBeenCalled()
     await act(async () => importResult.resolve({ default: LoadedDetail }))
     expect(handlers[action]).toHaveBeenCalledOnce()
@@ -224,7 +226,7 @@ it.each([
   await render(Detail)
   await vi.waitFor(() => expect(host.textContent).toContain(status))
   expect(host.querySelector('[aria-label="服务卡片"]')?.textContent).toContain('API')
-  expect(Boolean(button('重试当前环境'))).toBe(retry)
+  expect(Boolean(button('重试'))).toBe(retry)
   if (error.status === 403) expect(button('构建与更新')).toBeUndefined()
   expect(Detail).not.toHaveBeenCalled()
 })

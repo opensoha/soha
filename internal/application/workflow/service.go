@@ -117,6 +117,7 @@ type Service struct {
 	releases                  ReleaseExecutor
 	resources                 ResourceExecutor
 	alerts                    AlertMutator
+	notifier                  WorkflowNotifier
 	artifacts                 ArtifactStore
 	taskStore                 ExecutionTaskStore
 	httpClient                *http.Client
@@ -159,6 +160,15 @@ func (s *Service) SetInstrumentation(logger *zap.Logger, metrics *runtimeobs.Reg
 
 func (s *Service) SetAlertMutator(alerts AlertMutator) {
 	s.alerts = alerts
+}
+
+// WorkflowNotifier dispatches real notifications for DAG notify nodes.
+type WorkflowNotifier interface {
+	DeliverWorkflowNotification(context.Context, domainalert.WorkflowNotificationRequest) (domainalert.WorkflowNotificationResult, error)
+}
+
+func (s *Service) SetWorkflowNotifier(notifier WorkflowNotifier) {
+	s.notifier = notifier
 }
 
 func (s *Service) SetArtifactStore(artifacts ArtifactStore) {

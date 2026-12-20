@@ -60,13 +60,30 @@ spec:
                   number: 80
 `
 
-function emptyInput(applicationId = '', serviceId?: string): ManifestPackageInput {
+const DEFAULT_CRD = `apiVersion: example.io/v1alpha1
+kind: AppCache
+metadata:
+  name: example-cache
+spec:
+  replicas: 1
+  storageClass: standard
+`
+
+function emptyInput(
+  applicationId = '',
+  serviceId?: string,
+  preset: 'ingress' | 'crd' = 'ingress',
+): ManifestPackageInput {
   return {
     name: '',
     applicationId,
     serviceId,
     renderer: 'raw_yaml',
-    files: [{ path: 'base/ingress.yaml', content: DEFAULT_INGRESS }],
+    files: [
+      preset === 'crd'
+        ? { path: 'base/custom-resource.yaml', content: DEFAULT_CRD }
+        : { path: 'base/ingress.yaml', content: DEFAULT_INGRESS },
+    ],
     bindings: [],
   }
 }
@@ -495,11 +512,32 @@ export function ManifestLibraryWorkspace({
                     <Form.Item label="渲染方式" name="renderer" rules={[{ required: true }]}>
                       <Select
                         options={[
-                          { value: 'raw_yaml', label: '原生 YAML' },
+                          { value: 'raw_yaml', label: '原生 YAML / 声明式 CRD' },
                           { value: 'kustomize', label: 'Kustomize' },
                         ]}
                       />
                     </Form.Item>
+                    {!editing ? (
+                      <Form.Item
+                        label="快速模板"
+                        extra="声明式 CRD 会自动执行 GVK 检查、DryRun 校验与敏感字段脱敏。"
+                      >
+                        <Select
+                          defaultValue="ingress"
+                          options={[
+                            { value: 'ingress', label: 'Ingress（K8s 标准资源）' },
+                            { value: 'crd', label: '声明式 CRD（从零声明 CustomResource）' },
+                          ]}
+                          onChange={(preset: 'ingress' | 'crd') => {
+                            editorForm.setFieldValue('renderer', 'raw_yaml')
+                            editorForm.setFieldValue(
+                              'files',
+                              emptyInput(applicationId, serviceId, preset).files,
+                            )
+                          }}
+                        />
+                      </Form.Item>
+                    ) : null}
                     <Form.Item className="soha-manifest-form-wide" label="描述" name="description">
                       <Input.TextArea rows={3} />
                     </Form.Item>

@@ -1,6 +1,6 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { lazy, Suspense, useRef, useState } from 'react'
-import { Button, Descriptions, Popconfirm, Space, Typography } from 'antd'
+import { Button, Descriptions, Popconfirm, Space, Tag, Typography } from 'antd'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AdminTable } from '@/components/admin-table'
@@ -181,6 +181,12 @@ function DeliveryTargetEvidence({
                     计划与审批
                   </Button>
                 ) : null}
+                {node.vmDeploymentId ? (
+                  <Tag color="blue">VM 部署：{node.vmDeploymentId}</Tag>
+                ) : null}
+                {node.channelPublicationId ? (
+                  <Tag color="purple">渠道发布：{node.channelPublicationId}</Tag>
+                ) : null}
               </Space>
             ),
           },
@@ -260,7 +266,7 @@ export function DeliveryBatchDetailPage() {
     <div className="soha-page">
       <Space wrap style={{ justifyContent: 'space-between', width: '100%' }}>
         <Space wrap>
-          <Link to="/execution-history">执行记录</Link>
+          <Link to="/delivery/batches">交付批次</Link>
           <Typography.Text strong>{batch.definition.name || '交付详情'}</Typography.Text>
           <StageStatus status={batch.status} />
         </Space>
@@ -391,7 +397,7 @@ export function DeliveryBatchDetailPage() {
                   key: 'workflow',
                   label: '工作流版本',
                   children: (
-                    <Link to={`/release-board?workflowId=${encodeURIComponent(batch.workflowId)}`}>
+                    <Link to={`/delivery/workflows?workflowId=${encodeURIComponent(batch.workflowId)}`}>
                       v{batch.workflowVersion}
                     </Link>
                   ),
@@ -413,6 +419,21 @@ export function DeliveryBatchDetailPage() {
             : []),
         ]}
       />
+      {batch.nodes.some((node) => !node.targetId && (node.stage === 'notify' || node.stage === 'rollback')) ? (
+        <Space size={8} wrap>
+          {batch.nodes
+            .filter((node) => !node.targetId && (node.stage === 'notify' || node.stage === 'rollback'))
+            .map((node) => (
+              <Space key={node.nodeId} size={6}>
+                <Typography.Text strong>
+                  {node.stage ? (deliveryStageLabels[node.stage] ?? node.stage) : '-'}
+                </Typography.Text>
+                <StageStatus status={node.status} />
+                {node.summary ? <Typography.Text type="secondary">{node.summary}</Typography.Text> : null}
+              </Space>
+            ))}
+        </Space>
+      ) : null}
       <AdminTable
         rowKey={(item: DeliveryTargetSnapshot) => item.target.id}
         localSorting={false}
@@ -483,7 +504,6 @@ export function DeliveryBatchDetailPage() {
       />
       {evidenceId &&
       (evidenceKind === 'execution_task' ||
-        evidenceKind === 'build' ||
         evidenceKind === 'release_bundle' ||
         evidenceKind === 'docker_operation') ? (
         <SplitInspector
@@ -492,24 +512,20 @@ export function DeliveryBatchDetailPage() {
           destroyOnHidden
           open={!planId && !retry}
           title={
-            evidenceKind === 'build'
-              ? '构建明细'
-              : evidenceKind === 'execution_task'
-                ? '任务日志与结果'
-                : evidenceKind === 'docker_operation'
-                  ? 'Docker 执行日志'
-                  : '产物'
+            evidenceKind === 'execution_task'
+              ? '任务日志与结果'
+              : evidenceKind === 'docker_operation'
+                ? 'Docker 执行日志'
+                : '产物'
           }
           onOpenFull={
             evidenceKind === 'docker_operation'
               ? undefined
               : () =>
                   navigate(
-                    evidenceKind === 'build'
-                      ? `/builds/${encodeURIComponent(evidenceId)}`
-                      : evidenceKind === 'execution_task'
-                        ? `/delivery/execution-tasks/${encodeURIComponent(evidenceId)}`
-                        : `/delivery/release-bundles/${encodeURIComponent(evidenceId)}`,
+                    evidenceKind === 'execution_task'
+                      ? `/delivery/execution-tasks/${encodeURIComponent(evidenceId)}`
+                      : `/delivery/release-bundles/${encodeURIComponent(evidenceId)}`,
                   )
           }
           onClose={() => updateSelection({ evidenceKind: undefined, evidenceId: undefined })}

@@ -3,6 +3,7 @@ package delivery
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
@@ -89,31 +90,26 @@ func TestDockerPreflightObservesReceiptWhileHostUnavailable(t *testing.T) {
 	}
 }
 
-func TestDockerDispatchRejectsUnmaterializedConfigFiles(t *testing.T) {
+func TestDockerDispatchValidatesConfigFileMountsConsistency(t *testing.T) {
 	ctx, principal := t.Context(), deliveryActionPrincipal()
 	f := &batchDockerFixture{operations: map[string]domaindocker.Operation{}}
 	s := &Service{docker: f}
 	snapshot := sohaapi.DockerDeliverySnapshot{
-		TargetID: "target", ConfigFileDigests: map[string]string{"config/site.ini": "digest"},
+		TargetID: "target", ConfigFileDigests: map[string]string{"config/site.ini": "sha256:" + strings.Repeat("a", 64)},
 	}
-	plan := domaindelivery.DeliveryPlan{DockerSnapshots: []sohaapi.DockerDeliverySnapshot{snapshot}}
-	require.ErrorIs(t, s.ensureDockerPreflights(ctx, principal, plan), apperrors.ErrUnsupportedOperation)
-	input := domaindelivery.ApplicationDeliveryActionInput{DockerSnapshots: plan.DockerSnapshots}
-	result := domaindelivery.ApplicationDeliveryActionResult{}
-	require.ErrorIs(t, s.applyDockerDelivery(ctx, principal, snapshot.TargetID, input, &result), apperrors.ErrUnsupportedOperation)
-	require.Empty(t, result.DockerOperationIDs)
-
 	target := domaincatalog.ReleaseTarget{
 		ID: "target", ExecutorKind: "docker_compose",
 		Docker: &sohaapi.DockerDeliveryConfiguration{
 			ConfigFileMounts: []sohaapi.DockerConfigFileMount{{ReleaseBundleFilePath: "site.ini", TargetRelativePath: "config/site.ini"}},
 		},
 	}
-	require.ErrorIs(t, s.validateDockerDelivery(ctx, principal, []domaincatalog.ReleaseTarget{target}, domaindelivery.ApplicationDeliveryActionInput{}), apperrors.ErrUnsupportedOperation)
 	frozen := domainworkflow.DeliveryTargetSnapshot{FrozenReleaseTarget: &target}
-	plan.DockerSnapshots[0].ConfigFileDigests = nil
+	require.NoError(t, validateDockerDispatchConfigFiles(frozen, snapshot))
+
+	// Mismatched digests vs frozen mounts fail closed with ErrConflict.
+	plan := domaindelivery.DeliveryPlan{DockerSnapshots: []sohaapi.DockerDeliverySnapshot{{TargetID: "target"}}}
 	_, err := s.batchDockerPreflight(ctx, principal, frozen, plan, domainworkflow.NodeRun{})
-	require.ErrorIs(t, err, apperrors.ErrUnsupportedOperation)
+	require.ErrorIs(t, err, apperrors.ErrConflict)
 	require.Empty(t, f.operations)
 }
 

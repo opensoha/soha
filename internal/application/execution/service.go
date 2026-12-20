@@ -961,7 +961,7 @@ func validateExecutionCallback(ctx context.Context, task domaindelivery.Executio
 	if err := domaindelivery.AuthorizePrivateRuntimeTask(ctx, task); err != nil {
 		return domaindelivery.ExecutionCallbackInput{}, err
 	}
-	if task.ProviderKind == domainbuild.ExternalPipelineProvider {
+	if domainbuild.IsExternalPipelineProvider(task.ProviderKind) {
 		return domaindelivery.ExecutionCallbackInput{}, fmt.Errorf("%w: external CI tasks are reconciled through their source connection", apperrors.ErrAccessDenied)
 	}
 	input, err := normalizeHelmCallback(task, input)
@@ -1145,7 +1145,7 @@ func (s *Service) recoverStaleTasks(ctx context.Context, now time.Time) error {
 			if domaindelivery.IsPrivateRuntimeTask(task) {
 				continue
 			}
-			if task.ProviderKind == domainbuild.ExternalPipelineProvider {
+			if domainbuild.IsExternalPipelineProvider(task.ProviderKind) {
 				_, _ = s.reconcileExternalPipeline(ctx, task, now)
 				continue
 			}
@@ -1418,9 +1418,10 @@ func (s *Service) dispatchExecutionTask(ctx context.Context, task domaindelivery
 	if strings.HasPrefix(providerKind, "buildpacks_runner.") {
 		providerKind = "buildpacks_runner"
 	}
-	switch providerKind {
-	case domainbuild.ExternalPipelineProvider:
+	if domainbuild.IsExternalPipelineProvider(providerKind) {
 		return s.dispatchExternalPipeline(ctx, task)
+	}
+	switch providerKind {
 	case "ci_agent_runner", "external_pipeline_adapter", "buildpacks_runner":
 		_ = s.repo.CreateExecutionLog(ctx, domaindelivery.ExecutionLog{
 			ID:              uuid.NewString(),

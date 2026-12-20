@@ -1,6 +1,6 @@
 import { MutationFeedback, ReadFeedback } from '@/components/request-feedback'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
-import { Button, Collapse, Form, Input, InputNumber, Select, Space, Typography } from 'antd'
+import { Button, Collapse, Form, Input, InputNumber, Select, Space, Switch, Typography } from 'antd'
 import type {
   DeploymentTemplateHelmSource,
   HelmDeliveryConfiguration,
@@ -10,6 +10,7 @@ import { useDeferredValue, useId, useState } from 'react'
 import { getHelmChartVersionOptions, kubernetesHelmQueries } from '@/features/platform'
 import type { HelmChart } from '@/types/platform'
 import { deliveryApi } from './api'
+import { deliveryQueries } from './queries'
 import { parse, stringify } from 'yaml'
 
 export function parseHelmValues(value: unknown): DeploymentTemplateHelmSource['values'] {
@@ -30,8 +31,17 @@ export function parseHelmValues(value: unknown): DeploymentTemplateHelmSource['v
 export function parseHelmSource(
   source: DeploymentTemplateHelmSource,
 ): DeploymentTemplateHelmSource {
+  const sourceType = source.sourceType || undefined
+  const git = sourceType === 'git'
   return {
     ...source,
+    sourceType,
+    connectionId: git ? undefined : source.connectionId?.trim() || undefined,
+    gitRepositoryId: git ? source.gitRepositoryId?.trim() || undefined : undefined,
+    gitRefType: git ? source.gitRefType || 'branch' : undefined,
+    gitRef: git ? source.gitRef?.trim() || undefined : undefined,
+    chartPath: git ? source.chartPath?.trim() || undefined : undefined,
+    repositoryUrl: git ? source.repositoryUrl?.trim() || '' : source.repositoryUrl,
     digest: source.digest?.trim() || undefined,
     values: parseHelmValues(source.values),
   }
@@ -212,9 +222,28 @@ export function HelmSourceFields({
   clusterId?: string
 }) {
   const form = Form.useFormInstance()
+  const sourceType =
+    (Form.useWatch([...name, 'sourceType'], form) as DeploymentTemplateHelmSource['sourceType']) ??
+    'repository'
+  const isGit = sourceType === 'git'
+  const repositoriesQuery = useQuery(deliveryQueries.repositories.list({}, isGit))
+  const registriesQuery = useQuery(deliveryQueries.registries.list())
   return (
     <>
-      {clusterId ? (
+      <Form.Item
+        name={[...name, 'sourceType']}
+        label="Chart 来源类型"
+        initialValue="repository"
+      >
+        <Select
+          options={[
+            { value: 'repository', label: 'Chart 仓库' },
+            { value: 'oci', label: 'OCI 制品库' },
+            { value: 'git', label: 'Git 仓库 Chart 源' },
+          ]}
+        />
+      </Form.Item>
+      {clusterId && !isGit ? (
         <Collapse
           items={[
             {
@@ -230,14 +259,83 @@ export function HelmSourceFields({
           ]}
         />
       ) : null}
-      <Form.Item
-        name={[...name, 'repositoryUrl']}
-        label="Chart 仓库"
-        rules={[{ required: true }]}
-        tooltip="HTTPS 仓库地址或 OCI 仓库路径。"
-      >
-        <Input placeholder="https://charts.example.com 或 oci://registry.example.com/charts" />
-      </Form.Item>
+      {isGit ? (
+        <>
+          <Form.Item
+            name={[...name, 'gitRepositoryId']}
+            label="Git 仓库"
+            rules={[{ required: true, message: '请选择或填写 Git 仓库 ID' }]}
+          >
+            <Select
+              allowClear
+              showSearch={{ optionFilterProp: 'label' }}
+              loading={repositoriesQuery.isFetching}
+              placeholder="选择已登记的 Git 仓库"
+              options={(repositoriesQuery.data ?? []).map((item) => ({
+                value: item.id,
+                label: `${item.name} · ${item.url}`,
+              }))}
+            />
+          </Form.Item>
+          <Form.Item
+            name={[...name, 'gitRefType']}
+            label="引用类型"
+            initialValue="branch"
+            rules={[{ required: true }]}
+          >
+            <Select
+              options={[
+                { value: 'branch', label: '分支' },
+                { value: 'tag', label: '标签' },
+                { value: 'commit', label: 'Commit' },
+              ]}
+            />
+          </Form.Item>
+          <Form.Item
+            name={[...name, 'gitRef']}
+            label="引用值"
+            rules={[{ required: true, whitespace: true }]}
+          >
+            <Input placeholder="main 或 v1.0.0" />
+          </Form.Item>
+          <Form.Item
+            name={[...name, 'chartPath']}
+            label="Chart 子目录"
+            rules={[{ required: true, whitespace: true }]}
+          >
+            <Input placeholder="charts/app" />
+          </Form.Item>
+          <Form.Item name={[...name, 'repositoryUrl']} hidden initialValue="">
+            <Input />
+          </Form.Item>
+        </>
+      ) : (
+        <>
+          <Form.Item
+            name={[...name, 'repositoryUrl']}
+            label="Chart 仓库"
+            rules={[{ required: true }]}
+            tooltip="HTTPS 仓库地址或 OCI 仓库路径。"
+          >
+            <Input placeholder="https://charts.example.com 或 oci://registry.example.com/charts" />
+          </Form.Item>
+          <Form.Item
+            name={[...name, 'connectionId']}
+            label="复用仓库连接"
+            tooltip="复用已配置的私有镜像/Chart 仓库连接凭据。"
+          >
+            <Select
+              allowClear
+              loading={registriesQuery.isFetching}
+              placeholder="可选：选择同源私有仓库连接"
+              options={(registriesQuery.data ?? []).map((item) => ({
+                value: item.id,
+                label: `${item.name} · ${item.endpoint}`,
+              }))}
+            />
+          </Form.Item>
+        </>
+      )}
       <Form.Item name={[...name, 'chart']} label="Chart 名称" rules={[{ required: true }]}>
         <Input />
       </Form.Item>
@@ -251,32 +349,34 @@ export function HelmSourceFields({
       >
         <Input allowClear />
       </Form.Item>
-      <Collapse
-        items={[
-          {
-            key: 'credentials',
-            label: '私有仓库凭据',
-            children: (
-              <>
-                {['CHART_USERNAME', 'CHART_PASSWORD', 'CHART_CA_CERT'].map((key) => (
-                  <Form.Item
-                    key={key}
-                    name={[...name, 'secretRefs', key]}
-                    label={key}
-                    tooltip="填写已授权给本应用的 Secret 引用。"
-                    normalize={(value: string) => value.trim() || undefined}
-                    rules={[
-                      { pattern: /^soha:\/\/secrets\//, message: '请使用 soha://secrets/ 引用' },
-                    ]}
-                  >
-                    <Input placeholder="soha://secrets/..." />
-                  </Form.Item>
-                ))}
-              </>
-            ),
-          },
-        ]}
-      />
+      {!isGit ? (
+        <Collapse
+          items={[
+            {
+              key: 'credentials',
+              label: '私有仓库凭据',
+              children: (
+                <>
+                  {['CHART_USERNAME', 'CHART_PASSWORD', 'CHART_CA_CERT'].map((key) => (
+                    <Form.Item
+                      key={key}
+                      name={[...name, 'secretRefs', key]}
+                      label={key}
+                      tooltip="填写已授权给本应用的 Secret 引用。"
+                      normalize={(value: string) => value.trim() || undefined}
+                      rules={[
+                        { pattern: /^soha:\/\/secrets\//, message: '请使用 soha://secrets/ 引用' },
+                      ]}
+                    >
+                      <Input placeholder="soha://secrets/..." />
+                    </Form.Item>
+                  ))}
+                </>
+              ),
+            },
+          ]}
+        />
+      ) : null}
       <HelmValuesField
         name={[...name, 'values']}
         tooltip="只填需要覆盖的值；留空对象使用 Chart 默认值。敏感值使用 soha://secrets/ 引用。"
@@ -443,6 +543,14 @@ export function HelmEnvironmentFields({
       />
       <Form.Item name={[...name, 'timeoutSeconds']} label="Helm 超时（秒）">
         <InputNumber min={1} max={3600} precision={0} />
+      </Form.Item>
+      <Form.Item
+        name={[...name, 'allowCrds']}
+        label="托管 Chart CRD 资源"
+        valuePropName="checked"
+        tooltip="开启后允许包含 crds/ 目录的 Chart 安装 CustomResourceDefinition；执行前会校验集群级 CRD 创建权限与 YAML 策略。"
+      >
+        <Switch />
       </Form.Item>
       <Form.List name={[...name, 'imageMappings']}>
         {(fields, { add, remove }) => (

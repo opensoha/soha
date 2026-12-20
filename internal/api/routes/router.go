@@ -75,7 +75,6 @@ type Dependencies struct {
 	DeliveryBatches            *apiHandlers.DeliveryBatchHandler
 	Workflows                  *apiHandlers.WorkflowHandler
 	Registries                 *apiHandlers.RegistryHandler
-	Releases                   *apiHandlers.ReleaseHandler
 	Copilot                    *apiHandlers.CopilotHandler
 	AssistantMesh              *apiHandlers.AssistantMeshHandler
 	PersonalGuestPreparation   *apiHandlers.PersonalGuestPreparationHandler

@@ -73,7 +73,7 @@ type clusterCredentialSeed struct {
 // While the stored version matches this constant, the static seed block is
 // skipped entirely. Config-driven sync (admin user, clusters) runs separately
 // during startup so runtime config updates do not depend on replaying defaults.
-const bootstrapSeedVersion = "2026-12-07-single-concept-menus"
+const bootstrapSeedVersion = "2026-12-20-delivery-workbench-flat-menus"
 
 const bootstrapSeedVersionKey = "bootstrap.seed_version"
 

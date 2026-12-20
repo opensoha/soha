@@ -264,6 +264,7 @@ export interface BuildSourceConfig extends Record<string, unknown> {
   repositoryId?: string
   repositoryBindings?: BuildRepositoryBinding[]
   buildpacks?: SohaAPISchemas['BuildpacksConfiguration']
+  externalPipeline?: SohaAPISchemas['ExternalPipelineConfiguration']
   secretRefs?: SohaAPISchemas['SecretReferenceMap']
   artifactOutputSpec?: ArtifactOutputSpec
   buildCommands?: string[]
@@ -284,7 +285,7 @@ export interface BuildSource extends ContractBuildSource {
 export interface DeliveryRepository extends ContractRepository {
   id: string
   name: string
-  provider: 'gitlab' | 'git'
+  provider: 'gitlab' | 'github' | 'gitea' | 'git'
   url: string
   protocol: 'https' | 'ssh'
   path: string

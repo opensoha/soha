@@ -12,6 +12,7 @@ export type DockerDeliveryForm = {
   hostId?: string
   projectId?: string
   imageMappings?: { service: string; container: string }[]
+  configFileMounts?: { releaseBundleFilePath: string; targetRelativePath: string; mode?: string }[]
 }
 
 export function dockerDeliveryForm(value: DockerDeliveryConfiguration): DockerDeliveryForm {
@@ -20,6 +21,11 @@ export function dockerDeliveryForm(value: DockerDeliveryConfiguration): DockerDe
     imageMappings: Object.entries(value.imageMappings).map(([service, container]) => ({
       service,
       container,
+    })),
+    configFileMounts: value.configFileMounts?.map((item) => ({
+      releaseBundleFilePath: item.releaseBundleFilePath,
+      targetRelativePath: item.targetRelativePath,
+      mode: item.mode,
     })),
   }
 }
@@ -35,12 +41,24 @@ export function parseDockerDelivery(value?: DockerDeliveryForm): DockerDeliveryC
     throw new Error('请选择 Docker 主机、项目并填写镜像映射')
   if (new Set(mappings.map((item) => item.service.trim())).size !== mappings.length)
     throw new Error('Compose 服务不能重复映射')
+  const mounts = (value.configFileMounts ?? [])
+    .filter((item) => item.releaseBundleFilePath?.trim() || item.targetRelativePath?.trim())
+    .map((item) => {
+      const releaseBundleFilePath = item.releaseBundleFilePath?.trim() ?? ''
+      const targetRelativePath = item.targetRelativePath?.trim() ?? ''
+      if (!releaseBundleFilePath || !targetRelativePath) {
+        throw new Error('请完整填写配置文件挂载的制品路径与目标相对路径')
+      }
+      const mode = item.mode?.trim()
+      return { releaseBundleFilePath, targetRelativePath, ...(mode ? { mode } : {}) }
+    })
   return {
     hostId: value.hostId,
     projectId: value.projectId,
     imageMappings: Object.fromEntries(
       mappings.map((item) => [item.service.trim(), item.container.trim()]),
     ),
+    ...(mounts.length ? { configFileMounts: mounts } : {}),
   }
 }
 
@@ -112,10 +130,56 @@ export function DockerDeliveryFields({ name }: { name: (string | number)[] }) {
           </Space>
         )}
       </Form.List>
+      <Form.List name={[...name, 'configFileMounts']}>
+        {(fields, { add, remove }) => (
+          <Space orientation="vertical" style={{ width: '100%' }}>
+            {fields.map((field) => (
+              <Space key={field.key} align="start" wrap>
+                <Form.Item
+                  name={[field.name, 'releaseBundleFilePath']}
+                  rules={[{ required: true, whitespace: true }]}
+                >
+                  <Input
+                    aria-label="版本包配置文件路径"
+                    placeholder="config/app.yaml"
+                  />
+                </Form.Item>
+                <Form.Item
+                  name={[field.name, 'targetRelativePath']}
+                  rules={[{ required: true, whitespace: true }]}
+                >
+                  <Input
+                    aria-label="目标相对路径"
+                    placeholder="configs/app.yaml"
+                  />
+                </Form.Item>
+                <Form.Item
+                  name={[field.name, 'mode']}
+                  rules={[{ pattern: /^0?[4-7][0-7]{2}$/, message: '如 0644' }]}
+                >
+                  <Input
+                    aria-label="文件权限"
+                    placeholder="0644"
+                    style={{ width: 88 }}
+                  />
+                </Form.Item>
+                <Button onClick={() => remove(field.name)}>移除挂载</Button>
+              </Space>
+            ))}
+            <Button
+              onClick={() =>
+                add({ releaseBundleFilePath: '', targetRelativePath: '', mode: '0644' })
+              }
+            >
+              添加配置文件挂载
+            </Button>
+          </Space>
+        )}
+      </Form.List>
       <ContextFeedback
         type="info"
         showIcon
-        title="交付时使用版本包中的镜像摘要，先预检再审批。项目配置应包含完整 Compose 内容，其余镜像也需要固定摘要。"
+        title="交付时使用版本包中的镜像摘要，先预检再审批。配置文件落盘前校验路径边界、权限位（0400–0755）与 SHA-256。"
       />
     </Space>
   )

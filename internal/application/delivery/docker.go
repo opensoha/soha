@@ -2,10 +2,15 @@ package delivery
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"reflect"
+	"strings"
 	"time"
 
 	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
@@ -36,7 +41,14 @@ type dockerConfigFilePreparer interface {
 	PrepareDeliveryProjectWithConfigFiles(context.Context, domainidentity.Principal, string, map[string]string, map[string]string, map[string]string) (domaindocker.PreparedDeliveryProject, error)
 }
 
-var errDockerConfigFilesUnsupported = fmt.Errorf("%w: docker compose configFileMounts agent materialization is not yet enabled", apperrors.ErrUnsupportedOperation)
+type dockerConfigFileContentPreparer interface {
+	PrepareDeliveryProjectWithConfigFileContents(context.Context, domainidentity.Principal, string, map[string]string, map[string]string, map[string]string, []domaindocker.MaterializedConfigFile) (domaindocker.PreparedDeliveryProject, error)
+}
+
+const (
+	maxDockerConfigFileBytes  = 256 << 10
+	maxDockerConfigTotalBytes = 1 << 20
+)
 
 func (s *Service) SetDockerDelivery(runtime DockerDelivery) { s.docker = runtime }
 
@@ -66,11 +78,11 @@ func (s *Service) freezeDockerDeployment(ctx context.Context, principal domainid
 		return fmt.Errorf("%w: Docker deployment requires a verified release bundle", apperrors.ErrInvalidArgument)
 	}
 	if bundleID != "" && (snapshot.Target.Action != "build_deploy" || len(target.Docker.ConfigFileMounts) > 0) {
-		artifacts, digests, err := s.dockerDeliveryArtifacts(ctx, principal, service.ApplicationID, service.ID, bundleID, target.Docker.ConfigFileMounts)
+		artifacts, digests, files, err := s.dockerDeliveryArtifactsWithContents(ctx, principal, service.ApplicationID, service.ID, bundleID, target.Docker.ConfigFileMounts)
 		if err != nil {
 			return err
 		}
-		project, err := s.prepareDockerProject(ctx, principal, frozen.Ciphertext, target.Docker, artifacts, digests)
+		project, err := s.prepareDockerProject(ctx, principal, frozen.Ciphertext, target.Docker, artifacts, digests, files)
 		if err != nil {
 			return err
 		}
@@ -93,11 +105,11 @@ func (s *Service) prepareDockerDelivery(ctx context.Context, principal domainide
 			return nil, nil, fmt.Errorf("%w: create a delivery batch to deploy this Docker target", apperrors.ErrInvalidArgument)
 		}
 		serviceID := target.ResolvedServiceID()
-		artifacts, digests, err := s.dockerDeliveryArtifacts(ctx, principal, binding.ApplicationID, serviceID, input.ReleaseBundleID, target.Docker.ConfigFileMounts)
+		artifacts, digests, files, err := s.dockerDeliveryArtifactsWithContents(ctx, principal, binding.ApplicationID, serviceID, input.ReleaseBundleID, target.Docker.ConfigFileMounts)
 		if err != nil {
 			return nil, nil, err
 		}
-		project, err := s.prepareDockerProject(ctx, principal, input.FrozenDockerCiphertext, target.Docker, artifacts, digests)
+		project, err := s.prepareDockerProject(ctx, principal, input.FrozenDockerCiphertext, target.Docker, artifacts, digests, files)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -120,45 +132,113 @@ func (s *Service) prepareDockerDelivery(ctx context.Context, principal domainide
 	return snapshots, prepared, nil
 }
 
-func (s *Service) prepareDockerProject(ctx context.Context, principal domainidentity.Principal, ciphertext string, config *sohaapi.DockerDeliveryConfiguration, artifacts domainmanifest.DeliveryArtifacts, digests map[string]string) (domaindocker.PreparedDeliveryProject, error) {
+func (s *Service) prepareDockerProject(ctx context.Context, principal domainidentity.Principal, ciphertext string, config *sohaapi.DockerDeliveryConfiguration, artifacts domainmanifest.DeliveryArtifacts, digests map[string]string, configFiles []domaindocker.MaterializedConfigFile) (domaindocker.PreparedDeliveryProject, error) {
 	if len(digests) == 0 {
 		return s.docker.PrepareDeliveryProject(ctx, principal, ciphertext, config.ImageMappings, artifacts.ContainerImages)
-	}
-	preparer, ok := s.docker.(dockerConfigFilePreparer)
-	if !ok {
-		return domaindocker.PreparedDeliveryProject{}, apperrors.ErrServiceUnavailable
 	}
 	images := artifacts.ContainerImages
 	if artifacts.ArtifactKind == domaindelivery.ArtifactKindFileArtifact {
 		images = nil
 	}
+	if preparer, ok := s.docker.(dockerConfigFileContentPreparer); ok {
+		return preparer.PrepareDeliveryProjectWithConfigFileContents(ctx, principal, ciphertext, config.ImageMappings, images, digests, configFiles)
+	}
+	preparer, ok := s.docker.(dockerConfigFilePreparer)
+	if !ok {
+		return domaindocker.PreparedDeliveryProject{}, apperrors.ErrServiceUnavailable
+	}
 	return preparer.PrepareDeliveryProjectWithConfigFiles(ctx, principal, ciphertext, config.ImageMappings, images, digests)
 }
 
 func (s *Service) dockerDeliveryArtifacts(ctx context.Context, principal domainidentity.Principal, applicationID, serviceID, bundleID string, mounts []sohaapi.DockerConfigFileMount) (domainmanifest.DeliveryArtifacts, map[string]string, error) {
+	artifacts, digests, _, err := s.dockerDeliveryArtifactsWithContents(ctx, principal, applicationID, serviceID, bundleID, mounts)
+	return artifacts, digests, err
+}
+
+func (s *Service) dockerDeliveryArtifactsWithContents(ctx context.Context, principal domainidentity.Principal, applicationID, serviceID, bundleID string, mounts []sohaapi.DockerConfigFileMount) (domainmanifest.DeliveryArtifacts, map[string]string, []domaindocker.MaterializedConfigFile, error) {
 	artifacts, err := s.serviceBundleManifestArtifacts(ctx, principal, applicationID, serviceID, bundleID, len(mounts) > 0)
 	if err != nil || len(mounts) == 0 {
-		return artifacts, nil, err
+		return artifacts, nil, nil, err
 	}
 	if bundleID == "" {
-		return artifacts, nil, fmt.Errorf("%w: Docker config files require a verified release bundle", apperrors.ErrInvalidArgument)
+		return artifacts, nil, nil, fmt.Errorf("%w: Docker config files require a verified release bundle", apperrors.ErrInvalidArgument)
 	}
 	bundle, err := s.repository.GetReleaseBundle(ctx, bundleID)
 	if err != nil {
-		return artifacts, nil, err
+		return artifacts, nil, nil, err
 	}
 	if bundle.Status != "ready" || bundle.ApplicationID != applicationID || bundle.EffectiveArtifactKind() != artifacts.ArtifactKind ||
 		bundle.EffectiveManifestDigest() != artifacts.ManifestDigest {
-		return artifacts, nil, fmt.Errorf("%w: Docker config file bundle changed during verification", apperrors.ErrConflict)
+		return artifacts, nil, nil, fmt.Errorf("%w: Docker config file bundle changed during verification", apperrors.ErrConflict)
 	}
 	digests, err := dockerConfigFileDigests(mounts, bundle.PackageFiles)
 	if err != nil {
-		return artifacts, nil, err
+		return artifacts, nil, nil, err
 	}
 	if artifacts.ArtifactKind != domaindelivery.ArtifactKindOCIImage && domaindelivery.ComputeManifestDigest(bundle.PackageFiles) != artifacts.ManifestDigest {
-		return artifacts, nil, fmt.Errorf("%w: Docker config file manifest changed during verification", apperrors.ErrConflict)
+		return artifacts, nil, nil, fmt.Errorf("%w: Docker config file manifest changed during verification", apperrors.ErrConflict)
 	}
-	return artifacts, digests, nil
+	var materialized []domaindocker.MaterializedConfigFile
+	if _, needsContents := s.docker.(dockerConfigFileContentPreparer); needsContents {
+		materialized, err = s.materializeDockerConfigFiles(ctx, bundle, mounts)
+		if err != nil {
+			return artifacts, nil, nil, err
+		}
+	}
+	return artifacts, digests, materialized, nil
+}
+
+func (s *Service) materializeDockerConfigFiles(ctx context.Context, bundle domaindelivery.ReleaseBundle, mounts []sohaapi.DockerConfigFileMount) ([]domaindocker.MaterializedConfigFile, error) {
+	if s.artifactStorage == nil {
+		return nil, apperrors.ErrServiceUnavailable
+	}
+	validatedMounts, err := domaindelivery.ValidateDockerConfigFileMounts(mounts)
+	if err != nil {
+		return nil, err
+	}
+	byPath := make(map[string]domaindelivery.BundlePackageFile, len(bundle.PackageFiles))
+	for _, file := range bundle.PackageFiles {
+		byPath[file.Path] = file
+	}
+	files := make([]domaindocker.MaterializedConfigFile, 0, len(validatedMounts))
+	total := 0
+	for _, mount := range validatedMounts {
+		pkgFile, ok := byPath[mount.ReleaseBundleFilePath]
+		if !ok || strings.TrimSpace(pkgFile.StorageKey) == "" {
+			return nil, fmt.Errorf("%w: Docker config file %q is missing object storage reference", apperrors.ErrConflict, mount.ReleaseBundleFilePath)
+		}
+		expectedDigest, err := domaindelivery.NormalizeSHA256Digest(pkgFile.SHA256)
+		if err != nil {
+			return nil, fmt.Errorf("%w: invalid digest for Docker config file %q", apperrors.ErrConflict, mount.ReleaseBundleFilePath)
+		}
+		stream, err := s.artifactStorage.Open(ctx, metadataString(pkgFile.Metadata, "storageIntegrationId"), pkgFile.StorageKey)
+		if err != nil {
+			return nil, fmt.Errorf("%w: open Docker config file %q: %v", apperrors.ErrServiceUnavailable, mount.ReleaseBundleFilePath, err)
+		}
+		data, readErr := io.ReadAll(io.LimitReader(stream, maxDockerConfigFileBytes+1))
+		_ = stream.Close()
+		if readErr != nil {
+			return nil, fmt.Errorf("%w: read Docker config file %q: %v", apperrors.ErrServiceUnavailable, mount.ReleaseBundleFilePath, readErr)
+		}
+		if len(data) > maxDockerConfigFileBytes {
+			return nil, fmt.Errorf("%w: Docker config file %q exceeds %d bytes", apperrors.ErrInvalidArgument, mount.ReleaseBundleFilePath, maxDockerConfigFileBytes)
+		}
+		total += len(data)
+		if total > maxDockerConfigTotalBytes {
+			return nil, fmt.Errorf("%w: Docker config files exceed %d bytes", apperrors.ErrInvalidArgument, maxDockerConfigTotalBytes)
+		}
+		sum := sha256.Sum256(data)
+		if !strings.EqualFold("sha256:"+hex.EncodeToString(sum[:]), expectedDigest) {
+			return nil, fmt.Errorf("%w: Docker config file %q failed SHA-256 verification", apperrors.ErrConflict, mount.ReleaseBundleFilePath)
+		}
+		files = append(files, domaindocker.MaterializedConfigFile{
+			TargetRelativePath: mount.TargetRelativePath,
+			SHA256:             expectedDigest,
+			Mode:               mount.Mode,
+			ContentBase64:      base64.StdEncoding.EncodeToString(data),
+		})
+	}
+	return files, nil
 }
 
 func dockerConfigFileDigests(mounts []sohaapi.DockerConfigFileMount, files []domaindelivery.BundlePackageFile) (map[string]string, error) {
@@ -187,9 +267,6 @@ func dockerConfigFileDigests(mounts []sohaapi.DockerConfigFileMount, files []dom
 
 func (s *Service) ensureDockerPreflights(ctx context.Context, principal domainidentity.Principal, plan domaindelivery.DeliveryPlan) error {
 	for _, snapshot := range plan.DockerSnapshots {
-		if len(snapshot.ConfigFileDigests) > 0 {
-			return errDockerConfigFilesUnsupported
-		}
 		if _, err := s.docker.QueueDeliveryProject(ctx, principal, snapshot, plan.DockerPrepared[snapshot.TargetID], "validate"); err != nil {
 			return err
 		}
@@ -298,9 +375,6 @@ func (s *Service) validateDockerDelivery(ctx context.Context, principal domainid
 		if target.Docker == nil && target.ExecutorKind != "docker_compose" {
 			continue
 		}
-		if target.Docker != nil && len(target.Docker.ConfigFileMounts) > 0 {
-			return errDockerConfigFilesUnsupported
-		}
 		count++
 		found := false
 		for _, snapshot := range input.DockerSnapshots {
@@ -326,9 +400,6 @@ func (s *Service) applyDockerDelivery(ctx context.Context, principal domainident
 	for _, snapshot := range input.DockerSnapshots {
 		if snapshot.TargetID != targetID {
 			continue
-		}
-		if len(snapshot.ConfigFileDigests) > 0 {
-			return errDockerConfigFilesUnsupported
 		}
 		operation, err := s.docker.QueueDeliveryProject(ctx, principal, snapshot, input.DockerPrepared[targetID], "delivery_deploy")
 		if err != nil {
@@ -426,8 +497,19 @@ func (s *Service) executeBatchDockerDeploy(ctx context.Context, principal domain
 
 func validateDockerDispatchConfigFiles(frozen domainworkflow.DeliveryTargetSnapshot, snapshot sohaapi.DockerDeliverySnapshot) error {
 	target := frozen.FrozenReleaseTarget
-	if len(snapshot.ConfigFileDigests) > 0 || (target != nil && target.Docker != nil && len(target.Docker.ConfigFileMounts) > 0) {
-		return errDockerConfigFilesUnsupported
+	if target == nil || target.Docker == nil {
+		if len(snapshot.ConfigFileDigests) > 0 {
+			return apperrors.ErrConflict
+		}
+		return nil
+	}
+	if len(target.Docker.ConfigFileMounts) != len(snapshot.ConfigFileDigests) {
+		return fmt.Errorf("%w: Docker configFileMounts changed since delivery freeze", apperrors.ErrConflict)
+	}
+	for _, mount := range target.Docker.ConfigFileMounts {
+		if snapshot.ConfigFileDigests[mount.TargetRelativePath] == "" {
+			return fmt.Errorf("%w: Docker config file digest missing for %q", apperrors.ErrConflict, mount.TargetRelativePath)
+		}
 	}
 	return nil
 }
@@ -438,9 +520,6 @@ func (s *Service) recoverDockerPlanConfirmation(ctx context.Context, principal d
 		return result, false, nil
 	}
 	for _, snapshot := range plan.DockerSnapshots {
-		if len(snapshot.ConfigFileDigests) > 0 {
-			return result, false, errDockerConfigFilesUnsupported
-		}
 		operation, err := s.docker.GetOperation(ctx, principal, snapshot.DeployOperationID)
 		if errors.Is(err, apperrors.ErrNotFound) {
 			return result, false, nil

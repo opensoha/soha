@@ -68,25 +68,6 @@ describe('deliveryMutations', () => {
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: deliveryKeys.releaseBoard.all })
   })
 
-  it('invalidates all runtime consumers after workflow actions', async () => {
-    vi.spyOn(deliveryApi.workflows, 'approve').mockResolvedValue(undefined)
-    const { invalidateQueries, queryClient } = queryClientWithInvalidationSpy()
-    const observer = new MutationObserver(
-      queryClient,
-      deliveryMutations.workflows.approve(queryClient),
-    )
-
-    await observer.mutate({ id: 'workflow-1', comment: 'Approved from console' })
-
-    expect(deliveryApi.workflows.approve).toHaveBeenCalledWith({
-      id: 'workflow-1',
-      comment: 'Approved from console',
-    })
-    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: deliveryKeys.workflows.all })
-    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: deliveryKeys.executionTasks.all })
-    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: deliveryKeys.runtime.all })
-  })
-
   it('does not invalidate failed mutations', async () => {
     const failure = new Error('retry failed')
     vi.spyOn(deliveryApi.executionTasks, 'retry').mockRejectedValue(failure)
@@ -105,7 +86,7 @@ describe('deliveryMutations', () => {
 
     await invalidateRuntimeQueries(queryClient)
 
-    expect(invalidateQueries).toHaveBeenCalledTimes(10)
+    expect(invalidateQueries).toHaveBeenCalledTimes(7)
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: deliveryKeys.batches.all })
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: deliveryKeys.plans.all })
   })

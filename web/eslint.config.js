@@ -39,6 +39,7 @@ const WORKBENCH_TOOLBAR_ENFORCED_FILES = [
   'src/features/compute/**/*.{ts,tsx}',
   'src/features/virtualization/**/*.{ts,tsx}',
   'src/features/docker/**/*.{ts,tsx}',
+  'src/features/delivery/**/*.{ts,tsx}',
   'src/features/provider-portal/**/*.{ts,tsx}',
   'src/features/space-map/**/*.{ts,tsx}',
   'src/features/auth/**/*.{ts,tsx}',

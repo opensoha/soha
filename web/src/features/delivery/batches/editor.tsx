@@ -6,19 +6,21 @@ import {
   App,
   Button,
   Checkbox,
-  Drawer,
+  Collapse,
   Form,
   Input,
   InputNumber,
   Select,
   Space,
   Tabs,
+  Tag,
   Typography,
 } from 'antd'
 import { AnimatedIcon } from '@/components/animated-icon'
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { AdminTable } from '@/components/admin-table'
+import { SplitInspector } from '@/components/split-card-drawer'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { hasPermission, usePermissionSnapshot } from '@/features/auth'
@@ -34,6 +36,7 @@ import {
   deliveryTargetActionLabel,
   deliveryModeLabels,
   deliveryServiceCount,
+  deliveryStageLabels,
   newDeliveryTarget,
   validateDeliveryEditor,
 } from './model'
@@ -226,18 +229,23 @@ export function DeliveryBatchEditor({
       submitting.current = false
     }
   }
-  const close = () => {
-    if (busy) return
+  const canClose = () => {
+    if (busy) return false
     if (
       !quick &&
       (sourceDirty ||
         JSON.stringify(saved?.definition ?? initialDefinition) !== JSON.stringify(definition))
-    )
+    ) {
       modal.confirm({ title: '关闭并放弃未保存的修改？', onOk: onClose })
-    else onClose()
+      return false
+    }
+    return true
+  }
+  const close = () => {
+    if (canClose()) onClose()
   }
   return (
-    <Drawer
+    <SplitInspector
       open
       title={
         quick
@@ -250,10 +258,11 @@ export function DeliveryBatchEditor({
                 ? '选择服务执行'
                 : '新建工作流'
       }
-      size={1180}
-      onClose={close}
-      mask={{ closable: !busy }}
-      closable={!busy}
+      width={760}
+      defaultWide
+      destroyOnHidden
+      canClose={canClose}
+      onClose={onClose}
       footer={
         <Space>
           <Button onClick={close} disabled={busy}>
@@ -322,10 +331,10 @@ export function DeliveryBatchEditor({
                     onClick={() =>
                       navigate(
                         writeOutcomeUnknown(create.error)
-                          ? '/execution-history'
+                          ? '/delivery/batches'
                           : saved?.id
-                            ? `/release-board?workflowId=${encodeURIComponent(saved.id)}`
-                            : '/release-board',
+                            ? `/delivery/workflows?workflowId=${encodeURIComponent(saved.id)}`
+                            : '/delivery/workflows',
                       )
                     }
                   >
@@ -498,6 +507,89 @@ export function DeliveryBatchEditor({
               >
                 任一服务失败时停止本次发布
               </Checkbox>
+              {definition.stages?.length ? (
+                <Space size={4} wrap style={{ marginTop: 8 }}>
+                  <Typography.Text type="secondary">阶段编排：</Typography.Text>
+                  {definition.stages.map((stage) => (
+                    <Tag key={stage}>{deliveryStageLabels[stage] ?? stage}</Tag>
+                  ))}
+                </Space>
+              ) : null}
+              <Collapse
+                style={{ marginTop: 12 }}
+                items={[
+                  {
+                    key: 'notification',
+                    label: '通知配置（Recipe v2）',
+                    children: (
+                      <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+                        <Space wrap>
+                          <Form.Item label="通知策略 ID" style={{ marginBottom: 0 }}>
+                            <Input
+                              aria-label="通知策略 ID"
+                              placeholder="可选：policy-id"
+                              value={definition.notification?.policyId ?? ''}
+                              onChange={(event) =>
+                                update({
+                                  notification: {
+                                    ...definition.notification,
+                                    policyId: event.target.value.trim() || undefined,
+                                  },
+                                })
+                              }
+                            />
+                          </Form.Item>
+                          <Form.Item label="通知渠道 ID" style={{ marginBottom: 0 }}>
+                            <Select
+                              mode="tags"
+                              aria-label="通知渠道 ID"
+                              placeholder="输入渠道 ID 回车"
+                              style={{ minWidth: 240 }}
+                              value={definition.notification?.channelIds ?? []}
+                              onChange={(channelIds) =>
+                                update({
+                                  notification: {
+                                    ...definition.notification,
+                                    channelIds: channelIds.length ? channelIds : undefined,
+                                  },
+                                })
+                              }
+                            />
+                          </Form.Item>
+                        </Space>
+                        <Space>
+                          <Checkbox
+                            checked={definition.notification?.onSuccess ?? true}
+                            onChange={(event) =>
+                              update({
+                                notification: {
+                                  ...definition.notification,
+                                  onSuccess: event.target.checked,
+                                },
+                              })
+                            }
+                          >
+                            成功时通知
+                          </Checkbox>
+                          <Checkbox
+                            checked={definition.notification?.onFailure ?? true}
+                            onChange={(event) =>
+                              update({
+                                notification: {
+                                  ...definition.notification,
+                                  onFailure: event.target.checked,
+                                },
+                              })
+                            }
+                          >
+                            失败时通知
+                          </Checkbox>
+                        </Space>
+                      </Space>
+                    ),
+                  },
+                ]}
+              />
             </>
           ) : null}
         </Form>
@@ -718,6 +810,6 @@ export function DeliveryBatchEditor({
           }}
         />
       ) : null}
-    </Drawer>
+    </SplitInspector>
   )
 }

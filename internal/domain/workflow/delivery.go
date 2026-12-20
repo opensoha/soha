@@ -43,9 +43,10 @@ type DeliveryWorkflowDefinition struct {
 	Mode                    string                `json:"mode,omitempty"`
 	StopOnFailure           *bool                 `json:"stopOnFailure,omitempty"`
 	MaxConcurrency          int                   `json:"maxConcurrency,omitempty"`
-	WorkflowTemplateID      string                `json:"workflowTemplateId,omitempty"`
-	WorkflowTemplateVersion int                   `json:"workflowTemplateVersion,omitempty"`
-	Targets                 []DeliveryTargetInput `json:"targets"`
+	WorkflowTemplateID      string                              `json:"workflowTemplateId,omitempty"`
+	WorkflowTemplateVersion int                                 `json:"workflowTemplateVersion,omitempty"`
+	Notification            *sohaapi.DeliveryNotificationConfig `json:"notification,omitempty"`
+	Targets                 []DeliveryTargetInput               `json:"targets"`
 }
 
 func (d DeliveryWorkflowDefinition) StopsOnFailure() bool {
@@ -115,10 +116,23 @@ func (s DeliveryTargetSnapshot) ResourceKeys() []string {
 	if s.FrozenManifest != nil {
 		return s.FrozenManifest.ResourceKeys
 	}
-	if s.FrozenHelm == nil {
-		return nil
+	if s.FrozenHelm != nil {
+		return HelmResourceKeys(*s.FrozenHelm)
 	}
-	return HelmResourceKeys(*s.FrozenHelm)
+	if s.FrozenReleaseTarget != nil {
+		if s.FrozenReleaseTarget.ExecutorKind == "vm_package" && s.FrozenReleaseTarget.VM != nil {
+			keys := make([]string, 0, len(s.FrozenReleaseTarget.VM.VMIDs))
+			for _, vmID := range s.FrozenReleaseTarget.VM.VMIDs {
+				keys = append(keys, "vm:"+s.FrozenReleaseTarget.ID+":"+vmID)
+			}
+			sort.Strings(keys)
+			return keys
+		}
+		if s.FrozenReleaseTarget.ExecutorKind == "artifact_publish" && s.FrozenReleaseTarget.ArtifactPublish != nil {
+			return []string{"channel:" + s.FrozenReleaseTarget.ID + ":" + string(s.FrozenReleaseTarget.ArtifactPublish.ChannelKind) + ":" + strings.TrimSpace(s.FrozenReleaseTarget.ArtifactPublish.ChannelKey)}
+		}
+	}
+	return nil
 }
 
 func HelmResourceKeys(snapshot sohaapi.HelmDeliverySnapshot) []string {

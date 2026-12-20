@@ -2257,6 +2257,7 @@ export function relatedText(record: ApprovalRequest, ...keys: string[]) {
 export function approvalTrace(record: ApprovalRequest) {
   return {
     approvalRequestId: relatedText(record, 'approvalRequestId') || record.id,
+    deliveryBatchId: relatedText(record, 'deliveryBatchId', 'deliveryBatchID'),
     workflowRunId: relatedText(record, 'workflowRunId', 'workflowRunID'),
     executionTaskId: relatedText(record, 'executionTaskId'),
     releaseBundleId: relatedText(record, 'releaseBundleId'),
@@ -2268,9 +2269,15 @@ export function approvalTrace(record: ApprovalRequest) {
 }
 
 export function workflowTracePath(trace: ReturnType<typeof approvalTrace>) {
-  const path = trace.workflowRunId
-    ? `/workflows/${encodeURIComponent(trace.workflowRunId)}`
-    : '/release-board'
+  const path = trace.deliveryBatchId
+    ? `/delivery/batches/${encodeURIComponent(trace.deliveryBatchId)}`
+    : trace.executionTaskId
+      ? `/delivery/execution-tasks/${encodeURIComponent(trace.executionTaskId)}`
+      : trace.releaseBundleId
+        ? `/delivery/release-bundles/${encodeURIComponent(trace.releaseBundleId)}`
+        : trace.applicationId
+          ? `/applications/${encodeURIComponent(trace.applicationId)}`
+          : '/delivery/batches'
   return `${path}${queryString({
     gatewayApprovalRequestId: trace.approvalRequestId,
   })}`

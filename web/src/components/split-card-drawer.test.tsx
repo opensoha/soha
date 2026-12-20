@@ -508,4 +508,55 @@ describe('SplitCardDrawerHost', () => {
     expect(input.value).toBe('vpn-device-draft')
     expect(document.activeElement).toBe(input)
   })
+
+  it('renders nested SplitInspector as a floating overlay without closing the outer docked panel', async () => {
+    const outerClose = vi.fn()
+    const innerClose = vi.fn()
+    function Harness() {
+      return (
+        <>
+          <SplitCardDrawerHost />
+          <SplitInspector
+            open
+            title="服务详情"
+            dataTestId="outer-inspector"
+            onClose={outerClose}
+          >
+            <div>外层详情内容</div>
+            <SplitInspector
+              open
+              title="子配置抽屉"
+              dataTestId="inner-inspector"
+              onClose={innerClose}
+            >
+              <div>内层浮层内容</div>
+            </SplitInspector>
+          </SplitInspector>
+        </>
+      )
+    }
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+
+    await act(async () => {
+      root.render(
+        <MemoryRouter initialEntries={['/']}>
+          <Harness />
+        </MemoryRouter>,
+      )
+    })
+
+    const outerAside = container.querySelector<HTMLElement>(
+      '.soha-split-card-drawer[data-testid="outer-inspector"]:not([hidden])',
+    )
+    expect(outerAside).not.toBeNull()
+    expect(outerAside?.textContent).toContain('外层详情内容')
+    expect(document.body.querySelector('.ant-drawer-open')?.textContent).toContain('内层浮层内容')
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    expect(outerClose).not.toHaveBeenCalled()
+  })
 })

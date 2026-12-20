@@ -73,3 +73,26 @@
   .ant-btn {
   height: var(--soha-control-height);
 }
+
+.soha-delivery-form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.soha-delivery-toolbar__summary {
+  color: var(--soha-text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.soha-delivery-table-shell .soha-admin-table-toolbar {
+  align-items: center;
+  gap: 8px;
+}
+
+.soha-delivery-table-shell .soha-workbench-toolbar.is-inline {
+  flex: 1 1 auto;
+  min-width: 0;
+}

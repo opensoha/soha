@@ -71,9 +71,6 @@ type DeliveryExecutionQueryService interface {
 }
 
 type DeliveryRuntimeService interface {
-	GetBuildRuntimeDetail(context.Context, domainidentity.Principal, string) (domaindelivery.RuntimeObjectDetail, error)
-	GetWorkflowRuntimeDetail(context.Context, domainidentity.Principal, string) (domaindelivery.RuntimeObjectDetail, error)
-	GetReleaseRuntimeDetail(context.Context, domainidentity.Principal, string) (domaindelivery.RuntimeObjectDetail, error)
 	GetReleaseBundleRuntimeDetail(context.Context, domainidentity.Principal, string) (domaindelivery.RuntimeObjectDetail, error)
 	GetExecutionTaskRuntimeDetail(context.Context, domainidentity.Principal, string) (domaindelivery.RuntimeObjectDetail, error)
 }
@@ -564,36 +561,6 @@ func (h *DeliveryHandler) ListExecutionArtifacts(c *gin.Context) {
 		return
 	}
 	writeDeliveryList(c, items)
-}
-
-func (h *DeliveryHandler) GetBuildRuntimeDetail(c *gin.Context) {
-	principal := apiMiddleware.PrincipalFromContext(c)
-	item, err := h.runtime.GetBuildRuntimeDetail(c.Request.Context(), principal, c.Param("buildID"))
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.Item(c, http.StatusOK, item)
-}
-
-func (h *DeliveryHandler) GetWorkflowRuntimeDetail(c *gin.Context) {
-	principal := apiMiddleware.PrincipalFromContext(c)
-	item, err := h.runtime.GetWorkflowRuntimeDetail(c.Request.Context(), principal, c.Param("workflowRunID"))
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.Item(c, http.StatusOK, item)
-}
-
-func (h *DeliveryHandler) GetReleaseRuntimeDetail(c *gin.Context) {
-	principal := apiMiddleware.PrincipalFromContext(c)
-	item, err := h.runtime.GetReleaseRuntimeDetail(c.Request.Context(), principal, c.Param("releaseID"))
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.Item(c, http.StatusOK, item)
 }
 
 func (h *DeliveryHandler) GetReleaseBundleRuntimeDetail(c *gin.Context) {

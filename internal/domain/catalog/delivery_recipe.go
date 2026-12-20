@@ -5,15 +5,18 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+
+	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 )
 
 type DeliveryRecipe struct {
-	Mode           string   `json:"mode"`
-	SchemaVersion  int      `json:"schemaVersion"`
-	Stages         []string `json:"stages"`
-	ExecutionMode  string   `json:"executionMode"`
-	StopOnFailure  bool     `json:"stopOnFailure"`
-	MaxConcurrency int      `json:"maxConcurrency"`
+	Mode           string                              `json:"mode"`
+	SchemaVersion  int                                 `json:"schemaVersion"`
+	Stages         []string                            `json:"stages"`
+	ExecutionMode  string                              `json:"executionMode"`
+	StopOnFailure  bool                                `json:"stopOnFailure"`
+	MaxConcurrency int                                 `json:"maxConcurrency"`
+	Notification   *sohaapi.DeliveryNotificationConfig `json:"notification,omitempty"`
 }
 
 func ParseDeliveryRecipe(definition map[string]any) (DeliveryRecipe, error) {
@@ -39,6 +42,9 @@ func ParseDeliveryRecipe(definition map[string]any) (DeliveryRecipe, error) {
 	case 1:
 		if !slices.Equal(recipe.Stages, []string{"build", "plan", "deploy", "health"}) {
 			return recipe, fmt.Errorf("delivery recipe requires schema 1 and build, plan, deploy, health stages in that order")
+		}
+		if recipe.Notification != nil {
+			return recipe, fmt.Errorf("delivery recipe schema 1 does not support notification configuration")
 		}
 	case 2:
 		if err := ValidateDeliveryStages(recipe.Stages); err != nil {

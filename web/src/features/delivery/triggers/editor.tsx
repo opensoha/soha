@@ -5,7 +5,7 @@ import { useRef, useState } from 'react'
 import { App, Button, Form, Input, Modal, Select, Space, Switch, Typography } from 'antd'
 import { useQueryClient } from '@tanstack/react-query'
 import { deliveryMutations } from '../mutations'
-import type { DeliveryTrigger, DeliveryTriggerInput } from '../types'
+import type { DeliveryTrigger, DeliveryTriggerInput, DeliveryTriggerWebhook } from '../types'
 import { useUnsavedDocument } from '../documents/use-unsaved-document'
 import type { TriggerTarget } from './manager'
 import { calendarInput, calendarInstant } from './model'
@@ -17,6 +17,7 @@ interface TriggerForm {
   type: DeliveryTrigger['type']
   serviceAccountToken?: string
   webhookSigningSecret?: string
+  webhookProvider?: DeliveryTriggerWebhook['provider']
   webhookRef?: string
   timeZone: string
   cron?: string
@@ -56,6 +57,15 @@ export function TriggerEditor({
     Form.useWatch('type', form) ??
     item?.type ??
     (target.targetKind === 'workflow' ? 'schedule' : 'poll')
+  const webhookProvider =
+    (Form.useWatch('webhookProvider', form) as DeliveryTriggerWebhook['provider'] | undefined) ??
+    item?.webhook?.provider ??
+    'gitlab_standard'
+  const webhookEndpoint = item
+    ? webhookProvider === 'gitlab_standard'
+      ? `${window.location.origin}/api/v1/delivery/triggers/${encodeURIComponent(item.id)}/webhook`
+      : `${window.location.origin}/api/v1/delivery/triggers/${encodeURIComponent(item.id)}/webhooks/${encodeURIComponent(webhookProvider)}`
+    : ''
   const zone = Form.useWatch('timeZone', form) || initialZone
   const refs = [...new Map(target.webhookRefs.map((ref) => [refKey(ref), ref])).values()]
   const close = () => {
@@ -85,12 +95,15 @@ export function TriggerEditor({
       }
       let input: DeliveryTriggerInput
       if (values.type === 'webhook') {
-        const webhook = refs.find((ref) => refKey(ref) === values.webhookRef)
-        if (!webhook) throw new Error('请选择当前目标中明确指定的分支或标签。')
+        const selectedRef = refs.find((ref) => refKey(ref) === values.webhookRef)
+        if (!selectedRef) throw new Error('请选择当前目标中明确指定的分支或标签。')
         input = {
           ...common,
           type: 'webhook',
-          webhook,
+          webhook: {
+            ...selectedRef,
+            provider: values.webhookProvider || selectedRef.provider,
+          },
           ...(values.webhookSigningSecret
             ? { webhookSigningSecret: values.webhookSigningSecret }
             : {}),
@@ -165,6 +178,7 @@ export function TriggerEditor({
             item?.schedule?.cron ?? (target.targetKind === 'template_source' ? '*/5 * * * *' : ''),
           calendar: item?.schedule?.runAt?.map((at) => calendarInput(at, initialZone)) ?? [],
           excludedDates: item?.schedule?.excludedDates ?? [],
+          webhookProvider: item?.webhook?.provider ?? 'gitlab_standard',
           webhookRef: item?.webhook ? refKey(item.webhook) : refs[0] ? refKey(refs[0]) : undefined,
         }}
       >
@@ -197,10 +211,25 @@ export function TriggerEditor({
         {type === 'webhook' ? (
           <>
             <Form.Item
+              name="webhookProvider"
+              label="Webhook 提供方"
+              rules={[{ required: true }]}
+            >
+              <Select
+                aria-label="Webhook 提供方"
+                options={[
+                  { value: 'gitlab_standard', label: 'GitLab Standard Webhooks' },
+                  { value: 'github', label: 'GitHub Webhook · X-Hub-Signature-256' },
+                  { value: 'gitea', label: 'Gitea Webhook · X-Gitea-Signature' },
+                  { value: 'standard_webhook', label: '通用 Standard Webhooks' },
+                ]}
+              />
+            </Form.Item>
+            <Form.Item
               name="webhookRef"
               label="触发仓库与引用"
               rules={[{ required: true }]}
-              tooltip="需使用 GitLab 19+ Standard Webhooks 签名。来源同步使用来源引用，工作流使用构建目标中明确选择的引用。"
+              tooltip="GitLab/通用模式使用 Standard Webhooks 签名；GitHub/Gitea 支持 push、create、release 事件签名校验。"
             >
               <Select
                 options={refs.map((ref) => ({
@@ -213,16 +242,18 @@ export function TriggerEditor({
               name="webhookSigningSecret"
               label="Webhook 签名令牌"
               rules={[{ required: !item?.signingSecretConfigured, max: 2000 }]}
-              tooltip="填入 GitLab webhook 的 whsec_ 签名令牌。更换后旧签名立即失效；编辑时留空保留。"
+              tooltip={
+                webhookProvider === 'github' || webhookProvider === 'gitea'
+                  ? '填入 32 位以上签名密钥或 whsec_ 令牌；更换后旧签名立即失效，编辑时留空保留。'
+                  : '填入 whsec_ 格式 Standard Webhooks 签名令牌；更换后旧签名立即失效，编辑时留空保留。'
+              }
             >
               <Input.Password autoComplete="new-password" />
             </Form.Item>
             {item ? (
-              <Typography.Paragraph
-                copyable={{
-                  text: `${window.location.origin}/api/v1/delivery/triggers/${encodeURIComponent(item.id)}/webhook`,
-                }}
-              >{`${window.location.origin}/api/v1/delivery/triggers/${encodeURIComponent(item.id)}/webhook`}</Typography.Paragraph>
+              <Typography.Paragraph copyable={{ text: webhookEndpoint }}>
+                {webhookEndpoint}
+              </Typography.Paragraph>
             ) : (
               <Typography.Paragraph type="secondary">
                 保存后在配置中复制 Webhook 地址。

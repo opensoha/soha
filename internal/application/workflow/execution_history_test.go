@@ -15,6 +15,7 @@ import (
 
 type historyRepository struct {
 	Repository
+	DeliveryRepository
 	positions []domainworkflow.ExecutionHistoryPosition
 	reads     int
 }
@@ -33,6 +34,23 @@ func (r *historyRepository) ListExecutionHistoryCandidates(_ context.Context, _ 
 	return r.positions[start:min(start+limit, len(r.positions))], nil
 }
 
+func (r *historyRepository) GetDeliveryBatch(_ context.Context, id string) (domainworkflow.DeliveryBatch, domainworkflow.Run, error) {
+	if strings.HasPrefix(id, "hidden") {
+		return domainworkflow.DeliveryBatch{}, domainworkflow.Run{}, apperrors.ErrAccessDenied
+	}
+	return domainworkflow.DeliveryBatch{
+		ID:     id,
+		Status: "completed",
+		Definition: domainworkflow.DeliveryWorkflowDefinition{
+			Name: "Visible",
+		},
+		Targets: []domainworkflow.DeliveryTargetSnapshot{{
+			ApplicationName: "public",
+			Target:          domainworkflow.DeliveryTargetInput{ID: "t-1", ApplicationID: "app"},
+		}},
+	}, domainworkflow.Run{ID: id, Status: "completed"}, nil
+}
+
 func (r *historyRepository) Get(_ context.Context, id string) (domainworkflow.Run, error) {
 	if strings.HasPrefix(id, "hidden") {
 		return domainworkflow.Run{}, apperrors.ErrAccessDenied
@@ -47,7 +65,7 @@ func TestExecutionHistoryFillsAuthorizedPagesPast200AndResumes(t *testing.T) {
 		if i >= 205 {
 			id = fmt.Sprintf("visible-%03d", i)
 		}
-		repo.positions = append(repo.positions, domainworkflow.ExecutionHistoryPosition{ID: id, Kind: "application", CreatedAt: time.Date(2026, 9, 15, 12, 0, 0, 0, time.UTC).Add(-time.Duration(i) * time.Second)})
+		repo.positions = append(repo.positions, domainworkflow.ExecutionHistoryPosition{ID: id, Kind: "batch", CreatedAt: time.Date(2026, 9, 15, 12, 0, 0, 0, time.UTC).Add(-time.Duration(i) * time.Second)})
 	}
 	permissions := appaccess.NewPermissionResolver(stubWorkflowRolePermissionReader{matrix: map[string][]string{"reader": {appaccess.PermDeliveryWorkflowsView}}})
 	service := New(repo, &stubWorkflowApps{}, nil, permissions, nil, nil, nil, nil)

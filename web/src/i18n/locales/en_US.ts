@@ -598,9 +598,9 @@ export const enUS: Dictionary = {
   'page.workloads.cronjobs.title': 'CronJobs',
   'page.workloads.cronjobs.desc':
     'Inspect schedule policy, pause state, and recent execution result.',
-  'page.releaseBoard.title': 'Release Board',
+  'page.releaseBoard.title': 'Workflows',
   'page.releaseBoard.desc':
-    'Inspect active and recently completed build and release workflow runs.',
+    'Manage workflow definitions, quick runs, YAML imports, and recent execution trends.',
   'page.workflowTemplates.title': 'Release Flow Templates',
   'page.workflowTemplates.desc':
     'Maintain reusable DAG-based release flow templates with the React Flow canvas, including serial, parallel, and auto-layout patterns.',

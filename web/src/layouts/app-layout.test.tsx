@@ -1230,46 +1230,19 @@ describe('app layout workspace navigation', () => {
     expect(testState.prefs.setCurrentWorkspace).not.toHaveBeenCalled()
   })
 
-  it('uses top navigation only inside an application workspace', async () => {
+  it('keeps DualRailSidebar inside application workspace without a standalone topbar', async () => {
     const container = await renderWithProviders(
       '/applications/app-1?tab=services&applicationEnvironmentId=env-1',
     )
     await act(async () => {
       await vi.dynamicImportSettled()
     })
-    expect(container.querySelector('.soha-sider')).toBeNull()
+    expect(container.querySelector('.soha-sider')).not.toBeNull()
     expect(container.querySelector('.soha-header')).toBeNull()
-    expect(container.querySelector('.soha-header-sider-toggle')).toBeNull()
-    expect(container.querySelector<HTMLElement>('.soha-main')?.style.width).toBe('100%')
-    expect(
-      container.querySelector(
-        '.soha-application-topbar > .soha-application-brand .soha-sider-brand',
-      ),
-    ).not.toBeNull()
-    expect(
-      container.querySelector('.soha-application-topbar__nav .soha-application-identity'),
-    ).not.toBeNull()
-    expect(
-      container.querySelector('.soha-application-topbar__nav [aria-label="应用导航"]'),
-    ).not.toBeNull()
-    expect(
-      container.querySelector('.soha-application-topbar__nav [aria-label="切换应用"]')?.tagName,
-    ).toBe('BUTTON')
-    expect(
-      container.querySelector('.soha-application-topbar__nav [aria-label="应用环境"]'),
-    ).toBeNull()
-    expect(container.querySelector('.soha-application-topbar [aria-label="应用设置"]')).toBeNull()
-    expect(container.querySelector('.soha-application-back')?.getAttribute('href')).toBe(
-      '/applications',
-    )
-    expect(
-      container.querySelector('.soha-application-topbar__actions .soha-application-identity'),
-    ).toBeNull()
-    expect(container.querySelector('.soha-application-navigation')).toBeNull()
+    expect(container.querySelector('.soha-application-topbar')).toBeNull()
     const center = await renderWithProviders('/applications')
     expect(center.querySelector('.soha-sider')).not.toBeNull()
     expect(center.querySelector('.soha-application-topbar')).toBeNull()
-    expect(center.querySelector('.soha-application-navigation')).toBeNull()
   })
 
   it('renders personal settings, about, and inbox in single-rail mode without a phantom account workbench', async () => {
@@ -1628,7 +1601,7 @@ describe('app layout workspace navigation', () => {
     const appContainer = await renderWithProviders(
       '/applications/app-1?tab=services&applicationEnvironmentId=env-1',
     )
-    expect(appContainer.querySelector('.soha-brand-logo')?.getAttribute('src')).toBe(
+    expect(appContainer.querySelector('.soha-dual-rail__logo')?.getAttribute('src')).toBe(
       '/dark-compact.svg',
     )
   })

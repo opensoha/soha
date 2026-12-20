@@ -84,10 +84,14 @@ func (s *Service) ExecuteDeliveryStage(ctx context.Context, principal domainiden
 			return node, nil
 		}
 		node, err = execution.testStage.ExecuteBatchTestStage(ctx, principal, run, *snapshot, node)
-	case "deploy":
+	case "deploy", "publish":
 		node, err = s.executeBatchDeploy(ctx, principal, run, *snapshot, node)
 	case "health":
 		node, err = s.observeBatchHealth(ctx, principal, run, *snapshot, node)
+	case "notify":
+		node, err = s.executeBatchNotify(ctx, principal, run, batch, *snapshot, node)
+	case "rollback":
+		node, err = s.executeBatchRollback(ctx, principal, run, *snapshot, node)
 	default:
 		err = fmt.Errorf("%w: unsupported delivery stage", apperrors.ErrInvalidArgument)
 	}
@@ -209,7 +213,7 @@ func (s *Service) validateBatchConfiguration(ctx context.Context, principal doma
 }
 
 func (s *Service) currentBatchManifest(ctx context.Context, principal domainidentity.Principal, service domainapp.Service, binding domaincatalog.ApplicationEnvironment, snapshot domainworkflow.DeliveryTargetSnapshot) (*domainmanifest.DeliveryConfiguration, *domaincatalog.ReleaseTarget, error) {
-	if snapshot.FrozenManifest == nil && snapshot.FrozenHelm == nil && snapshot.FrozenDocker == nil {
+	if snapshot.FrozenManifest == nil && snapshot.FrozenHelm == nil && snapshot.FrozenDocker == nil && snapshot.FrozenReleaseTarget == nil {
 		return nil, nil, nil
 	}
 	var selected = snapshot.FrozenReleaseTarget
@@ -225,6 +229,9 @@ func (s *Service) currentBatchManifest(ctx context.Context, principal domainiden
 	}
 	if !found {
 		return nil, nil, fmt.Errorf("%w: release target is no longer enabled", apperrors.ErrInvalidArgument)
+	}
+	if packagePreflightTarget(*selected) {
+		return nil, selected, nil
 	}
 	if snapshot.FrozenDocker != nil {
 		if selected.Docker == nil || s.docker == nil {
@@ -258,6 +265,9 @@ func (s *Service) currentBatchManifest(ctx context.Context, principal domainiden
 
 func (s *Service) observeBatchHealth(ctx context.Context, principal domainidentity.Principal, run domainworkflow.Run, snapshot domainworkflow.DeliveryTargetSnapshot, node domainworkflow.NodeRun) (domainworkflow.NodeRun, error) {
 	previous := batchStageNode(run, node.TargetID, "deploy")
+	if previous.NodeID == "" {
+		previous = batchStageNode(run, node.TargetID, "publish")
+	}
 	node.DeliveryPlanID, node.ManifestDeploymentID = previous.DeliveryPlanID, previous.ManifestDeploymentID
 	if snapshot.FrozenReleaseTarget == nil {
 		return node, apperrors.ErrInvalidArgument
@@ -267,6 +277,12 @@ func (s *Service) observeBatchHealth(ctx context.Context, principal domainidenti
 	}
 	if snapshot.FrozenHelm != nil {
 		return s.observeBatchHelmHealth(ctx, principal, snapshot, node)
+	}
+	if isPackageBatchTarget(snapshot) {
+		if snapshot.FrozenReleaseTarget.ExecutorKind == vmPackageExecutor {
+			return s.observeBatchVMHealth(ctx, principal, snapshot, previous, node)
+		}
+		return s.observeBatchChannelHealth(ctx, principal, snapshot, previous, node)
 	}
 	deployment, err := s.manifestDelivery.DeliveryDeployment(ctx, principal, snapshot.Target.ApplicationID, snapshot.Target.ApplicationEnvironmentID, *snapshot.FrozenReleaseTarget)
 	if err != nil {
@@ -295,9 +311,19 @@ func (s *Service) observeBatchHealth(ctx context.Context, principal domainidenti
 }
 
 func (s *Service) CancelDeliveryStage(ctx context.Context, run domainworkflow.Run, batch domainworkflow.DeliveryBatch, node domainworkflow.NodeRun) (domainworkflow.NodeRun, error) {
+	if node.Stage == "notify" {
+		node.Status, node.Summary = "canceled", "notification stage canceled"
+		return node, nil
+	}
 	for _, snapshot := range batch.Targets {
-		if snapshot.Target.ID == node.TargetID && snapshot.FrozenDocker != nil && node.Stage != "build" && node.Stage != "test_plan" {
+		if snapshot.Target.ID != node.TargetID {
+			continue
+		}
+		if snapshot.FrozenDocker != nil && node.Stage != "build" && node.Stage != "test_plan" {
 			return s.cancelBatchDockerStage(ctx, run, node)
+		}
+		if isPackageBatchTarget(snapshot) && (node.Stage == "deploy" || node.Stage == "publish" || node.Stage == "rollback" || node.Stage == "health") {
+			return s.cancelBatchPackageStage(ctx, run, batch, snapshot, node)
 		}
 	}
 	capability, _ := domainworkflow.NodeExecutionFrom(domainworkflow.WithNodeExecution(ctx, run, node))

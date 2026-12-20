@@ -227,7 +227,8 @@ describe('artifact center', () => {
     expect(container.textContent).toContain('dist/app.ipa')
     expect(container.textContent).toContain('build.log')
     expect(container.textContent).toContain('sha256:file-1')
-    expect(container.textContent).toContain('按 SHA-256 反查溯源')
+    expect(container.querySelector('[aria-label="按 SHA-256 反查溯源"]')).not.toBeNull()
+    expect(container.textContent).toContain('反查溯源')
   })
 
   it('shows bundle signature, build provenance, promotion evidence and approvals', async () => {

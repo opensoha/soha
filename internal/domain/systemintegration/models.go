@@ -10,12 +10,25 @@ import (
 const (
 	CategorySourceControl = "source_control"
 	CategoryStorage       = "storage"
+	CategoryCICD          = "ci_cd"
 	ProviderGitLab        = "gitlab"
+	ProviderGitHub        = "github"
+	ProviderGitea         = "gitea"
+	ProviderWebhook       = "webhook"
 	ProviderS3            = "s3"
 	HealthUnknown         = "unknown"
 	HealthHealthy         = "healthy"
 	HealthUnhealthy       = "unhealthy"
 )
+
+func IsGitSourceProvider(provider string) bool {
+	switch provider {
+	case ProviderGitLab, ProviderGitHub, ProviderGitea:
+		return true
+	default:
+		return false
+	}
+}
 
 type Integration struct {
 	ID             string

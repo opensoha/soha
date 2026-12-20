@@ -382,3 +382,84 @@ func TestDAGSchedulerUsesExistingWorkerForDurablePollAndQueue(t *testing.T) {
 		t.Fatalf("missing work: %+v", ids)
 	}
 }
+
+func TestDeliveryRecipeV2PublishRollbackNotifyStages(t *testing.T) {
+	// 1. On success, rollback is skipped and notify completes.
+	definition := domainworkflow.DeliveryWorkflowDefinition{
+		Name:   "recipe-v2",
+		Stages: []string{"build", "plan", "publish", "health", "notify", "rollback"},
+		Targets: []domainworkflow.DeliveryTargetInput{{
+			ID: "svc1", ApplicationID: "app1", ServiceID: "svc1", ApplicationEnvironmentID: "env1", Action: "build_deploy",
+		}},
+	}
+	service, repo, runtime := newDeliveryExecutorCheck(t, definition)
+	for i := 0; i < 40 && !deliveryRunTerminal(repo.run.Status); i++ {
+		tickDeliveryCheck(t, service, repo)
+	}
+	if repo.run.Status != "completed" {
+		t.Fatalf("recipe v2 success run status = %s, want completed (%+v)", repo.run.Status, repo.run.NodeRuns)
+	}
+	statuses := map[string]string{}
+	for _, nr := range repo.run.NodeRuns {
+		statuses[nr.NodeID] = nr.Status
+	}
+	if statuses["svc1:publish"] != "completed" || statuses["svc1:rollback"] != "skipped" || statuses["svc1:notify"] != "completed" {
+		t.Fatalf("unexpected recipe v2 success nodes: %+v", statuses)
+	}
+
+	// 2. On failure with StopOnFailure=true, rollback and notify still execute before final failed status.
+	service, repo, runtime = newDeliveryExecutorCheck(t, definition)
+	runtime.states["svc1:health"] = "failed"
+	for i := 0; i < 40 && !deliveryRunTerminal(repo.run.Status); i++ {
+		tickDeliveryCheck(t, service, repo)
+	}
+	if repo.run.Status != "failed" {
+		t.Fatalf("recipe v2 failed run status = %s, want failed", repo.run.Status)
+	}
+	statuses = map[string]string{}
+	for _, nr := range repo.run.NodeRuns {
+		statuses[nr.NodeID] = nr.Status
+	}
+	if statuses["svc1:rollback"] != "completed" || statuses["svc1:notify"] != "completed" {
+		t.Fatalf("rollback and notify did not run after failure: %+v", statuses)
+	}
+
+	// 3. On pre-deploy failure (build failed), rollback is skipped and notify still runs.
+	service, repo, runtime = newDeliveryExecutorCheck(t, definition)
+	runtime.states["svc1:build"] = "failed"
+	for i := 0; i < 40 && !deliveryRunTerminal(repo.run.Status); i++ {
+		tickDeliveryCheck(t, service, repo)
+	}
+	if repo.run.Status != "failed" {
+		t.Fatalf("recipe v2 pre-deploy failure status = %s, want failed", repo.run.Status)
+	}
+	statuses = map[string]string{}
+	for _, nr := range repo.run.NodeRuns {
+		statuses[nr.NodeID] = nr.Status
+	}
+	if statuses["svc1:rollback"] != "skipped" || statuses["svc1:notify"] != "completed" {
+		t.Fatalf("pre-deploy failure expected rollback=skipped notify=completed, got: %+v", statuses)
+	}
+
+	// 4. On user cancellation, even rollback and notify are canceled.
+	service, repo, runtime = newDeliveryExecutorCheck(t, definition)
+	runtime.states["svc1:publish"] = "waiting_execution"
+	for range 3 {
+		tickDeliveryCheck(t, service, repo)
+	}
+	_, _ = repo.StopManagedRun(context.Background(), repo.run.ID, "user", "operator canceled")
+	runtime.stopAck = true
+	for i := 0; i < 20 && !deliveryRunTerminal(repo.run.Status); i++ {
+		tickDeliveryCheck(t, service, repo)
+	}
+	if repo.run.Status != "canceled" {
+		t.Fatalf("user cancel status = %s, want canceled", repo.run.Status)
+	}
+	statuses = map[string]string{}
+	for _, nr := range repo.run.NodeRuns {
+		statuses[nr.NodeID] = nr.Status
+	}
+	if statuses["svc1:rollback"] != "canceled" || statuses["svc1:notify"] != "canceled" {
+		t.Fatalf("user cancel should cancel rollback and notify, got: %+v", statuses)
+	}
+}

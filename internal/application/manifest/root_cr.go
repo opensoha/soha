@@ -34,9 +34,20 @@ type RootResourceReader interface {
 	GetApplicationSourceYAML(context.Context, domainidentity.Principal, domainresource.ResourceSourceSnapshot) (domainresource.ResourceYAMLView, error)
 }
 
+func isImportedRootCRTarget(target domaincatalog.ReleaseTarget) bool {
+	return target.WorkloadKind == "CustomResource" && target.Metadata["importSource"] == "kubernetes"
+}
+
+func isDeclarativeCRDTarget(target domaincatalog.ReleaseTarget) bool {
+	return target.WorkloadKind == "CustomResource" && target.Metadata["importSource"] != "kubernetes"
+}
+
 func (s *DeclarativeService) freezeRootCR(ctx context.Context, p domainidentity.Principal, target domaincatalog.ReleaseTarget, planID string, documents []domainmanifest.RenderedDocument, appliedRetry ...bool) (*sohaapi.ManifestRootResource, error) {
 	if target.WorkloadKind != "CustomResource" {
 		return nil, nil
+	}
+	if isDeclarativeCRDTarget(target) {
+		return nil, validateDeclarativeCRDDocuments(target, documents)
 	}
 	imported, err := importedRootTarget(target)
 	if err != nil {
@@ -94,6 +105,46 @@ func (s *DeclarativeService) rootRetryAlreadyApplied(ctx context.Context, p doma
 	return reflect.DeepEqual(live.Spec, desired.Spec)
 }
 
+func validateDeclarativeCRDDocuments(target domaincatalog.ReleaseTarget, documents []domainmanifest.RenderedDocument) error {
+	if len(documents) == 0 {
+		return fmt.Errorf("%w: declarative CRD target requires at least one document", apperrors.ErrInvalidArgument)
+	}
+	expectedAPIVersion, _ := target.Metadata["apiVersion"].(string)
+	expectedKind, _ := target.Metadata["kind"].(string)
+	foundCR := false
+	for _, document := range documents {
+		if document.Namespace == "" || document.Namespace != target.Namespace {
+			return fmt.Errorf("%w: declarative CRD resource %s/%s must belong to target namespace %q", apperrors.ErrInvalidArgument, document.Kind, document.Name, target.Namespace)
+		}
+		var object map[string]any
+		if err := json.Unmarshal([]byte(document.Content), &object); err != nil {
+			return fmt.Errorf("%w: invalid declarative CRD document %s", apperrors.ErrInvalidArgument, document.Path)
+		}
+		if _, hasStatus := object["status"]; hasStatus {
+			return fmt.Errorf("%w: declarative CRD document %s must not declare top-level status", apperrors.ErrInvalidArgument, document.Name)
+		}
+		if meta, ok := object["metadata"].(map[string]any); ok {
+			for _, volatile := range []string{"uid", "resourceVersion", "managedFields"} {
+				if _, exists := meta[volatile]; exists {
+					return fmt.Errorf("%w: declarative CRD document %s must not declare runtime metadata.%s", apperrors.ErrInvalidArgument, document.Name, volatile)
+				}
+			}
+		}
+		if domainmanifest.SensitiveKind(document.APIVersion, document.Kind) {
+			matchesAPI := expectedAPIVersion == "" || document.APIVersion == expectedAPIVersion
+			matchesKind := expectedKind == "" || document.Kind == expectedKind
+			matchesName := target.WorkloadName == "" || document.Name == target.WorkloadName
+			if matchesAPI && matchesKind && matchesName {
+				foundCR = true
+			}
+		}
+	}
+	if !foundCR {
+		return fmt.Errorf("%w: declarative CRD target requires a matching custom resource document", apperrors.ErrInvalidArgument)
+	}
+	return nil
+}
+
 func validateRootDocuments(root *sohaapi.ManifestRootResource, documents []domainmanifest.RenderedDocument) error {
 	if root == nil {
 		return nil
@@ -124,7 +175,7 @@ func (s *DeclarativeService) validateRootCRSnapshot(ctx context.Context, p domai
 			continue
 		}
 		if snapshot.RootResource == nil {
-			if target.WorkloadKind == "CustomResource" {
+			if isImportedRootCRTarget(target) {
 				return apperrors.ErrConflict
 			}
 			return nil

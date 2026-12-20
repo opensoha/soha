@@ -27,10 +27,12 @@ export type RepositoryDraft = {
   draftId: string
   input: {
     name: string
-    provider: 'gitlab' | 'git'
+    provider: 'gitlab' | 'github' | 'gitea' | 'git'
     protocol: 'https' | 'ssh'
     url: string
     path: string
+    sourceConnectionId?: string
+    providerRepositoryId?: string
     gitlabProjectId?: string
     credentialRef?: string
     defaultBranch: string

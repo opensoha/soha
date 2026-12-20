@@ -176,19 +176,9 @@ export interface ExecutionTaskActionInput {
   reason: string
 }
 
-export type DeliveryRuntimeKind =
-  | 'build'
-  | 'workflow'
-  | 'release'
-  | 'release_bundle'
-  | 'execution_task'
+export type DeliveryRuntimeKind = 'release_bundle' | 'execution_task'
 
-export type DeliveryRuntimeRecord =
-  | BuildRecord
-  | WorkflowRun
-  | ReleaseRecord
-  | ReleaseBundle
-  | ExecutionTask
+export type DeliveryRuntimeRecord = ReleaseBundle | ExecutionTask
 
 export type DeliveryRuntimeDetail = RuntimeObjectDetail<DeliveryRuntimeRecord>
 export type RuntimeKind = DeliveryRuntimeKind

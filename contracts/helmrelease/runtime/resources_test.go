@@ -48,7 +48,7 @@ func TestHelmResourceAdmissionRejectsUntrackedOrRetainedObjects(t *testing.T) {
 				items = append(items, item)
 			}
 			cfg := &action.Configuration{KubeClient: deliveryResourceClient{&kubefake.PrintingKubeClient{Out: io.Discard}, items}}
-			resources, digest, err := helmDeliveryResources(cfg, "dev", "manifest", nil)
+			resources, digest, err := helmDeliveryResources(cfg, "dev", "manifest", nil, false)
 			if (err != nil) != test.invalid {
 				t.Fatalf("err=%v", err)
 			}
@@ -56,5 +56,21 @@ func TestHelmResourceAdmissionRejectsUntrackedOrRetainedObjects(t *testing.T) {
 				t.Fatal("resource identity or digest missing")
 			}
 		})
+	}
+}
+
+func TestHelmDeliveryResourcesAllowCRDs(t *testing.T) {
+	object := &unstructured.Unstructured{Object: map[string]any{"apiVersion": "apiextensions.k8s.io/v1", "kind": "CustomResourceDefinition", "metadata": map[string]any{"name": "widgets.example.com"}}}
+	item := &cliresource.Info{
+		Name: "widgets.example.com", Namespace: "", Object: object,
+		Mapping: &meta.RESTMapping{Scope: meta.RESTScopeRoot, GroupVersionKind: schema.GroupVersionKind{Group: "apiextensions.k8s.io", Version: "v1", Kind: "CustomResourceDefinition"}},
+	}
+	cfg := &action.Configuration{KubeClient: deliveryResourceClient{&kubefake.PrintingKubeClient{Out: io.Discard}, kube.ResourceList{item}}}
+	if _, _, err := helmDeliveryResources(cfg, "dev", "manifest", nil, false); err == nil {
+		t.Fatal("expected CRD to be rejected when allowCRDs=false")
+	}
+	resources, digest, err := helmDeliveryResources(cfg, "dev", "manifest", nil, true)
+	if err != nil || len(resources) != 1 || len(digest) != 71 {
+		t.Fatalf("expected CRD to be allowed when allowCRDs=true, got resources=%#v digest=%q err=%v", resources, digest, err)
 	}
 }

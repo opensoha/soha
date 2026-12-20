@@ -185,6 +185,11 @@ func validateControlledWebhookChannel(cfg *sohaapi.ArtifactPublishConfiguration)
 			return fmt.Errorf("%w: invalid probeUrl: %v", apperrors.ErrInvalidArgument, err)
 		}
 	}
+	if withdrawURL := strings.TrimSpace(cfg.WithdrawWebhookURL); withdrawURL != "" {
+		if err := validateChannelHTTPURL(withdrawURL, true); err != nil {
+			return fmt.Errorf("%w: invalid withdrawWebhookUrl: %v", apperrors.ErrInvalidArgument, err)
+		}
+	}
 	if cfg.ProbeExpectedStatus != 0 && (cfg.ProbeExpectedStatus < 200 || cfg.ProbeExpectedStatus > 299) {
 		return fmt.Errorf("%w: probeExpectedStatus must be between 200 and 299", apperrors.ErrInvalidArgument)
 	}

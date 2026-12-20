@@ -281,7 +281,9 @@ function useSplitDetailOverlay() {
         dataTestId={
           matchedDetail.domain === 'compute'
             ? 'compute-split-detail-inspector'
-            : 'platform-split-detail-inspector'
+            : matchedDetail.domain === 'delivery'
+              ? 'delivery-split-detail-inspector'
+              : 'platform-split-detail-inspector'
         }
         ariaLabel={`${detailIdentity.kind} ${detailIdentity.name}`}
         title={
@@ -317,7 +319,13 @@ function useSplitDetailOverlay() {
         }}
       >
         <div
-          className={`soha-split-detail-surface${matchedDetail.domain === 'compute' ? ' is-compute-detail' : ''}`}
+          className={`soha-split-detail-surface${
+            matchedDetail.domain === 'compute'
+              ? ' is-compute-detail'
+              : matchedDetail.domain === 'delivery'
+                ? ' is-delivery-detail'
+                : ''
+          }`}
           key={`${realLocation.pathname}|${detailNamespace}`}
         >
           <UNSAFE_RouteContext.Provider value={ROOT_ROUTE_CONTEXT}>

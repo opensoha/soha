@@ -22,7 +22,7 @@ func executionTimeoutMessage(task domaindelivery.ExecutionTask) string {
 }
 
 func deliveryTaskExecutionExpired(task domaindelivery.ExecutionTask, now time.Time) bool {
-	if task.Payload["workflowScope"] != domainworkflow.ScopeDeliveryBatch && task.ProviderKind != domainbuild.ExternalPipelineProvider {
+	if task.Payload["workflowScope"] != domainworkflow.ScopeDeliveryBatch && !domainbuild.IsExternalPipelineProvider(task.ProviderKind) {
 		return false
 	}
 	if task.Status != "dispatching" && task.Status != "running" {
@@ -47,7 +47,7 @@ func (s *Service) cancelDeliveryTask(ctx context.Context, taskID, reason string)
 	if isStrictTerminalTaskStatus(task.Status) {
 		return task, s.finishDeliveryTaskStop(ctx, task)
 	}
-	if task.ProviderKind == domainbuild.ExternalPipelineProvider {
+	if domainbuild.IsExternalPipelineProvider(task.ProviderKind) {
 		return s.reconcileExternalPipeline(ctx, task, time.Now().UTC())
 	}
 	if task.ProviderKind != "k8s_job_runner" {

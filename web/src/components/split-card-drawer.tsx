@@ -254,6 +254,7 @@ export function SplitInspector({
   destroyOnHidden = false,
 }: SplitInspectorProps) {
   const { localeCode } = useI18n()
+  const parentInspector = useSplitInspectorContext()
   const portalId = useId()
   const isActivePortal = useSplitCardDrawerStore((state) => state.activePortal?.id === portalId)
   const currentSessionGeneration = useAuthStore((state) => state.sessionGeneration)
@@ -324,7 +325,11 @@ export function SplitInspector({
       window.innerWidth < SHELL_SINGLE_RAIL_MIN_VIEWPORT
   const canDockInline = canDockSplitInspectorInline(workspaceWidth, width)
   const isSessionActive = open && openedSessionGeneration === currentSessionGeneration
-  const useFloatingDrawer = drawerPresentation === 'floating' || !canDockInline || !hostMounted
+  const useFloatingDrawer =
+    parentInspector.inSplitInspector ||
+    drawerPresentation === 'floating' ||
+    !canDockInline ||
+    !hostMounted
   const isDocked = isSessionActive && !useFloatingDrawer
   const routeDetail = routeLocationKey !== undefined
 
@@ -405,7 +410,7 @@ export function SplitInspector({
       if (document.querySelector('.soha-shell.is-immersive-fullscreen')) return
       if (
         document.querySelector(
-          '.ant-modal-wrap:not([style*="display: none"]), .ant-dropdown:not(.ant-dropdown-hidden), .ant-popover:not(.ant-popover-hidden)',
+          '.ant-modal-wrap:not([style*="display: none"]), .ant-dropdown:not(.ant-dropdown-hidden), .ant-popover:not(.ant-popover-hidden), .ant-drawer-open',
         )
       ) {
         return

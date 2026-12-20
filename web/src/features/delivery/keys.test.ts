@@ -49,18 +49,6 @@ describe('deliveryKeys', () => {
       'app-1',
       'runtime',
     ])
-    expect(deliveryKeys.workflows.list({ applicationId: ' app-1 ', limit: 200 })).toEqual([
-      'delivery',
-      'workflows',
-      'list',
-      { applicationId: 'app-1', limit: 200 },
-    ])
-    expect(deliveryKeys.releases.list({ applicationId: ' ' })).toEqual([
-      'delivery',
-      'releases',
-      'list',
-      {},
-    ])
   })
 
   it('uses stable structured workload, rollout, gateway, and runtime keys', () => {
@@ -117,9 +105,8 @@ describe('deliveryKeys', () => {
   })
 })
 
-it('separates deployment templates, build templates, batch and application workflow caches', () => {
+it('separates deployment templates, build templates and delivery batch caches', () => {
   expect(deliveryKeys.deploymentTemplates.list()).not.toEqual(deliveryKeys.buildTemplates.list())
-  expect(deliveryKeys.batches.list()).not.toEqual(deliveryKeys.workflows.list())
   expect(deliveryKeys.batches.list({ applicationId: ' a ', serviceId: ' svc ' })).toEqual([
     'delivery',
     'batches',

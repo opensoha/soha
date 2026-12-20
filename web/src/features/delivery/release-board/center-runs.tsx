@@ -134,7 +134,7 @@ function TargetStages({ target }: { target: WorkflowCenterTarget }) {
               {selected.releaseBundleId &&
               hasPermission(permissions, 'delivery.release-bundles.view') ? (
                 <Link
-                  to={`/delivery/testing?${new URLSearchParams({ releaseBundleId: selected.releaseBundleId })}`}
+                  to={`/delivery/quality-gates?${new URLSearchParams({ releaseBundleId: selected.releaseBundleId })}`}
                 >
                   {english ? 'Open verification' : '查看测试验证'}
                 </Link>

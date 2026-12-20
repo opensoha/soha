@@ -116,7 +116,7 @@ export const manifestMutations = {
         input,
       }: {
         id: string
-        action: 'reconcile' | 'repair' | 'adopt' | 'rollback'
+        action: 'reconcile' | 'repair' | 'adopt' | 'rollback' | 'delete'
         input: Record<string, unknown>
       }) => manifestApi.deploymentAction(id, action, input),
       onSuccess: () => queryClient.invalidateQueries({ queryKey: manifestKeys.all }),

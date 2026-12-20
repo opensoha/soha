@@ -3591,6 +3591,20 @@ paths:
       parameters:
         - $ref: "#/components/parameters/SourceConnectionID"
         - $ref: "#/components/parameters/SourceRepositoryID"
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
       responses:
         "200":
           description: Provider-neutral branches for a repository.
@@ -3614,6 +3628,20 @@ paths:
       parameters:
         - $ref: "#/components/parameters/SourceConnectionID"
         - $ref: "#/components/parameters/SourceRepositoryID"
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
       responses:
         "200":
           description: Provider-neutral tags for a repository.
@@ -3621,6 +3649,58 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SourceTagListEnvelope"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /source-connections/{sourceConnectionID}/repositories/{repositoryID}/commits:
+    get:
+      tags: [ Source Control ]
+      operationId: listSourceRepositoryCommits
+      x-soha-permissions:
+        mode: all
+        keys: [ settings.system-integrations.view ]
+      parameters:
+        - $ref: "#/components/parameters/SourceConnectionID"
+        - $ref: "#/components/parameters/SourceRepositoryID"
+        - name: ref
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 512
+        - name: search
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        "200":
+          description: Provider-neutral commit page for a repository.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SourceCommitListEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
         "401":
           $ref: "#/components/responses/Error"
         "403":
@@ -3952,6 +4032,64 @@ paths:
         "403":
           $ref: "#/components/responses/Error"
         "404":
+          $ref: "#/components/responses/Error"
+  /applications/{applicationID}/application-environments/{applicationEnvironmentID}/services/{serviceID}/compose-revisions:
+    get:
+      tags: [ Applications, Delivery ]
+      operationId: listApplicationServiceComposeRevisions
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.application-environments.view ]
+      parameters:
+        - $ref: "#/components/parameters/ApplicationID"
+        - $ref: "#/components/parameters/ApplicationEnvironmentID"
+        - $ref: "#/components/parameters/ServiceID"
+      responses:
+        "200":
+          description: Confirmed Docker Compose delivery revisions available for native rollback.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComposeDeliveryRevisionListEnvelope"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /applications/{applicationID}/application-environments/{applicationEnvironmentID}/services/{serviceID}/compose-rollback:
+    post:
+      tags: [ Applications, Delivery ]
+      operationId: rollbackApplicationServiceCompose
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.releases.trigger ]
+      parameters:
+        - $ref: "#/components/parameters/ApplicationID"
+        - $ref: "#/components/parameters/ApplicationEnvironmentID"
+        - $ref: "#/components/parameters/ServiceID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ComposeRollbackInput"
+      responses:
+        "202":
+          description: Native Docker Compose rollback queued from a frozen confirmed revision.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComposeRollbackResultEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
           $ref: "#/components/responses/Error"
   /applications/{applicationID}/application-environments/{applicationEnvironmentID}/services/{serviceID}/vm-runtime:
     get:
@@ -5584,86 +5722,6 @@ paths:
           $ref: "#/components/responses/Error"
         "409":
           $ref: "#/components/responses/Error"
-  /builds:
-    get:
-      tags: [ Delivery ]
-      operationId: listBuildRecords
-      description: List authorized executions, newest first. Definition filters are applied before the limit.
-      x-soha-permissions:
-        mode: all
-        keys: [ delivery.applications.view ]
-      parameters:
-        - { name: applicationId, in: query, schema: { type: string } }
-        - { name: buildSourceId, in: query, schema: { type: string } }
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
-      responses:
-        '200':
-          description: Authorized execution records
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [ data ]
-                properties:
-                  data:
-                    type: array
-                    items: { $ref: '#/components/schemas/BuildRecord' }
-        '400': { $ref: '#/components/responses/Error' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '500': { $ref: '#/components/responses/Error' }
-  /workflows:
-    get:
-      tags: [ Delivery ]
-      operationId: listWorkflowRuns
-      description: List authorized executions, newest first. Definition filters are applied before the limit.
-      x-soha-permissions:
-        mode: all
-        keys: [ delivery.workflows.view ]
-      parameters:
-        - { name: applicationId, in: query, schema: { type: string } }
-        - { name: applicationEnvironmentId, in: query, schema: { type: string } }
-        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
-      responses:
-        '200':
-          description: Authorized execution records
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [ data ]
-                properties:
-                  data:
-                    type: array
-                    items: { $ref: '#/components/schemas/WorkflowRun' }
-        '400': { $ref: '#/components/responses/Error' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '500': { $ref: '#/components/responses/Error' }
-  /builds/trigger:
-    post:
-      tags: [ Delivery ]
-      operationId: triggerBuild
-      description: Trigger an application build. No environment or deployment target is required.
-      x-soha-permissions:
-        mode: all
-        keys: [ delivery.builds.trigger ]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/BuildTriggerRequest' }
-      responses:
-        '202':
-          description: Build accepted
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/BuildTriggerEnvelope' }
-        '400': { $ref: '#/components/responses/Error' }
-        '401': { $ref: '#/components/responses/Error' }
-        '403': { $ref: '#/components/responses/Error' }
-        '404': { $ref: '#/components/responses/Error' }
-        '500': { $ref: '#/components/responses/Error' }
   /delivery/documents/preview:
     post:
       tags: [ Delivery ]
@@ -5866,6 +5924,41 @@ paths:
         content:
           application/json:
             schema: { $ref: '#/components/schemas/DeliveryGitLabPushEvent' }
+      responses:
+        '202':
+          description: Event durably accepted or previously accepted; this is not build or deployment completion
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeliveryTriggerEventEnvelope' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+  /delivery/triggers/{triggerID}/webhooks/{provider}:
+    post:
+      tags: [ Delivery ]
+      operationId: receiveDeliveryTriggerProviderWebhook
+      description: Signed multi-Git webhook endpoint supporting GitLab Standard Webhooks, GitHub (X-Hub-Signature-256), Gitea (X-Gitea-Signature), and generic Standard Webhooks. Constant-time HMAC-SHA256 is verified over exact raw request bytes.
+      security: []
+      parameters:
+        - { name: triggerID, in: path, required: true, schema: { type: string, minLength: 1 } }
+        - { name: provider, in: path, required: true, schema: { type: string, enum: [ gitlab_standard, github, gitea, standard_webhook ] } }
+        - { name: webhook-id, in: header, required: false, schema: { type: string, minLength: 1, maxLength: 200 } }
+        - { name: webhook-timestamp, in: header, required: false, schema: { type: string, pattern: '^[0-9]{1,12}$' } }
+        - { name: webhook-signature, in: header, required: false, schema: { type: string, minLength: 1, maxLength: 2000 } }
+        - { name: X-Hub-Signature-256, in: header, required: false, schema: { type: string, minLength: 1, maxLength: 200 } }
+        - { name: X-GitHub-Event, in: header, required: false, schema: { type: string, minLength: 1, maxLength: 100 } }
+        - { name: X-GitHub-Delivery, in: header, required: false, schema: { type: string, minLength: 1, maxLength: 200 } }
+        - { name: X-Gitea-Signature, in: header, required: false, schema: { type: string, minLength: 1, maxLength: 200 } }
+        - { name: X-Gitea-Event, in: header, required: false, schema: { type: string, minLength: 1, maxLength: 100 } }
+        - { name: X-Gitea-Delivery, in: header, required: false, schema: { type: string, minLength: 1, maxLength: 200 } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeliveryProviderWebhookPayload' }
       responses:
         '202':
           description: Event durably accepted or previously accepted; this is not build or deployment completion
@@ -7415,6 +7508,34 @@ paths:
       responses:
         "202":
           description: Durable live-state adoption task; completion creates a reviewable draft only.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManifestDeploymentActionEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /delivery/manifest-deployments/{manifestDeploymentID}/delete:
+    post:
+      tags: [ Delivery ]
+      operationId: deleteManifestDeployment
+      x-soha-permissions:
+        mode: all
+        keys: [ delivery.manifest-deployments.trigger ]
+      parameters:
+        - $ref: "#/components/parameters/ManifestDeploymentID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ManifestDeploymentActionInput"
+      responses:
+        "202":
+          description: Durable managed-resource deletion task for a declarative Manifest deployment.
           content:
             application/json:
               schema:
@@ -28974,158 +29095,6 @@ paths:
             type: string
             format: uuid
 
-  /workflows/{workflowRunID}:
-    get:
-      tags:
-        - Delivery
-      operationId: getWorkflowRun
-      description: Existing Core operation. Server rechecks current permission, resource scope and workflow policy; CLI confirmation grants no authorization.
-      x-soha-permissions:
-        mode: all
-        keys:
-          - delivery.workflows.view
-      parameters:
-        - name: workflowRunID
-          in: path
-          required: true
-          schema:
-            type: string
-            minLength: 1
-            maxLength: 128
-      responses:
-        "200":
-          description: Authorized operation result; legacy response fields are preserved.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkflowRunEnvelope"
-        "400":
-          $ref: "#/components/responses/Error"
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-  /workflows/{workflowRunID}/approve:
-    post:
-      tags:
-        - Delivery
-      operationId: approveWorkflowRun
-      description: Existing Core operation. Server rechecks current permission, resource scope and workflow policy; CLI confirmation grants no authorization.
-      x-soha-permissions:
-        mode: all
-        keys:
-          - delivery.application-environments.approve
-      parameters:
-        - name: workflowRunID
-          in: path
-          required: true
-          schema:
-            type: string
-            minLength: 1
-            maxLength: 128
-      responses:
-        "202":
-          description: Authorized operation result; legacy response fields are preserved.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkflowRunEnvelope"
-        "400":
-          $ref: "#/components/responses/Error"
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/OperationCommentInput"
-  /workflows/{workflowRunID}/reject:
-    post:
-      tags:
-        - Delivery
-      operationId: rejectWorkflowRun
-      description: Existing Core operation. Server rechecks current permission, resource scope and workflow policy; CLI confirmation grants no authorization.
-      x-soha-permissions:
-        mode: all
-        keys:
-          - delivery.application-environments.approve
-      parameters:
-        - name: workflowRunID
-          in: path
-          required: true
-          schema:
-            type: string
-            minLength: 1
-            maxLength: 128
-      responses:
-        "202":
-          description: Authorized operation result; legacy response fields are preserved.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkflowRunEnvelope"
-        "400":
-          $ref: "#/components/responses/Error"
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/OperationCommentInput"
-  /delivery/runtime/workflows/{workflowRunID}:
-    get:
-      tags:
-        - Delivery
-      operationId: getWorkflowRuntimeDetail
-      description: Existing Core operation. Server rechecks current permission, resource scope and workflow policy; CLI confirmation grants no authorization.
-      x-soha-permissions:
-        mode: all
-        keys:
-          - delivery.workflows.view
-      parameters:
-        - name: workflowRunID
-          in: path
-          required: true
-          schema:
-            type: string
-            minLength: 1
-            maxLength: 128
-      responses:
-        "200":
-          description: Authorized operation result; legacy response fields are preserved.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/GenericDataEnvelope"
-        "400":
-          $ref: "#/components/responses/Error"
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
   /monitoring/summary:
     get:
       tags:
@@ -29910,65 +29879,6 @@ paths:
           $ref: "#/components/responses/Error"
         "409":
           $ref: "#/components/responses/Error"
-  /workflow-requests:
-    post:
-      tags:
-        - Delivery
-      operationId: submitWorkflowRequest
-      description: Claim one request key per current actor before triggering any workflow. Same key with changed input conflicts. A retained receipt survives run deletion; duplicates never trigger again, including an unknown dispatch outcome. New path deliberately has no old-server fallback. Current authorization is rechecked on every access. The legacy application runner is not promoted to replay-safe execution.
-      x-soha-permissions:
-        mode: all
-        keys:
-          - delivery.workflows.trigger
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/WorkflowRequestInput"
-      responses:
-        "202": &a1
-          description: Original submission receipt. accepted means accepted by the owning workflow service, not completed. unknown must never be automatically resubmitted.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/WorkflowRequestReceiptEnvelope"
-        "400":
-          $ref: "#/components/responses/Error"
-        "401": &a2
-          $ref: "#/components/responses/Error"
-        "403": &a3
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-        "503": &a4
-          $ref: "#/components/responses/Error"
-  /workflow-requests/{requestKey}:
-    get:
-      tags:
-        - Delivery
-      operationId: getWorkflowRequestReceipt
-      description: Read the original current-actor receipt without creating or resuming a run. A missing receipt does not prove that an earlier submission cannot commit later.
-      x-soha-permissions:
-        mode: all
-        keys:
-          - delivery.workflows.trigger
-      parameters:
-        - name: requestKey
-          in: path
-          required: true
-          schema:
-            type: string
-            minLength: 8
-            maxLength: 128
-            pattern: ^[A-Za-z0-9._:-]+$
-      responses:
-        "200": *a1
-        "401": *a2
-        "403": *a3
-        "404":
-          $ref: "#/components/responses/Error"
-        "503": *a4
   /docker/projects/{dockerProjectID}/content-dlp:
     get:
       tags:
@@ -38156,68 +38066,6 @@ paths:
           $ref: "#/components/responses/Error"
         "503":
           $ref: "#/components/responses/Error"
-  /delivery/runtime/builds/{buildID}:
-    get:
-      tags:
-        - Delivery
-      operationId: getDeliveryRuntimeBuild
-      x-soha-implementation-status: implemented
-      x-soha-permissions:
-        mode: all
-        keys:
-          - delivery.applications.view
-      parameters:
-        - $ref: "#/components/parameters/BuildID"
-      responses:
-        "200":
-          description: Runtime build detail.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/BuildRecordEnvelope"
-        "400":
-          $ref: "#/components/responses/Error"
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-        "503":
-          $ref: "#/components/responses/Error"
-  /delivery/runtime/releases/{releaseID}:
-    get:
-      tags:
-        - Delivery
-      operationId: getDeliveryRuntimeRelease
-      x-soha-implementation-status: implemented
-      x-soha-permissions:
-        mode: all
-        keys:
-          - delivery.releases.view
-      parameters:
-        - $ref: "#/components/parameters/ReleaseID"
-      responses:
-        "200":
-          description: Runtime release detail.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ReleaseRecordEnvelope"
-        "400":
-          $ref: "#/components/responses/Error"
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-        "503":
-          $ref: "#/components/responses/Error"
   /delivery/runtime/release-bundles/{bundleID}:
     get:
       tags:
@@ -38268,141 +38116,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ExecutionTaskEnvelope"
-        "400":
-          $ref: "#/components/responses/Error"
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-        "503":
-          $ref: "#/components/responses/Error"
-  /builds/{buildID}:
-    get:
-      tags:
-        - Delivery
-      operationId: getBuild
-      x-soha-implementation-status: implemented
-      x-soha-permissions:
-        mode: all
-        keys:
-          - delivery.applications.view
-      parameters:
-        - $ref: "#/components/parameters/BuildID"
-      responses:
-        "200":
-          description: Build record detail.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/BuildRecordEnvelope"
-        "400":
-          $ref: "#/components/responses/Error"
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-        "503":
-          $ref: "#/components/responses/Error"
-  /releases:
-    get:
-      tags:
-        - Delivery
-      operationId: listReleases
-      x-soha-implementation-status: implemented
-      x-soha-permissions:
-        mode: all
-        keys:
-          - delivery.releases.view
-      parameters:
-        - name: applicationId
-          in: query
-          schema:
-            type: string
-        - name: environmentId
-          in: query
-          schema:
-            type: string
-      responses:
-        "200":
-          description: Release records.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ReleaseRecordListEnvelope"
-        "400":
-          $ref: "#/components/responses/Error"
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-        "503":
-          $ref: "#/components/responses/Error"
-  /releases/{releaseID}:
-    get:
-      tags:
-        - Delivery
-      operationId: getRelease
-      x-soha-implementation-status: implemented
-      x-soha-permissions:
-        mode: all
-        keys:
-          - delivery.releases.view
-      parameters:
-        - $ref: "#/components/parameters/ReleaseID"
-      responses:
-        "200":
-          description: Release record detail.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ReleaseRecordEnvelope"
-        "400":
-          $ref: "#/components/responses/Error"
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "404":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-        "503":
-          $ref: "#/components/responses/Error"
-  /releases/trigger:
-    post:
-      tags:
-        - Delivery
-      operationId: triggerRelease
-      x-soha-implementation-status: implemented
-      x-soha-permissions:
-        mode: all
-        keys:
-          - delivery.releases.trigger
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ReleaseTriggerRequest"
-      responses:
-        "202":
-          description: Release triggered.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ReleaseRecordEnvelope"
         "400":
           $ref: "#/components/responses/Error"
         "401":
@@ -43951,58 +43664,6 @@ components:
           maxItems: 128
           items:
             $ref: "#/components/schemas/NetworkRADIUSPool"
-    WorkflowRequestInput:
-      type: object
-      additionalProperties: false
-      required:
-        - idempotencyKey
-        - workflow
-      properties:
-        idempotencyKey:
-          type: string
-          minLength: 8
-          maxLength: 128
-          pattern: ^[A-Za-z0-9._:-]+$
-        workflow:
-          $ref: "#/components/schemas/WorkflowTriggerRequest"
-    WorkflowRequestReceipt:
-      type: object
-      additionalProperties: false
-      required:
-        - id
-        - requestKey
-        - runId
-        - submissionStatus
-      properties:
-        id:
-          type: string
-        requestKey:
-          type: string
-        runId:
-          type: string
-        submissionStatus:
-          type: string
-          enum:
-            - accepted
-            - unknown
-            - rejected
-          x-enum-varnames:
-            - WorkflowRequestReceiptSubmissionStatusAccepted
-            - WorkflowRequestReceiptSubmissionStatusUnknown
-            - WorkflowRequestReceiptSubmissionStatusRejected
-        errorCode:
-          type: string
-        run:
-          $ref: "#/components/schemas/WorkflowRun"
-    WorkflowRequestReceiptEnvelope:
-      type: object
-      additionalProperties: false
-      required:
-        - data
-      properties:
-        data:
-          $ref: "#/components/schemas/WorkflowRequestReceipt"
-
     OperationCommentInput:
       type: object
       additionalProperties: false
@@ -44021,53 +43682,6 @@ components:
           type: string
         assignee:
           type: string
-    WorkflowTriggerRequest:
-      type: object
-      additionalProperties: false
-      required:
-        - applicationId
-      properties:
-        applicationId:
-          type: string
-        applicationEnvironmentId:
-          type: string
-        workflowName:
-          type: string
-        clusterId:
-          type: string
-        namespace:
-          type: string
-        deploymentName:
-          type: string
-        buildSourceId:
-          type: string
-        refType:
-          type: string
-        refName:
-          type: string
-        imageTag:
-          type: string
-        releaseName:
-          type: string
-        containerName:
-          type: string
-        variables:
-          $ref: "#/components/schemas/TemplateParameterValues"
-        buildArgs:
-          $ref: "#/components/schemas/TemplateParameterValues"
-        triggerBuild:
-          type: boolean
-        triggerRelease:
-          type: boolean
-    WorkflowRunEnvelope:
-      type: object
-      additionalProperties: false
-      required:
-        - data
-      properties:
-        data:
-          $ref: "#/components/schemas/WorkflowRun"
-
     CLIAuthOptions:
       type: object
       required:
@@ -47652,7 +47266,7 @@ components:
           uniqueItems: true
           items:
             type: string
-            enum: [ repositories, branches, tags, files ]
+            enum: [ repositories, branches, tags, commits, files ]
       additionalProperties: false
     SourceConnectionEnvelope:
       type: object
@@ -47739,6 +47353,48 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SourceTag"
+      additionalProperties: false
+    SourceCommit:
+      type: object
+      required: [ id, shortId, title, committedAt ]
+      properties:
+        id:
+          type: string
+        shortId:
+          type: string
+        title:
+          type: string
+        message:
+          type: string
+        authorName:
+          type: string
+        authorEmail:
+          type: string
+          format: email
+        committedAt:
+          type: string
+          format: date-time
+        webUrl:
+          type: string
+          format: uri
+      additionalProperties: false
+    SourceCommitListEnvelope:
+      type: object
+      required: [ items, page, limit, hasMore ]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SourceCommit"
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        hasMore:
+          type: boolean
       additionalProperties: false
     SourceFileEncoding:
       type: string
@@ -55226,7 +54882,7 @@ components:
       additionalProperties: false
     RepositoryProvider:
       type: string
-      enum: [ gitlab, git ]
+      enum: [ gitlab, github, gitea, git ]
     RepositoryProtocol:
       type: string
       enum: [ https, ssh ]
@@ -55775,15 +55431,17 @@ components:
     ExternalPipelineConfiguration:
       type: object
       required: [ provider, pipelineTag, artifactJob, registryId ]
-      description: A trusted GitLab pipeline in the primary bound source repository. Its protected tag pins the CI definition; the pipeline must check out SOHA_SOURCE_COMMIT and emit soha-artifact.json from the named job. Source and pipeline commits are frozen separately.
+      description: A trusted external pipeline (GitLab CI, GitHub Actions, or generic signed webhook) in the primary bound source repository. Source and pipeline commits are frozen separately; completion requires verified artifact report and registry digest checks.
       properties:
         provider:
           type: string
-          enum: [ gitlab ]
-          x-enum-varnames: [ ExternalPipelineGitLab ]
+          enum: [ gitlab, github_actions, webhook ]
+          x-enum-varnames: [ ExternalPipelineGitLab, ExternalPipelineGitHubActions, ExternalPipelineWebhook ]
         pipelineTag: { type: string, minLength: 1, maxLength: 255 }
         artifactJob: { type: string, minLength: 1, maxLength: 255 }
         registryId: { type: string, minLength: 1, maxLength: 128 }
+        workflowFile: { type: string, minLength: 1, maxLength: 255 }
+        webhookIntegrationId: { type: string, minLength: 1, maxLength: 200 }
       additionalProperties: false
     ExternalPipelineExecutionSpec:
       type: object
@@ -55806,8 +55464,8 @@ components:
       properties:
         version: { type: integer, const: 1 }
         taskId: { type: string, minLength: 1, maxLength: 200 }
-        pipelineId: { type: string, pattern: '^[1-9][0-9]*$' }
-        jobId: { type: string, pattern: '^[1-9][0-9]*$' }
+        pipelineId: { type: string, pattern: '^[A-Za-z0-9._:-]{1,128}$' }
+        jobId: { type: string, pattern: '^[A-Za-z0-9._:-]{1,128}$' }
         sourceCommit: { type: string, pattern: '^[a-f0-9]{40}$' }
         pipelineCommit: { type: string, pattern: '^[a-f0-9]{40}$' }
         image: { type: string, minLength: 1, maxLength: 2048 }
@@ -55818,11 +55476,11 @@ components:
       required: [ status, stopConfirmed ]
       description: Reconciled external identity in ExecutionTask.result.externalPipeline. An unknown dispatch is queried without resubmitting; terminal Soha status requires verified completion or confirmed stop of all discovered child pipelines and jobs.
       properties:
-        runId: { type: string, pattern: '^[1-9][0-9]*$' }
+        runId: { type: string, pattern: '^[A-Za-z0-9._:-]{1,128}$' }
         url: { type: string, maxLength: 2048 }
         status: { type: string, minLength: 1, maxLength: 128 }
         pipelineCommit: { type: string, pattern: '^[a-f0-9]{40}$' }
-        artifactJobId: { type: string, pattern: '^[1-9][0-9]*$' }
+        artifactJobId: { type: string, pattern: '^[A-Za-z0-9._:-]{1,128}$' }
         artifactDigest: { type: string, pattern: '^sha256:[a-f0-9]{64}$' }
         stopConfirmed: { type: boolean }
       additionalProperties: false
@@ -56458,6 +56116,7 @@ components:
         requireChannelAck: { type: boolean }
         probeUrl: { type: string, maxLength: 2048 }
         probeExpectedStatus: { type: integer, minimum: 200, maximum: 299 }
+        withdrawWebhookUrl: { type: string, maxLength: 2048 }
       additionalProperties: false
     DockerDeliverySnapshot:
       type: object
@@ -56670,6 +56329,11 @@ components:
       required: [ repositoryUrl, chart, version, values ]
       properties:
         repositoryUrl: { type: string, minLength: 1, maxLength: 2048 }
+        sourceType: { type: string, enum: [ repository, oci, git ] }
+        gitRepositoryId: { type: string, minLength: 1, maxLength: 128 }
+        gitRefType: { type: string, enum: [ branch, tag, commit ] }
+        gitRef: { type: string, minLength: 1, maxLength: 255 }
+        chartPath: { type: string, minLength: 1, maxLength: 512 }
         chart: { type: string, minLength: 1, maxLength: 255 }
         version: { type: string, minLength: 1, maxLength: 128 }
         connectionId: { type: string, minLength: 1 }
@@ -56709,6 +56373,7 @@ components:
           maxItems: 64
           items: { $ref: "#/components/schemas/HelmImageMapping" }
         timeoutSeconds: { type: integer, minimum: 1, maximum: 3600, default: 300 }
+        allowCrds: { type: boolean, default: false }
       additionalProperties: false
     HelmChartInspectionInput:
       type: object
@@ -56716,6 +56381,7 @@ components:
       properties:
         applicationEnvironmentId: { type: string, minLength: 1 }
         source: { $ref: "#/components/schemas/DeploymentTemplateHelmSource" }
+        allowCrds: { type: boolean, default: false }
       additionalProperties: false
     HelmChartInspection:
       type: object
@@ -56780,6 +56446,7 @@ components:
         preflightTaskId: { type: string, minLength: 1 }
         releaseBundleId: { type: string }
         timeoutSeconds: { type: integer, minimum: 1, maximum: 3600 }
+        allowCrds: { type: boolean, default: false }
       additionalProperties: false
     HelmPreparedRelease:
       description: Confidential runner input. Never returned through ordinary plan, task, history or log reads.
@@ -58471,7 +58138,7 @@ components:
       additionalProperties: false
       required: [ provider, repositoryId, refType, refValue ]
       properties:
-        provider: { type: string, enum: [ gitlab_standard ] }
+        provider: { type: string, enum: [ gitlab_standard, github, gitea, standard_webhook ] }
         repositoryId: { type: string, minLength: 1, maxLength: 200 }
         refType: { type: string, enum: [ branch, tag ] }
         refValue: { type: string, minLength: 1, maxLength: 512 }
@@ -58585,6 +58252,40 @@ components:
           required: [ id ]
           properties:
             id: { type: integer, minimum: 1 }
+    DeliveryProviderWebhookPayload:
+      type: object
+      description: Bounded webhook payload schema covering GitLab Standard Webhooks, GitHub, Gitea, and generic Standard Webhooks events. Raw request bytes are used for HMAC verification.
+      additionalProperties: false
+      properties:
+        event: { type: string, maxLength: 100 }
+        object_kind: { type: string, maxLength: 100 }
+        action: { type: string, maxLength: 100 }
+        ref: { type: string, maxLength: 1024 }
+        ref_type: { type: string, maxLength: 32, x-go-name: SnakeRefType }
+        refType: { type: string, maxLength: 32 }
+        refName: { type: string, maxLength: 512 }
+        after: { type: string, maxLength: 64 }
+        sha: { type: string, maxLength: 64 }
+        commit: { type: string, maxLength: 64 }
+        deleted: { type: boolean }
+        repositoryId: { type: string, maxLength: 200 }
+        project:
+          type: object
+          additionalProperties: false
+          properties:
+            id: { type: integer, minimum: 1 }
+        repository:
+          type: object
+          additionalProperties: false
+          properties:
+            id: { type: integer, minimum: 1 }
+            full_name: { type: string, maxLength: 512 }
+        release:
+          type: object
+          additionalProperties: false
+          properties:
+            tag_name: { type: string, maxLength: 512 }
+            target_commitish: { type: string, maxLength: 512 }
     DeliveryTriggerEnvelope:
       type: object
       additionalProperties: false
@@ -58814,31 +58515,6 @@ components:
         data:
           type: array
           items: { $ref: '#/components/schemas/DeliveryTemplateSyncRun' }
-    BuildTriggerRequest:
-      type: object
-      additionalProperties: false
-      required: [ applicationId, refName ]
-      properties:
-        applicationId: { type: string, minLength: 1 }
-        applicationEnvironmentId: { type: string }
-        serviceId: { type: string }
-        repositoryId: { type: string }
-        buildSourceId: { type: string }
-        refType: { type: string, enum: [ branch, tag, commit ], default: branch }
-        refName: { type: string, minLength: 1 }
-        imageTag: { type: string }
-        resolvedCommit: { type: string }
-        repositoryRefs:
-          type: array
-          items: { $ref: '#/components/schemas/BuildRepositoryRefInput' }
-        buildArgs: { $ref: '#/components/schemas/TemplateParameterValues' }
-        variables: { $ref: '#/components/schemas/TemplateParameterValues' }
-    BuildTriggerEnvelope:
-      type: object
-      required: [ data ]
-      properties:
-        data: { $ref: '#/components/schemas/BuildRecord' }
-        requestId: { type: string }
     WorkflowCatalogScope:
       type: object
       additionalProperties: false
@@ -58923,6 +58599,18 @@ components:
       properties:
         data: { $ref: '#/components/schemas/WorkflowCatalogPage' }
         requestId: { type: string }
+    DeliveryNotificationConfig:
+      type: object
+      additionalProperties: false
+      properties:
+        policyId: { type: string, minLength: 1, maxLength: 128 }
+        channelIds:
+          type: array
+          maxItems: 20
+          uniqueItems: true
+          items: { type: string, minLength: 1, maxLength: 128 }
+        onSuccess: { type: boolean, default: true, x-go-pointer: true }
+        onFailure: { type: boolean, default: true, x-go-pointer: true }
     DeliveryWorkflowDefinition:
       type: object
       required: [ name, targets ]
@@ -58939,6 +58627,7 @@ components:
           maxItems: 8
           items: { type: string, enum: [ build, plan, preflight, test_plan, manual_approval, deploy, publish, health, notify, rollback ] }
           description: Optional dynamic delivery stages resolved from a v2 workflow template or explicit workflow definition. Defaults to standard build, plan, deploy, health when omitted; environment floor policies cannot be bypassed.
+        notification: { $ref: "#/components/schemas/DeliveryNotificationConfig" }
         targets:
           type: array
           minItems: 1
@@ -59025,6 +58714,7 @@ components:
         executionMode: { type: string, enum: [ service_serial, build_all_then_deploy ] }
         stopOnFailure: { type: boolean, x-go-pointer: true }
         maxConcurrency: { type: integer, minimum: 1, maximum: 32 }
+        notification: { $ref: "#/components/schemas/DeliveryNotificationConfig" }
       additionalProperties: false
     DeliveryBatch:
       type: object
@@ -59100,12 +58790,14 @@ components:
         invocation: { $ref: "#/components/schemas/ToolInvocationResult" }
         dispatchAttempted: { type: boolean }
         targetId: { type: string }
-        stage: { type: string, enum: [ build, plan, deploy, health, barrier ] }
+        stage: { type: string, enum: [ build, plan, test_plan, deploy, publish, health, notify, rollback, barrier ] }
         buildRecordId: { type: string }
         releaseBundleId: { type: string }
         deliveryPlanId: { type: string }
         executionTaskId: { type: string }
         manifestDeploymentId: { type: string }
+        vmDeploymentId: { type: string }
+        channelPublicationId: { type: string }
         nodeId:
           type: string
         name:
@@ -60240,8 +59932,20 @@ components:
       additionalProperties: false
     ManifestTaskAction:
       type: string
-      enum: [ preflight, apply, observe, repair, adopt, rollback, sync, rollout_control ]
-      x-enum-varnames: [ ManifestTaskActionPreflight, ManifestTaskActionApply, ManifestTaskActionObserve, ManifestTaskActionRepair, ManifestTaskActionAdopt, ManifestTaskActionRollback, ManifestTaskActionSync, ManifestTaskActionRolloutControl ]
+      enum: [ preflight, apply, observe, repair, adopt, rollback, sync, rollout_control, delete ]
+      x-enum-varnames: [ ManifestTaskActionPreflight, ManifestTaskActionApply, ManifestTaskActionObserve, ManifestTaskActionRepair, ManifestTaskActionAdopt, ManifestTaskActionRollback, ManifestTaskActionSync, ManifestTaskActionRolloutControl, ManifestTaskActionDelete ]
+    ManifestPrunedResource:
+      type: object
+      required: [ apiVersion, kind, namespace, name, status ]
+      properties:
+        apiVersion: { type: string, minLength: 1, maxLength: 255 }
+        kind: { type: string, minLength: 1, maxLength: 128 }
+        namespace: { type: string, maxLength: 63 }
+        name: { type: string, minLength: 1, maxLength: 253 }
+        uid: { type: string, maxLength: 128 }
+        status: { type: string, enum: [ deleted, not_found, skipped ] }
+        message: { type: string, maxLength: 1024 }
+      additionalProperties: false
     ManifestRootResource:
       type: object
       description: Server-frozen imported namespaced CR identity and user-reviewed generation. Publication requires the original imported target with metadata ownershipMode=managed, rootCRGeneration matching the reviewed generation, and configRef selecting its Manifest binding. Only spec may be updated; missing roots are never created. Current user or token permissions, external ownership and UID are rechecked. Requires manifest.root-cr.v1 Agent capability and manifest_root_cr_v1 provider. Configuration copies, revisions, plans and deployments retain the sensitive configuration read permission; ordinary task summaries omit root documents.
@@ -60282,6 +59986,7 @@ components:
         clusterId: { type: string }
         namespace: { type: string }
         fieldManager: { type: string }
+        deletionPolicy: { $ref: "#/components/schemas/ManifestDeletionPolicy" }
         forceConflicts: { type: boolean, default: false }
         idempotencyKey: { type: string, minLength: 8, maxLength: 256 }
         documents:
@@ -60391,6 +60096,10 @@ components:
         adoptedFiles:
           type: array
           items: { $ref: "#/components/schemas/ManifestFile" }
+        prunedResources:
+          type: array
+          maxItems: 1000
+          items: { $ref: "#/components/schemas/ManifestPrunedResource" }
         evidenceRefs:
           type: array
           items: { type: string }
@@ -62266,6 +61975,73 @@ components:
       required: [ data ]
       properties:
         data: { $ref: "#/components/schemas/DeliveryComposeRuntime" }
+      additionalProperties: false
+    ComposeDeliveryRevision:
+      type: object
+      required: [ deliveryPlanId, releaseBundleId, projectDigest, renderedDigest, deployOperationId, confirmedAt ]
+      properties:
+        deliveryPlanId: { type: string, minLength: 1, maxLength: 128 }
+        releaseBundleId: { type: string, minLength: 1, maxLength: 128 }
+        bundleVersion: { type: string, maxLength: 128 }
+        projectDigest: { type: string, pattern: '^sha256:[a-f0-9]{64}$' }
+        renderedDigest: { type: string, pattern: '^sha256:[a-f0-9]{64}$' }
+        deployOperationId: { type: string, minLength: 1, maxLength: 128 }
+        images:
+          type: object
+          maxProperties: 100
+          additionalProperties: { type: string, minLength: 1, maxLength: 1024 }
+        configFileDigests:
+          type: object
+          maxProperties: 32
+          additionalProperties: { type: string, pattern: '^sha256:[a-f0-9]{64}$' }
+        createdBy: { type: string, maxLength: 128 }
+        confirmedAt: { type: string, format: date-time }
+        current: { type: boolean }
+      additionalProperties: false
+    ComposeDeliveryRevisionListEnvelope:
+      type: object
+      required: [ items ]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/ComposeDeliveryRevision" }
+      additionalProperties: false
+    ComposeRollbackInput:
+      type: object
+      properties:
+        targetDeliveryPlanId: { type: string, minLength: 1, maxLength: 128 }
+        releaseBundleId: { type: string, minLength: 1, maxLength: 128 }
+        reason: { type: string, maxLength: 512 }
+        idempotencyKey: { type: string, maxLength: 128 }
+      additionalProperties: false
+    ComposeRollbackResult:
+      type: object
+      required: [ operationId, status, hostId, projectId, targetId, sourceDeliveryPlanId, releaseBundleId, renderedDigest, createdAt ]
+      properties:
+        operationId: { type: string, minLength: 1, maxLength: 128 }
+        status: { type: string, minLength: 1, maxLength: 64 }
+        hostId: { type: string, minLength: 1, maxLength: 128 }
+        projectId: { type: string, minLength: 1, maxLength: 128 }
+        targetId: { type: string, minLength: 1, maxLength: 128 }
+        sourceDeliveryPlanId: { type: string, minLength: 1, maxLength: 128 }
+        releaseBundleId: { type: string, minLength: 1, maxLength: 128 }
+        renderedDigest: { type: string, pattern: '^sha256:[a-f0-9]{64}$' }
+        images:
+          type: object
+          maxProperties: 100
+          additionalProperties: { type: string, minLength: 1, maxLength: 1024 }
+        configFileDigests:
+          type: object
+          maxProperties: 32
+          additionalProperties: { type: string, pattern: '^sha256:[a-f0-9]{64}$' }
+        createdAt: { type: string, format: date-time }
+      additionalProperties: false
+    ComposeRollbackResultEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data: { $ref: "#/components/schemas/ComposeRollbackResult" }
       additionalProperties: false
     VMHealthCheckSpec:
       type: object
@@ -89435,60 +89211,6 @@ components:
             $ref: "#/components/schemas/TemplateUsageItem"
         meta:
           $ref: "#/components/schemas/ResponseMeta"
-    BuildRecordEnvelope:
-      type: object
-      additionalProperties: false
-      required:
-        - data
-        - meta
-      properties:
-        data:
-          $ref: "#/components/schemas/BuildRecord"
-        meta:
-          $ref: "#/components/schemas/ResponseMeta"
-    ReleaseRecordEnvelope:
-      type: object
-      additionalProperties: false
-      required:
-        - data
-        - meta
-      properties:
-        data:
-          $ref: "#/components/schemas/ReleaseRecord"
-        meta:
-          $ref: "#/components/schemas/ResponseMeta"
-    ReleaseRecordListEnvelope:
-      type: object
-      additionalProperties: false
-      required:
-        - data
-        - meta
-      properties:
-        data:
-          type: array
-          items:
-            $ref: "#/components/schemas/ReleaseRecord"
-        meta:
-          $ref: "#/components/schemas/ResponseMeta"
-    ReleaseTriggerRequest:
-      type: object
-      additionalProperties: false
-      required:
-        - applicationId
-        - environmentId
-      properties:
-        applicationId:
-          type: string
-        environmentId:
-          type: string
-        applicationEnvironmentId:
-          type: string
-        bundleId:
-          type: string
-        version:
-          type: string
-        comment:
-          type: string
     DeliveryWorkloadRuntimeDetail:
       type: object
       additionalProperties: false

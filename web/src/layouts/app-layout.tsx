@@ -6,7 +6,6 @@ import { useQuery } from '@tanstack/react-query'
 import type { MenuProps } from 'antd'
 import { AmbientSkyCanvas } from '@/components/ambient-sky-canvas'
 import { AnimatedIcon } from '@/components/animated-icon'
-import { HeaderActionButton } from '@/components/header-action-button'
 import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 import { PlatformScopeTrigger } from '@/components/platform-scope-toolbar'
 import { SplitCardDrawerHost } from '@/components/split-card-drawer'
@@ -88,14 +87,6 @@ import { resolveBrandingLogos } from '@/utils/branding'
 import type { BusinessWorkspaceType, RuntimeMenuNode } from '@/types'
 
 const { Sider, Content } = Layout
-const ApplicationNavigation = lazy(async () => {
-  const module = await import('@/features/delivery/navigation')
-  return { default: module.ApplicationNavigation }
-})
-const ApplicationIdentity = lazy(async () => {
-  const module = await import('@/features/delivery/navigation')
-  return { default: module.ApplicationIdentity }
-})
 const AssistantCompanionOverlay = lazy(async () => {
   const module = await import('@/features/companion')
   return { default: module.AssistantCompanionOverlay }
@@ -790,9 +781,7 @@ export function AppLayout({ splitDetailOverlay }: { splitDetailOverlay?: ReactNo
           applicationMatch.params.applicationId,
           sessionEnvironment.applicationEnvironmentId,
         ])
-      : import.meta.env.VITE_UI_PILOT_MOCK === '1'
-        ? JSON.stringify(['pilot-delivery-app', 'prod-shanghai'])
-        : undefined
+      : undefined
   const isAccountUtilityRoute = currentMeta.group === 'account'
   const isStandaloneUtilityRoute =
     isAccountUtilityRoute || currentMeta.id === 'provider-portal-inbox'
@@ -1016,8 +1005,7 @@ export function AppLayout({ splitDetailOverlay }: { splitDetailOverlay?: ReactNo
   const [draftK8sNavWidth, setDraftK8sNavWidth] = useState<number | null>(null)
   const effectiveK8sNavWidth = draftK8sNavWidth ?? k8sNavWidth ?? SHELL_K8S_NAV_DEFAULT_WIDTH
 
-  const isK8sMultiPane =
-    !isApplicationWorkspace && !isStandaloneUtilityRoute && activeWorkbenchId === 'platform'
+  const isK8sMultiPane = !isStandaloneUtilityRoute && activeWorkbenchId === 'platform'
   const isK8sHubOnlyRoute =
     location.pathname === '/clusters' ||
     location.pathname.startsWith('/clusters/') ||
@@ -1099,7 +1087,6 @@ export function AppLayout({ splitDetailOverlay }: { splitDetailOverlay?: ReactNo
       if (
         (event.metaKey || event.ctrlKey) &&
         event.key.toLowerCase() === 'b' &&
-        !isApplicationWorkspace &&
         !immersiveFullscreen &&
         !paletteOpen
       ) {
@@ -1118,7 +1105,6 @@ export function AppLayout({ splitDetailOverlay }: { splitDetailOverlay?: ReactNo
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [
     immersiveFullscreen,
-    isApplicationWorkspace,
     paletteOpen,
     shellLayout.railPinned,
     shellLayout.subnavHidden,
@@ -1461,8 +1447,7 @@ export function AppLayout({ splitDetailOverlay }: { splitDetailOverlay?: ReactNo
   )
 
   const dualRailSubnavHeader =
-    !isApplicationWorkspace &&
-    (hasScopeTrigger || showRealtimeSessionsAction || showResourceCreateAction) ? (
+    hasScopeTrigger || showRealtimeSessionsAction || showResourceCreateAction ? (
       <>
         {hasScopeTrigger ? (
           <PlatformScopeTrigger
@@ -1829,162 +1814,75 @@ export function AppLayout({ splitDetailOverlay }: { splitDetailOverlay?: ReactNo
       >
         <Layout
           className={`soha-shell${immersiveFullscreen ? ' is-immersive-fullscreen' : ''}${
-            shellLayout.subnavHidden && !isApplicationWorkspace ? ' is-subnav-hidden' : ''
-          }${isApplicationWorkspace ? ' is-application-workspace' : ''}`}
-          hasSider={!isApplicationWorkspace}
+            shellLayout.subnavHidden ? ' is-subnav-hidden' : ''
+          }`}
+          hasSider
         >
           <AmbientSkyCanvas variant="workspace" />
-          {!isApplicationWorkspace && (
-            <Sider
-              className={`soha-sider is-rail-only${
-                !shellLayout.railPinned ? ' is-rail-unpinned' : ''
-              }${shellLayout.subnavHidden ? ' is-subnav-hidden' : ''}`}
-              style={{ backgroundColor: 'transparent' }}
-              width={shellLayout.siderWidth}
-            >
-              <DualRailSidebar
-                railPinned={shellLayout.railPinned}
-                railPeekOpen={railPeekOpen}
-                railPeekLocked={paletteOpen}
-                hasSubnav={!isStandaloneUtilityRoute}
-                subnavHidden={shellLayout.subnavHidden}
-                k8sMultiPane={isK8sMultiPane}
-                k8sNavVisible={showK8sNav}
-                k8sNavDocked={shellLayout.k8sNavDocked}
-                k8sNavOpen={k8sNavOpen}
-                k8sNavWidth={shellLayout.k8sNavWidth}
-                k8sNavMaxWidth={k8sNavMaxWidth}
-                k8sNavOverlayLeft={shellLayout.k8sNavOverlayLeft}
-                k8sHubFooterTools={k8sHubFooterTools}
-                k8sClusterSwitchReturnPath={k8sClusterSwitchReturnPath}
-                showK8sComparison={showK8sComparison}
-                routeOwnsClusterSearch={routeOwnsClusterSearch}
-                onRailPeekChange={setRailPeekOpen}
-                onK8sNavOpenChange={setK8sNavOpen}
-                onK8sNavWidthChange={setDraftK8sNavWidth}
-                onK8sNavWidthCommit={(width) => {
-                  setDraftK8sNavWidth(null)
-                  setK8sNavWidth(width)
-                }}
-                onK8sNavWidthReset={() => {
-                  setDraftK8sNavWidth(null)
-                  resetK8sNavWidth()
-                }}
-                workbenches={workbenchOptions}
-                userPod={dualRailUserPod}
-                railUtils={dualRailUtils}
-                subnavHeader={isK8sMultiPane ? null : dualRailSubnavHeader}
-                activeWorkbenchKey={
-                  isStandaloneUtilityRoute ? null : (currentWorkbenchOption?.key ?? null)
-                }
-                activeWorkbenchLabel={
-                  isAccountUtilityRoute
-                    ? t('layout.accountSettings', '个人设置')
-                    : (currentWorkbenchOption?.label ?? 'Soha')
-                }
-                fullSidebarNav={fullSidebarNav}
-                selectedKeys={isAccountUtilityRoute ? [location.pathname] : primarySelectedKeys}
-                currentPathname={location.pathname}
-                currentSearch={location.search}
-                aiSearchSuffix={buildAIWorkbenchSearch(location.search)}
-                localeCode={localeCode}
-                snapshot={snapshot}
-                logoUrl={activeLogo}
-                brandTitle={branding.sidebarTitle || 'Soha'}
-                homePath={homePath ?? '/'}
-                onOpenCommand={() => setCommandOpen(true)}
-                onNavigate={(path) => navigate(path)}
-                resolveNodeLabel={(node) => resolveRuntimeMenuLabel(node, localeCode)}
-              />
-            </Sider>
-          )}
-
-          <Layout
-            className="soha-main"
-            style={isApplicationWorkspace ? { width: '100%' } : undefined}
+          <Sider
+            className={`soha-sider is-rail-only${
+              !shellLayout.railPinned ? ' is-rail-unpinned' : ''
+            }${shellLayout.subnavHidden ? ' is-subnav-hidden' : ''}`}
+            style={{ backgroundColor: 'transparent' }}
+            width={shellLayout.siderWidth}
           >
-            {isApplicationWorkspace ? (
-              <header className="soha-application-topbar">
-                <div className="soha-application-brand">
-                  <button
-                    type="button"
-                    className="soha-sider-brand"
-                    aria-label={localeCode === 'zh_CN' ? '返回首页' : 'Go to overview'}
-                    onClick={() => navigate(homePath ?? '/')}
-                  >
-                    {activeLogo ? (
-                      <img
-                        className="soha-brand-logo"
-                        src={activeLogo}
-                        alt={branding.sidebarTitle}
-                      />
-                    ) : (
-                      <div className="soha-brand-mark">S</div>
-                    )}
-                  </button>
-                </div>
-                <div className="soha-application-topbar__nav">
-                  <Suspense fallback={null}>
-                    <ApplicationNavigation />
-                    <ApplicationIdentity />
-                  </Suspense>
-                </div>
-                <div className="soha-application-topbar__actions">
-                  {showRealtimeSessionsAction ? <RealtimeSessionDockTrigger /> : null}
-                  {canOpenPortalInbox ? (
-                    <HeaderActionButton
-                      ariaLabel={portalInboxShortcutLabel}
-                      className="soha-icon-trigger"
-                      aria-current={currentMeta.id === 'provider-portal-inbox' ? 'page' : undefined}
-                      title={portalInboxShortcutLabel}
-                      icon={
-                        <Badge count={portalInboxCount} size="small" aria-hidden="true">
-                          <AnimatedIcon name="inbox" />
-                        </Badge>
-                      }
-                      onClick={() => navigate('/portal/inbox')}
-                    />
-                  ) : null}
-                  <AnnouncementBell />
-                  <HeaderActionButton
-                    ariaLabel={paletteTitle}
-                    title={paletteTitle}
-                    className="soha-header-palette-trigger soha-icon-trigger"
-                    icon={<AnimatedIcon name="palette" />}
-                    onClick={() => setPaletteOpen(true)}
-                  />
-                  <HeaderActionButton
-                    ariaLabel={localeCode === 'zh_CN' ? '沉浸式全屏' : 'Immersive fullscreen'}
-                    className="soha-icon-trigger"
-                    title={
-                      localeCode === 'zh_CN'
-                        ? '沉浸式全屏（同时收起顶栏，按 Esc 退出）'
-                        : 'Immersive fullscreen (hide top bar, Esc to exit)'
-                    }
-                    icon={<AnimatedIcon name="maximize" />}
-                    onClick={() => setImmersiveFullscreen(true)}
-                  />
-                  <Dropdown menu={userDropdownMenu} placement="bottomRight" trigger={['click']}>
-                    <HeaderActionButton
-                      ariaLabel={userDisplayName}
-                      className="soha-user-trigger"
-                      iconClassName="soha-user-trigger__avatar"
-                      icon={
-                        <Avatar
-                          className="soha-user-avatar"
-                          size="small"
-                          src={user?.avatarUrl || undefined}
-                          style={userAvatarStyle}
-                        >
-                          {userDisplayName.charAt(0).toUpperCase()}
-                        </Avatar>
-                      }
-                      label={userDisplayName}
-                    />
-                  </Dropdown>
-                </div>
-              </header>
-            ) : null}
+            <DualRailSidebar
+              railPinned={shellLayout.railPinned}
+              railPeekOpen={railPeekOpen}
+              railPeekLocked={paletteOpen}
+              hasSubnav={!isStandaloneUtilityRoute}
+              subnavHidden={shellLayout.subnavHidden}
+              k8sMultiPane={isK8sMultiPane}
+              k8sNavVisible={showK8sNav}
+              k8sNavDocked={shellLayout.k8sNavDocked}
+              k8sNavOpen={k8sNavOpen}
+              k8sNavWidth={shellLayout.k8sNavWidth}
+              k8sNavMaxWidth={k8sNavMaxWidth}
+              k8sNavOverlayLeft={shellLayout.k8sNavOverlayLeft}
+              k8sHubFooterTools={k8sHubFooterTools}
+              k8sClusterSwitchReturnPath={k8sClusterSwitchReturnPath}
+              showK8sComparison={showK8sComparison}
+              routeOwnsClusterSearch={routeOwnsClusterSearch}
+              onRailPeekChange={setRailPeekOpen}
+              onK8sNavOpenChange={setK8sNavOpen}
+              onK8sNavWidthChange={setDraftK8sNavWidth}
+              onK8sNavWidthCommit={(width) => {
+                setDraftK8sNavWidth(null)
+                setK8sNavWidth(width)
+              }}
+              onK8sNavWidthReset={() => {
+                setDraftK8sNavWidth(null)
+                resetK8sNavWidth()
+              }}
+              workbenches={workbenchOptions}
+              userPod={dualRailUserPod}
+              railUtils={dualRailUtils}
+              subnavHeader={isK8sMultiPane ? null : dualRailSubnavHeader}
+              activeWorkbenchKey={
+                isStandaloneUtilityRoute ? null : (currentWorkbenchOption?.key ?? null)
+              }
+              activeWorkbenchLabel={
+                isAccountUtilityRoute
+                  ? t('layout.accountSettings', '个人设置')
+                  : (currentWorkbenchOption?.label ?? 'Soha')
+              }
+              fullSidebarNav={fullSidebarNav}
+              selectedKeys={isAccountUtilityRoute ? [location.pathname] : primarySelectedKeys}
+              currentPathname={location.pathname}
+              currentSearch={location.search}
+              aiSearchSuffix={buildAIWorkbenchSearch(location.search)}
+              localeCode={localeCode}
+              snapshot={snapshot}
+              logoUrl={activeLogo}
+              brandTitle={branding.sidebarTitle || 'Soha'}
+              homePath={homePath ?? '/'}
+              onOpenCommand={() => setCommandOpen(true)}
+              onNavigate={(path) => navigate(path)}
+              resolveNodeLabel={(node) => resolveRuntimeMenuLabel(node, localeCode)}
+            />
+          </Sider>
+
+          <Layout className="soha-main">
             <div className="soha-workspace-body">
               <Content className="soha-content" data-workbench={currentWorkbenchId}>
                 <div className="soha-content-inner soha-pro-content-host">

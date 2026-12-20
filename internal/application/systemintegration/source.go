@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	openapi_types "github.com/oapi-codegen/runtime/types"
 	sohaapi "github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	appaccess "github.com/opensoha/soha/internal/application/access"
 	domainapp "github.com/opensoha/soha/internal/domain/application"
@@ -60,7 +61,7 @@ func (s *Service) ListSourceRepositories(ctx context.Context, principal domainid
 	return adapter.ListRepositories(ctx, strings.TrimSpace(search), strings.TrimSpace(cursor), limit)
 }
 
-func (s *Service) ListSourceBranches(ctx context.Context, principal domainidentity.Principal, id, repositoryID string) ([]sohaapi.SourceBranch, error) {
+func (s *Service) ListSourceBranches(ctx context.Context, principal domainidentity.Principal, id, repositoryID, search string, limit int) ([]sohaapi.SourceBranch, error) {
 	if err := s.authorize(ctx, principal, appaccess.PermSettingsSystemIntegrationsView); err != nil {
 		return nil, err
 	}
@@ -68,10 +69,10 @@ func (s *Service) ListSourceBranches(ctx context.Context, principal domainidenti
 	if err != nil {
 		return nil, err
 	}
-	return adapter.ListRepositoryBranches(ctx, strings.TrimSpace(repositoryID), "", 50)
+	return adapter.ListRepositoryBranches(ctx, strings.TrimSpace(repositoryID), strings.TrimSpace(search), normalizeReferenceLimit(limit))
 }
 
-func (s *Service) ListSourceTags(ctx context.Context, principal domainidentity.Principal, id, repositoryID string) ([]sohaapi.SourceTag, error) {
+func (s *Service) ListSourceTags(ctx context.Context, principal domainidentity.Principal, id, repositoryID, search string, limit int) ([]sohaapi.SourceTag, error) {
 	if err := s.authorize(ctx, principal, appaccess.PermSettingsSystemIntegrationsView); err != nil {
 		return nil, err
 	}
@@ -79,7 +80,47 @@ func (s *Service) ListSourceTags(ctx context.Context, principal domainidentity.P
 	if err != nil {
 		return nil, err
 	}
-	return adapter.ListRepositoryTags(ctx, strings.TrimSpace(repositoryID), "", 50)
+	return adapter.ListRepositoryTags(ctx, strings.TrimSpace(repositoryID), strings.TrimSpace(search), normalizeReferenceLimit(limit))
+}
+
+type SourceCommitLister interface {
+	ListRepositoryCommits(context.Context, string, string, string, int, int) (sohaapi.SourceCommitListEnvelope, error)
+}
+
+func (s *Service) ListSourceCommits(ctx context.Context, principal domainidentity.Principal, id, repositoryID, ref, search string, page, limit int) (sohaapi.SourceCommitListEnvelope, error) {
+	if err := s.authorize(ctx, principal, appaccess.PermSettingsSystemIntegrationsView); err != nil {
+		return sohaapi.SourceCommitListEnvelope{}, err
+	}
+	repositoryID = strings.TrimSpace(repositoryID)
+	if repositoryID == "" {
+		return sohaapi.SourceCommitListEnvelope{}, fmt.Errorf("%w: repository id is required", apperrors.ErrInvalidArgument)
+	}
+	if page < 1 {
+		page = 1
+	}
+	limit = normalizeReferenceLimit(limit)
+	_, adapter, err := s.sourceAdapter(ctx, strings.TrimSpace(id), true)
+	if err != nil {
+		return sohaapi.SourceCommitListEnvelope{}, err
+	}
+	if lister, ok := adapter.(SourceCommitLister); ok {
+		return lister.ListRepositoryCommits(ctx, repositoryID, strings.TrimSpace(ref), strings.TrimSpace(search), page, limit)
+	}
+	if legacy, ok := adapter.(legacyCommitLister); ok {
+		result, err := legacy.ListCommits(ctx, repositoryID, strings.TrimSpace(search), page, limit)
+		if err != nil {
+			return sohaapi.SourceCommitListEnvelope{}, err
+		}
+		items := make([]sohaapi.SourceCommit, 0, len(result.Items))
+		for _, item := range result.Items {
+			items = append(items, sohaapi.SourceCommit{
+				ID: item.ID, ShortID: item.ShortID, Title: item.Title, Message: item.Message,
+				AuthorName: item.AuthorName, AuthorEmail: openapi_types.Email(item.AuthorEmail), CommittedAt: item.CommittedAt, WebURL: item.WebURL,
+			})
+		}
+		return sohaapi.SourceCommitListEnvelope{Items: items, Page: result.Page, Limit: result.Limit, HasMore: result.HasMore}, nil
+	}
+	return sohaapi.SourceCommitListEnvelope{}, fmt.Errorf("%w: source adapter does not support commit listing", apperrors.ErrUnsupportedOperation)
 }
 
 func (s *Service) GetSourceFile(ctx context.Context, principal domainidentity.Principal, id, repositoryID, ref, path string) (sohaapi.SourceFile, error) {
@@ -191,14 +232,14 @@ func (s *Service) defaultSourceConnectionID(ctx context.Context, providerType st
 }
 
 func sourceConnectionReady(item domain.Integration) bool {
-	if item.ProviderType != domain.ProviderGitLab {
+	if !domain.IsGitSourceProvider(item.ProviderType) {
 		return true
 	}
 	keys := make(map[string]struct{}, len(item.CredentialKeys))
 	for _, key := range item.CredentialKeys {
 		keys[key] = struct{}{}
 	}
-	if normalizedGitLabAuthMode(configurationMap(item.Configuration)) == gitLabAuthModeOAuth {
+	if item.ProviderType == domain.ProviderGitLab && normalizedGitLabAuthMode(configurationMap(item.Configuration)) == gitLabAuthModeOAuth {
 		_, ok := keys["access_token"]
 		return ok
 	}
@@ -207,8 +248,7 @@ func sourceConnectionReady(item domain.Integration) bool {
 }
 
 func sourceConnection(item domain.Integration, isDefault bool) sohaapi.SourceConnection {
-	configuration := configurationMap(item.Configuration)
-	return sohaapi.SourceConnection{ID: item.ID, IntegrationID: item.ID, ProviderType: item.ProviderType, Name: item.Name, DisplayEndpoint: configuration["base_url"], Enabled: item.Enabled, DefaultConnection: isDefault, Capabilities: []sohaapi.SourceConnectionCapabilities{sohaapi.Repositories, sohaapi.Branches, sohaapi.Tags, sohaapi.Files}}
+	return sohaapi.SourceConnection{ID: item.ID, IntegrationID: item.ID, ProviderType: item.ProviderType, Name: item.Name, DisplayEndpoint: sourceProviderBaseURL(item), Enabled: item.Enabled, DefaultConnection: isDefault, Capabilities: []sohaapi.SourceConnectionCapabilities{sohaapi.Repositories, sohaapi.Branches, sohaapi.Tags, sohaapi.Commits, sohaapi.Files}}
 }
 
 func boolPointer(value bool) *bool { return &value }

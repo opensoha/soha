@@ -127,12 +127,12 @@ export function ServiceReadinessBar({
     serviceTab,
     releaseBundleId: latestBundle?.id,
   })
+  const testingTargetPath = governanceEntry?.requiredPlans.some(
+    (plan) => !(plan.status === 'passed' && plan.verdictScope === 'promotion_eligible'),
+  )
+    ? '/delivery/quality-gates'
+    : '/delivery/test-runs'
   const testingQuery = new URLSearchParams({
-    view: governanceEntry?.requiredPlans.some(
-      (plan) => !(plan.status === 'passed' && plan.verdictScope === 'promotion_eligible'),
-    )
-      ? 'gates'
-      : 'runs',
     applicationId,
     ...(applicationEnvironmentId ? { applicationEnvironmentId } : {}),
     ...(serviceId ? { serviceId } : {}),
@@ -170,8 +170,7 @@ export function ServiceReadinessBar({
         <Space wrap size={8}>
           {firstFailedOrDiagnosticRunId ? (
             <Link
-              to={`/delivery/testing?${new URLSearchParams({
-                view: 'runs',
+              to={`/delivery/test-runs?${new URLSearchParams({
                 applicationId,
                 ...(applicationEnvironmentId ? { applicationEnvironmentId } : {}),
                 ...(serviceId ? { serviceId } : {}),
@@ -190,8 +189,8 @@ export function ServiceReadinessBar({
               服务测试
             </Button>
           ) : null}
-          <Link to={`/delivery/testing?${testingQuery.toString()}`}>
-            <Button size="small">测试中心</Button>
+          <Link to={`${testingTargetPath}?${testingQuery.toString()}`}>
+            <Button size="small">{testingTargetPath === '/delivery/quality-gates' ? '质量门禁' : '测试记录'}</Button>
           </Link>
           {canRelease && onTriggerRelease ? (
             <Button
@@ -296,8 +295,7 @@ export function ServiceTestsPanel({
       <Space wrap style={{ width: '100%', justifyContent: 'space-between' }}>
         <Text strong>服务测试计划与最近执行</Text>
         <Link
-          to={`/delivery/testing?${new URLSearchParams({
-            view: 'plans',
+          to={`/delivery/test-plans?${new URLSearchParams({
             applicationId,
             ...(applicationEnvironmentId ? { applicationEnvironmentId } : {}),
             ...(serviceId ? { serviceId } : {}),
@@ -334,8 +332,7 @@ export function ServiceTestsPanel({
               ) : null}
             </Space>
             <Link
-              to={`/delivery/testing?${new URLSearchParams({
-                view: 'runs',
+              to={`/delivery/test-runs?${new URLSearchParams({
                 applicationId,
                 ...(applicationEnvironmentId ? { applicationEnvironmentId } : {}),
                 ...(serviceId ? { serviceId } : {}),

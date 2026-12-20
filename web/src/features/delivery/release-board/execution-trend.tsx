@@ -23,7 +23,7 @@ export function definitionHistoryPath(card: WorkflowCatalogEntry) {
       card.sourceId,
     )
   }
-  return `/execution-history?${search}`
+  return `/delivery/batches?${search}`
 }
 
 export function ExecutionTrendPlot({ points }: { points: ExecutionPoint[] }) {
@@ -50,7 +50,7 @@ export function ExecutionTrendPlot({ points }: { points: ExecutionPoint[] }) {
                 className="soha-execution-trend__fill"
                 style={{
                   height:
-                    point.duration === null ? 42 : Math.max(4, (point.duration / maximum) * 48),
+                    point.duration === null ? 26 : Math.max(4, (point.duration / maximum) * 34),
                 }}
               />
             </Link>
@@ -64,31 +64,14 @@ export function ExecutionTrendPlot({ points }: { points: ExecutionPoint[] }) {
 export function ExecutionTrend({ card }: { card: WorkflowCatalogEntry }) {
   const english = useI18n().localeCode === 'en_US'
   const applicationId = card.scopes[0]?.applicationId
-  const builds = useQuery({
-    ...deliveryQueries.builds.list(
-      { applicationId, buildSourceId: card.sourceId, limit: 10 },
-      card.sourceKind === 'build_source',
-    ),
-    refetchInterval: 5000,
-  })
-  const workflows = useQuery(
-    deliveryQueries.workflows.list(
-      { applicationId, applicationEnvironmentId: card.sourceId, limit: 10 },
-      { enabled: card.sourceKind === 'application_workflow', refetchInterval: 5000 },
-    ),
-  )
-  const batches = useQuery(
+  const query = useQuery(
     deliveryQueries.batches.list(
-      { workflowId: card.sourceId, limit: 10 },
-      { enabled: card.sourceKind === 'delivery_workflow', refetchInterval: 5000 },
+      card.sourceKind === 'delivery_workflow'
+        ? { workflowId: card.sourceId, limit: 10 }
+        : { applicationId, limit: 10 },
+      { enabled: card.sourceKind === 'delivery_workflow' || Boolean(applicationId), refetchInterval: 5000 },
     ),
   )
-  const query =
-    card.sourceKind === 'build_source'
-      ? builds
-      : card.sourceKind === 'application_workflow'
-        ? workflows
-        : batches
   const points = executionPoints(query.data ?? [], Date.now())
   return (
     <div className="soha-execution-trend">

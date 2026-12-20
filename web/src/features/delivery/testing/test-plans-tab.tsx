@@ -8,7 +8,6 @@ import {
   Form,
   Input,
   InputNumber,
-  Modal,
   Select,
   Space,
   Switch,
@@ -21,9 +20,11 @@ import { ReadFeedback } from '@/components/request-feedback'
 import { SplitInspector } from '@/components/split-card-drawer'
 import { StatusTag } from '@/components/status-tag'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
+import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
 import { formatDateTime } from '@/utils/time'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { DeliveryTable } from '../delivery-table'
+import { DeliveryFormInspector } from '../shared/delivery-form-inspector'
 import { deliveryQueries } from '../queries'
 import {
   deliveryTestApi,
@@ -37,7 +38,6 @@ import {
   type DeliveryTestPlan,
   type DeliveryTestPlanInput,
 } from './api'
-import { operationModalStyles, viewportModalStyle } from '@/components/modal-styles'
 
 const { Text } = Typography
 
@@ -105,7 +105,7 @@ export function TestPlansTab({
 }) {
   const { message } = App.useApp()
   const queryClient = useQueryClient()
-  const [kindFilter, setKindFilter] = useState<string>('all')
+  const [search, setSearch] = useState('')
   const [editorOpen, setEditorOpen] = useState(false)
   const [editingPlan, setEditingPlan] = useState<DeliveryTestPlan>()
   const [runPlan, setRunPlan] = useState<DeliveryTestPlan>()
@@ -119,10 +119,27 @@ export function TestPlansTab({
     deliveryTestQueries.plans({
       applicationId: applicationId || undefined,
       serviceId: serviceId || undefined,
-      testKind: kindFilter === 'all' ? undefined : kindFilter,
       limit: 100,
     }),
   )
+  const filteredPlans = useMemo(() => {
+    const rows = plansQuery.data ?? []
+    const normalized = search.trim().toLowerCase()
+    if (!normalized) return rows
+    return rows.filter((plan) =>
+      [
+        plan.name,
+        plan.key,
+        plan.testKind,
+        TEST_KIND_LABELS[plan.testKind],
+        plan.executionMode,
+        EXECUTION_MODE_LABELS[plan.executionMode],
+        plan.reportFormat,
+        REPORT_FORMAT_LABELS[plan.reportFormat],
+        ...Object.entries(plan.runnerLabels ?? {}).map(([k, v]) => `${k}=${v}`),
+      ].some((value) => value?.toLowerCase().includes(normalized)),
+    )
+  }, [plansQuery.data, search])
   const appsQuery = useQuery(deliveryQueries.applications.list())
   const envsQuery = useQuery(deliveryQueries.environments.list(Boolean(runPlan)))
   const bundlesQuery = useQuery(
@@ -305,6 +322,8 @@ export function TestPlansTab({
     {
       title: 'Runner 标签',
       dataIndex: 'runnerLabels',
+      sorter: (a, b) =>
+        Object.keys(a.runnerLabels ?? {}).length - Object.keys(b.runnerLabels ?? {}).length,
       render: (labels?: Record<string, string>) =>
         labels && Object.keys(labels).length ? (
           <Space wrap size={[4, 4]}>
@@ -373,45 +392,44 @@ export function TestPlansTab({
 
   return (
     <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-      <Space wrap style={{ width: '100%', justifyContent: 'space-between' }}>
-        <Select
-          aria-label="按测试类型筛选"
-          value={kindFilter}
-          style={{ width: 180 }}
-          onChange={setKindFilter}
-          options={[
-            { value: 'all', label: '全部测试类型' },
-            ...Object.entries(TEST_KIND_LABELS).map(([value, label]) => ({ value, label })),
-          ]}
-        />
-        {canManage ? (
-          <Button type="primary" icon={<AnimatedIcon name="plus" />} onClick={openCreate}>
-            新建测试计划
-          </Button>
-        ) : null}
-      </Space>
-
       <ReadFeedback query={plansQuery} label="测试计划列表" />
       <DeliveryTable
         rowKey="id"
+        toolbar={
+          <WorkbenchListToolbar
+            inline
+            search={{
+              value: search,
+              onChange: setSearch,
+              placeholder: '搜索计划名称、Key、类型或标签',
+            }}
+          />
+        }
+        toolbarSummary={`共 ${filteredPlans.length} 条`}
+        primaryActions={
+          canManage ? (
+            <Button type="primary" icon={<AnimatedIcon name="plus" />} onClick={openCreate}>
+              新建测试计划
+            </Button>
+          ) : null
+        }
+        refreshing={plansQuery.isFetching}
+        onRefresh={() => void plansQuery.refetch()}
         loading={plansQuery.isLoading}
         columns={columns}
-        dataSource={plansQuery.data ?? []}
+        dataSource={filteredPlans}
       />
 
-      <Modal
+      <DeliveryFormInspector
         open={editorOpen}
         title={editingPlan ? `编辑测试计划（v${editingPlan.version}）` : '新建测试计划'}
-        width={680}
-        destroyOnHidden
-        confirmLoading={saveMutation.isPending}
-        onCancel={() => {
+        width={560}
+        submitting={saveMutation.isPending}
+        onClose={() => {
           setEditorOpen(false)
           setEditingPlan(undefined)
         }}
-        onOk={() => void form.validateFields().then((values) => saveMutation.mutate(values))}
-        style={viewportModalStyle}
-        styles={operationModalStyles}
+        onSubmit={() => void form.validateFields().then((values) => saveMutation.mutate(values))}
       >
         <Form form={form} layout="vertical">
           <Form.Item name="applicationId" label="所属应用" rules={[{ required: true }]}>
@@ -483,7 +501,7 @@ export function TestPlansTab({
             <Input.TextArea rows={3} placeholder={'确认核心下单接口 200\n确认无异常告警'} />
           </Form.Item>
         </Form>
-      </Modal>
+      </DeliveryFormInspector>
 
       <SplitInspector
         width={440}

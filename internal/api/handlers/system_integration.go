@@ -33,8 +33,9 @@ type SourceConnectionService interface {
 	ListSourceConnections(context.Context, domainidentity.Principal) ([]sohaapi.SourceConnection, error)
 	GetSourceConnection(context.Context, domainidentity.Principal, string) (sohaapi.SourceConnection, error)
 	ListSourceRepositories(context.Context, domainidentity.Principal, string, string, string, int) ([]sohaapi.SourceRepository, string, error)
-	ListSourceBranches(context.Context, domainidentity.Principal, string, string) ([]sohaapi.SourceBranch, error)
-	ListSourceTags(context.Context, domainidentity.Principal, string, string) ([]sohaapi.SourceTag, error)
+	ListSourceBranches(context.Context, domainidentity.Principal, string, string, string, int) ([]sohaapi.SourceBranch, error)
+	ListSourceTags(context.Context, domainidentity.Principal, string, string, string, int) ([]sohaapi.SourceTag, error)
+	ListSourceCommits(context.Context, domainidentity.Principal, string, string, string, string, int, int) (sohaapi.SourceCommitListEnvelope, error)
 	GetSourceFile(context.Context, domainidentity.Principal, string, string, string, string) (sohaapi.SourceFile, error)
 }
 
@@ -197,7 +198,7 @@ func (h *SystemIntegrationHandler) ListRepositories(c *gin.Context) {
 }
 
 func (h *SystemIntegrationHandler) ListBranches(c *gin.Context) {
-	items, err := h.sources.ListSourceBranches(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("sourceConnectionID"), c.Param("repositoryID"))
+	items, err := h.sources.ListSourceBranches(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("sourceConnectionID"), c.Param("repositoryID"), c.Query("search"), parseLimit(c.Query("limit"), 50))
 	if err != nil {
 		writeError(c, err)
 		return
@@ -206,12 +207,30 @@ func (h *SystemIntegrationHandler) ListBranches(c *gin.Context) {
 }
 
 func (h *SystemIntegrationHandler) ListTags(c *gin.Context) {
-	items, err := h.sources.ListSourceTags(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("sourceConnectionID"), c.Param("repositoryID"))
+	items, err := h.sources.ListSourceTags(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("sourceConnectionID"), c.Param("repositoryID"), c.Query("search"), parseLimit(c.Query("limit"), 50))
 	if err != nil {
 		writeError(c, err)
 		return
 	}
 	apiresponse.Items(c, http.StatusOK, items)
+}
+
+func (h *SystemIntegrationHandler) ListCommits(c *gin.Context) {
+	page := 1
+	if raw := c.Query("page"); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed < 1 {
+			apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "page must be a positive integer")
+			return
+		}
+		page = parsed
+	}
+	envelope, err := h.sources.ListSourceCommits(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("sourceConnectionID"), c.Param("repositoryID"), c.Query("ref"), c.Query("search"), page, parseLimit(c.Query("limit"), 50))
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	apiresponse.JSON(c, http.StatusOK, envelope)
 }
 
 func (h *SystemIntegrationHandler) GetFile(c *gin.Context) {

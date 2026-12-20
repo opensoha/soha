@@ -178,9 +178,9 @@ export function ResourceGitOpsStatus({
               iconPlacement="end"
               size="small"
               type="link"
-              onClick={() => navigate('/delivery/manifests')}
+              onClick={() => navigate('/applications')}
             >
-              {localeCode === 'zh_CN' ? '打开 Manifest 运维' : 'Open Manifest operations'}
+              {localeCode === 'zh_CN' ? '前往应用中心' : 'Open applications'}
             </Button>
           </Space>
         }
