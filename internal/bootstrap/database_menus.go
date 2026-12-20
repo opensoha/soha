@@ -424,6 +424,7 @@ func isSeedMenuDisabled(item menuSeed, modules cfgpkg.ModulesConfig) bool {
 		match    func(menuSeed) bool
 	}{
 		{!modules.Security.Enabled, isSecurityMenuSeed},
+		{!modules.Asset.Enabled && !modules.CMDB.Enabled, isAssetMenuSeed},
 		{!modules.Delivery.Enabled, isDeliveryMenuSeed},
 		{!modules.Monitoring.Enabled, isMonitoringMenuSeed},
 		{!modules.AI.Enabled && !modules.AIGateway.Enabled, isAIWorkbenchSharedMenuSeed},
@@ -491,6 +492,11 @@ func isSecurityMenuSeed(item menuSeed) bool {
 		strings.HasPrefix(item.Path, "/identity") ||
 		strings.HasPrefix(item.Path, "/internal-workbench") ||
 		strings.HasPrefix(item.Path, "/network-access")
+}
+
+func isAssetMenuSeed(item menuSeed) bool {
+	return item.ID == "asset-workbench" || item.ParentID == "asset-workbench" ||
+		strings.HasPrefix(item.Path, "/assets")
 }
 
 func isMonitoringMenuSeed(item menuSeed) bool {

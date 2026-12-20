@@ -807,7 +807,7 @@ export function AppLayout({ splitDetailOverlay }: { splitDetailOverlay?: ReactNo
     }
     if (activeWorkspace === 'resource') {
       return (
-        (['platform', 'compute', 'ai', 'monitoring'] as const).find((item) =>
+        (['platform', 'compute', 'ai', 'monitoring', 'asset'] as const).find((item) =>
           accessibleWorkbenchIds.includes(item),
         ) ?? null
       )

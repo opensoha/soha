@@ -403,3 +403,44 @@ func TestNetworkSceneContainersFollowOnlyAccessibleChildren(t *testing.T) {
 		})
 	}
 }
+
+func TestAssetWorkbenchMenuFollowsRuntimeModuleState(t *testing.T) {
+	items := []domainmenu.Record{
+		{ID: "asset-workbench", Path: "/assets", Enabled: true},
+		{ID: "asset-overview", ParentID: "asset-workbench", Path: "/assets/overview", Enabled: true},
+	}
+	service := New(stubRepository{items: items}, appaccess.NewPermissionResolver(stubRolePermissionReader{
+		matrix: map[string][]string{
+			"asset-user": {appaccess.PermWorkbenchAssetView, appaccess.PermAssetAssetsView},
+		},
+	}), nil, nil)
+
+	service.SetModuleState(fixedModuleState{"asset": false})
+	for _, item := range items {
+		if service.moduleAvailable(item) {
+			t.Fatalf("%s must be unavailable while asset module is disabled", item.ID)
+		}
+	}
+	hidden, err := service.ListVisible(context.Background(), domainidentity.Principal{Roles: []string{"asset-user"}})
+	if err != nil {
+		t.Fatalf("ListVisible(disabled) error = %v", err)
+	}
+	if len(hidden) != 0 {
+		t.Fatalf("ListVisible(disabled) = %#v, want empty", hidden)
+	}
+
+	service.SetModuleState(fixedModuleState{"asset": true})
+	for _, item := range items {
+		if !service.moduleAvailable(item) {
+			t.Fatalf("%s must be available while asset module is enabled", item.ID)
+		}
+	}
+	visible, err := service.ListVisible(context.Background(), domainidentity.Principal{Roles: []string{"asset-user"}})
+	if err != nil {
+		t.Fatalf("ListVisible(enabled) error = %v", err)
+	}
+	root := findMenu(visible, "asset-workbench")
+	if root == nil || findMenu(root.Children, "asset-overview") == nil {
+		t.Fatalf("ListVisible(enabled) = %#v, want asset-workbench -> asset-overview", visible)
+	}
+}

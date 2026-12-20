@@ -1657,3 +1657,44 @@ it('keeps legacy IngressClasses next to Ingresses for roles without GatewayClass
       ?.children?.map((m) => m.id),
   ).toEqual(['network-ingresses', 'network-ingressclasses', 'network-endpointslices'])
 })
+
+describe('asset workbench visibility', () => {
+  it('exposes asset workbench and flattened menu only with workbench and view permissions', () => {
+    const visibleMenus = [
+      { id: 'asset-workbench', path: '/assets', labelZh: '资产工作台', sortOrder: 55 },
+      {
+        id: 'asset-overview',
+        parentId: 'asset-workbench',
+        path: '/assets/overview',
+        labelZh: '资产总览',
+        sortOrder: 1,
+      },
+    ]
+    const granted = buildSnapshot(
+      {
+        permissionKeys: ['workbench.asset.view', 'asset.assets.view'],
+        visibleMenuIds: visibleMenus.map((item) => item.id),
+        visibleMenus,
+      },
+      false,
+    )
+    expect(getAccessibleWorkbenchIds(granted)).toContain('asset')
+    expect(findFirstAccessiblePathForWorkbench('asset', granted)).toBe('/assets/overview')
+    expect(
+      filterSidebarNavByWorkbench(
+        filterSidebarNavByWorkspace(getAccessibleSidebarNav(granted), 'resource'),
+        'asset',
+      ).map((node) => node.id),
+    ).toEqual(['asset-overview'])
+
+    const missingWorkbenchEntry = buildSnapshot(
+      {
+        permissionKeys: ['asset.assets.view'],
+        visibleMenuIds: visibleMenus.map((item) => item.id),
+        visibleMenus,
+      },
+      false,
+    )
+    expect(getAccessibleWorkbenchIds(missingWorkbenchEntry)).not.toContain('asset')
+  })
+})

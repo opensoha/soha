@@ -73,7 +73,7 @@ type clusterCredentialSeed struct {
 // While the stored version matches this constant, the static seed block is
 // skipped entirely. Config-driven sync (admin user, clusters) runs separately
 // during startup so runtime config updates do not depend on replaying defaults.
-const bootstrapSeedVersion = "2026-12-20-delivery-workbench-flat-menus"
+const bootstrapSeedVersion = "2026-12-20-asset-management-workbench"
 
 const bootstrapSeedVersionKey = "bootstrap.seed_version"
 
@@ -439,7 +439,7 @@ func seedRoles(ctx context.Context, db *gorm.DB) error {
 	roleIDs := accessapp.BuiltinRoleIDs()
 	items := make([]roleSeed, 0, len(roleIDs))
 	for _, name := range roleIDs {
-		canonicalPermissionKeys, err := accessapp.CanonicalAssignablePermissionKeys(accessapp.PermissionKeysForRoles([]string{name}))
+		canonicalPermissionKeys, err := accessapp.CanonicalAssignablePermissionKeys(accessapp.DefaultPermissionKeysForRole(name))
 		if err != nil {
 			return fmt.Errorf("canonicalize permission keys for role %s: %w", name, err)
 		}

@@ -47,7 +47,7 @@ describe('menu workbench presentation', () => {
     expect(keys).toContain('space_map.assistant_visits.view_all')
   })
   it('uses the product order and portal label', () => {
-    expect(MENU_WORKBENCH_ORDER.slice(0, 9)).toEqual([
+    expect(MENU_WORKBENCH_ORDER.slice(0, 10)).toEqual([
       'home',
       'space',
       'platform',
@@ -56,6 +56,7 @@ describe('menu workbench presentation', () => {
       'compute',
       'ai',
       'security',
+      'asset',
       'settings',
     ])
     expect(MENU_WORKBENCH_LABELS.home).toBe('门户')

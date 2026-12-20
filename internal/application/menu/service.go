@@ -147,6 +147,8 @@ func moduleForMenu(id, menuPath string) string {
 		return "security"
 	case isDeliveryMenuPath(menuPath):
 		return "delivery"
+	case id == "asset-workbench" || strings.HasPrefix(menuPath, "/assets"):
+		return "asset"
 	default:
 		return ""
 	}

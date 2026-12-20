@@ -3,12 +3,15 @@ package bootstrap
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	accessapp "github.com/opensoha/soha/internal/application/access"
 	appdocker "github.com/opensoha/soha/internal/application/docker"
 	appvirtualization "github.com/opensoha/soha/internal/application/virtualization"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
@@ -947,5 +950,76 @@ func TestReconcileConsolidatedAIMenusReparentsCustomChildrenBeforeDeletingRetire
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatalf("unmet sql expectations: %v", err)
+	}
+}
+
+type captureArg struct {
+	fn func(driver.Value)
+}
+
+func (c captureArg) Match(v driver.Value) bool {
+	c.fn(v)
+	return true
+}
+
+func TestSeedRolesIncludesAssetWorkbenchPermissions(t *testing.T) {
+	if bootstrapSeedVersion == "2026-12-20-delivery-workbench-flat-menus" {
+		t.Fatal("bootstrapSeedVersion must be bumped so existing databases replay seedRoles")
+	}
+	accessapp.SetRolePermissionMatrix(map[string][]string{
+		"admin": {accessapp.PermOverviewView},
+	})
+	t.Cleanup(func() { accessapp.SetRolePermissionMatrix(nil) })
+
+	db, mock := newMockBootstrapDB(t)
+	roleIDs := accessapp.BuiltinRoleIDs()
+	captured := make(map[string][]string, len(roleIDs))
+	args := make([]driver.Value, 0, len(roleIDs)*5)
+	for range roleIDs {
+		var roleID string
+		args = append(args,
+			captureArg{fn: func(v driver.Value) {
+				if s, ok := v.(string); ok {
+					roleID = s
+				}
+			}},
+			sqlmock.AnyArg(),
+			captureArg{fn: func(v driver.Value) {
+				var raw string
+				switch typed := v.(type) {
+				case string:
+					raw = typed
+				case []byte:
+					raw = string(typed)
+				}
+				var keys []string
+				if err := json.Unmarshal([]byte(raw), &keys); err == nil && roleID != "" {
+					captured[roleID] = keys
+				}
+			}},
+			sqlmock.AnyArg(),
+			sqlmock.AnyArg(),
+		)
+	}
+	mock.ExpectExec(`(?s)INSERT INTO roles .*ON CONFLICT \(id\) DO UPDATE SET`).
+		WithArgs(args...).
+		WillReturnResult(sqlmock.NewResult(0, int64(len(roleIDs))))
+
+	if err := seedRoles(context.Background(), db); err != nil {
+		t.Fatalf("seedRoles() error = %v", err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatalf("unmet sql expectations: %v", err)
+	}
+	for _, role := range []string{"admin", "ops", "readonly", "auditor"} {
+		keys, ok := captured[role]
+		if !ok {
+			t.Fatalf("missing persisted role %q in captured args: %v", role, captured)
+		}
+		for _, perm := range []string{accessapp.PermWorkbenchAssetView, accessapp.PermAssetAssetsView} {
+			if !slices.Contains(keys, perm) {
+				t.Errorf("role %q persisted permissions missing %q", role, perm)
+			}
+		}
 	}
 }

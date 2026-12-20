@@ -249,8 +249,8 @@ export const MENU_WORKBENCH_ORDER: MenuWorkbenchSurface[] = [
   'compute',
   'ai',
   'security',
-  'settings',
   'asset',
+  'settings',
   'system',
   'unmapped',
 ]

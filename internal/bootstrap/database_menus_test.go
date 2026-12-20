@@ -8,6 +8,7 @@ import (
 	accessapp "github.com/opensoha/soha/internal/application/access"
 	menuapp "github.com/opensoha/soha/internal/application/menu"
 	domainmenu "github.com/opensoha/soha/internal/domain/menu"
+	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
 )
 
 func TestAllBuiltinMenuSeedsHaveActiveVisibilityRules(t *testing.T) {
@@ -324,5 +325,41 @@ func TestNetworkClassMenuSeedsOrderIngressClassesAfterIngresses(t *testing.T) {
 	}
 	if sorts["network-ingressclasses"] != sorts["network-ingresses"]+1 || sorts["network-gateway-api-gatewayclasses"] != sorts["network-ingressclasses"]+1 {
 		t.Fatal("IngressClasses must immediately follow Ingresses")
+	}
+}
+
+func TestFilterSeedMenusByModulesHandlesAssetAndCMDBAlias(t *testing.T) {
+	hasMenu := func(items []menuSeed, id string) bool {
+		for _, item := range items {
+			if item.ID == id {
+				return true
+			}
+		}
+		return false
+	}
+
+	seeds := defaultMenuSeeds()
+	cases := []struct {
+		name  string
+		asset bool
+		cmdb  bool
+		want  bool
+	}{
+		{name: "asset enabled", asset: true, cmdb: false, want: true},
+		{name: "cmdb alias enabled", asset: false, cmdb: true, want: true},
+		{name: "both disabled", asset: false, cmdb: false, want: false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var modules cfgpkg.ModulesConfig
+			modules.Asset.Enabled = tc.asset
+			modules.CMDB.Enabled = tc.cmdb
+			filtered := filterSeedMenusByModules(seeds, modules)
+			for _, id := range []string{"asset-workbench", "asset-overview", "asset-items", "asset-requests", "asset-audits", "asset-contracts", "asset-settings"} {
+				if got := hasMenu(filtered, id); got != tc.want {
+					t.Errorf("menu %s present = %t, want %t", id, got, tc.want)
+				}
+			}
+		})
 	}
 }
