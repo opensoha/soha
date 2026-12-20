@@ -38,6 +38,17 @@ func TestAllBuiltinMenuSeedsHaveActiveVisibilityRules(t *testing.T) {
 	}
 }
 
+func TestAllBuiltinMenuSeedsHaveUniquePaths(t *testing.T) {
+	seen := make(map[string]string)
+	for _, seed := range defaultMenuSeeds() {
+		if prevID, exists := seen[seed.Path]; exists {
+			t.Errorf("duplicate menu seed path %q shared by %q and %q (violates menus_path_key)", seed.Path, prevID, seed.ID)
+			continue
+		}
+		seen[seed.Path] = seed.ID
+	}
+}
+
 func TestDefaultComputeWorkbenchSectionsDoNotUseObservabilityGrouping(t *testing.T) {
 	for _, item := range defaultMenuSeeds() {
 		switch item.ID {

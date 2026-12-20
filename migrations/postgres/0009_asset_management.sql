@@ -393,12 +393,15 @@ INSERT INTO asset_approval_rules (id, request_kind, approval_mode, require_signo
 ON CONFLICT (request_kind) DO NOTHING;
 
 -- 资产工作台菜单种子（2 级 6 项精简结构）
-INSERT INTO menu_items (id, parent_id, path, label_zh, label_en, icon_key, section, sort_order, enabled, created_at, updated_at) VALUES
-    ('asset-workbench', '', '/assets/overview', '资产工作台', 'Assets', 'package', '', 55, true, now(), now()),
+INSERT INTO public.menus (id, parent_id, path, label_zh, label_en, icon_key, section, sort_order, enabled, created_at, updated_at) VALUES
+    ('asset-workbench', NULL, '/assets', '资产工作台', 'Assets', 'boxes', '', 55, true, now(), now())
+ON CONFLICT DO NOTHING;
+
+INSERT INTO public.menus (id, parent_id, path, label_zh, label_en, icon_key, section, sort_order, enabled, created_at, updated_at) VALUES
     ('asset-overview', 'asset-workbench', '/assets/overview', '资产总览', 'Overview', 'gauge', '', 1, true, now(), now()),
-    ('asset-items', 'asset-workbench', '/assets/items', '资产台账', 'Asset Ledger', 'laptop', '', 2, true, now(), now()),
-    ('asset-requests', 'asset-workbench', '/assets/requests', '流转与签收', 'Requests & Signoff', 'repeat', '', 3, true, now(), now()),
-    ('asset-audits', 'asset-workbench', '/assets/audits', '资产盘点', 'Audits', 'clipboard-check', '', 4, true, now(), now()),
-    ('asset-contracts', 'asset-workbench', '/assets/contracts', '合同与关系', 'Contracts & CMDB', 'file-text', '', 5, true, now(), now()),
+    ('asset-items', 'asset-workbench', '/assets/items', '资产台账', 'Asset Ledger', 'boxes', '', 2, true, now(), now()),
+    ('asset-requests', 'asset-workbench', '/assets/requests', '流转与签收', 'Requests & Signoff', 'clipboard-list', '', 3, true, now(), now()),
+    ('asset-audits', 'asset-workbench', '/assets/audits', '资产盘点', 'Audits', 'inspect', '', 4, true, now(), now()),
+    ('asset-contracts', 'asset-workbench', '/assets/contracts', '合同与关系', 'Contracts & CMDB', 'file-clock', '', 5, true, now(), now()),
     ('asset-settings', 'asset-workbench', '/assets/settings', '资产设置', 'Settings', 'settings', '', 6, true, now(), now())
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT DO NOTHING;
