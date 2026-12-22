@@ -738,11 +738,11 @@ export function AssetItemsPage() {
                     <div className="soha-asset-list-row__meta">
                       <MetadataTag
                         label={labelOf(ANOMALY_KIND_LABELS, a.kind)}
-                        tone={a.severity === 'high' ? 'orange' : 'gold'}
+                        tone={a.severity === 'critical' || a.severity === 'high' ? 'orange' : 'gold'}
                       />
                       <StatusTag
-                        value={a.severity === 'high' ? 'error' : 'warning'}
-                        label={a.severity === 'high' ? '高风险' : '待复核'}
+                        value={a.severity === 'critical' || a.severity === 'high' ? 'error' : 'warning'}
+                        label={a.severity === 'critical' || a.severity === 'high' ? '高风险' : '待复核'}
                       />
                     </div>
                   </div>
