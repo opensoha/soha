@@ -12,6 +12,7 @@ type CLIGrant struct {
 	CodeKeyID             string
 	CodeChallenge         string
 	SourceHash            string
+	ClientID              string
 	ClientVersion         string
 	DeviceName            string
 	RequestedPermissions  []string
@@ -95,6 +96,7 @@ type CLIDeviceDecision struct {
 type CLIDeviceConfirmation struct {
 	GrantID                  string             `json:"grantId"`
 	ConfirmationID           string             `json:"confirmationId"`
+	ClientID                 string             `json:"clientId,omitempty"`
 	DeviceName               string             `json:"deviceName"`
 	ClientVersion            string             `json:"clientVersion"`
 	User                     Principal          `json:"user"`

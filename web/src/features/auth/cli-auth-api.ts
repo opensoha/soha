@@ -1,5 +1,6 @@
 import { api } from '@/services/api-client'
 import type {
+  CLIDeviceConfirmation,
   CLIDeviceConfirmationEnvelope,
   CLIDeviceDecisionRequest,
   CLIDeviceAuthorizationStatusEnvelope,
@@ -7,14 +8,21 @@ import type {
   CLISessionPageEnvelope,
 } from '@opensoha/contracts/gen/ts/sohaapi'
 
+export type DeviceAuthorizationConfirmation = CLIDeviceConfirmation & {
+  clientId?: string
+}
+
 export const cliAuthApi = {
-  inspect: async (input: CLIDeviceInspectRequest, signal: AbortSignal) => {
+  inspect: async (
+    input: CLIDeviceInspectRequest,
+    signal: AbortSignal,
+  ): Promise<DeviceAuthorizationConfirmation> => {
     const response = await api.postWithSignal<CLIDeviceConfirmationEnvelope>(
       '/auth/cli/device-authorizations/inspect',
       input,
       signal,
     )
-    return response.data
+    return response.data as DeviceAuthorizationConfirmation
   },
   decide: async (input: CLIDeviceDecisionRequest, signal: AbortSignal) => {
     const response = await api.postWithSignal<CLIDeviceAuthorizationStatusEnvelope>(

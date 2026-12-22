@@ -321,4 +321,20 @@ describe('CLI browser authorization', () => {
     expect(container.textContent).toContain('codex')
     expect(container.textContent).toContain('soha')
   })
+  it('renders Soha Work branding from URL client hint and authoritative server confirmation', async () => {
+    history.replaceState(null, '', `/auth/device#handle=${'h'.repeat(43)}&client=soha-work`)
+    vi.mocked(cliAuthApi.inspect).mockResolvedValueOnce({
+      ...confirmation(),
+      clientId: 'soha-work',
+      deviceName: 'MacBook-Pro',
+    })
+    await mount()
+    expect(container.textContent).toContain('连接到 Soha Work')
+    expect(container.textContent).toContain('Soha Work 显示的六位验证码')
+    expect(container.textContent).not.toContain('连接到 Soha CLI')
+    await enterCode()
+    expect(container.textContent).toContain('允许 Soha Work 登录？')
+    expect(container.textContent).toContain('批准 Soha Work 登录')
+    expect(container.textContent).toContain('Soha Work · 设备授权')
+  })
 })

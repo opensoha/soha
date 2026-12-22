@@ -6,14 +6,12 @@ import { usePreferencesStore } from '@/stores/preferences-store'
 import { resolveThemeMode } from '@/theme/app-theme'
 import { writeOutcomeUnknown } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
-import type {
-  CLIDeviceConfirmation,
-  CLIDeviceDecisionRequest,
-} from '@opensoha/contracts/gen/ts/sohaapi'
+import type { CLIDeviceDecisionRequest } from '@opensoha/contracts/gen/ts/sohaapi'
 import {
   CheckOutlined,
   CloseOutlined,
   CodeOutlined,
+  DesktopOutlined,
   ExclamationOutlined,
   MoonOutlined,
   SunOutlined,
@@ -24,12 +22,77 @@ import type { FormInstance } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { restoreAuthSession } from './auth-api'
-import { cliAuthApi } from './cli-auth-api'
-import { captureDeviceHandle, clearDeviceHandle } from './device-handle'
+import { cliAuthApi, type DeviceAuthorizationConfirmation } from './cli-auth-api'
+import { captureDeviceHandle, clearDeviceHandle, type DeviceClientID } from './device-handle'
 import { DeviceStepUp } from './device-step-up'
 import './cli-device-page.css'
 
 type Phase = 'code' | 'confirm' | 'mfa' | 'uncertain' | 'approved' | 'denied' | 'closed' | 'expired'
+
+const CLIENT_BRAND_COPY: Record<
+  DeviceClientID,
+  {
+    connectTitle: string
+    connectDesc: string
+    confirmTitle: string
+    confirmDesc: string
+    missingTitle: string
+    missingDesc: string
+    approvedDesc: string
+    deniedDesc: string
+    expiredDesc: string
+    lifetimeNote: string
+    revokeNote: string
+    requestTargetLabel: string
+    standardModeLabel: string
+    versionLabel: string
+    approveButton: string
+    disclaimerNote: string
+    codeLabel: string
+    footer: string
+  }
+> = {
+  'soha-cli': {
+    connectTitle: '连接到 Soha CLI',
+    connectDesc: '输入终端中显示的六位验证码以继续。',
+    confirmTitle: '允许此终端登录？',
+    confirmDesc: '请确认这是你刚刚发起登录的终端。',
+    missingTitle: '请打开终端中的完整登录地址',
+    missingDesc: '返回终端重新运行 soha login，然后打开本次提供的地址。',
+    approvedDesc: '回到终端继续完成登录。你现在可以关闭此页面。',
+    deniedDesc: '回到终端查看结果。需要登录时，请重新发起请求。',
+    expiredDesc: '请回到终端重新发起登录，再打开新的登录地址。',
+    lifetimeNote: '登录请求实际有效期以终端为准。',
+    revokeNote: '需要撤销登录？前往个人中心的 CLI 会话。',
+    requestTargetLabel: '请求登录的终端',
+    standardModeLabel: '标准终端会话',
+    versionLabel: 'CLI 版本',
+    approveButton: '批准此终端登录',
+    disclaimerNote: '终端名称由请求方提供。仅批准你本人发起的请求。',
+    codeLabel: '终端显示的六位验证码',
+    footer: 'Soha CLI · 设备授权',
+  },
+  'soha-work': {
+    connectTitle: '连接到 Soha Work',
+    connectDesc: '输入 Soha Work 中显示的六位验证码以继续。',
+    confirmTitle: '允许 Soha Work 登录？',
+    confirmDesc: '请确认这是你刚刚发起登录的 Soha Work 客户端。',
+    missingTitle: '请打开 Soha Work 中的完整登录地址',
+    missingDesc: '返回 Soha Work 重新发起登录，然后打开本次提供的地址。',
+    approvedDesc: '回到 Soha Work 继续完成登录。你现在可以关闭此页面。',
+    deniedDesc: '回到 Soha Work 查看结果。需要登录时，请重新发起请求。',
+    expiredDesc: '请回到 Soha Work 重新发起登录，再打开新的登录地址。',
+    lifetimeNote: '登录请求实际有效期以客户端为准。',
+    revokeNote: '需要撤销登录？前往个人中心的会话管理。',
+    requestTargetLabel: '请求登录的客户端',
+    standardModeLabel: '标准桌面客户端会话',
+    versionLabel: '客户端版本',
+    approveButton: '批准 Soha Work 登录',
+    disclaimerNote: '客户端名称由请求方提供。仅批准你本人发起的请求。',
+    codeLabel: 'Soha Work 显示的六位验证码',
+    footer: 'Soha Work · 设备授权',
+  },
+}
 
 function sessionLifetime(seconds: number) {
   for (const [unit, label] of [
@@ -56,7 +119,7 @@ export function CLIDevicePage() {
   )
   const [phase, setPhase] = useState<Phase>('code')
   const [code, setCode] = useState('')
-  const [confirmation, setConfirmation] = useState<CLIDeviceConfirmation | null>(null)
+  const [confirmation, setConfirmation] = useState<DeviceAuthorizationConfirmation | null>(null)
   const [error, setError] = useState<Error | null>(null)
   const [pending, setPending] = useState(false)
   const [now, setNow] = useState(Date.now())
@@ -216,9 +279,16 @@ export function CLIDevicePage() {
       decision.current = null
       clearDeviceHandle()
     })
+  const activeClientId: DeviceClientID =
+    confirmation?.clientId === 'soha-work'
+      ? 'soha-work'
+      : confirmation?.clientId === 'soha-cli'
+        ? 'soha-cli'
+        : handle?.clientId ?? 'soha-cli'
+  const copy = CLIENT_BRAND_COPY[activeClientId]
   const terminal = ['approved', 'denied', 'closed'].includes(phase)
   const title = !handle
-    ? '请打开终端中的完整登录地址'
+    ? copy.missingTitle
     : terminal
       ? phase === 'approved'
         ? '已批准登录'
@@ -230,21 +300,21 @@ export function CLIDevicePage() {
         : phase === 'mfa'
           ? '完成安全验证'
           : confirmation
-            ? '允许此终端登录？'
-            : '连接到 Soha CLI'
+            ? copy.confirmTitle
+            : copy.connectTitle
   const description = !handle
-    ? '返回终端重新运行 soha login，然后打开本次提供的地址。'
+    ? copy.missingDesc
     : terminal
       ? phase === 'approved'
-        ? '回到终端继续完成登录。你现在可以关闭此页面。'
-        : '回到终端查看结果。需要登录时，请重新发起请求。'
+        ? copy.approvedDesc
+        : copy.deniedDesc
       : expired
-        ? '请回到终端重新发起登录，再打开新的登录地址。'
+        ? copy.expiredDesc
         : phase === 'mfa'
           ? '验证当前账号后，继续核对你的登录请求。'
           : confirmation
-            ? '请确认这是你刚刚发起登录的终端。'
-            : '输入终端中显示的六位验证码以继续。'
+            ? copy.confirmDesc
+            : copy.connectDesc
   const account =
     confirmation?.user.userName ||
     user?.displayName ||
@@ -319,11 +389,11 @@ export function CLIDevicePage() {
             </span>
           </div>
         ) : !stopped ? (
-          <p className="soha-cli-device-note">登录请求实际有效期以终端为准。</p>
+          <p className="soha-cli-device-note">{copy.lifetimeNote}</p>
         ) : null}
         {stopped ? (
           phase === 'approved' ? (
-            <p className="soha-cli-device-note">需要撤销登录？前往个人中心的 CLI 会话。</p>
+            <p className="soha-cli-device-note">{copy.revokeNote}</p>
           ) : null
         ) : auth === 'checking' ? (
           <div className="soha-cli-device-loading" role="status">
@@ -384,9 +454,13 @@ export function CLIDevicePage() {
             ) : confirmation ? (
               <>
                 <div className="soha-cli-device-request">
-                  <CodeOutlined className="soha-cli-device-terminal" aria-hidden="true" />
+                  {activeClientId === 'soha-work' ? (
+                    <DesktopOutlined className="soha-cli-device-terminal" aria-hidden="true" />
+                  ) : (
+                    <CodeOutlined className="soha-cli-device-terminal" aria-hidden="true" />
+                  )}
                   <div>
-                    <span className="soha-cli-device-account-label">请求登录的终端</span>
+                    <span className="soha-cli-device-account-label">{copy.requestTargetLabel}</span>
                     <strong>{confirmation.deviceName}</strong>
                     <span className="soha-cli-device-instance">{instance}</span>
                   </div>
@@ -421,9 +495,9 @@ export function CLIDevicePage() {
                       <dd>
                         {confirmation.accessMode === 'gateway_only' && confirmation.governedAI
                           ? `仅限 AI 网关 (${confirmation.governedAI.aiClientId} / ${confirmation.governedAI.skillId})`
-                          : '标准终端会话'}
+                          : copy.standardModeLabel}
                       </dd>
-                      <dt>CLI 版本</dt>
+                      <dt>{copy.versionLabel}</dt>
                       <dd>{confirmation.clientVersion}</dd>
                       <dt>请求有效至</dt>
                       <dd>{formatDateTime(confirmation.expiresAt)}</dd>
@@ -467,7 +541,7 @@ export function CLIDevicePage() {
                       loading={pending}
                       onClick={() => void submitDecision('approve')}
                     >
-                      批准此终端登录
+                      {copy.approveButton}
                     </Button>
                     <Button
                       type="text"
@@ -480,9 +554,7 @@ export function CLIDevicePage() {
                     </Button>
                   </div>
                 )}
-                <p className="soha-cli-device-note">
-                  终端名称由请求方提供。仅批准你本人发起的请求。
-                </p>
+                <p className="soha-cli-device-note">{copy.disclaimerNote}</p>
               </>
             ) : (
               <Form
@@ -495,7 +567,7 @@ export function CLIDevicePage() {
               >
                 <Form.Item
                   name="code"
-                  label="终端显示的六位验证码"
+                  label={copy.codeLabel}
                   normalize={(value: string) => value.replace(/[ \t\r\n]/g, '')}
                   rules={[
                     {
@@ -530,7 +602,7 @@ export function CLIDevicePage() {
             )}
           </>
         )}
-        <footer className="soha-cli-device-footer">Soha CLI · 设备授权</footer>
+        <footer className="soha-cli-device-footer">{copy.footer}</footer>
         </section>
       </div>
     </main>

@@ -15,6 +15,13 @@ import (
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
+func normalizeCLIGrantClientID(raw string) string {
+	if raw == "soha-work" {
+		return "soha-work"
+	}
+	return "soha-cli"
+}
+
 func (s *Service) CreateCLIDeviceAuthorization(ctx context.Context, input domainidentity.CLIDeviceCreate, source string) (domainidentity.CLIDeviceAuthorization, error) {
 	if err := s.cliAvailable(true); err != nil {
 		return domainidentity.CLIDeviceAuthorization{}, err
@@ -52,7 +59,8 @@ func (s *Service) CreateCLIDeviceAuthorization(ctx context.Context, input domain
 	}
 	cfg := s.authConfig().CLI
 	now := s.cliNow().UTC()
-	grant := domainidentity.CLIGrant{ID: uuid.NewString(), DeviceHash: cliHash(device), HandleHash: cliHash(handle), CodeHash: codeHash, CodeKeyID: keys.Active().ID(), CodeChallenge: input.CodeChallenge, SourceHash: sourceHash, DeviceName: input.DeviceName, ClientVersion: input.ClientVersion, RequestedPermissions: input.PermissionKeys, AccessMode: input.AccessMode, GovernedAI: domainidentity.CloneGovernedAIBinding(input.GovernedAI), State: "pending", PollInterval: int(cfg.PollInterval / time.Second), ExpiresAt: now.Add(cfg.DeviceTTL)}
+	clientID := normalizeCLIGrantClientID(input.ClientID)
+	grant := domainidentity.CLIGrant{ID: uuid.NewString(), DeviceHash: cliHash(device), HandleHash: cliHash(handle), CodeHash: codeHash, CodeKeyID: keys.Active().ID(), CodeChallenge: input.CodeChallenge, SourceHash: sourceHash, ClientID: clientID, DeviceName: input.DeviceName, ClientVersion: input.ClientVersion, RequestedPermissions: input.PermissionKeys, AccessMode: input.AccessMode, GovernedAI: domainidentity.CloneGovernedAIBinding(input.GovernedAI), State: "pending", PollInterval: int(cfg.PollInterval / time.Second), ExpiresAt: now.Add(cfg.DeviceTTL)}
 	var businessErr error
 	err = s.cliState.WithinCLITransaction(ctx, func(ctx context.Context) error {
 		// Check the source first so an already limited source cannot consume
@@ -83,7 +91,11 @@ func (s *Service) CreateCLIDeviceAuthorization(ctx context.Context, input domain
 	if err != nil {
 		return domainidentity.CLIDeviceAuthorization{}, err
 	}
-	uri.Fragment = "handle=" + handle
+	if clientID == "soha-work" {
+		uri.Fragment = "handle=" + handle + "&client=" + url.QueryEscape(clientID)
+	} else {
+		uri.Fragment = "handle=" + handle
+	}
 	_ = s.recordAudit(ctx, domainidentity.Principal{}, "cli.device.create", "success", "CLI device authorization created", map[string]any{"grantId": grant.ID})
 	return domainidentity.CLIDeviceAuthorization{GrantID: grant.ID, DeviceCode: device, UserCode: code, VerificationURI: uri.String(), ExpiresIn: int(cfg.DeviceTTL / time.Second), ExpiresAt: grant.ExpiresAt, Interval: grant.PollInterval}, nil
 }
@@ -185,7 +197,7 @@ func (s *Service) InspectCLIDeviceAuthorization(ctx context.Context, principal d
 		if e := s.cliState.SaveCLIGrant(ctx, grant); e != nil {
 			return e
 		}
-		result = domainidentity.CLIDeviceConfirmation{GrantID: grant.ID, ConfirmationID: confirmation, DeviceName: grant.DeviceName, ClientVersion: grant.ClientVersion, User: current, PermissionKeys: permissions, ExpiresAt: grant.ExpiresAt, ConfirmationExpiresAt: grant.ConfirmationExpiresAt, SessionAbsoluteExpiresIn: int(s.authConfig().CLI.AbsoluteTTL / time.Second), AccessMode: accessMode, GovernedAI: domainidentity.CloneGovernedAIBinding(governedAI)}
+		result = domainidentity.CLIDeviceConfirmation{GrantID: grant.ID, ConfirmationID: confirmation, ClientID: normalizeCLIGrantClientID(grant.ClientID), DeviceName: grant.DeviceName, ClientVersion: grant.ClientVersion, User: current, PermissionKeys: permissions, ExpiresAt: grant.ExpiresAt, ConfirmationExpiresAt: grant.ConfirmationExpiresAt, SessionAbsoluteExpiresIn: int(s.authConfig().CLI.AbsoluteTTL / time.Second), AccessMode: accessMode, GovernedAI: domainidentity.CloneGovernedAIBinding(governedAI)}
 		return nil
 	})
 	if err != nil {

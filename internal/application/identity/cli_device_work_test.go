@@ -26,6 +26,9 @@ func TestSohaWorkDeviceFlowAcceptedAndExchanged(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateCLIDeviceAuthorization(soha-work) failed: %v", err)
 	}
+	if !strings.Contains(authz.VerificationURI, "&client=soha-work") {
+		t.Fatalf("expected VerificationURI to include &client=soha-work, got %q", authz.VerificationURI)
+	}
 	handle := extractHandleFromVerificationURI(t, authz.VerificationURI)
 	confirmation, err := service.InspectCLIDeviceAuthorization(t.Context(), browserPrincipal, browserAccess, "https://soha.example", "127.0.0.1", domainidentity.CLIDeviceInspect{
 		VerificationHandle: handle,
@@ -33,6 +36,9 @@ func TestSohaWorkDeviceFlowAcceptedAndExchanged(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("InspectCLIDeviceAuthorization failed: %v", err)
+	}
+	if confirmation.ClientID != "soha-work" {
+		t.Fatalf("expected confirmation.ClientID=soha-work, got %q", confirmation.ClientID)
 	}
 	status, err := service.DecideCLIDeviceAuthorization(t.Context(), browserPrincipal, browserAccess, "https://soha.example", "127.0.0.1", domainidentity.CLIDeviceDecision{
 		VerificationHandle: handle,
