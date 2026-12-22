@@ -1,5 +1,6 @@
 import { ContextFeedback } from '@/components/context-feedback'
 import { ManagementRefreshButton, ManagementToolbarSearch } from '@/components/management-list'
+import { MarkdownContent, markdownToPlainText } from '@/components/markdown-content'
 import {
   hiddenModalHeaderStyle,
   operationModalStyles,
@@ -82,6 +83,7 @@ export function AnnouncementsPage() {
   const [receiptKeyword, setReceiptKeyword] = useState('')
   const [receiptPage, setReceiptPage] = useState(1)
   const [statusView, setStatusView] = useState('all')
+  const [contentEditorMode, setContentEditorMode] = useState<'write' | 'preview'>('write')
   const permissionSnapshot = readableQueryData(permissionSnapshotQuery)?.data
   const canCreateAnnouncement = hasPermission(permissionSnapshot, 'system.announcements.create')
   const canUpdateAnnouncement = hasPermission(permissionSnapshot, 'system.announcements.update')
@@ -90,6 +92,7 @@ export function AnnouncementsPage() {
   const canWithdrawAnnouncement = hasPermission(permissionSnapshot, 'system.announcements.withdraw')
   const canSaveAnnouncement = editing ? canUpdateAnnouncement : canCreateAnnouncement
   const [announcementForm] = Form.useForm()
+  const watchedContent = Form.useWatch('content', announcementForm) as string | undefined
 
   const announcementQuery = useQuery(systemQueries.announcements())
   const announcements = readableQueryData(announcementQuery) ?? []
@@ -165,6 +168,7 @@ export function AnnouncementsPage() {
             setRangePickerOpen(false)
             setEditing(null)
             setDurationPreset('custom')
+            setContentEditorMode('write')
           },
         },
       )
@@ -174,6 +178,7 @@ export function AnnouncementsPage() {
           setModalVisible(false)
           setRangePickerOpen(false)
           setDurationPreset('custom')
+          setContentEditorMode('write')
         },
       })
     }
@@ -278,6 +283,7 @@ export function AnnouncementsPage() {
                 onClick: () => {
                   setEditing(record)
                   setDurationPreset('custom')
+                  setContentEditorMode('write')
                   setModalVisible(true)
                 },
               },
@@ -362,6 +368,7 @@ export function AnnouncementsPage() {
                 onClick={() => {
                   setEditing(null)
                   setDurationPreset('one-day')
+                  setContentEditorMode('write')
                   setModalVisible(true)
                 }}
               >
@@ -416,7 +423,7 @@ export function AnnouncementsPage() {
                         className="soha-system-announcement-content"
                         ellipsis={{ rows: 2 }}
                       >
-                        {record.content}
+                        {markdownToPlainText(record.content)}
                       </Paragraph>
                       <div className="soha-list-row-extra">
                         <div className="soha-system-announcement-extra">
@@ -446,6 +453,7 @@ export function AnnouncementsPage() {
           setRangePickerOpen(false)
           setEditing(null)
           setDurationPreset('custom')
+          setContentEditorMode('write')
         }}
         onOk={() => announcementForm.submit()}
         okText={editing ? '更新' : '创建'}
@@ -498,11 +506,44 @@ export function AnnouncementsPage() {
             <Input />
           </Form.Item>
           <Form.Item
-            name="content"
             label="内容"
-            rules={[{ required: true, message: '请输入内容' }]}
+            extra="支持 Markdown（标题、加粗、列表、引用、表格、代码块、链接）与 Emoji 表情"
           >
-            <Input.TextArea rows={4} />
+            <div className="soha-system-announcement-editor">
+              <div className="soha-system-announcement-editor-toolbar">
+                <Segmented<'write' | 'preview'>
+                  aria-label="公告正文编辑模式"
+                  options={[
+                    { label: '编辑', value: 'write' },
+                    { label: '预览', value: 'preview' },
+                  ]}
+                  size="small"
+                  value={contentEditorMode}
+                  onChange={setContentEditorMode}
+                />
+              </div>
+              <div className={contentEditorMode === 'preview' ? 'is-hidden' : undefined}>
+                <Form.Item
+                  name="content"
+                  noStyle
+                  rules={[{ required: true, message: '请输入内容' }]}
+                >
+                  <Input.TextArea
+                    rows={7}
+                    placeholder={'支持 Markdown 语法与 Emoji，例如：\n### 🎉 公告标题\n- **重点事项**：说明内容'}
+                  />
+                </Form.Item>
+              </div>
+              {contentEditorMode === 'preview' ? (
+                <div className="soha-system-announcement-editor-preview">
+                  {watchedContent?.trim() ? (
+                    <MarkdownContent content={watchedContent} />
+                  ) : (
+                    <Text type="secondary">暂无正文内容可预览</Text>
+                  )}
+                </div>
+              ) : null}
+            </div>
           </Form.Item>
           <Form.Item name="level" label="级别">
             <Select
@@ -615,7 +656,7 @@ export function AnnouncementsPage() {
               title="正文内容"
               className="soha-system-announcement-preview-content"
             >
-              <Paragraph>{previewing.content}</Paragraph>
+              <MarkdownContent content={previewing.content} />
             </Card>
           </Space>
         ) : null}

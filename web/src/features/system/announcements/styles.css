@@ -35,6 +35,32 @@
   overflow-wrap: anywhere;
 }
 
+.soha-system-announcement-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.soha-system-announcement-editor-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.soha-system-announcement-editor .is-hidden {
+  display: none;
+}
+
+.soha-system-announcement-editor-preview {
+  min-height: 162px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--soha-border-color);
+  border-radius: 6px;
+  background: var(--soha-slot);
+}
+
 .soha-system-announcement-range-popup .ant-picker-footer {
   display: flex;
   align-items: center;

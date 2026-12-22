@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { AnimatedIcon } from '@/components/animated-icon'
 import { HeaderActionButton } from '@/components/header-action-button'
 import { ManagementState } from '@/components/management-list'
+import { MarkdownContent, markdownToPlainText } from '@/components/markdown-content'
 import { useAuthStore } from '@/stores/auth-store'
 import { localeText, useI18n } from '@/i18n'
 import type { LocaleCode } from '@/i18n'
@@ -78,14 +79,14 @@ function AnnouncementList({
             </Space>
             <Space orientation="vertical" size={4} style={{ width: '100%' }}>
               <Paragraph
-                style={{ marginBottom: 0, whiteSpace: 'pre-wrap' }}
+                style={{ marginBottom: 0 }}
                 ellipsis={{
                   rows: 2,
                   expandable: true,
                   symbol: localeText(localeCode, '展开', 'Expand'),
                 }}
               >
-                {item.content}
+                {markdownToPlainText(item.content)}
               </Paragraph>
               <Text type="secondary">{formatAnnouncementTime(item)}</Text>
             </Space>
@@ -263,6 +264,7 @@ function SessionAnnouncementBell({ compact = false }: { compact?: boolean }) {
       <Modal
         open={Boolean(modalItem)}
         title={modalItem?.title || localeText(localeCode, '公告', 'Announcement')}
+        width={600}
         onCancel={() => setModalID(null)}
         footer={[
           <Button key="close" onClick={() => setModalID(null)}>
@@ -290,9 +292,7 @@ function SessionAnnouncementBell({ compact = false }: { compact?: boolean }) {
               {levelTag(modalItem.level, localeCode)}
               <Text type="secondary">{formatAnnouncementTime(modalItem)}</Text>
             </Space>
-            <Paragraph style={{ marginBottom: 0, whiteSpace: 'pre-wrap' }}>
-              {modalItem.content}
-            </Paragraph>
+            <MarkdownContent content={modalItem.content} />
           </Space>
         ) : null}
       </Modal>
