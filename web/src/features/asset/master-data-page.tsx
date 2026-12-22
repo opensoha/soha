@@ -6,7 +6,9 @@ import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag } from '@/components/status-tag'
 import { TableCellText } from '@/components/table-cell-content'
 import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
+import { matchesCompiledSearch, useResourceSearch } from '@/utils/resource-search'
 import { AssetAdminTable } from './asset-admin-table'
+import { compareText, formatMatchSummary } from './asset-sort'
 import {
   AUDIT_TRACK_LABELS,
   LOCATION_KIND_LABELS,
@@ -23,7 +25,7 @@ type MasterDataTabKey = 'categories' | 'locations'
 
 export function AssetMasterDataPage() {
   const [tab, setTab] = useState<MasterDataTabKey>('categories')
-  const [search, setSearch] = useState('')
+  const search = useResourceSearch()
   const [catOpen, setCatOpen] = useState(false)
   const [locOpen, setLocOpen] = useState(false)
   const [catForm] = Form.useForm()
@@ -33,35 +35,60 @@ export function AssetMasterDataPage() {
   const categoriesQuery = useQuery(assetQueries.categories())
   const locationsQuery = useQuery(assetQueries.locations())
 
-  const filteredCategories = useMemo(() => {
-    const list = categoriesQuery.data ?? []
-    const kw = search.trim().toLowerCase()
-    if (!kw) return list
-    return list.filter((it) =>
-      [it.code, it.name, labelOf(TRACKING_MODE_LABELS, it.defaultTrackingMode)].some((v) =>
-        String(v ?? '').toLowerCase().includes(kw),
-      ),
-    )
-  }, [categoriesQuery.data, search])
+  const allCategories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data])
+  const allLocations = useMemo(() => locationsQuery.data ?? [], [locationsQuery.data])
 
-  const filteredLocations = useMemo(() => {
-    const list = locationsQuery.data ?? []
-    const kw = search.trim().toLowerCase()
-    if (!kw) return list
-    return list.filter((it) =>
-      [it.code, it.name, it.fullPath, it.locationQrCode].some((v) =>
-        String(v ?? '').toLowerCase().includes(kw),
+  const filteredCategories = useMemo(
+    () =>
+      allCategories.filter((it) =>
+        matchesCompiledSearch(
+          [
+            it.code,
+            it.name,
+            it.defaultTrackingMode,
+            labelOf(TRACKING_MODE_LABELS, it.defaultTrackingMode),
+            it.defaultAuditTrack,
+            labelOf(AUDIT_TRACK_LABELS, it.defaultAuditTrack),
+          ],
+          search.compiled,
+        ),
       ),
-    )
-  }, [locationsQuery.data, search])
+    [allCategories, search.compiled],
+  )
+
+  const filteredLocations = useMemo(
+    () =>
+      allLocations.filter((it) =>
+        matchesCompiledSearch(
+          [
+            it.code,
+            it.name,
+            it.fullPath,
+            it.kind,
+            labelOf(LOCATION_KIND_LABELS, it.kind),
+            it.locationQrCode,
+          ],
+          search.compiled,
+        ),
+      ),
+    [allLocations, search.compiled],
+  )
 
   const sharedToolbar = (
     <WorkbenchListToolbar
       inline
       search={{
-        value: search,
-        onChange: setSearch,
-        placeholder: tab === 'categories' ? '搜索分类编码或名称' : '搜索位置编码、路径或房间码',
+        value: search.keyword,
+        onChange: search.setKeyword,
+        allowRegex: true,
+        regexMode: search.regexMode,
+        onRegexModeChange: search.setRegexMode,
+        invalid: search.compiled.invalid,
+        invalidMessage: search.compiled.error,
+        placeholder:
+          tab === 'categories'
+            ? '搜索分类编码、名称或轨道（支持正则）'
+            : '搜索位置编码、路径、类型或房间码（支持正则）',
         ariaLabel: tab === 'categories' ? '搜索资产分类' : '搜索位置',
       }}
       segments={{
@@ -83,7 +110,7 @@ export function AssetMasterDataPage() {
           tableId="categories"
           rowKey="id"
           toolbar={sharedToolbar}
-          toolbarSummary={`共 ${filteredCategories.length} 项`}
+          toolbarSummary={formatMatchSummary(filteredCategories.length, allCategories.length)}
           onRefresh={() => void categoriesQuery.refetch()}
           refreshing={categoriesQuery.isFetching}
           error={categoriesQuery.error}
@@ -109,6 +136,7 @@ export function AssetMasterDataPage() {
               key: 'code',
               width: 160,
               minWidth: 120,
+              sorter: (a: { code: string }, b: { code: string }) => compareText(a.code, b.code),
               render: (value: string) => <TableCellText value={value} />,
             },
             {
@@ -117,6 +145,7 @@ export function AssetMasterDataPage() {
               key: 'name',
               width: 240,
               minWidth: 140,
+              sorter: (a: { name: string }, b: { name: string }) => compareText(a.name, b.name),
               render: (value: string) => <TableCellText value={value} />,
             },
             {
@@ -125,6 +154,14 @@ export function AssetMasterDataPage() {
               key: 'defaultTrackingMode',
               width: 140,
               minWidth: 110,
+              sorter: (
+                a: { defaultTrackingMode: string },
+                b: { defaultTrackingMode: string },
+              ) =>
+                compareText(
+                  labelOf(TRACKING_MODE_LABELS, a.defaultTrackingMode),
+                  labelOf(TRACKING_MODE_LABELS, b.defaultTrackingMode),
+                ),
               render: (value: string) => (
                 <MetadataTag label={labelOf(TRACKING_MODE_LABELS, value)} tone="blue" />
               ),
@@ -135,6 +172,11 @@ export function AssetMasterDataPage() {
               key: 'defaultAuditTrack',
               width: 150,
               minWidth: 116,
+              sorter: (a: { defaultAuditTrack: string }, b: { defaultAuditTrack: string }) =>
+                compareText(
+                  labelOf(AUDIT_TRACK_LABELS, a.defaultAuditTrack),
+                  labelOf(AUDIT_TRACK_LABELS, b.defaultAuditTrack),
+                ),
               render: (value: string) => (
                 <MetadataTag label={labelOf(AUDIT_TRACK_LABELS, value)} tone="cyan" />
               ),
@@ -148,7 +190,7 @@ export function AssetMasterDataPage() {
           tableId="locations"
           rowKey="id"
           toolbar={sharedToolbar}
-          toolbarSummary={`共 ${filteredLocations.length} 项`}
+          toolbarSummary={formatMatchSummary(filteredLocations.length, allLocations.length)}
           onRefresh={() => void locationsQuery.refetch()}
           refreshing={locationsQuery.isFetching}
           error={locationsQuery.error}
@@ -174,6 +216,7 @@ export function AssetMasterDataPage() {
               key: 'code',
               width: 160,
               minWidth: 120,
+              sorter: (a: { code: string }, b: { code: string }) => compareText(a.code, b.code),
               render: (value: string) => <TableCellText value={value} />,
             },
             {
@@ -182,6 +225,8 @@ export function AssetMasterDataPage() {
               key: 'fullPath',
               width: 280,
               minWidth: 160,
+              sorter: (a: { fullPath: string }, b: { fullPath: string }) =>
+                compareText(a.fullPath, b.fullPath),
               render: (value: string) => <TableCellText value={value} />,
             },
             {
@@ -190,6 +235,11 @@ export function AssetMasterDataPage() {
               key: 'kind',
               width: 140,
               minWidth: 108,
+              sorter: (a: { kind: string }, b: { kind: string }) =>
+                compareText(
+                  labelOf(LOCATION_KIND_LABELS, a.kind),
+                  labelOf(LOCATION_KIND_LABELS, b.kind),
+                ),
               render: (value: string) => (
                 <MetadataTag label={labelOf(LOCATION_KIND_LABELS, value)} tone="purple" />
               ),
@@ -200,6 +250,8 @@ export function AssetMasterDataPage() {
               key: 'locationQrCode',
               width: 180,
               minWidth: 130,
+              sorter: (a: { locationQrCode?: string }, b: { locationQrCode?: string }) =>
+                compareText(a.locationQrCode, b.locationQrCode),
               render: (value?: string) => (value ? <Text code>{value}</Text> : '—'),
             },
           ]}

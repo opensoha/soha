@@ -7,7 +7,9 @@ import { ReadFeedback } from '@/components/request-feedback'
 import { StatusTag } from '@/components/status-tag'
 import { TableCellText } from '@/components/table-cell-content'
 import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
+import { matchesCompiledSearch, useResourceSearch } from '@/utils/resource-search'
 import { AssetAdminTable } from './asset-admin-table'
+import { compareMoney, compareNumber, compareText, formatMatchSummary } from './asset-sort'
 import { assetQueries } from './queries'
 import { formatMoneyCents } from './types'
 import './asset.css'
@@ -15,21 +17,22 @@ import './asset.css'
 const { Text } = Typography
 
 export function AssetLeaseWastePage() {
-  const [search, setSearch] = useState('')
+  const search = useResourceSearch()
   const [offlineDays, setOfflineDays] = useState(30)
   const wasteQuery = useQuery(assetQueries.leaseWaste(offlineDays))
   const waste = wasteQuery.data
 
-  const filteredWasteItems = useMemo(() => {
-    const items = waste?.items ?? []
-    const kw = search.trim().toLowerCase()
-    if (!kw) return items
-    return items.filter((it) =>
-      [it.assetCode, it.name, it.holderUserId, it.reason].some((v) =>
-        String(v ?? '').toLowerCase().includes(kw),
+  const allWasteItems = useMemo(() => waste?.items ?? [], [waste?.items])
+  const filteredWasteItems = useMemo(
+    () =>
+      allWasteItems.filter((it) =>
+        matchesCompiledSearch(
+          [it.assetCode, it.name, it.holderUserId, it.reason],
+          search.compiled,
+        ),
       ),
-    )
-  }, [waste?.items, search])
+    [allWasteItems, search.compiled],
+  )
 
   const columns = [
     {
@@ -38,6 +41,8 @@ export function AssetLeaseWastePage() {
       key: 'assetCode',
       width: 164,
       minWidth: 120,
+      sorter: (a: { assetCode: string }, b: { assetCode: string }) =>
+        compareText(a.assetCode, b.assetCode),
       render: (value: string) => <TableCellText value={value} />,
     },
     {
@@ -46,6 +51,7 @@ export function AssetLeaseWastePage() {
       key: 'name',
       width: 220,
       minWidth: 140,
+      sorter: (a: { name: string }, b: { name: string }) => compareText(a.name, b.name),
       render: (value: string) => <TableCellText value={value} />,
     },
     {
@@ -54,6 +60,8 @@ export function AssetLeaseWastePage() {
       key: 'holderUserId',
       width: 136,
       minWidth: 100,
+      sorter: (a: { holderUserId?: string }, b: { holderUserId?: string }) =>
+        compareText(a.holderUserId, b.holderUserId),
       render: (value?: string) => <TableCellText value={value || '—'} />,
     },
     {
@@ -62,6 +70,8 @@ export function AssetLeaseWastePage() {
       key: 'offlineDays',
       width: 110,
       minWidth: 92,
+      sorter: (a: { offlineDays: number }, b: { offlineDays: number }) =>
+        compareNumber(a.offlineDays, b.offlineDays),
       render: (days: number) => (
         <StatusTag value={days >= offlineDays ? 'warning' : 'unknown'} label={`${days} 天`} />
       ),
@@ -72,13 +82,25 @@ export function AssetLeaseWastePage() {
       key: 'reason',
       width: 220,
       minWidth: 140,
+      sorter: (a: { reason: string }, b: { reason: string }) => compareText(a.reason, b.reason),
       render: (value: string) => <TableCellText value={value} />,
     },
     {
       title: '月浪费租金',
+      dataIndex: 'monthlyCostCents',
       key: 'monthlyCostCents',
       width: 136,
       minWidth: 108,
+      sorter: (
+        a: { monthlyCostCents?: number | null },
+        b: { monthlyCostCents?: number | null },
+      ) =>
+        compareMoney(
+          a.monthlyCostCents,
+          waste?.financialRedacted,
+          b.monthlyCostCents,
+          waste?.financialRedacted,
+        ),
       render: (_: unknown, record: { monthlyCostCents?: number | null }) => (
         <TableCellText
           value={formatMoneyCents(record.monthlyCostCents, waste?.financialRedacted)}
@@ -130,9 +152,14 @@ export function AssetLeaseWastePage() {
           <WorkbenchListToolbar
             inline
             search={{
-              value: search,
-              onChange: setSearch,
-              placeholder: '搜索资产编号、名称或使用人',
+              value: search.keyword,
+              onChange: search.setKeyword,
+              allowRegex: true,
+              regexMode: search.regexMode,
+              onRegexModeChange: search.setRegexMode,
+              invalid: search.compiled.invalid,
+              invalidMessage: search.compiled.error,
+              placeholder: '搜索资产编号、名称、使用人或原因（支持正则）',
               ariaLabel: '搜索闲置租入设备',
             }}
             leadingExtra={
@@ -148,7 +175,7 @@ export function AssetLeaseWastePage() {
             }
           />
         }
-        toolbarSummary={`共 ${filteredWasteItems.length} 项`}
+        toolbarSummary={formatMatchSummary(filteredWasteItems.length, allWasteItems.length)}
         onRefresh={() => void wasteQuery.refetch()}
         refreshing={wasteQuery.isFetching}
       />

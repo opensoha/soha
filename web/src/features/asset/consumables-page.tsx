@@ -7,30 +7,38 @@ import { StatusTag } from '@/components/status-tag'
 import { TableCellText } from '@/components/table-cell-content'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
+import { matchesCompiledSearch, useResourceSearch } from '@/utils/resource-search'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { AssetAdminTable } from './asset-admin-table'
+import { compareNumber, compareText, formatMatchSummary } from './asset-sort'
 import { useAssetMutations } from './mutations'
 import { assetQueries } from './queries'
 import type { ConsumableStock } from './types'
 import './asset.css'
 
 export function AssetConsumablesPage() {
-  const [search, setSearch] = useState('')
+  const search = useResourceSearch()
   const [moveStock, setMoveStock] = useState<ConsumableStock | null>(null)
   const [moveForm] = Form.useForm()
   const mutations = useAssetMutations()
   const consumablesQuery = useQuery(assetQueries.consumables())
 
-  const filteredConsumables = useMemo(() => {
-    const list = consumablesQuery.data ?? []
-    const kw = search.trim().toLowerCase()
-    if (!kw) return list
-    return list.filter((it) =>
-      [it.assetName, it.warehouseName, it.unit].some((v) =>
-        String(v ?? '').toLowerCase().includes(kw),
+  const allConsumables = useMemo(() => consumablesQuery.data ?? [], [consumablesQuery.data])
+  const filteredConsumables = useMemo(
+    () =>
+      allConsumables.filter((it) =>
+        matchesCompiledSearch(
+          [
+            it.assetName,
+            it.warehouseName,
+            it.unit,
+            it.lowStock ? '低库存' : '充足',
+          ],
+          search.compiled,
+        ),
       ),
-    )
-  }, [consumablesQuery.data, search])
+    [allConsumables, search.compiled],
+  )
 
   const columns = [
     {
@@ -39,6 +47,7 @@ export function AssetConsumablesPage() {
       key: 'assetName',
       width: 240,
       minWidth: 160,
+      sorter: (a: ConsumableStock, b: ConsumableStock) => compareText(a.assetName, b.assetName),
       render: (value?: string) => <TableCellText value={value} />,
     },
     {
@@ -47,6 +56,8 @@ export function AssetConsumablesPage() {
       key: 'warehouseName',
       width: 180,
       minWidth: 120,
+      sorter: (a: ConsumableStock, b: ConsumableStock) =>
+        compareText(a.warehouseName, b.warehouseName),
       render: (value?: string) => <TableCellText value={value} />,
     },
     {
@@ -55,6 +66,7 @@ export function AssetConsumablesPage() {
       key: 'quantity',
       width: 140,
       minWidth: 110,
+      sorter: (a: ConsumableStock, b: ConsumableStock) => compareNumber(a.quantity, b.quantity),
       render: (value: number, record: ConsumableStock) => (
         <StatusTag
           value={record.lowStock ? 'error' : 'healthy'}
@@ -68,6 +80,8 @@ export function AssetConsumablesPage() {
       key: 'safetyStock',
       width: 120,
       minWidth: 96,
+      sorter: (a: ConsumableStock, b: ConsumableStock) =>
+        compareNumber(a.safetyStock, b.safetyStock),
       render: (value: number) => <TableCellText value={value} />,
     },
     {
@@ -108,14 +122,19 @@ export function AssetConsumablesPage() {
           <WorkbenchListToolbar
             inline
             search={{
-              value: search,
-              onChange: setSearch,
-              placeholder: '搜索耗材名称或仓库',
+              value: search.keyword,
+              onChange: search.setKeyword,
+              allowRegex: true,
+              regexMode: search.regexMode,
+              onRegexModeChange: search.setRegexMode,
+              invalid: search.compiled.invalid,
+              invalidMessage: search.compiled.error,
+              placeholder: '搜索耗材名称、仓库或库存状态（支持正则）',
               ariaLabel: '搜索耗材库存',
             }}
           />
         }
-        toolbarSummary={`共 ${filteredConsumables.length} 项`}
+        toolbarSummary={formatMatchSummary(filteredConsumables.length, allConsumables.length)}
         onRefresh={() => void consumablesQuery.refetch()}
         refreshing={consumablesQuery.isFetching}
         rowClassName={(record: ConsumableStock) =>

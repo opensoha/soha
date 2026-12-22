@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Input, Segmented, type SegmentedProps } from 'antd'
+import { Input, Segmented, Tooltip, type SegmentedProps } from 'antd'
 import { AnimatedIcon } from './animated-icon'
 import { ManagementRefreshButton } from './management-list'
 import { localeText, useI18n } from '@/i18n'
@@ -12,6 +12,11 @@ export interface WorkbenchToolbarSearchConfig {
   placeholder?: string
   ariaLabel?: string
   className?: string
+  allowRegex?: boolean
+  regexMode?: boolean
+  onRegexModeChange?: (next: boolean) => void
+  invalid?: boolean
+  invalidMessage?: string | null
 }
 
 export interface WorkbenchListToolbarProps {
@@ -51,13 +56,46 @@ export function WorkbenchListToolbar({
     search?.placeholder ?? localeText(localeCode, '搜索名称或关键字', 'Search resources')
   const resolvedRefreshLabel = refreshLabel ?? localeText(localeCode, '刷新列表', 'Refresh')
 
+  const zh = localeCode === 'zh_CN'
+  const showRegexToggle = Boolean(search?.allowRegex || search?.onRegexModeChange)
+  const regexLabel = zh ? '使用正则表达式' : 'Use regular expression'
+  const regexTooltipTitle = search?.invalid
+    ? zh
+      ? `正则表达式无效${search.invalidMessage ? `：${search.invalidMessage}` : ''}`
+      : `Invalid regular expression${search.invalidMessage ? `: ${search.invalidMessage}` : ''}`
+    : regexLabel
+
+  const searchSuffix =
+    search && showRegexToggle ? (
+      <Tooltip title={regexTooltipTitle} styles={{ root: { pointerEvents: 'none' } }}>
+        <button
+          type="button"
+          aria-label={regexLabel}
+          aria-pressed={Boolean(search.regexMode)}
+          className={[
+            'soha-regex-toggle',
+            search.regexMode ? 'is-active' : '',
+            search.invalid ? 'is-invalid' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => search.onRegexModeChange?.(!search.regexMode)}
+        >
+          .*
+        </button>
+      </Tooltip>
+    ) : undefined
+
   const controls = (
     <>
       {search ? (
         <Input
           allowClear
+          status={search.invalid ? 'error' : undefined}
           value={search.value}
           prefix={<AnimatedIcon name="search" />}
+          suffix={searchSuffix}
           placeholder={resolvedPlaceholder}
           aria-label={search.ariaLabel ?? resolvedPlaceholder}
           className={['soha-workbench-toolbar__search', search.className].filter(Boolean).join(' ')}

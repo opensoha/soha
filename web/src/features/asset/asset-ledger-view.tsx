@@ -8,9 +8,16 @@ import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableCellText } from '@/components/table-cell-content'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
+import { matchesCompiledSearch, useResourceSearch } from '@/utils/resource-search'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
 import { AssetAdminTable } from './asset-admin-table'
+import {
+  compareDate,
+  compareMoney,
+  compareText,
+  formatMatchSummary,
+} from './asset-sort'
 import {
   HEALTH_LABELS,
   IDENTIFIER_KIND_LABELS,
@@ -41,19 +48,19 @@ const LEDGER_META: Record<
   fixed: {
     testId: 'asset-fixed-page',
     searchLabel: '搜索固定资产',
-    placeholder: '搜索资产编号、名称或使用人',
+    placeholder: '搜索编号、名称、品牌型号、状态或使用人（支持正则）',
     defaultOwnership: 'owned',
   },
   it: {
     testId: 'asset-it-page',
     searchLabel: '搜索 IT 终端',
-    placeholder: '搜索终端编号、名称或使用人',
+    placeholder: '搜索编号、名称、品牌型号、状态或使用人（支持正则）',
     defaultOwnership: 'owned',
   },
   leased: {
     testId: 'asset-leased-page',
     searchLabel: '搜索租赁资产',
-    placeholder: '搜索租赁资产编号、名称或使用人',
+    placeholder: '搜索编号、名称、品牌型号、状态或使用人（支持正则）',
     defaultOwnership: 'leased',
   },
 }
@@ -280,8 +287,7 @@ function AssetDetailPane({
 
 export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
   const meta = LEDGER_META[mode]
-  const [search, setSearch] = useState('')
-  const [usageStatus, setUsageStatus] = useState<string | undefined>(undefined)
+  const search = useResourceSearch()
   const [selectedAsset, setSelectedAsset] = useState<AssetItem | null>(null)
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<AssetItem | null>(null)
@@ -295,17 +301,49 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
 
   const assetFilter = useMemo(() => {
     const base: Record<string, unknown> = {
-      search: search || undefined,
-      usageStatus: usageStatus || undefined,
-      pageSize: 100,
+      pageSize: 200,
     }
     if (mode === 'leased') base.ownershipType = 'leased'
     if (mode === 'it') base.trackingMode = 'serialized'
     return base
-  }, [mode, search, usageStatus])
+  }, [mode])
 
   const assetsQuery = useQuery(assetQueries.items(assetFilter))
-  const items = assetsQuery.data?.items ?? []
+  const rawItems = useMemo(() => assetsQuery.data?.items ?? [], [assetsQuery.data?.items])
+  const items = useMemo(
+    () =>
+      rawItems.filter((item) =>
+        matchesCompiledSearch(
+          [
+            item.assetCode,
+            item.name,
+            item.brand,
+            item.model,
+            [item.brand, item.model].filter(Boolean).join(' '),
+            item.specSummary,
+            item.ownershipType,
+            labelOf(OWNERSHIP_LABELS, item.ownershipType),
+            item.usageStatus,
+            labelOf(USAGE_LABELS, item.usageStatus),
+            item.healthStatus,
+            labelOf(HEALTH_LABELS, item.healthStatus),
+            item.lifecycleStatus,
+            labelOf(LIFECYCLE_LABELS, item.lifecycleStatus),
+            item.holderUserId,
+            item.locationPath,
+            item.warrantyExpiresAt,
+            item.financialRedacted
+              ? ''
+              : formatMoneyCents(item.purchasePriceCents, false, item.currency),
+            item.financialRedacted
+              ? ''
+              : formatMoneyCents(item.leaseMonthlyCents, false, item.currency),
+          ],
+          search.compiled,
+        ),
+      ),
+    [rawItems, search.compiled],
+  )
 
   const openCreate = () => {
     setEditing(null)
@@ -377,6 +415,7 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
       key: 'assetCode',
       width: 156,
       minWidth: 120,
+      sorter: (a: AssetItem, b: AssetItem) => compareText(a.assetCode, b.assetCode),
       render: (value: string, record: AssetItem) => (
         <Button
           type="link"
@@ -393,6 +432,7 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
       key: 'name',
       width: 200,
       minWidth: 140,
+      sorter: (a: AssetItem, b: AssetItem) => compareText(a.name, b.name),
       render: (value: string) => <TableCellText value={value} />,
     },
     {
@@ -400,6 +440,11 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
       key: 'brandModel',
       width: 160,
       minWidth: 120,
+      sorter: (a: AssetItem, b: AssetItem) =>
+        compareText(
+          [a.brand, a.model].filter(Boolean).join(' '),
+          [b.brand, b.model].filter(Boolean).join(' '),
+        ),
       render: (_: unknown, record: AssetItem) => (
         <TableCellText value={[record.brand, record.model].filter(Boolean).join(' ') || '—'} />
       ),
@@ -415,6 +460,8 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
             key: 'usageStatus',
             width: 104,
             minWidth: 88,
+            sorter: (a: AssetItem, b: AssetItem) =>
+              compareText(labelOf(USAGE_LABELS, a.usageStatus), labelOf(USAGE_LABELS, b.usageStatus)),
             render: (value: string) => (
               <StatusTag value={mapAssetStatusTone(value)} label={labelOf(USAGE_LABELS, value)} />
             ),
@@ -425,6 +472,11 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
             key: 'healthStatus',
             width: 104,
             minWidth: 88,
+            sorter: (a: AssetItem, b: AssetItem) =>
+              compareText(
+                labelOf(HEALTH_LABELS, a.healthStatus),
+                labelOf(HEALTH_LABELS, b.healthStatus),
+              ),
             render: (value: string) => (
               <StatusTag value={mapAssetStatusTone(value)} label={labelOf(HEALTH_LABELS, value)} />
             ),
@@ -435,6 +487,7 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
             key: 'holderUserId',
             width: 130,
             minWidth: 100,
+            sorter: (a: AssetItem, b: AssetItem) => compareText(a.holderUserId, b.holderUserId),
             render: (value?: string) => <TableCellText value={value || '—'} />,
           },
           {
@@ -443,6 +496,7 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
             key: 'locationPath',
             width: 180,
             minWidth: 120,
+            sorter: (a: AssetItem, b: AssetItem) => compareText(a.locationPath, b.locationPath),
             render: (value?: string) => <TableCellText value={value || '—'} />,
           },
           {
@@ -451,6 +505,8 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
             key: 'warrantyExpiresAt',
             width: 124,
             minWidth: 108,
+            sorter: (a: AssetItem, b: AssetItem) =>
+              compareDate(a.warrantyExpiresAt, b.warrantyExpiresAt),
             render: (value?: string) => <TableCellText value={value || '—'} />,
           },
         ]
@@ -462,6 +518,11 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
               key: 'usageStatus',
               width: 104,
               minWidth: 88,
+              sorter: (a: AssetItem, b: AssetItem) =>
+                compareText(
+                  labelOf(USAGE_LABELS, a.usageStatus),
+                  labelOf(USAGE_LABELS, b.usageStatus),
+                ),
               render: (value: string) => (
                 <StatusTag value={mapAssetStatusTone(value)} label={labelOf(USAGE_LABELS, value)} />
               ),
@@ -472,6 +533,7 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
               key: 'holderUserId',
               width: 130,
               minWidth: 100,
+              sorter: (a: AssetItem, b: AssetItem) => compareText(a.holderUserId, b.holderUserId),
               render: (value?: string) => <TableCellText value={value || '—'} />,
             },
             {
@@ -480,6 +542,7 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
               key: 'locationPath',
               width: 180,
               minWidth: 120,
+              sorter: (a: AssetItem, b: AssetItem) => compareText(a.locationPath, b.locationPath),
               render: (value?: string) => <TableCellText value={value || '—'} />,
             },
             {
@@ -488,6 +551,13 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
               key: 'leaseMonthlyCents',
               width: 124,
               minWidth: 104,
+              sorter: (a: AssetItem, b: AssetItem) =>
+                compareMoney(
+                  a.leaseMonthlyCents,
+                  a.financialRedacted,
+                  b.leaseMonthlyCents,
+                  b.financialRedacted,
+                ),
               render: (_: unknown, record: AssetItem) => (
                 <TableCellText
                   value={formatMoneyCents(
@@ -504,6 +574,8 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
               key: 'warrantyExpiresAt',
               width: 124,
               minWidth: 108,
+              sorter: (a: AssetItem, b: AssetItem) =>
+                compareDate(a.warrantyExpiresAt, b.warrantyExpiresAt),
               render: (value?: string) => <TableCellText value={value || '—'} />,
             },
           ]
@@ -514,6 +586,11 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
               key: 'ownershipType',
               width: 100,
               minWidth: 84,
+              sorter: (a: AssetItem, b: AssetItem) =>
+                compareText(
+                  labelOf(OWNERSHIP_LABELS, a.ownershipType),
+                  labelOf(OWNERSHIP_LABELS, b.ownershipType),
+                ),
               render: (value: string) => (
                 <MetadataTag
                   label={labelOf(OWNERSHIP_LABELS, value)}
@@ -527,6 +604,11 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
               key: 'usageStatus',
               width: 104,
               minWidth: 88,
+              sorter: (a: AssetItem, b: AssetItem) =>
+                compareText(
+                  labelOf(USAGE_LABELS, a.usageStatus),
+                  labelOf(USAGE_LABELS, b.usageStatus),
+                ),
               render: (value: string) => (
                 <StatusTag value={mapAssetStatusTone(value)} label={labelOf(USAGE_LABELS, value)} />
               ),
@@ -537,6 +619,7 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
               key: 'holderUserId',
               width: 130,
               minWidth: 100,
+              sorter: (a: AssetItem, b: AssetItem) => compareText(a.holderUserId, b.holderUserId),
               render: (value?: string) => <TableCellText value={value || '—'} />,
             },
             {
@@ -545,6 +628,7 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
               key: 'locationPath',
               width: 180,
               minWidth: 120,
+              sorter: (a: AssetItem, b: AssetItem) => compareText(a.locationPath, b.locationPath),
               render: (value?: string) => <TableCellText value={value || '—'} />,
             },
             {
@@ -553,6 +637,13 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
               key: 'purchasePriceCents',
               width: 124,
               minWidth: 104,
+              sorter: (a: AssetItem, b: AssetItem) =>
+                compareMoney(
+                  a.purchasePriceCents,
+                  a.financialRedacted,
+                  b.purchasePriceCents,
+                  b.financialRedacted,
+                ),
               render: (_: unknown, record: AssetItem) => (
                 <TableCellText
                   value={formatMoneyCents(
@@ -623,28 +714,19 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
           <WorkbenchListToolbar
             inline
             search={{
-              value: search,
-              onChange: setSearch,
+              value: search.keyword,
+              onChange: search.setKeyword,
+              allowRegex: true,
+              regexMode: search.regexMode,
+              onRegexModeChange: search.setRegexMode,
+              invalid: search.compiled.invalid,
+              invalidMessage: search.compiled.error,
               placeholder: meta.placeholder,
               ariaLabel: meta.searchLabel,
             }}
-            leadingExtra={
-              <Select
-                allowClear
-                placeholder="使用状态"
-                aria-label="筛选使用状态"
-                style={{ width: 120 }}
-                value={usageStatus}
-                onChange={setUsageStatus}
-                options={Object.entries(USAGE_LABELS).map(([value, label]) => ({
-                  value,
-                  label,
-                }))}
-              />
-            }
           />
         }
-        toolbarSummary={`共 ${items.length} 项`}
+        toolbarSummary={formatMatchSummary(items.length, rawItems.length)}
         onRefresh={() => void assetsQuery.refetch()}
         refreshing={assetsQuery.isFetching}
         primaryActions={

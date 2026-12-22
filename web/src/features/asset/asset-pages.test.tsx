@@ -211,6 +211,8 @@ describe('asset workbench pages', () => {
     expect(shell?.querySelector('.soha-admin-table-header')).toBeNull()
     expect(shell?.querySelector('[aria-label="切换表格密度"]')).not.toBeNull()
     expect(shell?.querySelector('[aria-label="列设置"]')).not.toBeNull()
+    expect(shell?.querySelector('[aria-label="筛选使用状态"]')).toBeNull()
+    expect(shell?.querySelector('.soha-regex-toggle[aria-label="使用正则表达式"]')).not.toBeNull()
     expect(container.querySelector('.soha-table-row-action-menu')).not.toBeNull()
     expect(container.querySelector('.ant-segmented')).toBeNull()
     expect(container.textContent).toContain('自有')
@@ -224,12 +226,101 @@ describe('asset workbench pages', () => {
     expect(container.querySelector('tr.soha-table-row-inspected')).not.toBeNull()
 
     await renderWithQuery(<ItAssetsPage />)
+    expect(container.querySelector('[aria-label="筛选使用状态"]')).toBeNull()
+    expect(container.querySelector('.soha-regex-toggle[aria-label="使用正则表达式"]')).not.toBeNull()
     expect(container.textContent).toContain('健康状态')
     expect(container.textContent).toContain('维保截止')
 
     await renderWithQuery(<LeasedAssetsPage />)
+    expect(container.querySelector('[aria-label="筛选使用状态"]')).toBeNull()
+    expect(container.querySelector('.soha-regex-toggle[aria-label="使用正则表达式"]')).not.toBeNull()
     expect(container.textContent).toContain('月租金')
     expect(container.textContent).toContain('200.00')
+  })
+
+  it('supports regex search toggle, invalid regex feedback, and sortable headers on all IT columns', async () => {
+    vi.mocked(assetApi.listAssets).mockResolvedValue({
+      items: [
+        {
+          ...sampleAsset,
+          id: 'a-1',
+          assetCode: 'SOHA-IT-0001',
+          name: 'MacBook Pro 14',
+          holderUserId: undefined,
+          locationPath: undefined,
+          warrantyExpiresAt: undefined,
+          usageStatus: 'assigned',
+        },
+        {
+          ...sampleAsset,
+          id: 'a-2',
+          assetCode: 'SOHA-IT-0002',
+          name: 'ThinkPad X1 Carbon',
+          brand: 'Lenovo',
+          model: 'X1',
+          holderUserId: undefined,
+          locationPath: undefined,
+          warrantyExpiresAt: undefined,
+          usageStatus: 'in_stock',
+        },
+      ],
+      total: 2,
+      page: 1,
+      pageSize: 200,
+    })
+
+    await renderWithQuery(<ItAssetsPage />)
+
+    // Every non-action data column header must expose sorter even when fields are empty
+    const dataHeaders = Array.from(container.querySelectorAll('.ant-table-thead th')).filter(
+      (th) => !th.classList.contains('soha-admin-table-action-col') && th.textContent?.trim(),
+    )
+    expect(dataHeaders.length).toBe(8)
+    for (const th of dataHeaders) {
+      expect(th.classList.contains('ant-table-column-has-sorters')).toBe(true)
+    }
+
+    const regexToggle = container.querySelector<HTMLButtonElement>(
+      '.soha-regex-toggle[aria-label="使用正则表达式"]',
+    )
+    const searchInput = container.querySelector<HTMLInputElement>(
+      'input[aria-label="搜索 IT 终端"]',
+    )
+    expect(regexToggle).not.toBeNull()
+    expect(searchInput).not.toBeNull()
+
+    const setInputValue = async (value: string) => {
+      await act(async () => {
+        const setter = Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          'value',
+        )?.set
+        setter?.call(searchInput, value)
+        searchInput?.dispatchEvent(new Event('input', { bubbles: true }))
+        searchInput?.dispatchEvent(new Event('change', { bubbles: true }))
+      })
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 30))
+      })
+    }
+
+    await clickElement(regexToggle)
+    expect(regexToggle?.getAttribute('aria-pressed')).toBe('true')
+
+    // Regex match on Chinese status label
+    await setInputValue('^领用中$')
+    expect(container.textContent).toContain('SOHA-IT-0001')
+    expect(container.textContent).not.toContain('SOHA-IT-0002')
+    expect(container.textContent).toContain('匹配 1 / 共 2 项')
+
+    // Regex match on asset code suffix
+    await setInputValue('000[2]$')
+    expect(container.textContent).not.toContain('SOHA-IT-0001')
+    expect(container.textContent).toContain('SOHA-IT-0002')
+
+    // Invalid regex marks toggle invalid and does not crash
+    await setInputValue('[invalid')
+    expect(regexToggle?.classList.contains('is-invalid')).toBe(true)
   })
 
   it('renders dedicated consumables and discovery pool pages with localized anomaly and unmanaged labels', async () => {

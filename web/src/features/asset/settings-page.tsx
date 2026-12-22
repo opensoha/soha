@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Checkbox, Form, Input, message, Modal, Select, Space, Typography } from 'antd'
 import { AnimatedIcon } from '@/components/animated-icon'
@@ -8,8 +8,10 @@ import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableCellText } from '@/components/table-cell-content'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
+import { matchesCompiledSearch, useResourceSearch } from '@/utils/resource-search'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { AssetAdminTable } from './asset-admin-table'
+import { compareBoolean, compareText, formatMatchSummary } from './asset-sort'
 import {
   APPROVAL_MODE_LABELS,
   BINDING_HEALTH_LABELS,
@@ -32,6 +34,7 @@ type SettingsTabKey = 'collab' | 'rules' | 'templates'
 
 export function AssetSettingsPage() {
   const [tab, setTab] = useState<SettingsTabKey>('collab')
+  const search = useResourceSearch()
   const [bindingOpen, setBindingOpen] = useState(false)
   const [verifyTarget, setVerifyTarget] = useState<CollaborationBinding | null>(null)
   const [verifyCode, setVerifyCode] = useState('')
@@ -43,14 +46,91 @@ export function AssetSettingsPage() {
   const bindingsQuery = useQuery(assetQueries.bindings())
   const rulesQuery = useQuery(assetQueries.approvalRules())
 
-  const bindings = bindingsQuery.data ?? []
+  const bindings = useMemo(() => bindingsQuery.data ?? [], [bindingsQuery.data])
   const providers = providersQuery.data ?? []
-  const templates = templatesQuery.data ?? []
-  const rules = rulesQuery.data ?? []
+  const templates = useMemo(() => templatesQuery.data ?? [], [templatesQuery.data])
+  const rules = useMemo(() => rulesQuery.data ?? [], [rulesQuery.data])
+
+  const bindingNameById = useMemo(
+    () => new Map(bindings.map((b) => [b.id, b.displayName])),
+    [bindings],
+  )
+
+  const filteredBindings = useMemo(
+    () =>
+      bindings.filter((b) =>
+        matchesCompiledSearch(
+          [
+            b.displayName,
+            b.providerId,
+            b.directoryConnectionId,
+            b.webhookPath,
+            b.lastHealthStatus,
+            labelOf(BINDING_HEALTH_LABELS, b.lastHealthStatus),
+          ],
+          search.compiled,
+        ),
+      ),
+    [bindings, search.compiled],
+  )
+
+  const filteredRules = useMemo(
+    () =>
+      rules.filter((r) =>
+        matchesCompiledSearch(
+          [
+            r.requestKind,
+            labelOf(REQUEST_KIND_LABELS, r.requestKind),
+            r.approvalMode,
+            labelOf(APPROVAL_MODE_LABELS, r.approvalMode),
+            r.bindingId,
+            r.bindingId ? bindingNameById.get(r.bindingId) : '',
+            r.requireSignoff ? '需要手写签收' : '免手写签收',
+          ],
+          search.compiled,
+        ),
+      ),
+    [rules, bindingNameById, search.compiled],
+  )
+
+  const filteredTemplates = useMemo(
+    () =>
+      templates.filter((tpl) =>
+        matchesCompiledSearch(
+          [
+            tpl.templateKey,
+            tpl.suggestedName,
+            tpl.approvalFlowHint,
+            ...(tpl.requestKinds ?? []).map((k) => labelOf(REQUEST_KIND_LABELS, k)),
+            ...(tpl.fields ?? []).map((f) => `${f.customId} ${f.label} ${f.widgetType}`),
+          ],
+          search.compiled,
+        ),
+      ),
+    [templates, search.compiled],
+  )
+
+  const searchPlaceholder =
+    tab === 'collab'
+      ? '搜索绑定名称、Provider 或状态（支持正则）'
+      : tab === 'rules'
+        ? '搜索流转类型、审批通道或绑定（支持正则）'
+        : '搜索模板编号、名称或字段（支持正则）'
 
   const sharedToolbar = (
     <WorkbenchListToolbar
       inline
+      search={{
+        value: search.keyword,
+        onChange: search.setKeyword,
+        allowRegex: true,
+        regexMode: search.regexMode,
+        onRegexModeChange: search.setRegexMode,
+        invalid: search.compiled.invalid,
+        invalidMessage: search.compiled.error,
+        placeholder: searchPlaceholder,
+        ariaLabel: '搜索协同与审批配置',
+      }}
       segments={{
         'aria-label': '协同与审批切换',
         value: tab,
@@ -71,7 +151,7 @@ export function AssetSettingsPage() {
           tableId="collab-bindings"
           rowKey="id"
           toolbar={sharedToolbar}
-          toolbarSummary={`共 ${bindings.length} 项`}
+          toolbarSummary={formatMatchSummary(filteredBindings.length, bindings.length)}
           onRefresh={() => void bindingsQuery.refetch()}
           refreshing={bindingsQuery.isFetching}
           error={bindingsQuery.error}
@@ -97,6 +177,8 @@ export function AssetSettingsPage() {
               key: 'displayName',
               width: 220,
               minWidth: 140,
+              sorter: (a: CollaborationBinding, b: CollaborationBinding) =>
+                compareText(a.displayName, b.displayName),
               render: (value: string) => <TableCellText value={value} />,
             },
             {
@@ -105,6 +187,8 @@ export function AssetSettingsPage() {
               key: 'providerId',
               width: 140,
               minWidth: 108,
+              sorter: (a: CollaborationBinding, b: CollaborationBinding) =>
+                compareText(a.providerId, b.providerId),
               render: (value: string) => <MetadataTag label={value} tone="blue" />,
             },
             {
@@ -113,6 +197,8 @@ export function AssetSettingsPage() {
               key: 'directoryConnectionId',
               width: 180,
               minWidth: 120,
+              sorter: (a: CollaborationBinding, b: CollaborationBinding) =>
+                compareText(a.directoryConnectionId, b.directoryConnectionId),
               render: (value?: string) => <TableCellText value={value || '—'} />,
             },
             {
@@ -121,6 +207,8 @@ export function AssetSettingsPage() {
               key: 'webhookPath',
               width: 220,
               minWidth: 140,
+              sorter: (a: CollaborationBinding, b: CollaborationBinding) =>
+                compareText(a.webhookPath, b.webhookPath),
               render: (value?: string) => (value ? <Text code>{value}</Text> : '—'),
             },
             {
@@ -129,6 +217,11 @@ export function AssetSettingsPage() {
               key: 'lastHealthStatus',
               width: 120,
               minWidth: 96,
+              sorter: (a: CollaborationBinding, b: CollaborationBinding) =>
+                compareText(
+                  labelOf(BINDING_HEALTH_LABELS, a.lastHealthStatus),
+                  labelOf(BINDING_HEALTH_LABELS, b.lastHealthStatus),
+                ),
               render: (value: string) => (
                 <StatusTag
                   value={mapAssetStatusTone(value)}
@@ -185,7 +278,7 @@ export function AssetSettingsPage() {
               ),
             },
           ]}
-          dataSource={bindings}
+          dataSource={filteredBindings}
           loading={bindingsQuery.isLoading}
         />
       ) : tab === 'rules' ? (
@@ -193,7 +286,7 @@ export function AssetSettingsPage() {
           tableId="approval-rules"
           rowKey="requestKind"
           toolbar={sharedToolbar}
-          toolbarSummary={`共 ${rules.length} 条`}
+          toolbarSummary={formatMatchSummary(filteredRules.length, rules.length, '条')}
           onRefresh={() => void rulesQuery.refetch()}
           refreshing={rulesQuery.isFetching}
           error={rulesQuery.error}
@@ -207,6 +300,11 @@ export function AssetSettingsPage() {
               key: 'requestKind',
               width: 150,
               minWidth: 112,
+              sorter: (a: CollaborationApprovalRule, b: CollaborationApprovalRule) =>
+                compareText(
+                  labelOf(REQUEST_KIND_LABELS, a.requestKind),
+                  labelOf(REQUEST_KIND_LABELS, b.requestKind),
+                ),
               render: (value: string) => (
                 <MetadataTag label={labelOf(REQUEST_KIND_LABELS, value)} tone="blue" />
               ),
@@ -217,6 +315,11 @@ export function AssetSettingsPage() {
               key: 'approvalMode',
               width: 200,
               minWidth: 160,
+              sorter: (a: CollaborationApprovalRule, b: CollaborationApprovalRule) =>
+                compareText(
+                  labelOf(APPROVAL_MODE_LABELS, a.approvalMode),
+                  labelOf(APPROVAL_MODE_LABELS, b.approvalMode),
+                ),
               render: (value: string, rule: CollaborationApprovalRule) => (
                 <Select
                   style={{ width: 170 }}
@@ -241,6 +344,11 @@ export function AssetSettingsPage() {
               key: 'bindingId',
               width: 220,
               minWidth: 160,
+              sorter: (a: CollaborationApprovalRule, b: CollaborationApprovalRule) =>
+                compareText(
+                  a.bindingId ? bindingNameById.get(a.bindingId) ?? a.bindingId : '',
+                  b.bindingId ? bindingNameById.get(b.bindingId) ?? b.bindingId : '',
+                ),
               render: (value: string | undefined, rule: CollaborationApprovalRule) => (
                 <Select
                   allowClear
@@ -260,6 +368,8 @@ export function AssetSettingsPage() {
               key: 'requireSignoff',
               width: 130,
               minWidth: 108,
+              sorter: (a: CollaborationApprovalRule, b: CollaborationApprovalRule) =>
+                compareBoolean(a.requireSignoff, b.requireSignoff),
               render: (value: boolean, rule: CollaborationApprovalRule) => (
                 <Checkbox
                   checked={value}
@@ -274,7 +384,7 @@ export function AssetSettingsPage() {
               ),
             },
           ]}
-          dataSource={rules}
+          dataSource={filteredRules}
           loading={rulesQuery.isLoading}
         />
       ) : (
@@ -283,7 +393,9 @@ export function AssetSettingsPage() {
             <div className="soha-admin-table-toolbar-main">{sharedToolbar}</div>
             <div className="soha-admin-table-toolbar-extra">
               <ManagementTableToolbar>
-                <span className="soha-asset-toolbar__summary">{`共 ${templates.length} 套`}</span>
+                <span className="soha-asset-toolbar__summary">
+                  {formatMatchSummary(filteredTemplates.length, templates.length, '套')}
+                </span>
                 <ManagementRefreshButton
                   aria-label="刷新飞书标准模板"
                   loading={templatesQuery.isFetching}
@@ -296,7 +408,7 @@ export function AssetSettingsPage() {
           </div>
           <div className="soha-asset-templates-body">
             <div className="soha-asset-template-grid">
-              {templates.map((tpl: FeishuTemplateSpec) => (
+              {filteredTemplates.map((tpl: FeishuTemplateSpec) => (
                 <div key={tpl.templateKey} className="soha-asset-template-card">
                   <div className="soha-asset-template-card__head">
                     <Text strong>{`${tpl.templateKey} · ${tpl.suggestedName}`}</Text>

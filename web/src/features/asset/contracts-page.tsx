@@ -6,7 +6,9 @@ import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableCellText } from '@/components/table-cell-content'
 import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
+import { matchesCompiledSearch, useResourceSearch } from '@/utils/resource-search'
 import { AssetAdminTable } from './asset-admin-table'
+import { compareDate, compareMoney, compareText, formatMatchSummary } from './asset-sort'
 import {
   BILLING_CYCLE_LABELS,
   CONTRACT_KIND_LABELS,
@@ -20,22 +22,32 @@ import { formatMoneyCents, type AssetContract } from './types'
 import './asset.css'
 
 export function AssetContractsPage() {
-  const [search, setSearch] = useState('')
+  const search = useResourceSearch()
   const [createOpen, setCreateOpen] = useState(false)
   const [form] = Form.useForm()
   const mutations = useAssetMutations()
   const contractsQuery = useQuery(assetQueries.contracts())
 
-  const filteredContracts = useMemo(() => {
-    const items = contractsQuery.data ?? []
-    const kw = search.trim().toLowerCase()
-    if (!kw) return items
-    return items.filter((c) =>
-      [c.contractNo, c.title, c.vendorName].some((v) =>
-        String(v ?? '').toLowerCase().includes(kw),
+  const allContracts = useMemo(() => contractsQuery.data ?? [], [contractsQuery.data])
+  const filteredContracts = useMemo(
+    () =>
+      allContracts.filter((c) =>
+        matchesCompiledSearch(
+          [
+            c.contractNo,
+            c.contractKind,
+            labelOf(CONTRACT_KIND_LABELS, c.contractKind),
+            c.title,
+            c.vendorName,
+            c.status,
+            labelOf(CONTRACT_STATUS_LABELS, c.status),
+            c.endDate,
+          ],
+          search.compiled,
+        ),
       ),
-    )
-  }, [contractsQuery.data, search])
+    [allContracts, search.compiled],
+  )
 
   const columns = [
     {
@@ -44,6 +56,7 @@ export function AssetContractsPage() {
       key: 'contractNo',
       width: 164,
       minWidth: 120,
+      sorter: (a: AssetContract, b: AssetContract) => compareText(a.contractNo, b.contractNo),
       render: (value: string) => <TableCellText value={value} />,
     },
     {
@@ -52,6 +65,11 @@ export function AssetContractsPage() {
       key: 'contractKind',
       width: 108,
       minWidth: 88,
+      sorter: (a: AssetContract, b: AssetContract) =>
+        compareText(
+          labelOf(CONTRACT_KIND_LABELS, a.contractKind),
+          labelOf(CONTRACT_KIND_LABELS, b.contractKind),
+        ),
       render: (value: string) => (
         <MetadataTag label={labelOf(CONTRACT_KIND_LABELS, value)} tone="blue" />
       ),
@@ -62,6 +80,7 @@ export function AssetContractsPage() {
       key: 'title',
       width: 220,
       minWidth: 140,
+      sorter: (a: AssetContract, b: AssetContract) => compareText(a.title, b.title),
       render: (value: string) => <TableCellText value={value} />,
     },
     {
@@ -70,6 +89,7 @@ export function AssetContractsPage() {
       key: 'vendorName',
       width: 164,
       minWidth: 120,
+      sorter: (a: AssetContract, b: AssetContract) => compareText(a.vendorName, b.vendorName),
       render: (value: string) => <TableCellText value={value} />,
     },
     {
@@ -78,6 +98,11 @@ export function AssetContractsPage() {
       key: 'status',
       width: 100,
       minWidth: 84,
+      sorter: (a: AssetContract, b: AssetContract) =>
+        compareText(
+          labelOf(CONTRACT_STATUS_LABELS, a.status),
+          labelOf(CONTRACT_STATUS_LABELS, b.status),
+        ),
       render: (value: string) => (
         <StatusTag
           value={mapAssetStatusTone(value)}
@@ -91,13 +116,22 @@ export function AssetContractsPage() {
       key: 'endDate',
       width: 124,
       minWidth: 104,
+      sorter: (a: AssetContract, b: AssetContract) => compareDate(a.endDate, b.endDate),
       render: (value?: string) => <TableCellText value={value || '—'} />,
     },
     {
       title: '月租金',
+      dataIndex: 'monthlyAmountCents',
       key: 'monthlyAmountCents',
       width: 124,
       minWidth: 100,
+      sorter: (a: AssetContract, b: AssetContract) =>
+        compareMoney(
+          a.monthlyAmountCents,
+          a.financialRedacted,
+          b.monthlyAmountCents,
+          b.financialRedacted,
+        ),
       render: (_: unknown, record: AssetContract) => (
         <TableCellText
           value={formatMoneyCents(
@@ -110,9 +144,17 @@ export function AssetContractsPage() {
     },
     {
       title: '总金额',
+      dataIndex: 'totalAmountCents',
       key: 'totalAmountCents',
       width: 124,
       minWidth: 100,
+      sorter: (a: AssetContract, b: AssetContract) =>
+        compareMoney(
+          a.totalAmountCents,
+          a.financialRedacted,
+          b.totalAmountCents,
+          b.financialRedacted,
+        ),
       render: (_: unknown, record: AssetContract) => (
         <TableCellText
           value={formatMoneyCents(
@@ -141,14 +183,19 @@ export function AssetContractsPage() {
           <WorkbenchListToolbar
             inline
             search={{
-              value: search,
-              onChange: setSearch,
-              placeholder: '搜索合同号、标题或供应商',
+              value: search.keyword,
+              onChange: search.setKeyword,
+              allowRegex: true,
+              regexMode: search.regexMode,
+              onRegexModeChange: search.setRegexMode,
+              invalid: search.compiled.invalid,
+              invalidMessage: search.compiled.error,
+              placeholder: '搜索合同号、类型、标题或供应商（支持正则）',
               ariaLabel: '搜索合同',
             }}
           />
         }
-        toolbarSummary={`共 ${filteredContracts.length} 项`}
+        toolbarSummary={formatMatchSummary(filteredContracts.length, allContracts.length)}
         onRefresh={() => void contractsQuery.refetch()}
         refreshing={contractsQuery.isFetching}
         primaryActions={

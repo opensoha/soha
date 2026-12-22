@@ -7,8 +7,10 @@ import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableCellText } from '@/components/table-cell-content'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
+import { matchesCompiledSearch, useResourceSearch } from '@/utils/resource-search'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { AssetAdminTable } from './asset-admin-table'
+import { compareText, formatMatchSummary } from './asset-sort'
 import {
   IDENTIFIER_KIND_LABELS,
   IDENTIFIER_STATUS_LABELS,
@@ -22,22 +24,31 @@ import './asset.css'
 const { Text } = Typography
 
 export function AssetLabelsPage() {
-  const [search, setSearch] = useState('')
+  const search = useResourceSearch()
   const [importOpen, setImportOpen] = useState(false)
   const [stockText, setStockText] = useState('')
   const mutations = useAssetMutations()
   const stockQuery = useQuery(assetQueries.identifierStock())
 
-  const filteredStock = useMemo(() => {
-    const list = stockQuery.data ?? []
-    const kw = search.trim().toLowerCase()
-    if (!kw) return list
-    return list.filter((it) =>
-      [it.value, it.batchId, it.kind, it.printedCode].some((v) =>
-        String(v ?? '').toLowerCase().includes(kw),
+  const allStock = useMemo(() => stockQuery.data ?? [], [stockQuery.data])
+  const filteredStock = useMemo(
+    () =>
+      allStock.filter((it) =>
+        matchesCompiledSearch(
+          [
+            it.kind,
+            labelOf(IDENTIFIER_KIND_LABELS, it.kind),
+            it.value,
+            it.batchId,
+            it.printedCode,
+            it.status,
+            labelOf(IDENTIFIER_STATUS_LABELS, it.status),
+          ],
+          search.compiled,
+        ),
       ),
-    )
-  }, [stockQuery.data, search])
+    [allStock, search.compiled],
+  )
 
   const handleImport = async () => {
     const items = stockText
@@ -72,14 +83,19 @@ export function AssetLabelsPage() {
           <WorkbenchListToolbar
             inline
             search={{
-              value: search,
-              onChange: setSearch,
-              placeholder: '搜索标签编码、批次或类型',
+              value: search.keyword,
+              onChange: search.setKeyword,
+              allowRegex: true,
+              regexMode: search.regexMode,
+              onRegexModeChange: search.setRegexMode,
+              invalid: search.compiled.invalid,
+              invalidMessage: search.compiled.error,
+              placeholder: '搜索标签编码、批次、类型或状态（支持正则）',
               ariaLabel: '搜索标签库',
             }}
           />
         }
-        toolbarSummary={`共 ${filteredStock.length} 条`}
+        toolbarSummary={formatMatchSummary(filteredStock.length, allStock.length, '条')}
         onRefresh={() => void stockQuery.refetch()}
         refreshing={stockQuery.isFetching}
         primaryActions={
@@ -98,6 +114,11 @@ export function AssetLabelsPage() {
             key: 'kind',
             width: 120,
             minWidth: 96,
+            sorter: (a: { kind: string }, b: { kind: string }) =>
+              compareText(
+                labelOf(IDENTIFIER_KIND_LABELS, a.kind),
+                labelOf(IDENTIFIER_KIND_LABELS, b.kind),
+              ),
             render: (value: string) => (
               <MetadataTag label={labelOf(IDENTIFIER_KIND_LABELS, value)} tone="cyan" />
             ),
@@ -108,6 +129,7 @@ export function AssetLabelsPage() {
             key: 'value',
             width: 240,
             minWidth: 160,
+            sorter: (a: { value: string }, b: { value: string }) => compareText(a.value, b.value),
             render: (value: string) => <Text code>{value}</Text>,
           },
           {
@@ -116,6 +138,8 @@ export function AssetLabelsPage() {
             key: 'batchId',
             width: 180,
             minWidth: 130,
+            sorter: (a: { batchId?: string }, b: { batchId?: string }) =>
+              compareText(a.batchId, b.batchId),
             render: (value?: string) => <TableCellText value={value || '—'} />,
           },
           {
@@ -124,6 +148,11 @@ export function AssetLabelsPage() {
             key: 'status',
             width: 110,
             minWidth: 88,
+            sorter: (a: { status: string }, b: { status: string }) =>
+              compareText(
+                labelOf(IDENTIFIER_STATUS_LABELS, a.status),
+                labelOf(IDENTIFIER_STATUS_LABELS, b.status),
+              ),
             render: (value: string) => (
               <StatusTag
                 value={mapAssetStatusTone(value)}

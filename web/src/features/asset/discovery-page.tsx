@@ -7,8 +7,10 @@ import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableCellText } from '@/components/table-cell-content'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
+import { matchesCompiledSearch, useResourceSearch } from '@/utils/resource-search'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { AssetAdminTable } from './asset-admin-table'
+import { compareNumber, compareSeverity, compareText, formatMatchSummary } from './asset-sort'
 import {
   ANOMALY_KIND_LABELS,
   DISCOVERY_MATCH_LABELS,
@@ -24,7 +26,7 @@ type DiscoveryViewKey = 'pool' | 'anomalies'
 
 export function AssetDiscoveryPage() {
   const [view, setView] = useState<DiscoveryViewKey>('pool')
-  const [search, setSearch] = useState('')
+  const search = useResourceSearch()
   const [adoptTarget, setAdoptTarget] = useState<DiscoveryPoolItem | null>(null)
   const [adoptForm] = Form.useForm()
 
@@ -33,28 +35,49 @@ export function AssetDiscoveryPage() {
   const discoveryQuery = useQuery(assetQueries.discoveryPool())
   const anomaliesQuery = useQuery(assetQueries.anomalies())
   const categories = categoriesQuery.data ?? []
-  const anomalies = anomaliesQuery.data ?? []
+  const allDiscovery = useMemo(() => discoveryQuery.data ?? [], [discoveryQuery.data])
+  const anomalies = useMemo(() => anomaliesQuery.data ?? [], [anomaliesQuery.data])
 
-  const filteredDiscovery = useMemo(() => {
-    const list = discoveryQuery.data ?? []
-    const kw = search.trim().toLowerCase()
-    if (!kw) return list
-    return list.filter((it) =>
-      [it.deviceName, it.platform, it.manufacturer, it.model, it.serialNumber, it.matchedAssetCode].some(
-        (v) => String(v ?? '').toLowerCase().includes(kw),
+  const filteredDiscovery = useMemo(
+    () =>
+      allDiscovery.filter((it) =>
+        matchesCompiledSearch(
+          [
+            it.deviceName,
+            it.platform,
+            it.manufacturer,
+            it.model,
+            [it.manufacturer, it.model].filter(Boolean).join(' '),
+            it.serialNumber,
+            it.dummySerialFiltered ? '已过滤占位 SN' : '',
+            it.matchStatus,
+            labelOf(DISCOVERY_MATCH_LABELS, it.matchStatus),
+            it.matchedAssetCode,
+          ],
+          search.compiled,
+        ),
       ),
-    )
-  }, [discoveryQuery.data, search])
+    [allDiscovery, search.compiled],
+  )
 
-  const filteredAnomalies = useMemo(() => {
-    const kw = search.trim().toLowerCase()
-    if (!kw) return anomalies
-    return anomalies.filter((a) =>
-      [a.kind, labelOf(ANOMALY_KIND_LABELS, a.kind), a.assetCode, a.summary].some((v) =>
-        String(v ?? '').toLowerCase().includes(kw),
-      ),
-    )
-  }, [anomalies, search])
+  const filteredAnomalies = useMemo(
+    () =>
+      anomalies.filter((a) => {
+        const highRisk = a.severity === 'critical' || a.severity === 'high'
+        return matchesCompiledSearch(
+          [
+            a.kind,
+            labelOf(ANOMALY_KIND_LABELS, a.kind),
+            a.severity,
+            highRisk ? '高风险' : '待复核',
+            a.assetCode,
+            a.summary,
+          ],
+          search.compiled,
+        )
+      }),
+    [anomalies, search.compiled],
+  )
 
   const poolColumns = [
     {
@@ -63,6 +86,8 @@ export function AssetDiscoveryPage() {
       key: 'deviceName',
       width: 220,
       minWidth: 150,
+      sorter: (a: DiscoveryPoolItem, b: DiscoveryPoolItem) =>
+        compareText(a.deviceName, b.deviceName),
       render: (value: string) => <TableCellText value={value} />,
     },
     {
@@ -71,6 +96,7 @@ export function AssetDiscoveryPage() {
       key: 'platform',
       width: 110,
       minWidth: 88,
+      sorter: (a: DiscoveryPoolItem, b: DiscoveryPoolItem) => compareText(a.platform, b.platform),
       render: (value: string) => <MetadataTag label={value || '—'} tone="cyan" />,
     },
     {
@@ -78,6 +104,11 @@ export function AssetDiscoveryPage() {
       key: 'hardwareModel',
       width: 180,
       minWidth: 120,
+      sorter: (a: DiscoveryPoolItem, b: DiscoveryPoolItem) =>
+        compareText(
+          [a.manufacturer, a.model].filter(Boolean).join(' '),
+          [b.manufacturer, b.model].filter(Boolean).join(' '),
+        ),
       render: (_: unknown, record: DiscoveryPoolItem) => (
         <TableCellText
           value={[record.manufacturer, record.model].filter(Boolean).join(' ') || '—'}
@@ -90,6 +121,11 @@ export function AssetDiscoveryPage() {
       key: 'serialNumber',
       width: 180,
       minWidth: 130,
+      sorter: (a: DiscoveryPoolItem, b: DiscoveryPoolItem) =>
+        compareText(
+          a.dummySerialFiltered ? '已过滤占位 SN' : a.serialNumber,
+          b.dummySerialFiltered ? '已过滤占位 SN' : b.serialNumber,
+        ),
       render: (value: string, record: DiscoveryPoolItem) =>
         record.dummySerialFiltered ? (
           <StatusTag value="warning" label="已过滤占位 SN" />
@@ -103,6 +139,8 @@ export function AssetDiscoveryPage() {
       key: 'displayCount',
       width: 88,
       minWidth: 72,
+      sorter: (a: DiscoveryPoolItem, b: DiscoveryPoolItem) =>
+        compareNumber(a.displayCount, b.displayCount),
       render: (value: number) => <TableCellText value={value} />,
     },
     {
@@ -111,6 +149,11 @@ export function AssetDiscoveryPage() {
       key: 'matchStatus',
       width: 168,
       minWidth: 120,
+      sorter: (a: DiscoveryPoolItem, b: DiscoveryPoolItem) =>
+        compareText(
+          `${labelOf(DISCOVERY_MATCH_LABELS, a.matchStatus)}${a.matchedAssetCode ?? ''}`,
+          `${labelOf(DISCOVERY_MATCH_LABELS, b.matchStatus)}${b.matchedAssetCode ?? ''}`,
+        ),
       render: (value: string, record: DiscoveryPoolItem) => (
         <StatusTag
           value={mapAssetStatusTone(value)}
@@ -148,6 +191,8 @@ export function AssetDiscoveryPage() {
       key: 'kind',
       width: 160,
       minWidth: 120,
+      sorter: (a: AssetAnomaly, b: AssetAnomaly) =>
+        compareText(labelOf(ANOMALY_KIND_LABELS, a.kind), labelOf(ANOMALY_KIND_LABELS, b.kind)),
       render: (value: string) => (
         <MetadataTag label={labelOf(ANOMALY_KIND_LABELS, value)} tone="orange" />
       ),
@@ -158,6 +203,7 @@ export function AssetDiscoveryPage() {
       key: 'severity',
       width: 110,
       minWidth: 92,
+      sorter: (a: AssetAnomaly, b: AssetAnomaly) => compareSeverity(a.severity, b.severity),
       render: (value: string) => {
         const highRisk = value === 'critical' || value === 'high'
         return <StatusTag value={highRisk ? 'error' : 'warning'} label={highRisk ? '高风险' : '待复核'} />
@@ -169,6 +215,7 @@ export function AssetDiscoveryPage() {
       key: 'assetCode',
       width: 160,
       minWidth: 120,
+      sorter: (a: AssetAnomaly, b: AssetAnomaly) => compareText(a.assetCode, b.assetCode),
       render: (value?: string) => <TableCellText value={value || '—'} />,
     },
     {
@@ -177,6 +224,7 @@ export function AssetDiscoveryPage() {
       key: 'summary',
       width: 360,
       minWidth: 200,
+      sorter: (a: AssetAnomaly, b: AssetAnomaly) => compareText(a.summary, b.summary),
       render: (value: string) => <TableCellText value={value} />,
     },
   ]
@@ -185,9 +233,17 @@ export function AssetDiscoveryPage() {
     <WorkbenchListToolbar
       inline
       search={{
-        value: search,
-        onChange: setSearch,
-        placeholder: view === 'pool' ? '搜索设备名称、平台或序列号' : '搜索异常类型、资产编号或说明',
+        value: search.keyword,
+        onChange: search.setKeyword,
+        allowRegex: true,
+        regexMode: search.regexMode,
+        onRegexModeChange: search.setRegexMode,
+        invalid: search.compiled.invalid,
+        invalidMessage: search.compiled.error,
+        placeholder:
+          view === 'pool'
+            ? '搜索设备名称、平台、型号或序列号（支持正则）'
+            : '搜索异常类型、资产编号或说明（支持正则）',
         ariaLabel: view === 'pool' ? '搜索终端发现池' : '搜索对账异常',
       }}
       segments={{
@@ -196,7 +252,7 @@ export function AssetDiscoveryPage() {
         onChange: (value) => setView(value as DiscoveryViewKey),
         options: [
           { value: 'pool', label: `终端发现池 (${filteredDiscovery.length})` },
-          { value: 'anomalies', label: `对账异常 (${anomalies.length})` },
+          { value: 'anomalies', label: `对账异常 (${filteredAnomalies.length})` },
         ],
       }}
     />
@@ -221,7 +277,7 @@ export function AssetDiscoveryPage() {
           onRetry={() => void discoveryQuery.refetch()}
           localSorting
           toolbar={sharedToolbar}
-          toolbarSummary={`共 ${filteredDiscovery.length} 台设备`}
+          toolbarSummary={formatMatchSummary(filteredDiscovery.length, allDiscovery.length, '台设备')}
           onRefresh={handleRefresh}
           refreshing={discoveryQuery.isFetching || anomaliesQuery.isFetching}
           rowClassName={(record: DiscoveryPoolItem) =>
@@ -242,7 +298,7 @@ export function AssetDiscoveryPage() {
           onRetry={() => void anomaliesQuery.refetch()}
           localSorting
           toolbar={sharedToolbar}
-          toolbarSummary={`共 ${filteredAnomalies.length} 项异常`}
+          toolbarSummary={formatMatchSummary(filteredAnomalies.length, anomalies.length, '项异常')}
           onRefresh={handleRefresh}
           refreshing={discoveryQuery.isFetching || anomaliesQuery.isFetching}
         />

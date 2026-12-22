@@ -16,8 +16,10 @@ import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableCellText } from '@/components/table-cell-content'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
+import { matchesCompiledSearch, useResourceSearch } from '@/utils/resource-search'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { AssetAdminTable } from './asset-admin-table'
+import { compareNumber, compareText, formatMatchSummary } from './asset-sort'
 import {
   AUDIT_RESULT_LABELS,
   AUDIT_STATUS_LABELS,
@@ -34,7 +36,7 @@ const { Text } = Typography
 
 export function AssetAuditsPage() {
   const [statusFilter, setStatusFilter] = useState('all')
-  const [search, setSearch] = useState('')
+  const search = useResourceSearch()
   const [selected, setSelected] = useState<AssetAudit | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const [qrInput, setQrInput] = useState('')
@@ -45,17 +47,32 @@ export function AssetAuditsPage() {
   const auditsQuery = useQuery(assetQueries.audits())
   const itemsQuery = useQuery(assetQueries.auditItems(selected?.id ?? ''))
 
-  const filteredAudits = useMemo(() => {
-    const list = auditsQuery.data ?? []
-    const kw = search.trim().toLowerCase()
-    return list.filter((audit) => {
-      if (statusFilter !== 'all' && audit.status !== statusFilter) return false
-      if (!kw) return true
-      return [audit.auditNo, audit.title, audit.createdBy].some((v) =>
-        String(v ?? '').toLowerCase().includes(kw),
-      )
-    })
-  }, [auditsQuery.data, search, statusFilter])
+  const allAudits = useMemo(() => auditsQuery.data ?? [], [auditsQuery.data])
+  const statusScopedAudits = useMemo(
+    () =>
+      statusFilter === 'all'
+        ? allAudits
+        : allAudits.filter((audit) => audit.status === statusFilter),
+    [allAudits, statusFilter],
+  )
+  const filteredAudits = useMemo(
+    () =>
+      statusScopedAudits.filter((audit) =>
+        matchesCompiledSearch(
+          [
+            audit.auditNo,
+            audit.title,
+            audit.status,
+            labelOf(AUDIT_STATUS_LABELS, audit.status),
+            ...(audit.enabledTracks ?? []),
+            ...(audit.enabledTracks ?? []).map((t) => labelOf(AUDIT_TRACK_LABELS, t)),
+            audit.createdBy,
+          ],
+          search.compiled,
+        ),
+      ),
+    [statusScopedAudits, search.compiled],
+  )
 
   const auditColumns = [
     {
@@ -64,6 +81,7 @@ export function AssetAuditsPage() {
       key: 'auditNo',
       width: 172,
       minWidth: 130,
+      sorter: (a: AssetAudit, b: AssetAudit) => compareText(a.auditNo, b.auditNo),
       render: (value: string, record: AssetAudit) => (
         <Button type="link" className="soha-asset-table-link" onClick={() => setSelected(record)}>
           <TableCellText value={value} />
@@ -76,6 +94,7 @@ export function AssetAuditsPage() {
       key: 'title',
       width: 220,
       minWidth: 140,
+      sorter: (a: AssetAudit, b: AssetAudit) => compareText(a.title, b.title),
       render: (value: string) => <TableCellText value={value} />,
     },
     {
@@ -84,6 +103,8 @@ export function AssetAuditsPage() {
       key: 'status',
       width: 108,
       minWidth: 88,
+      sorter: (a: AssetAudit, b: AssetAudit) =>
+        compareText(labelOf(AUDIT_STATUS_LABELS, a.status), labelOf(AUDIT_STATUS_LABELS, b.status)),
       render: (value: string) => (
         <StatusTag value={mapAssetStatusTone(value)} label={labelOf(AUDIT_STATUS_LABELS, value)} />
       ),
@@ -94,6 +115,11 @@ export function AssetAuditsPage() {
       key: 'enabledTracks',
       width: 260,
       minWidth: 180,
+      sorter: (a: AssetAudit, b: AssetAudit) =>
+        compareText(
+          (a.enabledTracks ?? []).map((t) => labelOf(AUDIT_TRACK_LABELS, t)).join(' '),
+          (b.enabledTracks ?? []).map((t) => labelOf(AUDIT_TRACK_LABELS, t)).join(' '),
+        ),
       render: (tracks: string[]) => (
         <Space size={4} wrap>
           {(tracks ?? []).map((track) => (
@@ -108,6 +134,8 @@ export function AssetAuditsPage() {
       key: 'onlineWindowDays',
       width: 108,
       minWidth: 88,
+      sorter: (a: AssetAudit, b: AssetAudit) =>
+        compareNumber(a.onlineWindowDays, b.onlineWindowDays),
       render: (days: number) => <TableCellText value={`${days} 天`} />,
     },
     {
@@ -162,12 +190,14 @@ export function AssetAuditsPage() {
       dataIndex: 'assetCode',
       key: 'assetCode',
       width: 150,
+      sorter: (a: AssetAuditItem, b: AssetAuditItem) => compareText(a.assetCode, b.assetCode),
       render: (value?: string) => <TableCellText value={value || '—'} />,
     },
     {
       title: '名称',
       dataIndex: 'assetName',
       key: 'assetName',
+      sorter: (a: AssetAuditItem, b: AssetAuditItem) => compareText(a.assetName, b.assetName),
       render: (value?: string) => <TableCellText value={value || '—'} />,
     },
     {
@@ -175,6 +205,11 @@ export function AssetAuditsPage() {
       dataIndex: 'auditTrack',
       key: 'auditTrack',
       width: 110,
+      sorter: (a: AssetAuditItem, b: AssetAuditItem) =>
+        compareText(
+          labelOf(AUDIT_TRACK_LABELS, a.auditTrack),
+          labelOf(AUDIT_TRACK_LABELS, b.auditTrack),
+        ),
       render: (value: string) => (
         <MetadataTag label={labelOf(AUDIT_TRACK_LABELS, value)} tone="cyan" />
       ),
@@ -184,6 +219,8 @@ export function AssetAuditsPage() {
       dataIndex: 'expectedHolderUserId',
       key: 'expectedHolderUserId',
       width: 120,
+      sorter: (a: AssetAuditItem, b: AssetAuditItem) =>
+        compareText(a.expectedHolderUserId, b.expectedHolderUserId),
       render: (value?: string) => <TableCellText value={value || '—'} />,
     },
     {
@@ -191,6 +228,11 @@ export function AssetAuditsPage() {
       dataIndex: 'resultStatus',
       key: 'resultStatus',
       width: 120,
+      sorter: (a: AssetAuditItem, b: AssetAuditItem) =>
+        compareText(
+          labelOf(AUDIT_RESULT_LABELS, a.resultStatus),
+          labelOf(AUDIT_RESULT_LABELS, b.resultStatus),
+        ),
       render: (value: string) => (
         <StatusTag value={mapAssetStatusTone(value)} label={labelOf(AUDIT_RESULT_LABELS, value)} />
       ),
@@ -253,9 +295,14 @@ export function AssetAuditsPage() {
           <WorkbenchListToolbar
             inline
             search={{
-              value: search,
-              onChange: setSearch,
-              placeholder: '搜索盘点单号或任务标题',
+              value: search.keyword,
+              onChange: search.setKeyword,
+              allowRegex: true,
+              regexMode: search.regexMode,
+              onRegexModeChange: search.setRegexMode,
+              invalid: search.compiled.invalid,
+              invalidMessage: search.compiled.error,
+              placeholder: '搜索盘点单号、任务标题或轨道（支持正则）',
               ariaLabel: '搜索盘点任务',
             }}
             segments={{
@@ -271,7 +318,7 @@ export function AssetAuditsPage() {
             }}
           />
         }
-        toolbarSummary={`共 ${filteredAudits.length} 项`}
+        toolbarSummary={formatMatchSummary(filteredAudits.length, statusScopedAudits.length)}
         onRefresh={() => void auditsQuery.refetch()}
         refreshing={auditsQuery.isFetching}
         primaryActions={

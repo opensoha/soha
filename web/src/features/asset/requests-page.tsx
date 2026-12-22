@@ -8,9 +8,11 @@ import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableCellText } from '@/components/table-cell-content'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
+import { matchesCompiledSearch, useResourceSearch } from '@/utils/resource-search'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { assetApi } from './api'
 import { AssetAdminTable } from './asset-admin-table'
+import { compareText, formatMatchSummary } from './asset-sort'
 import {
   APPROVAL_MODE_LABELS,
   APPROVAL_STATUS_LABELS,
@@ -27,7 +29,7 @@ import './asset.css'
 export function AssetRequestsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const statusFilter = searchParams.get('status') || 'all'
-  const [search, setSearch] = useState('')
+  const search = useResourceSearch()
   const [selected, setSelected] = useState<AssetRequest | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const [fulfillOpen, setFulfillOpen] = useState(false)
@@ -46,16 +48,28 @@ export function AssetRequestsPage() {
     setSearchParams(next, { replace: true })
   }
 
-  const filteredRequests = useMemo(() => {
-    const items = requestsQuery.data ?? []
-    const kw = search.trim().toLowerCase()
-    if (!kw) return items
-    return items.filter((r) =>
-      [r.requestNo, r.targetUserId, r.requesterUserId, r.reason].some((v) =>
-        String(v ?? '').toLowerCase().includes(kw),
+  const allRequests = useMemo(() => requestsQuery.data ?? [], [requestsQuery.data])
+  const filteredRequests = useMemo(
+    () =>
+      allRequests.filter((r) =>
+        matchesCompiledSearch(
+          [
+            r.requestNo,
+            r.requestKind,
+            labelOf(REQUEST_KIND_LABELS, r.requestKind),
+            r.status,
+            labelOf(REQUEST_STATUS_LABELS, r.status),
+            r.approvalMode,
+            labelOf(APPROVAL_MODE_LABELS, r.approvalMode),
+            r.targetUserId,
+            r.requesterUserId,
+            r.reason,
+          ],
+          search.compiled,
+        ),
       ),
-    )
-  }, [requestsQuery.data, search])
+    [allRequests, search.compiled],
+  )
 
   const openFulfill = (req: AssetRequest) => {
     setSelected(req)
@@ -74,6 +88,7 @@ export function AssetRequestsPage() {
       key: 'requestNo',
       width: 172,
       minWidth: 130,
+      sorter: (a: AssetRequest, b: AssetRequest) => compareText(a.requestNo, b.requestNo),
       render: (value: string, record: AssetRequest) => (
         <Button type="link" className="soha-asset-table-link" onClick={() => setSelected(record)}>
           <TableCellText value={value} />
@@ -86,6 +101,11 @@ export function AssetRequestsPage() {
       key: 'requestKind',
       width: 108,
       minWidth: 88,
+      sorter: (a: AssetRequest, b: AssetRequest) =>
+        compareText(
+          labelOf(REQUEST_KIND_LABELS, a.requestKind),
+          labelOf(REQUEST_KIND_LABELS, b.requestKind),
+        ),
       render: (value: string) => (
         <MetadataTag label={labelOf(REQUEST_KIND_LABELS, value)} tone="blue" />
       ),
@@ -96,6 +116,11 @@ export function AssetRequestsPage() {
       key: 'status',
       width: 108,
       minWidth: 88,
+      sorter: (a: AssetRequest, b: AssetRequest) =>
+        compareText(
+          labelOf(REQUEST_STATUS_LABELS, a.status),
+          labelOf(REQUEST_STATUS_LABELS, b.status),
+        ),
       render: (value: string) => (
         <StatusTag value={mapAssetStatusTone(value)} label={labelOf(REQUEST_STATUS_LABELS, value)} />
       ),
@@ -106,6 +131,11 @@ export function AssetRequestsPage() {
       key: 'approvalMode',
       width: 136,
       minWidth: 108,
+      sorter: (a: AssetRequest, b: AssetRequest) =>
+        compareText(
+          labelOf(APPROVAL_MODE_LABELS, a.approvalMode),
+          labelOf(APPROVAL_MODE_LABELS, b.approvalMode),
+        ),
       render: (value: string) => (
         <MetadataTag label={labelOf(APPROVAL_MODE_LABELS, value)} tone="cyan" />
       ),
@@ -116,6 +146,7 @@ export function AssetRequestsPage() {
       key: 'targetUserId',
       width: 150,
       minWidth: 108,
+      sorter: (a: AssetRequest, b: AssetRequest) => compareText(a.targetUserId, b.targetUserId),
       render: (value?: string) => <TableCellText value={value || '—'} />,
     },
     {
@@ -124,6 +155,7 @@ export function AssetRequestsPage() {
       key: 'reason',
       width: 240,
       minWidth: 140,
+      sorter: (a: AssetRequest, b: AssetRequest) => compareText(a.reason, b.reason),
       render: (value?: string) => <TableCellText value={value || '—'} />,
     },
     {
@@ -240,9 +272,14 @@ export function AssetRequestsPage() {
           <WorkbenchListToolbar
             inline
             search={{
-              value: search,
-              onChange: setSearch,
-              placeholder: '搜索工单号、员工或原因',
+              value: search.keyword,
+              onChange: search.setKeyword,
+              allowRegex: true,
+              regexMode: search.regexMode,
+              onRegexModeChange: search.setRegexMode,
+              invalid: search.compiled.invalid,
+              invalidMessage: search.compiled.error,
+              placeholder: '搜索工单号、类型、员工或原因（支持正则）',
               ariaLabel: '搜索流转工单',
             }}
             segments={{
@@ -259,7 +296,7 @@ export function AssetRequestsPage() {
             }}
           />
         }
-        toolbarSummary={`共 ${filteredRequests.length} 单`}
+        toolbarSummary={formatMatchSummary(filteredRequests.length, allRequests.length, '单')}
         onRefresh={() => void requestsQuery.refetch()}
         refreshing={requestsQuery.isFetching}
         primaryActions={

@@ -61,3 +61,40 @@
   min-height: 28px;
   line-height: 28px;
 }
+
+.soha-regex-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  min-width: 24px;
+  padding: 0 5px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--soha-muted);
+  font-family: var(--soha-font-mono);
+  font-size: 12px;
+  line-height: 20px;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
+}
+
+.soha-regex-toggle:hover {
+  color: var(--soha-ink);
+  background: var(--soha-slot);
+}
+
+.soha-regex-toggle.is-active {
+  border-color: var(--soha-nav-active-border);
+  background: var(--soha-nav-active-bg);
+  color: var(--soha-nav-active-ink);
+}
+
+.soha-regex-toggle.is-invalid {
+  border-color: var(--soha-red);
+  color: var(--soha-red);
+}
