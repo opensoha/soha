@@ -323,8 +323,11 @@
   object-fit: contain;
 }
 
-.soha-auth-provider-icon.is-feishu {
-  color: var(--soha-accent-violet);
+.soha-auth-provider-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
 }
 
 .soha-auth-provider-icon.is-dingtalk {
