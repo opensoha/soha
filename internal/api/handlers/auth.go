@@ -69,6 +69,15 @@ type IdentityDesktopAuthService interface {
 	ConsumeDesktopAuthAttempt(context.Context, string, string, string) (domainidentity.AuthResult, error)
 }
 
+type identityDesktopAuthOriginService interface {
+	BeginDesktopAuthAttemptWithOrigin(context.Context, string, string) (string, error)
+}
+
+type identityDesktopWebConsentService interface {
+	InspectDesktopWebConsent(context.Context, domainidentity.Principal, domainidentity.AccessContext, string, string, domainidentity.DesktopWebConsentInspect) (domainidentity.DesktopWebConsentView, error)
+	DecideDesktopWebConsent(context.Context, domainidentity.Principal, domainidentity.AccessContext, string, string, domainidentity.DesktopWebConsentDecision) (domainidentity.DesktopWebConsentDecisionResult, error)
+}
+
 type IdentityBrowserHandoffService interface {
 	GetBrowserHandoff(context.Context, string) (domainportal.BrowserHandoff, error)
 	CompleteBrowserHandoff(context.Context, string, string, string, string) (domainportal.BrowserHandoffCompletion, domainidentity.AuthResult, error)
@@ -453,8 +462,8 @@ func (h *AuthHandler) CreateDesktopAuthAttempt(c *gin.Context) {
 		return
 	}
 	attempt, err := h.desktop.CreateDesktopAuthAttempt(c.Request.Context(), domainidentity.DesktopAuthAttemptCreate{
-		ProviderID: req.ProviderID, RedirectURI: req.RedirectURI,
-		CodeChallenge: req.CodeChallenge, CodeChallengeMethod: req.CodeChallengeMethod,
+		ProviderID: req.ProviderID, ClientID: req.ClientID, DeviceName: req.DeviceName, ClientVersion: req.ClientVersion,
+		RedirectURI: req.RedirectURI, CodeChallenge: req.CodeChallenge, CodeChallengeMethod: req.CodeChallengeMethod,
 	})
 	if err != nil {
 		writeError(c, err)
@@ -475,12 +484,72 @@ func (h *AuthHandler) StartDesktopAuthAttempt(c *gin.Context) {
 		writeError(c, err)
 		return
 	}
-	loginURL, err := h.desktop.BeginDesktopAuthAttempt(txCtx, c.Param("attemptID"))
+	var loginURL string
+	if originSvc, ok := h.desktop.(identityDesktopAuthOriginService); ok {
+		fallbackOrigin, _ := authRequestOrigin(c)
+		loginURL, err = originSvc.BeginDesktopAuthAttemptWithOrigin(txCtx, c.Param("attemptID"), fallbackOrigin)
+	} else {
+		loginURL, err = h.desktop.BeginDesktopAuthAttempt(txCtx, c.Param("attemptID"))
+	}
 	if err != nil {
 		writeError(c, err)
 		return
 	}
 	c.Redirect(http.StatusTemporaryRedirect, loginURL)
+}
+
+func (h *AuthHandler) InspectDesktopWebConsent(c *gin.Context) {
+	setBrowserHandoffResponseHeaders(c)
+	consentSvc, ok := h.desktop.(identityDesktopWebConsentService)
+	if !ok {
+		writeError(c, fmt.Errorf("%w: desktop web consent is not enabled", apperrors.ErrUnsupportedOperation))
+		return
+	}
+	var req dto.DesktopWebConsentInspectRequest
+	if !bindDesktopAuthJSON(c, &req) {
+		return
+	}
+	fallbackOrigin, _ := authRequestOrigin(c)
+	view, err := consentSvc.InspectDesktopWebConsent(
+		c.Request.Context(),
+		apiMiddleware.PrincipalFromContext(c),
+		apiMiddleware.AccessContextFromContext(c),
+		browserHandoffRequestOrigin(c),
+		fallbackOrigin,
+		domainidentity.DesktopWebConsentInspect{ConsentToken: req.ConsentToken},
+	)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	apiresponse.Item(c, http.StatusOK, view)
+}
+
+func (h *AuthHandler) DecideDesktopWebConsent(c *gin.Context) {
+	setBrowserHandoffResponseHeaders(c)
+	consentSvc, ok := h.desktop.(identityDesktopWebConsentService)
+	if !ok {
+		writeError(c, fmt.Errorf("%w: desktop web consent is not enabled", apperrors.ErrUnsupportedOperation))
+		return
+	}
+	var req dto.DesktopWebConsentDecisionRequest
+	if !bindDesktopAuthJSON(c, &req) {
+		return
+	}
+	fallbackOrigin, _ := authRequestOrigin(c)
+	result, err := consentSvc.DecideDesktopWebConsent(
+		c.Request.Context(),
+		apiMiddleware.PrincipalFromContext(c),
+		apiMiddleware.AccessContextFromContext(c),
+		browserHandoffRequestOrigin(c),
+		fallbackOrigin,
+		domainidentity.DesktopWebConsentDecision{ConsentToken: req.ConsentToken, Decision: req.Decision},
+	)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	apiresponse.Item(c, http.StatusOK, result)
 }
 
 func (h *AuthHandler) ExchangeDesktopAuthAttempt(c *gin.Context) {

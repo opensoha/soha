@@ -222,7 +222,7 @@ func (s *Service) openCLIReceipt(ctx context.Context, binding, ciphertext string
 		return domainidentity.AuthResult{}, apperrors.ErrUnauthorized
 	}
 	session, err := s.sessions.GetAuthSessionByID(ctx, receipt.Result.Tokens.SessionID)
-	if err != nil || session.ProviderType != "cli_v2" || session.Status != "active" || !session.ExpiresAt.After(s.cliNow().UTC()) {
+	if err != nil || (session.ProviderType != "cli_v2" && session.ProviderType != "soha_web") || session.Status != "active" || !session.ExpiresAt.After(s.cliNow().UTC()) {
 		return domainidentity.AuthResult{}, apperrors.ErrUnauthorized
 	}
 	if _, err := s.requireActiveAuthzState(ctx, session.UserID); err != nil {

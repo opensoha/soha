@@ -31,6 +31,9 @@ type OIDCExchangeRequest struct {
 
 type DesktopAuthAttemptCreateRequest struct {
 	ProviderID          string `json:"providerId"`
+	ClientID            string `json:"clientId,omitempty"`
+	DeviceName          string `json:"deviceName,omitempty"`
+	ClientVersion       string `json:"clientVersion,omitempty"`
 	RedirectURI         string `json:"redirectUri"`
 	CodeChallenge       string `json:"codeChallenge"`
 	CodeChallengeMethod string `json:"codeChallengeMethod"`
@@ -39,6 +42,15 @@ type DesktopAuthAttemptCreateRequest struct {
 type DesktopAuthAttemptExchangeRequest struct {
 	Code         string `json:"code"`
 	CodeVerifier string `json:"codeVerifier"`
+}
+
+type DesktopWebConsentInspectRequest struct {
+	ConsentToken string `json:"consentToken"`
+}
+
+type DesktopWebConsentDecisionRequest struct {
+	ConsentToken string `json:"consentToken"`
+	Decision     string `json:"decision"`
 }
 
 type UpdateProfileRequest struct {

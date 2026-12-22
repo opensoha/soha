@@ -6,10 +6,13 @@ import { beforeAll, beforeEach, afterEach, describe, expect, it, vi } from 'vite
 import { ApiError } from '@/services/api-error'
 import { useAuthStore } from '@/stores/auth-store'
 import { CLIDevicePage } from './cli-device-page'
-import { cliAuthApi } from './cli-auth-api'
+import { cliAuthApi, desktopWebAuthApi } from './cli-auth-api'
 import { restoreAuthSession } from './auth-api'
 
-vi.mock('./cli-auth-api', () => ({ cliAuthApi: { inspect: vi.fn(), decide: vi.fn() } }))
+vi.mock('./cli-auth-api', () => ({
+  cliAuthApi: { inspect: vi.fn(), decide: vi.fn() },
+  desktopWebAuthApi: { inspect: vi.fn(), decide: vi.fn() },
+}))
 vi.mock('./auth-api', () => ({ restoreAuthSession: vi.fn(async () => 'unauthenticated') }))
 vi.mock('./device-step-up', () => ({
   DeviceStepUp: ({ onVerified }: { onVerified: () => void }) => (
@@ -43,14 +46,14 @@ async function flush() {
     await new Promise((resolve) => setTimeout(resolve, 10))
   })
 }
-async function mount() {
+async function mount(redirect?: (url: string) => void) {
   container = document.createElement('div')
   document.body.append(container)
   root = createRoot(container)
   await act(async () =>
     root.render(
       <MemoryRouter>
-        <CLIDevicePage />
+        <CLIDevicePage redirect={redirect} />
       </MemoryRouter>,
     ),
   )
@@ -336,5 +339,48 @@ describe('CLI browser authorization', () => {
     expect(container.textContent).toContain('允许 Soha Work 登录？')
     expect(container.textContent).toContain('批准 Soha Work 登录')
     expect(container.textContent).toContain('Soha Work · 设备授权')
+  })
+  it('renders Soha Connect 6-digit device fallback branding', async () => {
+    history.replaceState(null, '', `/auth/device#handle=${'h'.repeat(43)}&client=soha-connect`)
+    vi.mocked(cliAuthApi.inspect).mockResolvedValueOnce({
+      ...confirmation(),
+      clientId: 'soha-connect',
+      deviceName: 'My MacBook',
+    })
+    await mount()
+    expect(container.textContent).toContain('连接到 Soha Connect')
+    expect(container.textContent).toContain('Soha Connect 显示的六位验证码')
+    await enterCode()
+    expect(container.textContent).toContain('批准 Soha Connect 登录')
+  })
+  it('approves and redirects loopback callback for Soha Web PKCE consent', async () => {
+    const redirect = vi.fn()
+    history.replaceState(null, '', `/auth/device#consent=${'c'.repeat(43)}&client=soha-connect`)
+    vi.mocked(desktopWebAuthApi.inspect).mockResolvedValueOnce({
+      attemptId: 'att-1',
+      clientId: 'soha-connect',
+      deviceName: 'Ada MacBook',
+      clientVersion: '0.2.0',
+      callbackHost: '127.0.0.1:49152',
+      user: { userId: user.userId, userName: user.userName },
+      expiresAt: new Date(Date.now() + 60000).toISOString(),
+    })
+    vi.mocked(desktopWebAuthApi.decide).mockResolvedValueOnce({
+      status: 'approved',
+      redirectUrl: 'http://127.0.0.1:49152/callback/abcdefghijklmnop?attempt=att-1&code=code-1',
+    })
+    await mount(redirect)
+    expect(desktopWebAuthApi.inspect).toHaveBeenCalledWith('c'.repeat(43), expect.any(AbortSignal))
+    expect(container.textContent).toContain('Ada MacBook')
+    expect(container.textContent).toContain('127.0.0.1:49152')
+    await act(async () => button('批准 Soha Connect 登录').click())
+    await flush()
+    expect(desktopWebAuthApi.decide).toHaveBeenCalledWith(
+      { consentToken: 'c'.repeat(43), decision: 'approve' },
+      expect.any(AbortSignal),
+    )
+    expect(redirect).toHaveBeenCalledWith(
+      'http://127.0.0.1:49152/callback/abcdefghijklmnop?attempt=att-1&code=code-1',
+    )
   })
 })

@@ -20,8 +20,10 @@ import (
 )
 
 const (
+	DesktopAuthSohaWebProviderID  = "soha"
 	desktopAuthAttemptKind        = "desktop_auth_attempt"
 	desktopAuthCallbackKind       = "desktop_auth_callback"
+	desktopWebConsentKind         = "desktop_web_consent"
 	desktopAuthMaxProviderIDBytes = 128
 	desktopAuthMaxAttemptIDBytes  = 128
 	desktopAuthMaxCodeBytes       = 512
@@ -47,6 +49,72 @@ type desktopAuthCallbackPayload struct {
 	ProviderType  string                   `json:"providerType"`
 }
 
+func normalizeDesktopClientID(raw string) (string, error) {
+	switch strings.TrimSpace(raw) {
+	case "", "soha-connect":
+		return "soha-connect", nil
+	case "soha-work":
+		return "soha-work", nil
+	default:
+		return "", desktopAuthBusinessError(
+			apperrors.ErrInvalidArgument,
+			"desktop_auth_invalid_client",
+			"desktop login client is invalid",
+			"桌面登录客户端标识无效",
+		)
+	}
+}
+
+func defaultDesktopDeviceName(clientID string) string {
+	if clientID == "soha-work" {
+		return "Soha Work"
+	}
+	return "Soha Connect"
+}
+
+func (s *Service) resolveDesktopWebBaseURL(fallback string) (string, error) {
+	if base := strings.TrimRight(strings.TrimSpace(s.authConfig().CLI.PublicURL), "/"); base != "" {
+		return base, nil
+	}
+	if base := strings.TrimRight(strings.TrimSpace(fallback), "/"); base != "" {
+		return base, nil
+	}
+	return "", desktopAuthBusinessError(
+		apperrors.ErrServiceUnavailable,
+		"desktop_auth_public_url_missing",
+		"Soha Web public URL is not configured",
+		"尚未配置 Soha 网页登录地址",
+	)
+}
+
+func (s *Service) requireDesktopWebBrowser(
+	ctx context.Context,
+	principal domainidentity.Principal,
+	access domainidentity.AccessContext,
+	origin string,
+	fallbackOrigin string,
+) error {
+	base, err := s.resolveDesktopWebBaseURL(fallbackOrigin)
+	if err != nil {
+		return err
+	}
+	public, err := url.Parse(base)
+	if err != nil || canonicalCLIOrigin(origin) == "" || canonicalCLIOrigin(origin) != canonicalCLIOrigin(public.Scheme+"://"+public.Host) {
+		return cliError(apperrors.ErrAccessDenied, "invalid_origin", "Open the sign-in link from the configured Soha site")
+	}
+	if access.TokenKind != "session_access" || access.SessionID == "" || principal.UserID == "" {
+		return cliError(apperrors.ErrAccessDenied, "browser_session_required", "Sign in with a browser account to authorize desktop login")
+	}
+	session, err := s.sessions.GetAuthSessionByID(ctx, access.SessionID)
+	if err != nil || session.Status != "active" || session.ProviderType == "cli_v2" || session.UserID != principal.UserID || !session.ExpiresAt.After(s.cliNow().UTC()) {
+		return cliError(apperrors.ErrUnauthorized, "browser_session_required", "A current browser session is required")
+	}
+	if !isNilDependency(s.cliMFA) {
+		return s.requireCLIMFA(ctx, principal.UserID, access.SessionID)
+	}
+	return nil
+}
+
 func (s *Service) CreateDesktopAuthAttempt(ctx context.Context, input domainidentity.DesktopAuthAttemptCreate) (domainidentity.DesktopAuthAttempt, error) {
 	providerID := strings.TrimSpace(input.ProviderID)
 	if providerID == "" || len(providerID) > desktopAuthMaxProviderIDBytes {
@@ -57,24 +125,40 @@ func (s *Service) CreateDesktopAuthAttempt(ctx context.Context, input domainiden
 			"桌面登录提供商无效",
 		)
 	}
-	provider, err := s.resolveLoginProvider(ctx, providerID)
-	if err != nil || !provider.Enabled || provider.Type == "password" || provider.Type == "saml" && s.saml == nil {
-		return domainidentity.DesktopAuthAttempt{}, desktopAuthBusinessError(
-			apperrors.ErrNotFound,
-			"desktop_auth_provider_unavailable",
-			"desktop login provider is unavailable",
-			"桌面登录提供商不可用",
-		)
+	clientID, err := normalizeDesktopClientID(input.ClientID)
+	if err != nil {
+		return domainidentity.DesktopAuthAttempt{}, err
 	}
-	switch provider.Type {
-	case "oidc", "oauth2", "feishu", "dingtalk", "wecom", "saml":
-	default:
-		return domainidentity.DesktopAuthAttempt{}, desktopAuthBusinessError(
-			apperrors.ErrInvalidArgument,
-			"desktop_auth_provider_unsupported",
-			"desktop login provider is not supported",
-			"桌面登录不支持此提供商",
-		)
+	deviceName, err := cliDisplay(input.DeviceName, defaultDesktopDeviceName(clientID))
+	if err != nil {
+		return domainidentity.DesktopAuthAttempt{}, err
+	}
+	clientVersion, err := cliDisplay(input.ClientVersion, "unknown")
+	if err != nil {
+		return domainidentity.DesktopAuthAttempt{}, err
+	}
+	resolvedProviderID := providerID
+	if providerID != DesktopAuthSohaWebProviderID {
+		provider, resolveErr := s.resolveLoginProvider(ctx, providerID)
+		if resolveErr != nil || !provider.Enabled || provider.Type == "password" || provider.Type == "saml" && s.saml == nil {
+			return domainidentity.DesktopAuthAttempt{}, desktopAuthBusinessError(
+				apperrors.ErrNotFound,
+				"desktop_auth_provider_unavailable",
+				"desktop login provider is unavailable",
+				"桌面登录提供商不可用",
+			)
+		}
+		switch provider.Type {
+		case "oidc", "oauth2", "feishu", "dingtalk", "wecom", "saml":
+		default:
+			return domainidentity.DesktopAuthAttempt{}, desktopAuthBusinessError(
+				apperrors.ErrInvalidArgument,
+				"desktop_auth_provider_unsupported",
+				"desktop login provider is not supported",
+				"桌面登录不支持此提供商",
+			)
+		}
+		resolvedProviderID = provider.ID
 	}
 	redirectURI, err := normalizeDesktopRedirectURI(input.RedirectURI)
 	if err != nil {
@@ -95,7 +179,10 @@ func (s *Service) CreateDesktopAuthAttempt(ctx context.Context, input domainiden
 		Token: attemptID,
 		Kind:  desktopAuthAttemptKind,
 		Payload: map[string]any{
-			"providerId":    provider.ID,
+			"providerId":    resolvedProviderID,
+			"clientId":      clientID,
+			"deviceName":    deviceName,
+			"clientVersion": clientVersion,
 			"redirectUri":   redirectURI,
 			"codeChallenge": input.CodeChallenge,
 		},
@@ -107,6 +194,10 @@ func (s *Service) CreateDesktopAuthAttempt(ctx context.Context, input domainiden
 }
 
 func (s *Service) BeginDesktopAuthAttempt(ctx context.Context, attemptID string) (string, error) {
+	return s.BeginDesktopAuthAttemptWithOrigin(ctx, attemptID, "")
+}
+
+func (s *Service) BeginDesktopAuthAttemptWithOrigin(ctx context.Context, attemptID, fallbackOrigin string) (string, error) {
 	attemptID = strings.TrimSpace(attemptID)
 	if attemptID == "" || len(attemptID) > desktopAuthMaxAttemptIDBytes {
 		return "", desktopAuthBusinessError(apperrors.ErrInvalidArgument, "desktop_auth_invalid_attempt", "desktop auth attempt is invalid", "桌面登录尝试无效")
@@ -122,11 +213,210 @@ func (s *Service) BeginDesktopAuthAttempt(ctx context.Context, attemptID string)
 	if err != nil || !validDesktopCodeChallenge(codeChallenge) || strings.TrimSpace(providerID) == "" {
 		return "", desktopAuthBusinessError(apperrors.ErrUnauthorized, "desktop_auth_attempt_invalid", "desktop auth attempt is invalid", "桌面登录尝试无效")
 	}
+	if providerID == DesktopAuthSohaWebProviderID {
+		clientIDRaw, _ := token.Payload["clientId"].(string)
+		clientID, clientErr := normalizeDesktopClientID(clientIDRaw)
+		if clientErr != nil {
+			return "", clientErr
+		}
+		deviceName, _ := token.Payload["deviceName"].(string)
+		if strings.TrimSpace(deviceName) == "" {
+			deviceName = defaultDesktopDeviceName(clientID)
+		}
+		clientVersion, _ := token.Payload["clientVersion"].(string)
+		if strings.TrimSpace(clientVersion) == "" {
+			clientVersion = "unknown"
+		}
+		base, baseErr := s.resolveDesktopWebBaseURL(fallbackOrigin)
+		if baseErr != nil {
+			return "", baseErr
+		}
+		consentToken, secretErr := cliRandomSecret()
+		if secretErr != nil {
+			return "", fmt.Errorf("generate desktop web consent token: %w", secretErr)
+		}
+		expiresAt := token.ExpiresAt
+		if expiresAt.IsZero() {
+			expiresAt = time.Now().UTC().Add(10 * time.Minute)
+		}
+		if err := s.ephemeralTokens.CreateEphemeralToken(ctx, domainidentity.EphemeralToken{
+			Token: consentToken,
+			Kind:  desktopWebConsentKind,
+			Payload: map[string]any{
+				"attemptId":     attemptID,
+				"clientId":      clientID,
+				"deviceName":    deviceName,
+				"clientVersion": clientVersion,
+				"redirectUri":   redirectURI,
+				"codeChallenge": codeChallenge,
+				"expiresAt":     expiresAt.UTC().Format(time.RFC3339Nano),
+			},
+			ExpiresAt: expiresAt,
+		}); err != nil {
+			return "", fmt.Errorf("store desktop web consent: %w", err)
+		}
+		return base + "/auth/device#consent=" + url.QueryEscape(consentToken) + "&client=" + url.QueryEscape(clientID), nil
+	}
 	return s.beginProviderAuthorization(ctx, providerID, "", "", &desktopAuthCompletion{
 		AttemptID:     attemptID,
 		RedirectURI:   redirectURI,
 		CodeChallenge: codeChallenge,
 	})
+}
+
+func (s *Service) InspectDesktopWebConsent(
+	ctx context.Context,
+	principal domainidentity.Principal,
+	access domainidentity.AccessContext,
+	origin string,
+	fallbackOrigin string,
+	input domainidentity.DesktopWebConsentInspect,
+) (domainidentity.DesktopWebConsentView, error) {
+	consentToken := strings.TrimSpace(input.ConsentToken)
+	if !cliSecretPattern.MatchString(consentToken) {
+		return domainidentity.DesktopWebConsentView{}, desktopAuthBusinessError(
+			apperrors.ErrInvalidArgument,
+			"desktop_auth_invalid_consent",
+			"desktop web consent token is invalid",
+			"桌面登录授权凭证无效",
+		)
+	}
+	if err := s.requireDesktopWebBrowser(ctx, principal, access, origin, fallbackOrigin); err != nil {
+		return domainidentity.DesktopWebConsentView{}, err
+	}
+	token, err := s.ephemeralTokens.GetEphemeralToken(ctx, consentToken, desktopWebConsentKind)
+	if err != nil {
+		return domainidentity.DesktopWebConsentView{}, desktopAuthBusinessError(
+			apperrors.ErrGone,
+			"desktop_auth_consent_expired",
+			"desktop web sign-in request is unknown or expired",
+			"桌面登录请求不存在或已过期",
+		)
+	}
+	attemptID, _ := token.Payload["attemptId"].(string)
+	clientIDRaw, _ := token.Payload["clientId"].(string)
+	clientID, err := normalizeDesktopClientID(clientIDRaw)
+	if err != nil {
+		return domainidentity.DesktopWebConsentView{}, err
+	}
+	deviceName, _ := token.Payload["deviceName"].(string)
+	if strings.TrimSpace(deviceName) == "" {
+		deviceName = defaultDesktopDeviceName(clientID)
+	}
+	clientVersion, _ := token.Payload["clientVersion"].(string)
+	if strings.TrimSpace(clientVersion) == "" {
+		clientVersion = "unknown"
+	}
+	redirectURI, _ := token.Payload["redirectUri"].(string)
+	normalizedRedirect, err := normalizeDesktopRedirectURI(redirectURI)
+	if err != nil || strings.TrimSpace(attemptID) == "" {
+		return domainidentity.DesktopWebConsentView{}, desktopAuthBusinessError(
+			apperrors.ErrUnauthorized,
+			"desktop_auth_consent_invalid",
+			"desktop web sign-in request is invalid",
+			"桌面登录请求无效",
+		)
+	}
+	parsedRedirect, _ := url.Parse(normalizedRedirect)
+	current, err := s.CurrentPrincipal(ctx, principal.UserID)
+	if err != nil {
+		return domainidentity.DesktopWebConsentView{}, err
+	}
+	expiresAt := token.ExpiresAt
+	if rawExp, ok := token.Payload["expiresAt"].(string); ok {
+		if parsedExp, parseErr := time.Parse(time.RFC3339Nano, rawExp); parseErr == nil {
+			expiresAt = parsedExp
+		}
+	}
+	return domainidentity.DesktopWebConsentView{
+		AttemptID:     attemptID,
+		ClientID:      clientID,
+		DeviceName:    deviceName,
+		ClientVersion: clientVersion,
+		CallbackHost:  parsedRedirect.Host,
+		User:          current,
+		ExpiresAt:     expiresAt,
+	}, nil
+}
+
+func (s *Service) DecideDesktopWebConsent(
+	ctx context.Context,
+	principal domainidentity.Principal,
+	access domainidentity.AccessContext,
+	origin string,
+	fallbackOrigin string,
+	input domainidentity.DesktopWebConsentDecision,
+) (domainidentity.DesktopWebConsentDecisionResult, error) {
+	consentToken := strings.TrimSpace(input.ConsentToken)
+	if !cliSecretPattern.MatchString(consentToken) || (input.Decision != "approve" && input.Decision != "deny") {
+		return domainidentity.DesktopWebConsentDecisionResult{}, desktopAuthBusinessError(
+			apperrors.ErrInvalidArgument,
+			"desktop_auth_invalid_consent",
+			"desktop web consent decision is invalid",
+			"桌面登录授权决策无效",
+		)
+	}
+	if err := s.requireDesktopWebBrowser(ctx, principal, access, origin, fallbackOrigin); err != nil {
+		return domainidentity.DesktopWebConsentDecisionResult{}, err
+	}
+	token, err := s.ephemeralTokens.ConsumeEphemeralToken(ctx, consentToken, desktopWebConsentKind)
+	if err != nil {
+		return domainidentity.DesktopWebConsentDecisionResult{}, desktopAuthBusinessError(
+			apperrors.ErrGone,
+			"desktop_auth_consent_expired",
+			"desktop web sign-in request is unknown, expired, or already handled",
+			"桌面登录请求不存在、已过期或已处理",
+		)
+	}
+	attemptID, _ := token.Payload["attemptId"].(string)
+	clientIDRaw, _ := token.Payload["clientId"].(string)
+	clientID, _ := normalizeDesktopClientID(clientIDRaw)
+	redirectURI, _ := token.Payload["redirectUri"].(string)
+	codeChallenge, _ := token.Payload["codeChallenge"].(string)
+	redirectURI, err = normalizeDesktopRedirectURI(redirectURI)
+	if err != nil || !validDesktopCodeChallenge(codeChallenge) || strings.TrimSpace(attemptID) == "" {
+		return domainidentity.DesktopWebConsentDecisionResult{}, desktopAuthBusinessError(
+			apperrors.ErrUnauthorized,
+			"desktop_auth_consent_invalid",
+			"desktop web sign-in request is invalid",
+			"桌面登录请求无效",
+		)
+	}
+	if input.Decision == "deny" {
+		redirectURL, addErr := addQueryValue(redirectURI, "attempt", attemptID)
+		if addErr != nil {
+			return domainidentity.DesktopWebConsentDecisionResult{}, addErr
+		}
+		redirectURL, addErr = addQueryValue(redirectURL, "error", "access_denied")
+		if addErr != nil {
+			return domainidentity.DesktopWebConsentDecisionResult{}, addErr
+		}
+		_ = s.recordAudit(ctx, principal, "desktop.web.deny", "success", "desktop web login denied", map[string]any{
+			"attemptId": attemptID, "clientId": clientID,
+		})
+		return domainidentity.DesktopWebConsentDecisionResult{Status: "denied", RedirectURL: redirectURL}, nil
+	}
+	current, err := s.CurrentPrincipal(ctx, principal.UserID)
+	if err != nil {
+		return domainidentity.DesktopWebConsentDecisionResult{}, err
+	}
+	redirectURL, err := s.storeDesktopAuthCallback(
+		ctx,
+		current,
+		domainsettings.LoginProviderSettings{ID: DesktopAuthSohaWebProviderID, Type: "soha_web"},
+		desktopAuthCompletion{
+			AttemptID:     attemptID,
+			RedirectURI:   redirectURI,
+			CodeChallenge: codeChallenge,
+		},
+	)
+	if err != nil {
+		return domainidentity.DesktopWebConsentDecisionResult{}, err
+	}
+	_ = s.recordAudit(ctx, current, "desktop.web.approve", "success", "desktop web login approved", map[string]any{
+		"attemptId": attemptID, "clientId": clientID,
+	})
+	return domainidentity.DesktopWebConsentDecisionResult{Status: "approved", RedirectURL: redirectURL}, nil
 }
 
 func (s *Service) ConsumeDesktopAuthAttempt(ctx context.Context, attemptID, code, codeVerifier string) (domainidentity.AuthResult, error) {

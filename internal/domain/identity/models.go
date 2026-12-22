@@ -181,6 +181,9 @@ type AuthResult struct {
 
 type DesktopAuthAttemptCreate struct {
 	ProviderID          string `json:"providerId"`
+	ClientID            string `json:"clientId,omitempty"`
+	DeviceName          string `json:"deviceName,omitempty"`
+	ClientVersion       string `json:"clientVersion,omitempty"`
 	RedirectURI         string `json:"redirectUri"`
 	CodeChallenge       string `json:"codeChallenge"`
 	CodeChallengeMethod string `json:"codeChallengeMethod"`
@@ -190,6 +193,30 @@ type DesktopAuthAttempt struct {
 	AttemptID        string    `json:"attemptId"`
 	AuthorizationURL string    `json:"authorizationUrl"`
 	ExpiresAt        time.Time `json:"expiresAt"`
+}
+
+type DesktopWebConsentInspect struct {
+	ConsentToken string `json:"consentToken"`
+}
+
+type DesktopWebConsentView struct {
+	AttemptID     string    `json:"attemptId"`
+	ClientID      string    `json:"clientId"`
+	DeviceName    string    `json:"deviceName"`
+	ClientVersion string    `json:"clientVersion"`
+	CallbackHost  string    `json:"callbackHost"`
+	User          Principal `json:"user"`
+	ExpiresAt     time.Time `json:"expiresAt"`
+}
+
+type DesktopWebConsentDecision struct {
+	ConsentToken string `json:"consentToken"`
+	Decision     string `json:"decision"`
+}
+
+type DesktopWebConsentDecisionResult struct {
+	Status      string `json:"status"`
+	RedirectURL string `json:"redirectUrl,omitempty"`
 }
 
 type StreamTicketRequest struct {

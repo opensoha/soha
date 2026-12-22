@@ -16,10 +16,14 @@ import (
 )
 
 func normalizeCLIGrantClientID(raw string) string {
-	if raw == "soha-work" {
+	switch raw {
+	case "soha-work":
 		return "soha-work"
+	case "soha-connect":
+		return "soha-connect"
+	default:
+		return "soha-cli"
 	}
-	return "soha-cli"
 }
 
 func (s *Service) CreateCLIDeviceAuthorization(ctx context.Context, input domainidentity.CLIDeviceCreate, source string) (domainidentity.CLIDeviceAuthorization, error) {
@@ -91,7 +95,7 @@ func (s *Service) CreateCLIDeviceAuthorization(ctx context.Context, input domain
 	if err != nil {
 		return domainidentity.CLIDeviceAuthorization{}, err
 	}
-	if clientID == "soha-work" {
+	if clientID == "soha-work" || clientID == "soha-connect" {
 		uri.Fragment = "handle=" + handle + "&client=" + url.QueryEscape(clientID)
 	} else {
 		uri.Fragment = "handle=" + handle
@@ -330,7 +334,15 @@ func (s *Service) ExchangeCLIDeviceToken(ctx context.Context, input domainidenti
 			businessErr = e
 			return s.cliState.SaveCLIGrant(ctx, grant)
 		}
-		result, e = s.issueCLISession(ctx, grant.UserID, grant.GrantedPermissions, grant.DeviceName, grant.ClientVersion, grant.AccessMode, grant.GovernedAI)
+		if grant.ClientID == "soha-connect" {
+			current, err := s.CurrentPrincipal(ctx, grant.UserID)
+			if err != nil {
+				return err
+			}
+			result, e = s.issueAuthResult(ctx, current, "soha_web")
+		} else {
+			result, e = s.issueCLISession(ctx, grant.UserID, grant.GrantedPermissions, grant.DeviceName, grant.ClientVersion, grant.AccessMode, grant.GovernedAI)
+		}
 		if e != nil {
 			return e
 		}
@@ -453,7 +465,7 @@ func (s *Service) cliDecisionAlreadyApplied(grant domainidentity.CLIGrant, princ
 }
 
 func validateCLIDeviceInput(input domainidentity.CLIDeviceCreate) (domainidentity.CLIDeviceCreate, error) {
-	if (input.ClientID != "soha-cli" && input.ClientID != "soha-work") || input.CodeChallengeMethod != "S256" || !cliSecretPattern.MatchString(input.CodeChallenge) || len(input.PermissionKeys) > 256 {
+	if (input.ClientID != "soha-cli" && input.ClientID != "soha-work" && input.ClientID != "soha-connect") || input.CodeChallengeMethod != "S256" || !cliSecretPattern.MatchString(input.CodeChallenge) || len(input.PermissionKeys) > 256 {
 		return domainidentity.CLIDeviceCreate{}, apperrors.ErrInvalidArgument
 	}
 	input.PermissionKeys = append([]string(nil), input.PermissionKeys...)

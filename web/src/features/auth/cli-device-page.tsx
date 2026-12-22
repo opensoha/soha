@@ -22,7 +22,7 @@ import type { FormInstance } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { restoreAuthSession } from './auth-api'
-import { cliAuthApi, type DeviceAuthorizationConfirmation } from './cli-auth-api'
+import { cliAuthApi, desktopWebAuthApi, type DesktopWebConsentView, type DeviceAuthorizationConfirmation } from './cli-auth-api'
 import { captureDeviceHandle, clearDeviceHandle, type DeviceClientID } from './device-handle'
 import { DeviceStepUp } from './device-step-up'
 import './cli-device-page.css'
@@ -92,6 +92,26 @@ const CLIENT_BRAND_COPY: Record<
     codeLabel: 'Soha Work 显示的六位验证码',
     footer: 'Soha Work · 设备授权',
   },
+  'soha-connect': {
+    connectTitle: '连接到 Soha Connect',
+    connectDesc: '输入 Soha Connect 中显示的六位验证码以继续。',
+    confirmTitle: '允许 Soha Connect 登录？',
+    confirmDesc: '请确认这是你刚刚发起登录的 Soha Connect 客户端。',
+    missingTitle: '请打开 Soha Connect 中的完整登录地址',
+    missingDesc: '返回 Soha Connect 重新发起登录，然后打开本次提供的地址。',
+    approvedDesc: '正在返回 Soha Connect。如未自动跳转，可关闭此页面。',
+    deniedDesc: '已拒绝本次登录请求，可返回 Soha Connect 重新发起。',
+    expiredDesc: '请回到 Soha Connect 重新发起登录。',
+    lifetimeNote: '登录请求实际有效期以客户端为准。',
+    revokeNote: '需要撤销登录？前往个人中心的会话管理。',
+    requestTargetLabel: '请求登录的客户端',
+    standardModeLabel: '标准桌面客户端会话',
+    versionLabel: '客户端版本',
+    approveButton: '批准 Soha Connect 登录',
+    disclaimerNote: '客户端名称由请求方提供。仅批准你本人发起的请求。',
+    codeLabel: 'Soha Connect 显示的六位验证码',
+    footer: 'Soha Connect · 登录授权',
+  },
 }
 
 function sessionLifetime(seconds: number) {
@@ -106,7 +126,11 @@ function sessionLifetime(seconds: number) {
   return '-'
 }
 
-export function CLIDevicePage() {
+export function CLIDevicePage({
+  redirect = (url: string) => window.location.assign(url),
+}: {
+  redirect?: (url: string) => void
+} = {}) {
   const navigate = useNavigate()
   const accessToken = useAuthStore((state) => state.accessToken)
   const user = useAuthStore((state) => state.user)
@@ -120,6 +144,8 @@ export function CLIDevicePage() {
   const [phase, setPhase] = useState<Phase>('code')
   const [code, setCode] = useState('')
   const [confirmation, setConfirmation] = useState<DeviceAuthorizationConfirmation | null>(null)
+  const [pkceConsent, setPkceConsent] = useState<DesktopWebConsentView | null>(null)
+  const [pkceRetryTick, setPkceRetryTick] = useState(0)
   const [error, setError] = useState<Error | null>(null)
   const [pending, setPending] = useState(false)
   const [now, setNow] = useState(Date.now())
@@ -129,6 +155,7 @@ export function CLIDevicePage() {
   const active = useRef(true)
   const [form] = Form.useForm<{ code: string }>()
   const mountedForm = useRef<FormInstance<{ code: string }> | null>(null)
+  const isPKCE = handle?.mode === 'pkce'
   useInlineApiError(error)
   useEffect(() => {
     active.current = true
@@ -148,6 +175,7 @@ export function CLIDevicePage() {
       setPending(false)
       setHandle(captureDeviceHandle())
       setConfirmation(null)
+      setPkceConsent(null)
       setCode('')
       decision.current = null
       setPhase('code')
@@ -165,6 +193,7 @@ export function CLIDevicePage() {
     }
     request.current?.abort()
     setConfirmation(null)
+    setPkceConsent(null)
     decision.current = null
     setPhase('code')
     setAuth('checking')
@@ -185,17 +214,63 @@ export function CLIDevicePage() {
   useEffect(() => {
     request.current?.abort()
     setConfirmation(null)
+    setPkceConsent(null)
     setCode('')
     decision.current = null
     setPhase('code')
     setError(null)
     if (mountedForm.current) form.resetFields()
   }, [user?.userId, accessToken, form])
+  useEffect(() => {
+    if (isPKCE && handle && now < handle.expiresAt && auth === 'login') {
+      navigate('/login?return_to=%2Fauth%2Fdevice', { replace: true })
+    }
+  }, [isPKCE, handle, now, auth, navigate])
+  useEffect(() => {
+    if (
+      !isPKCE ||
+      !handle ||
+      auth !== 'ready' ||
+      pkceConsent ||
+      phase !== 'code' ||
+      now >= handle.expiresAt
+    )
+      return
+    const controller = new AbortController()
+    request.current = controller
+    setPending(true)
+    setError(null)
+    void desktopWebAuthApi
+      .inspect(handle.value, controller.signal)
+      .then((view) => {
+        if (controller.signal.aborted || !active.current) return
+        setPkceConsent(view)
+        setPhase('confirm')
+      })
+      .catch((cause) => {
+        if (controller.signal.aborted || !active.current) return
+        const failure = cause instanceof Error ? cause : new Error('请求未完成，请重试')
+        setError(failure)
+        if (isApiError(failure) && failure.code === 'interactive_auth_required') {
+          setPhase('mfa')
+        } else if (isApiError(failure) && failure.code === 'desktop_auth_consent_expired') {
+          setPhase('expired')
+          clearDeviceHandle()
+        } else if (isApiError(failure) && [409, 410].includes(failure.status)) {
+          setPhase('closed')
+        }
+      })
+      .finally(() => {
+        if (request.current === controller && active.current) setPending(false)
+      })
+    return () => controller.abort()
+  }, [isPKCE, handle?.value, auth, pkceConsent, phase, pkceRetryTick])
   const expired =
     phase === 'expired' ||
     !handle ||
     now >= handle.expiresAt ||
-    (confirmation && now >= Date.parse(confirmation.expiresAt))
+    (confirmation && now >= Date.parse(confirmation.expiresAt)) ||
+    (pkceConsent && now >= Date.parse(pkceConsent.expiresAt))
   const confirmationExpired = Boolean(
     confirmation && now >= Date.parse(confirmation.confirmationExpiresAt),
   )
@@ -212,9 +287,10 @@ export function CLIDevicePage() {
       if (!controller.signal.aborted && active.current) {
         const failure = cause instanceof Error ? cause : new Error('请求未完成，请重试')
         setError(failure)
-        if (isApiError(failure) && failure.code === 'expired_token') {
+        if (isApiError(failure) && (failure.code === 'expired_token' || failure.code === 'desktop_auth_consent_expired')) {
           setPhase('expired')
           setConfirmation(null)
+          setPkceConsent(null)
           decision.current = null
           clearDeviceHandle()
         } else if (isApiError(failure) && failure.code === 'interactive_auth_required')
@@ -279,12 +355,31 @@ export function CLIDevicePage() {
       decision.current = null
       clearDeviceHandle()
     })
+  const submitPkceDecision = (choice: 'approve' | 'deny') =>
+    execute(async (signal) => {
+      if (!handle || !pkceConsent || expired) return
+      const result = await desktopWebAuthApi.decide(
+        { consentToken: handle.value, decision: choice },
+        signal,
+      )
+      if (signal.aborted || !active.current) return
+      clearDeviceHandle()
+      setPkceConsent(null)
+      setPhase(result.status === 'approved' ? 'approved' : 'denied')
+      if (result.redirectUrl && result.redirectUrl.startsWith('http://127.0.0.1:')) {
+        redirect(result.redirectUrl)
+      }
+    })
   const activeClientId: DeviceClientID =
-    confirmation?.clientId === 'soha-work'
-      ? 'soha-work'
-      : confirmation?.clientId === 'soha-cli'
-        ? 'soha-cli'
-        : handle?.clientId ?? 'soha-cli'
+    pkceConsent?.clientId === 'soha-connect' || pkceConsent?.clientId === 'soha-work'
+      ? pkceConsent.clientId
+      : confirmation?.clientId === 'soha-connect'
+        ? 'soha-connect'
+        : confirmation?.clientId === 'soha-work'
+          ? 'soha-work'
+          : confirmation?.clientId === 'soha-cli'
+            ? 'soha-cli'
+            : handle?.clientId ?? 'soha-cli'
   const copy = CLIENT_BRAND_COPY[activeClientId]
   const terminal = ['approved', 'denied', 'closed'].includes(phase)
   const title = !handle
@@ -299,9 +394,11 @@ export function CLIDevicePage() {
         ? '登录请求已过期'
         : phase === 'mfa'
           ? '完成安全验证'
-          : confirmation
+          : pkceConsent || confirmation
             ? copy.confirmTitle
-            : copy.connectTitle
+            : isPKCE
+              ? '正在准备授权确认'
+              : copy.connectTitle
   const description = !handle
     ? copy.missingDesc
     : terminal
@@ -312,10 +409,13 @@ export function CLIDevicePage() {
         ? copy.expiredDesc
         : phase === 'mfa'
           ? '验证当前账号后，继续核对你的登录请求。'
-          : confirmation
+          : pkceConsent || confirmation
             ? copy.confirmDesc
-            : copy.connectDesc
+            : isPKCE
+              ? '正在校验当前 Soha 会话与客户端请求。'
+              : copy.connectDesc
   const account =
+    pkceConsent?.user.userName ||
     confirmation?.user.userName ||
     user?.displayName ||
     user?.userName ||
@@ -448,13 +548,65 @@ export function CLIDevicePage() {
                   setPhase('code')
                   setError(null)
                   setConfirmation(null)
+                  setPkceConsent(null)
+                  setPkceRetryTick((tick) => tick + 1)
                   decision.current = null
                 }}
               />
+            ) : pkceConsent ? (
+              <>
+                <div className="soha-cli-device-request">
+                  <DesktopOutlined className="soha-cli-device-terminal" aria-hidden="true" />
+                  <div>
+                    <span className="soha-cli-device-account-label">{copy.requestTargetLabel}</span>
+                    <strong>{pkceConsent.deviceName}</strong>
+                    <span className="soha-cli-device-instance">{instance}</span>
+                  </div>
+                </div>
+                <div className="soha-cli-device-disclosures">
+                  <details className="soha-cli-device-details">
+                    <summary>请求详情</summary>
+                    <dl>
+                      <dt>本机回调</dt>
+                      <dd>{pkceConsent.callbackHost}</dd>
+                      <dt>{copy.versionLabel}</dt>
+                      <dd>{pkceConsent.clientVersion}</dd>
+                      <dt>请求有效至</dt>
+                      <dd>{formatDateTime(pkceConsent.expiresAt)}</dd>
+                    </dl>
+                  </details>
+                </div>
+                <div className="soha-cli-device-actions">
+                  <Button
+                    type="primary"
+                    size="large"
+                    block
+                    loading={pending}
+                    onClick={() => void submitPkceDecision('approve')}
+                  >
+                    {copy.approveButton}
+                  </Button>
+                  <Button
+                    type="text"
+                    size="large"
+                    block
+                    disabled={pending}
+                    onClick={() => void submitPkceDecision('deny')}
+                  >
+                    拒绝
+                  </Button>
+                </div>
+                <p className="soha-cli-device-note">{copy.disclaimerNote}</p>
+              </>
+            ) : isPKCE ? (
+              <div className="soha-cli-device-loading" role="status">
+                <Spin />
+                <span>{error ? '授权请求暂时不可用' : '正在加载授权请求…'}</span>
+              </div>
             ) : confirmation ? (
               <>
                 <div className="soha-cli-device-request">
-                  {activeClientId === 'soha-work' ? (
+                  {activeClientId === 'soha-work' || activeClientId === 'soha-connect' ? (
                     <DesktopOutlined className="soha-cli-device-terminal" aria-hidden="true" />
                   ) : (
                     <CodeOutlined className="soha-cli-device-terminal" aria-hidden="true" />

@@ -99,6 +99,8 @@ func registerProtectedAuthRoutes(protected gin.IRoutes, deps Dependencies) {
 		protected.POST("/auth/cli/sessions/:sessionID/revoke", deps.CLIAuth.RevokeSession)
 	}
 	protected.GET("/auth/me", deps.Auth.Me)
+	protected.POST("/auth/desktop/web/inspect", deps.Auth.InspectDesktopWebConsent)
+	protected.POST("/auth/desktop/web/decision", deps.Auth.DecideDesktopWebConsent)
 	protected.GET("/auth/profile", deps.Auth.Profile)
 	protected.PATCH("/auth/profile", deps.Auth.UpdateProfile)
 	protected.POST("/auth/profile/password", deps.Auth.ChangePassword)

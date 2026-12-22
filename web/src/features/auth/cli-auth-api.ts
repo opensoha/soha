@@ -12,6 +12,47 @@ export type DeviceAuthorizationConfirmation = CLIDeviceConfirmation & {
   clientId?: string
 }
 
+export interface DesktopWebConsentView {
+  attemptId: string
+  clientId: 'soha-connect' | 'soha-work'
+  deviceName: string
+  clientVersion: string
+  callbackHost: string
+  user: {
+    userId: string
+    userName: string
+    email?: string
+  }
+  expiresAt: string
+}
+
+export interface DesktopWebConsentDecisionResult {
+  status: 'approved' | 'denied'
+  redirectUrl?: string
+}
+
+export const desktopWebAuthApi = {
+  inspect: async (consentToken: string, signal: AbortSignal): Promise<DesktopWebConsentView> => {
+    const response = await api.postWithSignal<{ data: DesktopWebConsentView }>(
+      '/auth/desktop/web/inspect',
+      { consentToken },
+      signal,
+    )
+    return response.data
+  },
+  decide: async (
+    input: { consentToken: string; decision: 'approve' | 'deny' },
+    signal: AbortSignal,
+  ): Promise<DesktopWebConsentDecisionResult> => {
+    const response = await api.postWithSignal<{ data: DesktopWebConsentDecisionResult }>(
+      '/auth/desktop/web/decision',
+      input,
+      signal,
+    )
+    return response.data
+  },
+}
+
 export const cliAuthApi = {
   inspect: async (
     input: CLIDeviceInspectRequest,
