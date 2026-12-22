@@ -57,14 +57,14 @@
     ]
   },
   "summary": {
-    "runtimePaths": 293,
-    "metadataPaths": 293,
-    "overlappingPaths": 293,
+    "runtimePaths": 300,
+    "metadataPaths": 300,
+    "overlappingPaths": 300,
     "runtimeOnlyPaths": 0,
     "metadataOnlyPaths": 0,
     "inlineJsxPaths": 0,
-    "lazyRouteLoads": 245,
-    "lazySourceModules": 234
+    "lazyRouteLoads": 252,
+    "lazySourceModules": 241
   },
   "paths": {
     "runtime": [
@@ -114,8 +114,15 @@
       "/applications/:applicationId/workflows/design",
       "/assets",
       "/assets/audits",
+      "/assets/consumables",
       "/assets/contracts",
-      "/assets/items",
+      "/assets/discovery",
+      "/assets/fixed",
+      "/assets/it",
+      "/assets/labels",
+      "/assets/lease-waste",
+      "/assets/leased",
+      "/assets/master-data",
       "/assets/overview",
       "/assets/requests",
       "/assets/settings",
@@ -409,8 +416,15 @@
       "/applications/:applicationId/workflows/design",
       "/assets",
       "/assets/audits",
+      "/assets/consumables",
       "/assets/contracts",
-      "/assets/items",
+      "/assets/discovery",
+      "/assets/fixed",
+      "/assets/it",
+      "/assets/labels",
+      "/assets/lease-waste",
+      "/assets/leased",
+      "/assets/master-data",
       "/assets/overview",
       "/assets/requests",
       "/assets/settings",
@@ -704,8 +718,15 @@
       "/applications/:applicationId/workflows/design",
       "/assets",
       "/assets/audits",
+      "/assets/consumables",
       "/assets/contracts",
-      "/assets/items",
+      "/assets/discovery",
+      "/assets/fixed",
+      "/assets/it",
+      "/assets/labels",
+      "/assets/lease-waste",
+      "/assets/leased",
+      "/assets/master-data",
       "/assets/overview",
       "/assets/requests",
       "/assets/settings",
@@ -1089,14 +1110,34 @@
         "source": "@/features/asset/audits-page"
       },
       {
+        "exportName": "AssetConsumablesPage",
+        "moduleExport": "AssetConsumablesPage",
+        "source": "@/features/asset/consumables-page"
+      },
+      {
         "exportName": "AssetContractsPage",
         "moduleExport": "AssetContractsPage",
         "source": "@/features/asset/contracts-page"
       },
       {
-        "exportName": "AssetItemsPage",
-        "moduleExport": "AssetItemsPage",
-        "source": "@/features/asset/items-page"
+        "exportName": "AssetDiscoveryPage",
+        "moduleExport": "AssetDiscoveryPage",
+        "source": "@/features/asset/discovery-page"
+      },
+      {
+        "exportName": "AssetLabelsPage",
+        "moduleExport": "AssetLabelsPage",
+        "source": "@/features/asset/labels-page"
+      },
+      {
+        "exportName": "AssetLeaseWastePage",
+        "moduleExport": "AssetLeaseWastePage",
+        "source": "@/features/asset/lease-waste-page"
+      },
+      {
+        "exportName": "AssetMasterDataPage",
+        "moduleExport": "AssetMasterDataPage",
+        "source": "@/features/asset/master-data-page"
       },
       {
         "exportName": "AssetOverviewPage",
@@ -1434,6 +1475,11 @@
         "source": "@/features/delivery/execution-tasks/list-page"
       },
       {
+        "exportName": "FixedAssetsPage",
+        "moduleExport": "FixedAssetsPage",
+        "source": "@/features/asset/fixed-assets-page"
+      },
+      {
         "exportName": "GatewayClassDetailPage",
         "moduleExport": "GatewayClassDetailPage",
         "source": "@/features/platform/network/gateway-api/gatewayclass-detail-page"
@@ -1529,6 +1575,11 @@
         "source": "@/features/identity/app-hosting/page"
       },
       {
+        "exportName": "ItAssetsPage",
+        "moduleExport": "ItAssetsPage",
+        "source": "@/features/asset/it-assets-page"
+      },
+      {
         "exportName": "JobDetailPage",
         "moduleExport": "JobDetailPage",
         "source": "@/features/platform/workloads/jobs/detail-page"
@@ -1537,6 +1588,11 @@
         "exportName": "KnowledgeHubPage",
         "moduleExport": "KnowledgeHubPage",
         "source": "@/features/copilot/hubs/knowledge-hub-page"
+      },
+      {
+        "exportName": "LeasedAssetsPage",
+        "moduleExport": "LeasedAssetsPage",
+        "source": "@/features/asset/leased-assets-page"
       },
       {
         "exportName": "LegacyModelSettingsRedirectPage",
@@ -2191,8 +2247,15 @@
       "@/features/access/teams/page",
       "@/features/access/users/page",
       "@/features/asset/audits-page",
+      "@/features/asset/consumables-page",
       "@/features/asset/contracts-page",
-      "@/features/asset/items-page",
+      "@/features/asset/discovery-page",
+      "@/features/asset/fixed-assets-page",
+      "@/features/asset/it-assets-page",
+      "@/features/asset/labels-page",
+      "@/features/asset/lease-waste-page",
+      "@/features/asset/leased-assets-page",
+      "@/features/asset/master-data-page",
       "@/features/asset/overview-page",
       "@/features/asset/requests-page",
       "@/features/asset/settings-page",
@@ -2427,8 +2490,15 @@
       "@/features/access/teams/page": ["AccessTeamsPage"],
       "@/features/access/users/page": ["AccessUsersPage"],
       "@/features/asset/audits-page": ["AssetAuditsPage"],
+      "@/features/asset/consumables-page": ["AssetConsumablesPage"],
       "@/features/asset/contracts-page": ["AssetContractsPage"],
-      "@/features/asset/items-page": ["AssetItemsPage"],
+      "@/features/asset/discovery-page": ["AssetDiscoveryPage"],
+      "@/features/asset/fixed-assets-page": ["FixedAssetsPage"],
+      "@/features/asset/it-assets-page": ["ItAssetsPage"],
+      "@/features/asset/labels-page": ["AssetLabelsPage"],
+      "@/features/asset/lease-waste-page": ["AssetLeaseWastePage"],
+      "@/features/asset/leased-assets-page": ["LeasedAssetsPage"],
+      "@/features/asset/master-data-page": ["AssetMasterDataPage"],
       "@/features/asset/overview-page": ["AssetOverviewPage"],
       "@/features/asset/requests-page": ["AssetRequestsPage"],
       "@/features/asset/settings-page": ["AssetSettingsPage"],
@@ -2762,5 +2832,5 @@
       "@/features/virtualization/virtual-machines/list-page": ["VirtualizationVmsPage"]
     }
   },
-  "generatedAt": "2026-12-20T10:10:42.628Z"
+  "generatedAt": "2026-12-22T08:50:59.632Z"
 }

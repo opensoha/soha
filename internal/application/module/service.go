@@ -147,7 +147,7 @@ func (s *Service) List(context.Context) ([]domainmodule.Status, error) {
 			EnabledConfigKey:   "modules.asset.enabled",
 			Dependencies:       []string{},
 			VisiblePermissions: []string{"workbench.asset.view"},
-			SeedMenus:          []string{"asset-workbench", "asset-overview", "asset-items", "asset-requests", "asset-audits", "asset-contracts", "asset-settings"},
+			SeedMenus:          []string{"asset-workbench", "asset-overview", "asset-fixed", "asset-it", "asset-leased", "asset-consumables", "asset-discovery", "asset-requests", "asset-audits", "asset-contracts", "asset-lease-waste", "asset-master-data", "asset-labels", "asset-settings"},
 		},
 		{
 			ID:                 "cmdb",

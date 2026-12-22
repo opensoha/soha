@@ -51,7 +51,7 @@ export function AssetOverviewPage() {
       title: '统一资产台账',
       metric: `在库 ${inStock} / 领用 ${assigned} / 借出 ${borrowed}`,
       status: 'primary',
-      path: '/assets/items',
+      path: '/assets/fixed',
     },
     {
       id: 'asset-discovery',
@@ -59,7 +59,7 @@ export function AssetOverviewPage() {
       title: '终端发现与对账',
       metric: anomalies.length > 0 ? `${anomalies.length} 项核对异常` : '终端台账一致',
       status: anomalies.length > 0 ? 'warning' : 'healthy',
-      path: '/assets/items?tab=discovery',
+      path: '/assets/discovery',
     },
     {
       id: 'asset-requests',
@@ -114,7 +114,7 @@ export function AssetOverviewPage() {
       label: '30 天内到期保修',
       count: expiringWarranties,
       tone: expiringWarranties > 0 ? 'warning' : 'unknown',
-      to: '/assets/items',
+      to: '/assets/fixed',
     },
     {
       key: 'expiring-lease',
@@ -179,7 +179,7 @@ export function AssetOverviewPage() {
               label: '在库 / 领用',
               value: `${inStock} / ${assigned}`,
               helper: `闲置 ${idle} · 维修 ${inRepair}`,
-              to: '/assets/items',
+              to: '/assets/fixed',
               ariaLabel: '进入资产台账',
             },
             {
@@ -220,7 +220,7 @@ export function AssetOverviewPage() {
               title: '资产在用与盘点光谱环',
               subtitle: '覆盖实物、IT 终端与租借设备',
               actionLabel: '资产台账',
-              actionTo: '/assets/items',
+              actionTo: '/assets/fixed',
               centerValue: `${Math.round(utilizationRatio * 100)}%`,
               centerLabel: '在用率',
               rings: [
@@ -230,7 +230,7 @@ export function AssetOverviewPage() {
                   value: assigned,
                   ratio: totalAssets > 0 ? assigned / totalAssets : 0,
                   tone: 'success',
-                  to: '/assets/items',
+                  to: '/assets/fixed',
                 },
                 {
                   key: 'in-stock',
@@ -238,7 +238,7 @@ export function AssetOverviewPage() {
                   value: inStock,
                   ratio: totalAssets > 0 ? inStock / totalAssets : 0,
                   tone: 'primary',
-                  to: '/assets/items',
+                  to: '/assets/fixed',
                 },
                 {
                   key: 'idle',
@@ -246,7 +246,7 @@ export function AssetOverviewPage() {
                   value: idle,
                   ratio: totalAssets > 0 ? idle / totalAssets : 0,
                   tone: idle > 0 ? 'warning' : 'neutral',
-                  to: '/assets/items',
+                  to: '/assets/fixed',
                 },
                 {
                   key: 'repair',
@@ -278,19 +278,22 @@ export function AssetOverviewPage() {
               title: '待处理风险与异常雷达',
               subtitle: `${anomalies.length} 项终端核对异常`,
               actionLabel: '发现池',
-              actionTo: '/assets/items?tab=discovery',
+              actionTo: '/assets/discovery',
               emptyLabel: '当前暂无终端与台账异常',
-              blips: anomalies.slice(0, 4).map((item, idx) => ({
-                key: `${item.kind}-${item.assetId ?? idx}`,
-                label: item.assetCode || labelOf(ANOMALY_KIND_LABELS, item.kind),
-                badge: item.severity === 'high' ? '高' : '中',
-                tone: item.severity === 'high' ? ('danger' as const) : ('warning' as const),
-                to: '/assets/items?tab=discovery',
-              })),
+              blips: anomalies.slice(0, 4).map((item, idx) => {
+                const highRisk = item.severity === 'critical' || item.severity === 'high'
+                return {
+                  key: `${item.kind}-${item.assetId ?? idx}`,
+                  label: item.assetCode || labelOf(ANOMALY_KIND_LABELS, item.kind),
+                  badge: highRisk ? '高' : '中',
+                  tone: highRisk ? ('danger' as const) : ('warning' as const),
+                  to: '/assets/discovery',
+                }
+              }),
             },
           ]}
           ctaLabel="进入资产台账"
-          ctaTo="/assets/items"
+          ctaTo="/assets/fixed"
           ctaAriaLabel="进入资产台账"
         />
       </section>
@@ -322,7 +325,7 @@ export function AssetOverviewPage() {
           <OverviewSectionBar
             title="终端核对异常"
             extra={
-              <Link to="/assets/items?tab=discovery">
+              <Link to="/assets/discovery">
                 <Button type="link">去核对</Button>
               </Link>
             }
@@ -337,27 +340,30 @@ export function AssetOverviewPage() {
             />
           ) : (
             <div className="soha-asset-list">
-              {anomalies.slice(0, 5).map((item, idx) => (
-                <Link
-                  key={`${item.kind}-${item.assetId ?? idx}`}
-                  to="/assets/items?tab=discovery"
-                  className="soha-asset-list-row"
-                >
-                  <div className="soha-asset-list-row__main">
-                    <Text ellipsis>{item.summary}</Text>
-                  </div>
-                  <div className="soha-asset-list-row__meta">
-                    <MetadataTag
-                      label={labelOf(ANOMALY_KIND_LABELS, item.kind)}
-                      tone={item.severity === 'high' ? 'orange' : 'gold'}
-                    />
-                    <StatusTag
-                      value={item.severity === 'high' ? 'error' : 'warning'}
-                      label={item.severity === 'high' ? '高风险' : '待复核'}
-                    />
-                  </div>
-                </Link>
-              ))}
+              {anomalies.slice(0, 5).map((item, idx) => {
+                const highRisk = item.severity === 'critical' || item.severity === 'high'
+                return (
+                  <Link
+                    key={`${item.kind}-${item.assetId ?? idx}`}
+                    to="/assets/discovery"
+                    className="soha-asset-list-row"
+                  >
+                    <div className="soha-asset-list-row__main">
+                      <Text ellipsis>{item.summary}</Text>
+                    </div>
+                    <div className="soha-asset-list-row__meta">
+                      <MetadataTag
+                        label={labelOf(ANOMALY_KIND_LABELS, item.kind)}
+                        tone={highRisk ? 'orange' : 'gold'}
+                      />
+                      <StatusTag
+                        value={highRisk ? 'error' : 'warning'}
+                        label={highRisk ? '高风险' : '待复核'}
+                      />
+                    </div>
+                  </Link>
+                )
+              })}
             </div>
           )}
         </section>

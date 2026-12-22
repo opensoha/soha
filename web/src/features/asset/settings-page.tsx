@@ -12,13 +12,8 @@ import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
 import { tableColumnPresets } from '@/utils/table-columns'
 import {
   APPROVAL_MODE_LABELS,
-  AUDIT_TRACK_LABELS,
   BINDING_HEALTH_LABELS,
-  IDENTIFIER_KIND_LABELS,
-  IDENTIFIER_STATUS_LABELS,
-  LOCATION_KIND_LABELS,
   REQUEST_KIND_LABELS,
-  TRACKING_MODE_LABELS,
   labelOf,
   mapAssetStatusTone,
 } from './labels'
@@ -33,24 +28,16 @@ import './asset.css'
 
 const { Text } = Typography
 
-type SettingsTabKey = 'collab' | 'rules' | 'categories' | 'locations' | 'labels'
+type SettingsTabKey = 'collab' | 'rules'
 
 export function AssetSettingsPage() {
   const [tab, setTab] = useState<SettingsTabKey>('collab')
-  const [catOpen, setCatOpen] = useState(false)
-  const [locOpen, setLocOpen] = useState(false)
   const [bindingOpen, setBindingOpen] = useState(false)
   const [verifyTarget, setVerifyTarget] = useState<CollaborationBinding | null>(null)
   const [verifyCode, setVerifyCode] = useState('')
-  const [catForm] = Form.useForm()
-  const [locForm] = Form.useForm()
   const [bindingForm] = Form.useForm()
-  const [stockText, setStockText] = useState('')
 
   const mutations = useAssetMutations()
-  const categoriesQuery = useQuery(assetQueries.categories())
-  const locationsQuery = useQuery(assetQueries.locations())
-  const stockQuery = useQuery(assetQueries.identifierStock())
   const providersQuery = useQuery(assetQueries.providers())
   const templatesQuery = useQuery(assetQueries.feishuTemplates())
   const bindingsQuery = useQuery(assetQueries.bindings())
@@ -60,85 +47,49 @@ export function AssetSettingsPage() {
   const providers = providersQuery.data ?? []
   const templates = templatesQuery.data ?? []
 
-  const refreshActive = () => {
-    if (tab === 'collab') {
-      void bindingsQuery.refetch()
-      void templatesQuery.refetch()
-    } else if (tab === 'rules') void rulesQuery.refetch()
-    else if (tab === 'categories') void categoriesQuery.refetch()
-    else if (tab === 'locations') void locationsQuery.refetch()
-    else void stockQuery.refetch()
-  }
-
-  const refreshingActive =
-    tab === 'collab'
-      ? bindingsQuery.isFetching || templatesQuery.isFetching
-      : tab === 'rules'
-        ? rulesQuery.isFetching
-        : tab === 'categories'
-          ? categoriesQuery.isFetching
-          : tab === 'locations'
-            ? locationsQuery.isFetching
-            : stockQuery.isFetching
-
-  const primaryAction =
-    tab === 'collab' ? (
-      <Button
-        type="primary"
-        icon={<AnimatedIcon name="plus" />}
-        onClick={() => {
-          bindingForm.resetFields()
-          setBindingOpen(true)
-        }}
-      >
-        新建协同绑定
-      </Button>
-    ) : tab === 'categories' ? (
-      <Button
-        type="primary"
-        icon={<AnimatedIcon name="plus" />}
-        onClick={() => {
-          catForm.resetFields()
-          setCatOpen(true)
-        }}
-      >
-        新建分类
-      </Button>
-    ) : tab === 'locations' ? (
-      <Button
-        type="primary"
-        icon={<AnimatedIcon name="plus" />}
-        onClick={() => {
-          locForm.resetFields()
-          setLocOpen(true)
-        }}
-      >
-        新建位置
-      </Button>
-    ) : null
-
   return (
     <div className="soha-page soha-asset-page" data-testid="asset-settings-page">
       <WorkbenchListToolbar
         segments={{
-          'aria-label': '基础设置切换',
+          'aria-label': '协同与审批切换',
           value: tab,
           onChange: (value) => setTab(value as SettingsTabKey),
           options: [
             { value: 'collab', label: '协同与飞书模板' },
             { value: 'rules', label: '审批路由规则' },
-            { value: 'categories', label: '资产分类' },
-            { value: 'locations', label: '位置与房间码' },
-            { value: 'labels', label: '预编码标签库' },
           ],
         }}
-        onRefresh={refreshActive}
-        refreshing={refreshingActive}
+        onRefresh={() => {
+          if (tab === 'collab') {
+            void bindingsQuery.refetch()
+            void templatesQuery.refetch()
+          } else {
+            void rulesQuery.refetch()
+          }
+        }}
+        refreshing={
+          tab === 'collab'
+            ? bindingsQuery.isFetching || templatesQuery.isFetching
+            : rulesQuery.isFetching
+        }
         refreshLabel="刷新配置"
-        actions={primaryAction}
+        actions={
+          tab === 'collab' ? (
+            <Button
+              type="primary"
+              icon={<AnimatedIcon name="plus" />}
+              onClick={() => {
+                bindingForm.resetFields()
+                setBindingOpen(true)
+              }}
+            >
+              新建协同绑定
+            </Button>
+          ) : null
+        }
       />
 
-      {tab === 'collab' && (
+      {tab === 'collab' ? (
         <>
           <AdminTable
             rowKey="id"
@@ -263,9 +214,7 @@ export function AssetSettingsPage() {
             </div>
           </section>
         </>
-      )}
-
-      {tab === 'rules' && (
+      ) : (
         <AdminTable
           rowKey="requestKind"
           shellClassName="soha-management-table-shell"
@@ -348,208 +297,6 @@ export function AssetSettingsPage() {
         />
       )}
 
-      {tab === 'categories' && (
-        <AdminTable
-          rowKey="id"
-          shellClassName="soha-management-table-shell"
-          columnSettingPlacement="header"
-          columnSettingIconOnly
-          localSorting
-          viewportScroll
-          columns={[
-            {
-              title: '编码',
-              dataIndex: 'code',
-              key: 'code',
-              width: 160,
-              render: (value: string) => <TableCellText value={value} />,
-            },
-            {
-              title: '名称',
-              dataIndex: 'name',
-              key: 'name',
-              render: (value: string) => <TableCellText value={value} />,
-            },
-            {
-              title: '默认追踪',
-              dataIndex: 'defaultTrackingMode',
-              key: 'defaultTrackingMode',
-              width: 140,
-              render: (value: string) => (
-                <MetadataTag label={labelOf(TRACKING_MODE_LABELS, value)} tone="blue" />
-              ),
-            },
-            {
-              title: '默认盘点轨道',
-              dataIndex: 'defaultAuditTrack',
-              key: 'defaultAuditTrack',
-              width: 150,
-              render: (value: string) => (
-                <MetadataTag label={labelOf(AUDIT_TRACK_LABELS, value)} tone="cyan" />
-              ),
-            },
-          ]}
-          dataSource={categoriesQuery.data ?? []}
-          loading={categoriesQuery.isLoading}
-        />
-      )}
-
-      {tab === 'locations' && (
-        <AdminTable
-          rowKey="id"
-          shellClassName="soha-management-table-shell"
-          columnSettingPlacement="header"
-          columnSettingIconOnly
-          localSorting
-          viewportScroll
-          columns={[
-            {
-              title: '编码',
-              dataIndex: 'code',
-              key: 'code',
-              width: 160,
-              render: (value: string) => <TableCellText value={value} />,
-            },
-            {
-              title: '完整路径',
-              dataIndex: 'fullPath',
-              key: 'fullPath',
-              render: (value: string) => <TableCellText value={value} />,
-            },
-            {
-              title: '类型',
-              dataIndex: 'kind',
-              key: 'kind',
-              width: 140,
-              render: (value: string) => (
-                <MetadataTag label={labelOf(LOCATION_KIND_LABELS, value)} tone="purple" />
-              ),
-            },
-            {
-              title: '房间二维码',
-              dataIndex: 'locationQrCode',
-              key: 'locationQrCode',
-              width: 180,
-              render: (value?: string) => (value ? <Text code>{value}</Text> : '—'),
-            },
-          ]}
-          dataSource={locationsQuery.data ?? []}
-          loading={locationsQuery.isLoading}
-        />
-      )}
-
-      {tab === 'labels' && (
-        <>
-          <div className="soha-asset-stock-import">
-            <Input.TextArea
-              className="soha-asset-inline-form__grow"
-              rows={2}
-              placeholder="批量导入预编码标签（每行 format: qrcode,A7K2P9 或 rfid_epc,3008...）"
-              value={stockText}
-              onChange={(e) => setStockText(e.target.value)}
-            />
-            <Button
-              type="primary"
-              icon={<AnimatedIcon name="upload" />}
-              onClick={async () => {
-                const items = stockText
-                  .split('\n')
-                  .map((line) => line.trim())
-                  .filter(Boolean)
-                  .map((line) => {
-                    const [kind, value, printedCode] = line.split(',').map((p) => p.trim())
-                    return { kind: kind || 'qrcode', value, printedCode }
-                  })
-                  .filter((i) => i.value)
-                if (!items.length) return
-                const res = await mutations.importIdentifierStock.mutateAsync({
-                  batchId: `BATCH-${Date.now()}`,
-                  items,
-                })
-                setStockText('')
-                message.success(`已导入 ${res.created} 条标签`)
-              }}
-            >
-              导入标签库
-            </Button>
-          </div>
-          <AdminTable
-            rowKey="id"
-            shellClassName="soha-management-table-shell"
-            columnSettingPlacement="header"
-            columnSettingIconOnly
-            localSorting
-            viewportScroll
-            columns={[
-              {
-                title: '类型',
-                dataIndex: 'kind',
-                key: 'kind',
-                width: 120,
-                render: (value: string) => (
-                  <MetadataTag label={labelOf(IDENTIFIER_KIND_LABELS, value)} tone="cyan" />
-                ),
-              },
-              {
-                title: '编码',
-                dataIndex: 'value',
-                key: 'value',
-                render: (value: string) => <Text code>{value}</Text>,
-              },
-              {
-                title: '批次',
-                dataIndex: 'batchId',
-                key: 'batchId',
-                width: 180,
-                render: (value?: string) => <TableCellText value={value || '—'} />,
-              },
-              {
-                title: '状态',
-                dataIndex: 'status',
-                key: 'status',
-                width: 110,
-                render: (value: string) => (
-                  <StatusTag
-                    value={mapAssetStatusTone(value)}
-                    label={labelOf(IDENTIFIER_STATUS_LABELS, value)}
-                  />
-                ),
-              },
-              {
-                ...tableColumnPresets.action,
-                render: (_: unknown, r: { id: string; value?: string; status: string }) =>
-                  r.status !== 'voided' ? (
-                    <TableRowActionMenu
-                      targetLabel={r.value || r.id}
-                      items={[
-                        {
-                          key: 'void',
-                          icon: <AnimatedIcon name="trash-2" />,
-                          label: '作废标签',
-                          danger: true,
-                          onClick: () => {
-                            Modal.confirm({
-                              title: '作废该标签？',
-                              okButtonProps: { danger: true },
-                              onOk: () =>
-                                mutations.voidIdentifier.mutateAsync({
-                                  id: r.id,
-                                  reason: 'manual_void',
-                                }),
-                            })
-                          },
-                        },
-                      ]}
-                    />
-                  ) : null,
-              },
-            ]}
-            dataSource={stockQuery.data ?? []}
-            loading={stockQuery.isLoading}
-          />
-        </>
-      )}
-
       <SplitInspector
         open={bindingOpen}
         title="新建协同绑定"
@@ -620,95 +367,6 @@ export function AssetSettingsPage() {
               onChange={(e) => setVerifyCode(e.target.value)}
               placeholder="例如: 7C468A54-XXXX"
             />
-          </Form.Item>
-        </Form>
-      </SplitInspector>
-
-      <SplitInspector
-        open={catOpen}
-        title="新建资产分类"
-        onClose={() => setCatOpen(false)}
-        footer={
-          <Space>
-            <Button onClick={() => setCatOpen(false)}>取消</Button>
-            <Button
-              type="primary"
-              onClick={async () => {
-                const vals = await catForm.validateFields()
-                await mutations.createCategory.mutateAsync({ ...vals, enabled: true })
-                message.success('分类已创建')
-                setCatOpen(false)
-              }}
-            >
-              保存
-            </Button>
-          </Space>
-        }
-      >
-        <Form form={catForm} layout="vertical">
-          <Form.Item name="code" label="分类编码" rules={[{ required: true }]}>
-            <Input />
-          </Form.Item>
-          <Form.Item name="name" label="名称" rules={[{ required: true }]}>
-            <Input />
-          </Form.Item>
-          <Form.Item name="defaultTrackingMode" label="默认追踪" initialValue="serialized">
-            <Select
-              options={Object.entries(TRACKING_MODE_LABELS).map(([value, label]) => ({
-                value,
-                label,
-              }))}
-            />
-          </Form.Item>
-          <Form.Item name="defaultAuditTrack" label="默认盘点轨道" initialValue="im_self">
-            <Select
-              options={Object.entries(AUDIT_TRACK_LABELS).map(([value, label]) => ({
-                value,
-                label,
-              }))}
-            />
-          </Form.Item>
-        </Form>
-      </SplitInspector>
-
-      <SplitInspector
-        open={locOpen}
-        title="新建位置"
-        onClose={() => setLocOpen(false)}
-        footer={
-          <Space>
-            <Button onClick={() => setLocOpen(false)}>取消</Button>
-            <Button
-              type="primary"
-              onClick={async () => {
-                const vals = await locForm.validateFields()
-                await mutations.createLocation.mutateAsync({ ...vals, enabled: true })
-                message.success('位置已创建')
-                setLocOpen(false)
-              }}
-            >
-              保存
-            </Button>
-          </Space>
-        }
-      >
-        <Form form={locForm} layout="vertical">
-          <Form.Item name="code" label="编码" rules={[{ required: true }]}>
-            <Input />
-          </Form.Item>
-          <Form.Item name="name" label="名称" rules={[{ required: true }]}>
-            <Input />
-          </Form.Item>
-          <Form.Item name="kind" label="类型" initialValue="room">
-            <Select
-              options={Object.entries(LOCATION_KIND_LABELS).map(([value, label]) => ({
-                value,
-                label,
-              }))}
-            />
-          </Form.Item>
-          <Form.Item name="fullPath" label="完整路径" rules={[{ required: true }]}>
-            <Input placeholder="上海办公室 / 3F / 会议室 A" />
           </Form.Item>
         </Form>
       </SplitInspector>

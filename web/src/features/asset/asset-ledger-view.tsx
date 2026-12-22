@@ -1,23 +1,9 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import {
-  Button,
-  Descriptions,
-  Form,
-  Input,
-  InputNumber,
-  message,
-  Modal,
-  Select,
-  Space,
-  Tabs,
-  Typography,
-} from 'antd'
-import { useSearchParams } from 'react-router-dom'
+import { Button, Descriptions, Form, Input, message, Modal, Select, Space, Tabs, Typography } from 'antd'
 import { AdminTable } from '@/components/admin-table'
 import { AnimatedIcon } from '@/components/animated-icon'
 import { ManagementState } from '@/components/management-list'
-import { OverviewSectionBar } from '@/components/overview-visuals'
 import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableCellText } from '@/components/table-cell-content'
@@ -26,8 +12,6 @@ import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
 import {
-  ANOMALY_KIND_LABELS,
-  DISCOVERY_MATCH_LABELS,
   HEALTH_LABELS,
   IDENTIFIER_KIND_LABELS,
   IDENTIFIER_STATUS_LABELS,
@@ -41,23 +25,35 @@ import {
 } from './labels'
 import { useAssetMutations } from './mutations'
 import { assetQueries } from './queries'
-import {
-  formatMoneyCents,
-  type AssetItem,
-  type ConsumableStock,
-  type DiscoveryPoolItem,
-} from './types'
+import { formatMoneyCents, type AssetItem } from './types'
 import './asset.css'
 
 const { Text } = Typography
 
-type ItemTabKey = 'fixed' | 'it' | 'leased' | 'consumables' | 'discovery'
+export type AssetLedgerMode = 'fixed' | 'it' | 'leased'
 
-const ITEM_TAB_KEYS: ItemTabKey[] = ['fixed', 'it', 'leased', 'consumables', 'discovery']
-
-function normalizeTab(value: string | null): ItemTabKey {
-  if (value && ITEM_TAB_KEYS.includes(value as ItemTabKey)) return value as ItemTabKey
-  return 'fixed'
+const LEDGER_META: Record<
+  AssetLedgerMode,
+  { testId: string; searchLabel: string; placeholder: string; defaultOwnership: string }
+> = {
+  fixed: {
+    testId: 'asset-fixed-page',
+    searchLabel: '搜索固定资产',
+    placeholder: '搜索资产编号、名称或使用人',
+    defaultOwnership: 'owned',
+  },
+  it: {
+    testId: 'asset-it-page',
+    searchLabel: '搜索 IT 终端',
+    placeholder: '搜索终端编号、名称或使用人',
+    defaultOwnership: 'owned',
+  },
+  leased: {
+    testId: 'asset-leased-page',
+    searchLabel: '搜索租赁资产',
+    placeholder: '搜索租赁资产编号、名称或使用人',
+    defaultOwnership: 'leased',
+  },
 }
 
 function AssetDetailPane({ asset }: { asset: AssetItem }) {
@@ -259,18 +255,13 @@ function AssetDetailPane({ asset }: { asset: AssetItem }) {
   )
 }
 
-export function AssetItemsPage() {
-  const [searchParams, setSearchParams] = useSearchParams()
-  const activeTab = normalizeTab(searchParams.get('tab'))
+export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
+  const meta = LEDGER_META[mode]
   const [search, setSearch] = useState('')
   const [selectedAsset, setSelectedAsset] = useState<AssetItem | null>(null)
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<AssetItem | null>(null)
-  const [moveStock, setMoveStock] = useState<ConsumableStock | null>(null)
-  const [adoptTarget, setAdoptTarget] = useState<DiscoveryPoolItem | null>(null)
   const [form] = Form.useForm()
-  const [moveForm] = Form.useForm()
-  const [adoptForm] = Form.useForm()
 
   const mutations = useAssetMutations()
   const categoriesQuery = useQuery(assetQueries.categories())
@@ -278,63 +269,22 @@ export function AssetItemsPage() {
   const categories = categoriesQuery.data ?? []
   const locations = locationsQuery.data ?? []
 
-  const setActiveTab = (nextTab: ItemTabKey) => {
-    const next = new URLSearchParams(searchParams)
-    if (nextTab === 'fixed') next.delete('tab')
-    else next.set('tab', nextTab)
-    setSearchParams(next, { replace: true })
-  }
-
   const assetFilter = useMemo(() => {
-    const base: Record<string, unknown> = { search: search.trim() || undefined, pageSize: 100 }
-    if (activeTab === 'leased') base.ownershipType = 'leased'
-    if (activeTab === 'it') base.trackingMode = 'serialized'
+    const base: Record<string, unknown> = { search: search || undefined, pageSize: 100 }
+    if (mode === 'leased') base.ownershipType = 'leased'
+    if (mode === 'it') base.trackingMode = 'serialized'
     return base
-  }, [activeTab, search])
+  }, [mode, search])
 
-  const assetsQuery = useQuery({
-    ...assetQueries.items(assetFilter),
-    enabled: activeTab === 'fixed' || activeTab === 'it' || activeTab === 'leased',
-  })
-  const consumablesQuery = useQuery({
-    ...assetQueries.consumables(),
-    enabled: activeTab === 'consumables',
-  })
-  const discoveryQuery = useQuery({
-    ...assetQueries.discoveryPool(),
-    enabled: activeTab === 'discovery',
-  })
-  const anomaliesQuery = useQuery(assetQueries.anomalies())
-  const anomalyCount = (anomaliesQuery.data ?? []).length
-
-  const filteredConsumables = useMemo(() => {
-    const list = consumablesQuery.data ?? []
-    const kw = search.trim().toLowerCase()
-    if (!kw) return list
-    return list.filter((it) =>
-      [it.assetName, it.warehouseName, it.unit].some((v) =>
-        String(v ?? '').toLowerCase().includes(kw),
-      ),
-    )
-  }, [consumablesQuery.data, search])
-
-  const filteredDiscovery = useMemo(() => {
-    const list = discoveryQuery.data ?? []
-    const kw = search.trim().toLowerCase()
-    if (!kw) return list
-    return list.filter((it) =>
-      [it.deviceName, it.platform, it.serialNumber, it.matchedAssetCode].some((v) =>
-        String(v ?? '').toLowerCase().includes(kw),
-      ),
-    )
-  }, [discoveryQuery.data, search])
+  const assetsQuery = useQuery(assetQueries.items(assetFilter))
+  const items = assetsQuery.data?.items ?? []
 
   const openCreate = () => {
     setEditing(null)
     form.resetFields()
     form.setFieldsValue({
       trackingMode: 'serialized',
-      ownershipType: activeTab === 'leased' ? 'leased' : 'owned',
+      ownershipType: meta.defaultOwnership,
       usageStatus: 'in_stock',
       healthStatus: 'healthy',
       lifecycleStatus: 'active',
@@ -504,181 +454,18 @@ export function AssetItemsPage() {
     },
   ]
 
-  const consumableColumns = [
-    {
-      title: '耗材名称',
-      dataIndex: 'assetName',
-      key: 'assetName',
-      render: (value?: string) => <TableCellText value={value} />,
-    },
-    {
-      title: '仓库',
-      dataIndex: 'warehouseName',
-      key: 'warehouseName',
-      width: 180,
-      render: (value?: string) => <TableCellText value={value} />,
-    },
-    {
-      title: '当前库存',
-      dataIndex: 'quantity',
-      key: 'quantity',
-      width: 140,
-      render: (value: number, record: ConsumableStock) => (
-        <StatusTag
-          value={record.lowStock ? 'error' : 'healthy'}
-          label={`${value} ${record.unit}`}
-        />
-      ),
-    },
-    {
-      title: '安全库存',
-      dataIndex: 'safetyStock',
-      key: 'safetyStock',
-      width: 120,
-      render: (value: number) => <TableCellText value={value} />,
-    },
-    {
-      ...tableColumnPresets.action,
-      render: (_: unknown, record: ConsumableStock) => (
-        <TableRowActionMenu
-          targetLabel={record.assetName || record.id}
-          items={[
-            {
-              key: 'move',
-              icon: <AnimatedIcon name="arrow-left-right" />,
-              label: '登记出入库',
-              onClick: () => {
-                setMoveStock(record)
-                moveForm.resetFields()
-                moveForm.setFieldsValue({ movementType: 'out', delta: -1 })
-              },
-            },
-          ]}
-        />
-      ),
-    },
-  ]
-
-  const discoveryColumns = [
-    {
-      title: '设备名称',
-      dataIndex: 'deviceName',
-      key: 'deviceName',
-      width: 220,
-      render: (value: string) => <TableCellText value={value} />,
-    },
-    {
-      title: '平台',
-      dataIndex: 'platform',
-      key: 'platform',
-      width: 120,
-      render: (value: string) => <MetadataTag label={value || '—'} tone="cyan" />,
-    },
-    {
-      title: '序列号',
-      dataIndex: 'serialNumber',
-      key: 'serialNumber',
-      width: 200,
-      render: (value: string, record: DiscoveryPoolItem) =>
-        record.dummySerialFiltered ? (
-          <StatusTag value="warning" label="已过滤占位 SN" />
-        ) : (
-          <TableCellText value={value || '—'} />
-        ),
-    },
-    {
-      title: '外接屏',
-      dataIndex: 'displayCount',
-      key: 'displayCount',
-      width: 100,
-      render: (value: number) => <TableCellText value={value} />,
-    },
-    {
-      title: '匹配状态',
-      dataIndex: 'matchStatus',
-      key: 'matchStatus',
-      width: 180,
-      render: (value: string, record: DiscoveryPoolItem) => (
-        <StatusTag
-          value={mapAssetStatusTone(value)}
-          label={`${labelOf(DISCOVERY_MATCH_LABELS, value)}${record.matchedAssetCode ? ` · ${record.matchedAssetCode}` : ''}`}
-        />
-      ),
-    },
-    {
-      ...tableColumnPresets.action,
-      render: (_: unknown, record: DiscoveryPoolItem) =>
-        record.matchStatus === 'matched' ? null : (
-          <TableRowActionMenu
-            targetLabel={record.deviceName}
-            items={[
-              {
-                key: 'adopt',
-                icon: <AnimatedIcon name="check-circle" />,
-                label: '确认纳管',
-                onClick: () => {
-                  setAdoptTarget(record)
-                  adoptForm.resetFields()
-                  adoptForm.setFieldsValue({ name: record.deviceName, ownershipType: 'owned' })
-                },
-              },
-            ]}
-          />
-        ),
-    },
-  ]
-
-  const isAssetListTab = activeTab === 'fixed' || activeTab === 'it' || activeTab === 'leased'
-  const currentCount = isAssetListTab
-    ? (assetsQuery.data?.items?.length ?? 0)
-    : activeTab === 'consumables'
-      ? filteredConsumables.length
-      : filteredDiscovery.length
-
-  const refreshActive = () => {
-    if (isAssetListTab) void assetsQuery.refetch()
-    else if (activeTab === 'consumables') void consumablesQuery.refetch()
-    else {
-      void discoveryQuery.refetch()
-      void anomaliesQuery.refetch()
-    }
-  }
-
-  const refreshingActive = isAssetListTab
-    ? assetsQuery.isFetching
-    : activeTab === 'consumables'
-      ? consumablesQuery.isFetching
-      : discoveryQuery.isFetching || anomaliesQuery.isFetching
-
   return (
-    <div className="soha-page soha-asset-page" data-testid="asset-items-page">
+    <div className="soha-page soha-asset-page" data-testid={meta.testId}>
       <WorkbenchListToolbar
         search={{
           value: search,
           onChange: setSearch,
-          placeholder:
-            activeTab === 'discovery'
-              ? '搜索设备名称、平台或序列号'
-              : activeTab === 'consumables'
-                ? '搜索耗材名称或仓库'
-                : '搜索资产编号、名称或使用人',
-          ariaLabel: '搜索资产台账',
+          placeholder: meta.placeholder,
+          ariaLabel: meta.searchLabel,
         }}
-        segments={{
-          'aria-label': '资产视图切换',
-          value: activeTab,
-          onChange: (k) => setActiveTab(k as ItemTabKey),
-          options: [
-            { value: 'fixed', label: '固定资产' },
-            { value: 'it', label: 'IT 终端' },
-            { value: 'leased', label: '租借资产' },
-            { value: 'consumables', label: '耗材库存' },
-            { value: 'discovery', label: `发现池 (${anomalyCount})` },
-          ],
-        }}
-        summary={`共 ${currentCount} 项`}
-        onRefresh={refreshActive}
-        refreshing={refreshingActive}
+        summary={`共 ${items.length} 项`}
+        onRefresh={() => void assetsQuery.refetch()}
+        refreshing={assetsQuery.isFetching}
         refreshLabel="刷新列表"
         actions={
           <Button type="primary" icon={<AnimatedIcon name="plus" />} onClick={openCreate}>
@@ -687,71 +474,17 @@ export function AssetItemsPage() {
         }
       />
 
-      {isAssetListTab && (
-        <AdminTable
-          rowKey="id"
-          columns={assetColumns}
-          dataSource={assetsQuery.data?.items ?? []}
-          loading={assetsQuery.isLoading}
-          localSorting
-          shellClassName="soha-management-table-shell"
-          columnSettingPlacement="header"
-          columnSettingIconOnly
-          viewportScroll
-        />
-      )}
-
-      {activeTab === 'consumables' && (
-        <AdminTable
-          rowKey="id"
-          columns={consumableColumns}
-          dataSource={filteredConsumables}
-          loading={consumablesQuery.isLoading}
-          localSorting
-          shellClassName="soha-management-table-shell"
-          columnSettingPlacement="header"
-          columnSettingIconOnly
-          viewportScroll
-        />
-      )}
-
-      {activeTab === 'discovery' && (
-        <>
-          <AdminTable
-            rowKey="deviceId"
-            columns={discoveryColumns}
-            dataSource={filteredDiscovery}
-            loading={discoveryQuery.isLoading}
-            localSorting
-            shellClassName="soha-management-table-shell"
-            columnSettingPlacement="header"
-            columnSettingIconOnly
-            viewportScroll
-          />
-          {anomalyCount > 0 && (
-            <section className="soha-asset-panel">
-              <OverviewSectionBar title={`对账异常清单 (${anomalyCount})`} />
-              <div className="soha-asset-list">
-                {(anomaliesQuery.data ?? []).map((a, idx) => (
-                  <div key={`${a.kind}-${idx}`} className="soha-asset-list-row">
-                    <Text ellipsis>{a.summary}</Text>
-                    <div className="soha-asset-list-row__meta">
-                      <MetadataTag
-                        label={labelOf(ANOMALY_KIND_LABELS, a.kind)}
-                        tone={a.severity === 'critical' || a.severity === 'high' ? 'orange' : 'gold'}
-                      />
-                      <StatusTag
-                        value={a.severity === 'critical' || a.severity === 'high' ? 'error' : 'warning'}
-                        label={a.severity === 'critical' || a.severity === 'high' ? '高风险' : '待复核'}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-        </>
-      )}
+      <AdminTable
+        rowKey="id"
+        columns={assetColumns}
+        dataSource={items}
+        loading={assetsQuery.isLoading}
+        localSorting
+        shellClassName="soha-management-table-shell"
+        columnSettingPlacement="header"
+        columnSettingIconOnly
+        viewportScroll
+      />
 
       <SplitInspector
         open={Boolean(selectedAsset) && !formOpen}
@@ -838,96 +571,6 @@ export function AssetItemsPage() {
           )}
           <Form.Item name="warrantyExpiresAt" label="维保截止日期">
             <Input placeholder="YYYY-MM-DD" />
-          </Form.Item>
-        </Form>
-      </SplitInspector>
-
-      <SplitInspector
-        open={Boolean(moveStock)}
-        title={moveStock ? `耗材出入库 · ${moveStock.assetName}` : '出入库'}
-        onClose={() => setMoveStock(null)}
-        footer={
-          <Space>
-            <Button onClick={() => setMoveStock(null)}>取消</Button>
-            <Button
-              type="primary"
-              loading={mutations.moveConsumable.isPending}
-              onClick={async () => {
-                if (!moveStock) return
-                const vals = await moveForm.validateFields()
-                await mutations.moveConsumable.mutateAsync({ id: moveStock.id, body: vals })
-                message.success('库存已更新')
-                setMoveStock(null)
-              }}
-            >
-              提交
-            </Button>
-          </Space>
-        }
-      >
-        <Form form={moveForm} layout="vertical">
-          <Form.Item name="movementType" label="类型" rules={[{ required: true }]}>
-            <Select
-              options={[
-                { value: 'in', label: '入库' },
-                { value: 'out', label: '领用出库' },
-                { value: 'adjust', label: '盘点调整' },
-              ]}
-            />
-          </Form.Item>
-          <Form.Item name="delta" label="变更数量（出库填负数）" rules={[{ required: true }]}>
-            <InputNumber style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item name="recipientUserId" label="领用人">
-            <Input />
-          </Form.Item>
-          <Form.Item name="reason" label="说明">
-            <Input />
-          </Form.Item>
-        </Form>
-      </SplitInspector>
-
-      <SplitInspector
-        open={Boolean(adoptTarget)}
-        title="确认纳管终端"
-        onClose={() => setAdoptTarget(null)}
-        footer={
-          <Space>
-            <Button onClick={() => setAdoptTarget(null)}>取消</Button>
-            <Button
-              type="primary"
-              loading={mutations.adoptDevice.isPending}
-              onClick={async () => {
-                if (!adoptTarget) return
-                const vals = await adoptForm.validateFields()
-                await mutations.adoptDevice.mutateAsync({
-                  deviceId: adoptTarget.deviceId,
-                  body: vals,
-                })
-                message.success('已纳管为资产台账记录')
-                setAdoptTarget(null)
-              }}
-            >
-              确认纳管
-            </Button>
-          </Space>
-        }
-      >
-        <Form form={adoptForm} layout="vertical">
-          <Form.Item name="name" label="资产名称" rules={[{ required: true }]}>
-            <Input />
-          </Form.Item>
-          <Form.Item name="categoryId" label="分类" rules={[{ required: true }]}>
-            <Select options={categories.map((c) => ({ value: c.id, label: c.name }))} />
-          </Form.Item>
-          <Form.Item name="ownershipType" label="所有权确认" rules={[{ required: true }]}>
-            <Select
-              options={[
-                { value: 'owned', label: '企业自有' },
-                { value: 'leased', label: '企业租入' },
-                { value: 'borrowed_in', label: '借入' },
-              ]}
-            />
           </Form.Item>
         </Form>
       </SplitInspector>

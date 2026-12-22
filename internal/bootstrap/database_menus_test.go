@@ -355,10 +355,28 @@ func TestFilterSeedMenusByModulesHandlesAssetAndCMDBAlias(t *testing.T) {
 			modules.Asset.Enabled = tc.asset
 			modules.CMDB.Enabled = tc.cmdb
 			filtered := filterSeedMenusByModules(seeds, modules)
-			for _, id := range []string{"asset-workbench", "asset-overview", "asset-items", "asset-requests", "asset-audits", "asset-contracts", "asset-settings"} {
+			for _, id := range []string{
+				"asset-workbench",
+				"asset-overview",
+				"asset-fixed",
+				"asset-it",
+				"asset-leased",
+				"asset-consumables",
+				"asset-discovery",
+				"asset-requests",
+				"asset-audits",
+				"asset-contracts",
+				"asset-lease-waste",
+				"asset-master-data",
+				"asset-labels",
+				"asset-settings",
+			} {
 				if got := hasMenu(filtered, id); got != tc.want {
 					t.Errorf("menu %s present = %t, want %t", id, got, tc.want)
 				}
+			}
+			if hasMenu(filtered, "asset-items") {
+				t.Errorf("retired menu asset-items must not be present")
 			}
 		})
 	}

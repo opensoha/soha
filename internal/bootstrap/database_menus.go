@@ -29,11 +29,18 @@ var builtinMenuSeeds = []menuSeed{
 	{ID: "home-workbench", Path: "/portal", LabelZH: "首页", LabelEN: "Home", IconKey: "home", SortOrder: 1, Enabled: true},
 	{ID: "asset-workbench", Path: "/assets", LabelZH: "资产工作台", LabelEN: "Assets", IconKey: "boxes", SortOrder: 55, Enabled: true},
 	{ID: "asset-overview", ParentID: "asset-workbench", Path: "/assets/overview", LabelZH: "资产总览", LabelEN: "Overview", IconKey: "gauge", SortOrder: 1, Enabled: true},
-	{ID: "asset-items", ParentID: "asset-workbench", Path: "/assets/items", LabelZH: "资产台账", LabelEN: "Asset Ledger", IconKey: "boxes", SortOrder: 2, Enabled: true},
-	{ID: "asset-requests", ParentID: "asset-workbench", Path: "/assets/requests", LabelZH: "流转与签收", LabelEN: "Requests & Signoff", IconKey: "clipboard-list", SortOrder: 3, Enabled: true},
-	{ID: "asset-audits", ParentID: "asset-workbench", Path: "/assets/audits", LabelZH: "资产盘点", LabelEN: "Audits", IconKey: "inspect", SortOrder: 4, Enabled: true},
-	{ID: "asset-contracts", ParentID: "asset-workbench", Path: "/assets/contracts", LabelZH: "合同与关系", LabelEN: "Contracts & CMDB", IconKey: "file-clock", SortOrder: 5, Enabled: true},
-	{ID: "asset-settings", ParentID: "asset-workbench", Path: "/assets/settings", LabelZH: "资产设置", LabelEN: "Settings", IconKey: "settings", SortOrder: 6, Enabled: true},
+	{ID: "asset-fixed", ParentID: "asset-workbench", Path: "/assets/fixed", LabelZH: "固定资产", LabelEN: "Fixed Assets", IconKey: "boxes", Section: "asset-ledger", SortOrder: 10, Enabled: true},
+	{ID: "asset-it", ParentID: "asset-workbench", Path: "/assets/it", LabelZH: "IT 终端", LabelEN: "IT Endpoints", IconKey: "desktop", Section: "asset-ledger", SortOrder: 20, Enabled: true},
+	{ID: "asset-leased", ParentID: "asset-workbench", Path: "/assets/leased", LabelZH: "租赁资产", LabelEN: "Leased Assets", IconKey: "file-clock", Section: "asset-ledger", SortOrder: 30, Enabled: true},
+	{ID: "asset-consumables", ParentID: "asset-workbench", Path: "/assets/consumables", LabelZH: "耗材库存", LabelEN: "Consumables", IconKey: "blocks", Section: "asset-ledger", SortOrder: 40, Enabled: true},
+	{ID: "asset-discovery", ParentID: "asset-workbench", Path: "/assets/discovery", LabelZH: "终端发现池", LabelEN: "Discovery Pool", IconKey: "radio-tower", Section: "asset-ledger", SortOrder: 50, Enabled: true},
+	{ID: "asset-requests", ParentID: "asset-workbench", Path: "/assets/requests", LabelZH: "领用与流转", LabelEN: "Requests & Signoff", IconKey: "clipboard-list", Section: "asset-operations", SortOrder: 10, Enabled: true},
+	{ID: "asset-audits", ParentID: "asset-workbench", Path: "/assets/audits", LabelZH: "资产盘点", LabelEN: "Audits", IconKey: "inspect", Section: "asset-operations", SortOrder: 20, Enabled: true},
+	{ID: "asset-contracts", ParentID: "asset-workbench", Path: "/assets/contracts", LabelZH: "合同台账", LabelEN: "Contracts", IconKey: "file-clock", Section: "asset-contracts", SortOrder: 10, Enabled: true},
+	{ID: "asset-lease-waste", ParentID: "asset-workbench", Path: "/assets/lease-waste", LabelZH: "闲置租赁分析", LabelEN: "Lease Waste", IconKey: "activity", Section: "asset-contracts", SortOrder: 20, Enabled: true},
+	{ID: "asset-master-data", ParentID: "asset-workbench", Path: "/assets/master-data", LabelZH: "分类与位置", LabelEN: "Categories & Locations", IconKey: "panels-top-left", Section: "asset-settings", SortOrder: 10, Enabled: true},
+	{ID: "asset-labels", ParentID: "asset-workbench", Path: "/assets/labels", LabelZH: "标签与预编码库", LabelEN: "Label Stock", IconKey: "key", Section: "asset-settings", SortOrder: 20, Enabled: true},
+	{ID: "asset-settings", ParentID: "asset-workbench", Path: "/assets/settings", LabelZH: "协同与审批", LabelEN: "Collaboration & Rules", IconKey: "settings", Section: "asset-settings", SortOrder: 30, Enabled: true},
 	{ID: "dashboard", Path: "/", LabelZH: "总览", LabelEN: "Dashboard", IconKey: "gauge", SortOrder: 10, Enabled: true},
 	{ID: "cluster-resources-nodes", Path: "/cluster-resources/nodes", LabelZH: "节点", LabelEN: "Nodes", IconKey: "server", SortOrder: 20, Enabled: true},
 	{ID: "cluster-resources-namespaces", Path: "/cluster-resources/namespaces", LabelZH: "命名空间", LabelEN: "Namespaces", IconKey: "blocks", SortOrder: 21, Enabled: true},
@@ -257,6 +264,9 @@ func seedMenus(ctx context.Context, db *gorm.DB, modules cfgpkg.ModulesConfig) e
 	if err := reconcileConsolidatedDeliveryMenus(ctx, db, items, now); err != nil {
 		return err
 	}
+	if err := reconcileConsolidatedAssetMenus(ctx, db, items, now); err != nil {
+		return err
+	}
 	menuIDs := make([]string, 0, len(items))
 	for _, item := range items {
 		menuIDs = append(menuIDs, item.ID)
@@ -306,6 +316,64 @@ var canonicalDeliveryWorkbenchMenuIDs = map[string]struct{}{
 	"delivery-registries":           {},
 	"delivery-runners":              {},
 	"delivery-signing-keys":         {},
+}
+
+var retiredAssetWorkbenchMenuIDs = []string{
+	"asset-items",
+}
+
+var canonicalAssetWorkbenchMenuIDs = map[string]struct{}{
+	"asset-workbench":   {},
+	"asset-overview":    {},
+	"asset-fixed":       {},
+	"asset-it":          {},
+	"asset-leased":      {},
+	"asset-consumables": {},
+	"asset-discovery":   {},
+	"asset-requests":    {},
+	"asset-audits":      {},
+	"asset-contracts":   {},
+	"asset-lease-waste": {},
+	"asset-master-data": {},
+	"asset-labels":      {},
+	"asset-settings":    {},
+}
+
+func reconcileConsolidatedAssetMenus(ctx context.Context, db *gorm.DB, items []menuSeed, now time.Time) error {
+	if err := db.WithContext(ctx).Exec(
+		`UPDATE menus SET parent_id = ?, updated_at = ? WHERE parent_id IN ? AND id NOT IN ?`,
+		"asset-workbench", now, retiredAssetWorkbenchMenuIDs, retiredAssetWorkbenchMenuIDs,
+	).Error; err != nil {
+		return err
+	}
+	if err := db.WithContext(ctx).Exec(`DELETE FROM menu_role_bindings WHERE menu_id IN ?`, retiredAssetWorkbenchMenuIDs).Error; err != nil {
+		return err
+	}
+	if err := db.WithContext(ctx).Exec(`DELETE FROM menus WHERE id IN ?`, retiredAssetWorkbenchMenuIDs).Error; err != nil {
+		return err
+	}
+	for _, item := range items {
+		if _, ok := canonicalAssetWorkbenchMenuIDs[item.ID]; !ok {
+			continue
+		}
+		if err := db.WithContext(ctx).Exec(`
+			INSERT INTO menus (id, parent_id, path, label_zh, label_en, icon_key, section, sort_order, enabled, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT (id) DO UPDATE SET
+				parent_id = EXCLUDED.parent_id,
+				path = EXCLUDED.path,
+				label_zh = EXCLUDED.label_zh,
+				label_en = EXCLUDED.label_en,
+				icon_key = EXCLUDED.icon_key,
+				section = EXCLUDED.section,
+				sort_order = EXCLUDED.sort_order,
+				enabled = EXCLUDED.enabled,
+				updated_at = EXCLUDED.updated_at
+		`, item.ID, nullableMenu(item.ParentID), item.Path, item.LabelZH, item.LabelEN, item.IconKey, item.Section, item.SortOrder, item.Enabled, now, now).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func reconcileConsolidatedDeliveryMenus(ctx context.Context, db *gorm.DB, items []menuSeed, now time.Time) error {

@@ -26,6 +26,10 @@ export const MENU_SECTION_ORDER = [
   'delivery-platform',
   'virtualization',
   'runtime',
+  'asset-ledger',
+  'asset-operations',
+  'asset-contracts',
+  'asset-settings',
   'catalog',
   'admin',
 ] as const
@@ -60,6 +64,10 @@ const MENU_SECTION_LABELS: Record<MenuSectionKey, { zh: string; en: string }> = 
   'delivery-platform': { zh: '平台底座', en: 'Platform Base' },
   virtualization: { zh: '虚拟化', en: 'Virtualization' },
   runtime: { zh: '容器运行时', en: 'Container Runtime' },
+  'asset-ledger': { zh: '资产台账', en: 'Asset Ledger' },
+  'asset-operations': { zh: '业务流转', en: 'Operations' },
+  'asset-contracts': { zh: '合同与成本', en: 'Contracts & Cost' },
+  'asset-settings': { zh: '基础与协同', en: 'Foundation & Sync' },
   catalog: { zh: 'Catalog', en: 'Catalog' },
   admin: { zh: '管理', en: 'Admin' },
 }
@@ -126,6 +134,10 @@ const MENU_SECTION_ALIASES: Record<string, MenuSectionKey> = {
   vm: 'virtualization',
   runtime: 'runtime',
   docker: 'runtime',
+  'asset-ledger': 'asset-ledger',
+  'asset-operations': 'asset-operations',
+  'asset-contracts': 'asset-contracts',
+  'asset-settings': 'asset-settings',
   catalog: 'catalog',
   admin: 'admin',
 }

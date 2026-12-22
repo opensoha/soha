@@ -19,7 +19,7 @@ export function ComputeAssetContextSlot({
     <Card
       size="small"
       title="关联物理资产"
-      extra={<Link to="/assets/items">进入资产台账</Link>}
+      extra={<Link to="/assets/fixed">进入资产台账</Link>}
       data-testid="compute-asset-context-slot"
     >
       {matched ? (

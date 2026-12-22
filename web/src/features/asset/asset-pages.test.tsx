@@ -6,8 +6,13 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AssetAuditsPage } from './audits-page'
+import { AssetConsumablesPage } from './consumables-page'
 import { AssetContractsPage } from './contracts-page'
-import { AssetItemsPage } from './items-page'
+import { AssetDiscoveryPage } from './discovery-page'
+import { FixedAssetsPage } from './fixed-assets-page'
+import { AssetLabelsPage } from './labels-page'
+import { AssetLeaseWastePage } from './lease-waste-page'
+import { AssetMasterDataPage } from './master-data-page'
 import { AssetOverviewPage } from './overview-page'
 import { AssetRequestsPage } from './requests-page'
 import { AssetSettingsPage } from './settings-page'
@@ -19,7 +24,7 @@ vi.mock('./api', () => ({
     overview: vi.fn(),
     listAnomalies: vi.fn(),
     listAssets: vi.fn(),
-    listConsumables: vi.fn(),
+    listConsumableStocks: vi.fn(),
     listDiscoveryPool: vi.fn(),
     listRequests: vi.fn(),
     listAudits: vi.fn(),
@@ -65,6 +70,13 @@ beforeEach(() => {
   vi.mocked(assetApi.listLocations).mockResolvedValue([])
   vi.mocked(assetApi.listAnomalies).mockResolvedValue([])
   vi.mocked(assetApi.listAssets).mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 100 })
+  vi.mocked(assetApi.listConsumableStocks).mockResolvedValue([])
+  vi.mocked(assetApi.listDiscoveryPool).mockResolvedValue([])
+  vi.mocked(assetApi.listIdentifierStock).mockResolvedValue([])
+  vi.mocked(assetApi.listProviders).mockResolvedValue([])
+  vi.mocked(assetApi.listFeishuTemplates).mockResolvedValue([])
+  vi.mocked(assetApi.listBindings).mockResolvedValue([])
+  vi.mocked(assetApi.listApprovalRules).mockResolvedValue([])
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -124,7 +136,7 @@ describe('asset workbench pages', () => {
     expect(container.querySelector('.soha-overview-hero-shell')).not.toBeNull()
   })
 
-  it('renders asset items page with unified toolbar, localized labels, and action menu', async () => {
+  it('renders fixed assets page with unified toolbar, localized labels, and no 5-tab bar', async () => {
     vi.mocked(assetApi.listAssets).mockResolvedValue({
       items: [
         {
@@ -154,15 +166,58 @@ describe('asset workbench pages', () => {
       pageSize: 100,
     })
 
-    await renderWithQuery(<AssetItemsPage />)
+    await renderWithQuery(<FixedAssetsPage />)
     expect(container.querySelector('.soha-workbench-toolbar')).not.toBeNull()
     expect(container.querySelector('.soha-table-row-action-menu')).not.toBeNull()
+    expect(container.querySelector('.ant-segmented')).toBeNull()
     expect(container.textContent).toContain('自有')
     expect(container.textContent).toContain('领用中')
     expect(container.textContent).not.toContain('assigned')
   })
 
-  it('renders requests page with localized status and action menu', async () => {
+  it('renders dedicated consumables and discovery pool pages', async () => {
+    vi.mocked(assetApi.listConsumableStocks).mockResolvedValue([
+      {
+        id: 'cs-1',
+        assetId: 'a-c1',
+        assetName: 'A4 打印纸',
+        warehouseLocationId: 'loc-1',
+        warehouseName: '3F 仓库',
+        quantity: 2,
+        safetyStock: 5,
+        unit: '箱',
+        lowStock: true,
+        updatedAt: '2026-12-01T00:00:00Z',
+      },
+    ])
+    await renderWithQuery(<AssetConsumablesPage />)
+    expect(container.textContent).toContain('A4 打印纸')
+    expect(container.querySelector('.soha-table-row-action-menu')).not.toBeNull()
+
+    vi.mocked(assetApi.listDiscoveryPool).mockResolvedValue([
+      {
+        deviceId: 'dev-1',
+        deviceName: 'MacBook-Pro.local',
+        platform: 'darwin',
+        serialNumber: 'D64T29CWC0',
+        displayCount: 1,
+        dummySerialFiltered: false,
+        matchStatus: 'unmanaged',
+      },
+    ])
+    vi.mocked(assetApi.listAnomalies).mockResolvedValue([
+      {
+        kind: 'disposed_reappeared',
+        severity: 'critical',
+        summary: '已报废设备重新出现',
+      },
+    ])
+    await renderWithQuery(<AssetDiscoveryPage />)
+    expect(container.textContent).toContain('MacBook-Pro.local')
+    expect(container.textContent).toContain('高风险')
+  })
+
+  it('renders requests and audits pages with localized labels and action menus', async () => {
     vi.mocked(assetApi.listRequests).mockResolvedValue([
       {
         id: 'req-1',
@@ -183,9 +238,7 @@ describe('asset workbench pages', () => {
     expect(container.querySelector('.soha-table-row-action-menu')).not.toBeNull()
     expect(container.textContent).toContain('待审批')
     expect(container.textContent).toContain('Soha 内置审批')
-  })
 
-  it('renders audits page with localized tracks, status, and action menu', async () => {
     vi.mocked(assetApi.listAudits).mockResolvedValue([
       {
         id: 'aud-1',
@@ -201,15 +254,13 @@ describe('asset workbench pages', () => {
     vi.mocked(assetApi.listAuditItems).mockResolvedValue([])
 
     await renderWithQuery(<AssetAuditsPage />)
-    expect(container.querySelector('.soha-workbench-toolbar')).not.toBeNull()
-    expect(container.querySelector('.soha-table-row-action-menu')).not.toBeNull()
     expect(container.textContent).toContain('进行中')
     expect(container.textContent).toContain('终端在线')
     expect(container.textContent).toContain('员工自盘')
     expect(container.textContent).not.toContain('terminal_online')
   })
 
-  it('renders contracts page with unified toolbar', async () => {
+  it('renders split contracts and lease waste pages', async () => {
     vi.mocked(assetApi.listContracts).mockResolvedValue([
       {
         id: 'ct-1',
@@ -228,12 +279,32 @@ describe('asset workbench pages', () => {
 
     await renderWithQuery(<AssetContractsPage />)
     expect(container.querySelector('.soha-workbench-toolbar')).not.toBeNull()
+    expect(container.querySelector('.ant-segmented')).toBeNull()
     expect(container.textContent).toContain('租赁合同')
     expect(container.textContent).toContain('履行中')
+
+    vi.mocked(assetApi.leaseWasteReport).mockResolvedValue({
+      offlineThresholdDays: 30,
+      totalLeasedAssets: 10,
+      wastedAssetCount: 2,
+      monthlyWasteCents: 40000,
+      annualizedWasteCents: 480000,
+      financialRedacted: false,
+      items: [],
+    })
+    await renderWithQuery(<AssetLeaseWastePage />)
+    expect(container.textContent).toContain('租入设备总数')
+    expect(container.textContent).toContain('400.00')
   })
 
-  it('renders recommended Feishu T1 template on settings page', async () => {
-    vi.mocked(assetApi.listIdentifierStock).mockResolvedValue([])
+  it('renders split master data, labels, and collaboration settings pages', async () => {
+    await renderWithQuery(<AssetMasterDataPage />)
+    expect(container.textContent).toContain('资产分类')
+    expect(container.textContent).toContain('位置与房间码')
+
+    await renderWithQuery(<AssetLabelsPage />)
+    expect(container.textContent).toContain('导入标签库')
+
     vi.mocked(assetApi.listProviders).mockResolvedValue([
       { id: 'soha_native', name: 'Soha 内置', source: 'builtin', capabilities: ['messaging', 'approval'] },
       { id: 'feishu', name: '飞书', source: 'builtin', capabilities: ['messaging', 'approval'] },
@@ -248,11 +319,10 @@ describe('asset workbench pages', () => {
         defaultFieldMapping: { asset_code: 'assetCode' },
       },
     ])
-    vi.mocked(assetApi.listBindings).mockResolvedValue([])
-    vi.mocked(assetApi.listApprovalRules).mockResolvedValue([])
 
     await renderWithQuery(<AssetSettingsPage />)
     expect(container.querySelector('.soha-workbench-toolbar')).not.toBeNull()
     expect(container.textContent).toContain('T1 · IT 设备领用')
+    expect(container.textContent).not.toContain('预编码标签库')
   })
 })

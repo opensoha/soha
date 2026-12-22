@@ -392,16 +392,23 @@ INSERT INTO asset_approval_rules (id, request_kind, approval_mode, require_signo
     ('20000000-0000-0000-0000-000000000008', 'offboarding_return', 'none', true)
 ON CONFLICT (request_kind) DO NOTHING;
 
--- 资产工作台菜单种子（2 级 6 项精简结构）
+-- 资产工作台菜单种子（4 分组 13 子菜单结构）
 INSERT INTO public.menus (id, parent_id, path, label_zh, label_en, icon_key, section, sort_order, enabled, created_at, updated_at) VALUES
     ('asset-workbench', NULL, '/assets', '资产工作台', 'Assets', 'boxes', '', 55, true, now(), now())
 ON CONFLICT DO NOTHING;
 
 INSERT INTO public.menus (id, parent_id, path, label_zh, label_en, icon_key, section, sort_order, enabled, created_at, updated_at) VALUES
     ('asset-overview', 'asset-workbench', '/assets/overview', '资产总览', 'Overview', 'gauge', '', 1, true, now(), now()),
-    ('asset-items', 'asset-workbench', '/assets/items', '资产台账', 'Asset Ledger', 'boxes', '', 2, true, now(), now()),
-    ('asset-requests', 'asset-workbench', '/assets/requests', '流转与签收', 'Requests & Signoff', 'clipboard-list', '', 3, true, now(), now()),
-    ('asset-audits', 'asset-workbench', '/assets/audits', '资产盘点', 'Audits', 'inspect', '', 4, true, now(), now()),
-    ('asset-contracts', 'asset-workbench', '/assets/contracts', '合同与关系', 'Contracts & CMDB', 'file-clock', '', 5, true, now(), now()),
-    ('asset-settings', 'asset-workbench', '/assets/settings', '资产设置', 'Settings', 'settings', '', 6, true, now(), now())
+    ('asset-fixed', 'asset-workbench', '/assets/fixed', '固定资产', 'Fixed Assets', 'boxes', 'asset-ledger', 10, true, now(), now()),
+    ('asset-it', 'asset-workbench', '/assets/it', 'IT 终端', 'IT Endpoints', 'desktop', 'asset-ledger', 20, true, now(), now()),
+    ('asset-leased', 'asset-workbench', '/assets/leased', '租赁资产', 'Leased Assets', 'file-clock', 'asset-ledger', 30, true, now(), now()),
+    ('asset-consumables', 'asset-workbench', '/assets/consumables', '耗材库存', 'Consumables', 'blocks', 'asset-ledger', 40, true, now(), now()),
+    ('asset-discovery', 'asset-workbench', '/assets/discovery', '终端发现池', 'Discovery Pool', 'radio-tower', 'asset-ledger', 50, true, now(), now()),
+    ('asset-requests', 'asset-workbench', '/assets/requests', '领用与流转', 'Requests & Signoff', 'clipboard-list', 'asset-operations', 10, true, now(), now()),
+    ('asset-audits', 'asset-workbench', '/assets/audits', '资产盘点', 'Audits', 'inspect', 'asset-operations', 20, true, now(), now()),
+    ('asset-contracts', 'asset-workbench', '/assets/contracts', '合同台账', 'Contracts', 'file-clock', 'asset-contracts', 10, true, now(), now()),
+    ('asset-lease-waste', 'asset-workbench', '/assets/lease-waste', '闲置租赁分析', 'Lease Waste', 'activity', 'asset-contracts', 20, true, now(), now()),
+    ('asset-master-data', 'asset-workbench', '/assets/master-data', '分类与位置', 'Categories & Locations', 'panels-top-left', 'asset-settings', 10, true, now(), now()),
+    ('asset-labels', 'asset-workbench', '/assets/labels', '标签与预编码库', 'Label Stock', 'key', 'asset-settings', 20, true, now(), now()),
+    ('asset-settings', 'asset-workbench', '/assets/settings', '协同与审批', 'Collaboration & Rules', 'settings', 'asset-settings', 30, true, now(), now())
 ON CONFLICT DO NOTHING;

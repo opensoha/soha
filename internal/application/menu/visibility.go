@@ -674,8 +674,19 @@ func assetMenuRule(menuID string) (visibilityRule, bool) {
 	switch menuID {
 	case "asset-workbench":
 		return visibilityRule{permissions: []string{appaccess.PermWorkbenchAssetView}}, true
-	case "asset-overview", "asset-items", "asset-requests", "asset-audits", "asset-contracts":
+	case "asset-overview",
+		"asset-fixed",
+		"asset-it",
+		"asset-leased",
+		"asset-consumables",
+		"asset-discovery",
+		"asset-requests",
+		"asset-audits",
+		"asset-contracts",
+		"asset-lease-waste":
 		return visibilityRule{permissions: []string{appaccess.PermAssetAssetsView}}, true
+	case "asset-master-data", "asset-labels":
+		return visibilityRule{permissions: []string{appaccess.PermAssetAssetsManage}}, true
 	case "asset-settings":
 		return visibilityRule{permissions: []string{appaccess.PermAssetAssetsManage, appaccess.PermAssetCollaborationManage}}, true
 	default:
