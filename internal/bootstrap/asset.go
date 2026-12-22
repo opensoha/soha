@@ -16,7 +16,6 @@ import (
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 	assetrepo "github.com/opensoha/soha/internal/repository/asset"
-	networkaccessrepo "github.com/opensoha/soha/internal/repository/networkaccess"
 	"gorm.io/gorm"
 )
 
@@ -50,15 +49,39 @@ func wireAsset(deps *apiroutes.Dependencies, cfg cfgpkg.Config, db *gorm.DB, rep
 	return service, nil
 }
 
+type networkDeviceLister interface {
+	ListDevices(context.Context, domainnetwork.DeviceFilter) ([]domainnetwork.Device, error)
+	GetDevice(context.Context, string) (domainnetwork.Device, error)
+	UpdateDevice(context.Context, string, string, domainnetwork.DeviceInput, time.Time) (domainnetwork.Device, error)
+}
+
 type assetTerminalAdapter struct {
-	repo *networkaccessrepo.Repository
+	repo networkDeviceLister
 }
 
 func (a assetTerminalAdapter) ListDevices(ctx context.Context) ([]domainnetwork.Device, error) {
 	if a.repo == nil {
 		return nil, nil
 	}
-	return a.repo.ListDevices(ctx, domainnetwork.DeviceFilter{})
+	const (
+		pageSize   = 200
+		maxDevices = 10000
+	)
+	out := make([]domainnetwork.Device, 0)
+	for offset := 0; offset < maxDevices; offset += pageSize {
+		batch, err := a.repo.ListDevices(ctx, domainnetwork.DeviceFilter{
+			Limit:  pageSize,
+			Offset: offset,
+		})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, batch...)
+		if len(batch) < pageSize {
+			break
+		}
+	}
+	return out, nil
 }
 
 func (a assetTerminalAdapter) RevokeOrIsolateDevice(ctx context.Context, deviceID, _ string) error {
