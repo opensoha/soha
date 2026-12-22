@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Descriptions, Form, Input, message, Select, Space } from 'antd'
 import { Link, useSearchParams } from 'react-router-dom'
-import { AdminTable } from '@/components/admin-table'
 import { AnimatedIcon } from '@/components/animated-icon'
 import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
@@ -11,6 +10,7 @@ import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { assetApi } from './api'
+import { AssetAdminTable } from './asset-admin-table'
 import {
   APPROVAL_MODE_LABELS,
   APPROVAL_STATUS_LABELS,
@@ -72,7 +72,8 @@ export function AssetRequestsPage() {
       title: '工单号',
       dataIndex: 'requestNo',
       key: 'requestNo',
-      width: 180,
+      width: 172,
+      minWidth: 130,
       render: (value: string, record: AssetRequest) => (
         <Button type="link" className="soha-asset-table-link" onClick={() => setSelected(record)}>
           <TableCellText value={value} />
@@ -83,7 +84,8 @@ export function AssetRequestsPage() {
       title: '类型',
       dataIndex: 'requestKind',
       key: 'requestKind',
-      width: 110,
+      width: 108,
+      minWidth: 88,
       render: (value: string) => (
         <MetadataTag label={labelOf(REQUEST_KIND_LABELS, value)} tone="blue" />
       ),
@@ -92,7 +94,8 @@ export function AssetRequestsPage() {
       title: '状态',
       dataIndex: 'status',
       key: 'status',
-      width: 110,
+      width: 108,
+      minWidth: 88,
       render: (value: string) => (
         <StatusTag value={mapAssetStatusTone(value)} label={labelOf(REQUEST_STATUS_LABELS, value)} />
       ),
@@ -101,7 +104,8 @@ export function AssetRequestsPage() {
       title: '审批通道',
       dataIndex: 'approvalMode',
       key: 'approvalMode',
-      width: 140,
+      width: 136,
+      minWidth: 108,
       render: (value: string) => (
         <MetadataTag label={labelOf(APPROVAL_MODE_LABELS, value)} tone="cyan" />
       ),
@@ -110,13 +114,16 @@ export function AssetRequestsPage() {
       title: '目标员工',
       dataIndex: 'targetUserId',
       key: 'targetUserId',
-      width: 160,
+      width: 150,
+      minWidth: 108,
       render: (value?: string) => <TableCellText value={value || '—'} />,
     },
     {
       title: '原因',
       dataIndex: 'reason',
       key: 'reason',
+      width: 240,
+      minWidth: 140,
       render: (value?: string) => <TableCellText value={value || '—'} />,
     },
     {
@@ -219,30 +226,43 @@ export function AssetRequestsPage() {
 
   return (
     <div className="soha-page soha-asset-page" data-testid="asset-requests-page">
-      <WorkbenchListToolbar
-        search={{
-          value: search,
-          onChange: setSearch,
-          placeholder: '搜索工单号、员工或原因',
-          ariaLabel: '搜索流转工单',
-        }}
-        segments={{
-          'aria-label': '按状态筛选流转单',
-          value: statusFilter,
-          onChange: (value) => setStatusFilter(String(value)),
-          options: [
-            { value: 'all', label: '全部' },
-            { value: 'pending_approval', label: '待审批' },
-            { value: 'pending_fulfillment', label: '待发放' },
-            { value: 'pending_signoff', label: '待签收' },
-            { value: 'completed', label: '已完成' },
-          ],
-        }}
-        summary={`共 ${filteredRequests.length} 单`}
+      <AssetAdminTable
+        tableId="requests"
+        rowKey="id"
+        columns={columns}
+        dataSource={filteredRequests}
+        loading={requestsQuery.isLoading}
+        error={requestsQuery.error}
+        hasReadData={requestsQuery.data !== undefined}
+        onRetry={() => void requestsQuery.refetch()}
+        localSorting
+        toolbar={
+          <WorkbenchListToolbar
+            inline
+            search={{
+              value: search,
+              onChange: setSearch,
+              placeholder: '搜索工单号、员工或原因',
+              ariaLabel: '搜索流转工单',
+            }}
+            segments={{
+              'aria-label': '按状态筛选流转单',
+              value: statusFilter,
+              onChange: (value) => setStatusFilter(String(value)),
+              options: [
+                { value: 'all', label: '全部' },
+                { value: 'pending_approval', label: '待审批' },
+                { value: 'pending_fulfillment', label: '待发放' },
+                { value: 'pending_signoff', label: '待签收' },
+                { value: 'completed', label: '已完成' },
+              ],
+            }}
+          />
+        }
+        toolbarSummary={`共 ${filteredRequests.length} 单`}
         onRefresh={() => void requestsQuery.refetch()}
         refreshing={requestsQuery.isFetching}
-        refreshLabel="刷新工单"
-        actions={
+        primaryActions={
           <Button
             type="primary"
             icon={<AnimatedIcon name="plus" />}
@@ -254,22 +274,14 @@ export function AssetRequestsPage() {
             新建流转单
           </Button>
         }
-      />
-
-      <AdminTable
-        rowKey="id"
-        columns={columns}
-        dataSource={filteredRequests}
-        loading={requestsQuery.isLoading}
-        localSorting
-        shellClassName="soha-management-table-shell"
-        columnSettingPlacement="header"
-        columnSettingIconOnly
-        viewportScroll
+        rowClassName={(record: AssetRequest) =>
+          selected?.id === record.id ? 'soha-table-row-inspected' : ''
+        }
       />
 
       <SplitInspector
         open={Boolean(selected) && !fulfillOpen}
+        width={520}
         title={
           selected
             ? `${selected.requestNo} · ${labelOf(REQUEST_KIND_LABELS, selected.requestKind)}`
@@ -395,6 +407,7 @@ export function AssetRequestsPage() {
 
       <SplitInspector
         open={createOpen}
+        width={480}
         title="新建流转单"
         onClose={() => setCreateOpen(false)}
         footer={
@@ -455,6 +468,7 @@ export function AssetRequestsPage() {
 
       <SplitInspector
         open={fulfillOpen}
+        width={480}
         title="发放设备并生成签收单"
         onClose={() => setFulfillOpen(false)}
         footer={

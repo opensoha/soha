@@ -10,7 +10,9 @@ import { AssetConsumablesPage } from './consumables-page'
 import { AssetContractsPage } from './contracts-page'
 import { AssetDiscoveryPage } from './discovery-page'
 import { FixedAssetsPage } from './fixed-assets-page'
+import { ItAssetsPage } from './it-assets-page'
 import { AssetLabelsPage } from './labels-page'
+import { LeasedAssetsPage } from './leased-assets-page'
 import { AssetLeaseWastePage } from './lease-waste-page'
 import { AssetMasterDataPage } from './master-data-page'
 import { AssetOverviewPage } from './overview-page'
@@ -38,6 +40,10 @@ vi.mock('./api', () => ({
     listFeishuTemplates: vi.fn(),
     listBindings: vi.fn(),
     listApprovalRules: vi.fn(),
+    listEvents: vi.fn(),
+    listIdentifiers: vi.fn(),
+    listRuntimeLinks: vi.fn(),
+    getImpact: vi.fn(),
     receiptPdfUrl: (id: string) => `/api/v1/assets/requests/${id}/receipt.pdf`,
   },
 }))
@@ -77,6 +83,10 @@ beforeEach(() => {
   vi.mocked(assetApi.listFeishuTemplates).mockResolvedValue([])
   vi.mocked(assetApi.listBindings).mockResolvedValue([])
   vi.mocked(assetApi.listApprovalRules).mockResolvedValue([])
+  vi.mocked(assetApi.listEvents).mockResolvedValue([])
+  vi.mocked(assetApi.listIdentifiers).mockResolvedValue([])
+  vi.mocked(assetApi.listRuntimeLinks).mockResolvedValue([])
+  vi.mocked(assetApi.getImpact).mockResolvedValue([])
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -101,6 +111,41 @@ async function renderWithQuery(ui: React.ReactElement, initialEntries?: string[]
   })
 }
 
+async function clickElement(el: Element | null | undefined) {
+  expect(el).not.toBeNull()
+  await act(async () => {
+    el?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  })
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 30))
+  })
+}
+
+const sampleAsset = {
+  id: 'a-1',
+  assetCode: 'SOHA-IT-0001',
+  name: 'MacBook Pro 14',
+  categoryId: 'cat-1',
+  trackingMode: 'serialized' as const,
+  auditTrack: 'terminal_online' as const,
+  ownershipType: 'owned' as const,
+  usageStatus: 'assigned' as const,
+  healthStatus: 'healthy' as const,
+  lifecycleStatus: 'active' as const,
+  brand: 'Apple',
+  model: 'MacBook Pro',
+  specSummary: 'M4',
+  currency: 'CNY',
+  purchasePriceCents: 1699900,
+  leaseMonthlyCents: 20000,
+  warrantyExpiresAt: '2028-12-31',
+  notes: '',
+  version: 1,
+  financialRedacted: false,
+  createdAt: '2026-12-01T00:00:00Z',
+  updatedAt: '2026-12-01T00:00:00Z',
+}
+
 describe('asset workbench pages', () => {
   it('formats redacted financial values as em-dash', () => {
     expect(formatMoneyCents(150000, true)).toBe('—')
@@ -108,7 +153,7 @@ describe('asset workbench pages', () => {
     expect(formatMoneyCents(150000, false)).toContain('1,500.00')
   })
 
-  it('renders redacted KPIs on overview page when financialRedacted is true', async () => {
+  it('renders overview page inside bento-top and opens details drawer with governance and anomalies', async () => {
     vi.mocked(assetApi.overview).mockResolvedValue({
       totalAssets: 42,
       inStockCount: 10,
@@ -129,53 +174,65 @@ describe('asset workbench pages', () => {
       byOwnership: [],
       byUsage: [],
     })
+    vi.mocked(assetApi.listAnomalies).mockResolvedValue([
+      {
+        kind: 'disposed_reappeared',
+        severity: 'critical',
+        summary: '已报废设备重新出现',
+      },
+    ])
 
     await renderWithQuery(<AssetOverviewPage />)
     expect(container.textContent).toContain('42')
     expect((container.textContent ?? '').split('—').length - 1).toBeGreaterThanOrEqual(3)
+    expect(container.querySelector('.soha-overview-bento-top')).not.toBeNull()
     expect(container.querySelector('.soha-overview-hero-shell')).not.toBeNull()
+
+    const detailsBtn = container.querySelector('.soha-overview-detail-drawer-trigger')
+    expect(detailsBtn).not.toBeNull()
+    await clickElement(detailsBtn)
+    expect(document.body.textContent).toContain('待处理治理事项')
+    expect(document.body.textContent).toContain('终端核对异常')
+    expect(document.body.textContent).toContain('已报废设备重新出现')
   })
 
-  it('renders fixed assets page with unified toolbar, localized labels, and no 5-tab bar', async () => {
+  it('renders ledger pages with inline toolbar inside panel shell, distinct mode columns, and row inspection highlight', async () => {
     vi.mocked(assetApi.listAssets).mockResolvedValue({
-      items: [
-        {
-          id: 'a-1',
-          assetCode: 'SOHA-IT-0001',
-          name: 'MacBook Pro 14',
-          categoryId: 'cat-1',
-          trackingMode: 'serialized',
-          auditTrack: 'terminal_online',
-          ownershipType: 'owned',
-          usageStatus: 'assigned',
-          healthStatus: 'healthy',
-          lifecycleStatus: 'active',
-          brand: 'Apple',
-          model: 'MacBook Pro',
-          specSummary: 'M4',
-          currency: 'CNY',
-          notes: '',
-          version: 1,
-          financialRedacted: false,
-          createdAt: '2026-12-01T00:00:00Z',
-          updatedAt: '2026-12-01T00:00:00Z',
-        },
-      ],
+      items: [sampleAsset],
       total: 1,
       page: 1,
       pageSize: 100,
     })
 
     await renderWithQuery(<FixedAssetsPage />)
-    expect(container.querySelector('.soha-workbench-toolbar')).not.toBeNull()
+    const shell = container.querySelector('.soha-admin-table-shell.is-panel')
+    expect(shell).not.toBeNull()
+    expect(shell?.querySelector('.soha-workbench-toolbar.is-inline')).not.toBeNull()
+    expect(shell?.querySelector('.soha-admin-table-header')).toBeNull()
+    expect(shell?.querySelector('[aria-label="切换表格密度"]')).not.toBeNull()
+    expect(shell?.querySelector('[aria-label="列设置"]')).not.toBeNull()
     expect(container.querySelector('.soha-table-row-action-menu')).not.toBeNull()
     expect(container.querySelector('.ant-segmented')).toBeNull()
     expect(container.textContent).toContain('自有')
     expect(container.textContent).toContain('领用中')
+    expect(container.textContent).toContain('原值')
     expect(container.textContent).not.toContain('assigned')
+
+    // Click asset code to inspect row
+    const codeBtn = container.querySelector('.soha-asset-table-link')
+    await clickElement(codeBtn)
+    expect(container.querySelector('tr.soha-table-row-inspected')).not.toBeNull()
+
+    await renderWithQuery(<ItAssetsPage />)
+    expect(container.textContent).toContain('健康状态')
+    expect(container.textContent).toContain('维保截止')
+
+    await renderWithQuery(<LeasedAssetsPage />)
+    expect(container.textContent).toContain('月租金')
+    expect(container.textContent).toContain('200.00')
   })
 
-  it('renders dedicated consumables and discovery pool pages', async () => {
+  it('renders dedicated consumables and discovery pool pages with localized anomaly and unmanaged labels', async () => {
     vi.mocked(assetApi.listConsumableStocks).mockResolvedValue([
       {
         id: 'cs-1',
@@ -192,6 +249,7 @@ describe('asset workbench pages', () => {
     ])
     await renderWithQuery(<AssetConsumablesPage />)
     expect(container.textContent).toContain('A4 打印纸')
+    expect(container.querySelector('.soha-admin-table-shell.is-panel .soha-workbench-toolbar.is-inline')).not.toBeNull()
     expect(container.querySelector('.soha-table-row-action-menu')).not.toBeNull()
 
     vi.mocked(assetApi.listDiscoveryPool).mockResolvedValue([
@@ -199,6 +257,8 @@ describe('asset workbench pages', () => {
         deviceId: 'dev-1',
         deviceName: 'MacBook-Pro.local',
         platform: 'darwin',
+        manufacturer: 'Apple',
+        model: 'Mac14,10',
         serialNumber: 'D64T29CWC0',
         displayCount: 1,
         dummySerialFiltered: false,
@@ -214,6 +274,15 @@ describe('asset workbench pages', () => {
     ])
     await renderWithQuery(<AssetDiscoveryPage />)
     expect(container.textContent).toContain('MacBook-Pro.local')
+    expect(container.textContent).toContain('Apple Mac14,10')
+    expect(container.textContent).toContain('未建档')
+    expect(container.textContent).not.toContain('unmanaged')
+
+    const anomalyTab = Array.from(container.querySelectorAll('.ant-segmented-item')).find((el) =>
+      el.textContent?.includes('对账异常'),
+    )
+    await clickElement(anomalyTab)
+    expect(container.textContent).toContain('报废设备重新出现')
     expect(container.textContent).toContain('高风险')
   })
 
@@ -234,7 +303,7 @@ describe('asset workbench pages', () => {
     ])
 
     await renderWithQuery(<AssetRequestsPage />)
-    expect(container.querySelector('.soha-workbench-toolbar')).not.toBeNull()
+    expect(container.querySelector('.soha-admin-table-shell.is-panel .soha-workbench-toolbar.is-inline')).not.toBeNull()
     expect(container.querySelector('.soha-table-row-action-menu')).not.toBeNull()
     expect(container.textContent).toContain('待审批')
     expect(container.textContent).toContain('Soha 内置审批')
@@ -278,7 +347,7 @@ describe('asset workbench pages', () => {
     ])
 
     await renderWithQuery(<AssetContractsPage />)
-    expect(container.querySelector('.soha-workbench-toolbar')).not.toBeNull()
+    expect(container.querySelector('.soha-admin-table-shell.is-panel .soha-workbench-toolbar.is-inline')).not.toBeNull()
     expect(container.querySelector('.ant-segmented')).toBeNull()
     expect(container.textContent).toContain('租赁合同')
     expect(container.textContent).toContain('履行中')
@@ -295,15 +364,23 @@ describe('asset workbench pages', () => {
     await renderWithQuery(<AssetLeaseWastePage />)
     expect(container.textContent).toContain('租入设备总数')
     expect(container.textContent).toContain('400.00')
+    expect(container.querySelector('.soha-admin-table-shell.is-panel .soha-workbench-toolbar.is-inline')).not.toBeNull()
   })
 
-  it('renders split master data, labels, and collaboration settings pages', async () => {
+  it('renders split master data, labels with import inspector, and 3-tab collaboration settings pages', async () => {
     await renderWithQuery(<AssetMasterDataPage />)
     expect(container.textContent).toContain('资产分类')
     expect(container.textContent).toContain('位置与房间码')
+    expect(container.querySelector('.soha-admin-table-shell.is-panel .soha-workbench-toolbar.is-inline')).not.toBeNull()
 
     await renderWithQuery(<AssetLabelsPage />)
-    expect(container.textContent).toContain('导入标签库')
+    expect(container.querySelector('.soha-asset-stock-import')).toBeNull()
+    const importBtn = Array.from(container.querySelectorAll('button')).find((el) =>
+      el.textContent?.includes('导入标签库'),
+    )
+    expect(importBtn).not.toBeNull()
+    await clickElement(importBtn)
+    expect(document.body.textContent).toContain('导入预编码标签库')
 
     vi.mocked(assetApi.listProviders).mockResolvedValue([
       { id: 'soha_native', name: 'Soha 内置', source: 'builtin', capabilities: ['messaging', 'approval'] },
@@ -321,8 +398,14 @@ describe('asset workbench pages', () => {
     ])
 
     await renderWithQuery(<AssetSettingsPage />)
-    expect(container.querySelector('.soha-workbench-toolbar')).not.toBeNull()
-    expect(container.textContent).toContain('T1 · IT 设备领用')
+    expect(container.querySelector('.soha-admin-table-shell.is-panel .soha-workbench-toolbar.is-inline')).not.toBeNull()
     expect(container.textContent).not.toContain('预编码标签库')
+    expect(container.textContent).not.toContain('T1 · IT 设备领用')
+
+    const templatesTab = Array.from(container.querySelectorAll('.ant-segmented-item')).find((el) =>
+      el.textContent?.includes('飞书标准模板'),
+    )
+    await clickElement(templatesTab)
+    expect(container.textContent).toContain('T1 · IT 设备领用')
   })
 })

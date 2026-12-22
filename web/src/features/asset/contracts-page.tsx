@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Form, Input, InputNumber, message, Select, Space } from 'antd'
-import { AdminTable } from '@/components/admin-table'
 import { AnimatedIcon } from '@/components/animated-icon'
 import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableCellText } from '@/components/table-cell-content'
 import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
+import { AssetAdminTable } from './asset-admin-table'
 import {
   BILLING_CYCLE_LABELS,
   CONTRACT_KIND_LABELS,
@@ -42,14 +42,16 @@ export function AssetContractsPage() {
       title: '合同号',
       dataIndex: 'contractNo',
       key: 'contractNo',
-      width: 170,
+      width: 164,
+      minWidth: 120,
       render: (value: string) => <TableCellText value={value} />,
     },
     {
       title: '类型',
       dataIndex: 'contractKind',
       key: 'contractKind',
-      width: 110,
+      width: 108,
+      minWidth: 88,
       render: (value: string) => (
         <MetadataTag label={labelOf(CONTRACT_KIND_LABELS, value)} tone="blue" />
       ),
@@ -58,13 +60,16 @@ export function AssetContractsPage() {
       title: '标题',
       dataIndex: 'title',
       key: 'title',
+      width: 220,
+      minWidth: 140,
       render: (value: string) => <TableCellText value={value} />,
     },
     {
       title: '供应商/出租方',
       dataIndex: 'vendorName',
       key: 'vendorName',
-      width: 180,
+      width: 164,
+      minWidth: 120,
       render: (value: string) => <TableCellText value={value} />,
     },
     {
@@ -72,6 +77,7 @@ export function AssetContractsPage() {
       dataIndex: 'status',
       key: 'status',
       width: 100,
+      minWidth: 84,
       render: (value: string) => (
         <StatusTag
           value={mapAssetStatusTone(value)}
@@ -83,13 +89,15 @@ export function AssetContractsPage() {
       title: '到期日',
       dataIndex: 'endDate',
       key: 'endDate',
-      width: 130,
+      width: 124,
+      minWidth: 104,
       render: (value?: string) => <TableCellText value={value || '—'} />,
     },
     {
       title: '月租金',
       key: 'monthlyAmountCents',
-      width: 130,
+      width: 124,
+      minWidth: 100,
       render: (_: unknown, record: AssetContract) => (
         <TableCellText
           value={formatMoneyCents(
@@ -103,7 +111,8 @@ export function AssetContractsPage() {
     {
       title: '总金额',
       key: 'totalAmountCents',
-      width: 130,
+      width: 124,
+      minWidth: 100,
       render: (_: unknown, record: AssetContract) => (
         <TableCellText
           value={formatMoneyCents(
@@ -118,18 +127,31 @@ export function AssetContractsPage() {
 
   return (
     <div className="soha-page soha-asset-page" data-testid="asset-contracts-page">
-      <WorkbenchListToolbar
-        search={{
-          value: search,
-          onChange: setSearch,
-          placeholder: '搜索合同号、标题或供应商',
-          ariaLabel: '搜索合同',
-        }}
-        summary={`共 ${filteredContracts.length} 项`}
+      <AssetAdminTable
+        tableId="contracts"
+        rowKey="id"
+        columns={columns}
+        dataSource={filteredContracts}
+        loading={contractsQuery.isLoading}
+        error={contractsQuery.error}
+        hasReadData={contractsQuery.data !== undefined}
+        onRetry={() => void contractsQuery.refetch()}
+        localSorting
+        toolbar={
+          <WorkbenchListToolbar
+            inline
+            search={{
+              value: search,
+              onChange: setSearch,
+              placeholder: '搜索合同号、标题或供应商',
+              ariaLabel: '搜索合同',
+            }}
+          />
+        }
+        toolbarSummary={`共 ${filteredContracts.length} 项`}
         onRefresh={() => void contractsQuery.refetch()}
         refreshing={contractsQuery.isFetching}
-        refreshLabel="刷新合同"
-        actions={
+        primaryActions={
           <Button
             type="primary"
             icon={<AnimatedIcon name="plus" />}
@@ -149,20 +171,9 @@ export function AssetContractsPage() {
         }
       />
 
-      <AdminTable
-        rowKey="id"
-        columns={columns}
-        dataSource={filteredContracts}
-        loading={contractsQuery.isLoading}
-        localSorting
-        shellClassName="soha-management-table-shell"
-        columnSettingPlacement="header"
-        columnSettingIconOnly
-        viewportScroll
-      />
-
       <SplitInspector
         open={createOpen}
+        width={500}
         title="新建合同"
         onClose={() => setCreateOpen(false)}
         footer={

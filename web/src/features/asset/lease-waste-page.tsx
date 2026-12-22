@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { InputNumber, Typography } from 'antd'
-import { AdminTable } from '@/components/admin-table'
 import { AnimatedIcon } from '@/components/animated-icon'
 import { OverviewMetricCard } from '@/components/overview-visuals'
+import { ReadFeedback } from '@/components/request-feedback'
 import { StatusTag } from '@/components/status-tag'
 import { TableCellText } from '@/components/table-cell-content'
 import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
+import { AssetAdminTable } from './asset-admin-table'
 import { assetQueries } from './queries'
 import { formatMoneyCents } from './types'
 import './asset.css'
@@ -35,20 +36,24 @@ export function AssetLeaseWastePage() {
       title: '资产编号',
       dataIndex: 'assetCode',
       key: 'assetCode',
-      width: 170,
+      width: 164,
+      minWidth: 120,
       render: (value: string) => <TableCellText value={value} />,
     },
     {
       title: '名称',
       dataIndex: 'name',
       key: 'name',
+      width: 220,
+      minWidth: 140,
       render: (value: string) => <TableCellText value={value} />,
     },
     {
       title: '使用人',
       dataIndex: 'holderUserId',
       key: 'holderUserId',
-      width: 140,
+      width: 136,
+      minWidth: 100,
       render: (value?: string) => <TableCellText value={value || '—'} />,
     },
     {
@@ -56,6 +61,7 @@ export function AssetLeaseWastePage() {
       dataIndex: 'offlineDays',
       key: 'offlineDays',
       width: 110,
+      minWidth: 92,
       render: (days: number) => (
         <StatusTag value={days >= offlineDays ? 'warning' : 'unknown'} label={`${days} 天`} />
       ),
@@ -64,12 +70,15 @@ export function AssetLeaseWastePage() {
       title: '原因',
       dataIndex: 'reason',
       key: 'reason',
+      width: 220,
+      minWidth: 140,
       render: (value: string) => <TableCellText value={value} />,
     },
     {
       title: '月浪费租金',
       key: 'monthlyCostCents',
-      width: 140,
+      width: 136,
+      minWidth: 108,
       render: (_: unknown, record: { monthlyCostCents?: number | null }) => (
         <TableCellText
           value={formatMoneyCents(record.monthlyCostCents, waste?.financialRedacted)}
@@ -80,29 +89,7 @@ export function AssetLeaseWastePage() {
 
   return (
     <div className="soha-page soha-asset-page" data-testid="asset-lease-waste-page">
-      <WorkbenchListToolbar
-        search={{
-          value: search,
-          onChange: setSearch,
-          placeholder: '搜索资产编号、名称或使用人',
-          ariaLabel: '搜索闲置租入设备',
-        }}
-        leadingExtra={
-          <span className="soha-asset-threshold-control">
-            <Text type="secondary">离线阈值（天）</Text>
-            <InputNumber
-              min={7}
-              max={180}
-              value={offlineDays}
-              onChange={(v) => setOfflineDays(v ?? 30)}
-            />
-          </span>
-        }
-        summary={`共 ${filteredWasteItems.length} 项`}
-        onRefresh={() => void wasteQuery.refetch()}
-        refreshing={wasteQuery.isFetching}
-        refreshLabel="刷新分析"
-      />
+      <ReadFeedback query={wasteQuery} label="闲置租赁分析" />
 
       <div className="soha-overview-metric-grid soha-asset-waste-metrics">
         <OverviewMetricCard
@@ -129,16 +116,41 @@ export function AssetLeaseWastePage() {
         />
       </div>
 
-      <AdminTable
+      <AssetAdminTable
+        tableId="lease-waste"
         rowKey="assetId"
         columns={columns}
         dataSource={filteredWasteItems}
         loading={wasteQuery.isLoading}
+        error={wasteQuery.error}
+        hasReadData={wasteQuery.data !== undefined}
+        onRetry={() => void wasteQuery.refetch()}
         localSorting
-        shellClassName="soha-management-table-shell"
-        columnSettingPlacement="header"
-        columnSettingIconOnly
-        viewportScroll
+        toolbar={
+          <WorkbenchListToolbar
+            inline
+            search={{
+              value: search,
+              onChange: setSearch,
+              placeholder: '搜索资产编号、名称或使用人',
+              ariaLabel: '搜索闲置租入设备',
+            }}
+            leadingExtra={
+              <span className="soha-asset-threshold-control">
+                <Text type="secondary">离线阈值（天）</Text>
+                <InputNumber
+                  min={7}
+                  max={180}
+                  value={offlineDays}
+                  onChange={(v) => setOfflineDays(v ?? 30)}
+                />
+              </span>
+            }
+          />
+        }
+        toolbarSummary={`共 ${filteredWasteItems.length} 项`}
+        onRefresh={() => void wasteQuery.refetch()}
+        refreshing={wasteQuery.isFetching}
       />
     </div>
   )

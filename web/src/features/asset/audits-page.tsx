@@ -10,7 +10,6 @@ import {
   Space,
   Typography,
 } from 'antd'
-import { AdminTable } from '@/components/admin-table'
 import { AnimatedIcon } from '@/components/animated-icon'
 import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
@@ -18,6 +17,7 @@ import { TableCellText } from '@/components/table-cell-content'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
 import { tableColumnPresets } from '@/utils/table-columns'
+import { AssetAdminTable } from './asset-admin-table'
 import {
   AUDIT_RESULT_LABELS,
   AUDIT_STATUS_LABELS,
@@ -62,7 +62,8 @@ export function AssetAuditsPage() {
       title: '盘点单号',
       dataIndex: 'auditNo',
       key: 'auditNo',
-      width: 180,
+      width: 172,
+      minWidth: 130,
       render: (value: string, record: AssetAudit) => (
         <Button type="link" className="soha-asset-table-link" onClick={() => setSelected(record)}>
           <TableCellText value={value} />
@@ -73,13 +74,16 @@ export function AssetAuditsPage() {
       title: '任务标题',
       dataIndex: 'title',
       key: 'title',
+      width: 220,
+      minWidth: 140,
       render: (value: string) => <TableCellText value={value} />,
     },
     {
       title: '状态',
       dataIndex: 'status',
       key: 'status',
-      width: 110,
+      width: 108,
+      minWidth: 88,
       render: (value: string) => (
         <StatusTag value={mapAssetStatusTone(value)} label={labelOf(AUDIT_STATUS_LABELS, value)} />
       ),
@@ -88,7 +92,8 @@ export function AssetAuditsPage() {
       title: '启用轨道',
       dataIndex: 'enabledTracks',
       key: 'enabledTracks',
-      width: 280,
+      width: 260,
+      minWidth: 180,
       render: (tracks: string[]) => (
         <Space size={4} wrap>
           {(tracks ?? []).map((track) => (
@@ -101,7 +106,8 @@ export function AssetAuditsPage() {
       title: '在线窗口',
       dataIndex: 'onlineWindowDays',
       key: 'onlineWindowDays',
-      width: 110,
+      width: 108,
+      minWidth: 88,
       render: (days: number) => <TableCellText value={`${days} 天`} />,
     },
     {
@@ -233,29 +239,42 @@ export function AssetAuditsPage() {
 
   return (
     <div className="soha-page soha-asset-page" data-testid="asset-audits-page">
-      <WorkbenchListToolbar
-        search={{
-          value: search,
-          onChange: setSearch,
-          placeholder: '搜索盘点单号或任务标题',
-          ariaLabel: '搜索盘点任务',
-        }}
-        segments={{
-          'aria-label': '按状态筛选盘点任务',
-          value: statusFilter,
-          onChange: (value) => setStatusFilter(String(value)),
-          options: [
-            { value: 'all', label: '全部' },
-            { value: 'draft', label: '草稿' },
-            { value: 'running', label: '进行中' },
-            { value: 'completed', label: '已完成' },
-          ],
-        }}
-        summary={`共 ${filteredAudits.length} 项`}
+      <AssetAdminTable
+        tableId="audits"
+        rowKey="id"
+        columns={auditColumns}
+        dataSource={filteredAudits}
+        loading={auditsQuery.isLoading}
+        error={auditsQuery.error}
+        hasReadData={auditsQuery.data !== undefined}
+        onRetry={() => void auditsQuery.refetch()}
+        localSorting
+        toolbar={
+          <WorkbenchListToolbar
+            inline
+            search={{
+              value: search,
+              onChange: setSearch,
+              placeholder: '搜索盘点单号或任务标题',
+              ariaLabel: '搜索盘点任务',
+            }}
+            segments={{
+              'aria-label': '按状态筛选盘点任务',
+              value: statusFilter,
+              onChange: (value) => setStatusFilter(String(value)),
+              options: [
+                { value: 'all', label: '全部' },
+                { value: 'draft', label: '草稿' },
+                { value: 'running', label: '进行中' },
+                { value: 'completed', label: '已完成' },
+              ],
+            }}
+          />
+        }
+        toolbarSummary={`共 ${filteredAudits.length} 项`}
         onRefresh={() => void auditsQuery.refetch()}
         refreshing={auditsQuery.isFetching}
-        refreshLabel="刷新盘点任务"
-        actions={
+        primaryActions={
           <Button
             type="primary"
             icon={<AnimatedIcon name="plus" />}
@@ -271,24 +290,15 @@ export function AssetAuditsPage() {
             新建盘点任务
           </Button>
         }
-      />
-
-      <AdminTable
-        rowKey="id"
-        columns={auditColumns}
-        dataSource={filteredAudits}
-        loading={auditsQuery.isLoading}
-        localSorting
-        shellClassName="soha-management-table-shell"
-        columnSettingPlacement="header"
-        columnSettingIconOnly
-        viewportScroll
+        rowClassName={(record: AssetAudit) =>
+          selected?.id === record.id ? 'soha-table-row-inspected' : ''
+        }
       />
 
       <SplitInspector
         open={Boolean(selected)}
         title={selected ? `${selected.auditNo} · ${selected.title}` : ''}
-        width={720}
+        width={560}
         onClose={() => setSelected(null)}
         extra={
           selected ? (
@@ -408,16 +418,21 @@ export function AssetAuditsPage() {
               </div>
             </div>
 
-            <AdminTable
+            <AssetAdminTable
+              tableId="audit-items"
               rowKey="id"
               columns={itemColumns}
               dataSource={itemsQuery.data ?? []}
               loading={itemsQuery.isLoading}
+              error={itemsQuery.error}
+              hasReadData={itemsQuery.data !== undefined}
+              onRetry={() => void itemsQuery.refetch()}
               localSorting
-              shellClassName="soha-management-table-shell"
-              columnSettingPlacement="header"
-              columnSettingIconOnly
+              viewportScroll={false}
+              enableDensity={false}
+              showColumnSettings={false}
               onRefresh={() => void itemsQuery.refetch()}
+              refreshing={itemsQuery.isFetching}
             />
           </div>
         ) : null}
@@ -425,6 +440,7 @@ export function AssetAuditsPage() {
 
       <SplitInspector
         open={createOpen}
+        width={480}
         title="新建盘点任务"
         onClose={() => setCreateOpen(false)}
         footer={

@@ -115,6 +115,7 @@ export const AUDIT_RESULT_LABELS: Record<string, string> = {
 export const DISCOVERY_MATCH_LABELS: Record<string, string> = {
   matched: '已匹配',
   suggested: '待确认',
+  unmanaged: '未建档',
   unmatched: '未建档',
   conflict: '冲突',
   ignored: '已忽略',
@@ -158,13 +159,29 @@ export const IDENTIFIER_STATUS_LABELS: Record<string, string> = {
 
 export const ANOMALY_KIND_LABELS: Record<string, string> = {
   unregistered_device: '未建档终端',
+  unmanaged_device: '未建档终端',
   holder_mismatch: '使用人不符',
   serial_mismatch: '序列号不符',
   retired_device_online: '报废设备上线',
+  disposed_reappeared: '报废设备重新出现',
   returned_device_online: '退库设备上线',
   stale_asset: '长期未上线',
   duplicate_device: '重复终端记录',
   lease_idle: '租赁设备闲置',
+  leased_offline_waste: '租入设备长期离线',
+}
+
+export const LINK_SOURCE_LABELS: Record<string, string> = {
+  auto_sn: '序列号自动匹配',
+  manual: '人工关联',
+  endpoint_adopt: '终端纳管',
+  cmdb_sync: 'CMDB 同步',
+}
+
+export const LINK_STATUS_LABELS: Record<string, string> = {
+  confirmed: '已确认',
+  suggested: '待确认',
+  stale: '已失效',
 }
 
 export const BINDING_HEALTH_LABELS: Record<string, string> = {
@@ -183,6 +200,7 @@ export function mapAssetStatusTone(value: string): string {
     case 'healthy':
     case 'completed':
     case 'approved':
+    case 'confirmed':
       return 'healthy'
     case 'assigned':
     case 'borrowed':
@@ -199,6 +217,8 @@ export function mapAssetStatusTone(value: string): string {
     case 'expiring':
     case 'moved_during_audit':
     case 'degraded':
+    case 'unmanaged':
+    case 'stale':
       return 'warning'
     case 'faulty':
     case 'in_repair':

@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Descriptions, Form, Input, message, Modal, Select, Space, Tabs, Typography } from 'antd'
-import { AdminTable } from '@/components/admin-table'
 import { AnimatedIcon } from '@/components/animated-icon'
 import { ManagementState } from '@/components/management-list'
 import { SplitInspector } from '@/components/split-card-drawer'
@@ -11,11 +10,14 @@ import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
+import { AssetAdminTable } from './asset-admin-table'
 import {
   HEALTH_LABELS,
   IDENTIFIER_KIND_LABELS,
   IDENTIFIER_STATUS_LABELS,
   LIFECYCLE_LABELS,
+  LINK_SOURCE_LABELS,
+  LINK_STATUS_LABELS,
   OWNERSHIP_LABELS,
   OWNERSHIP_TONES,
   TRACKING_MODE_LABELS,
@@ -56,7 +58,15 @@ const LEDGER_META: Record<
   },
 }
 
-function AssetDetailPane({ asset }: { asset: AssetItem }) {
+function AssetDetailPane({
+  asset,
+  onIsolate,
+  onArchive,
+}: {
+  asset: AssetItem
+  onIsolate: (asset: AssetItem) => void
+  onArchive: (asset: AssetItem) => void
+}) {
   const mutations = useAssetMutations()
   const eventsQuery = useQuery(assetQueries.itemEvents(asset.id))
   const identifiersQuery = useQuery(assetQueries.itemIdentifiers(asset.id))
@@ -66,8 +76,17 @@ function AssetDetailPane({ asset }: { asset: AssetItem }) {
   const [newIdentVal, setNewIdentVal] = useState('')
 
   return (
-    <Tabs
-      items={[
+    <div className="soha-asset-inspector-stack">
+      <div className="soha-asset-inspector-actions">
+        <Button danger icon={<AnimatedIcon name="shield-alert" />} onClick={() => onIsolate(asset)}>
+          隔离终端
+        </Button>
+        <Button danger icon={<AnimatedIcon name="trash-2" />} onClick={() => onArchive(asset)}>
+          归档/报废
+        </Button>
+      </div>
+      <Tabs
+        items={[
         {
           key: 'base',
           label: '基本信息',
@@ -204,8 +223,11 @@ function AssetDetailPane({ asset }: { asset: AssetItem }) {
                       <div key={l.id} className="soha-asset-list-row">
                         <Text code>{`${l.targetDomain}:${l.targetId}`}</Text>
                         <Space size={6}>
-                          <MetadataTag label={l.linkSource} />
-                          <StatusTag value={mapAssetStatusTone(l.linkStatus)} label={l.linkStatus} />
+                          <MetadataTag label={labelOf(LINK_SOURCE_LABELS, l.linkSource)} />
+                          <StatusTag
+                            value={mapAssetStatusTone(l.linkStatus)}
+                            label={labelOf(LINK_STATUS_LABELS, l.linkStatus)}
+                          />
                         </Space>
                       </div>
                     ))}
@@ -251,13 +273,15 @@ function AssetDetailPane({ asset }: { asset: AssetItem }) {
           ),
         },
       ]}
-    />
+      />
+    </div>
   )
 }
 
 export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
   const meta = LEDGER_META[mode]
   const [search, setSearch] = useState('')
+  const [usageStatus, setUsageStatus] = useState<string | undefined>(undefined)
   const [selectedAsset, setSelectedAsset] = useState<AssetItem | null>(null)
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<AssetItem | null>(null)
@@ -270,11 +294,15 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
   const locations = locationsQuery.data ?? []
 
   const assetFilter = useMemo(() => {
-    const base: Record<string, unknown> = { search: search || undefined, pageSize: 100 }
+    const base: Record<string, unknown> = {
+      search: search || undefined,
+      usageStatus: usageStatus || undefined,
+      pageSize: 100,
+    }
     if (mode === 'leased') base.ownershipType = 'leased'
     if (mode === 'it') base.trackingMode = 'serialized'
     return base
-  }, [mode, search])
+  }, [mode, search, usageStatus])
 
   const assetsQuery = useQuery(assetQueries.items(assetFilter))
   const items = assetsQuery.data?.items ?? []
@@ -342,12 +370,13 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
     setEditing(null)
   }
 
-  const assetColumns = [
+  const commonLeadingColumns = [
     {
       title: '资产编号',
       dataIndex: 'assetCode',
       key: 'assetCode',
-      width: 170,
+      width: 156,
+      minWidth: 120,
       render: (value: string, record: AssetItem) => (
         <Button
           type="link"
@@ -362,59 +391,183 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
       title: '名称',
       dataIndex: 'name',
       key: 'name',
-      width: 220,
+      width: 200,
+      minWidth: 140,
       render: (value: string) => <TableCellText value={value} />,
     },
     {
-      title: '所有权',
-      dataIndex: 'ownershipType',
-      key: 'ownershipType',
-      width: 110,
-      render: (value: string) => (
-        <MetadataTag
-          label={labelOf(OWNERSHIP_LABELS, value)}
-          tone={OWNERSHIP_TONES[value] ?? 'default'}
-        />
-      ),
-    },
-    {
-      title: '使用状态',
-      dataIndex: 'usageStatus',
-      key: 'usageStatus',
-      width: 110,
-      render: (value: string) => (
-        <StatusTag value={mapAssetStatusTone(value)} label={labelOf(USAGE_LABELS, value)} />
-      ),
-    },
-    {
-      title: '使用人',
-      dataIndex: 'holderUserId',
-      key: 'holderUserId',
-      width: 150,
-      render: (value?: string) => <TableCellText value={value || '—'} />,
-    },
-    {
-      title: '位置',
-      dataIndex: 'locationPath',
-      key: 'locationPath',
-      width: 200,
-      render: (value?: string) => <TableCellText value={value || '—'} />,
-    },
-    {
-      title: '原值',
-      dataIndex: 'purchasePriceCents',
-      key: 'purchasePriceCents',
-      width: 130,
+      title: '品牌 / 型号',
+      key: 'brandModel',
+      width: 160,
+      minWidth: 120,
       render: (_: unknown, record: AssetItem) => (
-        <TableCellText
-          value={formatMoneyCents(
-            record.purchasePriceCents,
-            record.financialRedacted,
-            record.currency,
-          )}
-        />
+        <TableCellText value={[record.brand, record.model].filter(Boolean).join(' ') || '—'} />
       ),
     },
+  ]
+
+  const modeColumns =
+    mode === 'it'
+      ? [
+          {
+            title: '使用状态',
+            dataIndex: 'usageStatus',
+            key: 'usageStatus',
+            width: 104,
+            minWidth: 88,
+            render: (value: string) => (
+              <StatusTag value={mapAssetStatusTone(value)} label={labelOf(USAGE_LABELS, value)} />
+            ),
+          },
+          {
+            title: '健康状态',
+            dataIndex: 'healthStatus',
+            key: 'healthStatus',
+            width: 104,
+            minWidth: 88,
+            render: (value: string) => (
+              <StatusTag value={mapAssetStatusTone(value)} label={labelOf(HEALTH_LABELS, value)} />
+            ),
+          },
+          {
+            title: '使用人',
+            dataIndex: 'holderUserId',
+            key: 'holderUserId',
+            width: 130,
+            minWidth: 100,
+            render: (value?: string) => <TableCellText value={value || '—'} />,
+          },
+          {
+            title: '位置',
+            dataIndex: 'locationPath',
+            key: 'locationPath',
+            width: 180,
+            minWidth: 120,
+            render: (value?: string) => <TableCellText value={value || '—'} />,
+          },
+          {
+            title: '维保截止',
+            dataIndex: 'warrantyExpiresAt',
+            key: 'warrantyExpiresAt',
+            width: 124,
+            minWidth: 108,
+            render: (value?: string) => <TableCellText value={value || '—'} />,
+          },
+        ]
+      : mode === 'leased'
+        ? [
+            {
+              title: '使用状态',
+              dataIndex: 'usageStatus',
+              key: 'usageStatus',
+              width: 104,
+              minWidth: 88,
+              render: (value: string) => (
+                <StatusTag value={mapAssetStatusTone(value)} label={labelOf(USAGE_LABELS, value)} />
+              ),
+            },
+            {
+              title: '使用人',
+              dataIndex: 'holderUserId',
+              key: 'holderUserId',
+              width: 130,
+              minWidth: 100,
+              render: (value?: string) => <TableCellText value={value || '—'} />,
+            },
+            {
+              title: '位置',
+              dataIndex: 'locationPath',
+              key: 'locationPath',
+              width: 180,
+              minWidth: 120,
+              render: (value?: string) => <TableCellText value={value || '—'} />,
+            },
+            {
+              title: '月租金',
+              dataIndex: 'leaseMonthlyCents',
+              key: 'leaseMonthlyCents',
+              width: 124,
+              minWidth: 104,
+              render: (_: unknown, record: AssetItem) => (
+                <TableCellText
+                  value={formatMoneyCents(
+                    record.leaseMonthlyCents,
+                    record.financialRedacted,
+                    record.currency,
+                  )}
+                />
+              ),
+            },
+            {
+              title: '维保截止',
+              dataIndex: 'warrantyExpiresAt',
+              key: 'warrantyExpiresAt',
+              width: 124,
+              minWidth: 108,
+              render: (value?: string) => <TableCellText value={value || '—'} />,
+            },
+          ]
+        : [
+            {
+              title: '所有权',
+              dataIndex: 'ownershipType',
+              key: 'ownershipType',
+              width: 100,
+              minWidth: 84,
+              render: (value: string) => (
+                <MetadataTag
+                  label={labelOf(OWNERSHIP_LABELS, value)}
+                  tone={OWNERSHIP_TONES[value] ?? 'default'}
+                />
+              ),
+            },
+            {
+              title: '使用状态',
+              dataIndex: 'usageStatus',
+              key: 'usageStatus',
+              width: 104,
+              minWidth: 88,
+              render: (value: string) => (
+                <StatusTag value={mapAssetStatusTone(value)} label={labelOf(USAGE_LABELS, value)} />
+              ),
+            },
+            {
+              title: '使用人',
+              dataIndex: 'holderUserId',
+              key: 'holderUserId',
+              width: 130,
+              minWidth: 100,
+              render: (value?: string) => <TableCellText value={value || '—'} />,
+            },
+            {
+              title: '位置',
+              dataIndex: 'locationPath',
+              key: 'locationPath',
+              width: 180,
+              minWidth: 120,
+              render: (value?: string) => <TableCellText value={value || '—'} />,
+            },
+            {
+              title: '原值',
+              dataIndex: 'purchasePriceCents',
+              key: 'purchasePriceCents',
+              width: 124,
+              minWidth: 104,
+              render: (_: unknown, record: AssetItem) => (
+                <TableCellText
+                  value={formatMoneyCents(
+                    record.purchasePriceCents,
+                    record.financialRedacted,
+                    record.currency,
+                  )}
+                />
+              ),
+            },
+          ]
+
+  const assetColumns = [
+    ...commonLeadingColumns,
+    ...modeColumns,
     {
       ...tableColumnPresets.action,
       render: (_: unknown, record: AssetItem) => (
@@ -456,62 +609,86 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
 
   return (
     <div className="soha-page soha-asset-page" data-testid={meta.testId}>
-      <WorkbenchListToolbar
-        search={{
-          value: search,
-          onChange: setSearch,
-          placeholder: meta.placeholder,
-          ariaLabel: meta.searchLabel,
-        }}
-        summary={`共 ${items.length} 项`}
-        onRefresh={() => void assetsQuery.refetch()}
-        refreshing={assetsQuery.isFetching}
-        refreshLabel="刷新列表"
-        actions={
-          <Button type="primary" icon={<AnimatedIcon name="plus" />} onClick={openCreate}>
-            新建资产
-          </Button>
-        }
-      />
-
-      <AdminTable
+      <AssetAdminTable
+        tableId={`ledger-${mode}`}
         rowKey="id"
         columns={assetColumns}
         dataSource={items}
         loading={assetsQuery.isLoading}
+        error={assetsQuery.error}
+        hasReadData={assetsQuery.data !== undefined}
+        onRetry={() => void assetsQuery.refetch()}
         localSorting
-        shellClassName="soha-management-table-shell"
-        columnSettingPlacement="header"
-        columnSettingIconOnly
-        viewportScroll
+        toolbar={
+          <WorkbenchListToolbar
+            inline
+            search={{
+              value: search,
+              onChange: setSearch,
+              placeholder: meta.placeholder,
+              ariaLabel: meta.searchLabel,
+            }}
+            leadingExtra={
+              <Select
+                allowClear
+                placeholder="使用状态"
+                aria-label="筛选使用状态"
+                style={{ width: 120 }}
+                value={usageStatus}
+                onChange={setUsageStatus}
+                options={Object.entries(USAGE_LABELS).map(([value, label]) => ({
+                  value,
+                  label,
+                }))}
+              />
+            }
+          />
+        }
+        toolbarSummary={`共 ${items.length} 项`}
+        onRefresh={() => void assetsQuery.refetch()}
+        refreshing={assetsQuery.isFetching}
+        primaryActions={
+          <Button type="primary" icon={<AnimatedIcon name="plus" />} onClick={openCreate}>
+            新建资产
+          </Button>
+        }
+        rowClassName={(record: AssetItem) =>
+          selectedAsset?.id === record.id || (formOpen && editing?.id === record.id)
+            ? 'soha-table-row-inspected'
+            : ''
+        }
       />
 
       <SplitInspector
         open={Boolean(selectedAsset) && !formOpen}
+        width={520}
         title={selectedAsset ? `${selectedAsset.assetCode} · ${selectedAsset.name}` : '资产详情'}
         onClose={() => setSelectedAsset(null)}
         dataTestId="asset-detail-inspector"
         extra={
           selectedAsset ? (
-            <Space size={8}>
-              <Button icon={<AnimatedIcon name="pencil" />} onClick={() => openEdit(selectedAsset)}>
-                编辑
-              </Button>
-              <Button danger onClick={() => confirmIsolate(selectedAsset)}>
-                隔离终端
-              </Button>
-              <Button danger onClick={() => confirmArchive(selectedAsset)}>
-                归档
-              </Button>
-            </Space>
+            <Button
+              size="small"
+              icon={<AnimatedIcon name="pencil" />}
+              onClick={() => openEdit(selectedAsset)}
+            >
+              编辑
+            </Button>
           ) : null
         }
       >
-        {selectedAsset ? <AssetDetailPane asset={selectedAsset} /> : null}
+        {selectedAsset ? (
+          <AssetDetailPane
+            asset={selectedAsset}
+            onIsolate={confirmIsolate}
+            onArchive={confirmArchive}
+          />
+        ) : null}
       </SplitInspector>
 
       <SplitInspector
         open={formOpen}
+        width={500}
         title={editing ? '编辑资产' : '新建资产'}
         onClose={() => setFormOpen(false)}
         footer={

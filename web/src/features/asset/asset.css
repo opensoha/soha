@@ -1,13 +1,13 @@
 .soha-asset-page {
-  display: grid;
-  gap: 16px;
   min-width: 0;
 }
 
 .soha-asset-overview-page {
-  display: grid;
-  gap: 16px;
   min-width: 0;
+}
+
+.soha-asset-table.ant-table-wrapper {
+  border: 0;
 }
 
 .soha-asset-priority-grid {
@@ -29,9 +29,9 @@
   gap: 12px;
   min-width: 0;
   padding: 16px;
-  border: 1px solid var(--soha-border, rgba(15, 23, 42, 0.08));
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-card, 12px);
-  background: var(--soha-surface, #ffffff);
+  background: var(--soha-paper);
 }
 
 .soha-asset-list {
@@ -47,17 +47,17 @@
   gap: 12px;
   min-width: 0;
   padding: 10px 12px;
-  border: 1px solid var(--soha-border, rgba(15, 23, 42, 0.08));
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-control, 8px);
-  background: var(--soha-slot, rgba(15, 23, 42, 0.02));
+  background: var(--soha-slot);
   color: var(--soha-text);
   text-decoration: none;
   transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
 a.soha-asset-list-row:hover {
-  border-color: var(--soha-primary, #1677ff);
-  background: var(--soha-surface);
+  border-color: var(--soha-primary);
+  background: var(--soha-paper);
 }
 
 .soha-asset-list-row__main {
@@ -81,6 +81,16 @@ a.soha-asset-list-row:hover {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
+.soha-asset-templates-stage {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.soha-asset-templates-body {
+  padding: 16px var(--soha-band-px, 0px);
+}
+
 .soha-asset-template-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
@@ -92,9 +102,9 @@ a.soha-asset-list-row:hover {
   flex-direction: column;
   gap: 10px;
   padding: 16px;
-  border: 1px solid var(--soha-border, rgba(15, 23, 42, 0.08));
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-card, 12px);
-  background: var(--soha-surface, #ffffff);
+  background: var(--soha-paper);
 }
 
 .soha-asset-template-card__head {
@@ -117,14 +127,21 @@ a.soha-asset-list-row:hover {
   min-width: 0;
 }
 
+.soha-asset-inspector-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .soha-asset-inspector-section {
   display: flex;
   flex-direction: column;
   gap: 10px;
   padding: 12px;
-  border: 1px solid var(--soha-border, rgba(15, 23, 42, 0.08));
+  border: 1px solid var(--soha-border);
   border-radius: var(--soha-radius-control, 8px);
-  background: var(--soha-slot, rgba(15, 23, 42, 0.02));
+  background: var(--soha-slot);
 }
 
 .soha-asset-verify-grid {
@@ -156,21 +173,11 @@ a.soha-asset-list-row:hover {
   flex-direction: column;
   gap: 4px;
   padding: 10px 12px;
-  border-bottom: 1px solid var(--soha-border, rgba(15, 23, 42, 0.06));
+  border-bottom: 1px solid var(--soha-line);
 }
 
 .soha-asset-event-item:last-child {
   border-bottom: 0;
-}
-
-.soha-asset-stock-import {
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  padding: 12px;
-  border: 1px solid var(--soha-border, rgba(15, 23, 42, 0.08));
-  border-radius: var(--soha-radius-control, 8px);
-  background: var(--soha-slot, rgba(15, 23, 42, 0.02));
 }
 
 .soha-asset-threshold-control {
@@ -180,5 +187,38 @@ a.soha-asset-list-row:hover {
 }
 
 .soha-asset-waste-metrics {
-  margin-bottom: 4px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 0;
+}
+
+.soha-asset-toolbar__summary {
+  color: var(--soha-text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@container soha-stage (max-width: 900px) {
+  .soha-asset-waste-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .soha-asset-priority-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container soha-stage (max-width: 540px) {
+  .soha-asset-waste-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container soha-inspector (max-width: 560px) {
+  .soha-asset-priority-grid,
+  .soha-asset-verify-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

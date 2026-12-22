@@ -113,7 +113,8 @@
     [data-workbench='monitoring'],
     [data-workbench='delivery'],
     [data-workbench='ai'],
-    [data-workbench='security']
+    [data-workbench='security'],
+    [data-workbench='asset']
   )
   .soha-admin-table-shell.is-panel
   :is(.soha-admin-table-header, .soha-admin-table-toolbar) {
@@ -131,7 +132,8 @@
     [data-workbench='monitoring'],
     [data-workbench='delivery'],
     [data-workbench='ai'],
-    [data-workbench='security']
+    [data-workbench='security'],
+    [data-workbench='asset']
   )
   .soha-admin-table-header-main:empty {
   display: none;
@@ -145,7 +147,8 @@
     [data-workbench='monitoring'],
     [data-workbench='delivery'],
     [data-workbench='ai'],
-    [data-workbench='security']
+    [data-workbench='security'],
+    [data-workbench='asset']
   )
   .soha-admin-table-header-extra {
   margin-inline-start: auto;
@@ -159,7 +162,8 @@
     [data-workbench='monitoring'],
     [data-workbench='delivery'],
     [data-workbench='ai'],
-    [data-workbench='security']
+    [data-workbench='security'],
+    [data-workbench='asset']
   )
   :is(.soha-admin-table-header, .soha-admin-table-toolbar)
   :is(.ant-btn, .ant-input-affix-wrapper, .ant-select, .ant-picker, .ant-segmented) {
@@ -175,7 +179,8 @@
     [data-workbench='monitoring'],
     [data-workbench='delivery'],
     [data-workbench='ai'],
-    [data-workbench='security']
+    [data-workbench='security'],
+    [data-workbench='asset']
   )
   :is(.soha-admin-table-header, .soha-admin-table-toolbar)
   .ant-btn-icon-only {

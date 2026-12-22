@@ -23,7 +23,8 @@
     [data-workbench='monitoring'],
     [data-workbench='delivery'],
     [data-workbench='ai'],
-    [data-workbench='security']
+    [data-workbench='security'],
+    [data-workbench='asset']
   )
   .soha-management-query-card.ant-card {
   min-height: 48px;
@@ -42,7 +43,8 @@
     [data-workbench='monitoring'],
     [data-workbench='delivery'],
     [data-workbench='ai'],
-    [data-workbench='security']
+    [data-workbench='security'],
+    [data-workbench='asset']
   )
   .soha-management-query-card.ant-card
   .ant-card-body {
@@ -63,7 +65,8 @@
     [data-workbench='monitoring'],
     [data-workbench='delivery'],
     [data-workbench='ai'],
-    [data-workbench='security']
+    [data-workbench='security'],
+    [data-workbench='asset']
   )
   .soha-management-query-field.ant-form-item
   .ant-form-item-label {
@@ -82,7 +85,8 @@
     [data-workbench='monitoring'],
     [data-workbench='delivery'],
     [data-workbench='ai'],
-    [data-workbench='security']
+    [data-workbench='security'],
+    [data-workbench='asset']
   )
   .soha-management-query-form
   :is(.ant-btn, .ant-input-affix-wrapper, .ant-select, .ant-picker, .ant-segmented) {
@@ -98,7 +102,8 @@
     [data-workbench='monitoring'],
     [data-workbench='delivery'],
     [data-workbench='ai'],
-    [data-workbench='security']
+    [data-workbench='security'],
+    [data-workbench='asset']
   )
   :is(.soha-management-query-form, .soha-management-table-toolbar-actions)
   .ant-segmented {
@@ -114,7 +119,8 @@
     [data-workbench='monitoring'],
     [data-workbench='delivery'],
     [data-workbench='ai'],
-    [data-workbench='security']
+    [data-workbench='security'],
+    [data-workbench='asset']
   )
   :is(.soha-management-query-form, .soha-management-table-toolbar-actions)
   .ant-segmented-group {
@@ -129,7 +135,8 @@
     [data-workbench='monitoring'],
     [data-workbench='delivery'],
     [data-workbench='ai'],
-    [data-workbench='security']
+    [data-workbench='security'],
+    [data-workbench='asset']
   )
   :is(.soha-management-query-form, .soha-management-table-toolbar-actions)
   .ant-segmented-item-label {

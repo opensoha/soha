@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Form, Input, InputNumber, message, Select, Space } from 'antd'
-import { AdminTable } from '@/components/admin-table'
 import { AnimatedIcon } from '@/components/animated-icon'
 import { SplitInspector } from '@/components/split-card-drawer'
 import { StatusTag } from '@/components/status-tag'
@@ -9,6 +8,7 @@ import { TableCellText } from '@/components/table-cell-content'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
 import { tableColumnPresets } from '@/utils/table-columns'
+import { AssetAdminTable } from './asset-admin-table'
 import { useAssetMutations } from './mutations'
 import { assetQueries } from './queries'
 import type { ConsumableStock } from './types'
@@ -37,6 +37,8 @@ export function AssetConsumablesPage() {
       title: '耗材名称',
       dataIndex: 'assetName',
       key: 'assetName',
+      width: 240,
+      minWidth: 160,
       render: (value?: string) => <TableCellText value={value} />,
     },
     {
@@ -44,6 +46,7 @@ export function AssetConsumablesPage() {
       dataIndex: 'warehouseName',
       key: 'warehouseName',
       width: 180,
+      minWidth: 120,
       render: (value?: string) => <TableCellText value={value} />,
     },
     {
@@ -51,6 +54,7 @@ export function AssetConsumablesPage() {
       dataIndex: 'quantity',
       key: 'quantity',
       width: 140,
+      minWidth: 110,
       render: (value: number, record: ConsumableStock) => (
         <StatusTag
           value={record.lowStock ? 'error' : 'healthy'}
@@ -63,6 +67,7 @@ export function AssetConsumablesPage() {
       dataIndex: 'safetyStock',
       key: 'safetyStock',
       width: 120,
+      minWidth: 96,
       render: (value: number) => <TableCellText value={value} />,
     },
     {
@@ -89,33 +94,38 @@ export function AssetConsumablesPage() {
 
   return (
     <div className="soha-page soha-asset-page" data-testid="asset-consumables-page">
-      <WorkbenchListToolbar
-        search={{
-          value: search,
-          onChange: setSearch,
-          placeholder: '搜索耗材名称或仓库',
-          ariaLabel: '搜索耗材库存',
-        }}
-        summary={`共 ${filteredConsumables.length} 项`}
-        onRefresh={() => void consumablesQuery.refetch()}
-        refreshing={consumablesQuery.isFetching}
-        refreshLabel="刷新库存"
-      />
-
-      <AdminTable
+      <AssetAdminTable
+        tableId="consumables"
         rowKey="id"
         columns={columns}
         dataSource={filteredConsumables}
         loading={consumablesQuery.isLoading}
+        error={consumablesQuery.error}
+        hasReadData={consumablesQuery.data !== undefined}
+        onRetry={() => void consumablesQuery.refetch()}
         localSorting
-        shellClassName="soha-management-table-shell"
-        columnSettingPlacement="header"
-        columnSettingIconOnly
-        viewportScroll
+        toolbar={
+          <WorkbenchListToolbar
+            inline
+            search={{
+              value: search,
+              onChange: setSearch,
+              placeholder: '搜索耗材名称或仓库',
+              ariaLabel: '搜索耗材库存',
+            }}
+          />
+        }
+        toolbarSummary={`共 ${filteredConsumables.length} 项`}
+        onRefresh={() => void consumablesQuery.refetch()}
+        refreshing={consumablesQuery.isFetching}
+        rowClassName={(record: ConsumableStock) =>
+          moveStock?.id === record.id ? 'soha-table-row-inspected' : ''
+        }
       />
 
       <SplitInspector
         open={Boolean(moveStock)}
+        width={460}
         title={moveStock ? `耗材出入库 · ${moveStock.assetName}` : '出入库'}
         onClose={() => setMoveStock(null)}
         footer={

@@ -318,6 +318,19 @@ export function lintCssLayoutSource(filePath, rawCss) {
       })
     }
 
+    if (
+      /\[data-workbench=['"]home['"]\]/.test(selector) &&
+      /\[data-workbench=['"]space['"]\]/.test(selector) &&
+      !/\[data-workbench=['"]asset['"]\]/.test(selector)
+    ) {
+      violations.push({
+        file: filePath,
+        line,
+        rule: 'layout/asset-workbench-list-normalization',
+        message: `Selector "${selector}" normalizes Home and Space workbenches without [data-workbench='asset']; include [data-workbench='asset'] so Asset Workbench shares global 32px list and query chrome.`,
+      })
+    }
+
     // Rule 7: Reject detached inline summary strips outside AdminTable headers
     if (/\.soha-gateway-inline-summary\b/.test(selector)) {
       violations.push({

@@ -8,6 +8,7 @@ import {
   OverviewSectionBar,
   type SpatialTelemetryNode,
 } from '@/components/overview-visuals'
+import { ReadFeedback } from '@/components/request-feedback'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { ANOMALY_KIND_LABELS, labelOf } from './labels'
 import { assetQueries } from './queries'
@@ -132,7 +133,9 @@ export function AssetOverviewPage() {
 
   return (
     <div className="soha-page soha-overview-page soha-asset-overview-page" data-testid="asset-overview-page">
-      <section className="soha-overview-hero-section">
+      <ReadFeedback query={overviewQuery} label="资产总览" />
+      <ReadFeedback query={anomaliesQuery} label="终端核对异常" />
+      <div className="soha-overview-bento-top">
         <OverviewHeroCard
           variant="governance"
           eyebrowIcon={<AnimatedIcon name="package" />}
@@ -295,78 +298,78 @@ export function AssetOverviewPage() {
           ctaLabel="进入资产台账"
           ctaTo="/assets/fixed"
           ctaAriaLabel="进入资产台账"
-        />
-      </section>
-
-      <div className="soha-asset-priority-grid">
-        <section className="soha-asset-panel">
-          <OverviewSectionBar
-            title="待处理治理事项"
-            extra={
-              <Link to="/assets/requests">
-                <Button type="link">查看工单</Button>
-              </Link>
-            }
-          />
-          <div className="soha-asset-list">
-            {governanceItems.map((item) => (
-              <Link key={item.key} to={item.to} className="soha-asset-list-row">
-                <Text>{item.label}</Text>
-                <div className="soha-asset-list-row__meta">
-                  <StatusTag value={item.tone} label={String(item.count)} />
-                  <AnimatedIcon name="chevron-right" />
-                </div>
-              </Link>
-            ))}
-          </div>
-        </section>
-
-        <section className="soha-asset-panel">
-          <OverviewSectionBar
-            title="终端核对异常"
-            extra={
-              <Link to="/assets/discovery">
-                <Button type="link">去核对</Button>
-              </Link>
-            }
-          />
-          {anomalies.length === 0 ? (
-            <ManagementState
-              bordered={false}
-              compact
-              kind="empty"
-              title="暂无核对异常"
-              description="当前 Soha Connect 终端上报信息与资产台账一致。"
-            />
-          ) : (
-            <div className="soha-asset-list">
-              {anomalies.slice(0, 5).map((item, idx) => {
-                const highRisk = item.severity === 'critical' || item.severity === 'high'
-                return (
-                  <Link
-                    key={`${item.kind}-${item.assetId ?? idx}`}
-                    to="/assets/discovery"
-                    className="soha-asset-list-row"
-                  >
-                    <div className="soha-asset-list-row__main">
-                      <Text ellipsis>{item.summary}</Text>
-                    </div>
+        >
+          <div className="soha-asset-priority-grid">
+            <section className="soha-asset-panel">
+              <OverviewSectionBar
+                title="待处理治理事项"
+                extra={
+                  <Link to="/assets/requests">
+                    <Button type="link">查看工单</Button>
+                  </Link>
+                }
+              />
+              <div className="soha-asset-list">
+                {governanceItems.map((item) => (
+                  <Link key={item.key} to={item.to} className="soha-asset-list-row">
+                    <Text>{item.label}</Text>
                     <div className="soha-asset-list-row__meta">
-                      <MetadataTag
-                        label={labelOf(ANOMALY_KIND_LABELS, item.kind)}
-                        tone={highRisk ? 'orange' : 'gold'}
-                      />
-                      <StatusTag
-                        value={highRisk ? 'error' : 'warning'}
-                        label={highRisk ? '高风险' : '待复核'}
-                      />
+                      <StatusTag value={item.tone} label={String(item.count)} />
+                      <AnimatedIcon name="chevron-right" />
                     </div>
                   </Link>
-                )
-              })}
-            </div>
-          )}
-        </section>
+                ))}
+              </div>
+            </section>
+
+            <section className="soha-asset-panel">
+              <OverviewSectionBar
+                title="终端核对异常"
+                extra={
+                  <Link to="/assets/discovery">
+                    <Button type="link">去核对</Button>
+                  </Link>
+                }
+              />
+              {anomalies.length === 0 ? (
+                <ManagementState
+                  bordered={false}
+                  compact
+                  kind="empty"
+                  title="暂无核对异常"
+                  description="当前 Soha Connect 终端上报信息与资产台账一致。"
+                />
+              ) : (
+                <div className="soha-asset-list">
+                  {anomalies.slice(0, 5).map((item, idx) => {
+                    const highRisk = item.severity === 'critical' || item.severity === 'high'
+                    return (
+                      <Link
+                        key={`${item.kind}-${item.assetId ?? idx}`}
+                        to="/assets/discovery"
+                        className="soha-asset-list-row"
+                      >
+                        <div className="soha-asset-list-row__main">
+                          <Text ellipsis>{item.summary}</Text>
+                        </div>
+                        <div className="soha-asset-list-row__meta">
+                          <MetadataTag
+                            label={labelOf(ANOMALY_KIND_LABELS, item.kind)}
+                            tone={highRisk ? 'orange' : 'gold'}
+                          />
+                          <StatusTag
+                            value={highRisk ? 'error' : 'warning'}
+                            label={highRisk ? '高风险' : '待复核'}
+                          />
+                        </div>
+                      </Link>
+                    )
+                  })}
+                </div>
+              )}
+            </section>
+          </div>
+        </OverviewHeroCard>
       </div>
     </div>
   )
