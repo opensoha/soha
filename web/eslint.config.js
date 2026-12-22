@@ -32,6 +32,7 @@ const ROW_ACTION_MENU_ENFORCED_FILES = [
   'src/features/system/**/*.{ts,tsx}',
   'src/features/identity/**/*.{ts,tsx}',
   'src/features/network-access/**/*.{ts,tsx}',
+  'src/features/asset/**/*.{ts,tsx}',
 ]
 
 const WORKBENCH_TOOLBAR_ENFORCED_FILES = [
@@ -43,6 +44,7 @@ const WORKBENCH_TOOLBAR_ENFORCED_FILES = [
   'src/features/provider-portal/**/*.{ts,tsx}',
   'src/features/space-map/**/*.{ts,tsx}',
   'src/features/auth/**/*.{ts,tsx}',
+  'src/features/asset/**/*.{ts,tsx}',
 ]
 
 const webRoot = dirname(fileURLToPath(import.meta.url))

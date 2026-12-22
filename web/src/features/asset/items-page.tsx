@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query'
 import {
   Button,
   Descriptions,
-  Flex,
   Form,
   Input,
   InputNumber,
@@ -12,11 +11,34 @@ import {
   Select,
   Space,
   Tabs,
-  Tag,
   Typography,
 } from 'antd'
+import { useSearchParams } from 'react-router-dom'
 import { AdminTable } from '@/components/admin-table'
+import { AnimatedIcon } from '@/components/animated-icon'
+import { ManagementState } from '@/components/management-list'
+import { OverviewSectionBar } from '@/components/overview-visuals'
 import { SplitInspector } from '@/components/split-card-drawer'
+import { MetadataTag, StatusTag } from '@/components/status-tag'
+import { TableCellText } from '@/components/table-cell-content'
+import { TableRowActionMenu } from '@/components/table-row-action-menu'
+import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
+import { tableColumnPresets } from '@/utils/table-columns'
+import { formatDateTime } from '@/utils/time'
+import {
+  ANOMALY_KIND_LABELS,
+  DISCOVERY_MATCH_LABELS,
+  HEALTH_LABELS,
+  IDENTIFIER_KIND_LABELS,
+  IDENTIFIER_STATUS_LABELS,
+  LIFECYCLE_LABELS,
+  OWNERSHIP_LABELS,
+  OWNERSHIP_TONES,
+  TRACKING_MODE_LABELS,
+  USAGE_LABELS,
+  labelOf,
+  mapAssetStatusTone,
+} from './labels'
 import { useAssetMutations } from './mutations'
 import { assetQueries } from './queries'
 import {
@@ -25,33 +47,20 @@ import {
   type ConsumableStock,
   type DiscoveryPoolItem,
 } from './types'
+import './asset.css'
 
 const { Text } = Typography
 
-const OWNERSHIP_LABELS: Record<string, string> = {
-  owned: '自有',
-  leased: '租入',
-  borrowed_in: '借入',
-  customer_owned: '客户寄存',
+type ItemTabKey = 'fixed' | 'it' | 'leased' | 'consumables' | 'discovery'
+
+const ITEM_TAB_KEYS: ItemTabKey[] = ['fixed', 'it', 'leased', 'consumables', 'discovery']
+
+function normalizeTab(value: string | null): ItemTabKey {
+  if (value && ITEM_TAB_KEYS.includes(value as ItemTabKey)) return value as ItemTabKey
+  return 'fixed'
 }
 
-const USAGE_LABELS: Record<string, string> = {
-  in_stock: '在库',
-  assigned: '领用中',
-  borrowed: '借出中',
-  in_transit: '调拨中',
-  idle: '闲置',
-}
-
-function AssetDetailPane({
-  asset,
-  onClose,
-  onEdit,
-}: {
-  asset: AssetItem
-  onClose: () => void
-  onEdit: () => void
-}) {
+function AssetDetailPane({ asset }: { asset: AssetItem }) {
   const mutations = useAssetMutations()
   const eventsQuery = useQuery(assetQueries.itemEvents(asset.id))
   const identifiersQuery = useQuery(assetQueries.itemIdentifiers(asset.id))
@@ -60,98 +69,111 @@ function AssetDetailPane({
   const [newIdentKind, setNewIdentKind] = useState('qrcode')
   const [newIdentVal, setNewIdentVal] = useState('')
 
-  const handleArchive = () => {
-    Modal.confirm({
-      title: `确认归档/报废资产 ${asset.assetCode}？`,
-      content: '该操作会将生命周期变更为 disposed，请确认关联业务已迁移。',
-      okButtonProps: { danger: true },
-      onOk: async () => {
-        await mutations.archiveAsset.mutateAsync(asset.id)
-        message.success('资产已归档')
-        onClose()
-      },
-    })
-  }
-
-  const handleIsolate = () => {
-    Modal.confirm({
-      title: `确认隔离资产 ${asset.assetCode} 的关联终端？`,
-      content: '此操作会立即将关联 Soha Connect 终端置为 quarantined 状态。',
-      okButtonProps: { danger: true },
-      onOk: async () => {
-        await mutations.isolateEndpoint.mutateAsync({ assetId: asset.id, reason: 'asset_workbench_manual_isolate' })
-        message.success('已下发终端隔离指令')
-      },
-    })
-  }
-
   return (
-    <Flex vertical gap={12}>
-      <Space wrap>
-        <Button size="small" onClick={onEdit}>编辑</Button>
-        <Button size="small" danger onClick={handleIsolate}>隔离终端</Button>
-        <Button size="small" danger onClick={handleArchive}>归档</Button>
-      </Space>
-      <Tabs
-        size="small"
-        items={[
-          {
-            key: 'base',
-            label: '基本信息',
-            children: (
-              <Descriptions size="small" column={1} bordered>
-                <Descriptions.Item label="资产编号"><Text code>{asset.assetCode}</Text></Descriptions.Item>
-                <Descriptions.Item label="名称">{asset.name}</Descriptions.Item>
-                <Descriptions.Item label="品牌/型号">{[asset.brand, asset.model].filter(Boolean).join(' ') || '—'}</Descriptions.Item>
-                <Descriptions.Item label="追踪模式">{asset.trackingMode}</Descriptions.Item>
-                <Descriptions.Item label="所有权">{OWNERSHIP_LABELS[asset.ownershipType] ?? asset.ownershipType}</Descriptions.Item>
-                <Descriptions.Item label="使用状态">{USAGE_LABELS[asset.usageStatus] ?? asset.usageStatus}</Descriptions.Item>
-                <Descriptions.Item label="健康状态">{asset.healthStatus}</Descriptions.Item>
-                <Descriptions.Item label="使用人">{asset.holderUserId || '—'}</Descriptions.Item>
-                <Descriptions.Item label="位置">{asset.locationPath || '—'}</Descriptions.Item>
-                <Descriptions.Item label="原值">{formatMoneyCents(asset.purchasePriceCents, asset.financialRedacted, asset.currency)}</Descriptions.Item>
-                <Descriptions.Item label="估算净值">{formatMoneyCents(asset.estimatedNetValueCents, asset.financialRedacted, asset.currency)}</Descriptions.Item>
-                <Descriptions.Item label="月租金">{formatMoneyCents(asset.leaseMonthlyCents, asset.financialRedacted, asset.currency)}</Descriptions.Item>
-                <Descriptions.Item label="维保截止">{asset.warrantyExpiresAt || '—'}</Descriptions.Item>
-              </Descriptions>
-            ),
-          },
-          {
-            key: 'identifiers',
-            label: '标签识别',
-            children: (
-              <Flex vertical gap={8}>
-                {(identifiersQuery.data ?? []).map((id) => (
-                  <Flex key={id.id} justify="space-between" align="center">
-                    <Space>
-                      <Tag>{id.kind}</Tag>
-                      <Text code>{id.value}</Text>
-                    </Space>
-                    <Tag color={id.status === 'bound' ? 'green' : 'default'}>{id.status}</Tag>
-                  </Flex>
-                ))}
-                <Flex gap={8} style={{ marginTop: 8 }}>
+    <Tabs
+      items={[
+        {
+          key: 'base',
+          label: '基本信息',
+          children: (
+            <Descriptions size="small" column={1} bordered>
+              <Descriptions.Item label="资产编号">
+                <Text code>{asset.assetCode}</Text>
+              </Descriptions.Item>
+              <Descriptions.Item label="名称">{asset.name}</Descriptions.Item>
+              <Descriptions.Item label="品牌/型号">
+                {[asset.brand, asset.model].filter(Boolean).join(' ') || '—'}
+              </Descriptions.Item>
+              <Descriptions.Item label="追踪模式">
+                <MetadataTag label={labelOf(TRACKING_MODE_LABELS, asset.trackingMode)} />
+              </Descriptions.Item>
+              <Descriptions.Item label="所有权">
+                <MetadataTag
+                  label={labelOf(OWNERSHIP_LABELS, asset.ownershipType)}
+                  tone={OWNERSHIP_TONES[asset.ownershipType] ?? 'default'}
+                />
+              </Descriptions.Item>
+              <Descriptions.Item label="使用状态">
+                <StatusTag
+                  value={mapAssetStatusTone(asset.usageStatus)}
+                  label={labelOf(USAGE_LABELS, asset.usageStatus)}
+                />
+              </Descriptions.Item>
+              <Descriptions.Item label="健康状态">
+                <StatusTag
+                  value={mapAssetStatusTone(asset.healthStatus)}
+                  label={labelOf(HEALTH_LABELS, asset.healthStatus)}
+                />
+              </Descriptions.Item>
+              <Descriptions.Item label="生命周期">
+                <StatusTag
+                  value={mapAssetStatusTone(asset.lifecycleStatus)}
+                  label={labelOf(LIFECYCLE_LABELS, asset.lifecycleStatus)}
+                />
+              </Descriptions.Item>
+              <Descriptions.Item label="使用人">{asset.holderUserId || '—'}</Descriptions.Item>
+              <Descriptions.Item label="位置">{asset.locationPath || '—'}</Descriptions.Item>
+              <Descriptions.Item label="原值">
+                {formatMoneyCents(asset.purchasePriceCents, asset.financialRedacted, asset.currency)}
+              </Descriptions.Item>
+              <Descriptions.Item label="估算净值">
+                {formatMoneyCents(asset.estimatedNetValueCents, asset.financialRedacted, asset.currency)}
+              </Descriptions.Item>
+              <Descriptions.Item label="月租金">
+                {formatMoneyCents(asset.leaseMonthlyCents, asset.financialRedacted, asset.currency)}
+              </Descriptions.Item>
+              <Descriptions.Item label="维保截止">{asset.warrantyExpiresAt || '—'}</Descriptions.Item>
+            </Descriptions>
+          ),
+        },
+        {
+          key: 'identifiers',
+          label: '标签识别',
+          children: (
+            <div className="soha-asset-inspector-stack">
+              <div className="soha-asset-list">
+                {(identifiersQuery.data ?? []).length === 0 ? (
+                  <ManagementState
+                    bordered={false}
+                    compact
+                    kind="empty"
+                    title="尚未绑定标签"
+                    description="可绑定二维码、条形码、RFID EPC 或 NFC 标识。"
+                  />
+                ) : (
+                  (identifiersQuery.data ?? []).map((id) => (
+                    <div key={id.id} className="soha-asset-list-row">
+                      <Space size={8}>
+                        <MetadataTag label={labelOf(IDENTIFIER_KIND_LABELS, id.kind)} tone="cyan" />
+                        <Text code>{id.value}</Text>
+                      </Space>
+                      <StatusTag
+                        value={mapAssetStatusTone(id.status)}
+                        label={labelOf(IDENTIFIER_STATUS_LABELS, id.status)}
+                      />
+                    </div>
+                  ))
+                )}
+              </div>
+              <div className="soha-asset-inspector-section">
+                <Text strong>绑定新标识</Text>
+                <div className="soha-asset-inline-form">
                   <Select
-                    size="small"
                     value={newIdentKind}
                     onChange={setNewIdentKind}
-                    style={{ width: 120 }}
-                    options={[
-                      { value: 'qrcode', label: '二维码' },
-                      { value: 'barcode', label: '条形码' },
-                      { value: 'rfid_epc', label: 'UHF RFID' },
-                      { value: 'nfc_uid', label: 'NFC' },
-                      { value: 'serial', label: '序列号' },
-                    ]}
+                    style={{ width: 132 }}
+                    options={Object.entries(IDENTIFIER_KIND_LABELS).map(([value, label]) => ({
+                      value,
+                      label,
+                    }))}
                   />
                   <Input
-                    size="small"
+                    className="soha-asset-inline-form__grow"
                     placeholder="输入标识编码"
                     value={newIdentVal}
                     onChange={(e) => setNewIdentVal(e.target.value)}
                   />
                   <Button
-                    size="small"
                     type="primary"
                     loading={mutations.bindIdentifier.isPending}
                     onClick={async () => {
@@ -166,68 +188,80 @@ function AssetDetailPane({
                   >
                     绑定
                   </Button>
-                </Flex>
-              </Flex>
-            ),
-          },
-          {
-            key: 'cmdb',
-            label: '运维关联/影响',
-            children: (
-              <Flex vertical gap={8}>
+                </div>
+              </div>
+            </div>
+          ),
+        },
+        {
+          key: 'cmdb',
+          label: '运维关联与影响',
+          children: (
+            <div className="soha-asset-inspector-stack">
+              <div className="soha-asset-inspector-section">
                 <Text strong>运行时关联</Text>
                 {(linksQuery.data ?? []).length === 0 ? (
-                  <Text type="secondary">暂无关联终端/主机/集群</Text>
+                  <Text type="secondary">暂无关联终端、主机或集群。</Text>
                 ) : (
-                  (linksQuery.data ?? []).map((l) => (
-                    <Flex key={l.id} justify="space-between">
-                      <Text code>{l.targetDomain}:{l.targetId}</Text>
-                      <Tag>{l.linkSource} / {l.linkStatus}</Tag>
-                    </Flex>
-                  ))
+                  <div className="soha-asset-list">
+                    {(linksQuery.data ?? []).map((l) => (
+                      <div key={l.id} className="soha-asset-list-row">
+                        <Text code>{`${l.targetDomain}:${l.targetId}`}</Text>
+                        <Space size={6}>
+                          <MetadataTag label={l.linkSource} />
+                          <StatusTag value={mapAssetStatusTone(l.linkStatus)} label={l.linkStatus} />
+                        </Space>
+                      </div>
+                    ))}
+                  </div>
                 )}
-                <Text strong style={{ marginTop: 8 }}>下线影响评估</Text>
+              </div>
+              <div className="soha-asset-inspector-section">
+                <Text strong>下线影响评估</Text>
                 {(impactQuery.data ?? []).length === 0 ? (
-                  <Text type="secondary">暂无下游依赖影响节点</Text>
+                  <Text type="secondary">暂无下游依赖影响节点。</Text>
                 ) : (
-                  (impactQuery.data ?? []).map((n) => (
-                    <Flex key={`${n.domain}-${n.id}`} justify="space-between">
-                      <Text>{n.label}</Text>
-                      <Tag color="blue">{n.relation}</Tag>
-                    </Flex>
-                  ))
+                  <div className="soha-asset-list">
+                    {(impactQuery.data ?? []).map((n) => (
+                      <div key={`${n.domain}-${n.id}`} className="soha-asset-list-row">
+                        <Text>{n.label}</Text>
+                        <MetadataTag label={n.relation} tone="blue" />
+                      </div>
+                    ))}
+                  </div>
                 )}
-              </Flex>
-            ),
-          },
-          {
-            key: 'events',
-            label: '变更履历',
-            children: (
-              <Flex vertical gap={8}>
-                {(eventsQuery.data ?? []).length === 0 ? (
-                  <Text type="secondary">暂无变更记录</Text>
-                ) : (
-                  (eventsQuery.data ?? []).map((ev) => (
-                    <Flex key={ev.id} vertical gap={2} style={{ borderBottom: '1px solid #f0f0f0', paddingBottom: 6 }}>
-                      <Text>{ev.summary}</Text>
-                      <Text type="secondary" style={{ fontSize: 12 }}>
-                        {ev.eventType} · {ev.source} · {ev.createdAt}
-                      </Text>
-                    </Flex>
-                  ))
-                )}
-              </Flex>
-            ),
-          },
-        ]}
-      />
-    </Flex>
+              </div>
+            </div>
+          ),
+        },
+        {
+          key: 'events',
+          label: '变更履历',
+          children: (
+            <div>
+              {(eventsQuery.data ?? []).length === 0 ? (
+                <ManagementState bordered={false} compact kind="empty" title="暂无变更记录" />
+              ) : (
+                (eventsQuery.data ?? []).map((ev) => (
+                  <div key={ev.id} className="soha-asset-event-item">
+                    <Text>{ev.summary}</Text>
+                    <Text type="secondary">
+                      {`${ev.eventType} · ${ev.source} · ${formatDateTime(ev.createdAt)}`}
+                    </Text>
+                  </div>
+                ))
+              )}
+            </div>
+          ),
+        },
+      ]}
+    />
   )
 }
 
 export function AssetItemsPage() {
-  const [activeTab, setActiveTab] = useState<'fixed' | 'it' | 'leased' | 'consumables' | 'discovery'>('fixed')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const activeTab = normalizeTab(searchParams.get('tab'))
   const [search, setSearch] = useState('')
   const [selectedAsset, setSelectedAsset] = useState<AssetItem | null>(null)
   const [formOpen, setFormOpen] = useState(false)
@@ -243,6 +277,13 @@ export function AssetItemsPage() {
   const locationsQuery = useQuery(assetQueries.locations())
   const categories = categoriesQuery.data ?? []
   const locations = locationsQuery.data ?? []
+
+  const setActiveTab = (nextTab: ItemTabKey) => {
+    const next = new URLSearchParams(searchParams)
+    if (nextTab === 'fixed') next.delete('tab')
+    else next.set('tab', nextTab)
+    setSearchParams(next, { replace: true })
+  }
 
   const assetFilter = useMemo(() => {
     const base: Record<string, unknown> = { search: search.trim() || undefined, pageSize: 100 }
@@ -263,10 +304,30 @@ export function AssetItemsPage() {
     ...assetQueries.discoveryPool(),
     enabled: activeTab === 'discovery',
   })
-  const anomaliesQuery = useQuery({
-    ...assetQueries.anomalies(),
-    enabled: activeTab === 'discovery',
-  })
+  const anomaliesQuery = useQuery(assetQueries.anomalies())
+  const anomalyCount = (anomaliesQuery.data ?? []).length
+
+  const filteredConsumables = useMemo(() => {
+    const list = consumablesQuery.data ?? []
+    const kw = search.trim().toLowerCase()
+    if (!kw) return list
+    return list.filter((it) =>
+      [it.assetName, it.warehouseName, it.unit].some((v) =>
+        String(v ?? '').toLowerCase().includes(kw),
+      ),
+    )
+  }, [consumablesQuery.data, search])
+
+  const filteredDiscovery = useMemo(() => {
+    const list = discoveryQuery.data ?? []
+    const kw = search.trim().toLowerCase()
+    if (!kw) return list
+    return list.filter((it) =>
+      [it.deviceName, it.platform, it.serialNumber, it.matchedAssetCode].some((v) =>
+        String(v ?? '').toLowerCase().includes(kw),
+      ),
+    )
+  }, [discoveryQuery.data, search])
 
   const openCreate = () => {
     setEditing(null)
@@ -287,10 +348,41 @@ export function AssetItemsPage() {
     setFormOpen(true)
   }
 
+  const confirmArchive = (asset: AssetItem) => {
+    Modal.confirm({
+      title: `确认归档/报废资产 ${asset.assetCode}？`,
+      content: '该操作会将生命周期变更为已处置，请确认关联业务已迁移。',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        await mutations.archiveAsset.mutateAsync(asset.id)
+        message.success('资产已归档')
+        if (selectedAsset?.id === asset.id) setSelectedAsset(null)
+      },
+    })
+  }
+
+  const confirmIsolate = (asset: AssetItem) => {
+    Modal.confirm({
+      title: `确认隔离资产 ${asset.assetCode} 的关联终端？`,
+      content: '此操作会立即将关联 Soha Connect 终端置为隔离状态。',
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        await mutations.isolateEndpoint.mutateAsync({
+          assetId: asset.id,
+          reason: 'asset_workbench_manual_isolate',
+        })
+        message.success('已下发终端隔离指令')
+      },
+    })
+  }
+
   const handleSaveAsset = async () => {
     const values = await form.validateFields()
     if (editing) {
-      await mutations.updateAsset.mutateAsync({ id: editing.id, body: { ...values, version: editing.version } })
+      await mutations.updateAsset.mutateAsync({
+        id: editing.id,
+        body: { ...values, version: editing.version },
+      })
       message.success('资产已更新')
     } else {
       await mutations.createAsset.mutateAsync(values)
@@ -305,147 +397,307 @@ export function AssetItemsPage() {
       title: '资产编号',
       dataIndex: 'assetCode',
       key: 'assetCode',
-      render: (v: string) => <Text code>{v}</Text>,
+      width: 170,
+      render: (value: string, record: AssetItem) => (
+        <Button
+          type="link"
+          className="soha-asset-table-link"
+          onClick={() => setSelectedAsset(record)}
+        >
+          <TableCellText value={value} />
+        </Button>
+      ),
     },
-    { title: '名称', dataIndex: 'name', key: 'name' },
+    {
+      title: '名称',
+      dataIndex: 'name',
+      key: 'name',
+      width: 220,
+      render: (value: string) => <TableCellText value={value} />,
+    },
     {
       title: '所有权',
       dataIndex: 'ownershipType',
       key: 'ownershipType',
-      render: (v: string) => <Tag>{OWNERSHIP_LABELS[v] ?? v}</Tag>,
+      width: 110,
+      render: (value: string) => (
+        <MetadataTag
+          label={labelOf(OWNERSHIP_LABELS, value)}
+          tone={OWNERSHIP_TONES[value] ?? 'default'}
+        />
+      ),
     },
     {
       title: '使用状态',
       dataIndex: 'usageStatus',
       key: 'usageStatus',
-      render: (v: string) => <Tag color="blue">{USAGE_LABELS[v] ?? v}</Tag>,
+      width: 110,
+      render: (value: string) => (
+        <StatusTag value={mapAssetStatusTone(value)} label={labelOf(USAGE_LABELS, value)} />
+      ),
     },
-    { title: '使用人', dataIndex: 'holderUserId', key: 'holderUserId', render: (v?: string) => v || '—' },
-    { title: '位置', dataIndex: 'locationPath', key: 'locationPath', render: (v?: string) => v || '—' },
+    {
+      title: '使用人',
+      dataIndex: 'holderUserId',
+      key: 'holderUserId',
+      width: 150,
+      render: (value?: string) => <TableCellText value={value || '—'} />,
+    },
+    {
+      title: '位置',
+      dataIndex: 'locationPath',
+      key: 'locationPath',
+      width: 200,
+      render: (value?: string) => <TableCellText value={value || '—'} />,
+    },
     {
       title: '原值',
       dataIndex: 'purchasePriceCents',
       key: 'purchasePriceCents',
-      render: (_: unknown, r: AssetItem) => formatMoneyCents(r.purchasePriceCents, r.financialRedacted, r.currency),
+      width: 130,
+      render: (_: unknown, record: AssetItem) => (
+        <TableCellText
+          value={formatMoneyCents(
+            record.purchasePriceCents,
+            record.financialRedacted,
+            record.currency,
+          )}
+        />
+      ),
     },
     {
-      title: '操作',
-      key: 'actions',
-      render: (_: unknown, r: AssetItem) => (
-        <Button type="link" size="small" onClick={() => setSelectedAsset(r)}>详情</Button>
+      ...tableColumnPresets.action,
+      render: (_: unknown, record: AssetItem) => (
+        <TableRowActionMenu
+          targetLabel={record.assetCode}
+          items={[
+            {
+              key: 'view',
+              icon: <AnimatedIcon name="eye" />,
+              label: '查看详情',
+              onClick: () => setSelectedAsset(record),
+            },
+            {
+              key: 'edit',
+              icon: <AnimatedIcon name="pencil" />,
+              label: '编辑资产',
+              onClick: () => openEdit(record),
+            },
+            { type: 'divider' },
+            {
+              key: 'isolate',
+              icon: <AnimatedIcon name="shield-alert" />,
+              label: '隔离关联终端',
+              danger: true,
+              onClick: () => confirmIsolate(record),
+            },
+            {
+              key: 'archive',
+              icon: <AnimatedIcon name="trash-2" />,
+              label: '归档/报废',
+              danger: true,
+              onClick: () => confirmArchive(record),
+            },
+          ]}
+        />
       ),
     },
   ]
 
   const consumableColumns = [
-    { title: '名称', dataIndex: 'assetName', key: 'assetName' },
-    { title: '仓库', dataIndex: 'warehouseName', key: 'warehouseName' },
+    {
+      title: '耗材名称',
+      dataIndex: 'assetName',
+      key: 'assetName',
+      render: (value?: string) => <TableCellText value={value} />,
+    },
+    {
+      title: '仓库',
+      dataIndex: 'warehouseName',
+      key: 'warehouseName',
+      width: 180,
+      render: (value?: string) => <TableCellText value={value} />,
+    },
     {
       title: '当前库存',
       dataIndex: 'quantity',
       key: 'quantity',
-      render: (v: number, r: ConsumableStock) => (
-        <Tag color={r.lowStock ? 'red' : 'green'}>{v} {r.unit}</Tag>
+      width: 140,
+      render: (value: number, record: ConsumableStock) => (
+        <StatusTag
+          value={record.lowStock ? 'error' : 'healthy'}
+          label={`${value} ${record.unit}`}
+        />
       ),
     },
-    { title: '安全库存', dataIndex: 'safetyStock', key: 'safetyStock' },
     {
-      title: '操作',
-      key: 'actions',
-      render: (_: unknown, r: ConsumableStock) => (
-        <Button
-          type="link"
-          size="small"
-          onClick={() => {
-            setMoveStock(r)
-            moveForm.resetFields()
-            moveForm.setFieldsValue({ movementType: 'out', delta: -1 })
-          }}
-        >
-          出入库
-        </Button>
+      title: '安全库存',
+      dataIndex: 'safetyStock',
+      key: 'safetyStock',
+      width: 120,
+      render: (value: number) => <TableCellText value={value} />,
+    },
+    {
+      ...tableColumnPresets.action,
+      render: (_: unknown, record: ConsumableStock) => (
+        <TableRowActionMenu
+          targetLabel={record.assetName || record.id}
+          items={[
+            {
+              key: 'move',
+              icon: <AnimatedIcon name="arrow-left-right" />,
+              label: '登记出入库',
+              onClick: () => {
+                setMoveStock(record)
+                moveForm.resetFields()
+                moveForm.setFieldsValue({ movementType: 'out', delta: -1 })
+              },
+            },
+          ]}
+        />
       ),
     },
   ]
 
   const discoveryColumns = [
-    { title: '设备名称', dataIndex: 'deviceName', key: 'deviceName' },
-    { title: '平台', dataIndex: 'platform', key: 'platform' },
+    {
+      title: '设备名称',
+      dataIndex: 'deviceName',
+      key: 'deviceName',
+      width: 220,
+      render: (value: string) => <TableCellText value={value} />,
+    },
+    {
+      title: '平台',
+      dataIndex: 'platform',
+      key: 'platform',
+      width: 120,
+      render: (value: string) => <MetadataTag label={value || '—'} tone="cyan" />,
+    },
     {
       title: '序列号',
       dataIndex: 'serialNumber',
       key: 'serialNumber',
-      render: (v: string, r: DiscoveryPoolItem) =>
-        r.dummySerialFiltered ? <Tag color="orange">已过滤占位SN</Tag> : v || '—',
+      width: 200,
+      render: (value: string, record: DiscoveryPoolItem) =>
+        record.dummySerialFiltered ? (
+          <StatusTag value="warning" label="已过滤占位 SN" />
+        ) : (
+          <TableCellText value={value || '—'} />
+        ),
     },
-    { title: '外接屏', dataIndex: 'displayCount', key: 'displayCount' },
+    {
+      title: '外接屏',
+      dataIndex: 'displayCount',
+      key: 'displayCount',
+      width: 100,
+      render: (value: number) => <TableCellText value={value} />,
+    },
     {
       title: '匹配状态',
       dataIndex: 'matchStatus',
       key: 'matchStatus',
-      render: (v: string, r: DiscoveryPoolItem) => (
-        <Tag color={v === 'matched' ? 'green' : v === 'suggested' ? 'gold' : 'default'}>
-          {v}{r.matchedAssetCode ? ` (${r.matchedAssetCode})` : ''}
-        </Tag>
+      width: 180,
+      render: (value: string, record: DiscoveryPoolItem) => (
+        <StatusTag
+          value={mapAssetStatusTone(value)}
+          label={`${labelOf(DISCOVERY_MATCH_LABELS, value)}${record.matchedAssetCode ? ` · ${record.matchedAssetCode}` : ''}`}
+        />
       ),
     },
     {
-      title: '操作',
-      key: 'actions',
-      render: (_: unknown, r: DiscoveryPoolItem) =>
-        r.matchStatus === 'matched' ? (
-          <Text type="secondary">已建档</Text>
-        ) : (
-          <Button
-            type="link"
-            size="small"
-            onClick={() => {
-              setAdoptTarget(r)
-              adoptForm.resetFields()
-              adoptForm.setFieldsValue({ name: r.deviceName, ownershipType: 'owned' })
-            }}
-          >
-            确认纳管
-          </Button>
+      ...tableColumnPresets.action,
+      render: (_: unknown, record: DiscoveryPoolItem) =>
+        record.matchStatus === 'matched' ? null : (
+          <TableRowActionMenu
+            targetLabel={record.deviceName}
+            items={[
+              {
+                key: 'adopt',
+                icon: <AnimatedIcon name="check-circle" />,
+                label: '确认纳管',
+                onClick: () => {
+                  setAdoptTarget(record)
+                  adoptForm.resetFields()
+                  adoptForm.setFieldsValue({ name: record.deviceName, ownershipType: 'owned' })
+                },
+              },
+            ]}
+          />
         ),
     },
   ]
 
-  return (
-    <Flex vertical gap={12} data-testid="asset-items-page">
-      <Flex justify="space-between" align="center" wrap="wrap" gap={8}>
-        <Tabs
-          activeKey={activeTab}
-          onChange={(k) => setActiveTab(k as typeof activeTab)}
-          items={[
-            { key: 'fixed', label: '固定资产' },
-            { key: 'it', label: 'IT 终端' },
-            { key: 'leased', label: '租借资产' },
-            { key: 'consumables', label: '耗材库存' },
-            { key: 'discovery', label: `发现池 (${(anomaliesQuery.data ?? []).length} 异常)` },
-          ]}
-        />
-        <Flex gap={8} align="center">
-          {(activeTab === 'fixed' || activeTab === 'it' || activeTab === 'leased') && (
-            <Input.Search
-              allowClear
-              placeholder="搜索编号/名称/使用人"
-              style={{ width: 220 }}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          )}
-          <Button type="primary" onClick={openCreate}>新建资产</Button>
-        </Flex>
-      </Flex>
+  const isAssetListTab = activeTab === 'fixed' || activeTab === 'it' || activeTab === 'leased'
+  const currentCount = isAssetListTab
+    ? (assetsQuery.data?.items?.length ?? 0)
+    : activeTab === 'consumables'
+      ? filteredConsumables.length
+      : filteredDiscovery.length
 
-      {(activeTab === 'fixed' || activeTab === 'it' || activeTab === 'leased') && (
+  const refreshActive = () => {
+    if (isAssetListTab) void assetsQuery.refetch()
+    else if (activeTab === 'consumables') void consumablesQuery.refetch()
+    else {
+      void discoveryQuery.refetch()
+      void anomaliesQuery.refetch()
+    }
+  }
+
+  const refreshingActive = isAssetListTab
+    ? assetsQuery.isFetching
+    : activeTab === 'consumables'
+      ? consumablesQuery.isFetching
+      : discoveryQuery.isFetching || anomaliesQuery.isFetching
+
+  return (
+    <div className="soha-page soha-asset-page" data-testid="asset-items-page">
+      <WorkbenchListToolbar
+        search={{
+          value: search,
+          onChange: setSearch,
+          placeholder:
+            activeTab === 'discovery'
+              ? '搜索设备名称、平台或序列号'
+              : activeTab === 'consumables'
+                ? '搜索耗材名称或仓库'
+                : '搜索资产编号、名称或使用人',
+          ariaLabel: '搜索资产台账',
+        }}
+        segments={{
+          'aria-label': '资产视图切换',
+          value: activeTab,
+          onChange: (k) => setActiveTab(k as ItemTabKey),
+          options: [
+            { value: 'fixed', label: '固定资产' },
+            { value: 'it', label: 'IT 终端' },
+            { value: 'leased', label: '租借资产' },
+            { value: 'consumables', label: '耗材库存' },
+            { value: 'discovery', label: `发现池 (${anomalyCount})` },
+          ],
+        }}
+        summary={`共 ${currentCount} 项`}
+        onRefresh={refreshActive}
+        refreshing={refreshingActive}
+        refreshLabel="刷新列表"
+        actions={
+          <Button type="primary" icon={<AnimatedIcon name="plus" />} onClick={openCreate}>
+            新建资产
+          </Button>
+        }
+      />
+
+      {isAssetListTab && (
         <AdminTable
           rowKey="id"
           columns={assetColumns}
           dataSource={assetsQuery.data?.items ?? []}
           loading={assetsQuery.isLoading}
-          onRefresh={() => assetsQuery.refetch()}
+          localSorting
+          shellClassName="soha-management-table-shell"
+          columnSettingPlacement="header"
+          columnSettingIconOnly
+          viewportScroll
         />
       )}
 
@@ -453,33 +705,52 @@ export function AssetItemsPage() {
         <AdminTable
           rowKey="id"
           columns={consumableColumns}
-          dataSource={consumablesQuery.data ?? []}
+          dataSource={filteredConsumables}
           loading={consumablesQuery.isLoading}
-          onRefresh={() => consumablesQuery.refetch()}
+          localSorting
+          shellClassName="soha-management-table-shell"
+          columnSettingPlacement="header"
+          columnSettingIconOnly
+          viewportScroll
         />
       )}
 
       {activeTab === 'discovery' && (
-        <Flex vertical gap={12}>
+        <>
           <AdminTable
             rowKey="deviceId"
             columns={discoveryColumns}
-            dataSource={discoveryQuery.data ?? []}
+            dataSource={filteredDiscovery}
             loading={discoveryQuery.isLoading}
-            onRefresh={() => discoveryQuery.refetch()}
+            localSorting
+            shellClassName="soha-management-table-shell"
+            columnSettingPlacement="header"
+            columnSettingIconOnly
+            viewportScroll
           />
-          {(anomaliesQuery.data ?? []).length > 0 && (
-            <Flex vertical gap={6}>
-              <Text strong>对账异常列表</Text>
-              {(anomaliesQuery.data ?? []).map((a, idx) => (
-                <Flex key={`${a.kind}-${idx}`} justify="space-between" align="center">
-                  <Text>{a.summary}</Text>
-                  <Tag color={a.severity === 'high' ? 'red' : 'gold'}>{a.kind}</Tag>
-                </Flex>
-              ))}
-            </Flex>
+          {anomalyCount > 0 && (
+            <section className="soha-asset-panel">
+              <OverviewSectionBar title={`对账异常清单 (${anomalyCount})`} />
+              <div className="soha-asset-list">
+                {(anomaliesQuery.data ?? []).map((a, idx) => (
+                  <div key={`${a.kind}-${idx}`} className="soha-asset-list-row">
+                    <Text ellipsis>{a.summary}</Text>
+                    <div className="soha-asset-list-row__meta">
+                      <MetadataTag
+                        label={labelOf(ANOMALY_KIND_LABELS, a.kind)}
+                        tone={a.severity === 'high' ? 'orange' : 'gold'}
+                      />
+                      <StatusTag
+                        value={a.severity === 'high' ? 'error' : 'warning'}
+                        label={a.severity === 'high' ? '高风险' : '待复核'}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
           )}
-        </Flex>
+        </>
       )}
 
       <SplitInspector
@@ -487,14 +758,23 @@ export function AssetItemsPage() {
         title={selectedAsset ? `${selectedAsset.assetCode} · ${selectedAsset.name}` : '资产详情'}
         onClose={() => setSelectedAsset(null)}
         dataTestId="asset-detail-inspector"
+        extra={
+          selectedAsset ? (
+            <Space size={8}>
+              <Button icon={<AnimatedIcon name="pencil" />} onClick={() => openEdit(selectedAsset)}>
+                编辑
+              </Button>
+              <Button danger onClick={() => confirmIsolate(selectedAsset)}>
+                隔离终端
+              </Button>
+              <Button danger onClick={() => confirmArchive(selectedAsset)}>
+                归档
+              </Button>
+            </Space>
+          ) : null
+        }
       >
-        {selectedAsset ? (
-          <AssetDetailPane
-            asset={selectedAsset}
-            onClose={() => setSelectedAsset(null)}
-            onEdit={() => openEdit(selectedAsset)}
-          />
-        ) : null}
+        {selectedAsset ? <AssetDetailPane asset={selectedAsset} /> : null}
       </SplitInspector>
 
       <SplitInspector
@@ -527,25 +807,38 @@ export function AssetItemsPage() {
             <Select options={categories.map((c) => ({ value: c.id, label: c.name }))} />
           </Form.Item>
           <Form.Item name="ownershipType" label="所有权" rules={[{ required: true }]}>
-            <Select options={Object.entries(OWNERSHIP_LABELS).map(([value, label]) => ({ value, label }))} />
+            <Select
+              options={Object.entries(OWNERSHIP_LABELS).map(([value, label]) => ({ value, label }))}
+            />
           </Form.Item>
           <Form.Item name="trackingMode" label="追踪模式" rules={[{ required: true }]}>
             <Select
-              options={[
-                { value: 'serialized', label: '一物一码' },
-                { value: 'bulk', label: '数量耗材' },
-                { value: 'license', label: '软件授权' },
-                { value: 'kit', label: '套装器材' },
-              ]}
+              options={Object.entries(TRACKING_MODE_LABELS).map(([value, label]) => ({
+                value,
+                label,
+              }))}
             />
           </Form.Item>
           <Form.Item name="locationId" label="位置">
-            <Select allowClear options={locations.map((l) => ({ value: l.id, label: l.fullPath || l.name }))} />
+            <Select
+              allowClear
+              options={locations.map((l) => ({ value: l.id, label: l.fullPath || l.name }))}
+            />
           </Form.Item>
-          <Form.Item name="brand" label="品牌"><Input /></Form.Item>
-          <Form.Item name="model" label="型号"><Input /></Form.Item>
-          {!editing && <Form.Item name="serialNumber" label="序列号"><Input /></Form.Item>}
-          <Form.Item name="warrantyExpiresAt" label="维保截止日期"><Input placeholder="YYYY-MM-DD" /></Form.Item>
+          <Form.Item name="brand" label="品牌">
+            <Input />
+          </Form.Item>
+          <Form.Item name="model" label="型号">
+            <Input />
+          </Form.Item>
+          {!editing && (
+            <Form.Item name="serialNumber" label="序列号">
+              <Input />
+            </Form.Item>
+          )}
+          <Form.Item name="warrantyExpiresAt" label="维保截止日期">
+            <Input placeholder="YYYY-MM-DD" />
+          </Form.Item>
         </Form>
       </SplitInspector>
 
@@ -585,14 +878,18 @@ export function AssetItemsPage() {
           <Form.Item name="delta" label="变更数量（出库填负数）" rules={[{ required: true }]}>
             <InputNumber style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="recipientUserId" label="领用人"><Input /></Form.Item>
-          <Form.Item name="reason" label="说明"><Input /></Form.Item>
+          <Form.Item name="recipientUserId" label="领用人">
+            <Input />
+          </Form.Item>
+          <Form.Item name="reason" label="说明">
+            <Input />
+          </Form.Item>
         </Form>
       </SplitInspector>
 
       <SplitInspector
         open={Boolean(adoptTarget)}
-        title="确认纳管终端（不会将个人设备自动转企业资产）"
+        title="确认纳管终端"
         onClose={() => setAdoptTarget(null)}
         footer={
           <Space>
@@ -603,7 +900,10 @@ export function AssetItemsPage() {
               onClick={async () => {
                 if (!adoptTarget) return
                 const vals = await adoptForm.validateFields()
-                await mutations.adoptDevice.mutateAsync({ deviceId: adoptTarget.deviceId, body: vals })
+                await mutations.adoptDevice.mutateAsync({
+                  deviceId: adoptTarget.deviceId,
+                  body: vals,
+                })
                 message.success('已纳管为资产台账记录')
                 setAdoptTarget(null)
               }}
@@ -614,7 +914,9 @@ export function AssetItemsPage() {
         }
       >
         <Form form={adoptForm} layout="vertical">
-          <Form.Item name="name" label="资产名称" rules={[{ required: true }]}><Input /></Form.Item>
+          <Form.Item name="name" label="资产名称" rules={[{ required: true }]}>
+            <Input />
+          </Form.Item>
           <Form.Item name="categoryId" label="分类" rules={[{ required: true }]}>
             <Select options={categories.map((c) => ({ value: c.id, label: c.name }))} />
           </Form.Item>
@@ -629,6 +931,6 @@ export function AssetItemsPage() {
           </Form.Item>
         </Form>
       </SplitInspector>
-    </Flex>
+    </div>
   )
 }

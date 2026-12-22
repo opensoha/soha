@@ -440,6 +440,21 @@ export function NetworkAccessPage() {
     setEditor(null)
     editorForm.resetFields()
   }
+  async function approvePendingDevice(record: EndpointDevice) {
+    if (operationBlocked) return
+    const input: EndpointDeviceInput = {
+      name: record.name,
+      status: 'active',
+      ...(record.deviceType ? { deviceType: record.deviceType } : {}),
+      ...(record.ownershipType ? { ownershipType: record.ownershipType } : {}),
+      ...(record.postureStatus ? { postureStatus: record.postureStatus } : {}),
+      ...(record.siteId ? { siteId: record.siteId } : {}),
+    }
+    await deviceUpdate.mutateAsync({ deviceId: record.id, input })
+    setDeviceDetail((current) =>
+      current && current.id === record.id ? { ...current, status: 'active' } : current,
+    )
+  }
   async function submitEditor() {
     if (!editor) return
     const values = await editorForm.validateFields()
@@ -620,6 +635,17 @@ export function NetworkAccessPage() {
             },
             ...(canUpdateDevices
               ? [
+                  ...(record.status === 'pending'
+                    ? [
+                        {
+                          key: 'approve',
+                          icon: <AnimatedIcon name="check" />,
+                          label: localeCode === 'zh_CN' ? '批准激活' : 'Approve & Activate',
+                          disabled: operationBlocked || deviceUpdate.isPending,
+                          onClick: () => void approvePendingDevice(record),
+                        },
+                      ]
+                    : []),
                   {
                     key: 'proof',
                     icon: <AnimatedIcon name="shield-check" />,
@@ -1410,8 +1436,15 @@ export function NetworkAccessPage() {
 
       <EndpointDeviceDetailDrawer
         device={activeSection?.key === 'devices' ? deviceDetail : null}
+        canEdit={canUpdateDevices && !operationBlocked}
+        approving={deviceUpdate.isPending}
         canClose={() => !operationBlocked}
         onClose={() => setDeviceDetail(null)}
+        onApprovePending={(record) => void approvePendingDevice(record)}
+        onEdit={(record) => {
+          setDeviceDetail(null)
+          openEditor({ kind: 'device', record })
+        }}
       />
       <SplitInspector
         open={Boolean(gatewayDetail) && activeSection?.key === 'gateways'}
@@ -1727,10 +1760,20 @@ export function NetworkAccessPage() {
                 rules={[{ required: true }]}
               >
                 <Select
-                  options={['pending', 'active', 'quarantined', 'revoked'].map((value) => ({
-                    value,
-                    label: value,
-                  }))}
+                  options={(['pending', 'active', 'quarantined', 'revoked'] as const).map(
+                    (value) => {
+                      const labels: Record<typeof value, [string, string]> = {
+                        pending: ['等待中 (pending)', 'Pending'],
+                        active: ['已激活 (active)', 'Active'],
+                        quarantined: ['已隔离 (quarantined)', 'Quarantined'],
+                        revoked: ['已吊销 (revoked)', 'Revoked'],
+                      }
+                      return {
+                        value,
+                        label: labels[value][localeCode === 'en_US' ? 1 : 0],
+                      }
+                    },
+                  )}
                 />
               </Form.Item>
               <Form.Item

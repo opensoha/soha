@@ -1,26 +1,40 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   Button,
   Checkbox,
-  Flex,
   Form,
   Input,
   InputNumber,
   message,
   Space,
-  Tag,
   Typography,
 } from 'antd'
 import { AdminTable } from '@/components/admin-table'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { SplitInspector } from '@/components/split-card-drawer'
+import { MetadataTag, StatusTag } from '@/components/status-tag'
+import { TableCellText } from '@/components/table-cell-content'
+import { TableRowActionMenu } from '@/components/table-row-action-menu'
+import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
+import { tableColumnPresets } from '@/utils/table-columns'
+import {
+  AUDIT_RESULT_LABELS,
+  AUDIT_STATUS_LABELS,
+  AUDIT_TRACK_LABELS,
+  labelOf,
+  mapAssetStatusTone,
+} from './labels'
 import { useAssetMutations } from './mutations'
 import { assetQueries } from './queries'
 import type { AssetAudit, AssetAuditItem } from './types'
+import './asset.css'
 
 const { Text } = Typography
 
 export function AssetAuditsPage() {
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<AssetAudit | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const [qrInput, setQrInput] = useState('')
@@ -31,194 +45,381 @@ export function AssetAuditsPage() {
   const auditsQuery = useQuery(assetQueries.audits())
   const itemsQuery = useQuery(assetQueries.auditItems(selected?.id ?? ''))
 
+  const filteredAudits = useMemo(() => {
+    const list = auditsQuery.data ?? []
+    const kw = search.trim().toLowerCase()
+    return list.filter((audit) => {
+      if (statusFilter !== 'all' && audit.status !== statusFilter) return false
+      if (!kw) return true
+      return [audit.auditNo, audit.title, audit.createdBy].some((v) =>
+        String(v ?? '').toLowerCase().includes(kw),
+      )
+    })
+  }, [auditsQuery.data, search, statusFilter])
+
   const auditColumns = [
-    { title: '盘点单号', dataIndex: 'auditNo', key: 'auditNo', render: (v: string) => <Text code>{v}</Text> },
-    { title: '任务标题', dataIndex: 'title', key: 'title' },
-    { title: '状态', dataIndex: 'status', key: 'status', render: (v: string) => <Tag color="blue">{v}</Tag> },
+    {
+      title: '盘点单号',
+      dataIndex: 'auditNo',
+      key: 'auditNo',
+      width: 180,
+      render: (value: string, record: AssetAudit) => (
+        <Button type="link" className="soha-asset-table-link" onClick={() => setSelected(record)}>
+          <TableCellText value={value} />
+        </Button>
+      ),
+    },
+    {
+      title: '任务标题',
+      dataIndex: 'title',
+      key: 'title',
+      render: (value: string) => <TableCellText value={value} />,
+    },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      key: 'status',
+      width: 110,
+      render: (value: string) => (
+        <StatusTag value={mapAssetStatusTone(value)} label={labelOf(AUDIT_STATUS_LABELS, value)} />
+      ),
+    },
     {
       title: '启用轨道',
       dataIndex: 'enabledTracks',
       key: 'enabledTracks',
-      render: (tracks: string[]) => (tracks ?? []).map((t) => <Tag key={t}>{t}</Tag>),
+      width: 280,
+      render: (tracks: string[]) => (
+        <Space size={4} wrap>
+          {(tracks ?? []).map((track) => (
+            <MetadataTag key={track} label={labelOf(AUDIT_TRACK_LABELS, track)} tone="blue" />
+          ))}
+        </Space>
+      ),
     },
     {
-      title: '操作',
-      key: 'actions',
-      render: (_: unknown, r: AssetAudit) => (
-        <Space>
-          {r.status === 'draft' && (
-            <Button
-              size="small"
-              type="primary"
-              onClick={async () => {
-                const updated = await mutations.startAudit.mutateAsync(r.id)
-                setSelected(updated)
-                message.success('已冻结基准清单并按人聚合推送盘点卡片')
-              }}
-            >
-              启动盘点
-            </Button>
-          )}
-          <Button type="link" size="small" onClick={() => setSelected(r)}>详情</Button>
-        </Space>
+      title: '在线窗口',
+      dataIndex: 'onlineWindowDays',
+      key: 'onlineWindowDays',
+      width: 110,
+      render: (days: number) => <TableCellText value={`${days} 天`} />,
+    },
+    {
+      ...tableColumnPresets.action,
+      render: (_: unknown, record: AssetAudit) => (
+        <TableRowActionMenu
+          targetLabel={record.auditNo}
+          items={[
+            {
+              key: 'view',
+              icon: <AnimatedIcon name="eye" />,
+              label: '进入核验',
+              onClick: () => setSelected(record),
+            },
+            ...(record.status === 'draft'
+              ? [
+                  {
+                    key: 'start',
+                    icon: <AnimatedIcon name="play-circle" />,
+                    label: '启动盘点',
+                    onClick: async () => {
+                      const updated = await mutations.startAudit.mutateAsync(record.id)
+                      setSelected(updated)
+                      message.success('已冻结基准清单并按人聚合推送盘点卡片')
+                    },
+                  },
+                ]
+              : []),
+            ...(record.status === 'running'
+              ? [
+                  {
+                    key: 'complete',
+                    icon: <AnimatedIcon name="check-circle" />,
+                    label: '结束盘点',
+                    onClick: async () => {
+                      const done = await mutations.completeAudit.mutateAsync(record.id)
+                      setSelected(done)
+                      message.success('盘点任务已结项')
+                    },
+                  },
+                ]
+              : []),
+          ]}
+        />
       ),
     },
   ]
 
   const itemColumns = [
-    { title: '资产编号', dataIndex: 'assetCode', key: 'assetCode', render: (v?: string) => v ? <Text code>{v}</Text> : '—' },
-    { title: '名称', dataIndex: 'assetName', key: 'assetName' },
-    { title: '轨道', dataIndex: 'auditTrack', key: 'auditTrack' },
-    { title: '应持人', dataIndex: 'expectedHolderUserId', key: 'expectedHolderUserId', render: (v?: string) => v || '—' },
+    {
+      title: '资产编号',
+      dataIndex: 'assetCode',
+      key: 'assetCode',
+      width: 150,
+      render: (value?: string) => <TableCellText value={value || '—'} />,
+    },
+    {
+      title: '名称',
+      dataIndex: 'assetName',
+      key: 'assetName',
+      render: (value?: string) => <TableCellText value={value || '—'} />,
+    },
+    {
+      title: '轨道',
+      dataIndex: 'auditTrack',
+      key: 'auditTrack',
+      width: 110,
+      render: (value: string) => (
+        <MetadataTag label={labelOf(AUDIT_TRACK_LABELS, value)} tone="cyan" />
+      ),
+    },
+    {
+      title: '应持人',
+      dataIndex: 'expectedHolderUserId',
+      key: 'expectedHolderUserId',
+      width: 120,
+      render: (value?: string) => <TableCellText value={value || '—'} />,
+    },
     {
       title: '结果',
       dataIndex: 'resultStatus',
       key: 'resultStatus',
-      render: (v: string) => (
-        <Tag color={v === 'matched' ? 'green' : v === 'moved_during_audit' ? 'purple' : v === 'pending' ? 'default' : 'red'}>
-          {v}
-        </Tag>
+      width: 120,
+      render: (value: string) => (
+        <StatusTag value={mapAssetStatusTone(value)} label={labelOf(AUDIT_RESULT_LABELS, value)} />
       ),
     },
     {
-      title: '差异处置',
-      key: 'actions',
+      ...tableColumnPresets.action,
       render: (_: unknown, it: AssetAuditItem) =>
         selected && it.resultStatus !== 'matched' ? (
-          <Button
-            size="small"
-            type="link"
-            onClick={async () => {
-              await mutations.resolveAuditItem.mutateAsync({
-                id: selected.id,
-                auditItemId: it.id,
-                resultStatus: 'matched',
-                note: '管理员复核一致',
-              })
-              message.success('已更新复核结果')
-            }}
-          >
-            复核一致
-          </Button>
+          <TableRowActionMenu
+            targetLabel={it.assetCode || it.id}
+            items={[
+              {
+                key: 'match',
+                icon: <AnimatedIcon name="check" />,
+                label: '复核一致',
+                onClick: async () => {
+                  await mutations.resolveAuditItem.mutateAsync({
+                    id: selected.id,
+                    auditItemId: it.id,
+                    resultStatus: 'matched',
+                    note: '管理员复核一致',
+                  })
+                  message.success('已更新复核结果')
+                },
+              },
+              {
+                key: 'missing',
+                icon: <AnimatedIcon name="alert-triangle" />,
+                label: '标记盘亏',
+                danger: true,
+                onClick: async () => {
+                  await mutations.resolveAuditItem.mutateAsync({
+                    id: selected.id,
+                    auditItemId: it.id,
+                    resultStatus: 'missing',
+                    note: '管理员复核盘亏',
+                  })
+                  message.success('已标记盘亏')
+                },
+              },
+            ]}
+          />
         ) : null,
     },
   ]
 
   return (
-    <Flex vertical gap={12} data-testid="asset-audits-page">
-      <Flex justify="space-between" align="center">
-        <Text type="secondary">四轨分流盘点：终端在线自动核销、每人 1 张 IM 卡片自盘、房间清单与 UHF RFID 批量导入。</Text>
-        <Button
-          type="primary"
-          onClick={() => {
-            form.resetFields()
-            form.setFieldsValue({
-              onlineWindowDays: 14,
-              enabledTracks: ['terminal_online', 'im_self', 'room_checklist'],
-            })
-            setCreateOpen(true)
-          }}
-        >
-          新建盘点任务
-        </Button>
-      </Flex>
+    <div className="soha-page soha-asset-page" data-testid="asset-audits-page">
+      <WorkbenchListToolbar
+        search={{
+          value: search,
+          onChange: setSearch,
+          placeholder: '搜索盘点单号或任务标题',
+          ariaLabel: '搜索盘点任务',
+        }}
+        segments={{
+          'aria-label': '按状态筛选盘点任务',
+          value: statusFilter,
+          onChange: (value) => setStatusFilter(String(value)),
+          options: [
+            { value: 'all', label: '全部' },
+            { value: 'draft', label: '草稿' },
+            { value: 'running', label: '进行中' },
+            { value: 'completed', label: '已完成' },
+          ],
+        }}
+        summary={`共 ${filteredAudits.length} 项`}
+        onRefresh={() => void auditsQuery.refetch()}
+        refreshing={auditsQuery.isFetching}
+        refreshLabel="刷新盘点任务"
+        actions={
+          <Button
+            type="primary"
+            icon={<AnimatedIcon name="plus" />}
+            onClick={() => {
+              form.resetFields()
+              form.setFieldsValue({
+                onlineWindowDays: 14,
+                enabledTracks: ['terminal_online', 'im_self', 'room_checklist'],
+              })
+              setCreateOpen(true)
+            }}
+          >
+            新建盘点任务
+          </Button>
+        }
+      />
 
       <AdminTable
         rowKey="id"
         columns={auditColumns}
-        dataSource={auditsQuery.data ?? []}
+        dataSource={filteredAudits}
         loading={auditsQuery.isLoading}
-        onRefresh={() => auditsQuery.refetch()}
+        localSorting
+        shellClassName="soha-management-table-shell"
+        columnSettingPlacement="header"
+        columnSettingIconOnly
+        viewportScroll
       />
 
       <SplitInspector
         open={Boolean(selected)}
         title={selected ? `${selected.auditNo} · ${selected.title}` : ''}
-        width={680}
+        width={720}
         onClose={() => setSelected(null)}
         extra={
-          selected && selected.status === 'running' ? (
-            <Button
-              size="small"
-              type="primary"
-              onClick={async () => {
-                const done = await mutations.completeAudit.mutateAsync(selected.id)
-                setSelected(done)
-                message.success('盘点任务已结项')
-              }}
-            >
-              结束盘点
-            </Button>
+          selected ? (
+            <Space size={8}>
+              {selected.status === 'draft' && (
+                <Button
+                  type="primary"
+                  icon={<AnimatedIcon name="play-circle" />}
+                  onClick={async () => {
+                    const updated = await mutations.startAudit.mutateAsync(selected.id)
+                    setSelected(updated)
+                    message.success('已冻结基准清单并按人聚合推送盘点卡片')
+                  }}
+                >
+                  启动盘点
+                </Button>
+              )}
+              {selected.status === 'running' && (
+                <Button
+                  type="primary"
+                  icon={<AnimatedIcon name="check-circle" />}
+                  onClick={async () => {
+                    const done = await mutations.completeAudit.mutateAsync(selected.id)
+                    setSelected(done)
+                    message.success('盘点任务已结项')
+                  }}
+                >
+                  结束盘点
+                </Button>
+              )}
+            </Space>
           ) : null
         }
       >
         {selected ? (
-          <Flex vertical gap={12}>
-            <Flex gap={8} wrap="wrap">
-              <Input
-                size="small"
-                placeholder="扫码核验 QR"
-                style={{ width: 160 }}
-                value={qrInput}
-                onChange={(e) => setQrInput(e.target.value)}
-              />
-              <Button
-                size="small"
-                onClick={async () => {
-                  if (!qrInput.trim()) return
-                  await mutations.verifyAuditQr.mutateAsync({ id: selected.id, qrCode: qrInput.trim() })
-                  setQrInput('')
-                  message.success('QR 核验完成')
-                }}
-              >
-                核验 QR
-              </Button>
-              <Input
-                size="small"
-                placeholder="房间码批量核验"
-                style={{ width: 160 }}
-                value={roomQrInput}
-                onChange={(e) => setRoomQrInput(e.target.value)}
-              />
-              <Button
-                size="small"
-                onClick={async () => {
-                  if (!roomQrInput.trim()) return
-                  const res = await mutations.verifyAuditRoom.mutateAsync({ id: selected.id, locationQrCode: roomQrInput.trim() })
-                  setRoomQrInput('')
-                  message.success(`房间核验匹配 ${res.matchedCount} 项`)
-                }}
-              >
-                核验房间
-              </Button>
-            </Flex>
-            <Flex gap={8}>
-              <Input.TextArea
-                rows={2}
-                placeholder="粘贴 UHF RFID EPC 列表（逗号或换行分隔）"
-                value={rfidInput}
-                onChange={(e) => setRfidInput(e.target.value)}
-              />
-              <Button
-                onClick={async () => {
-                  const epcs = rfidInput.split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean)
-                  if (epcs.length === 0) return
-                  const res = await mutations.importAuditRfid.mutateAsync({ id: selected.id, epcs })
-                  setRfidInput('')
-                  message.success(`RFID 匹配 ${res.matchedCount} 项，盘盈 ${res.surplusCount} 项`)
-                }}
-              >
-                导入 RFID
-              </Button>
-            </Flex>
+          <div className="soha-asset-inspector-stack">
+            <div className="soha-asset-verify-grid">
+              <div className="soha-asset-inspector-section">
+                <Text strong>QR 扫码核验</Text>
+                <div className="soha-asset-inline-form">
+                  <Input
+                    className="soha-asset-inline-form__grow"
+                    placeholder="输入资产二维码编码"
+                    value={qrInput}
+                    onChange={(e) => setQrInput(e.target.value)}
+                  />
+                  <Button
+                    icon={<AnimatedIcon name="qr-code" />}
+                    onClick={async () => {
+                      if (!qrInput.trim()) return
+                      await mutations.verifyAuditQr.mutateAsync({
+                        id: selected.id,
+                        qrCode: qrInput.trim(),
+                      })
+                      setQrInput('')
+                      message.success('QR 核验完成')
+                    }}
+                  >
+                    核验 QR
+                  </Button>
+                </div>
+              </div>
+              <div className="soha-asset-inspector-section">
+                <Text strong>房间码批量核验</Text>
+                <div className="soha-asset-inline-form">
+                  <Input
+                    className="soha-asset-inline-form__grow"
+                    placeholder="输入房间/库位二维码"
+                    value={roomQrInput}
+                    onChange={(e) => setRoomQrInput(e.target.value)}
+                  />
+                  <Button
+                    onClick={async () => {
+                      if (!roomQrInput.trim()) return
+                      const res = await mutations.verifyAuditRoom.mutateAsync({
+                        id: selected.id,
+                        locationQrCode: roomQrInput.trim(),
+                      })
+                      setRoomQrInput('')
+                      message.success(`房间核验匹配 ${res.matchedCount} 项`)
+                    }}
+                  >
+                    核验房间
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            <div className="soha-asset-inspector-section">
+              <Text strong>UHF RFID 批量导入</Text>
+              <div className="soha-asset-inline-form">
+                <Input.TextArea
+                  className="soha-asset-inline-form__grow"
+                  rows={2}
+                  placeholder="粘贴 UHF RFID EPC 列表（逗号或换行分隔）"
+                  value={rfidInput}
+                  onChange={(e) => setRfidInput(e.target.value)}
+                />
+                <Button
+                  icon={<AnimatedIcon name="upload" />}
+                  onClick={async () => {
+                    const epcs = rfidInput
+                      .split(/[\s,;]+/)
+                      .map((s) => s.trim())
+                      .filter(Boolean)
+                    if (epcs.length === 0) return
+                    const res = await mutations.importAuditRfid.mutateAsync({
+                      id: selected.id,
+                      epcs,
+                    })
+                    setRfidInput('')
+                    message.success(`RFID 匹配 ${res.matchedCount} 项，盘盈 ${res.surplusCount} 项`)
+                  }}
+                >
+                  导入 RFID
+                </Button>
+              </div>
+            </div>
+
             <AdminTable
               rowKey="id"
               columns={itemColumns}
               dataSource={itemsQuery.data ?? []}
               loading={itemsQuery.isLoading}
-              onRefresh={() => itemsQuery.refetch()}
+              localSorting
+              shellClassName="soha-management-table-shell"
+              columnSettingPlacement="header"
+              columnSettingIconOnly
+              onRefresh={() => void itemsQuery.refetch()}
             />
-          </Flex>
+          </div>
         ) : null}
       </SplitInspector>
 
@@ -248,20 +449,19 @@ export function AssetAuditsPage() {
           <Form.Item name="title" label="任务名称" rules={[{ required: true }]}>
             <Input placeholder="2026 Q4 全员盘点" />
           </Form.Item>
-          <Form.Item name="onlineWindowDays" label="终端在线核销窗口（天）">
+          <Form.Item name="onlineWindowDays" label="终端在线自动核销窗口（天）">
             <InputNumber min={1} max={90} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="enabledTracks" label="盘点轨道">
+          <Form.Item name="enabledTracks" label="启用盘点轨道">
             <Checkbox.Group
-              options={[
-                { value: 'terminal_online', label: '终端在线自动核销' },
-                { value: 'im_self', label: '员工自助盘点（每人聚合1张卡）' },
-                { value: 'room_checklist', label: '公共空间/会议室清单' },
-              ]}
+              options={Object.entries(AUDIT_TRACK_LABELS).map(([value, label]) => ({
+                value,
+                label,
+              }))}
             />
           </Form.Item>
         </Form>
       </SplitInspector>
-    </Flex>
+    </div>
   )
 }

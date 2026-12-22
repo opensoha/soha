@@ -1,112 +1,300 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import {
-  Button,
-  Descriptions,
-  Flex,
-  Form,
-  Input,
-  message,
-  Select,
-  Space,
-  Tag,
-  Typography,
-} from 'antd'
-import { Link } from 'react-router-dom'
+import { Button, Descriptions, Form, Input, message, Select, Space } from 'antd'
+import { Link, useSearchParams } from 'react-router-dom'
 import { AdminTable } from '@/components/admin-table'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { SplitInspector } from '@/components/split-card-drawer'
+import { MetadataTag, StatusTag } from '@/components/status-tag'
+import { TableCellText } from '@/components/table-cell-content'
+import { TableRowActionMenu } from '@/components/table-row-action-menu'
+import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
+import { tableColumnPresets } from '@/utils/table-columns'
 import { assetApi } from './api'
+import {
+  APPROVAL_MODE_LABELS,
+  APPROVAL_STATUS_LABELS,
+  REQUEST_KIND_LABELS,
+  REQUEST_STATUS_LABELS,
+  labelOf,
+  mapAssetStatusTone,
+} from './labels'
 import { useAssetMutations } from './mutations'
 import { assetQueries } from './queries'
 import type { AssetRequest } from './types'
-
-const { Text } = Typography
-
-const REQUEST_KIND_LABELS: Record<string, string> = {
-  claim: '领用',
-  replace: '以旧换新',
-  borrow: '借用',
-  return: '退库',
-  transfer: '转交',
-  repair: '报修',
-  scrap: '报废',
-  offboarding_return: '离职回收',
-}
+import './asset.css'
 
 export function AssetRequestsPage() {
-  const [statusFilter, setStatusFilter] = useState<string | undefined>()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const statusFilter = searchParams.get('status') || 'all'
+  const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<AssetRequest | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const [fulfillOpen, setFulfillOpen] = useState(false)
   const [createForm] = Form.useForm()
   const [fulfillForm] = Form.useForm()
   const mutations = useAssetMutations()
-  const requestsQuery = useQuery(assetQueries.requests({ status: statusFilter }))
+  const requestsQuery = useQuery(
+    assetQueries.requests({ status: statusFilter === 'all' ? undefined : statusFilter }),
+  )
   const assetsQuery = useQuery(assetQueries.items({ pageSize: 200 }))
 
+  const setStatusFilter = (nextStatus: string) => {
+    const next = new URLSearchParams(searchParams)
+    if (nextStatus === 'all') next.delete('status')
+    else next.set('status', nextStatus)
+    setSearchParams(next, { replace: true })
+  }
+
+  const filteredRequests = useMemo(() => {
+    const items = requestsQuery.data ?? []
+    const kw = search.trim().toLowerCase()
+    if (!kw) return items
+    return items.filter((r) =>
+      [r.requestNo, r.targetUserId, r.requesterUserId, r.reason].some((v) =>
+        String(v ?? '').toLowerCase().includes(kw),
+      ),
+    )
+  }, [requestsQuery.data, search])
+
+  const openFulfill = (req: AssetRequest) => {
+    setSelected(req)
+    fulfillForm.setFieldsValue({
+      newAssetId: req.newAssetId,
+      oldAssetId: req.oldAssetId,
+      oldAssetNextStatus: 'in_stock',
+    })
+    setFulfillOpen(true)
+  }
+
   const columns = [
-    { title: '工单号', dataIndex: 'requestNo', key: 'requestNo', render: (v: string) => <Text code>{v}</Text> },
+    {
+      title: '工单号',
+      dataIndex: 'requestNo',
+      key: 'requestNo',
+      width: 180,
+      render: (value: string, record: AssetRequest) => (
+        <Button type="link" className="soha-asset-table-link" onClick={() => setSelected(record)}>
+          <TableCellText value={value} />
+        </Button>
+      ),
+    },
     {
       title: '类型',
       dataIndex: 'requestKind',
       key: 'requestKind',
-      render: (v: string) => <Tag>{REQUEST_KIND_LABELS[v] ?? v}</Tag>,
+      width: 110,
+      render: (value: string) => (
+        <MetadataTag label={labelOf(REQUEST_KIND_LABELS, value)} tone="blue" />
+      ),
     },
-    { title: '状态', dataIndex: 'status', key: 'status', render: (v: string) => <Tag color="blue">{v}</Tag> },
-    { title: '审批通道', dataIndex: 'approvalMode', key: 'approvalMode' },
-    { title: '目标员工', dataIndex: 'targetUserId', key: 'targetUserId', render: (v?: string) => v || '—' },
-    { title: '原因', dataIndex: 'reason', key: 'reason', ellipsis: true },
     {
-      title: '操作',
-      key: 'actions',
-      render: (_: unknown, r: AssetRequest) => (
-        <Button type="link" size="small" onClick={() => setSelected(r)}>处理</Button>
+      title: '状态',
+      dataIndex: 'status',
+      key: 'status',
+      width: 110,
+      render: (value: string) => (
+        <StatusTag value={mapAssetStatusTone(value)} label={labelOf(REQUEST_STATUS_LABELS, value)} />
+      ),
+    },
+    {
+      title: '审批通道',
+      dataIndex: 'approvalMode',
+      key: 'approvalMode',
+      width: 140,
+      render: (value: string) => (
+        <MetadataTag label={labelOf(APPROVAL_MODE_LABELS, value)} tone="cyan" />
+      ),
+    },
+    {
+      title: '目标员工',
+      dataIndex: 'targetUserId',
+      key: 'targetUserId',
+      width: 160,
+      render: (value?: string) => <TableCellText value={value || '—'} />,
+    },
+    {
+      title: '原因',
+      dataIndex: 'reason',
+      key: 'reason',
+      render: (value?: string) => <TableCellText value={value || '—'} />,
+    },
+    {
+      ...tableColumnPresets.action,
+      render: (_: unknown, record: AssetRequest) => (
+        <TableRowActionMenu
+          targetLabel={record.requestNo}
+          items={[
+            {
+              key: 'view',
+              icon: <AnimatedIcon name="eye" />,
+              label: '查看 / 处理',
+              onClick: () => setSelected(record),
+            },
+            ...(record.status === 'draft'
+              ? [
+                  {
+                    key: 'submit',
+                    icon: <AnimatedIcon name="send" />,
+                    label: '提交审批',
+                    onClick: async () => {
+                      const res = await mutations.submitRequest.mutateAsync(record.id)
+                      setSelected(res)
+                      message.success('已提交')
+                    },
+                  },
+                ]
+              : []),
+            ...(record.status === 'pending_approval'
+              ? [
+                  {
+                    key: 'approve',
+                    icon: <AnimatedIcon name="check" />,
+                    label: '批准',
+                    onClick: async () => {
+                      const res = await mutations.approveRequest.mutateAsync({
+                        id: record.id,
+                        decision: 'approve',
+                      })
+                      setSelected(res)
+                      message.success('已批准')
+                    },
+                  },
+                  {
+                    key: 'reject',
+                    icon: <AnimatedIcon name="x-circle" />,
+                    label: '驳回',
+                    danger: true,
+                    onClick: async () => {
+                      const res = await mutations.approveRequest.mutateAsync({
+                        id: record.id,
+                        decision: 'reject',
+                      })
+                      setSelected(res)
+                      message.success('已驳回')
+                    },
+                  },
+                ]
+              : []),
+            ...(record.status === 'pending_fulfillment' || record.status === 'approved'
+              ? [
+                  {
+                    key: 'fulfill',
+                    icon: <AnimatedIcon name="box" />,
+                    label: '发放设备并生成签收单',
+                    onClick: () => openFulfill(record),
+                  },
+                ]
+              : []),
+            ...(record.status === 'pending_signoff'
+              ? [
+                  {
+                    key: 'resend',
+                    icon: <AnimatedIcon name="refresh-cw" />,
+                    label: '重发签收提醒',
+                    onClick: async () => {
+                      await mutations.resendSignoff.mutateAsync(record.id)
+                      message.success('已重新推送签收提醒')
+                    },
+                  },
+                ]
+              : []),
+            ...(record.status === 'completed'
+              ? [
+                  {
+                    key: 'pdf',
+                    icon: <AnimatedIcon name="download" />,
+                    label: '下载 PDF 签收单',
+                    onClick: () => {
+                      window.open(assetApi.receiptPdfUrl(record.id), '_blank', 'noopener,noreferrer')
+                    },
+                  },
+                ]
+              : []),
+          ]}
+        />
       ),
     },
   ]
 
   return (
-    <Flex vertical gap={12} data-testid="asset-requests-page">
-      <Flex justify="space-between" align="center" wrap="wrap" gap={8}>
-        <Space>
-          <Select
-            allowClear
-            placeholder="筛选状态"
-            style={{ width: 180 }}
-            value={statusFilter}
-            onChange={setStatusFilter}
-            options={[
-              { value: 'draft', label: '草稿' },
-              { value: 'pending_approval', label: '待审批' },
-              { value: 'pending_fulfillment', label: '待发放' },
-              { value: 'pending_signoff', label: '待签收' },
-              { value: 'completed', label: '已完成' },
-            ]}
-          />
-        </Space>
-        <Button type="primary" onClick={() => { createForm.resetFields(); setCreateOpen(true) }}>
-          新建流转单
-        </Button>
-      </Flex>
+    <div className="soha-page soha-asset-page" data-testid="asset-requests-page">
+      <WorkbenchListToolbar
+        search={{
+          value: search,
+          onChange: setSearch,
+          placeholder: '搜索工单号、员工或原因',
+          ariaLabel: '搜索流转工单',
+        }}
+        segments={{
+          'aria-label': '按状态筛选流转单',
+          value: statusFilter,
+          onChange: (value) => setStatusFilter(String(value)),
+          options: [
+            { value: 'all', label: '全部' },
+            { value: 'pending_approval', label: '待审批' },
+            { value: 'pending_fulfillment', label: '待发放' },
+            { value: 'pending_signoff', label: '待签收' },
+            { value: 'completed', label: '已完成' },
+          ],
+        }}
+        summary={`共 ${filteredRequests.length} 单`}
+        onRefresh={() => void requestsQuery.refetch()}
+        refreshing={requestsQuery.isFetching}
+        refreshLabel="刷新工单"
+        actions={
+          <Button
+            type="primary"
+            icon={<AnimatedIcon name="plus" />}
+            onClick={() => {
+              createForm.resetFields()
+              setCreateOpen(true)
+            }}
+          >
+            新建流转单
+          </Button>
+        }
+      />
 
       <AdminTable
         rowKey="id"
         columns={columns}
-        dataSource={requestsQuery.data ?? []}
+        dataSource={filteredRequests}
         loading={requestsQuery.isLoading}
-        onRefresh={() => requestsQuery.refetch()}
+        localSorting
+        shellClassName="soha-management-table-shell"
+        columnSettingPlacement="header"
+        columnSettingIconOnly
+        viewportScroll
       />
 
       <SplitInspector
         open={Boolean(selected) && !fulfillOpen}
-        title={selected ? `${selected.requestNo} · ${REQUEST_KIND_LABELS[selected.requestKind] ?? selected.requestKind}` : ''}
+        title={
+          selected
+            ? `${selected.requestNo} · ${labelOf(REQUEST_KIND_LABELS, selected.requestKind)}`
+            : ''
+        }
         onClose={() => setSelected(null)}
       >
         {selected ? (
-          <Flex vertical gap={12}>
+          <div className="soha-asset-inspector-stack">
             <Descriptions size="small" column={1} bordered>
-              <Descriptions.Item label="工单状态"><Tag color="blue">{selected.status}</Tag></Descriptions.Item>
-              <Descriptions.Item label="审批状态">{selected.approvalStatus} ({selected.approvalMode})</Descriptions.Item>
+              <Descriptions.Item label="工单状态">
+                <StatusTag
+                  value={mapAssetStatusTone(selected.status)}
+                  label={labelOf(REQUEST_STATUS_LABELS, selected.status)}
+                />
+              </Descriptions.Item>
+              <Descriptions.Item label="审批状态">
+                <Space size={8}>
+                  <StatusTag
+                    value={mapAssetStatusTone(selected.approvalStatus)}
+                    label={labelOf(APPROVAL_STATUS_LABELS, selected.approvalStatus)}
+                  />
+                  <MetadataTag label={labelOf(APPROVAL_MODE_LABELS, selected.approvalMode)} />
+                </Space>
+              </Descriptions.Item>
               <Descriptions.Item label="申请人">{selected.requesterUserId}</Descriptions.Item>
               <Descriptions.Item label="目标员工">{selected.targetUserId || '—'}</Descriptions.Item>
               <Descriptions.Item label="旧资产">{selected.oldAssetId || '—'}</Descriptions.Item>
@@ -116,59 +304,92 @@ export function AssetRequestsPage() {
 
             <Space wrap>
               {selected.status === 'draft' && (
-                <Button type="primary" onClick={async () => {
-                  const res = await mutations.submitRequest.mutateAsync(selected.id)
-                  setSelected(res)
-                  message.success('已提交')
-                }}>提交审批</Button>
+                <Button
+                  type="primary"
+                  icon={<AnimatedIcon name="send" />}
+                  onClick={async () => {
+                    const res = await mutations.submitRequest.mutateAsync(selected.id)
+                    setSelected(res)
+                    message.success('已提交')
+                  }}
+                >
+                  提交审批
+                </Button>
               )}
               {selected.status === 'pending_approval' && (
                 <>
-                  <Button type="primary" onClick={async () => {
-                    const res = await mutations.approveRequest.mutateAsync({ id: selected.id, decision: 'approve' })
-                    setSelected(res)
-                    message.success('已批准')
-                  }}>批准</Button>
-                  <Button danger onClick={async () => {
-                    const res = await mutations.approveRequest.mutateAsync({ id: selected.id, decision: 'reject' })
-                    setSelected(res)
-                    message.success('已驳回')
-                  }}>驳回</Button>
-                  {selected.approvalMode === 'external' && (
-                    <Button onClick={async () => {
-                      const res = await mutations.syncApproval.mutateAsync(selected.id)
+                  <Button
+                    type="primary"
+                    icon={<AnimatedIcon name="check" />}
+                    onClick={async () => {
+                      const res = await mutations.approveRequest.mutateAsync({
+                        id: selected.id,
+                        decision: 'approve',
+                      })
                       setSelected(res)
-                      message.success('已同步外部审批状态')
-                    }}>同步外部审批</Button>
+                      message.success('已批准')
+                    }}
+                  >
+                    批准
+                  </Button>
+                  <Button
+                    danger
+                    onClick={async () => {
+                      const res = await mutations.approveRequest.mutateAsync({
+                        id: selected.id,
+                        decision: 'reject',
+                      })
+                      setSelected(res)
+                      message.success('已驳回')
+                    }}
+                  >
+                    驳回
+                  </Button>
+                  {selected.approvalMode === 'external' && (
+                    <Button
+                      icon={<AnimatedIcon name="refresh-cw" />}
+                      onClick={async () => {
+                        const res = await mutations.syncApproval.mutateAsync(selected.id)
+                        setSelected(res)
+                        message.success('已同步外部审批状态')
+                      }}
+                    >
+                      同步外部审批
+                    </Button>
                   )}
                 </>
               )}
               {(selected.status === 'pending_fulfillment' || selected.status === 'approved') && (
-                <Button type="primary" onClick={() => {
-                  fulfillForm.setFieldsValue({
-                    newAssetId: selected.newAssetId,
-                    oldAssetId: selected.oldAssetId,
-                    oldAssetNextStatus: 'in_stock',
-                  })
-                  setFulfillOpen(true)
-                }}>发放并发送签收单</Button>
+                <Button type="primary" onClick={() => openFulfill(selected)}>
+                  发放并发送签收单
+                </Button>
               )}
               {selected.status === 'pending_signoff' && (
                 <>
-                  <Button onClick={async () => {
-                    await mutations.resendSignoff.mutateAsync(selected.id)
-                    message.success('已重新推送签收提醒')
-                  }}>重发签收提醒</Button>
+                  <Button
+                    onClick={async () => {
+                      await mutations.resendSignoff.mutateAsync(selected.id)
+                      message.success('已重新推送签收提醒')
+                    }}
+                  >
+                    重发签收提醒
+                  </Button>
                   <Link to={`/m/assets/signoff/${selected.id}`}>
                     <Button type="primary">打开 H5 签收页</Button>
                   </Link>
                 </>
               )}
               {selected.status === 'completed' && (
-                <Button href={assetApi.receiptPdfUrl(selected.id)} target="_blank">下载 PDF 签收单</Button>
+                <Button
+                  icon={<AnimatedIcon name="download" />}
+                  href={assetApi.receiptPdfUrl(selected.id)}
+                  target="_blank"
+                >
+                  下载 PDF 签收单
+                </Button>
               )}
             </Space>
-          </Flex>
+          </div>
         ) : null}
       </SplitInspector>
 
@@ -196,16 +417,39 @@ export function AssetRequestsPage() {
       >
         <Form form={createForm} layout="vertical">
           <Form.Item name="requestKind" label="流转类型" rules={[{ required: true }]}>
-            <Select options={Object.entries(REQUEST_KIND_LABELS).map(([value, label]) => ({ value, label }))} />
+            <Select
+              options={Object.entries(REQUEST_KIND_LABELS).map(([value, label]) => ({
+                value,
+                label,
+              }))}
+            />
           </Form.Item>
-          <Form.Item name="targetUserId" label="目标员工 User ID"><Input /></Form.Item>
+          <Form.Item name="targetUserId" label="目标员工 User ID">
+            <Input />
+          </Form.Item>
           <Form.Item name="oldAssetId" label="旧资产">
-            <Select allowClear showSearch options={(assetsQuery.data?.items ?? []).map((a) => ({ value: a.id, label: `${a.assetCode} ${a.name}` }))} />
+            <Select
+              allowClear
+              showSearch
+              options={(assetsQuery.data?.items ?? []).map((a) => ({
+                value: a.id,
+                label: `${a.assetCode} ${a.name}`,
+              }))}
+            />
           </Form.Item>
           <Form.Item name="newAssetId" label="新资产">
-            <Select allowClear showSearch options={(assetsQuery.data?.items ?? []).map((a) => ({ value: a.id, label: `${a.assetCode} ${a.name}` }))} />
+            <Select
+              allowClear
+              showSearch
+              options={(assetsQuery.data?.items ?? []).map((a) => ({
+                value: a.id,
+                label: `${a.assetCode} ${a.name}`,
+              }))}
+            />
           </Form.Item>
-          <Form.Item name="reason" label="原因说明"><Input.TextArea rows={3} /></Form.Item>
+          <Form.Item name="reason" label="原因说明">
+            <Input.TextArea rows={3} />
+          </Form.Item>
         </Form>
       </SplitInspector>
 
@@ -222,7 +466,10 @@ export function AssetRequestsPage() {
               onClick={async () => {
                 if (!selected) return
                 const vals = await fulfillForm.validateFields()
-                const res = await mutations.fulfillRequest.mutateAsync({ id: selected.id, body: vals })
+                const res = await mutations.fulfillRequest.mutateAsync({
+                  id: selected.id,
+                  body: vals,
+                })
                 setSelected(res)
                 setFulfillOpen(false)
                 message.success('已发放，待员工手写签收')
@@ -235,10 +482,24 @@ export function AssetRequestsPage() {
       >
         <Form form={fulfillForm} layout="vertical">
           <Form.Item name="newAssetId" label="发放新资产">
-            <Select allowClear showSearch options={(assetsQuery.data?.items ?? []).map((a) => ({ value: a.id, label: `${a.assetCode} ${a.name}` }))} />
+            <Select
+              allowClear
+              showSearch
+              options={(assetsQuery.data?.items ?? []).map((a) => ({
+                value: a.id,
+                label: `${a.assetCode} ${a.name}`,
+              }))}
+            />
           </Form.Item>
           <Form.Item name="oldAssetId" label="回收旧资产（以旧换新）">
-            <Select allowClear showSearch options={(assetsQuery.data?.items ?? []).map((a) => ({ value: a.id, label: `${a.assetCode} ${a.name}` }))} />
+            <Select
+              allowClear
+              showSearch
+              options={(assetsQuery.data?.items ?? []).map((a) => ({
+                value: a.id,
+                label: `${a.assetCode} ${a.name}`,
+              }))}
+            />
           </Form.Item>
           <Form.Item name="oldAssetNextStatus" label="旧资产去向">
             <Select
@@ -251,6 +512,6 @@ export function AssetRequestsPage() {
           </Form.Item>
         </Form>
       </SplitInspector>
-    </Flex>
+    </div>
   )
 }
