@@ -1,3 +1,4 @@
+import { AnimatedIcon } from '@/components/animated-icon'
 import {
   exchangeOIDCCode,
   fetchPermissionSnapshot,
@@ -5,20 +6,22 @@ import {
 } from '@/features/auth/auth-api'
 import { publishAuthSessionAvailable } from '@/features/auth/auth-session-channel'
 import { normalizeLocalReturnTo, shouldUseDocumentNavigation } from '@/features/auth/return-to'
+import { localeText } from '@/i18n'
 import { findLandingPath } from '@/routes/meta'
 import { usePreferencesStore } from '@/stores/preferences-store'
 import { appBrowserPath, appRouterPath } from '@/utils/app-base'
-import { App, Button, Spin, Typography } from 'antd'
+import { App, Button, Spin } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { AuthStageBrandMark, AuthStageShell } from './auth-stage-shell'
 import './browser-handoff-page.css'
-
-const { Title, Text } = Typography
 
 export function OIDCCallbackPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { message } = App.useApp()
+  const localeCode = usePreferencesStore((state) => state.localeCode)
+  const tr = (zh: string, en: string) => localeText(localeCode, zh, en)
   const [error, setError] = useState<string | null>(null)
   const handledRef = useRef(false)
 
@@ -26,6 +29,7 @@ export function OIDCCallbackPage() {
     if (handledRef.current) return
     handledRef.current = true
 
+    const currentLocale = usePreferencesStore.getState().localeCode
     const code = searchParams.get('code')
     const errorCode = searchParams.get('error')
     const errorMessage = searchParams.get('error_description') || searchParams.get('message')
@@ -34,7 +38,7 @@ export function OIDCCallbackPage() {
       return
     }
     if (!code) {
-      setError('缺少授权码参数')
+      setError(localeText(currentLocale, '缺少授权码参数', 'Missing authorization code'))
       return
     }
 
@@ -59,14 +63,24 @@ export function OIDCCallbackPage() {
             authResult.user.roles,
           ) ??
           '/'
-        message.success('登录成功')
+        message.success(
+          localeText(usePreferencesStore.getState().localeCode, '登录成功', 'Signed in'),
+        )
         if (shouldUseDocumentNavigation(nextPath)) {
           window.location.assign(appBrowserPath(nextPath))
           return
         }
         navigate(nextPath, { replace: true })
       } catch (err: unknown) {
-        setError(err instanceof Error && err.message ? err.message : 'OIDC 登录失败')
+        setError(
+          err instanceof Error && err.message
+            ? err.message
+            : localeText(
+                usePreferencesStore.getState().localeCode,
+                'OIDC 登录失败',
+                'OIDC sign-in failed',
+              ),
+        )
       }
     }
 
@@ -90,40 +104,42 @@ export function OIDCCallbackPage() {
   }
 
   return (
-    <main className="soha-browser-handoff-page">
-      <div className="soha-browser-handoff-bezel">
-        <section className="soha-browser-handoff-card">
-          <div className="soha-browser-handoff-brand" style={{ justifyContent: 'center' }}>
-            <img src={appBrowserPath('/logo.svg')} alt="" />
-            <Text strong>Soha</Text>
-          </div>
-          <div className="soha-oidc-callback-status">
-            {error ? (
-              <>
-                <Title level={4} style={{ margin: 0 }}>
-                  登录失败
-                </Title>
-                <Text role="alert" type="danger">
-                  {error}
-                </Text>
-                <Button
-                  type="primary"
-                  href={appBrowserPath('/login')}
-                  onClick={handleBackToLogin}
-                  style={{ marginTop: 8 }}
-                >
-                  返回登录
-                </Button>
-              </>
-            ) : (
-              <>
-                <Spin size="large" />
-                <Text type="secondary">正在完成登录...</Text>
-              </>
-            )}
-          </div>
-        </section>
+    <AuthStageShell ariaLabelledBy="oidc-callback-title">
+      <AuthStageBrandMark />
+      <div className="soha-oidc-callback-status" aria-live="polite">
+        {error ? (
+          <>
+            <span className="soha-oidc-callback-icon" aria-hidden="true">
+              <AnimatedIcon name="x-circle" />
+            </span>
+            <h1 id="oidc-callback-title">{tr('登录失败', 'Sign-in failed')}</h1>
+            <p role="alert">{error}</p>
+            <Button
+              type="primary"
+              size="large"
+              block
+              href={appBrowserPath('/login')}
+              onClick={handleBackToLogin}
+            >
+              {tr('返回登录', 'Back to sign-in')}
+            </Button>
+          </>
+        ) : (
+          <>
+            <Spin size="large" />
+            <h1 id="oidc-callback-title">{tr('正在完成登录…', 'Completing sign-in…')}</h1>
+            <p>
+              {tr(
+                '正在安全校验你的身份凭据并进入控制台。',
+                'Securely verifying your identity and redirecting you.',
+              )}
+            </p>
+          </>
+        )}
       </div>
-    </main>
+      <footer className="soha-browser-handoff-footer">
+        {tr('Soha 统一身份认证', 'Soha Identity')}
+      </footer>
+    </AuthStageShell>
   )
 }

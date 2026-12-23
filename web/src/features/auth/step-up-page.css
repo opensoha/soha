@@ -1,0 +1,51 @@
+.soha-step-up-heading {
+  text-align: center;
+}
+
+.soha-step-up-heading h1 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.35;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--soha-text-primary);
+}
+
+.soha-step-up-heading p {
+  margin: 8px 0 0;
+  color: var(--soha-text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.soha-step-up-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 96px;
+  color: var(--soha-text-secondary);
+}
+
+.soha-step-up-actions {
+  display: grid;
+  gap: 10px;
+}
+
+.soha-step-up-form .ant-form-item {
+  margin-bottom: 14px;
+}
+
+.soha-step-up-switch.ant-btn {
+  height: auto;
+  padding: 0;
+}
+
+.soha-step-up-footer {
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--soha-hairline);
+  text-align: center;
+  color: var(--soha-text-tertiary);
+  font-size: 12px;
+}

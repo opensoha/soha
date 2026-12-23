@@ -1550,9 +1550,27 @@ func (h *oidcHandler) confirmOIDCLogout(c *gin.Context, sessionID string) bool {
 			writeOIDCError(c, http.StatusServiceUnavailable, "server_error", "oidc logout confirmation is unavailable")
 			return false
 		}
-		c.Header("Content-Security-Policy", "default-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
-		c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(`<!doctype html><html lang="en"><meta charset="utf-8"><title>Confirm sign out</title><body><form method="post" action="/oauth2/logout"><input type="hidden" name="`+
-			tokenField+`" value="`+html.EscapeString(token)+`"><button type="submit">Sign out</button></form></body></html>`))
+		isEn := strings.HasPrefix(strings.ToLower(strings.TrimSpace(strings.Split(c.GetHeader("Accept-Language"), ",")[0])), "en")
+		langAttr, title, heading, desc, submitLabel, footer, copyright := "zh-CN", "确认退出登录", "确认退出 Soha 登录？", "确认后将退出当前浏览器中的 Soha 登录会话。", "确认退出登录", "Soha 统一身份认证 · OAuth 2.0 / OIDC", "© 2026 Soha 版权所有，由项目贡献者设计与开发。"
+		if isEn {
+			langAttr, title, heading, desc, submitLabel, footer, copyright = "en-US", "Confirm sign out", "Sign out of Soha?", "Confirming will end your current Soha session in this browser.", "Sign out", "Soha Identity · OAuth 2.0 / OIDC", "© 2026 Soha. Designed and built by project contributors."
+		}
+		c.Header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+		body := `<!doctype html><html lang="` + langAttr + `"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>` +
+			html.EscapeString(title) + ` · Soha</title><style>` +
+			`:root{color-scheme:light;--bg:#f4f4f4;--paper:#ffffff;--border:#e5e5e5;--hairline:rgba(29,29,31,.065);--ink:#000000;--text:#444444;--muted:#666666;--subtle:#76767d;--primary:#1677ff;--primary-hover:#4096ff;--badge-bg:rgba(22,119,255,.08);--badge-border:rgba(22,119,255,.18);--shadow:0 12px 42px rgba(15,23,42,.14),0 1px 4px rgba(15,23,42,.06)}` +
+			`@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#000000;--paper:#0a0a0a;--border:#2e2e2e;--hairline:rgba(148,163,184,.10);--ink:#ededed;--text:#c2cad5;--muted:#a0a9b6;--subtle:#7c8594;--primary:#1668dc;--primary-hover:#3c89e8;--badge-bg:rgba(22,119,255,.16);--badge-border:rgba(64,150,255,.28);--shadow:0 16px 48px rgba(0,0,0,.58)}}` +
+			`*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:grid;grid-template-rows:minmax(24px,1fr) auto minmax(24px,1fr);justify-items:center;row-gap:12px;min-height:100dvh;padding:20px clamp(16px,4vw,36px);background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}` +
+			`main{grid-row:2;width:min(100%,448px)}.card{display:grid;gap:18px;padding:32px;border-radius:14px;border:1px solid var(--border);background:var(--paper);box-shadow:var(--shadow);text-align:center}` +
+			`.brand{display:flex;justify-content:center}.tile{width:48px;height:48px;border-radius:12px;background:var(--badge-bg);border:1px solid var(--badge-border);display:flex;align-items:center;justify-content:center}.tile svg{width:30px;height:30px;display:block}` +
+			`h1{margin:0;font-size:22px;font-weight:700;line-height:1.35;letter-spacing:-.02em;color:var(--ink)}p{margin:8px 0 0;font-size:13.5px;line-height:1.65;color:var(--muted)}` +
+			`button{width:100%;height:44px;border:0;border-radius:8px;background:var(--primary);color:#fff;font-size:14px;font-weight:600;cursor:pointer}button:hover{background:var(--primary-hover)}` +
+			`footer{padding-top:12px;border-top:1px solid var(--hairline);font-size:12px;color:var(--subtle)}.cp{grid-row:3;align-self:end;font-size:12px;color:var(--text);text-align:center}` +
+			`</style></head><body><main><section class="card"><div class="brand"><span class="tile"><svg viewBox="0 0 400 400" aria-hidden="true"><g fill="var(--primary)"><path d="M52.00 114.55 L200.00 29.10 L348.00 114.55 L264.00 163.05 L264.00 200.00 L230.00 180.37 L230.00 143.42 L280.00 114.55 L200.00 68.36 L120.00 114.55 L170.00 143.42 L170.00 256.58 L120.00 285.45 L200.00 331.64 L280.00 285.45 L230.00 256.58 L264.00 236.95 L314.00 265.82 L314.00 171.13 L348.00 151.50 L348.00 285.45 L200.00 370.90 L52.00 285.45 L136.00 236.95 L136.00 163.05 L86.00 134.18 L86.00 228.87 L52.00 248.50 Z"/><path d="M200.00 180.00 L217.32 190.00 L217.32 210.00 L200.00 220.00 L182.68 210.00 L182.68 190.00 Z"/></g></svg></span></div>` +
+			`<div><h1>` + html.EscapeString(heading) + `</h1><p>` + html.EscapeString(desc) + `</p></div>` +
+			`<form method="post" action="/oauth2/logout"><input type="hidden" name="` + tokenField + `" value="` + html.EscapeString(token) + `"><button type="submit">` + html.EscapeString(submitLabel) + `</button></form>` +
+			`<footer>` + html.EscapeString(footer) + `</footer></section></main><div class="cp">` + html.EscapeString(copyright) + `</div></body></html>`
+		c.Data(http.StatusOK, "text/html; charset=utf-8", []byte(body))
 		return false
 	}
 	if c.Request.Method != http.MethodPost || !confirmation.VerifyOIDCLogoutConfirmation(sessionID, c.PostForm(tokenField)) {

@@ -1,18 +1,22 @@
+import { AnimatedIcon } from '@/components/animated-icon'
 import { ContextFeedback } from '@/components/context-feedback'
 import { providerPortalMFA, requestPasskeyAssertion } from '@/features/provider-portal'
+import { localeText } from '@/i18n'
 import { isApiError } from '@/services/api-error'
-import { LockOutlined, ReloadOutlined, SafetyCertificateOutlined } from '@ant-design/icons'
+import { usePreferencesStore } from '@/stores/preferences-store'
 import type { MFACredential } from '@opensoha/contracts/gen/ts/sohaapi'
-import { Button, Card, Form, Input, Space, Spin, Typography } from 'antd'
+import { Button, Form, Input, Spin } from 'antd'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { AuthStageBrandMark, AuthStageShell } from './auth-stage-shell'
 import { normalizeLocalReturnTo, shouldUseDocumentNavigation } from './return-to'
-
-const { Paragraph, Title } = Typography
+import './step-up-page.css'
 
 export function StepUpPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const localeCode = usePreferencesStore((state) => state.localeCode)
+  const tr = (zh: string, en: string) => localeText(localeCode, zh, en)
   const rawReturnTo = searchParams.get('return_to') || searchParams.get('returnTo')
   const safeReturnTo = useMemo(
     () => normalizeLocalReturnTo(rawReturnTo) || '/portal',
@@ -46,7 +50,15 @@ export function StepUpPage() {
           navigate(`/login?return_to=${encodeURIComponent(currentPath)}`, { replace: true })
           return
         }
-        setLoadFailed(cause instanceof Error ? cause.message : '无法加载安全验证方式，请重试')
+        setLoadFailed(
+          cause instanceof Error
+            ? cause.message
+            : localeText(
+                usePreferencesStore.getState().localeCode,
+                '无法加载安全验证方式，请重试',
+                'Unable to load verification methods, please try again',
+              ),
+        )
       },
     )
     return () => current.abort()
@@ -65,10 +77,16 @@ export function StepUpPage() {
     setError(null)
     try {
       const result = await providerPortalMFA.stepUp({ method: mode, code: code.trim() })
-      if (!result.verified) throw new Error('二次安全验证未通过，请重试')
+      if (!result.verified) {
+        throw new Error(tr('二次安全验证未通过，请重试', 'MFA verification failed, please try again'))
+      }
       completeNavigation()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '验证码错误或已失效，请重试')
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : tr('验证码错误或已失效，请重试', 'Invalid or expired code, please try again'),
+      )
     } finally {
       setPending(false)
     }
@@ -76,7 +94,7 @@ export function StepUpPage() {
 
   const handlePasskeyStepUp = async () => {
     if (!window.PublicKeyCredential || !navigator.credentials) {
-      setError('当前浏览器不支持 Passkey 验证')
+      setError(tr('当前浏览器不支持 Passkey 验证', 'Passkey is not supported in this browser'))
       return
     }
     setPending(true)
@@ -91,10 +109,14 @@ export function StepUpPage() {
         challengeId: options.challengeId,
         webauthn: response,
       })
-      if (!result.verified) throw new Error('Passkey 验证未通过')
+      if (!result.verified) throw new Error(tr('Passkey 验证未通过', 'Passkey verification failed'))
       completeNavigation()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Passkey 验证未完成，请重试')
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : tr('Passkey 验证未完成，请重试', 'Passkey verification incomplete, please try again'),
+      )
     } finally {
       setPending(false)
     }
@@ -105,132 +127,164 @@ export function StepUpPage() {
   const hasAnyFactor = Boolean(credentials && credentials.length > 0)
 
   return (
-    <main
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 24,
-      }}
-    >
-      <Card style={{ width: '100%', maxWidth: 460 }}>
-        <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-          <Space size={10}>
-            <LockOutlined style={{ fontSize: 22 }} />
-            <Title level={4} style={{ margin: 0 }}>
-              二次安全验证（MFA Step-Up）
-            </Title>
-          </Space>
-          <Paragraph type="secondary" style={{ margin: 0 }}>
-            目标应用要求当前会话完成多因素认证。验证完成后将自动返回原请求。
-          </Paragraph>
+    <AuthStageShell ariaLabelledBy="step-up-title">
+      <AuthStageBrandMark />
+      <header className="soha-step-up-heading">
+        <h1 id="step-up-title">
+          {tr('二次安全验证', 'Additional verification')}
+        </h1>
+        <p>
+          {tr(
+            '目标应用要求当前会话完成多因素认证。验证完成后将自动返回原请求。',
+            'The target application requires multi-factor authentication. You will be redirected back once verified.',
+          )}
+        </p>
+      </header>
 
-          {error ? (
-            <ContextFeedback showIcon type="error" title="验证未通过" description={error} />
+      {error ? (
+        <ContextFeedback
+          showIcon
+          icon={<AnimatedIcon name="x-circle" />}
+          type="error"
+          title={tr('验证未通过', 'Verification failed')}
+          description={error}
+        />
+      ) : null}
+
+      {loadFailed ? (
+        <div className="soha-step-up-actions">
+          <ContextFeedback
+            showIcon
+            icon={<AnimatedIcon name="alert-triangle" />}
+            type="error"
+            title={tr('无法加载安全验证方式', 'Unable to load verification methods')}
+            description={loadFailed}
+          />
+          <Button
+            size="large"
+            block
+            icon={<AnimatedIcon name="refresh-cw" />}
+            onClick={() => {
+              setCredentials(null)
+              setLoadFailed(null)
+              setLoadAttempt((attempt) => attempt + 1)
+            }}
+          >
+            {tr('重试', 'Retry')}
+          </Button>
+        </div>
+      ) : credentials === null ? (
+        <div className="soha-step-up-loading" role="status">
+          <Spin />
+          <span>{tr('正在读取已绑定的验证方式…', 'Loading enrolled verification methods…')}</span>
+        </div>
+      ) : !hasAnyFactor ? (
+        <div className="soha-step-up-actions">
+          <ContextFeedback
+            showIcon
+            icon={<AnimatedIcon name="alert-triangle" />}
+            type="warning"
+            title={tr('尚未绑定多因素认证方式', 'No MFA method enrolled')}
+            description={tr(
+              '请先前往安全设置绑定认证器（TOTP）或 Passkey，然后再重新访问目标应用。',
+              'Set up an authenticator app (TOTP) or Passkey in Security Settings, then try again.',
+            )}
+          />
+          <Button
+            type="primary"
+            size="large"
+            block
+            icon={<AnimatedIcon name="shield" />}
+            onClick={() =>
+              navigate(
+                `/portal/profile?tab=security&return_to=${encodeURIComponent(safeReturnTo)}`,
+              )
+            }
+          >
+            {tr('前往绑定多因素认证', 'Set up MFA')}
+          </Button>
+        </div>
+      ) : (
+        <div className="soha-step-up-actions">
+          {hasWebAuthn ? (
+            <Button
+              block
+              size="large"
+              type={!hasTOTP ? 'primary' : 'default'}
+              disabled={pending || !window.PublicKeyCredential || !navigator.credentials}
+              loading={pending}
+              onClick={() => void handlePasskeyStepUp()}
+            >
+              {tr('使用 Passkey 验证', 'Verify with Passkey')}
+            </Button>
           ) : null}
 
-          {loadFailed ? (
-            <Space orientation="vertical" size={12} style={{ width: '100%' }}>
-              <ContextFeedback
-                showIcon
-                type="error"
-                title="无法加载安全验证方式"
-                description={loadFailed}
-              />
-              <Button
-                icon={<ReloadOutlined />}
-                onClick={() => {
-                  setCredentials(null)
-                  setLoadFailed(null)
-                  setLoadAttempt((attempt) => attempt + 1)
-                }}
-              >
-                重试
-              </Button>
-            </Space>
-          ) : credentials === null ? (
-            <div style={{ textAlign: 'center', padding: '24px 0' }}>
-              <Spin description="正在读取已绑定的验证方式" />
-            </div>
-          ) : !hasAnyFactor ? (
-            <Space orientation="vertical" size={12} style={{ width: '100%' }}>
-              <ContextFeedback
-                showIcon
-                type="warning"
-                title="尚未绑定多因素认证方式"
-                description="请先前往安全设置绑定认证器（TOTP）或 Passkey，然后再重新访问目标应用。"
-              />
-              <Button
-                type="primary"
-                icon={<SafetyCertificateOutlined />}
-                onClick={() =>
-                  navigate(
-                    `/portal/profile?tab=security&return_to=${encodeURIComponent(safeReturnTo)}`,
-                  )
+          {hasTOTP || mode === 'recovery_code' ? (
+            <Form
+              layout="vertical"
+              className="soha-step-up-form"
+              onFinish={(values) => void handleCodeSubmit(values)}
+            >
+              <Form.Item
+                label={
+                  mode === 'recovery_code'
+                    ? tr('恢复码', 'Recovery code')
+                    : tr('认证器 6 位动态码', '6-digit authenticator code')
                 }
+                name="code"
+                rules={[{ required: true, message: tr('请输入验证码', 'Enter the verification code') }]}
               >
-                前往绑定多因素认证
-              </Button>
-            </Space>
-          ) : (
-            <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-              {hasWebAuthn ? (
-                <Button
-                  block
+                <Input
                   size="large"
-                  type={!hasTOTP ? 'primary' : 'default'}
-                  disabled={pending || !window.PublicKeyCredential || !navigator.credentials}
-                  loading={pending}
-                  onClick={() => void handlePasskeyStepUp()}
-                >
-                  使用 Passkey 验证
+                  autoComplete="one-time-code"
+                  disabled={pending}
+                  maxLength={mode === 'recovery_code' ? 128 : 12}
+                  placeholder={
+                    mode === 'recovery_code'
+                      ? tr('输入恢复码', 'Enter recovery code')
+                      : tr('例如 123456', 'e.g. 123456')
+                  }
+                />
+              </Form.Item>
+              <div className="soha-step-up-actions">
+                <Button type="primary" size="large" block htmlType="submit" loading={pending}>
+                  {tr('验证并继续', 'Verify and continue')}
                 </Button>
-              ) : null}
-
-              {hasTOTP || mode === 'recovery_code' ? (
-                <Form layout="vertical" onFinish={(values) => void handleCodeSubmit(values)}>
-                  <Form.Item
-                    label={mode === 'recovery_code' ? '恢复码' : '认证器 6 位动态码'}
-                    name="code"
-                    rules={[{ required: true, message: '请输入验证码' }]}
+                {mode === 'totp' || hasTOTP ? (
+                  <Button
+                    type="text"
+                    size="large"
+                    block
+                    className="soha-step-up-switch"
+                    disabled={pending}
+                    onClick={() =>
+                      setMode((prev) => (prev === 'totp' ? 'recovery_code' : 'totp'))
+                    }
                   >
-                    <Input
-                      autoComplete="one-time-code"
-                      disabled={pending}
-                      maxLength={mode === 'recovery_code' ? 128 : 12}
-                      placeholder={mode === 'recovery_code' ? '输入恢复码' : '例如 123456'}
-                    />
-                  </Form.Item>
-                  <Space style={{ width: '100%', justifyContent: 'space-between' }}>
-                    {mode === 'totp' || hasTOTP ? (
-                      <Button
-                        type="link"
-                        style={{ padding: 0 }}
-                        disabled={pending}
-                        onClick={() =>
-                          setMode((prev) => (prev === 'totp' ? 'recovery_code' : 'totp'))
-                        }
-                      >
-                        {mode === 'totp' ? '改用恢复码验证' : '改用认证器验证'}
-                      </Button>
-                    ) : (
-                      <span />
-                    )}
-                    <Button type="primary" htmlType="submit" loading={pending}>
-                      验证并继续
-                    </Button>
-                  </Space>
-                </Form>
-              ) : (
-                <Button type="link" style={{ padding: 0 }} onClick={() => setMode('recovery_code')}>
-                  使用恢复码验证
-                </Button>
-              )}
-            </Space>
+                    {mode === 'totp'
+                      ? tr('改用恢复码验证', 'Use recovery code instead')
+                      : tr('改用认证器验证', 'Use authenticator app instead')}
+                  </Button>
+                ) : null}
+              </div>
+            </Form>
+          ) : (
+            <Button
+              type="text"
+              size="large"
+              block
+              className="soha-step-up-switch"
+              onClick={() => setMode('recovery_code')}
+            >
+              {tr('使用恢复码验证', 'Use recovery code')}
+            </Button>
           )}
-        </Space>
-      </Card>
-    </main>
+        </div>
+      )}
+
+      <footer className="soha-step-up-footer">
+        {tr('Soha 安全验证 · MFA Step-Up', 'Soha Security · MFA Step-Up')}
+      </footer>
+    </AuthStageShell>
   )
 }

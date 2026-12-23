@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { usePreferencesStore } from '@/stores/preferences-store'
 import { BrowserHandoffPage } from './browser-handoff-page'
 import { completeBrowserHandoff, inspectBrowserHandoff } from './browser-handoff-api'
 
@@ -75,6 +76,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  usePreferencesStore.setState({ themeMode: 'light', localeCode: 'zh_CN' })
   vi.mocked(inspectBrowserHandoff).mockResolvedValue({
     status: 'pending',
     expiresAt: '2026-08-31T01:01:00Z',
@@ -156,5 +158,21 @@ describe('browser handoff page', () => {
     expect(container.textContent).toContain('继续登录')
     expect(continueButton?.isConnected).toBe(true)
     expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it('uses AuthStageShell with no top-right controls and follows en_US locale', async () => {
+    usePreferencesStore.setState({ themeMode: 'dark', localeCode: 'en_US' })
+    const { container } = await renderPage()
+    await waitForText(container, 'OpenSoha')
+
+    expect(container.querySelector('.soha-auth-shell')).not.toBeNull()
+    expect(container.querySelector('.soha-browser-handoff-theme-toggle')).toBeNull()
+    expect(container.querySelector('.soha-auth-theme-toggle')).toBeNull()
+    expect(container.querySelector('.soha-auth-locale-toggle')).toBeNull()
+    expect(container.querySelector('.soha-auth-stage-dual-brand')).not.toBeNull()
+    expect(container.textContent).toContain('Continue in browser')
+    expect(container.textContent).toContain('Soha Connect account')
+    expect(container.textContent).toContain('Continue sign-in')
+    expect(container.textContent).toContain('Cancel')
   })
 })
