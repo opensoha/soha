@@ -83,10 +83,11 @@ type Service struct {
 	publicAccessURL       func() string
 	outpostRuntimeControl OutpostRuntimeControl
 	jwksCache             *jwksCacheState
-	proxyMem              *proxyMemoryStore
-	backchannelClient     *http.Client
-	backchannelSync       bool
-	backchannelSem        chan struct{}
+	proxyMem                  *proxyMemoryStore
+	backchannelClient         *http.Client
+	backchannelSync           bool
+	backchannelFallbackIssuer string
+	backchannelSem            chan struct{}
 }
 
 func (s *Service) SetPublicAccessURL(accessURL func() string) { s.publicAccessURL = accessURL }

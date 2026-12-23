@@ -1,13 +1,8 @@
+import { AnimatedIcon } from '@/components/animated-icon'
 import { ContextFeedback } from '@/components/context-feedback'
 import { useInlineApiError } from '@/components/request-feedback'
 import { isApiError } from '@/services/api-error'
 import { useAuthStore } from '@/stores/auth-store'
-import {
-  CheckCircleOutlined,
-  ExclamationCircleOutlined,
-  GlobalOutlined,
-  UserOutlined,
-} from '@ant-design/icons'
 import { Button, Spin, Tag } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -206,7 +201,7 @@ export function OIDCConsentPage({
       ) : !consent ? (
         <ContextFeedback
           showIcon
-          icon={<ExclamationCircleOutlined />}
+          icon={<AnimatedIcon name="alert-triangle" />}
           type="error"
           title="无法继续授权"
           description={error?.message || '授权请求不可用，请返回目标应用重新发起。'}
@@ -217,7 +212,7 @@ export function OIDCConsentPage({
             <h1 id="oidc-consent-title">允许 {consent.applicationName} 访问你的 Soha 账号？</h1>
             {consent.applicationDescription ? <p>{consent.applicationDescription}</p> : null}
             <div className="soha-oidc-consent-host">
-              <GlobalOutlined aria-hidden="true" />
+              <AnimatedIcon name="globe" />
               <span>授权后将跳转至 {consent.redirectHost}</span>
             </div>
           </header>
@@ -229,7 +224,7 @@ export function OIDCConsentPage({
           <div className="soha-oidc-consent-account">
             <div className="soha-oidc-consent-account-main">
               <span className="soha-oidc-consent-account-icon" aria-hidden="true">
-                <UserOutlined />
+                <AnimatedIcon name="identity" />
               </span>
               <span className="soha-oidc-consent-account-meta">
                 <strong>{consent.user.displayName || consent.user.userName}</strong>
@@ -246,7 +241,7 @@ export function OIDCConsentPage({
                 const isNewScope = hasPreviousGrant && !previousScopes.has(scope)
                 return (
                   <li key={scope} className="soha-oidc-consent-scope-item">
-                    <CheckCircleOutlined className="soha-oidc-consent-scope-check" aria-hidden="true" />
+                    <AnimatedIcon name="check-circle" className="soha-oidc-consent-scope-check" />
                     <span className="soha-oidc-consent-scope-text">
                       <span className="soha-oidc-consent-scope-label">
                         <span>{meta.label}</span>

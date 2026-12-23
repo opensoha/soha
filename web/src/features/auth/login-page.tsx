@@ -1,4 +1,5 @@
 import { AmbientSkyCanvas } from '@/components/ambient-sky-canvas'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { ContextFeedback } from '@/components/context-feedback'
 import { ReadFeedback, useInlineApiError } from '@/components/request-feedback'
 import {
@@ -33,9 +34,7 @@ import {
   DingtalkOutlined,
   DoubleRightOutlined,
   LockOutlined,
-  MoonOutlined,
   SafetyCertificateOutlined,
-  SunOutlined,
   UserOutlined,
   WarningOutlined,
   WechatWorkOutlined,
@@ -477,7 +476,7 @@ export function LoginPage() {
       <Button
         type="text"
         className="soha-auth-theme-toggle"
-        icon={resolvedThemeMode === 'dark' ? <SunOutlined /> : <MoonOutlined />}
+        icon={<AnimatedIcon name={resolvedThemeMode === 'dark' ? 'sun' : 'moon'} />}
         aria-label={resolvedThemeMode === 'dark' ? '切换浅色模式' : '切换深色模式'}
         onClick={toggleThemeMode}
       />

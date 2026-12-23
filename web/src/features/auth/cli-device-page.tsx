@@ -1,3 +1,4 @@
+import { AnimatedIcon } from '@/components/animated-icon'
 import { ContextFeedback } from '@/components/context-feedback'
 import { useInlineApiError } from '@/components/request-feedback'
 import { isApiError } from '@/services/api-error'
@@ -5,14 +6,6 @@ import { useAuthStore } from '@/stores/auth-store'
 import { writeOutcomeUnknown } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
 import type { CLIDeviceDecisionRequest } from '@opensoha/contracts/gen/ts/sohaapi'
-import {
-  CheckOutlined,
-  CloseOutlined,
-  CodeOutlined,
-  DesktopOutlined,
-  ExclamationOutlined,
-  UserOutlined,
-} from '@ant-design/icons'
 import { Button, Form, Input, Spin } from 'antd'
 import type { FormInstance } from 'antd'
 import { useEffect, useRef, useState } from 'react'
@@ -447,11 +440,11 @@ export function CLIDevicePage({
               aria-hidden="true"
             >
               {phase === 'approved' ? (
-                <CheckOutlined />
+                <AnimatedIcon name="check-circle" />
               ) : phase === 'denied' ? (
-                <CloseOutlined />
+                <AnimatedIcon name="x-circle" />
               ) : (
-                <ExclamationOutlined />
+                <AnimatedIcon name="alert-triangle" />
               )}
             </div>
           ) : null}
@@ -509,7 +502,7 @@ export function CLIDevicePage({
         ) : (
           <>
             <div className="soha-cli-device-account">
-              <UserOutlined aria-hidden="true" />
+              <AnimatedIcon name="identity" />
               <span>
                 <span className="soha-cli-device-account-label">授权账号</span>
                 <strong>{account}</strong>
@@ -542,9 +535,9 @@ export function CLIDevicePage({
               <>
                 <div className="soha-cli-device-request">
                   {activeClientId === 'soha-work' || activeClientId === 'soha-connect' ? (
-                    <DesktopOutlined className="soha-cli-device-terminal" aria-hidden="true" />
+                    <AnimatedIcon name="desktop" className="soha-cli-device-terminal" />
                   ) : (
-                    <CodeOutlined className="soha-cli-device-terminal" aria-hidden="true" />
+                    <AnimatedIcon name="code" className="soha-cli-device-terminal" />
                   )}
                   <div>
                     <span className="soha-cli-device-account-label">{copy.requestTargetLabel}</span>
@@ -632,9 +625,9 @@ export function CLIDevicePage({
               <>
                 <div className="soha-cli-device-request">
                   {activeClientId === 'soha-work' || activeClientId === 'soha-connect' ? (
-                    <DesktopOutlined className="soha-cli-device-terminal" aria-hidden="true" />
+                    <AnimatedIcon name="desktop" className="soha-cli-device-terminal" />
                   ) : (
-                    <CodeOutlined className="soha-cli-device-terminal" aria-hidden="true" />
+                    <AnimatedIcon name="code" className="soha-cli-device-terminal" />
                   )}
                   <div>
                     <span className="soha-cli-device-account-label">{copy.requestTargetLabel}</span>

@@ -647,6 +647,7 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 	}
 	networkAccessService.SetMihomoBundleValidator(proxyWorkspace.bundles)
 	deliveryCore.identityProvider.SetPublicAccessURL(runtimeConfigService.AccessURL)
+	deliveryCore.identityProvider.SetBackchannelFallbackIssuer(defaultBackchannelFallbackIssuer(cfg.HTTP))
 	identityService.SetSessionRevocationHook(func(hookCtx context.Context, userID, sessionID string) {
 		deliveryCore.identityProvider.NotifyPlatformSessionRevoked(hookCtx, "", userID, sessionID)
 	})
@@ -1082,6 +1083,16 @@ func firstNonEmpty(values ...string) string {
 		if strings.TrimSpace(value) != "" {
 			return strings.TrimSpace(value)
 		}
+	}
+	return ""
+}
+
+func defaultBackchannelFallbackIssuer(httpCfg cfgpkg.HTTPConfig) string {
+	if value := strings.TrimSpace(httpCfg.AccessURL); value != "" {
+		return value
+	}
+	if addr := strings.TrimSpace(httpCfg.Addr); strings.HasPrefix(addr, ":") {
+		return "http://127.0.0.1" + addr
 	}
 	return ""
 }

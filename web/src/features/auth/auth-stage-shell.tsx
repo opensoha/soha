@@ -1,4 +1,5 @@
 import { AmbientSkyCanvas } from '@/components/ambient-sky-canvas'
+import { AnimatedIcon } from '@/components/animated-icon'
 import { usePreferencesStore } from '@/stores/preferences-store'
 import { resolveThemeMode } from '@/theme/app-theme'
 import { appBrowserPath, appRouterPath } from '@/utils/app-base'
@@ -7,7 +8,7 @@ import {
   readStoredBrandingSettings,
   resolveBrandingLogos,
 } from '@/utils/branding'
-import { AppstoreOutlined, MoonOutlined, SunOutlined, SwapOutlined } from '@ant-design/icons'
+import { SwapOutlined } from '@ant-design/icons'
 import { Button, Card } from 'antd'
 import type { ReactNode } from 'react'
 import './auth-stage-shell.css'
@@ -33,7 +34,7 @@ export function AuthStageShell({ ariaLabelledBy, cardClassName, children }: Auth
         type="text"
         className="soha-auth-theme-toggle"
         aria-label={resolvedTheme === 'dark' ? '切换浅色模式' : '切换深色模式'}
-        icon={resolvedTheme === 'dark' ? <SunOutlined /> : <MoonOutlined />}
+        icon={<AnimatedIcon name={resolvedTheme === 'dark' ? 'sun' : 'moon'} />}
         onClick={() => setThemeMode(resolvedTheme === 'dark' ? 'light' : 'dark')}
       />
       <main className="soha-auth-layout soha-auth-stage-bezel">
@@ -91,7 +92,7 @@ export function AuthStageDualBrandMark({
         <SwapOutlined />
       </span>
       <span className="soha-auth-stage-brand-badge is-app" title={appName}>
-        {appIconUrl ? <img src={appIconUrl} alt="" /> : <AppstoreOutlined />}
+        {appIconUrl ? <img src={appIconUrl} alt="" /> : <AnimatedIcon name="layout-grid" />}
       </span>
     </div>
   )

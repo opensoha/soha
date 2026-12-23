@@ -40,6 +40,10 @@ func (s *Service) SetBackchannelLogoutSyncForTest(sync bool) {
 	s.backchannelSync = sync
 }
 
+func (s *Service) SetBackchannelFallbackIssuer(issuer string) {
+	s.backchannelFallbackIssuer = strings.TrimSpace(issuer)
+}
+
 func (s *Service) NotifyPlatformSessionRevoked(ctx context.Context, issuer, userID, platformSessionID string) {
 	platformSessionID = strings.TrimSpace(platformSessionID)
 	if platformSessionID == "" {
@@ -78,9 +82,11 @@ func (s *Service) resolveBackchannelIssuer(issuer string) string {
 		return normalized
 	}
 	if s.publicAccessURL != nil {
-		return normalizeIssuer(s.publicAccessURL())
+		if normalized := normalizeIssuer(s.publicAccessURL()); normalized != "" {
+			return normalized
+		}
 	}
-	return ""
+	return normalizeIssuer(s.backchannelFallbackIssuer)
 }
 
 func (s *Service) backchannelHTTPClient() *http.Client {

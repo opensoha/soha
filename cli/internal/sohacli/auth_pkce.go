@@ -458,116 +458,121 @@ func renderCLICallbackPage(variant cliCallbackPageVariant) string {
 <style>
 :root {
   color-scheme: light dark;
-  --bg: #ffffff;
-  --tile-bg: #fafafa;
-  --tile-border: #eaeaea;
+  --bg: #f4f7fb;
+  --wash-a: rgba(22, 119, 255, 0.14);
+  --wash-b: rgba(56, 189, 248, 0.12);
+  --paper: #ffffff;
+  --border: #e4e7ec;
+  --hairline: rgba(15, 23, 42, 0.08);
   --text: #0f172a;
   --muted: #52525b;
   --subtle: #71717a;
-  --primary: #1677ff;
-  --glow-opacity: 0.14;
-  --shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+  --badge-bg: rgba(22, 119, 255, 0.08);
+  --badge-border: rgba(22, 119, 255, 0.18);
+  --shadow-float: 0 18px 42px -18px rgba(15, 23, 42, 0.14), 0 4px 12px -4px rgba(15, 23, 42, 0.06);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0a0a0a;
-    --tile-bg: #161616;
-    --tile-border: #262626;
-    --text: #ededed;
+    --bg: #0c1118;
+    --wash-a: rgba(22, 119, 255, 0.22);
+    --wash-b: rgba(56, 189, 248, 0.14);
+    --paper: #141922;
+    --border: rgba(255, 255, 255, 0.1);
+    --hairline: rgba(255, 255, 255, 0.08);
+    --text: #f1f5f9;
     --muted: #a1a1aa;
     --subtle: #71717a;
-    --primary: #1668dc;
-    --glow-opacity: 0.24;
-    --shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+    --badge-bg: rgba(22, 119, 255, 0.16);
+    --badge-border: rgba(64, 150, 255, 0.28);
+    --shadow-float: 0 22px 48px -18px rgba(0, 0, 0, 0.6), 0 4px 14px -4px rgba(0, 0, 0, 0.35);
   }
 }
 * { box-sizing: border-box; }
 html, body { height: 100%%; margin: 0; }
 body {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(24px, 1fr) auto minmax(24px, 1fr);
+  justify-items: center;
+  row-gap: 12px;
   min-height: 100dvh;
-  padding: 24px;
-  overflow: hidden;
-  background: var(--bg);
+  padding: 20px clamp(16px, 4vw, 36px);
+  background:
+    radial-gradient(64%% 52%% at 18%% 16%%, var(--wash-a), transparent 60%%),
+    radial-gradient(56%% 48%% at 84%% 82%%, var(--wash-b), transparent 62%%),
+    var(--bg);
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
 }
-body::before {
-  content: "";
-  position: fixed;
-  top: -160px;
-  left: 50%%;
-  transform: translateX(-50%%);
-  width: 640px;
-  height: 320px;
-  border-radius: 999px;
-  background: radial-gradient(circle, var(--primary) 0%%, transparent 70%%);
-  filter: blur(72px);
-  opacity: var(--glow-opacity);
-  pointer-events: none;
-  z-index: 0;
-}
 main {
-  position: relative;
-  z-index: 1;
-  width: 100%%;
-  max-width: 420px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  grid-row: 2;
+  width: min(100%%, 448px);
+}
+.card {
+  display: grid;
+  gap: 18px;
+  padding: 32px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--paper);
+  box-shadow: var(--shadow-float);
   text-align: center;
 }
+.brand-row { display: flex; justify-content: center; }
 .brand-tile {
   position: relative;
-  width: 68px;
-  height: 68px;
-  border-radius: 18px;
-  background: var(--tile-bg);
-  border: 1px solid var(--tile-border);
-  box-shadow: var(--shadow);
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--badge-bg);
+  border: 1px solid var(--badge-border);
+  box-shadow: 0 2px 8px rgba(22, 119, 255, 0.12);
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 12px;
 }
-.brand-mark { width: 40px; height: 40px; display: block; }
+.brand-mark { width: 30px; height: 30px; display: block; }
 .status-badge {
   position: absolute;
-  right: -5px;
-  bottom: -5px;
-  width: 24px;
-  height: 24px;
+  right: -6px;
+  bottom: -6px;
+  width: 20px;
+  height: 20px;
   border-radius: 999px;
   background: %s;
-  border: 2px solid var(--bg);
+  border: 2px solid var(--paper);
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.status-badge svg { width: 13px; height: 13px; display: block; }
-.brand-name { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: -0.01em; margin-bottom: 20px; }
-h1 { margin: 0 0 10px; font-size: 24px; font-weight: 600; line-height: 1.25; letter-spacing: -0.025em; }
-.subtitle { margin: 0 0 8px; font-size: 14px; line-height: 1.65; color: var(--muted); }
-.en-note { margin: 0 0 20px; font-size: 12px; line-height: 1.5; color: var(--subtle); }
-.tip { margin: 0; font-size: 12px; line-height: 1.5; color: var(--subtle); }
+.status-badge svg { width: 11px; height: 11px; display: block; }
+.heading h1 { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.35; letter-spacing: -0.02em; }
+.subtitle { margin: 8px 0 0; font-size: 13.5px; line-height: 1.65; color: var(--muted); }
+.tip { margin: 0; font-size: 12px; line-height: 1.6; color: var(--subtle); }
+.card-footer { margin: 0; padding-top: 12px; border-top: 1px solid var(--hairline); font-size: 12px; color: var(--subtle); }
+.copyright { grid-row: 3; align-self: end; width: 100%%; font-size: 12px; line-height: 1.5; color: var(--muted); text-align: center; }
 </style>
 </head>
 <body>
 <main>
-  <div class="brand-tile">
-    <svg class="brand-mark" viewBox="0 0 400 400" aria-hidden="true"><g fill="#1677ff">%s</g></svg>
-    <span class="status-badge" aria-hidden="true">%s</span>
-  </div>
-  <div class="brand-name">Soha</div>
-  <h1>%s</h1>
-  <p class="subtitle">%s</p>
-  <p class="en-note">%s</p>
-  <p class="tip">%s</p>
+  <section class="card" aria-labelledby="callback-title">
+    <div class="brand-row">
+      <div class="brand-tile">
+        <svg class="brand-mark" viewBox="0 0 400 400" aria-hidden="true"><g fill="#1677ff">%s</g></svg>
+        <span class="status-badge" aria-hidden="true">%s</span>
+      </div>
+    </div>
+    <header class="heading">
+      <h1 id="callback-title">%s</h1>
+      <p class="subtitle">%s</p>
+    </header>
+    <p class="tip">%s</p>
+    <footer class="card-footer">Soha CLI · 设备授权</footer>
+  </section>
 </main>
+<div class="copyright">© 2026 Soha 版权所有，由项目贡献者设计与开发。</div>
 </body>
 </html>`,
 		html.EscapeString(copy.title),
@@ -577,7 +582,6 @@ h1 { margin: 0 0 10px; font-size: 24px; font-weight: 600; line-height: 1.25; let
 		copy.badgeSVG,
 		html.EscapeString(copy.title),
 		html.EscapeString(copy.subtitle),
-		html.EscapeString(copy.enNote),
 		html.EscapeString(copy.tip),
 	)
 }

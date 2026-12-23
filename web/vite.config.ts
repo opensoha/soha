@@ -258,6 +258,13 @@ export default defineConfig(() => ({
               target: apiProxyTarget,
               changeOrigin: true,
               rewrite: (path: string) => path.slice(prefix.length),
+              bypass: (req) => {
+                const reqPath = (req.url || '').split('?')[0]
+                if (reqPath === prefix + '/oauth2/consent' || reqPath === prefix + '/oauth2/consent/') {
+                  return prefix + '/index.html'
+                }
+                return undefined
+              },
             },
             [prefix + '/saml2']: {
               target: apiProxyTarget,
