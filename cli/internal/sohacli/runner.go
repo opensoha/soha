@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -41,6 +42,12 @@ type Runtime struct {
 	StreamingContext func(context.Context) (context.Context, context.CancelFunc)
 	// Scoped fault injection for credential commit durability; production uses saveConfig.
 	credentialConfigWrite func(string, Config) error
+	// Optional test hooks for environment-aware login detection and loopback binding.
+	isTerminalInput func() bool
+	lookupEnv       func(string) string
+	goos            string
+	isContainer     func() bool
+	listenLoopback  func() (net.Listener, error)
 }
 
 func Run(ctx context.Context, args []string, rt Runtime) int {

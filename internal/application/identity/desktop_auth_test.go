@@ -10,6 +10,7 @@ import (
 	"time"
 
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
+	appaccess "github.com/opensoha/soha/internal/application/access"
 	domainsettings "github.com/opensoha/soha/internal/domain/settings"
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
 	"github.com/opensoha/soha/internal/platform/appconfig"
@@ -417,4 +418,152 @@ func TestDesktopAuthSohaWebConsentDenyRedirectsWithError(t *testing.T) {
 	if len(repo.sessionsByID) != 1 {
 		t.Fatalf("deny must not create extra session, got %d", len(repo.sessionsByID))
 	}
+}
+
+func TestDesktopAuthSohaCLIPKCEIssuesCLIV2SessionWithPermissionsAndGovernedAI(t *testing.T) {
+	service, _, principal, access := newGovernedCLIDeviceTestService(
+		t,
+		[]string{appaccess.PermAIGatewayInvoke, "platform.clusters.view"},
+		"codex",
+		"soha",
+	)
+	verifier := strings.Repeat("c", 43)
+	attempt, err := service.CreateDesktopAuthAttempt(t.Context(), domainidentity.DesktopAuthAttemptCreate{
+		ProviderID:          "soha",
+		ClientID:            "soha-cli",
+		DeviceName:          "Dev Terminal",
+		ClientVersion:       "0.2.6",
+		RedirectURI:         "http://127.0.0.1:49152/callback/abcdefghijklmnop",
+		CodeChallenge:       desktopCodeChallenge(verifier),
+		CodeChallengeMethod: "S256",
+		PermissionKeys:      []string{appaccess.PermAIGatewayInvoke},
+		AccessMode:          domainidentity.CredentialAccessModeGatewayOnly,
+		GovernedAI: &domainidentity.GovernedAIBinding{
+			Mode:       "gateway_only",
+			AIClientID: "codex",
+			SkillID:    "soha",
+		},
+	})
+	if err != nil {
+		t.Fatalf("CreateDesktopAuthAttempt(soha-cli) error = %v", err)
+	}
+	redirectToWeb, err := service.BeginDesktopAuthAttemptWithOrigin(t.Context(), attempt.AttemptID, "")
+	if err != nil {
+		t.Fatalf("BeginDesktopAuthAttemptWithOrigin() error = %v", err)
+	}
+	parsedWeb, err := url.Parse(redirectToWeb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	frag, _ := url.ParseQuery(parsedWeb.Fragment)
+	consentToken := frag.Get("consent")
+	if frag.Get("client") != "soha-cli" || consentToken == "" {
+		t.Fatalf("unexpected web redirect fragment = %q", parsedWeb.Fragment)
+	}
+	view, err := service.InspectDesktopWebConsent(
+		t.Context(), principal, access, "https://soha.example", "",
+		domainidentity.DesktopWebConsentInspect{ConsentToken: consentToken},
+	)
+	if err != nil {
+		t.Fatalf("InspectDesktopWebConsent() error = %v", err)
+	}
+	if view.ClientID != "soha-cli" || view.AccessMode != domainidentity.CredentialAccessModeGatewayOnly || view.GovernedAI == nil || view.GovernedAI.AIClientID != "codex" || len(view.PermissionKeys) != 1 || view.SessionAbsoluteExpiresIn <= 0 {
+		t.Fatalf("unexpected CLI consent view = %#v", view)
+	}
+	decision, err := service.DecideDesktopWebConsent(
+		t.Context(), principal, access, "https://soha.example", "",
+		domainidentity.DesktopWebConsentDecision{ConsentToken: consentToken, Decision: "approve"},
+	)
+	if err != nil || decision.Status != "approved" {
+		t.Fatalf("DecideDesktopWebConsent() = (%#v, %v)", decision, err)
+	}
+	code := callbackCodeFromRedirect(t, decision.RedirectURL)
+	result, err := service.ConsumeDesktopAuthAttempt(t.Context(), attempt.AttemptID, code, verifier)
+	if err != nil {
+		t.Fatalf("ConsumeDesktopAuthAttempt(soha-cli) error = %v", err)
+	}
+	if result.Tokens.ProtocolVersion != 2 || result.Tokens.CredentialKind != "session" || result.Tokens.RefreshExpiresAt == nil || result.Tokens.SessionAbsoluteExpiresAt == nil || !strings.HasPrefix(result.Tokens.RefreshToken, cliRefreshPrefix) {
+		t.Fatalf("expected cli_v2 token set, got %#v", result.Tokens)
+	}
+	if result.User.GovernedAI == nil || result.User.GovernedAI.AIClientID != "codex" || result.User.GovernedAI.SkillID != "soha" {
+		t.Fatalf("expected governed AI binding on issued CLI session, got %#v", result.User.GovernedAI)
+	}
+	if len(result.User.PermissionKeys) != 1 || result.User.PermissionKeys[0] != appaccess.PermAIGatewayInvoke {
+		t.Fatalf("expected permission ceiling [%s], got %#v", appaccess.PermAIGatewayInvoke, result.User.PermissionKeys)
+	}
+}
+
+func TestDesktopAuthSohaCLIPKCERejectionsAndOptions(t *testing.T) {
+	t.Run("options omit password and advertise browser_pkce", func(t *testing.T) {
+		service, _, _, _ := newGovernedCLIDeviceTestService(t, []string{"platform.clusters.view"}, "codex", "soha")
+		opts := service.CLIAuthOptions(t.Context())
+		if !opts.Enabled || opts.ProtocolVersion != 2 {
+			t.Fatalf("unexpected CLIAuthOptions = %#v", opts)
+		}
+		got := strings.Join(opts.SupportedMethods, ",")
+		if got != "key,browser_pkce,device_code" {
+			t.Fatalf("SupportedMethods = %q, want key,browser_pkce,device_code", got)
+		}
+		service.cfg.CLI.Enabled = false
+		disabledOpts := service.CLIAuthOptions(t.Context())
+		if strings.Join(disabledOpts.SupportedMethods, ",") != "key" {
+			t.Fatalf("disabled SupportedMethods = %#v, want [key]", disabledOpts.SupportedMethods)
+		}
+	})
+
+	t.Run("rejects governed AI without ai.gateway.invoke", func(t *testing.T) {
+		service, _, principal, access := newGovernedCLIDeviceTestService(t, []string{"platform.clusters.view"}, "codex", "soha")
+		verifier := strings.Repeat("e", 43)
+		attempt, err := service.CreateDesktopAuthAttempt(t.Context(), domainidentity.DesktopAuthAttemptCreate{
+			ProviderID: "soha", ClientID: "soha-cli", RedirectURI: "http://127.0.0.1:49152/callback/abcdefghijklmnop",
+			CodeChallenge: desktopCodeChallenge(verifier), CodeChallengeMethod: "S256",
+			AccessMode: domainidentity.CredentialAccessModeGatewayOnly,
+			GovernedAI: &domainidentity.GovernedAIBinding{Mode: "gateway_only", AIClientID: "codex", SkillID: "soha"},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		redirectToWeb, err := service.BeginDesktopAuthAttemptWithOrigin(t.Context(), attempt.AttemptID, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		parsedWeb, _ := url.Parse(redirectToWeb)
+		frag, _ := url.ParseQuery(parsedWeb.Fragment)
+		if _, err := service.InspectDesktopWebConsent(
+			t.Context(), principal, access, "https://soha.example", "",
+			domainidentity.DesktopWebConsentInspect{ConsentToken: frag.Get("consent")},
+		); desktopBusinessCode(err) != "cli_scope_denied" {
+			t.Fatalf("expected cli_scope_denied, got %v", err)
+		}
+	})
+
+	t.Run("rejects non-soha provider for soha-cli and CLI bindings for desktop apps", func(t *testing.T) {
+		service, _, _, _ := newGovernedCLIDeviceTestService(t, []string{"platform.clusters.view"}, "codex", "soha")
+		verifier := strings.Repeat("f", 43)
+		if _, err := service.CreateDesktopAuthAttempt(t.Context(), domainidentity.DesktopAuthAttemptCreate{
+			ProviderID: "feishu", ClientID: "soha-cli", RedirectURI: "http://127.0.0.1:49152/callback/abcdefghijklmnop",
+			CodeChallenge: desktopCodeChallenge(verifier), CodeChallengeMethod: "S256",
+		}); desktopBusinessCode(err) != "desktop_auth_provider_unsupported" {
+			t.Fatalf("expected desktop_auth_provider_unsupported, got %v", err)
+		}
+		if _, err := service.CreateDesktopAuthAttempt(t.Context(), domainidentity.DesktopAuthAttemptCreate{
+			ProviderID: "soha", ClientID: "soha-connect", RedirectURI: "http://127.0.0.1:49152/callback/abcdefghijklmnop",
+			CodeChallenge: desktopCodeChallenge(verifier), CodeChallengeMethod: "S256",
+			PermissionKeys: []string{"platform.clusters.view"},
+		}); desktopBusinessCode(err) != "desktop_auth_invalid_binding" {
+			t.Fatalf("expected desktop_auth_invalid_binding, got %v", err)
+		}
+	})
+
+	t.Run("rejects soha-cli PKCE when CLI auth is disabled", func(t *testing.T) {
+		service, _, _, _ := newGovernedCLIDeviceTestService(t, []string{"platform.clusters.view"}, "codex", "soha")
+		service.cfg.CLI.Enabled = false
+		verifier := strings.Repeat("g", 43)
+		if _, err := service.CreateDesktopAuthAttempt(t.Context(), domainidentity.DesktopAuthAttemptCreate{
+			ProviderID: "soha", ClientID: "soha-cli", RedirectURI: "http://127.0.0.1:49152/callback/abcdefghijklmnop",
+			CodeChallenge: desktopCodeChallenge(verifier), CodeChallengeMethod: "S256",
+		}); desktopBusinessCode(err) != "cli_auth_disabled" {
+			t.Fatalf("expected cli_auth_disabled, got %v", err)
+		}
+	})
 }

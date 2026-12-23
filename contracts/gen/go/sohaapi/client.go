@@ -428,14 +428,6 @@ func (c *Client) CancelCLIDeviceAuthorization(ctx context.Context, req CLIDevice
 	return out.Data, nil
 }
 
-func (c *Client) CLIPasswordLogin(ctx context.Context, req PasswordLoginRequest) (AuthResult, error) {
-	var out AuthResultEnvelope
-	if err := c.doJSON(ctx, http.MethodPost, "/auth/cli/password", false, req, &out); err != nil {
-		return AuthResult{}, err
-	}
-	return out.Data, nil
-}
-
 func (c *Client) RefreshCLISession(ctx context.Context, req CLIRefreshRequest) (AuthResult, error) {
 	var out AuthResultEnvelope
 	if err := c.doJSON(ctx, http.MethodPost, "/auth/cli/refresh", false, req, &out); err != nil {

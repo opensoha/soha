@@ -383,4 +383,75 @@ describe('CLI browser authorization', () => {
       'http://127.0.0.1:49152/callback/abcdefghijklmnop?attempt=att-1&code=code-1',
     )
   })
+  it('renders soha-cli PKCE consent with governed AI, permissions, and session lifetime', async () => {
+    const redirect = vi.fn()
+    history.replaceState(null, '', `/auth/device#consent=${'k'.repeat(43)}&client=soha-cli`)
+    vi.mocked(desktopWebAuthApi.inspect).mockResolvedValueOnce({
+      attemptId: 'att-cli-1',
+      clientId: 'soha-cli',
+      deviceName: 'Dev Terminal',
+      clientVersion: '0.2.6',
+      callbackHost: '127.0.0.1:53120',
+      user: { userId: user.userId, userName: user.userName },
+      expiresAt: new Date(Date.now() + 60000).toISOString(),
+      permissionKeys: ['ai.gateway.invoke', 'platform.clusters.view'],
+      accessMode: 'gateway_only',
+      governedAI: {
+        mode: 'gateway_only',
+        aiClientId: 'codex',
+        skillId: 'soha',
+      },
+      sessionAbsoluteExpiresIn: 30 * 86400,
+    })
+    vi.mocked(desktopWebAuthApi.decide).mockResolvedValueOnce({
+      status: 'approved',
+      redirectUrl: 'http://127.0.0.1:53120/callback/abcdefghijklmnop?attempt=att-cli-1&code=code-cli',
+    })
+    await mount(redirect)
+    expect(container.textContent).toContain('允许此终端登录？')
+    expect(container.textContent).toContain('Dev Terminal')
+    expect(container.textContent).toContain('受控 AI 会话（仅限 AI 网关）')
+    expect(container.textContent).toContain('codex')
+    expect(container.textContent).toContain('soha')
+    expect(container.textContent).toContain('允许的权限（2）')
+    expect(container.textContent).toContain('ai.gateway.invoke')
+    expect(container.textContent).toContain('30 天')
+    expect(container.textContent).toContain('127.0.0.1:53120')
+    await act(async () => button('批准此终端登录').click())
+    await flush()
+    expect(desktopWebAuthApi.decide).toHaveBeenCalledWith(
+      { consentToken: 'k'.repeat(43), decision: 'approve' },
+      expect.any(AbortSignal),
+    )
+    expect(redirect).toHaveBeenCalledWith(
+      'http://127.0.0.1:53120/callback/abcdefghijklmnop?attempt=att-cli-1&code=code-cli',
+    )
+  })
+  it('denies soha-cli PKCE consent and redirects with access_denied', async () => {
+    const redirect = vi.fn()
+    history.replaceState(null, '', `/auth/device#consent=${'d'.repeat(43)}&client=soha-cli`)
+    vi.mocked(desktopWebAuthApi.inspect).mockResolvedValueOnce({
+      attemptId: 'att-cli-deny',
+      clientId: 'soha-cli',
+      deviceName: 'Terminal',
+      clientVersion: '0.2.6',
+      callbackHost: '127.0.0.1:53121',
+      user: { userId: user.userId, userName: user.userName },
+      expiresAt: new Date(Date.now() + 60000).toISOString(),
+      permissionKeys: ['platform.clusters.view'],
+      accessMode: 'standard',
+      sessionAbsoluteExpiresIn: 86400,
+    })
+    vi.mocked(desktopWebAuthApi.decide).mockResolvedValueOnce({
+      status: 'denied',
+      redirectUrl:
+        'http://127.0.0.1:53121/callback/abcdefghijklmnop?attempt=att-cli-deny&error=access_denied',
+    })
+    await mount(redirect)
+    await act(async () => button('拒绝').click())
+    await flush()
+    expect(redirect).toHaveBeenCalledWith(
+      'http://127.0.0.1:53121/callback/abcdefghijklmnop?attempt=att-cli-deny&error=access_denied',
+    )
+  })
 })

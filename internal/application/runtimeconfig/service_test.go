@@ -567,6 +567,10 @@ func TestP0AndP1DefinitionsAndCrossFieldValidation(t *testing.T) {
 	}); res.Valid || res.Issues[0].Key != KeyAuthCLIEnabled {
 		t.Fatalf("expected CLI without URL to fail, got %#v", res)
 	}
+	// Deprecated CLI password login toggle must remain absent
+	if _, ok := registry.Definition("auth.cli.allow_password"); ok {
+		t.Fatal("auth.cli.allow_password must remain removed from runtime config registry")
+	}
 	// Valid CLI with HTTPS URL accepted
 	if res := service.validate(sohaapi.RuntimeConfigChangeRequest{
 		ExpectedVersion: 0,

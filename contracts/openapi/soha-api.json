@@ -16699,14 +16699,14 @@
           "supportedMethods": {
             "items": {
               "enum": [
+                "browser_pkce",
                 "device_code",
-                "password",
                 "key"
               ],
               "type": "string",
               "x-enum-varnames": [
+                "CLIAuthOptionsSupportedMethodsBrowserPKCE",
                 "CLIAuthOptionsSupportedMethodsDeviceCode",
-                "CLIAuthOptionsSupportedMethodsPassword",
                 "CLIAuthOptionsSupportedMethodsKey"
               ]
             },
@@ -28502,6 +28502,21 @@
       "DesktopAuthAttemptCreateRequest": {
         "additionalProperties": false,
         "properties": {
+          "accessMode": {
+            "$ref": "#/components/schemas/CredentialAccessMode"
+          },
+          "clientId": {
+            "enum": [
+              "soha-connect",
+              "soha-work",
+              "soha-cli"
+            ],
+            "type": "string"
+          },
+          "clientVersion": {
+            "maxLength": 128,
+            "type": "string"
+          },
           "codeChallenge": {
             "maxLength": 43,
             "minLength": 43,
@@ -28513,6 +28528,22 @@
               "S256"
             ],
             "type": "string"
+          },
+          "deviceName": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "governedAI": {
+            "$ref": "#/components/schemas/GovernedAITokenBinding"
+          },
+          "permissionKeys": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 256,
+            "type": "array"
           },
           "providerId": {
             "maxLength": 128,
@@ -127080,59 +127111,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CLIAuthOptionsEnvelope"
-                }
-              }
-            },
-            "description": "Successful operation."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          },
-          "404": {
-            "$ref": "#/components/responses/Error"
-          },
-          "409": {
-            "$ref": "#/components/responses/Error"
-          },
-          "429": {
-            "$ref": "#/components/responses/Error"
-          },
-          "503": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "security": [],
-        "tags": [
-          "Auth"
-        ]
-      }
-    },
-    "/auth/cli/password": {
-      "post": {
-        "description": "Explicit compatibility method for local password accounts only. Existing login policy and additional verification requirements must be enforced; unsupported extra verification directs the user to browser authorization. Never changes v1 Web or App sessions or cookies.",
-        "operationId": "passwordLoginCLI",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PasswordLoginRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AuthResultEnvelope"
                 }
               }
             },

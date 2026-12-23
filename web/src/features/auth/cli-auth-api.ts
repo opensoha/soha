@@ -14,7 +14,7 @@ export type DeviceAuthorizationConfirmation = CLIDeviceConfirmation & {
 
 export interface DesktopWebConsentView {
   attemptId: string
-  clientId: 'soha-connect' | 'soha-work'
+  clientId: 'soha-connect' | 'soha-work' | 'soha-cli'
   deviceName: string
   clientVersion: string
   callbackHost: string
@@ -24,6 +24,14 @@ export interface DesktopWebConsentView {
     email?: string
   }
   expiresAt: string
+  permissionKeys?: string[]
+  accessMode?: 'standard' | 'gateway_only'
+  governedAI?: {
+    mode: 'gateway_only'
+    aiClientId: string
+    skillId: string
+  }
+  sessionAbsoluteExpiresIn?: number
 }
 
 export interface DesktopWebConsentDecisionResult {

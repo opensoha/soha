@@ -32,8 +32,6 @@ export const HIGH_RISK_CONFIG_KEYS: Readonly<Record<string, string>> = {
     '启用 Live2D 运行时需确认已完成 Cubism SDK 与模型授权合规确认，且需重启生效。',
   'auth.login_verification.slider_enabled':
     '关闭登录滑块人机验证将降低账号口令接口的防暴力破解与自动化撞库防护能力。',
-  'auth.cli.allow_password':
-    '允许 CLI v2 无交互账号密码直登会扩大凭据登录面，建议仅在受控内网终端环境开启。',
 }
 
 export const CATEGORY_ORDER = [
@@ -76,7 +74,7 @@ export const CATEGORY_META: Readonly<Record<string, { title: string; description
   '登录与 CLI': {
     title: '认证会话与 CLI 登录',
     description:
-      '登录滑块验证、JWT Token 生命周期，以及 Soha CLI v2 设备码授权、空闲回收与频率限流。',
+      '登录滑块验证、JWT Token 生命周期，以及 Soha CLI v2 浏览器 PKCE / 设备码授权、空闲回收与频率限流。',
   },
   任务调度: {
     title: '后台 Worker 与并发配额',

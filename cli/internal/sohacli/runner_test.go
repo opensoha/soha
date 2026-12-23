@@ -67,23 +67,29 @@ func TestRunLoginStoresProfileAndRedactsShow(t *testing.T) {
 	accessToken := "access-token-value-12345"
 	refreshToken := "refresh-token-value-9999"
 
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	var server *httptest.Server
+	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/v1/auth/cli/options":
 			writeJSON(t, w, map[string]any{"data": map[string]any{
-				"protocolVersion":  2,
-				"supportedMethods": []string{"password", "device_code"},
+				"enabled":            true,
+				"protocolVersion":    2,
+				"supportedMethods":   []string{"browser_pkce", "device_code", "key"},
+				"verificationOrigin": server.URL,
 			}})
-		case "/api/v1/auth/cli/password":
+		case "/api/v1/auth/cli/device-authorizations":
+			writeJSON(t, w, map[string]any{"data": map[string]any{
+				"grantId":         "22222222-2222-4222-8222-222222222222",
+				"deviceCode":      strings.Repeat("d", 43),
+				"userCode":        "000042",
+				"verificationUri": server.URL + "/auth/device#handle=" + strings.Repeat("h", 43),
+				"expiresAt":       time.Now().Add(time.Minute),
+				"expiresIn":       60,
+				"interval":        1,
+			}})
+		case "/api/v1/auth/cli/device-token":
 			if r.Method != http.MethodPost {
 				t.Fatalf("unexpected method %s", r.Method)
-			}
-			var req map[string]string
-			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-				t.Fatalf("decode login request: %v", err)
-			}
-			if req["login"] != "ada" || req["password"] != "secret" {
-				t.Fatalf("unexpected login payload %#v", req)
 			}
 			now := time.Now().UTC()
 			writeJSON(t, w, map[string]any{
@@ -116,10 +122,8 @@ func TestRunLoginStoresProfileAndRedactsShow(t *testing.T) {
 	var errOut bytes.Buffer
 	code := Run(ctx, []string{
 		"login",
-		"--method", "password", "--credential-store", "file",
+		"--device-code", "--no-browser", "--credential-store", "file",
 		"--server", server.URL + "/",
-		"--login", "ada",
-		"--password", "secret",
 		"--profile", "dev",
 		"--ai-client-id", "codex-local",
 		"--ai-client", "Codex",
@@ -127,7 +131,7 @@ func TestRunLoginStoresProfileAndRedactsShow(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("login returned %d, output %q, stderr %q", code, out.String(), errOut.String())
 	}
-	if strings.Contains(out.String(), accessToken) || strings.Contains(out.String(), refreshToken) || strings.Contains(out.String(), "secret") {
+	if strings.Contains(out.String(), accessToken) || strings.Contains(out.String(), refreshToken) {
 		t.Fatalf("login output leaked sensitive material: %q", out.String())
 	}
 
@@ -163,70 +167,26 @@ func TestRunLoginStoresProfileAndRedactsShow(t *testing.T) {
 	}
 }
 
-func TestRunLoginReadsPasswordFromStdin(t *testing.T) {
+func TestRunLoginRejectsRemovedPasswordFlags(t *testing.T) {
 	configPath := filepath.Join(t.TempDir(), "private", "config.json")
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/api/v1/auth/cli/options":
-			writeJSON(t, w, map[string]any{"data": map[string]any{
-				"protocolVersion":  2,
-				"supportedMethods": []string{"password", "device_code"},
-			}})
-		case "/api/v1/auth/cli/password":
-			var req map[string]string
-			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-				t.Fatalf("decode login request: %v", err)
-			}
-			if req["password"] != "secret-from-stdin" {
-				t.Fatalf("unexpected password payload %#v", req)
-			}
-			now := time.Now().UTC()
-			writeJSON(t, w, map[string]any{
-				"data": map[string]any{
-					"user": map[string]any{
-						"userId":   "u-1",
-						"userName": "Ada",
-					},
-					"tokens": map[string]any{
-						"accessToken":              "access-token-value-12345",
-						"refreshToken":             "refresh-token-value-12345",
-						"tokenType":                "Bearer",
-						"protocolVersion":          2,
-						"credentialKind":           "session",
-						"sessionId":                testV2SessionID,
-						"expiresAt":                now.Add(time.Hour),
-						"refreshExpiresAt":         now.Add(24 * time.Hour),
-						"sessionAbsoluteExpiresAt": now.Add(7 * 24 * time.Hour),
-					},
-				},
-			})
-		default:
-			t.Fatalf("unexpected path %s", r.URL.Path)
+	for _, flagArgs := range [][]string{
+		{"--method", "password"},
+		{"--login", "ada"},
+		{"--password", "secret"},
+		{"--password-stdin"},
+	} {
+		var out bytes.Buffer
+		var errOut bytes.Buffer
+		args := append([]string{"login", "--server", "http://127.0.0.1:9", "--credential-store", "file"}, flagArgs...)
+		code := Run(context.Background(), args, Runtime{
+			In:         strings.NewReader("secret\n"),
+			Out:        &out,
+			Err:        &errOut,
+			ConfigPath: configPath,
+		})
+		if code == 0 {
+			t.Fatalf("removed flag %v unexpectedly succeeded", flagArgs)
 		}
-	}))
-	defer server.Close()
-
-	var out bytes.Buffer
-	var errOut bytes.Buffer
-	code := Run(context.Background(), []string{
-		"login",
-		"--method", "password", "--credential-store", "file",
-		"--server", server.URL,
-		"--login", "ada", "--password-stdin",
-	}, Runtime{
-		In:         strings.NewReader("secret-from-stdin\n"),
-		Out:        &out,
-		Err:        &errOut,
-		ConfigPath: configPath,
-	})
-	if code != 0 {
-		t.Fatalf("login returned %d, stderr %q", code, errOut.String())
-	}
-	if strings.Contains(errOut.String(), "Password: ") {
-		t.Fatal("explicit password-stdin must not emit an interactive prompt")
-	}
-	if strings.Contains(out.String()+errOut.String(), "secret-from-stdin") {
-		t.Fatalf("login output leaked password: stdout=%q stderr=%q", out.String(), errOut.String())
 	}
 }
 

@@ -31,7 +31,10 @@ export function captureDeviceHandle(now = Date.now()): DeviceHandle | null {
     params.getAll(expectedKey).length === 1 &&
     (!hasClient || (params.getAll('client').length === 1 && incomingClient !== undefined)) &&
     params.size === (hasClient ? 2 : 1) &&
-    (!isConsent || incomingClient === 'soha-connect' || incomingClient === 'soha-work')
+    (!isConsent ||
+      incomingClient === 'soha-connect' ||
+      incomingClient === 'soha-work' ||
+      incomingClient === 'soha-cli')
   const hasFragment = Boolean(window.location.hash)
   if (hasFragment) {
     window.history.replaceState(

@@ -2274,10 +2274,6 @@ func TestCLIAuthenticationTransportIsolation(t *testing.T) {
 			_, e := c.CancelCLIDeviceAuthorization(context.Background(), CLIDeviceCancelRequest{})
 			return e
 		}},
-		{"password", "POST", "/api/v1/auth/cli/password", false, func(c *Client) error {
-			_, e := c.CLIPasswordLogin(context.Background(), PasswordLoginRequest{})
-			return e
-		}},
 		{"refresh", "POST", "/api/v1/auth/cli/refresh", false, func(c *Client) error {
 			_, e := c.RefreshCLISession(context.Background(), CLIRefreshRequest{})
 			return e

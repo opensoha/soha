@@ -40,9 +40,9 @@ var topLevelCommandSpecs = []commandSpec{
 		Summary: "Authenticate and store a local profile",
 		Examples: []string{
 			"soha login --server https://soha.example.com",
+			"soha login --method auto --profile local",
 			"soha login --profile codex --governed-ai --ai-client-id codex --skill-id soha --device-code --no-browser --credential-store file",
 			"soha login --device-code --no-browser --credential-store file",
-			"soha login --method password --login ada --password-stdin",
 			"soha login --with-token --credential-store file",
 		},
 		Handler: runLogin,

@@ -15389,23 +15389,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/cli/password": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Explicit compatibility method for local password accounts only. Existing login policy and additional verification requirements must be enforced; unsupported extra verification directs the user to browser authorization. Never changes v1 Web or App sessions or cookies. */
-        post: operations["passwordLoginCLI"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/auth/cli/refresh": {
         parameters: {
             query?: never;
@@ -21123,7 +21106,7 @@ export interface components {
              * @enum {integer}
              */
             protocolVersion: 2;
-            supportedMethods: ("device_code" | "password" | "key")[];
+            supportedMethods: ("browser_pkce" | "device_code" | "key")[];
             /** Format: uri */
             verificationOrigin?: string;
             /** Format: int32 */
@@ -27243,11 +27226,18 @@ export interface components {
         };
         DesktopAuthAttemptCreateRequest: {
             providerId: string;
+            /** @enum {string} */
+            clientId?: "soha-connect" | "soha-work" | "soha-cli";
+            deviceName?: string;
+            clientVersion?: string;
             /** Format: uri */
             redirectUri: string;
             codeChallenge: string;
             /** @enum {string} */
             codeChallengeMethod: "S256";
+            permissionKeys?: string[];
+            accessMode?: components["schemas"]["CredentialAccessMode"];
+            governedAI?: components["schemas"]["GovernedAITokenBinding"];
         };
         DesktopAuthAttempt: {
             attemptId: string;
@@ -82759,37 +82749,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CLIDeviceAuthorizationStatusEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-            404: components["responses"]["Error"];
-            409: components["responses"]["Error"];
-            429: components["responses"]["Error"];
-            503: components["responses"]["Error"];
-        };
-    };
-    passwordLoginCLI: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PasswordLoginRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful operation. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthResultEnvelope"];
                 };
             };
             400: components["responses"]["Error"];

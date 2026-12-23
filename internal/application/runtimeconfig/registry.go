@@ -136,7 +136,6 @@ const (
 	KeyAuthJWTRefreshTTL               = "auth.jwt.refresh_ttl"
 	KeyAuthCLIEnabled                  = "auth.cli.enabled"
 	KeyAuthCLIPublicURL                = "auth.cli.public_url"
-	KeyAuthCLIAllowPassword            = "auth.cli.allow_password"
 	KeyAuthCLIDeviceTTL                = "auth.cli.device_ttl"
 	KeyAuthCLIPollInterval             = "auth.cli.poll_interval"
 	KeyAuthCLIAccessTTL                = "auth.cli.access_ttl"
@@ -309,7 +308,7 @@ func NewRegistry(options RegistryOptions) *Registry {
 		booleanDefinitionWithDefault(KeyAuthLoginSliderEnabled, "登录与 CLI", "登录滑块人机验证", "浏览器密码登录前要求完成滑块验证；开启时自动禁止 CLI 无交互密码直登", sohaapi.RuntimeConfigApplyModeHot, true, sliderEnabled),
 		durationRangeDefinition(KeyAuthJWTAccessTTL, "登录与 CLI", "Access Token 有效期", "浏览器与应用会话访问令牌签发有效期（1m ~ 24h）", sohaapi.RuntimeConfigApplyModeHot, 15*time.Minute, options.AuthJWTAccessTTL, time.Minute, 24*time.Hour),
 		durationRangeDefinition(KeyAuthJWTRefreshTTL, "登录与 CLI", "Refresh Token 有效期", "会话刷新令牌与 Refresh Cookie 有效期（1h ~ 8760h）", sohaapi.RuntimeConfigApplyModeHot, 168*time.Hour, options.AuthJWTRefreshTTL, time.Hour, 8760*time.Hour),
-		booleanDefinitionWithDescription(KeyAuthCLIEnabled, "登录与 CLI", "启用 CLI v2 登录", "允许通过 soha CLI 发起设备码或凭据登录（开启前需配置有效的 CLI 站点地址）", sohaapi.RuntimeConfigApplyModeHot, cliDefaults.Enabled),
+		booleanDefinitionWithDescription(KeyAuthCLIEnabled, "登录与 CLI", "启用 CLI v2 登录", "允许通过 soha CLI 发起浏览器 PKCE 或设备码交互登录（开启前需配置有效的 CLI 站点地址）", sohaapi.RuntimeConfigApplyModeHot, cliDefaults.Enabled),
 		{
 			Key: KeyAuthCLIPublicURL, Category: "登录与 CLI", Label: "CLI 登录站点 URL",
 			Description: "CLI 设备码授权页面所在的公开访问地址（外网需 HTTPS，本地环回允许 HTTP）",
@@ -317,7 +316,6 @@ func NewRegistry(options RegistryOptions) *Registry {
 			DefaultValue: "", BaselineValue: strings.TrimSpace(cliDefaults.PublicURL),
 			EnvironmentVariable: environmentKey(KeyAuthCLIPublicURL), Editable: true, Validate: validateOptionalHTTPURL,
 		},
-		booleanDefinitionWithDefault(KeyAuthCLIAllowPassword, "登录与 CLI", "允许 CLI 密码登录", "仅在启用 CLI v2 且关闭滑块人机验证时允许 CLI 直接使用账号密码登录", sohaapi.RuntimeConfigApplyModeHot, true, cliDefaults.AllowPassword),
 		durationRangeDefinition(KeyAuthCLIDeviceTTL, "登录与 CLI", "CLI 设备码有效期", "单次设备授权码的过期时长（30s ~ 10m）", sohaapi.RuntimeConfigApplyModeHot, 5*time.Minute, cliDefaults.DeviceTTL, 30*time.Second, 10*time.Minute),
 		durationRangeDefinition(KeyAuthCLIPollInterval, "登录与 CLI", "CLI 轮询间隔", "CLI 等待授权完成时的轮询间隔（1s ~ 30s）", sohaapi.RuntimeConfigApplyModeHot, 5*time.Second, cliDefaults.PollInterval, time.Second, 30*time.Second),
 		durationRangeDefinition(KeyAuthCLIAccessTTL, "登录与 CLI", "CLI Access Token 有效期", "CLI 会话访问令牌的有效期", sohaapi.RuntimeConfigApplyModeHot, 15*time.Minute, cliDefaults.AccessTTL, time.Second, 24*time.Hour),
@@ -722,7 +720,6 @@ func (s Snapshot) CLIAuthConfig(fallback appconfig.CLIAuth) appconfig.CLIAuth {
 	return appconfig.CLIAuth{
 		Enabled:            s.Bool(KeyAuthCLIEnabled, defaults.Enabled),
 		PublicURL:          s.String(KeyAuthCLIPublicURL, defaults.PublicURL),
-		AllowPassword:      s.Bool(KeyAuthCLIAllowPassword, defaults.AllowPassword),
 		DeviceTTL:          s.Duration(KeyAuthCLIDeviceTTL, defaults.DeviceTTL),
 		PollInterval:       s.Duration(KeyAuthCLIPollInterval, defaults.PollInterval),
 		AccessTTL:          s.Duration(KeyAuthCLIAccessTTL, defaults.AccessTTL),

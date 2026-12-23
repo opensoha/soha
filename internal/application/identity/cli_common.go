@@ -51,7 +51,7 @@ func (s *Service) cliAvailable(creation bool) error {
 		return cliError(apperrors.ErrServiceUnavailable, "cli_auth_unavailable", "CLI authentication is unavailable")
 	}
 	if creation && !s.authConfig().CLI.Enabled {
-		return cliError(apperrors.ErrAccessDenied, "cli_auth_disabled", "CLI device and password login are disabled; use an existing Key or contact the administrator")
+		return cliError(apperrors.ErrAccessDenied, "cli_auth_disabled", "CLI interactive login is disabled; use an existing Key or contact the administrator")
 	}
 	return nil
 }

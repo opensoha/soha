@@ -2837,19 +2837,19 @@ func (e CLIAuthOptionsProtocolVersion) Valid() bool {
 
 // Defines values for CLIAuthOptionsSupportedMethods.
 const (
-	CLIAuthOptionsSupportedMethodsDeviceCode CLIAuthOptionsSupportedMethods = "device_code"
-	CLIAuthOptionsSupportedMethodsKey        CLIAuthOptionsSupportedMethods = "key"
-	CLIAuthOptionsSupportedMethodsPassword   CLIAuthOptionsSupportedMethods = "password"
+	CLIAuthOptionsSupportedMethodsBrowserPKCE CLIAuthOptionsSupportedMethods = "browser_pkce"
+	CLIAuthOptionsSupportedMethodsDeviceCode  CLIAuthOptionsSupportedMethods = "device_code"
+	CLIAuthOptionsSupportedMethodsKey         CLIAuthOptionsSupportedMethods = "key"
 )
 
 // Valid indicates whether the value is a known member of the CLIAuthOptionsSupportedMethods enum.
 func (e CLIAuthOptionsSupportedMethods) Valid() bool {
 	switch e {
+	case CLIAuthOptionsSupportedMethodsBrowserPKCE:
+		return true
 	case CLIAuthOptionsSupportedMethodsDeviceCode:
 		return true
 	case CLIAuthOptionsSupportedMethodsKey:
-		return true
-	case CLIAuthOptionsSupportedMethodsPassword:
 		return true
 	default:
 		return false
@@ -5790,6 +5790,27 @@ func (e DeploymentTemplateSourceRenderer) Valid() bool {
 	case DeploymentTemplateRendererKustomize:
 		return true
 	case DeploymentTemplateRendererRawYAML:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DesktopAuthAttemptCreateRequestClientID.
+const (
+	SohaCli     DesktopAuthAttemptCreateRequestClientID = "soha-cli"
+	SohaConnect DesktopAuthAttemptCreateRequestClientID = "soha-connect"
+	SohaWork    DesktopAuthAttemptCreateRequestClientID = "soha-work"
+)
+
+// Valid indicates whether the value is a known member of the DesktopAuthAttemptCreateRequestClientID enum.
+func (e DesktopAuthAttemptCreateRequestClientID) Valid() bool {
+	switch e {
+	case SohaCli:
+		return true
+	case SohaConnect:
+		return true
+	case SohaWork:
 		return true
 	default:
 		return false
@@ -29912,11 +29933,23 @@ type DesktopAuthAttempt struct {
 
 // DesktopAuthAttemptCreateRequest defines model for DesktopAuthAttemptCreateRequest.
 type DesktopAuthAttemptCreateRequest struct {
+	// AccessMode Access boundary for a PAT, service-account token, or CLI session. standard permits authorized API/CLI/LLM Relay/Gateway operations; gateway_only restricts the credential exclusively to governed AI Gateway endpoints with a fixed AI client and skill binding.
+	AccessMode          CredentialAccessMode                               `json:"accessMode,omitempty"`
+	ClientID            DesktopAuthAttemptCreateRequestClientID            `json:"clientId,omitempty"`
+	ClientVersion       string                                             `json:"clientVersion,omitempty"`
 	CodeChallenge       string                                             `json:"codeChallenge"`
 	CodeChallengeMethod DesktopAuthAttemptCreateRequestCodeChallengeMethod `json:"codeChallengeMethod"`
-	ProviderID          string                                             `json:"providerId"`
-	RedirectURI         string                                             `json:"redirectUri"`
+	DeviceName          string                                             `json:"deviceName,omitempty"`
+
+	// GovernedAI Server-persisted governed AI binding for a PAT, service-account token, or CLI session. Valid only when accessMode is gateway_only. It restricts the credential exclusively to governed AI Gateway endpoints and pins an active registered AI client and a known skill whose declared capabilities form an additional ceiling. Personal access tokens always use soha_pat_ and service-account tokens always use soha_sat_. Client headers, local confirmation and --yes cannot change this binding or bypass domain authorization, tool grants, policies, budgets or required approvals. Long-running and approval execution reload the original credential and its current binding before continuing.
+	GovernedAI     *GovernedAITokenBinding `json:"governedAI,omitempty"`
+	PermissionKeys []string                `json:"permissionKeys,omitempty"`
+	ProviderID     string                  `json:"providerId"`
+	RedirectURI    string                  `json:"redirectUri"`
 }
+
+// DesktopAuthAttemptCreateRequestClientID defines model for DesktopAuthAttemptCreateRequest.ClientID.
+type DesktopAuthAttemptCreateRequestClientID string
 
 // DesktopAuthAttemptCreateRequestCodeChallengeMethod defines model for DesktopAuthAttemptCreateRequest.CodeChallengeMethod.
 type DesktopAuthAttemptCreateRequestCodeChallengeMethod string
@@ -56440,9 +56473,6 @@ type ExchangeCLIDeviceTokenJSONRequestBody = CLIDeviceTokenRequest
 
 // LogoutCLISessionJSONRequestBody defines body for LogoutCLISession for application/json ContentType.
 type LogoutCLISessionJSONRequestBody = CLILogoutRequest
-
-// PasswordLoginCLIJSONRequestBody defines body for PasswordLoginCLI for application/json ContentType.
-type PasswordLoginCLIJSONRequestBody = PasswordLoginRequest
 
 // RefreshCLISessionJSONRequestBody defines body for RefreshCLISession for application/json ContentType.
 type RefreshCLISessionJSONRequestBody = CLIRefreshRequest

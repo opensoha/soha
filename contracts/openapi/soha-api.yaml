@@ -29687,39 +29687,6 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "503": { $ref: "#/components/responses/Error" }
 
-  /auth/cli/password:
-    post:
-      tags:
-        - Auth
-      operationId: passwordLoginCLI
-      description: Explicit compatibility method for local password accounts only. Existing login policy and additional verification requirements must be enforced; unsupported extra verification directs the user to browser authorization. Never changes v1 Web or App sessions or cookies.
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/PasswordLoginRequest"
-      responses:
-        "200":
-          description: Successful operation.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AuthResultEnvelope"
-        "400":
-          $ref: "#/components/responses/Error"
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-        "409":
-          $ref: "#/components/responses/Error"
-        "429":
-          $ref: "#/components/responses/Error"
-        "404": { $ref: "#/components/responses/Error" }
-        "503": { $ref: "#/components/responses/Error" }
-
   /auth/cli/refresh:
     post:
       tags:
@@ -44533,12 +44500,12 @@ components:
           items:
             type: string
             enum:
+              - browser_pkce
               - device_code
-              - password
               - key
             x-enum-varnames:
+              - CLIAuthOptionsSupportedMethodsBrowserPKCE
               - CLIAuthOptionsSupportedMethodsDeviceCode
-              - CLIAuthOptionsSupportedMethodsPassword
               - CLIAuthOptionsSupportedMethodsKey
         verificationOrigin:
           type: string
@@ -55499,6 +55466,18 @@ components:
           type: string
           minLength: 1
           maxLength: 128
+        clientId:
+          type: string
+          enum:
+            - soha-connect
+            - soha-work
+            - soha-cli
+        deviceName:
+          type: string
+          maxLength: 128
+        clientVersion:
+          type: string
+          maxLength: 128
         redirectUri:
           type: string
           format: uri
@@ -55513,6 +55492,17 @@ components:
         codeChallengeMethod:
           type: string
           enum: [ S256 ]
+        permissionKeys:
+          type: array
+          maxItems: 256
+          items:
+            type: string
+            minLength: 1
+            maxLength: 128
+        accessMode:
+          $ref: "#/components/schemas/CredentialAccessMode"
+        governedAI:
+          $ref: "#/components/schemas/GovernedAITokenBinding"
       additionalProperties: false
     DesktopAuthAttempt:
       type: object

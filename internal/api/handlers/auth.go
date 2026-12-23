@@ -464,6 +464,7 @@ func (h *AuthHandler) CreateDesktopAuthAttempt(c *gin.Context) {
 	attempt, err := h.desktop.CreateDesktopAuthAttempt(c.Request.Context(), domainidentity.DesktopAuthAttemptCreate{
 		ProviderID: req.ProviderID, ClientID: req.ClientID, DeviceName: req.DeviceName, ClientVersion: req.ClientVersion,
 		RedirectURI: req.RedirectURI, CodeChallenge: req.CodeChallenge, CodeChallengeMethod: req.CodeChallengeMethod,
+		PermissionKeys: req.PermissionKeys, AccessMode: req.AccessMode, GovernedAI: req.GovernedAI,
 	})
 	if err != nil {
 		writeError(c, err)

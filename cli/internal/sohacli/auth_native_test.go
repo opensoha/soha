@@ -76,7 +76,7 @@ func TestNativeHeadlessKeyringUnavailable(t *testing.T) {
 	defer server.Close()
 	path := authV2ConfigPath(t)
 	var out, diagnostics bytes.Buffer
-	code := Run(t.Context(), []string{"login", "--server", server.URL, "--method", "password", "--login", "test", "--password-stdin"}, Runtime{In: strings.NewReader("test-only\n"), Out: &out, Err: &diagnostics, ConfigPath: path})
+	code := Run(t.Context(), []string{"login", "--server", server.URL, "--device-code", "--no-browser"}, Runtime{In: strings.NewReader(""), Out: &out, Err: &diagnostics, ConfigPath: path})
 	if code != 1 || requests.Load() != 0 || !strings.Contains(diagnostics.String(), "credential_store_unavailable") {
 		t.Fatal("Native headless keyring failure did not stop issuance before network access")
 	}

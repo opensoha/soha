@@ -13,7 +13,6 @@ import (
 type CLIAuth struct {
 	Enabled            bool          `mapstructure:"enabled"`
 	PublicURL          string        `mapstructure:"public_url"`
-	AllowPassword      bool          `mapstructure:"allow_password"`
 	DeviceTTL          time.Duration `mapstructure:"device_ttl"`
 	PollInterval       time.Duration `mapstructure:"poll_interval"`
 	AccessTTL          time.Duration `mapstructure:"access_ttl"`

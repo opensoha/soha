@@ -44,7 +44,6 @@ func registerPublicRoutes(v1 *gin.RouterGroup, cfg cfgpkg.Config, deps Dependenc
 		cli.POST("/device-authorizations", deps.CLIAuth.Create)
 		cli.POST("/device-authorizations/cancel", deps.CLIAuth.Cancel)
 		cli.POST("/device-token", deps.CLIAuth.Exchange)
-		cli.POST("/password", deps.CLIAuth.Password)
 		cli.POST("/refresh", deps.CLIAuth.Refresh)
 		cli.POST("/logout", deps.CLIAuth.Logout)
 	}

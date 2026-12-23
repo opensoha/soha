@@ -371,7 +371,9 @@ export function CLIDevicePage({
       }
     })
   const activeClientId: DeviceClientID =
-    pkceConsent?.clientId === 'soha-connect' || pkceConsent?.clientId === 'soha-work'
+    pkceConsent?.clientId === 'soha-connect' ||
+    pkceConsent?.clientId === 'soha-work' ||
+    pkceConsent?.clientId === 'soha-cli'
       ? pkceConsent.clientId
       : confirmation?.clientId === 'soha-connect'
         ? 'soha-connect'
@@ -430,6 +432,7 @@ export function CLIDevicePage({
       (Math.min(
         handle?.expiresAt ?? now,
         confirmation ? Date.parse(confirmation.expiresAt) : Infinity,
+        pkceConsent ? Date.parse(pkceConsent.expiresAt) : Infinity,
       ) -
         now) /
         1000,
@@ -556,19 +559,59 @@ export function CLIDevicePage({
             ) : pkceConsent ? (
               <>
                 <div className="soha-cli-device-request">
-                  <DesktopOutlined className="soha-cli-device-terminal" aria-hidden="true" />
+                  {activeClientId === 'soha-work' || activeClientId === 'soha-connect' ? (
+                    <DesktopOutlined className="soha-cli-device-terminal" aria-hidden="true" />
+                  ) : (
+                    <CodeOutlined className="soha-cli-device-terminal" aria-hidden="true" />
+                  )}
                   <div>
                     <span className="soha-cli-device-account-label">{copy.requestTargetLabel}</span>
                     <strong>{pkceConsent.deviceName}</strong>
                     <span className="soha-cli-device-instance">{instance}</span>
                   </div>
                 </div>
+                {pkceConsent.accessMode === 'gateway_only' && pkceConsent.governedAI ? (
+                  <ContextFeedback
+                    showIcon
+                    type="info"
+                    title="受控 AI 会话（仅限 AI 网关）"
+                    description={`AI Client: ${pkceConsent.governedAI.aiClientId} · Skill: ${pkceConsent.governedAI.skillId}。此会话仅允许调用 AI 网关能力，无法访问普通平台 REST 接口。`}
+                  />
+                ) : null}
+                {pkceConsent.sessionAbsoluteExpiresIn ? (
+                  <p className="soha-cli-device-lifetime">
+                    会话最长有效期{' '}
+                    <strong>{sessionLifetime(pkceConsent.sessionAbsoluteExpiresIn)}</strong>
+                  </p>
+                ) : null}
                 <div className="soha-cli-device-disclosures">
+                  {pkceConsent.permissionKeys && pkceConsent.permissionKeys.length > 0 ? (
+                    <details className="soha-cli-device-details">
+                      <summary>允许的权限（{pkceConsent.permissionKeys.length}）</summary>
+                      <ul tabIndex={0} aria-label="完整授权权限">
+                        {pkceConsent.permissionKeys.map((key) => (
+                          <li key={key}>
+                            <code>{key}</code>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  ) : null}
                   <details className="soha-cli-device-details">
                     <summary>请求详情</summary>
                     <dl>
                       <dt>本机回调</dt>
                       <dd>{pkceConsent.callbackHost}</dd>
+                      {activeClientId === 'soha-cli' || pkceConsent.accessMode ? (
+                        <>
+                          <dt>访问模式</dt>
+                          <dd>
+                            {pkceConsent.accessMode === 'gateway_only' && pkceConsent.governedAI
+                              ? `仅限 AI 网关 (${pkceConsent.governedAI.aiClientId} / ${pkceConsent.governedAI.skillId})`
+                              : copy.standardModeLabel}
+                          </dd>
+                        </>
+                      ) : null}
                       <dt>{copy.versionLabel}</dt>
                       <dd>{pkceConsent.clientVersion}</dd>
                       <dt>请求有效至</dt>

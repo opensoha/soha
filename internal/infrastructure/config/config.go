@@ -947,7 +947,6 @@ var configDefaults = []struct {
 	{"auth.jwt.issuer", "soha"},
 	{"auth.cli.enabled", false},
 	{"auth.cli.public_url", ""},
-	{"auth.cli.allow_password", true},
 	{"auth.cli.device_ttl", "5m"},
 	{"auth.cli.poll_interval", "5s"},
 	{"auth.cli.access_ttl", "15m"},

@@ -180,13 +180,16 @@ type AuthResult struct {
 }
 
 type DesktopAuthAttemptCreate struct {
-	ProviderID          string `json:"providerId"`
-	ClientID            string `json:"clientId,omitempty"`
-	DeviceName          string `json:"deviceName,omitempty"`
-	ClientVersion       string `json:"clientVersion,omitempty"`
-	RedirectURI         string `json:"redirectUri"`
-	CodeChallenge       string `json:"codeChallenge"`
-	CodeChallengeMethod string `json:"codeChallengeMethod"`
+	ProviderID          string            `json:"providerId"`
+	ClientID            string            `json:"clientId,omitempty"`
+	DeviceName          string            `json:"deviceName,omitempty"`
+	ClientVersion       string            `json:"clientVersion,omitempty"`
+	RedirectURI         string            `json:"redirectUri"`
+	CodeChallenge       string            `json:"codeChallenge"`
+	CodeChallengeMethod string            `json:"codeChallengeMethod"`
+	PermissionKeys      []string          `json:"permissionKeys,omitempty"`
+	AccessMode          string            `json:"accessMode,omitempty"`
+	GovernedAI          *GovernedAIBinding `json:"governedAI,omitempty"`
 }
 
 type DesktopAuthAttempt struct {
@@ -200,13 +203,17 @@ type DesktopWebConsentInspect struct {
 }
 
 type DesktopWebConsentView struct {
-	AttemptID     string    `json:"attemptId"`
-	ClientID      string    `json:"clientId"`
-	DeviceName    string    `json:"deviceName"`
-	ClientVersion string    `json:"clientVersion"`
-	CallbackHost  string    `json:"callbackHost"`
-	User          Principal `json:"user"`
-	ExpiresAt     time.Time `json:"expiresAt"`
+	AttemptID                string            `json:"attemptId"`
+	ClientID                 string            `json:"clientId"`
+	DeviceName               string            `json:"deviceName"`
+	ClientVersion            string            `json:"clientVersion"`
+	CallbackHost             string            `json:"callbackHost"`
+	User                     Principal         `json:"user"`
+	ExpiresAt                time.Time         `json:"expiresAt"`
+	PermissionKeys           []string          `json:"permissionKeys,omitempty"`
+	AccessMode               string            `json:"accessMode,omitempty"`
+	GovernedAI               *GovernedAIBinding `json:"governedAI,omitempty"`
+	SessionAbsoluteExpiresIn int               `json:"sessionAbsoluteExpiresIn,omitempty"`
 }
 
 type DesktopWebConsentDecision struct {

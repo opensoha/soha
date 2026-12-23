@@ -213,11 +213,11 @@ func TestAPIRedirectNeverForwardsCredentialBodyOrBearer(t *testing.T) {
 			target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { received++ }))
 			defer target.Close()
 			source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				http.Redirect(w, r, target.URL+"/api/v1/auth/cli/password", http.StatusTemporaryRedirect)
+				http.Redirect(w, r, target.URL+"/api/v1/auth/cli/device-token", http.StatusTemporaryRedirect)
 			}))
 			defer source.Close()
 			client := APIClient{ServerURL: source.URL, Token: token}
-			if err := client.doJSON(context.Background(), http.MethodPost, "/api/v1/auth/cli/password", token, nil, map[string]string{"login": "test-user", "password": "test-password"}, nil); err == nil {
+			if err := client.doJSON(context.Background(), http.MethodPost, "/api/v1/auth/cli/device-token", token, nil, map[string]string{"deviceCode": "test-device", "codeVerifier": "test-verifier"}, nil); err == nil {
 				t.Fatal("cross-server API redirect succeeded")
 			}
 			if received != 0 {

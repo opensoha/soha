@@ -143,7 +143,6 @@ auth:
   cli:
     enabled: false
     public_url: "" # Browser URL, including the deployment base path; HTTPS outside loopback.
-    allow_password: true # Per-account MFA and existing verification policy still apply.
     device_ttl: 5m
     poll_interval: 5s
     access_ttl: 15m

@@ -9,11 +9,13 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	appaccess "github.com/opensoha/soha/internal/application/access"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainsettings "github.com/opensoha/soha/internal/domain/settings"
 	"github.com/opensoha/soha/internal/platform/apperrors"
@@ -35,18 +37,30 @@ var (
 )
 
 type desktopAuthCompletion struct {
-	ReturnTo      string
-	AttemptID     string
-	RedirectURI   string
-	CodeChallenge string
+	ReturnTo           string
+	AttemptID          string
+	RedirectURI        string
+	CodeChallenge      string
+	ClientID           string
+	DeviceName         string
+	ClientVersion      string
+	GrantedPermissions []string
+	AccessMode         string
+	GovernedAI         *domainidentity.GovernedAIBinding
 }
 
 type desktopAuthCallbackPayload struct {
-	AttemptID     string                   `json:"attemptId"`
-	CodeChallenge string                   `json:"codeChallenge"`
-	Principal     domainidentity.Principal `json:"principal"`
-	ProviderID    string                   `json:"providerId"`
-	ProviderType  string                   `json:"providerType"`
+	AttemptID          string                          `json:"attemptId"`
+	CodeChallenge      string                          `json:"codeChallenge"`
+	Principal          domainidentity.Principal        `json:"principal"`
+	ProviderID         string                          `json:"providerId"`
+	ProviderType       string                          `json:"providerType"`
+	ClientID           string                          `json:"clientId,omitempty"`
+	DeviceName         string                          `json:"deviceName,omitempty"`
+	ClientVersion      string                          `json:"clientVersion,omitempty"`
+	GrantedPermissions []string                        `json:"grantedPermissions,omitempty"`
+	AccessMode         string                          `json:"accessMode,omitempty"`
+	GovernedAI         *domainidentity.GovernedAIBinding `json:"governedAI,omitempty"`
 }
 
 func normalizeDesktopClientID(raw string) (string, error) {
@@ -55,6 +69,8 @@ func normalizeDesktopClientID(raw string) (string, error) {
 		return "soha-connect", nil
 	case "soha-work":
 		return "soha-work", nil
+	case "soha-cli":
+		return "soha-cli", nil
 	default:
 		return "", desktopAuthBusinessError(
 			apperrors.ErrInvalidArgument,
@@ -66,10 +82,155 @@ func normalizeDesktopClientID(raw string) (string, error) {
 }
 
 func defaultDesktopDeviceName(clientID string) string {
-	if clientID == "soha-work" {
+	switch clientID {
+	case "soha-work":
 		return "Soha Work"
+	case "soha-cli":
+		return "Terminal"
+	default:
+		return "Soha Connect"
 	}
-	return "Soha Connect"
+}
+
+func (s *Service) validateDesktopCLIBinding(
+	ctx context.Context,
+	clientID string,
+	providerID string,
+	permissionKeys []string,
+	accessMode string,
+	governedAI *domainidentity.GovernedAIBinding,
+) ([]string, string, *domainidentity.GovernedAIBinding, error) {
+	if clientID != "soha-cli" {
+		if len(permissionKeys) > 0 || governedAI != nil || (accessMode != "" && accessMode != domainidentity.CredentialAccessModeStandard) {
+			return nil, "", nil, desktopAuthBusinessError(
+				apperrors.ErrInvalidArgument,
+				"desktop_auth_invalid_binding",
+				"desktop login client does not support CLI permission or governed AI bindings",
+				"当前客户端不支持 CLI 权限或受控 AI 绑定",
+			)
+		}
+		return nil, "", nil, nil
+	}
+	if providerID != DesktopAuthSohaWebProviderID {
+		return nil, "", nil, desktopAuthBusinessError(
+			apperrors.ErrInvalidArgument,
+			"desktop_auth_provider_unsupported",
+			"Soha CLI browser login only supports the Soha Web provider",
+			"Soha CLI 浏览器登录仅支持 Soha Web 授权方式",
+		)
+	}
+	if err := s.cliAvailable(true); err != nil {
+		return nil, "", nil, err
+	}
+	normalizedKeys, err := validateDesktopPermissionKeys(permissionKeys)
+	if err != nil {
+		return nil, "", nil, err
+	}
+	normalizedMode, normalizedBinding, err := domainidentity.NormalizeCredentialAccessBinding(accessMode, governedAI)
+	if err != nil {
+		return nil, "", nil, fmt.Errorf("%w: %v", apperrors.ErrInvalidArgument, err)
+	}
+	if err := s.validateCLIGovernedAI(ctx, normalizedBinding); err != nil {
+		return nil, "", nil, err
+	}
+	return normalizedKeys, normalizedMode, normalizedBinding, nil
+}
+
+func validateDesktopPermissionKeys(keys []string) ([]string, error) {
+	if len(keys) > 256 {
+		return nil, apperrors.ErrInvalidArgument
+	}
+	if len(keys) == 0 {
+		return nil, nil
+	}
+	seen := make(map[string]bool, len(keys))
+	out := make([]string, 0, len(keys))
+	for _, key := range keys {
+		if key == "" || len(key) > 128 || seen[key] {
+			return nil, apperrors.ErrInvalidArgument
+		}
+		seen[key] = true
+		out = append(out, key)
+	}
+	return out, nil
+}
+
+func decodeDesktopCLIBinding(payload map[string]any) ([]string, string, *domainidentity.GovernedAIBinding, error) {
+	keys := cliMetadataStrings(payload["permissionKeys"])
+	accessMode, _ := payload["accessMode"].(string)
+	var governedAI *domainidentity.GovernedAIBinding
+	if rawBinding := payload["governedAI"]; rawBinding != nil {
+		encoded, err := json.Marshal(rawBinding)
+		if err != nil {
+			return nil, "", nil, cliError(apperrors.ErrInvalidArgument, "invalid_governed_ai_binding", "invalid governed AI binding")
+		}
+		var parsed domainidentity.GovernedAIBinding
+		if err := json.Unmarshal(encoded, &parsed); err != nil {
+			return nil, "", nil, cliError(apperrors.ErrInvalidArgument, "invalid_governed_ai_binding", "invalid governed AI binding")
+		}
+		governedAI = &parsed
+	}
+	normalizedMode, normalizedBinding, err := domainidentity.NormalizeCredentialAccessBinding(accessMode, governedAI)
+	if err != nil {
+		return nil, "", nil, cliError(apperrors.ErrInvalidArgument, "invalid_governed_ai_binding", err.Error())
+	}
+	return keys, normalizedMode, normalizedBinding, nil
+}
+
+func populateDesktopCLIBindingPayload(
+	payload map[string]any,
+	permissionKeys []string,
+	accessMode string,
+	governedAI *domainidentity.GovernedAIBinding,
+) {
+	if len(permissionKeys) > 0 {
+		payload["permissionKeys"] = permissionKeys
+	}
+	if accessMode != "" {
+		payload["accessMode"] = accessMode
+	}
+	if governedAI != nil {
+		payload["governedAI"] = governedAI
+	}
+}
+
+func copyDesktopCLIBindingPayload(dst, src map[string]any) {
+	if rawKeys, ok := src["permissionKeys"]; ok && rawKeys != nil {
+		dst["permissionKeys"] = rawKeys
+	}
+	if rawMode, ok := src["accessMode"].(string); ok && rawMode != "" {
+		dst["accessMode"] = rawMode
+	}
+	if rawBinding, ok := src["governedAI"]; ok && rawBinding != nil {
+		dst["governedAI"] = rawBinding
+	}
+}
+
+func (s *Service) resolveDesktopCLIPermissions(
+	ctx context.Context,
+	principal domainidentity.Principal,
+	payload map[string]any,
+) ([]string, string, *domainidentity.GovernedAIBinding, error) {
+	if err := s.cliAvailable(true); err != nil {
+		return nil, "", nil, err
+	}
+	requestedKeys, accessMode, governedAI, err := decodeDesktopCLIBinding(payload)
+	if err != nil {
+		return nil, "", nil, err
+	}
+	permissions, err := s.cliPermissions(ctx, principal, requestedKeys)
+	if err != nil {
+		return nil, "", nil, err
+	}
+	if governedAI != nil {
+		if err := s.validateCLIGovernedAI(ctx, governedAI); err != nil {
+			return nil, "", nil, err
+		}
+		if !slices.Contains(permissions, appaccess.PermAIGatewayInvoke) {
+			return nil, "", nil, cliError(apperrors.ErrAccessDenied, "cli_scope_denied", "Governed AI CLI login requires ai.gateway.invoke permission")
+		}
+	}
+	return permissions, accessMode, governedAI, nil
 }
 
 func (s *Service) resolveDesktopWebBaseURL(fallback string) (string, error) {
@@ -137,6 +298,12 @@ func (s *Service) CreateDesktopAuthAttempt(ctx context.Context, input domainiden
 	if err != nil {
 		return domainidentity.DesktopAuthAttempt{}, err
 	}
+	permissionKeys, accessMode, governedAI, err := s.validateDesktopCLIBinding(
+		ctx, clientID, providerID, input.PermissionKeys, input.AccessMode, input.GovernedAI,
+	)
+	if err != nil {
+		return domainidentity.DesktopAuthAttempt{}, err
+	}
 	resolvedProviderID := providerID
 	if providerID != DesktopAuthSohaWebProviderID {
 		provider, resolveErr := s.resolveLoginProvider(ctx, providerID)
@@ -175,17 +342,19 @@ func (s *Service) CreateDesktopAuthAttempt(ctx context.Context, input domainiden
 
 	attemptID := uuid.NewString()
 	expiresAt := time.Now().UTC().Add(10 * time.Minute)
+	payload := map[string]any{
+		"providerId":    resolvedProviderID,
+		"clientId":      clientID,
+		"deviceName":    deviceName,
+		"clientVersion": clientVersion,
+		"redirectUri":   redirectURI,
+		"codeChallenge": input.CodeChallenge,
+	}
+	populateDesktopCLIBindingPayload(payload, permissionKeys, accessMode, governedAI)
 	if err := s.ephemeralTokens.CreateEphemeralToken(ctx, domainidentity.EphemeralToken{
-		Token: attemptID,
-		Kind:  desktopAuthAttemptKind,
-		Payload: map[string]any{
-			"providerId":    resolvedProviderID,
-			"clientId":      clientID,
-			"deviceName":    deviceName,
-			"clientVersion": clientVersion,
-			"redirectUri":   redirectURI,
-			"codeChallenge": input.CodeChallenge,
-		},
+		Token:     attemptID,
+		Kind:      desktopAuthAttemptKind,
+		Payload:   payload,
 		ExpiresAt: expiresAt,
 	}); err != nil {
 		return domainidentity.DesktopAuthAttempt{}, fmt.Errorf("store desktop auth attempt: %w", err)
@@ -219,6 +388,11 @@ func (s *Service) BeginDesktopAuthAttemptWithOrigin(ctx context.Context, attempt
 		if clientErr != nil {
 			return "", clientErr
 		}
+		if clientID == "soha-cli" {
+			if availErr := s.cliAvailable(true); availErr != nil {
+				return "", availErr
+			}
+		}
 		deviceName, _ := token.Payload["deviceName"].(string)
 		if strings.TrimSpace(deviceName) == "" {
 			deviceName = defaultDesktopDeviceName(clientID)
@@ -239,18 +413,20 @@ func (s *Service) BeginDesktopAuthAttemptWithOrigin(ctx context.Context, attempt
 		if expiresAt.IsZero() {
 			expiresAt = time.Now().UTC().Add(10 * time.Minute)
 		}
+		consentPayload := map[string]any{
+			"attemptId":     attemptID,
+			"clientId":      clientID,
+			"deviceName":    deviceName,
+			"clientVersion": clientVersion,
+			"redirectUri":   redirectURI,
+			"codeChallenge": codeChallenge,
+			"expiresAt":     expiresAt.UTC().Format(time.RFC3339Nano),
+		}
+		copyDesktopCLIBindingPayload(consentPayload, token.Payload)
 		if err := s.ephemeralTokens.CreateEphemeralToken(ctx, domainidentity.EphemeralToken{
-			Token: consentToken,
-			Kind:  desktopWebConsentKind,
-			Payload: map[string]any{
-				"attemptId":     attemptID,
-				"clientId":      clientID,
-				"deviceName":    deviceName,
-				"clientVersion": clientVersion,
-				"redirectUri":   redirectURI,
-				"codeChallenge": codeChallenge,
-				"expiresAt":     expiresAt.UTC().Format(time.RFC3339Nano),
-			},
+			Token:     consentToken,
+			Kind:      desktopWebConsentKind,
+			Payload:   consentPayload,
 			ExpiresAt: expiresAt,
 		}); err != nil {
 			return "", fmt.Errorf("store desktop web consent: %w", err)
@@ -328,7 +504,7 @@ func (s *Service) InspectDesktopWebConsent(
 			expiresAt = parsedExp
 		}
 	}
-	return domainidentity.DesktopWebConsentView{
+	view := domainidentity.DesktopWebConsentView{
 		AttemptID:     attemptID,
 		ClientID:      clientID,
 		DeviceName:    deviceName,
@@ -336,7 +512,18 @@ func (s *Service) InspectDesktopWebConsent(
 		CallbackHost:  parsedRedirect.Host,
 		User:          current,
 		ExpiresAt:     expiresAt,
-	}, nil
+	}
+	if clientID == "soha-cli" {
+		permissions, accessMode, governedAI, cliErr := s.resolveDesktopCLIPermissions(ctx, current, token.Payload)
+		if cliErr != nil {
+			return domainidentity.DesktopWebConsentView{}, cliErr
+		}
+		view.PermissionKeys = permissions
+		view.AccessMode = accessMode
+		view.GovernedAI = domainidentity.CloneGovernedAIBinding(governedAI)
+		view.SessionAbsoluteExpiresIn = int(s.authConfig().CLI.AbsoluteTTL / time.Second)
+	}
+	return view, nil
 }
 
 func (s *Service) DecideDesktopWebConsent(
@@ -400,15 +587,40 @@ func (s *Service) DecideDesktopWebConsent(
 	if err != nil {
 		return domainidentity.DesktopWebConsentDecisionResult{}, err
 	}
+	deviceName, _ := token.Payload["deviceName"].(string)
+	if strings.TrimSpace(deviceName) == "" {
+		deviceName = defaultDesktopDeviceName(clientID)
+	}
+	clientVersion, _ := token.Payload["clientVersion"].(string)
+	if strings.TrimSpace(clientVersion) == "" {
+		clientVersion = "unknown"
+	}
+	completion := desktopAuthCompletion{
+		AttemptID:     attemptID,
+		RedirectURI:   redirectURI,
+		CodeChallenge: codeChallenge,
+		ClientID:      clientID,
+		DeviceName:    deviceName,
+		ClientVersion: clientVersion,
+	}
+	if clientID == "soha-cli" {
+		permissions, accessMode, governedAI, cliErr := s.resolveDesktopCLIPermissions(ctx, current, token.Payload)
+		if cliErr != nil {
+			return domainidentity.DesktopWebConsentDecisionResult{}, cliErr
+		}
+		limited, limitErr := appaccess.RuntimePrincipalWithin(ctx, s.permissions, current, permissions)
+		if limitErr != nil {
+			return domainidentity.DesktopWebConsentDecisionResult{}, limitErr
+		}
+		completion.GrantedPermissions = limited.PermissionKeys
+		completion.AccessMode = accessMode
+		completion.GovernedAI = domainidentity.CloneGovernedAIBinding(governedAI)
+	}
 	redirectURL, err := s.storeDesktopAuthCallback(
 		ctx,
 		current,
 		domainsettings.LoginProviderSettings{ID: DesktopAuthSohaWebProviderID, Type: "soha_web"},
-		desktopAuthCompletion{
-			AttemptID:     attemptID,
-			RedirectURI:   redirectURI,
-			CodeChallenge: codeChallenge,
-		},
+		completion,
 	)
 	if err != nil {
 		return domainidentity.DesktopWebConsentDecisionResult{}, err
@@ -438,6 +650,32 @@ func (s *Service) ConsumeDesktopAuthAttempt(ctx context.Context, attemptID, code
 	if subtle.ConstantTimeCompare([]byte(payload.AttemptID), []byte(attemptID)) != 1 ||
 		subtle.ConstantTimeCompare([]byte(payload.CodeChallenge), []byte(expectedChallenge)) != 1 {
 		return domainidentity.AuthResult{}, desktopAuthBusinessError(apperrors.ErrUnauthorized, "desktop_auth_verification_failed", "desktop auth verification failed", "桌面登录验证失败")
+	}
+	if payload.ClientID == "soha-cli" {
+		if availErr := s.cliAvailable(true); availErr != nil {
+			return domainidentity.AuthResult{}, availErr
+		}
+		deviceName := payload.DeviceName
+		if strings.TrimSpace(deviceName) == "" {
+			deviceName = defaultDesktopDeviceName(payload.ClientID)
+		}
+		clientVersion := payload.ClientVersion
+		if strings.TrimSpace(clientVersion) == "" {
+			clientVersion = "unknown"
+		}
+		var result domainidentity.AuthResult
+		err = s.cliState.WithinCLITransaction(ctx, func(ctx context.Context) error {
+			var issueErr error
+			result, issueErr = s.issueCLISession(ctx, payload.Principal.UserID, payload.GrantedPermissions, deviceName, clientVersion, payload.AccessMode, payload.GovernedAI)
+			return issueErr
+		})
+		if err != nil {
+			return domainidentity.AuthResult{}, err
+		}
+		_ = s.recordAudit(ctx, payload.Principal, "cli.login", "success", "CLI browser PKCE session issued", map[string]any{
+			"provider": payload.ProviderID, "method": "browser_pkce", "sessionId": result.Tokens.SessionID,
+		})
+		return result, nil
 	}
 	result, err := s.issueAuthResult(ctx, payload.Principal, payload.ProviderType)
 	if err != nil {
@@ -487,11 +725,17 @@ func (s *Service) storeDesktopAuthCallback(
 	}
 	code := uuid.NewString()
 	payload := desktopAuthCallbackPayload{
-		AttemptID:     completion.AttemptID,
-		CodeChallenge: completion.CodeChallenge,
-		Principal:     principal,
-		ProviderID:    provider.ID,
-		ProviderType:  provider.Type,
+		AttemptID:          completion.AttemptID,
+		CodeChallenge:      completion.CodeChallenge,
+		Principal:          principal,
+		ProviderID:         provider.ID,
+		ProviderType:       provider.Type,
+		ClientID:           completion.ClientID,
+		DeviceName:         completion.DeviceName,
+		ClientVersion:      completion.ClientVersion,
+		GrantedPermissions: slices.Clone(completion.GrantedPermissions),
+		AccessMode:         completion.AccessMode,
+		GovernedAI:         domainidentity.CloneGovernedAIBinding(completion.GovernedAI),
 	}
 	rawPayload, err := json.Marshal(payload)
 	if err != nil {

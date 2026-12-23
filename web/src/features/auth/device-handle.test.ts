@@ -63,8 +63,8 @@ describe('device request locator', () => {
       expect(captureDeviceHandle(3000)).toBeNull()
     }
   })
-  it('captures and persists PKCE consent tokens for soha-connect and soha-work', () => {
-    for (const clientId of ['soha-connect', 'soha-work'] as const) {
+  it('captures and persists PKCE consent tokens for soha-connect, soha-work, and soha-cli', () => {
+    for (const clientId of ['soha-connect', 'soha-work', 'soha-cli'] as const) {
       history.replaceState(null, '', `/auth/device#consent=${handle}&client=${clientId}`)
       expect(captureDeviceHandle(1000)).toEqual({
         value: handle,
@@ -81,7 +81,9 @@ describe('device request locator', () => {
         clientId,
       })
     }
-    history.replaceState(null, '', `/auth/device#consent=${handle}&client=soha-cli`)
+    history.replaceState(null, '', `/auth/device#consent=${handle}&client=unknown`)
+    expect(captureDeviceHandle(3000)).toBeNull()
+    history.replaceState(null, '', `/auth/device#consent=${handle}`)
     expect(captureDeviceHandle(3000)).toBeNull()
   })
 })

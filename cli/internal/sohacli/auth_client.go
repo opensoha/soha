@@ -27,9 +27,14 @@ func (c APIClient) ExchangeDeviceToken(ctx context.Context, input sohaapi.CLIDev
 func (c APIClient) CancelDeviceAuthorization(ctx context.Context, input sohaapi.CLIDeviceCancelRequest) error {
 	return c.doJSON(ctx, http.MethodPost, "/api/v1/auth/cli/device-authorizations/cancel", "", nil, input, nil)
 }
-func (c APIClient) CLIPassword(ctx context.Context, login, password string) (loginResponse, error) {
+func (c APIClient) CreateDesktopAuthAttempt(ctx context.Context, input sohaapi.DesktopAuthAttemptCreateRequest) (sohaapi.DesktopAuthAttempt, error) {
+	var out sohaapi.DesktopAuthAttemptEnvelope
+	err := c.doJSON(ctx, http.MethodPost, "/api/v1/auth/desktop/attempts", "", nil, input, &out)
+	return out.Data, err
+}
+func (c APIClient) ExchangeDesktopAuthAttempt(ctx context.Context, attemptID string, input sohaapi.DesktopAuthAttemptExchangeRequest) (loginResponse, error) {
 	var out loginResponse
-	err := c.doJSON(ctx, http.MethodPost, "/api/v1/auth/cli/password", "", nil, sohaapi.PasswordLoginRequest{Login: login, Password: password}, &out)
+	err := c.doJSON(ctx, http.MethodPost, "/api/v1/auth/desktop/attempts/"+url.PathEscape(attemptID)+"/exchange", "", nil, input, &out)
 	return out, err
 }
 func (c APIClient) CLIRefresh(ctx context.Context, input sohaapi.CLIRefreshRequest) (refreshResponse, error) {

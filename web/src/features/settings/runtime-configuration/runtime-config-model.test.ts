@@ -110,6 +110,7 @@ describe('runtime configuration model', () => {
     ])
 
     expect(HIGH_RISK_CONFIG_KEYS['ai_gateway.relay.allow_private_upstream_hosts']).toBeTruthy()
+    expect(HIGH_RISK_CONFIG_KEYS['auth.cli.allow_password']).toBeUndefined()
     expect(isHighRiskChange('ai_gateway.relay.allow_private_upstream_hosts', true)).toBe(true)
     expect(isHighRiskChange('ai_gateway.relay.allow_private_upstream_hosts', false)).toBe(false)
     expect(isHighRiskChange('auth.login_verification.slider_enabled', false)).toBe(true)
