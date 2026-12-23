@@ -241,6 +241,15 @@ export function OIDCClientsPanel({
               label={record.requirePkce ? 'PKCE' : 'No PKCE'}
               tone={record.requirePkce ? 'blue' : 'default'}
             />
+            {record.consentPolicy && record.consentPolicy !== 'skip' ? (
+              <MetadataTag
+                label={record.consentPolicy === 'always' ? '每次确认' : '首次确认'}
+                tone="default"
+              />
+            ) : null}
+            {record.backchannelLogoutUri ? (
+              <MetadataTag label="BCL" tone="default" />
+            ) : null}
           </Space>
         ),
       },

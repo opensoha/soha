@@ -2,8 +2,6 @@ import { ContextFeedback } from '@/components/context-feedback'
 import { useInlineApiError } from '@/components/request-feedback'
 import { isApiError } from '@/services/api-error'
 import { useAuthStore } from '@/stores/auth-store'
-import { usePreferencesStore } from '@/stores/preferences-store'
-import { resolveThemeMode } from '@/theme/app-theme'
 import { writeOutcomeUnknown } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
 import type { CLIDeviceDecisionRequest } from '@opensoha/contracts/gen/ts/sohaapi'
@@ -13,8 +11,6 @@ import {
   CodeOutlined,
   DesktopOutlined,
   ExclamationOutlined,
-  MoonOutlined,
-  SunOutlined,
   UserOutlined,
 } from '@ant-design/icons'
 import { Button, Form, Input, Spin } from 'antd'
@@ -22,6 +18,7 @@ import type { FormInstance } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { restoreAuthSession } from './auth-api'
+import { AuthStageBrandMark, AuthStageShell } from './auth-stage-shell'
 import { cliAuthApi, desktopWebAuthApi, type DesktopWebConsentView, type DeviceAuthorizationConfirmation } from './cli-auth-api'
 import { captureDeviceHandle, clearDeviceHandle, type DeviceClientID } from './device-handle'
 import { DeviceStepUp } from './device-step-up'
@@ -134,9 +131,6 @@ export function CLIDevicePage({
   const navigate = useNavigate()
   const accessToken = useAuthStore((state) => state.accessToken)
   const user = useAuthStore((state) => state.user)
-  const themeMode = usePreferencesStore((state) => state.themeMode)
-  const setThemeMode = usePreferencesStore((state) => state.setThemeMode)
-  const resolvedTheme = resolveThemeMode(themeMode)
   const [handle, setHandle] = useState(captureDeviceHandle)
   const [auth, setAuth] = useState<'checking' | 'ready' | 'login' | 'unavailable'>(
     accessToken ? 'ready' : 'checking',
@@ -444,21 +438,9 @@ export function CLIDevicePage({
       ? `${remainingLabel}，不到 ${Math.ceil(remainingSeconds / 60)} 分钟`
       : `${remainingLabel}，不到 1 分钟`
   return (
-    <main className="soha-cli-device-page">
-      <Button
-        type="text"
-        className="soha-cli-device-theme-toggle"
-        aria-label={resolvedTheme === 'dark' ? '切换到浅色模式' : '切换到深色模式'}
-        icon={resolvedTheme === 'dark' ? <SunOutlined /> : <MoonOutlined />}
-        onClick={() => setThemeMode(resolvedTheme === 'dark' ? 'light' : 'dark')}
-      />
-      <div className="soha-cli-device-bezel">
-        <section className="soha-cli-device-content" aria-labelledby="device-title">
-        <div className="soha-cli-device-brand">
-          <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" />
-          <span>Soha</span>
-        </div>
-        <header className="soha-cli-device-heading" aria-live="polite">
+    <AuthStageShell ariaLabelledBy="device-title">
+      <AuthStageBrandMark alt="Soha" />
+      <header className="soha-cli-device-heading" aria-live="polite">
           {stopped ? (
             <div
               className={`soha-cli-device-result ${phase === 'approved' ? 'is-approved' : ''}`}
@@ -797,9 +779,7 @@ export function CLIDevicePage({
             )}
           </>
         )}
-        <footer className="soha-cli-device-footer">{copy.footer}</footer>
-        </section>
-      </div>
-    </main>
+      <footer className="soha-cli-device-footer">{copy.footer}</footer>
+    </AuthStageShell>
   )
 }

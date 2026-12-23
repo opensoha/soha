@@ -59,6 +59,7 @@ import type { ChangeEvent, CSSProperties } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { AccountMfaPanel } from './account-mfa-panel'
+import { AuthorizedAppsPanel } from './authorized-apps-panel'
 import { CLISessionsPanel } from './cli-sessions-panel'
 import { authKeys } from './keys'
 import { authProfileApi } from './profile-api'
@@ -1395,6 +1396,21 @@ export function UserProfilePage() {
             </header>
             <div className="soha-profile-panel__body--flush">
               <CLISessionsPanel key={authenticatedUserId} />
+            </div>
+          </section>
+          <section className="soha-profile-panel">
+            <header className="soha-profile-panel__head">
+              <div className="soha-profile-panel__lead">
+                <span className="soha-profile-panel__icon" aria-hidden="true">
+                  <SafetyCertificateOutlined />
+                </span>
+                <div className="soha-profile-panel__heading">
+                  <h2 className="soha-profile-panel__title">已授权应用</h2>
+                </div>
+              </div>
+            </header>
+            <div className="soha-profile-panel__body--flush">
+              <AuthorizedAppsPanel key={authenticatedUserId} />
             </div>
           </section>
         </div>

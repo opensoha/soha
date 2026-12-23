@@ -171,6 +171,7 @@ func NewAuthHandlerWithServices(auth IdentityAuthService, profile IdentityProfil
 			Verification: dto.LoginVerificationOptions{
 				SliderEnabled: authCfg.LoginVerification.SliderEnabled,
 			},
+			AutoRedirectSingleProvider: authCfg.Login.AutoRedirectSingleProvider,
 		},
 	}
 }
@@ -239,7 +240,9 @@ func (h *AuthHandler) ListProviders(c *gin.Context) {
 func (h *AuthHandler) LoginOptions(c *gin.Context) {
 	options := h.loginOptions
 	if h.authCfgReader != nil {
-		options.Verification.SliderEnabled = h.authCfgReader().LoginVerification.SliderEnabled
+		runtimeAuth := h.authCfgReader()
+		options.Verification.SliderEnabled = runtimeAuth.LoginVerification.SliderEnabled
+		options.AutoRedirectSingleProvider = runtimeAuth.Login.AutoRedirectSingleProvider
 	}
 	options.LocalPasswordLoginEnabled = slices.ContainsFunc(h.auth.ListProviders(c.Request.Context()), func(provider domainidentity.Provider) bool {
 		return provider.Type == "password" && provider.Enabled

@@ -107,6 +107,7 @@ func runtimeRegistryOptions(cfg cfgpkg.Config) appruntimeconfig.RegistryOptions 
 	aiFeatures := cfg.Modules.AI.FeatureFlags()
 	relayEnabled := cfg.AIGateway.Relay.Enabled
 	sliderEnabled := cfg.Auth.LoginVerification.SliderEnabled
+	autoRedirectSingleProvider := cfg.Auth.Login.AutoRedirectSingleProvider
 	return appruntimeconfig.RegistryOptions{
 		AccessURL:                     cfg.HTTP.AccessURL,
 		LoggerLevel:                   cfg.Logger.Level,
@@ -160,8 +161,9 @@ func runtimeRegistryOptions(cfg cfgpkg.Config) appruntimeconfig.RegistryOptions 
 		AIGatewayAllowPrivateUpstream: cfg.AIGateway.Relay.AllowPrivateUpstreamHosts,
 		AIGatewayAllowInsecureHTTP:    cfg.AIGateway.Relay.AllowInsecureUpstreamHTTP,
 		AIGatewayIncludeStreamUsage:   cfg.AIGateway.Relay.IncludeUsageForOpenAIStream,
-		AuthLoginSliderEnabled:        &sliderEnabled,
-		AuthJWTAccessTTL:              cfg.Auth.JWT.AccessTTL,
+		AuthLoginSliderEnabled:              &sliderEnabled,
+		AuthLoginAutoRedirectSingleProvider: &autoRedirectSingleProvider,
+		AuthJWTAccessTTL:                    cfg.Auth.JWT.AccessTTL,
 		AuthJWTRefreshTTL:             cfg.Auth.JWT.RefreshTTL,
 		AuthCLI:                       cfg.Auth.CLI,
 	}
@@ -216,6 +218,7 @@ func runtimeEffectiveConfig(cfg cfgpkg.Config, snapshot appruntimeconfig.Snapsho
 
 func runtimeAuthConfig(base cfgpkg.AuthConfig, snapshot appruntimeconfig.Snapshot) cfgpkg.AuthConfig {
 	base.LoginVerification.SliderEnabled = snapshot.Bool(appruntimeconfig.KeyAuthLoginSliderEnabled, base.LoginVerification.SliderEnabled)
+	base.Login.AutoRedirectSingleProvider = snapshot.Bool(appruntimeconfig.KeyAuthLoginAutoRedirectSingleProvider, base.Login.AutoRedirectSingleProvider)
 	base.JWT.AccessTTL = snapshot.Duration(appruntimeconfig.KeyAuthJWTAccessTTL, base.JWT.AccessTTL)
 	base.JWT.RefreshTTL = snapshot.Duration(appruntimeconfig.KeyAuthJWTRefreshTTL, base.JWT.RefreshTTL)
 	base.CLI = snapshot.CLIAuthConfig(base.CLI)
@@ -275,6 +278,7 @@ type authConfigApplier struct {
 
 func (a authConfigApplier) Handles(key string) bool {
 	return key == appruntimeconfig.KeyAuthLoginSliderEnabled ||
+		key == appruntimeconfig.KeyAuthLoginAutoRedirectSingleProvider ||
 		key == appruntimeconfig.KeyAuthJWTAccessTTL ||
 		key == appruntimeconfig.KeyAuthJWTRefreshTTL ||
 		strings.HasPrefix(key, "auth.cli.")
@@ -288,6 +292,7 @@ func (a authConfigApplier) Apply(_ context.Context, _, next appruntimeconfig.Sna
 	} else {
 		err = a.identity.UpdateRuntimeAuthConfig(
 			effective.LoginVerification.SliderEnabled,
+			effective.Login.AutoRedirectSingleProvider,
 			effective.JWT.AccessTTL,
 			effective.JWT.RefreshTTL,
 			effective.CLI,

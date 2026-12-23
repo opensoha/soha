@@ -110,6 +110,12 @@ func registerProtectedAuthRoutes(protected gin.IRoutes, deps Dependencies) {
 	protected.POST("/auth/stream-ticket", deps.Auth.IssueStreamTicket)
 	protected.GET("/auth/sessions", deps.Auth.ListSessions)
 	protected.POST("/auth/sessions/:sessionID/revoke", deps.Auth.RevokeSession)
+	if deps.ProviderPortal != nil {
+		protected.POST("/auth/oidc/consent/inspect", deps.ProviderPortal.InspectOIDCConsent)
+		protected.POST("/auth/oidc/consent/decision", deps.ProviderPortal.DecideOIDCConsent)
+		protected.GET("/auth/profile/authorized-apps", deps.ProviderPortal.ListAuthorizedApps)
+		protected.POST("/auth/profile/authorized-apps/:clientID/revoke", deps.ProviderPortal.RevokeAuthorizedApp)
+	}
 	if deps.MFA != nil {
 		protected.POST("/auth/mfa/step-up", deps.MFA.StepUp)
 		protected.GET("/identity/mfa/credentials", deps.MFA.ListCredentials)

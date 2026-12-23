@@ -9,6 +9,7 @@ import {
   oidcClientStatusOptions,
   oidcClientTypeOptions,
   oidcClientValuesFor,
+  oidcConsentPolicyOptions,
   oidcGrantTypeOptions,
   oidcRedirectMatchModeOptions,
   type OIDCClientFormValues,
@@ -225,6 +226,13 @@ export function OIDCClientFields({
       >
         <Select mode="tags" tokenSeparators={[',']} />
       </Form.Item>
+      <Form.Item
+        label="授权确认策略"
+        name="consentPolicy"
+        extra="企业内部 SSO 可保持「跳过确认」；接入第三方应用建议选择「首次或权限扩大时确认」。"
+      >
+        <Select options={oidcConsentPolicyOptions} />
+      </Form.Item>
       <Collapse
         items={[
           {
@@ -240,6 +248,22 @@ export function OIDCClientFields({
                     tokenSeparators={[',']}
                   />
                 </Form.Item>
+                <div className="soha-identity-provider-form-grid">
+                  <Form.Item
+                    label="Back-Channel Logout URI"
+                    name="backchannelLogoutUri"
+                    extra="可选。用户退出登录、撤销应用授权或会话失效时，Soha 会向该地址 POST 标准 logout_token (JWT)。"
+                  >
+                    <Input placeholder="https://app.example.com/oauth/backchannel-logout" />
+                  </Form.Item>
+                  <Form.Item
+                    label="Back-Channel Logout 要求会话 ID (sid)"
+                    name="backchannelLogoutSessionRequired"
+                    valuePropName="checked"
+                  >
+                    <Switch />
+                  </Form.Item>
+                </div>
                 <div className="soha-identity-provider-form-grid">
                   <Form.Item
                     extra="启用 refresh_token 后，授权请求还需包含 offline_access 才会签发刷新令牌。"

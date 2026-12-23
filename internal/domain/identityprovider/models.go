@@ -21,6 +21,10 @@ const (
 	OIDCClientTypePublic       = "public"
 	OIDCClientTypeConfidential = "confidential"
 
+	OIDCConsentPolicySkip      = "skip"
+	OIDCConsentPolicyFirstTime = "first_time"
+	OIDCConsentPolicyAlways    = "always"
+
 	OIDCSigningAlgRS256 = "RS256"
 	OIDCSigningAlgES256 = "ES256"
 
@@ -92,10 +96,13 @@ type OIDCClient struct {
 	RequirePKCE                  bool      `json:"requirePkce"`
 	AccessTokenTTLSeconds        int       `json:"accessTokenTtlSeconds"`
 	IDTokenTTLSeconds            int       `json:"idTokenTtlSeconds"`
-	RefreshTokenTTLSeconds       int       `json:"refreshTokenTtlSeconds"`
-	Status                       string    `json:"status"`
-	CreatedAt                    time.Time `json:"createdAt"`
-	UpdatedAt                    time.Time `json:"updatedAt"`
+	RefreshTokenTTLSeconds           int       `json:"refreshTokenTtlSeconds"`
+	ConsentPolicy                    string    `json:"consentPolicy,omitempty"`
+	BackchannelLogoutURI             string    `json:"backchannelLogoutUri,omitempty"`
+	BackchannelLogoutSessionRequired bool      `json:"backchannelLogoutSessionRequired"`
+	Status                           string    `json:"status"`
+	CreatedAt                        time.Time `json:"createdAt"`
+	UpdatedAt                        time.Time `json:"updatedAt"`
 }
 
 type OIDCClientInput struct {
@@ -111,8 +118,11 @@ type OIDCClientInput struct {
 	RequirePKCE            *bool    `json:"requirePkce,omitempty"`
 	AccessTokenTTLSeconds  int      `json:"accessTokenTtlSeconds"`
 	IDTokenTTLSeconds      int      `json:"idTokenTtlSeconds"`
-	RefreshTokenTTLSeconds int      `json:"refreshTokenTtlSeconds"`
-	Status                 string   `json:"status"`
+	RefreshTokenTTLSeconds           int      `json:"refreshTokenTtlSeconds"`
+	ConsentPolicy                    string   `json:"consentPolicy,omitempty"`
+	BackchannelLogoutURI             string   `json:"backchannelLogoutUri,omitempty"`
+	BackchannelLogoutSessionRequired bool     `json:"backchannelLogoutSessionRequired"`
+	Status                           string   `json:"status"`
 }
 
 type OIDCClientCreated struct {
@@ -372,6 +382,8 @@ type DiscoveryDocument struct {
 	ClaimsSupported                           []string `json:"claims_supported"`
 	CodeChallengeMethodsSupported             []string `json:"code_challenge_methods_supported"`
 	GrantTypesSupported                       []string `json:"grant_types_supported"`
+	BackchannelLogoutSupported                bool     `json:"backchannel_logout_supported"`
+	BackchannelLogoutSessionSupported         bool     `json:"backchannel_logout_session_supported"`
 }
 
 type JWKS struct {
@@ -413,6 +425,95 @@ type AuthorizeRedirectError struct {
 type AuthorizeReauthError struct {
 	Reason string
 	Err    error
+}
+
+type AuthorizeConsentError struct {
+	ConsentToken string
+}
+
+func (e *AuthorizeConsentError) Error() string {
+	return "user consent required"
+}
+
+type OIDCUserGrant struct {
+	ID            string     `json:"id"`
+	ProviderID    string     `json:"providerId"`
+	ClientID      string     `json:"clientId"`
+	UserID        string     `json:"userId"`
+	GrantedScopes []string   `json:"grantedScopes"`
+	CreatedAt     time.Time  `json:"createdAt"`
+	UpdatedAt     time.Time  `json:"updatedAt"`
+	RevokedAt     *time.Time `json:"revokedAt,omitempty"`
+}
+
+type OIDCAuthorizedAppView struct {
+	ID                     string    `json:"id"`
+	ClientID               string    `json:"clientId"`
+	ProviderID             string    `json:"providerId"`
+	ApplicationID          string    `json:"applicationId"`
+	ApplicationName        string    `json:"applicationName"`
+	ApplicationIconURL     string    `json:"applicationIconUrl,omitempty"`
+	ApplicationDescription string    `json:"applicationDescription,omitempty"`
+	GrantedScopes          []string  `json:"grantedScopes"`
+	ActiveSessionCount     int       `json:"activeSessionCount"`
+	GrantedAt              time.Time `json:"grantedAt"`
+	UpdatedAt              time.Time `json:"updatedAt"`
+}
+
+type OIDCConsentRequest struct {
+	ID                    string     `json:"id"`
+	TokenHash             string     `json:"-"`
+	ProviderID            string     `json:"providerId"`
+	ClientID              string     `json:"clientId"`
+	UserID                string     `json:"userId"`
+	PlatformSessionID     string     `json:"platformSessionId,omitempty"`
+	Issuer                string     `json:"issuer"`
+	RedirectURI           string     `json:"redirectUri"`
+	ResponseMode          string     `json:"responseMode"`
+	Scopes                []string   `json:"scopes"`
+	State                 string     `json:"state,omitempty"`
+	Nonce                 string     `json:"nonce,omitempty"`
+	CodeChallenge         string     `json:"codeChallenge,omitempty"`
+	CodeChallengeMethod   string     `json:"codeChallengeMethod,omitempty"`
+	AuthTime              time.Time  `json:"authTime"`
+	AMR                   []string   `json:"amr,omitempty"`
+	AuthorizationSourceIP string     `json:"authorizationSourceIp,omitempty"`
+	ExpiresAt             time.Time  `json:"expiresAt"`
+	ConsumedAt            *time.Time `json:"consumedAt,omitempty"`
+	CreatedAt             time.Time  `json:"createdAt"`
+}
+
+type OIDCConsentUserView struct {
+	UserID      string `json:"userId"`
+	UserName    string `json:"userName"`
+	DisplayName string `json:"displayName,omitempty"`
+	Email       string `json:"email,omitempty"`
+}
+
+type OIDCConsentView struct {
+	ClientID                string              `json:"clientId"`
+	ApplicationName         string              `json:"applicationName"`
+	ApplicationDescription  string              `json:"applicationDescription,omitempty"`
+	ApplicationIconURL      string              `json:"applicationIconUrl,omitempty"`
+	RedirectHost            string              `json:"redirectHost"`
+	RequestedScopes         []string            `json:"requestedScopes"`
+	PreviouslyGrantedScopes []string            `json:"previouslyGrantedScopes"`
+	ConsentPolicy           string              `json:"consentPolicy"`
+	ExpiresAt               time.Time           `json:"expiresAt"`
+	User                    OIDCConsentUserView `json:"user"`
+}
+
+type OIDCConsentDecisionInput struct {
+	ConsentToken string `json:"consentToken"`
+	Decision     string `json:"decision"`
+}
+
+type OIDCConsentDecisionResult struct {
+	Status       string            `json:"status"`
+	ResponseMode string            `json:"responseMode"`
+	RedirectURL  string            `json:"redirectUrl,omitempty"`
+	ActionURI    string            `json:"actionUri,omitempty"`
+	FormFields   map[string]string `json:"formFields,omitempty"`
 }
 
 func (e *AuthorizeReauthError) Error() string {
@@ -703,6 +804,16 @@ type Repository interface {
 	RevokeOIDCSession(context.Context, string, string, time.Time) error
 	RevokeOIDCSessionByRefreshToken(context.Context, string, string, time.Time) error
 	RevokeOIDCSessionsByAuthorizationCode(context.Context, string, time.Time) error
+	RevokeOIDCSessionsByPlatformSession(context.Context, string, time.Time) ([]OIDCSession, error)
+	RevokeOIDCSessionsByUserAndClient(context.Context, string, string, time.Time) ([]OIDCSession, error)
+	RevokeOIDCSessionsByUser(context.Context, string, time.Time) ([]OIDCSession, error)
+	GetActiveOIDCUserGrant(context.Context, string, string) (OIDCUserGrant, error)
+	UpsertOIDCUserGrant(context.Context, OIDCUserGrant) (OIDCUserGrant, error)
+	ListActiveOIDCUserGrants(context.Context, string, time.Time) ([]OIDCAuthorizedAppView, error)
+	RevokeOIDCUserGrant(context.Context, string, string, time.Time) error
+	CreateOIDCConsentRequest(context.Context, OIDCConsentRequest) error
+	GetOIDCConsentRequest(context.Context, string, time.Time) (OIDCConsentRequest, error)
+	ConsumeOIDCConsentRequest(context.Context, string, string, time.Time) (OIDCConsentRequest, error)
 }
 
 type PrincipalLoader interface {

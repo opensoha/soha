@@ -569,7 +569,43 @@ describe('login page', () => {
 
     expect(container.querySelector('form')).not.toBeNull()
     expect(container.querySelector('input[autocomplete="username"]')).not.toBeNull()
+    expect(container.textContent).toContain('请重新验证身份')
     expect(container.textContent).not.toContain('landing page')
     expect(restoreAuthSession).not.toHaveBeenCalled()
+  })
+
+  it('auto-redirects to single enabled provider unless local=1 or reauth=1 is set', async () => {
+    vi.mocked(fetchLoginOptions).mockResolvedValue({
+      verification: { sliderEnabled: false },
+      autoRedirectSingleProvider: true,
+    })
+    vi.mocked(fetchAuthProviders).mockResolvedValue([
+      { id: 'feishu-1', name: '飞书', type: 'feishu', enabled: true },
+    ])
+    const originalLocation = window.location
+    const assign = vi.fn()
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { ...originalLocation, assign, origin: 'http://localhost:5173' },
+    })
+    try {
+      const container = await renderLoginPage({ prefetchLoginOptions: true })
+      await vi.waitFor(() => {
+        expect(assign).toHaveBeenCalledWith('/api/v1/auth/login/feishu-1/start')
+      })
+      expect(container.textContent).toContain('正在前往 飞书 登录')
+
+      assign.mockClear()
+      await renderLoginPage({
+        initialPath: '/login?local=1',
+        prefetchLoginOptions: true,
+      })
+      expect(assign).not.toHaveBeenCalled()
+    } finally {
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: originalLocation,
+      })
+    }
   })
 })

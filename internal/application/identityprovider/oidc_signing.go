@@ -28,6 +28,7 @@ import (
 const (
 	oidcAccessTokenHeaderTyp = "at+jwt"
 	oidcIDTokenHeaderTyp     = "JWT"
+	oidcLogoutTokenHeaderTyp = "logout+jwt"
 	oidcJWKSCacheTTL         = 30 * time.Second
 )
 
@@ -241,6 +242,21 @@ func signOIDCToken(alg string, privateKey crypto.Signer, kid, headerTyp string, 
 	value, err := token.SignedString(privateKey)
 	if err != nil {
 		return "", fmt.Errorf("sign oidc token: %w", err)
+	}
+	return value, nil
+}
+
+func signOIDCLogoutToken(alg string, privateKey crypto.Signer, kid string, claims oidcLogoutTokenClaims) (string, error) {
+	var method jwt.SigningMethod = jwt.SigningMethodRS256
+	if strings.EqualFold(alg, domainprovider.OIDCSigningAlgES256) {
+		method = jwt.SigningMethodES256
+	}
+	token := jwt.NewWithClaims(method, claims)
+	token.Header["kid"] = kid
+	token.Header["typ"] = oidcLogoutTokenHeaderTyp
+	value, err := token.SignedString(privateKey)
+	if err != nil {
+		return "", fmt.Errorf("sign oidc logout token: %w", err)
 	}
 	return value, nil
 }

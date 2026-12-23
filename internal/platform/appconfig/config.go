@@ -13,12 +13,17 @@ type Auth struct {
 	CLI               CLIAuth           `mapstructure:"cli"`
 	EnableDevAuth     bool              `mapstructure:"enable_dev_auth"`
 	LoginVerification LoginVerification `mapstructure:"login_verification"`
+	Login             LoginOptions      `mapstructure:"login"`
 	DevPrincipal      DevPrincipal      `mapstructure:"dev_principal"`
 	JWT               JWT               `mapstructure:"jwt"`
 }
 
 type LoginVerification struct {
 	SliderEnabled bool `mapstructure:"slider_enabled"`
+}
+
+type LoginOptions struct {
+	AutoRedirectSingleProvider bool `mapstructure:"auto_redirect_single_provider"`
 }
 
 type DevPrincipal struct {

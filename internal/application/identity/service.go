@@ -168,6 +168,14 @@ type Service struct {
 	httpClient          *http.Client
 	providerCache       *oidcProviderCache
 	appTokens           *appTokenCache
+	sessionRevokedHook  func(context.Context, string, string)
+}
+
+func (s *Service) SetSessionRevocationHook(hook func(context.Context, string, string)) {
+	if s == nil {
+		return
+	}
+	s.sessionRevokedHook = hook
 }
 
 type Dependencies struct {
@@ -458,10 +466,12 @@ func (s *Service) RefreshSession(ctx context.Context, refreshToken string) (doma
 
 func (s *Service) Logout(ctx context.Context, accessToken, refreshToken string) error {
 	var principal domainidentity.Principal
+	var revokedSessionID string
 	if accessToken != "" {
 		parsedPrincipal, accessCtx, err := s.ParseAccessToken(ctx, accessToken)
 		if err == nil {
 			principal = parsedPrincipal
+			revokedSessionID = accessCtx.SessionID
 			if err := s.sessionAdmin.RevokeSessionByID(ctx, accessCtx.SessionID); err != nil && !errors.Is(err, apperrors.ErrNotFound) {
 				return fmt.Errorf("revoke session by access token: %w", err)
 			}
@@ -475,6 +485,9 @@ func (s *Service) Logout(ctx context.Context, accessToken, refreshToken string) 
 		if err := s.sessions.RevokeSession(ctx, claims.ID); err != nil {
 			return fmt.Errorf("revoke session: %w", err)
 		}
+		if revokedSessionID == "" {
+			revokedSessionID = claims.SessionID
+		}
 		if principal.UserID == "" {
 			loadedPrincipal, err := s.loadPrincipal(ctx, claims.Subject)
 			if err == nil {
@@ -483,6 +496,9 @@ func (s *Service) Logout(ctx context.Context, accessToken, refreshToken string) 
 		}
 	}
 	if principal.UserID != "" {
+		if s.sessionRevokedHook != nil && revokedSessionID != "" {
+			s.sessionRevokedHook(ctx, principal.UserID, revokedSessionID)
+		}
 		_ = s.recordAudit(ctx, principal, "logout", "success", "session revoked", nil)
 	}
 	return nil
@@ -782,6 +798,9 @@ func (s *Service) RevokeSessionByID(ctx context.Context, principal domainidentit
 	}
 	if err := s.sessionAdmin.RevokeSessionByID(ctx, session.ID); err != nil {
 		return err
+	}
+	if s.sessionRevokedHook != nil {
+		s.sessionRevokedHook(ctx, session.UserID, session.ID)
 	}
 	_ = s.recordAudit(ctx, principal, "session_revoke", "success", "admin revoked user session", map[string]any{
 		"targetUserId": session.UserID,
@@ -1684,7 +1703,7 @@ func (s *Service) RuntimeAuthConfig() appconfig.Auth {
 	return s.authConfig()
 }
 
-func (s *Service) UpdateRuntimeAuthConfig(sliderEnabled bool, jwtAccessTTL, jwtRefreshTTL time.Duration, cli appconfig.CLIAuth) error {
+func (s *Service) UpdateRuntimeAuthConfig(sliderEnabled, autoRedirectSingleProvider bool, jwtAccessTTL, jwtRefreshTTL time.Duration, cli appconfig.CLIAuth) error {
 	cli = cli.WithDefaults()
 	if err := cli.Validate(); err != nil {
 		return err
@@ -1695,6 +1714,7 @@ func (s *Service) UpdateRuntimeAuthConfig(sliderEnabled bool, jwtAccessTTL, jwtR
 	s.cfgMu.Lock()
 	defer s.cfgMu.Unlock()
 	s.cfg.LoginVerification.SliderEnabled = sliderEnabled
+	s.cfg.Login.AutoRedirectSingleProvider = autoRedirectSingleProvider
 	s.cfg.JWT.AccessTTL = jwtAccessTTL
 	s.cfg.JWT.RefreshTTL = jwtRefreshTTL
 	s.cfg.CLI = cli

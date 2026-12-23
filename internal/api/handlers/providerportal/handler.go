@@ -77,6 +77,13 @@ type OIDCLogoutService interface {
 	EndSession(context.Context, string, domainprovider.EndSessionInput) (domainprovider.EndSessionResult, error)
 }
 
+type OIDCConsentService interface {
+	InspectOIDCConsent(context.Context, domainidentity.Principal, string) (domainprovider.OIDCConsentView, error)
+	DecideOIDCConsent(context.Context, domainidentity.Principal, domainprovider.OIDCConsentDecisionInput) (domainprovider.OIDCConsentDecisionResult, error)
+	ListUserOIDCGrants(context.Context, domainidentity.Principal) ([]domainprovider.OIDCAuthorizedAppView, error)
+	RevokeUserOIDCGrant(context.Context, string, domainidentity.Principal, string) error
+}
+
 type oidcLogoutConfirmationService interface {
 	IssueOIDCLogoutConfirmation(sessionID string) string
 	VerifyOIDCLogoutConfirmation(sessionID, token string) bool
@@ -208,6 +215,7 @@ type oidcClientHandler struct {
 type oidcHandler struct {
 	service   OIDCService
 	logout    OIDCLogoutService
+	consent   OIDCConsentService
 	accessURL interface{ AccessURL() string }
 	reauth    reauthCookieService
 }
@@ -244,6 +252,7 @@ const (
 
 func New(services Services) *Handler {
 	oidcReauth, _ := services.OIDC.(reauthCookieService)
+	oidcConsent, _ := services.OIDC.(OIDCConsentService)
 	samlReauth, _ := services.SAML.(reauthCookieService)
 	return &Handler{
 		portalHandler: portalHandler{
@@ -259,7 +268,7 @@ func New(services Services) *Handler {
 		providerHandler:               providerHandler{service: services.Providers, accessURL: services.AccessURL},
 		outpostHandler:                outpostHandler{service: services.Outposts},
 		oidcClientHandler:             oidcClientHandler{service: services.OIDCClients},
-		oidcHandler:                   oidcHandler{service: services.OIDC, logout: services.OIDCLogout, accessURL: services.AccessURL, reauth: oidcReauth},
+		oidcHandler:                   oidcHandler{service: services.OIDC, logout: services.OIDCLogout, consent: oidcConsent, accessURL: services.AccessURL, reauth: oidcReauth},
 		samlHandler:                   samlHandler{service: services.SAML, accessURL: services.AccessURL, reauth: samlReauth},
 		proxyHandler:                  proxyHandler{service: services.Proxy, accessURL: services.AccessURL},
 		outpostContractRuntimeHandler: outpostContractRuntimeHandler{service: services.OutpostContractRuntime},
@@ -1168,6 +1177,11 @@ func (h *oidcHandler) OIDCAuthorize(c *gin.Context) {
 			c.Redirect(http.StatusFound, appRoutePath(h.accessURL, "/login")+"?reauth=1&return_to="+url.QueryEscape(returnURI))
 			return
 		}
+		var consentErr *domainprovider.AuthorizeConsentError
+		if errors.As(err, &consentErr) {
+			c.Redirect(http.StatusFound, appRoutePath(h.accessURL, "/oauth2/consent")+"#token="+url.QueryEscape(consentErr.ConsentToken))
+			return
+		}
 		if errors.Is(err, apperrors.ErrMFARequired) {
 			c.Redirect(http.StatusFound, appRoutePath(h.accessURL, "/auth/step-up")+"?return_to="+url.QueryEscape(returnURI))
 			return
@@ -1198,6 +1212,71 @@ func (h *oidcHandler) OIDCAuthorize(c *gin.Context) {
 	}
 	target.RawQuery = values.Encode()
 	c.Redirect(http.StatusFound, target.String())
+}
+
+func (h *oidcHandler) InspectOIDCConsent(c *gin.Context) {
+	setOIDCNoStoreHeaders(c, true)
+	if h.consent == nil {
+		writeError(c, fmt.Errorf("%w: oidc consent service is not configured", apperrors.ErrUnsupportedOperation))
+		return
+	}
+	var req struct {
+		ConsentToken string `json:"consentToken"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid consent inspect payload")
+		return
+	}
+	item, err := h.consent.InspectOIDCConsent(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), req.ConsentToken)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	apiresponse.Item(c, http.StatusOK, item)
+}
+
+func (h *oidcHandler) DecideOIDCConsent(c *gin.Context) {
+	setOIDCNoStoreHeaders(c, true)
+	if h.consent == nil {
+		writeError(c, fmt.Errorf("%w: oidc consent service is not configured", apperrors.ErrUnsupportedOperation))
+		return
+	}
+	var req domainprovider.OIDCConsentDecisionInput
+	if err := c.ShouldBindJSON(&req); err != nil {
+		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid consent decision payload")
+		return
+	}
+	item, err := h.consent.DecideOIDCConsent(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), req)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	apiresponse.Item(c, http.StatusOK, item)
+}
+
+func (h *oidcHandler) ListAuthorizedApps(c *gin.Context) {
+	if h.consent == nil {
+		writeError(c, fmt.Errorf("%w: oidc consent service is not configured", apperrors.ErrUnsupportedOperation))
+		return
+	}
+	items, err := h.consent.ListUserOIDCGrants(c.Request.Context(), apiMiddleware.PrincipalFromContext(c))
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	apiresponse.Items(c, http.StatusOK, items)
+}
+
+func (h *oidcHandler) RevokeAuthorizedApp(c *gin.Context) {
+	if h.consent == nil {
+		writeError(c, fmt.Errorf("%w: oidc consent service is not configured", apperrors.ErrUnsupportedOperation))
+		return
+	}
+	if err := h.consent.RevokeUserOIDCGrant(c.Request.Context(), issuerFromRequest(c, h.accessURL), apiMiddleware.PrincipalFromContext(c), c.Param("clientID")); err != nil {
+		writeError(c, err)
+		return
+	}
+	apiresponse.Item(c, http.StatusOK, map[string]any{"revoked": true})
 }
 
 func oidcAuthorizeParams(c *gin.Context) (url.Values, string, bool) {

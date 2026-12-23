@@ -48,11 +48,19 @@ type OperationRecorder interface {
 }
 
 type ManagementService struct {
-	users       UserManager
-	policies    PolicyManager
-	permissions *PermissionResolver
-	audit       AuditRecorder
-	operations  OperationRecorder
+	users                   UserManager
+	policies                PolicyManager
+	permissions             *PermissionResolver
+	audit                   AuditRecorder
+	operations              OperationRecorder
+	userSessionsRevokedHook func(context.Context, string)
+}
+
+func (s *ManagementService) SetUserSessionRevocationHook(hook func(context.Context, string)) {
+	if s == nil {
+		return
+	}
+	s.userSessionsRevokedHook = hook
 }
 
 func NewManagement(users UserManager, policies PolicyManager, permissions *PermissionResolver, audit AuditRecorder, operations OperationRecorder) *ManagementService {
@@ -372,6 +380,9 @@ func (s *ManagementService) UpdateUser(ctx context.Context, principal domainiden
 	}
 	item, err := s.users.UpdateUser(ctx, userID, input)
 	if err == nil {
+		if item.Status != "active" && s.userSessionsRevokedHook != nil {
+			s.userSessionsRevokedHook(ctx, item.ID)
+		}
 		s.recordWriteLogs(ctx, principal, "access.user.update", "User", item.ID, item.Username, "updated user")
 	}
 	return item, normalizeWriteError(err)
@@ -386,6 +397,9 @@ func (s *ManagementService) DeleteUser(ctx context.Context, principal domainiden
 	}
 	if err := normalizeWriteError(s.users.DeleteUser(ctx, userID)); err != nil {
 		return err
+	}
+	if s.userSessionsRevokedHook != nil {
+		s.userSessionsRevokedHook(ctx, userID)
 	}
 	s.recordWriteLogs(ctx, principal, "access.user.delete", "User", userID, userID, "deleted user")
 	return nil
@@ -403,6 +417,9 @@ func (s *ManagementService) RevokeUserSessions(ctx context.Context, principal do
 	}
 	if err := normalizeWriteError(s.users.RevokeSessionsByUserID(ctx, userID)); err != nil {
 		return err
+	}
+	if s.userSessionsRevokedHook != nil {
+		s.userSessionsRevokedHook(ctx, userID)
 	}
 	s.recordWriteLogs(ctx, principal, "access.user.revoke_sessions", "User", userID, userID, "revoked user sessions")
 	return nil

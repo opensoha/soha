@@ -15,9 +15,10 @@ type LoginVerificationOptions struct {
 }
 
 type LoginOptionsResponse struct {
-	Branding                  *domainsettings.BrandingSettings `json:"branding,omitempty"`
-	Verification              LoginVerificationOptions         `json:"verification"`
-	LocalPasswordLoginEnabled bool                             `json:"localPasswordLoginEnabled"`
+	Branding                   *domainsettings.BrandingSettings `json:"branding,omitempty"`
+	Verification               LoginVerificationOptions         `json:"verification"`
+	LocalPasswordLoginEnabled  bool                             `json:"localPasswordLoginEnabled"`
+	AutoRedirectSingleProvider bool                             `json:"autoRedirectSingleProvider"`
 }
 
 type RefreshRequest struct {

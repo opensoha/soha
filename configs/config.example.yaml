@@ -156,6 +156,8 @@ auth:
   enable_dev_auth: false
   login_verification:
     slider_enabled: true
+  login:
+    auto_redirect_single_provider: false
   dev_principal:
     name: OpenSoha
     email: opensoha@soha.local

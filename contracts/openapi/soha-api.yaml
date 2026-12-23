@@ -1099,6 +1099,102 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/LoginOptionsEnvelope"
+  /auth/oidc/consent/inspect:
+    post:
+      tags: [ Auth ]
+      operationId: inspectAuthOIDCConsent
+      x-soha-permissions:
+        mode: subject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OIDCConsentInspectRequest"
+      responses:
+        "200":
+          description: OIDC authorization consent details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OIDCConsentViewEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+  /auth/oidc/consent/decision:
+    post:
+      tags: [ Auth ]
+      operationId: decideAuthOIDCConsent
+      x-soha-permissions:
+        mode: subject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OIDCConsentDecisionRequest"
+      responses:
+        "200":
+          description: OIDC authorization consent decision outcome.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OIDCConsentDecisionResultEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /auth/profile/authorized-apps:
+    get:
+      tags: [ Auth ]
+      operationId: listAuthProfileAuthorizedApps
+      x-soha-permissions:
+        mode: subject
+      responses:
+        "200":
+          description: Authorized OIDC applications for the current user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OIDCAuthorizedAppListEnvelope"
+        "401":
+          $ref: "#/components/responses/Error"
+  /auth/profile/authorized-apps/{clientID}/revoke:
+    post:
+      tags: [ Auth ]
+      operationId: revokeAuthProfileAuthorizedApp
+      x-soha-permissions:
+        mode: subject
+      parameters:
+        - name: clientID
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Authorized application grant revoked.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      revoked:
+                        type: boolean
+        "401":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
   /auth/login:
     post:
       tags: [ Auth ]
@@ -46960,6 +47056,9 @@ components:
         accessTokenTtlSeconds: { type: integer, minimum: 60 }
         idTokenTtlSeconds: { type: integer, minimum: 60 }
         refreshTokenTtlSeconds: { type: integer, minimum: 0 }
+        consentPolicy: { type: string, enum: [ skip, first_time, always ] }
+        backchannelLogoutUri: { type: string, format: uri }
+        backchannelLogoutSessionRequired: { type: boolean }
         status: { $ref: "#/components/schemas/IdentityResourceStatus" }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
@@ -46993,6 +47092,9 @@ components:
             accessTokenTtlSeconds: { type: integer, minimum: 0 }
             idTokenTtlSeconds: { type: integer, minimum: 0 }
             refreshTokenTtlSeconds: { type: integer, minimum: 0 }
+            consentPolicy: { type: string, enum: [ skip, first_time, always ] }
+            backchannelLogoutUri: { type: string }
+            backchannelLogoutSessionRequired: { type: boolean }
             status: { $ref: "#/components/schemas/IdentityResourceStatus" }
           additionalProperties: false
         - anyOf:
@@ -55428,6 +55530,8 @@ components:
           $ref: "#/components/schemas/BrandingSettings"
         localPasswordLoginEnabled:
           type: boolean
+        autoRedirectSingleProvider:
+          type: boolean
         verification:
           type: object
           required: [ sliderEnabled ]
@@ -55436,6 +55540,109 @@ components:
               type: boolean
           additionalProperties: false
       additionalProperties: false
+    OIDCConsentInspectRequest:
+      type: object
+      required: [ consentToken ]
+      properties:
+        consentToken:
+          type: string
+      additionalProperties: false
+    OIDCConsentDecisionRequest:
+      type: object
+      required: [ consentToken, decision ]
+      properties:
+        consentToken:
+          type: string
+        decision:
+          type: string
+          enum: [ approve, deny ]
+      additionalProperties: false
+    OIDCConsentUserView:
+      type: object
+      required: [ userId, userName ]
+      properties:
+        userId: { type: string }
+        userName: { type: string }
+        displayName: { type: string }
+        email: { type: string }
+      additionalProperties: false
+    OIDCConsentView:
+      type: object
+      required: [ clientId, applicationName, redirectHost, requestedScopes, previouslyGrantedScopes, consentPolicy, expiresAt, user ]
+      properties:
+        clientId: { type: string }
+        applicationName: { type: string }
+        applicationDescription: { type: string }
+        applicationIconUrl: { type: string }
+        redirectHost: { type: string }
+        requestedScopes:
+          type: array
+          items: { type: string }
+        previouslyGrantedScopes:
+          type: array
+          items: { type: string }
+        consentPolicy:
+          type: string
+          enum: [ skip, first_time, always ]
+        expiresAt: { type: string, format: date-time }
+        user:
+          $ref: "#/components/schemas/OIDCConsentUserView"
+      additionalProperties: false
+    OIDCConsentViewEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data:
+          $ref: "#/components/schemas/OIDCConsentView"
+    OIDCConsentDecisionResult:
+      type: object
+      required: [ status, responseMode ]
+      properties:
+        status:
+          type: string
+          enum: [ approved, denied ]
+        responseMode:
+          type: string
+          enum: [ query, form_post ]
+        redirectUrl: { type: string }
+        actionUri: { type: string }
+        formFields:
+          type: object
+          additionalProperties:
+            type: string
+      additionalProperties: false
+    OIDCConsentDecisionResultEnvelope:
+      type: object
+      required: [ data ]
+      properties:
+        data:
+          $ref: "#/components/schemas/OIDCConsentDecisionResult"
+    OIDCAuthorizedApp:
+      type: object
+      required: [ id, clientId, providerId, applicationId, applicationName, grantedScopes, activeSessionCount, grantedAt, updatedAt ]
+      properties:
+        id: { type: string }
+        clientId: { type: string }
+        providerId: { type: string }
+        applicationId: { type: string }
+        applicationName: { type: string }
+        applicationIconUrl: { type: string }
+        applicationDescription: { type: string }
+        grantedScopes:
+          type: array
+          items: { type: string }
+        activeSessionCount: { type: integer }
+        grantedAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      additionalProperties: false
+    OIDCAuthorizedAppListEnvelope:
+      type: object
+      required: [ items ]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OIDCAuthorizedApp"
     PasswordLoginRequest:
       type: object
       required: [ login, password ]

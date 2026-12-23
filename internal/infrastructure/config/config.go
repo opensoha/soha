@@ -161,6 +161,7 @@ type DatabaseConfig struct {
 type AuthConfig = appconfig.Auth
 
 type LoginVerificationConfig = appconfig.LoginVerification
+type LoginOptionsConfig = appconfig.LoginOptions
 
 type DevPrincipalConfig = appconfig.DevPrincipal
 
@@ -939,6 +940,7 @@ var configDefaults = []struct {
 	{"database.migration_file", "migrations/postgres/0001_init.sql"},
 	{"auth.enable_dev_auth", true},
 	{"auth.login_verification.slider_enabled", false},
+	{"auth.login.auto_redirect_single_provider", false},
 	{"auth.dev_principal.user_id", defaultDevPrincipalUserID},
 	{"auth.dev_principal.name", "OpenSoha"},
 	{"auth.dev_principal.email", "opensoha@soha.local"},

@@ -402,6 +402,7 @@ func TestLoginOptionsReturnSliderVerificationConfig(t *testing.T) {
 	branding := domainsettings.BrandingSettings{Slogan: "山水之间"}
 	handler := NewAuthHandler(stubIdentityService{}, nil, stubAuthBootstrapSettingsService{branding: branding}, cfgpkg.AuthConfig{
 		LoginVerification: cfgpkg.LoginVerificationConfig{SliderEnabled: true},
+		Login:             cfgpkg.LoginOptionsConfig{AutoRedirectSingleProvider: true},
 	})
 
 	recorder := httptest.NewRecorder()
@@ -416,8 +417,9 @@ func TestLoginOptionsReturnSliderVerificationConfig(t *testing.T) {
 
 	var payload struct {
 		Data struct {
-			Branding     domainsettings.BrandingSettings `json:"branding"`
-			Verification struct {
+			Branding                   domainsettings.BrandingSettings `json:"branding"`
+			AutoRedirectSingleProvider bool                            `json:"autoRedirectSingleProvider"`
+			Verification               struct {
 				SliderEnabled bool `json:"sliderEnabled"`
 			} `json:"verification"`
 		} `json:"data"`
@@ -427,6 +429,9 @@ func TestLoginOptionsReturnSliderVerificationConfig(t *testing.T) {
 	}
 	if !payload.Data.Verification.SliderEnabled {
 		t.Fatal("sliderEnabled = false, want true")
+	}
+	if !payload.Data.AutoRedirectSingleProvider {
+		t.Fatal("autoRedirectSingleProvider = false, want true")
 	}
 	if payload.Data.Branding.Slogan != branding.Slogan {
 		t.Fatalf("branding slogan = %q, want %q", payload.Data.Branding.Slogan, branding.Slogan)

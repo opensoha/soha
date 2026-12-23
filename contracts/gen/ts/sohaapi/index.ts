@@ -337,6 +337,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/oidc/consent/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["inspectAuthOIDCConsent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/oidc/consent/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decideAuthOIDCConsent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/profile/authorized-apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listAuthProfileAuthorizedApps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/profile/authorized-apps/{clientID}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["revokeAuthProfileAuthorizedApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -22131,6 +22195,11 @@ export interface components {
             accessTokenTtlSeconds?: number;
             idTokenTtlSeconds?: number;
             refreshTokenTtlSeconds?: number;
+            /** @enum {string} */
+            consentPolicy?: "skip" | "first_time" | "always";
+            /** Format: uri */
+            backchannelLogoutUri?: string;
+            backchannelLogoutSessionRequired?: boolean;
             status: components["schemas"]["IdentityResourceStatus"];
             /** Format: date-time */
             createdAt: string;
@@ -22156,6 +22225,10 @@ export interface components {
             accessTokenTtlSeconds?: number;
             idTokenTtlSeconds?: number;
             refreshTokenTtlSeconds?: number;
+            /** @enum {string} */
+            consentPolicy?: "skip" | "first_time" | "always";
+            backchannelLogoutUri?: string;
+            backchannelLogoutSessionRequired?: boolean;
             status?: components["schemas"]["IdentityResourceStatus"];
         } & ({
             redirectUris: string[];
@@ -27210,9 +27283,73 @@ export interface components {
         LoginOptions: {
             branding?: components["schemas"]["BrandingSettings"];
             localPasswordLoginEnabled?: boolean;
+            autoRedirectSingleProvider?: boolean;
             verification: {
                 sliderEnabled: boolean;
             };
+        };
+        OIDCConsentInspectRequest: {
+            consentToken: string;
+        };
+        OIDCConsentDecisionRequest: {
+            consentToken: string;
+            /** @enum {string} */
+            decision: "approve" | "deny";
+        };
+        OIDCConsentUserView: {
+            userId: string;
+            userName: string;
+            displayName?: string;
+            email?: string;
+        };
+        OIDCConsentView: {
+            clientId: string;
+            applicationName: string;
+            applicationDescription?: string;
+            applicationIconUrl?: string;
+            redirectHost: string;
+            requestedScopes: string[];
+            previouslyGrantedScopes: string[];
+            /** @enum {string} */
+            consentPolicy: "skip" | "first_time" | "always";
+            /** Format: date-time */
+            expiresAt: string;
+            user: components["schemas"]["OIDCConsentUserView"];
+        };
+        OIDCConsentViewEnvelope: {
+            data: components["schemas"]["OIDCConsentView"];
+        };
+        OIDCConsentDecisionResult: {
+            /** @enum {string} */
+            status: "approved" | "denied";
+            /** @enum {string} */
+            responseMode: "query" | "form_post";
+            redirectUrl?: string;
+            actionUri?: string;
+            formFields?: {
+                [key: string]: string;
+            };
+        };
+        OIDCConsentDecisionResultEnvelope: {
+            data: components["schemas"]["OIDCConsentDecisionResult"];
+        };
+        OIDCAuthorizedApp: {
+            id: string;
+            clientId: string;
+            providerId: string;
+            applicationId: string;
+            applicationName: string;
+            applicationIconUrl?: string;
+            applicationDescription?: string;
+            grantedScopes: string[];
+            activeSessionCount: number;
+            /** Format: date-time */
+            grantedAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        OIDCAuthorizedAppListEnvelope: {
+            items: components["schemas"]["OIDCAuthorizedApp"][];
         };
         PasswordLoginRequest: {
             login: string;
@@ -47842,6 +47979,15 @@ export type TokenSet = components['schemas']['TokenSet'];
 export type AuthResult = components['schemas']['AuthResult'];
 export type AuthProvider = components['schemas']['AuthProvider'];
 export type LoginOptions = components['schemas']['LoginOptions'];
+export type OIDCConsentInspectRequest = components['schemas']['OIDCConsentInspectRequest'];
+export type OIDCConsentDecisionRequest = components['schemas']['OIDCConsentDecisionRequest'];
+export type OIDCConsentUserView = components['schemas']['OIDCConsentUserView'];
+export type OIDCConsentView = components['schemas']['OIDCConsentView'];
+export type OIDCConsentViewEnvelope = components['schemas']['OIDCConsentViewEnvelope'];
+export type OIDCConsentDecisionResult = components['schemas']['OIDCConsentDecisionResult'];
+export type OIDCConsentDecisionResultEnvelope = components['schemas']['OIDCConsentDecisionResultEnvelope'];
+export type OIDCAuthorizedApp = components['schemas']['OIDCAuthorizedApp'];
+export type OIDCAuthorizedAppListEnvelope = components['schemas']['OIDCAuthorizedAppListEnvelope'];
 export type PasswordLoginRequest = components['schemas']['PasswordLoginRequest'];
 export type RefreshRequest = components['schemas']['RefreshRequest'];
 export type OIDCExchangeRequest = components['schemas']['OIDCExchangeRequest'];
@@ -51104,6 +51250,110 @@ export interface operations {
                     "application/json": components["schemas"]["LoginOptionsEnvelope"];
                 };
             };
+        };
+    };
+    inspectAuthOIDCConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OIDCConsentInspectRequest"];
+            };
+        };
+        responses: {
+            /** @description OIDC authorization consent details. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OIDCConsentViewEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+        };
+    };
+    decideAuthOIDCConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OIDCConsentDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OIDC authorization consent decision outcome. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OIDCConsentDecisionResultEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
+            403: components["responses"]["Error"];
+            409: components["responses"]["Error"];
+        };
+    };
+    listAuthProfileAuthorizedApps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized OIDC applications for the current user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OIDCAuthorizedAppListEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    revokeAuthProfileAuthorizedApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clientID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized application grant revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data?: {
+                            revoked?: boolean;
+                        };
+                    };
+                };
+            };
+            401: components["responses"]["Error"];
+            404: components["responses"]["Error"];
         };
     };
     passwordLogin: {

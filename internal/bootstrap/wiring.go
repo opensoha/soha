@@ -647,6 +647,12 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 	}
 	networkAccessService.SetMihomoBundleValidator(proxyWorkspace.bundles)
 	deliveryCore.identityProvider.SetPublicAccessURL(runtimeConfigService.AccessURL)
+	identityService.SetSessionRevocationHook(func(hookCtx context.Context, userID, sessionID string) {
+		deliveryCore.identityProvider.NotifyPlatformSessionRevoked(hookCtx, "", userID, sessionID)
+	})
+	accessManagementService.SetUserSessionRevocationHook(func(hookCtx context.Context, userID string) {
+		deliveryCore.identityProvider.NotifyUserSessionsRevoked(hookCtx, "", userID)
+	})
 	companionService, err := appcompanion.New(repos.companionRepository, repos.pluginRepository, permissionResolver, auditService)
 	if err != nil {
 		return nil, fmt.Errorf("build companion service: %w", err)

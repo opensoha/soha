@@ -209,8 +209,9 @@ func TestRuntimeEffectiveConfigAppliesP0P1AndClonesAIFeatures(t *testing.T) {
 		appruntimeconfig.KeyAIGatewayRelayEnabled:         false,
 		appruntimeconfig.KeyAIGatewayAllowPrivateUpstream: true,
 		appruntimeconfig.KeyAIGatewayAllowInsecureHTTP:    true,
-		appruntimeconfig.KeyAuthLoginSliderEnabled:        false,
-		appruntimeconfig.KeyAuthJWTAccessTTL:              "30m",
+		appruntimeconfig.KeyAuthLoginSliderEnabled:             false,
+		appruntimeconfig.KeyAuthLoginAutoRedirectSingleProvider: true,
+		appruntimeconfig.KeyAuthJWTAccessTTL:                   "30m",
 		appruntimeconfig.KeyAuthJWTRefreshTTL:             "240h",
 		appruntimeconfig.KeyAuthCLIEnabled:                true,
 		appruntimeconfig.AIFeatureKey("memory.long_term"):  true,
@@ -247,7 +248,7 @@ func TestRuntimeEffectiveConfigAppliesP0P1AndClonesAIFeatures(t *testing.T) {
 	if effective.AIGateway.Relay.Enabled || !effective.AIGateway.Relay.AllowPrivateUpstreamHosts || !effective.AIGateway.Relay.AllowInsecureUpstreamHTTP {
 		t.Fatalf("Relay = %+v", effective.AIGateway.Relay)
 	}
-	if effective.Auth.LoginVerification.SliderEnabled || effective.Auth.JWT.AccessTTL != 30*time.Minute || effective.Auth.JWT.RefreshTTL != 240*time.Hour || !effective.Auth.CLI.Enabled {
+	if effective.Auth.LoginVerification.SliderEnabled || !effective.Auth.Login.AutoRedirectSingleProvider || effective.Auth.JWT.AccessTTL != 30*time.Minute || effective.Auth.JWT.RefreshTTL != 240*time.Hour || !effective.Auth.CLI.Enabled {
 		t.Fatalf("Auth = %+v", effective.Auth)
 	}
 	if !effective.Modules.AI.FeatureFlags()["memory.long_term"] {
@@ -276,7 +277,7 @@ func TestSyncLoggerLevelUpdatesAtomicLevel(t *testing.T) {
 
 func TestBootstrapAuthAndRelayAppliers(t *testing.T) {
 	authApplier := authConfigApplier{}
-	if !authApplier.Handles(appruntimeconfig.KeyAuthLoginSliderEnabled) || !authApplier.Handles(appruntimeconfig.KeyAuthCLIEnabled) {
+	if !authApplier.Handles(appruntimeconfig.KeyAuthLoginSliderEnabled) || !authApplier.Handles(appruntimeconfig.KeyAuthLoginAutoRedirectSingleProvider) || !authApplier.Handles(appruntimeconfig.KeyAuthCLIEnabled) {
 		t.Fatal("authConfigApplier missing expected auth keys")
 	}
 	if authApplier.Handles(appruntimeconfig.KeyLoggerLevel) {

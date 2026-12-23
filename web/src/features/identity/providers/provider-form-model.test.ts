@@ -194,6 +194,9 @@ describe('provider form model', () => {
       accessTokenTtlSeconds: 3600,
       idTokenTtlSeconds: 300,
       refreshTokenTtlSeconds: 0,
+      consentPolicy: 'skip',
+      backchannelLogoutUri: '',
+      backchannelLogoutSessionRequired: false,
       status: 'enabled',
     })
   })
@@ -218,6 +221,23 @@ describe('provider form model', () => {
       idTokenTtlSeconds: 300,
       redirectRules: [{ mode: 'strict', value: '' }],
       refreshTokenTtlSeconds: 0,
+      consentPolicy: 'skip',
+      backchannelLogoutUri: '',
+      backchannelLogoutSessionRequired: false,
+    })
+  })
+
+  it('round-trips consentPolicy and back-channel logout settings', () => {
+    const values = oidcClientValuesFor({
+      ...client,
+      consentPolicy: 'first_time',
+      backchannelLogoutUri: 'https://grafana.example/oauth/backchannel-logout',
+      backchannelLogoutSessionRequired: true,
+    })
+    expect(oidcClientInputFromValues(client.providerId, values)).toMatchObject({
+      consentPolicy: 'first_time',
+      backchannelLogoutUri: 'https://grafana.example/oauth/backchannel-logout',
+      backchannelLogoutSessionRequired: true,
     })
   })
 })

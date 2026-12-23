@@ -69,8 +69,9 @@ type RegistryOptions struct {
 	AIGatewayAllowPrivateUpstream   bool
 	AIGatewayAllowInsecureHTTP      bool
 	AIGatewayIncludeStreamUsage     bool
-	AuthLoginSliderEnabled          *bool
-	AuthJWTAccessTTL                time.Duration
+	AuthLoginSliderEnabled               *bool
+	AuthLoginAutoRedirectSingleProvider  *bool
+	AuthJWTAccessTTL                     time.Duration
 	AuthJWTRefreshTTL               time.Duration
 	AuthCLI                         appconfig.CLIAuth
 	CompanionMaxPackageBytes        int64
@@ -131,8 +132,9 @@ const (
 	KeyAIGatewayAllowPrivateUpstream   = "ai_gateway.relay.allow_private_upstream_hosts"
 	KeyAIGatewayAllowInsecureHTTP      = "ai_gateway.relay.allow_insecure_upstream_http"
 	KeyAIGatewayIncludeStreamUsage     = "ai_gateway.relay.include_usage_for_openai_stream"
-	KeyAuthLoginSliderEnabled          = "auth.login_verification.slider_enabled"
-	KeyAuthJWTAccessTTL                = "auth.jwt.access_ttl"
+	KeyAuthLoginSliderEnabled             = "auth.login_verification.slider_enabled"
+	KeyAuthLoginAutoRedirectSingleProvider = "auth.login.auto_redirect_single_provider"
+	KeyAuthJWTAccessTTL                   = "auth.jwt.access_ttl"
 	KeyAuthJWTRefreshTTL               = "auth.jwt.refresh_ttl"
 	KeyAuthCLIEnabled                  = "auth.cli.enabled"
 	KeyAuthCLIPublicURL                = "auth.cli.public_url"
@@ -178,6 +180,7 @@ func NewRegistry(options RegistryOptions) *Registry {
 	cliDefaults := options.AuthCLI.WithDefaults()
 	relayEnabled := boolOption(options.AIGatewayRelayEnabled, true)
 	sliderEnabled := boolOption(options.AuthLoginSliderEnabled, true)
+	autoRedirectSingleProvider := boolOption(options.AuthLoginAutoRedirectSingleProvider, false)
 	companionMaxBytes := int(options.CompanionMaxPackageBytes)
 	if companionMaxBytes <= 0 {
 		companionMaxBytes = 256 << 20
@@ -306,6 +309,7 @@ func NewRegistry(options RegistryOptions) *Registry {
 		integerDefinition(KeyAIGatewayMaxRequestBodyMB, "AI Gateway", "最大请求体", "中继请求体大小上限（MB）", sohaapi.RuntimeConfigApplyModeReconfigure, 32, options.AIGatewayMaxRequestBodyMB, 1, 1024),
 		booleanDefinitionWithDescription(KeyAIGatewayIncludeStreamUsage, "AI Gateway", "流式响应 Usage", "在 OpenAI 流式响应中请求返回 usage 数据", sohaapi.RuntimeConfigApplyModeReconfigure, options.AIGatewayIncludeStreamUsage),
 		booleanDefinitionWithDefault(KeyAuthLoginSliderEnabled, "登录与 CLI", "登录滑块人机验证", "浏览器密码登录前要求完成滑块验证；开启时自动禁止 CLI 无交互密码直登", sohaapi.RuntimeConfigApplyModeHot, true, sliderEnabled),
+		booleanDefinitionWithDefault(KeyAuthLoginAutoRedirectSingleProvider, "登录与 CLI", "单一第三方源自动跳转登录", "仅启用一个第三方 IM/SSO 登录源时，打开登录页自动跳转至该登录源（可通过 /login?local=1 进入本地登录）", sohaapi.RuntimeConfigApplyModeHot, false, autoRedirectSingleProvider),
 		durationRangeDefinition(KeyAuthJWTAccessTTL, "登录与 CLI", "Access Token 有效期", "浏览器与应用会话访问令牌签发有效期（1m ~ 24h）", sohaapi.RuntimeConfigApplyModeHot, 15*time.Minute, options.AuthJWTAccessTTL, time.Minute, 24*time.Hour),
 		durationRangeDefinition(KeyAuthJWTRefreshTTL, "登录与 CLI", "Refresh Token 有效期", "会话刷新令牌与 Refresh Cookie 有效期（1h ~ 8760h）", sohaapi.RuntimeConfigApplyModeHot, 168*time.Hour, options.AuthJWTRefreshTTL, time.Hour, 8760*time.Hour),
 		booleanDefinitionWithDescription(KeyAuthCLIEnabled, "登录与 CLI", "启用 CLI v2 登录", "允许通过 soha CLI 发起浏览器 PKCE 或设备码交互登录（开启前需配置有效的 CLI 站点地址）", sohaapi.RuntimeConfigApplyModeHot, cliDefaults.Enabled),

@@ -150,11 +150,18 @@ export function LoginPage() {
   const accessToken = useAuthStore((state) => state.accessToken)
   const isAuthenticated = Boolean(accessToken)
   const navigation = location.state as
-    | { from?: { hash?: string; pathname?: string; search?: string }; skipSessionRestore?: boolean }
+    | {
+        from?: { hash?: string; pathname?: string; search?: string }
+        skipSessionRestore?: boolean
+        skipAutoRedirect?: boolean
+      }
     | undefined
   const searchParams = new URLSearchParams(location.search)
   const forceReauth = searchParams.get('reauth') === '1'
+  const forceLocalLogin = searchParams.get('local') === '1'
+  const skipAutoRedirect = navigation?.skipAutoRedirect === true
   const skipSessionRestore = navigation?.skipSessionRestore === true || forceReauth
+  const autoRedirectedRef = useRef(false)
   const [loginError, setLoginError] = useState<Error | null>(null)
   useInlineApiError(loginError)
   const loginFence = useRef(false)
@@ -223,6 +230,20 @@ export function LoginPage() {
     readableQueryData(loginOptionsQuery)?.verification?.sliderEnabled === true
   const localPasswordLoginEnabled =
     readableQueryData(loginOptionsQuery)?.localPasswordLoginEnabled !== false
+  const autoRedirectSingleProvider =
+    readableQueryData(loginOptionsQuery)?.autoRedirectSingleProvider === true
+  const singleAutoRedirectProvider =
+    autoRedirectSingleProvider &&
+    !showSessionRestore &&
+    !forceLocalLogin &&
+    !forceReauth &&
+    !skipAutoRedirect &&
+    !loginError &&
+    providersQuery.isSuccess &&
+    thirdPartyProviders.length === 1 &&
+    providerLoginPath(thirdPartyProviders[0])
+      ? thirdPartyProviders[0]
+      : null
   const toggleThemeMode = () => {
     setThemeMode(resolvedThemeMode === 'dark' ? 'light' : 'dark')
   }
@@ -425,26 +446,30 @@ export function LoginPage() {
     }
   }
 
-  const handleProviderLogin = (provider: {
-    id?: string
-    type: string
-    loginUrl?: string
-    name: string
-  }) => {
-    if (loading || providerLoadingKey) return
-    const loginPath = providerLoginPath(provider)
-    if (!loginPath) {
-      message.warning('当前第三方登录源配置不完整，无法发起登录。')
-      return
-    }
-    const loginURL = new URL(loginPath, window.location.origin)
-    if (returnTo) {
-      loginURL.searchParams.set('return_to', appBrowserPath(returnTo))
-    }
-    const target = `${loginURL.pathname}${loginURL.search}`
-    setProviderLoadingKey(target)
-    window.location.assign(target)
-  }
+  const handleProviderLogin = useCallback(
+    (provider: { id?: string; type: string; loginUrl?: string; name: string }) => {
+      if (loading || providerLoadingKey) return
+      const loginPath = providerLoginPath(provider)
+      if (!loginPath) {
+        message.warning('当前第三方登录源配置不完整，无法发起登录。')
+        return
+      }
+      const loginURL = new URL(loginPath, window.location.origin)
+      if (returnTo) {
+        loginURL.searchParams.set('return_to', appBrowserPath(returnTo))
+      }
+      const target = `${loginURL.pathname}${loginURL.search}`
+      setProviderLoadingKey(target)
+      window.location.assign(target)
+    },
+    [loading, message, providerLoadingKey, returnTo],
+  )
+
+  useEffect(() => {
+    if (!singleAutoRedirectProvider || autoRedirectedRef.current) return
+    autoRedirectedRef.current = true
+    handleProviderLogin(singleAutoRedirectProvider)
+  }, [handleProviderLogin, singleAutoRedirectProvider])
 
   return (
     <div className="soha-auth-shell">
@@ -492,10 +517,39 @@ export function LoginPage() {
                   </Text>
                 ) : null}
               </div>
+            ) : singleAutoRedirectProvider ? (
+              <div className="soha-auth-session-restore" role="status">
+                <Spin />
+                <Text strong>
+                  正在前往 {getProviderLabel(singleAutoRedirectProvider.type, singleAutoRedirectProvider.name)} 登录
+                </Text>
+                <Button
+                  type="link"
+                  size="small"
+                  onClick={() => {
+                    const nextParams = new URLSearchParams(location.search)
+                    nextParams.set('local', '1')
+                    navigate(`${location.pathname}?${nextParams.toString()}`, {
+                      replace: true,
+                      state: { ...navigation, skipAutoRedirect: true },
+                    })
+                  }}
+                >
+                  改用本地账号登录
+                </Button>
+              </div>
             ) : (
               <>
                 <ReadFeedback query={loginOptionsQuery} label="登录选项" />
                 <ReadFeedback query={providersQuery} label="第三方登录" />
+                {forceReauth ? (
+                  <ContextFeedback
+                    showIcon
+                    type="info"
+                    title="请重新验证身份"
+                    description="目标应用要求本次登录重新核验身份，请完成登录后继续。"
+                  />
+                ) : null}
                 {loginError ? (
                   <ContextFeedback
                     showIcon

@@ -14010,6 +14010,27 @@ func (e OIDCClientClientType) Valid() bool {
 	}
 }
 
+// Defines values for OIDCClientConsentPolicy.
+const (
+	OIDCClientConsentPolicyAlways    OIDCClientConsentPolicy = "always"
+	OIDCClientConsentPolicyFirstTime OIDCClientConsentPolicy = "first_time"
+	OIDCClientConsentPolicySkip      OIDCClientConsentPolicy = "skip"
+)
+
+// Valid indicates whether the value is a known member of the OIDCClientConsentPolicy enum.
+func (e OIDCClientConsentPolicy) Valid() bool {
+	switch e {
+	case OIDCClientConsentPolicyAlways:
+		return true
+	case OIDCClientConsentPolicyFirstTime:
+		return true
+	case OIDCClientConsentPolicySkip:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OIDCClientInputAllowedGrantTypes.
 const (
 	OIDCClientInputAllowedGrantTypesAuthorizationCode OIDCClientInputAllowedGrantTypes = "authorization_code"
@@ -14040,6 +14061,102 @@ func (e OIDCClientInputClientType) Valid() bool {
 	case OIDCClientInputClientTypeConfidential:
 		return true
 	case OIDCClientInputClientTypePublic:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OIDCClientInputConsentPolicy.
+const (
+	OIDCClientInputConsentPolicyAlways    OIDCClientInputConsentPolicy = "always"
+	OIDCClientInputConsentPolicyFirstTime OIDCClientInputConsentPolicy = "first_time"
+	OIDCClientInputConsentPolicySkip      OIDCClientInputConsentPolicy = "skip"
+)
+
+// Valid indicates whether the value is a known member of the OIDCClientInputConsentPolicy enum.
+func (e OIDCClientInputConsentPolicy) Valid() bool {
+	switch e {
+	case OIDCClientInputConsentPolicyAlways:
+		return true
+	case OIDCClientInputConsentPolicyFirstTime:
+		return true
+	case OIDCClientInputConsentPolicySkip:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OIDCConsentDecisionRequestDecision.
+const (
+	OIDCConsentDecisionRequestDecisionApprove OIDCConsentDecisionRequestDecision = "approve"
+	OIDCConsentDecisionRequestDecisionDeny    OIDCConsentDecisionRequestDecision = "deny"
+)
+
+// Valid indicates whether the value is a known member of the OIDCConsentDecisionRequestDecision enum.
+func (e OIDCConsentDecisionRequestDecision) Valid() bool {
+	switch e {
+	case OIDCConsentDecisionRequestDecisionApprove:
+		return true
+	case OIDCConsentDecisionRequestDecisionDeny:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OIDCConsentDecisionResultResponseMode.
+const (
+	FormPost OIDCConsentDecisionResultResponseMode = "form_post"
+	Query    OIDCConsentDecisionResultResponseMode = "query"
+)
+
+// Valid indicates whether the value is a known member of the OIDCConsentDecisionResultResponseMode enum.
+func (e OIDCConsentDecisionResultResponseMode) Valid() bool {
+	switch e {
+	case FormPost:
+		return true
+	case Query:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OIDCConsentDecisionResultStatus.
+const (
+	OIDCConsentDecisionResultStatusApproved OIDCConsentDecisionResultStatus = "approved"
+	OIDCConsentDecisionResultStatusDenied   OIDCConsentDecisionResultStatus = "denied"
+)
+
+// Valid indicates whether the value is a known member of the OIDCConsentDecisionResultStatus enum.
+func (e OIDCConsentDecisionResultStatus) Valid() bool {
+	switch e {
+	case OIDCConsentDecisionResultStatusApproved:
+		return true
+	case OIDCConsentDecisionResultStatusDenied:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OIDCConsentViewConsentPolicy.
+const (
+	Always    OIDCConsentViewConsentPolicy = "always"
+	FirstTime OIDCConsentViewConsentPolicy = "first_time"
+	Skip      OIDCConsentViewConsentPolicy = "skip"
+)
+
+// Valid indicates whether the value is a known member of the OIDCConsentViewConsentPolicy enum.
+func (e OIDCConsentViewConsentPolicy) Valid() bool {
+	switch e {
+	case Always:
+		return true
+	case FirstTime:
+		return true
+	case Skip:
 		return true
 	default:
 		return false
@@ -20339,19 +20456,19 @@ func (e ListAIGatewayRelayUpstreamsParamsProviderKind) Valid() bool {
 
 // Defines values for ListAIGatewayRelayUpstreamsParamsStatus.
 const (
-	Active   ListAIGatewayRelayUpstreamsParamsStatus = "active"
-	Degraded ListAIGatewayRelayUpstreamsParamsStatus = "degraded"
-	Disabled ListAIGatewayRelayUpstreamsParamsStatus = "disabled"
+	ListAIGatewayRelayUpstreamsParamsStatusActive   ListAIGatewayRelayUpstreamsParamsStatus = "active"
+	ListAIGatewayRelayUpstreamsParamsStatusDegraded ListAIGatewayRelayUpstreamsParamsStatus = "degraded"
+	ListAIGatewayRelayUpstreamsParamsStatusDisabled ListAIGatewayRelayUpstreamsParamsStatus = "disabled"
 )
 
 // Valid indicates whether the value is a known member of the ListAIGatewayRelayUpstreamsParamsStatus enum.
 func (e ListAIGatewayRelayUpstreamsParamsStatus) Valid() bool {
 	switch e {
-	case Active:
+	case ListAIGatewayRelayUpstreamsParamsStatusActive:
 		return true
-	case Degraded:
+	case ListAIGatewayRelayUpstreamsParamsStatusDegraded:
 		return true
-	case Disabled:
+	case ListAIGatewayRelayUpstreamsParamsStatusDisabled:
 		return true
 	default:
 		return false
@@ -20594,34 +20711,34 @@ func (e ActOnAssistantMeshAssetParamsKind) Valid() bool {
 
 // Defines values for ActOnAssistantMeshAssetParamsAction.
 const (
-	Approve  ActOnAssistantMeshAssetParamsAction = "approve"
-	Invoke   ActOnAssistantMeshAssetParamsAction = "invoke"
-	Publish  ActOnAssistantMeshAssetParamsAction = "publish"
-	Reject   ActOnAssistantMeshAssetParamsAction = "reject"
-	Revoke   ActOnAssistantMeshAssetParamsAction = "revoke"
-	Run      ActOnAssistantMeshAssetParamsAction = "run"
-	Trial    ActOnAssistantMeshAssetParamsAction = "trial"
-	Withdraw ActOnAssistantMeshAssetParamsAction = "withdraw"
+	ActOnAssistantMeshAssetParamsActionApprove  ActOnAssistantMeshAssetParamsAction = "approve"
+	ActOnAssistantMeshAssetParamsActionInvoke   ActOnAssistantMeshAssetParamsAction = "invoke"
+	ActOnAssistantMeshAssetParamsActionPublish  ActOnAssistantMeshAssetParamsAction = "publish"
+	ActOnAssistantMeshAssetParamsActionReject   ActOnAssistantMeshAssetParamsAction = "reject"
+	ActOnAssistantMeshAssetParamsActionRevoke   ActOnAssistantMeshAssetParamsAction = "revoke"
+	ActOnAssistantMeshAssetParamsActionRun      ActOnAssistantMeshAssetParamsAction = "run"
+	ActOnAssistantMeshAssetParamsActionTrial    ActOnAssistantMeshAssetParamsAction = "trial"
+	ActOnAssistantMeshAssetParamsActionWithdraw ActOnAssistantMeshAssetParamsAction = "withdraw"
 )
 
 // Valid indicates whether the value is a known member of the ActOnAssistantMeshAssetParamsAction enum.
 func (e ActOnAssistantMeshAssetParamsAction) Valid() bool {
 	switch e {
-	case Approve:
+	case ActOnAssistantMeshAssetParamsActionApprove:
 		return true
-	case Invoke:
+	case ActOnAssistantMeshAssetParamsActionInvoke:
 		return true
-	case Publish:
+	case ActOnAssistantMeshAssetParamsActionPublish:
 		return true
-	case Reject:
+	case ActOnAssistantMeshAssetParamsActionReject:
 		return true
-	case Revoke:
+	case ActOnAssistantMeshAssetParamsActionRevoke:
 		return true
-	case Run:
+	case ActOnAssistantMeshAssetParamsActionRun:
 		return true
-	case Trial:
+	case ActOnAssistantMeshAssetParamsActionTrial:
 		return true
-	case Withdraw:
+	case ActOnAssistantMeshAssetParamsActionWithdraw:
 		return true
 	default:
 		return false
@@ -38975,9 +39092,10 @@ type LogWarning struct {
 
 // LoginOptions defines model for LoginOptions.
 type LoginOptions struct {
-	Branding                  *BrandingSettings `json:"branding,omitempty"`
-	LocalPasswordLoginEnabled bool              `json:"localPasswordLoginEnabled,omitempty"`
-	Verification              struct {
+	AutoRedirectSingleProvider bool              `json:"autoRedirectSingleProvider,omitempty"`
+	Branding                   *BrandingSettings `json:"branding,omitempty"`
+	LocalPasswordLoginEnabled  bool              `json:"localPasswordLoginEnabled,omitempty"`
+	Verification               struct {
 		SliderEnabled bool `json:"sliderEnabled"`
 	} `json:"verification"`
 }
@@ -43353,19 +43471,42 @@ type NotificationTemplateListEnvelope struct {
 	Items []NotificationTemplate `json:"items"`
 }
 
+// OIDCAuthorizedApp defines model for OIDCAuthorizedApp.
+type OIDCAuthorizedApp struct {
+	ActiveSessionCount     int       `json:"activeSessionCount"`
+	ApplicationDescription string    `json:"applicationDescription,omitempty"`
+	ApplicationIconURL     string    `json:"applicationIconUrl,omitempty"`
+	ApplicationID          string    `json:"applicationId"`
+	ApplicationName        string    `json:"applicationName"`
+	ClientID               string    `json:"clientId"`
+	GrantedAt              time.Time `json:"grantedAt"`
+	GrantedScopes          []string  `json:"grantedScopes"`
+	ID                     string    `json:"id"`
+	ProviderID             string    `json:"providerId"`
+	UpdatedAt              time.Time `json:"updatedAt"`
+}
+
+// OIDCAuthorizedAppListEnvelope defines model for OIDCAuthorizedAppListEnvelope.
+type OIDCAuthorizedAppListEnvelope struct {
+	Items []OIDCAuthorizedApp `json:"items"`
+}
+
 // OIDCClient defines model for OIDCClient.
 type OIDCClient struct {
-	AccessTokenTTLSeconds int                           `json:"accessTokenTtlSeconds,omitempty"`
-	AllowedGrantTypes     []OIDCClientAllowedGrantTypes `json:"allowedGrantTypes"`
-	AllowedScopes         []string                      `json:"allowedScopes,omitempty"`
-	ClientID              string                        `json:"clientId"`
+	AccessTokenTTLSeconds            int                           `json:"accessTokenTtlSeconds,omitempty"`
+	AllowedGrantTypes                []OIDCClientAllowedGrantTypes `json:"allowedGrantTypes"`
+	AllowedScopes                    []string                      `json:"allowedScopes,omitempty"`
+	BackchannelLogoutSessionRequired bool                          `json:"backchannelLogoutSessionRequired,omitempty"`
+	BackchannelLogoutURI             string                        `json:"backchannelLogoutUri,omitempty"`
+	ClientID                         string                        `json:"clientId"`
 
 	// ClientSecretAvailable True when the confidential client secret can be revealed by an authorized administrator.
-	ClientSecretAvailable bool                 `json:"clientSecretAvailable,omitempty"`
-	ClientType            OIDCClientClientType `json:"clientType,omitempty"`
-	CreatedAt             time.Time            `json:"createdAt"`
-	ID                    string               `json:"id"`
-	IDTokenTTLSeconds     int                  `json:"idTokenTtlSeconds,omitempty"`
+	ClientSecretAvailable bool                    `json:"clientSecretAvailable,omitempty"`
+	ClientType            OIDCClientClientType    `json:"clientType,omitempty"`
+	ConsentPolicy         OIDCClientConsentPolicy `json:"consentPolicy,omitempty"`
+	CreatedAt             time.Time               `json:"createdAt"`
+	ID                    string                  `json:"id"`
+	IDTokenTTLSeconds     int                     `json:"idTokenTtlSeconds,omitempty"`
 
 	// PostLogoutRedirectUris Absolute HTTP or HTTPS post-logout redirect URIs. HTTPS is recommended for production deployments.
 	PostLogoutRedirectUris []string `json:"postLogoutRedirectUris,omitempty"`
@@ -43388,6 +43529,9 @@ type OIDCClientAllowedGrantTypes string
 // OIDCClientClientType defines model for OIDCClient.ClientType.
 type OIDCClientClientType string
 
+// OIDCClientConsentPolicy defines model for OIDCClient.ConsentPolicy.
+type OIDCClientConsentPolicy string
+
 // OIDCClientCreated defines model for OIDCClientCreated.
 type OIDCClientCreated struct {
 	Client OIDCClient `json:"client"`
@@ -43408,15 +43552,18 @@ type OIDCClientEnvelope struct {
 
 // OIDCClientInput defines model for OIDCClientInput.
 type OIDCClientInput struct {
-	AccessTokenTTLSeconds int                                `json:"accessTokenTtlSeconds,omitempty"`
-	AllowedGrantTypes     []OIDCClientInputAllowedGrantTypes `json:"allowedGrantTypes,omitempty"`
-	AllowedScopes         []string                           `json:"allowedScopes,omitempty"`
+	AccessTokenTTLSeconds            int                                `json:"accessTokenTtlSeconds,omitempty"`
+	AllowedGrantTypes                []OIDCClientInputAllowedGrantTypes `json:"allowedGrantTypes,omitempty"`
+	AllowedScopes                    []string                           `json:"allowedScopes,omitempty"`
+	BackchannelLogoutSessionRequired bool                               `json:"backchannelLogoutSessionRequired,omitempty"`
+	BackchannelLogoutURI             string                             `json:"backchannelLogoutUri,omitempty"`
 
 	// ClientID On create, an omitted or blank value is generated by the server. On update, it preserves the current Client ID.
-	ClientID          string                    `json:"clientId,omitempty"`
-	ClientSecret      string                    `json:"clientSecret,omitempty"`
-	ClientType        OIDCClientInputClientType `json:"clientType,omitempty"`
-	IDTokenTTLSeconds int                       `json:"idTokenTtlSeconds,omitempty"`
+	ClientID          string                       `json:"clientId,omitempty"`
+	ClientSecret      string                       `json:"clientSecret,omitempty"`
+	ClientType        OIDCClientInputClientType    `json:"clientType,omitempty"`
+	ConsentPolicy     OIDCClientInputConsentPolicy `json:"consentPolicy,omitempty"`
+	IDTokenTTLSeconds int                          `json:"idTokenTtlSeconds,omitempty"`
 
 	// PostLogoutRedirectUris Absolute HTTP or HTTPS post-logout redirect URIs. HTTPS is recommended for production deployments.
 	PostLogoutRedirectUris []string `json:"postLogoutRedirectUris,omitempty"`
@@ -43438,6 +43585,9 @@ type OIDCClientInputAllowedGrantTypes string
 // OIDCClientInputClientType defines model for OIDCClientInput.ClientType.
 type OIDCClientInputClientType string
 
+// OIDCClientInputConsentPolicy defines model for OIDCClientInput.ConsentPolicy.
+type OIDCClientInputConsentPolicy string
+
 // OIDCClientListEnvelope defines model for OIDCClientListEnvelope.
 type OIDCClientListEnvelope struct {
 	Items []OIDCClient `json:"items"`
@@ -43453,6 +43603,70 @@ type OIDCClientSecretReveal struct {
 // OIDCClientSecretRevealEnvelope defines model for OIDCClientSecretRevealEnvelope.
 type OIDCClientSecretRevealEnvelope struct {
 	Data OIDCClientSecretReveal `json:"data"`
+}
+
+// OIDCConsentDecisionRequest defines model for OIDCConsentDecisionRequest.
+type OIDCConsentDecisionRequest struct {
+	ConsentToken string                             `json:"consentToken"`
+	Decision     OIDCConsentDecisionRequestDecision `json:"decision"`
+}
+
+// OIDCConsentDecisionRequestDecision defines model for OIDCConsentDecisionRequest.Decision.
+type OIDCConsentDecisionRequestDecision string
+
+// OIDCConsentDecisionResult defines model for OIDCConsentDecisionResult.
+type OIDCConsentDecisionResult struct {
+	ActionURI    string                                `json:"actionUri,omitempty"`
+	FormFields   map[string]string                     `json:"formFields,omitempty"`
+	RedirectURL  string                                `json:"redirectUrl,omitempty"`
+	ResponseMode OIDCConsentDecisionResultResponseMode `json:"responseMode"`
+	Status       OIDCConsentDecisionResultStatus       `json:"status"`
+}
+
+// OIDCConsentDecisionResultResponseMode defines model for OIDCConsentDecisionResult.ResponseMode.
+type OIDCConsentDecisionResultResponseMode string
+
+// OIDCConsentDecisionResultStatus defines model for OIDCConsentDecisionResult.Status.
+type OIDCConsentDecisionResultStatus string
+
+// OIDCConsentDecisionResultEnvelope defines model for OIDCConsentDecisionResultEnvelope.
+type OIDCConsentDecisionResultEnvelope struct {
+	Data OIDCConsentDecisionResult `json:"data"`
+}
+
+// OIDCConsentInspectRequest defines model for OIDCConsentInspectRequest.
+type OIDCConsentInspectRequest struct {
+	ConsentToken string `json:"consentToken"`
+}
+
+// OIDCConsentUserView defines model for OIDCConsentUserView.
+type OIDCConsentUserView struct {
+	DisplayName string `json:"displayName,omitempty"`
+	Email       string `json:"email,omitempty"`
+	UserID      string `json:"userId"`
+	UserName    string `json:"userName"`
+}
+
+// OIDCConsentView defines model for OIDCConsentView.
+type OIDCConsentView struct {
+	ApplicationDescription  string                       `json:"applicationDescription,omitempty"`
+	ApplicationIconURL      string                       `json:"applicationIconUrl,omitempty"`
+	ApplicationName         string                       `json:"applicationName"`
+	ClientID                string                       `json:"clientId"`
+	ConsentPolicy           OIDCConsentViewConsentPolicy `json:"consentPolicy"`
+	ExpiresAt               time.Time                    `json:"expiresAt"`
+	PreviouslyGrantedScopes []string                     `json:"previouslyGrantedScopes"`
+	RedirectHost            string                       `json:"redirectHost"`
+	RequestedScopes         []string                     `json:"requestedScopes"`
+	User                    OIDCConsentUserView          `json:"user"`
+}
+
+// OIDCConsentViewConsentPolicy defines model for OIDCConsentView.ConsentPolicy.
+type OIDCConsentViewConsentPolicy string
+
+// OIDCConsentViewEnvelope defines model for OIDCConsentViewEnvelope.
+type OIDCConsentViewEnvelope struct {
+	Data OIDCConsentView `json:"data"`
 }
 
 // OIDCExchangeRequest defines model for OIDCExchangeRequest.
@@ -56494,6 +56708,12 @@ type LogoutAuthSessionJSONRequestBody = RefreshRequest
 
 // StepUpMFAJSONRequestBody defines body for StepUpMFA for application/json ContentType.
 type StepUpMFAJSONRequestBody = MFAStepUpRequest
+
+// DecideAuthOIDCConsentJSONRequestBody defines body for DecideAuthOIDCConsent for application/json ContentType.
+type DecideAuthOIDCConsentJSONRequestBody = OIDCConsentDecisionRequest
+
+// InspectAuthOIDCConsentJSONRequestBody defines body for InspectAuthOIDCConsent for application/json ContentType.
+type InspectAuthOIDCConsentJSONRequestBody = OIDCConsentInspectRequest
 
 // ExchangeOIDCCodeJSONRequestBody defines body for ExchangeOIDCCode for application/json ContentType.
 type ExchangeOIDCCodeJSONRequestBody = OIDCExchangeRequest

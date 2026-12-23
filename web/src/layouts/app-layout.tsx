@@ -1341,7 +1341,11 @@ export function AppLayout({ splitDetailOverlay }: { splitDetailOverlay?: ReactNo
         return
       }
       if (key === 'logout') {
-        void logoutAuthSession().finally(() => navigate('/login'))
+        void logoutAuthSession().finally(() =>
+          navigate('/login', {
+            state: { skipSessionRestore: true, skipAutoRedirect: true },
+          }),
+        )
       }
     },
   }

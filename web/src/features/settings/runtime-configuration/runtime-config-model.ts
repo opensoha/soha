@@ -32,6 +32,8 @@ export const HIGH_RISK_CONFIG_KEYS: Readonly<Record<string, string>> = {
     '启用 Live2D 运行时需确认已完成 Cubism SDK 与模型授权合规确认，且需重启生效。',
   'auth.login_verification.slider_enabled':
     '关闭登录滑块人机验证将降低账号口令接口的防暴力破解与自动化撞库防护能力。',
+  'auth.login.auto_redirect_single_provider':
+    '开启后，当仅启用一个第三方 IM/SSO 登录源时访问 /login 会自动跳转至该登录源；管理员可通过 /login?local=1 进入本地紧急登录。',
 }
 
 export const CATEGORY_ORDER = [

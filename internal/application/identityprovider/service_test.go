@@ -1585,6 +1585,8 @@ type memoryRepo struct {
 	samlPending     map[string]domainprovider.SAMLPendingRequest
 	outpostDigests  map[string]string
 	outpostVersions map[string]int64
+	grants          map[string]domainprovider.OIDCUserGrant
+	consentRequests map[string]domainprovider.OIDCConsentRequest
 }
 
 func newMemoryRepo(t *testing.T) *memoryRepo {
@@ -2181,6 +2183,172 @@ func (r *memoryRepo) RevokeOIDCSessionByRefreshToken(_ context.Context, tokenHas
 		return nil
 	}
 	return r.RevokeOIDCSession(context.Background(), item.SessionID, clientID, now)
+}
+
+func (r *memoryRepo) RevokeOIDCSessionsByPlatformSession(_ context.Context, platformSessionID string, now time.Time) ([]domainprovider.OIDCSession, error) {
+	platformSessionID = strings.TrimSpace(platformSessionID)
+	if platformSessionID == "" {
+		return nil, nil
+	}
+	revoked := make([]domainprovider.OIDCSession, 0)
+	for id, session := range r.sessions {
+		if session.PlatformSessionID == platformSessionID && session.RevokedAt == nil && session.ExpiresAt.After(now) {
+			when := now
+			session.RevokedAt = &when
+			r.sessions[id] = session
+			revoked = append(revoked, session)
+			for hash, item := range r.refreshTokens {
+				if item.SessionID == id {
+					item.RevokedAt = &when
+					r.refreshTokens[hash] = item
+				}
+			}
+		}
+	}
+	return revoked, nil
+}
+
+func (r *memoryRepo) RevokeOIDCSessionsByUserAndClient(_ context.Context, userID, clientID string, now time.Time) ([]domainprovider.OIDCSession, error) {
+	revoked := make([]domainprovider.OIDCSession, 0)
+	for id, session := range r.sessions {
+		if session.UserID == userID && session.ClientID == clientID && session.RevokedAt == nil && session.ExpiresAt.After(now) {
+			when := now
+			session.RevokedAt = &when
+			r.sessions[id] = session
+			revoked = append(revoked, session)
+			for hash, item := range r.refreshTokens {
+				if item.SessionID == id {
+					item.RevokedAt = &when
+					r.refreshTokens[hash] = item
+				}
+			}
+		}
+	}
+	return revoked, nil
+}
+
+func (r *memoryRepo) RevokeOIDCSessionsByUser(_ context.Context, userID string, now time.Time) ([]domainprovider.OIDCSession, error) {
+	revoked := make([]domainprovider.OIDCSession, 0)
+	for id, session := range r.sessions {
+		if session.UserID == userID && session.RevokedAt == nil && session.ExpiresAt.After(now) {
+			when := now
+			session.RevokedAt = &when
+			r.sessions[id] = session
+			revoked = append(revoked, session)
+			for hash, item := range r.refreshTokens {
+				if item.SessionID == id {
+					item.RevokedAt = &when
+					r.refreshTokens[hash] = item
+				}
+			}
+		}
+	}
+	return revoked, nil
+}
+
+func grantKey(userID, clientID string) string {
+	return strings.TrimSpace(userID) + "|" + strings.TrimSpace(clientID)
+}
+
+func (r *memoryRepo) GetActiveOIDCUserGrant(_ context.Context, userID, clientID string) (domainprovider.OIDCUserGrant, error) {
+	if r.grants == nil {
+		return domainprovider.OIDCUserGrant{}, apperrors.ErrNotFound
+	}
+	grant, ok := r.grants[grantKey(userID, clientID)]
+	if !ok || grant.RevokedAt != nil {
+		return domainprovider.OIDCUserGrant{}, apperrors.ErrNotFound
+	}
+	return grant, nil
+}
+
+func (r *memoryRepo) UpsertOIDCUserGrant(_ context.Context, item domainprovider.OIDCUserGrant) (domainprovider.OIDCUserGrant, error) {
+	if r.grants == nil {
+		r.grants = make(map[string]domainprovider.OIDCUserGrant)
+	}
+	item.RevokedAt = nil
+	r.grants[grantKey(item.UserID, item.ClientID)] = item
+	return item, nil
+}
+
+func (r *memoryRepo) ListActiveOIDCUserGrants(_ context.Context, userID string, now time.Time) ([]domainprovider.OIDCAuthorizedAppView, error) {
+	out := make([]domainprovider.OIDCAuthorizedAppView, 0)
+	for _, grant := range r.grants {
+		if grant.UserID != userID || grant.RevokedAt != nil {
+			continue
+		}
+		activeCount := 0
+		for _, session := range r.sessions {
+			if session.UserID == userID && session.ClientID == grant.ClientID && session.RevokedAt == nil && session.ExpiresAt.After(now) {
+				activeCount++
+			}
+		}
+		out = append(out, domainprovider.OIDCAuthorizedAppView{
+			ID:                     grant.ID,
+			ClientID:               grant.ClientID,
+			ProviderID:             grant.ProviderID,
+			ApplicationID:          r.app.ID,
+			ApplicationName:        firstNonEmpty(r.app.Name, r.provider.Name, grant.ClientID),
+			ApplicationIconURL:     r.app.IconURL,
+			ApplicationDescription: r.app.Description,
+			GrantedScopes:          append([]string(nil), grant.GrantedScopes...),
+			ActiveSessionCount:     activeCount,
+			GrantedAt:              grant.CreatedAt,
+			UpdatedAt:              grant.UpdatedAt,
+		})
+	}
+	return out, nil
+}
+
+func (r *memoryRepo) RevokeOIDCUserGrant(_ context.Context, userID, clientID string, now time.Time) error {
+	if r.grants == nil {
+		return apperrors.ErrNotFound
+	}
+	key := grantKey(userID, clientID)
+	grant, ok := r.grants[key]
+	if !ok || grant.RevokedAt != nil {
+		return apperrors.ErrNotFound
+	}
+	when := now
+	grant.RevokedAt = &when
+	grant.UpdatedAt = now
+	r.grants[key] = grant
+	return nil
+}
+
+func (r *memoryRepo) CreateOIDCConsentRequest(_ context.Context, item domainprovider.OIDCConsentRequest) error {
+	if r.consentRequests == nil {
+		r.consentRequests = make(map[string]domainprovider.OIDCConsentRequest)
+	}
+	r.consentRequests[item.TokenHash] = item
+	return nil
+}
+
+func (r *memoryRepo) GetOIDCConsentRequest(_ context.Context, tokenHash string, now time.Time) (domainprovider.OIDCConsentRequest, error) {
+	req, ok := r.consentRequests[tokenHash]
+	if !ok || req.ConsumedAt != nil || !req.ExpiresAt.After(now) {
+		return domainprovider.OIDCConsentRequest{}, apperrors.ErrUnauthorized
+	}
+	return req, nil
+}
+
+func (r *memoryRepo) ConsumeOIDCConsentRequest(_ context.Context, tokenHash, userID string, now time.Time) (domainprovider.OIDCConsentRequest, error) {
+	req, ok := r.consentRequests[tokenHash]
+	if !ok {
+		return domainprovider.OIDCConsentRequest{}, apperrors.ErrUnauthorized
+	}
+	if req.UserID != userID {
+		return domainprovider.OIDCConsentRequest{}, apperrors.ErrAccessDenied
+	}
+	if req.ConsumedAt != nil {
+		return domainprovider.OIDCConsentRequest{}, apperrors.ErrConflict
+	}
+	if !req.ExpiresAt.After(now) {
+		return domainprovider.OIDCConsentRequest{}, apperrors.ErrUnauthorized
+	}
+	when := now
+	req.ConsumedAt = &when
+	r.consentRequests[tokenHash] = req
+	return req, nil
 }
 
 type memoryUsers struct {

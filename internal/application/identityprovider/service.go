@@ -12,6 +12,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"regexp"
 	"slices"
@@ -83,6 +84,9 @@ type Service struct {
 	outpostRuntimeControl OutpostRuntimeControl
 	jwksCache             *jwksCacheState
 	proxyMem              *proxyMemoryStore
+	backchannelClient     *http.Client
+	backchannelSync       bool
+	backchannelSem        chan struct{}
 }
 
 func (s *Service) SetPublicAccessURL(accessURL func() string) { s.publicAccessURL = accessURL }
@@ -195,6 +199,8 @@ func (s *Service) Discovery(issuer string) domainprovider.DiscoveryDocument {
 			"authorization_code",
 			"refresh_token",
 		},
+		BackchannelLogoutSupported:        true,
+		BackchannelLogoutSessionSupported: true,
 	}
 }
 
@@ -247,12 +253,36 @@ func (s *Service) Authorize(ctx context.Context, issuer string, principal domain
 	if err != nil {
 		return domainprovider.AuthorizeResult{}, authorizeRedirectError(redirectURI, input.State, responseMode, "invalid_request", err)
 	}
+	now := time.Now().UTC()
+	authorizationSourceIP := canonicalAuthorizationSource(requestctx.FromContext(ctx).SourceIP)
+	if _, err := s.currentOIDCAccess(ctx, client.ClientID, provider.ID, principal.UserID, input.PlatformSessionID, authorizationSourceIP); err != nil {
+		if errors.Is(err, apperrors.ErrMFARequired) {
+			if prompts["none"] {
+				return domainprovider.AuthorizeResult{}, authorizeRedirectError(redirectURI, input.State, responseMode, "interaction_required", err)
+			}
+			return domainprovider.AuthorizeResult{}, err
+		}
+		return domainprovider.AuthorizeResult{}, authorizeRedirectError(redirectURI, input.State, responseMode, authorizeRedirectErrorCode(err), err)
+	}
+	needConsent, err := s.shouldRequireConsent(ctx, client, principal.UserID, scopes, prompts)
+	if err != nil {
+		return domainprovider.AuthorizeResult{}, err
+	}
+	if needConsent {
+		if prompts["none"] {
+			consentErr := fmt.Errorf("%w: user consent required", apperrors.ErrAccessDenied)
+			return domainprovider.AuthorizeResult{}, authorizeRedirectError(redirectURI, input.State, responseMode, "consent_required", consentErr)
+		}
+		consentToken, err := s.createConsentChallenge(ctx, issuer, provider, client, principal, redirectURI, responseMode, scopes, input, codeChallengeMethod, authTime, amr, authorizationSourceIP, now)
+		if err != nil {
+			return domainprovider.AuthorizeResult{}, err
+		}
+		return domainprovider.AuthorizeResult{}, &domainprovider.AuthorizeConsentError{ConsentToken: consentToken}
+	}
 	rawCode, err := randomToken(32)
 	if err != nil {
 		return domainprovider.AuthorizeResult{}, err
 	}
-	now := time.Now().UTC()
-	authorizationSourceIP := canonicalAuthorizationSource(requestctx.FromContext(ctx).SourceIP)
 	if err := s.repo.CreateAuthorizationCode(ctx, domainprovider.AuthorizationCode{
 		ID:                  uuid.NewString(),
 		ProviderID:          provider.ID,
@@ -278,15 +308,6 @@ func (s *Service) Authorize(ctx context.Context, issuer string, principal domain
 		return domainprovider.AuthorizeResult{}, fmt.Errorf("create authorization code: %w", err)
 	}
 	state := input.State
-	if _, err := s.currentOIDCAccess(ctx, client.ClientID, provider.ID, principal.UserID, input.PlatformSessionID, authorizationSourceIP); err != nil {
-		if errors.Is(err, apperrors.ErrMFARequired) {
-			if prompts["none"] {
-				return domainprovider.AuthorizeResult{}, authorizeRedirectError(redirectURI, state, responseMode, "interaction_required", err)
-			}
-			return domainprovider.AuthorizeResult{}, err
-		}
-		return domainprovider.AuthorizeResult{}, authorizeRedirectError(redirectURI, state, responseMode, authorizeRedirectErrorCode(err), err)
-	}
 	s.recordAudit(ctx, principal, "oidc.authorize", "success", provider, client, map[string]any{
 		"redirectUri":       redirectURI,
 		"scopes":            scopes,
@@ -895,7 +916,7 @@ func (s *Service) EndSession(ctx context.Context, issuer string, input domainpro
 	if callerUser != "" && callerUser != claims.Subject {
 		return domainprovider.EndSessionResult{}, fmt.Errorf("%w: logout subject does not match authenticated user", apperrors.ErrAccessDenied)
 	}
-	ownsSession, err := s.revokeOwnedEndSession(ctx, client.ClientID, claims, callerUser, strings.TrimSpace(input.CurrentSessionID))
+	ownsSession, err := s.revokeOwnedEndSession(ctx, issuer, client.ClientID, claims, callerUser, strings.TrimSpace(input.CurrentSessionID))
 	if err != nil {
 		return domainprovider.EndSessionResult{}, err
 	}
@@ -910,9 +931,14 @@ func (s *Service) endSessionWithoutHint(ctx context.Context, redirectURI, curren
 	if redirectURI != "" {
 		return domainprovider.EndSessionResult{}, oauthInvalidRequestError("id_token_hint is required with post_logout_redirect_uri")
 	}
+	var revoked []domainprovider.OIDCSession
+	if s.repo != nil {
+		revoked, _ = s.repo.RevokeOIDCSessionsByPlatformSession(ctx, strings.TrimSpace(currentSessionID), time.Now().UTC())
+	}
 	if err := s.revokePlatformSessionIfPresent(ctx, currentSessionID); err != nil {
 		return domainprovider.EndSessionResult{}, err
 	}
+	s.dispatchBackchannelLogouts(ctx, "", revoked)
 	return domainprovider.EndSessionResult{ClearCookies: true}, nil
 }
 
@@ -953,7 +979,7 @@ func (s *Service) VerifyOIDCLogoutConfirmation(sessionID, token string) bool {
 	return false
 }
 
-func (s *Service) revokeOwnedEndSession(ctx context.Context, clientID string, claims *oidcTokenClaims, callerUser, callerSession string) (bool, error) {
+func (s *Service) revokeOwnedEndSession(ctx context.Context, issuer, clientID string, claims *oidcTokenClaims, callerUser, callerSession string) (bool, error) {
 	now := time.Now().UTC()
 	session, sessErr := s.repo.GetOIDCSession(ctx, claims.SessionID, now)
 	ownsSession := (callerUser != "" && callerUser == claims.Subject) ||
@@ -961,19 +987,28 @@ func (s *Service) revokeOwnedEndSession(ctx context.Context, clientID string, cl
 	if !ownsSession {
 		return false, nil
 	}
+	logoutSessions := make([]domainprovider.OIDCSession, 0, 2)
 	if sessErr == nil {
 		if err := s.repo.RevokeOIDCSession(ctx, session.ID, clientID, now); err != nil {
 			return false, err
+		}
+		logoutSessions = append(logoutSessions, session)
+		if siblings, sibErr := s.repo.RevokeOIDCSessionsByPlatformSession(ctx, session.PlatformSessionID, now); sibErr == nil {
+			logoutSessions = append(logoutSessions, siblings...)
 		}
 		if err := s.revokePlatformSessionIfPresent(ctx, session.PlatformSessionID); err != nil {
 			return false, err
 		}
 	}
 	if callerSession != "" && (sessErr != nil || callerSession != session.PlatformSessionID) {
+		if siblings, sibErr := s.repo.RevokeOIDCSessionsByPlatformSession(ctx, callerSession, now); sibErr == nil {
+			logoutSessions = append(logoutSessions, siblings...)
+		}
 		if err := s.revokePlatformSessionIfPresent(ctx, callerSession); err != nil {
 			return false, err
 		}
 	}
+	s.dispatchBackchannelLogouts(ctx, issuer, logoutSessions)
 	return true, nil
 }
 
@@ -2392,23 +2427,21 @@ func oidcClientFromInput(clientID string, input domainprovider.OIDCClientInput, 
 	if err != nil {
 		return domainprovider.OIDCClient{}, err
 	}
-	status := strings.ToLower(strings.TrimSpace(input.Status))
-	if status == "" {
-		status = domainprovider.OIDCClientStatusEnabled
+	status, err := normalizeOIDCClientStatus(input.Status)
+	if err != nil {
+		return domainprovider.OIDCClient{}, err
 	}
-	if status != domainprovider.OIDCClientStatusEnabled && status != domainprovider.OIDCClientStatusDisabled {
-		return domainprovider.OIDCClient{}, fmt.Errorf("%w: unsupported oidc client status", apperrors.ErrInvalidArgument)
+	consentPolicy, err := normalizeOIDCConsentPolicy(input.ConsentPolicy)
+	if err != nil {
+		return domainprovider.OIDCClient{}, err
 	}
-	secretHash := ""
-	if strings.TrimSpace(plainSecret) != "" {
-		if err := validateOIDCClientSecretLength(plainSecret); err != nil {
-			return domainprovider.OIDCClient{}, err
-		}
-		raw, err := bcrypt.GenerateFromPassword([]byte(plainSecret), bcrypt.DefaultCost)
-		if err != nil {
-			return domainprovider.OIDCClient{}, fmt.Errorf("hash oidc client secret: %w", err)
-		}
-		secretHash = string(raw)
+	backchannelLogoutURI, err := normalizeBackchannelLogoutURI(input.BackchannelLogoutURI)
+	if err != nil {
+		return domainprovider.OIDCClient{}, err
+	}
+	secretHash, err := hashOIDCClientSecret(plainSecret)
+	if err != nil {
+		return domainprovider.OIDCClient{}, err
 	}
 	now := time.Now().UTC()
 	if clientID == "" {
@@ -2426,12 +2459,15 @@ func oidcClientFromInput(clientID string, input domainprovider.OIDCClientInput, 
 		AllowedScopes:          scopes,
 		AllowedGrantTypes:      grantTypes,
 		RequirePKCE:            requirePKCE,
-		AccessTokenTTLSeconds:  ttlSeconds(input.AccessTokenTTLSeconds, defaultOIDCAccessTokenTTLSeconds),
-		IDTokenTTLSeconds:      ttlSeconds(input.IDTokenTTLSeconds, defaultOIDCIDTokenTTLSeconds),
-		RefreshTokenTTLSeconds: ttlSeconds(input.RefreshTokenTTLSeconds, 0),
-		Status:                 status,
-		CreatedAt:              now,
-		UpdatedAt:              now,
+		AccessTokenTTLSeconds:            ttlSeconds(input.AccessTokenTTLSeconds, defaultOIDCAccessTokenTTLSeconds),
+		IDTokenTTLSeconds:                ttlSeconds(input.IDTokenTTLSeconds, defaultOIDCIDTokenTTLSeconds),
+		RefreshTokenTTLSeconds:           ttlSeconds(input.RefreshTokenTTLSeconds, 0),
+		ConsentPolicy:                    consentPolicy,
+		BackchannelLogoutURI:             backchannelLogoutURI,
+		BackchannelLogoutSessionRequired: input.BackchannelLogoutSessionRequired,
+		Status:                           status,
+		CreatedAt:                        now,
+		UpdatedAt:                        now,
 	}, nil
 }
 
