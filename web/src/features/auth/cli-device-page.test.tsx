@@ -483,7 +483,7 @@ describe('CLI browser authorization', () => {
       'http://127.0.0.1:49155/callback/abcdefghijklmnop?attempt=att-en-1&code=code-en&theme=dark&lang=en_US',
     )
   })
-  it('switches language via top-right locale toggle', async () => {
+  it('omits top-right toggle controls and follows Soha Web preference changes', async () => {
     history.replaceState(null, '', `/auth/device#consent=${'f'.repeat(43)}&client=soha-work`)
     vi.mocked(desktopWebAuthApi.inspect).mockResolvedValueOnce({
       attemptId: 'att-toggle-1',
@@ -495,14 +495,14 @@ describe('CLI browser authorization', () => {
       expiresAt: new Date(Date.now() + 60000).toISOString(),
     })
     await mount()
+    expect(container.querySelector('.soha-auth-stage-controls')).toBeNull()
+    expect(container.querySelector('.soha-auth-theme-toggle')).toBeNull()
+    expect(container.querySelector('.soha-auth-locale-toggle')).toBeNull()
     expect(container.textContent).toContain('允许 Soha Work 登录？')
-    await act(async () => button('EN').click())
+    await act(async () => {
+      usePreferencesStore.setState({ themeMode: 'dark', localeCode: 'en_US' })
+    })
     await flush()
     expect(container.textContent).toContain('Allow Soha Work to sign in?')
-    expect(usePreferencesStore.getState().localeCode).toBe('en_US')
-    await act(async () => button('中').click())
-    await flush()
-    expect(container.textContent).toContain('允许 Soha Work 登录？')
-    expect(usePreferencesStore.getState().localeCode).toBe('zh_CN')
   })
 })

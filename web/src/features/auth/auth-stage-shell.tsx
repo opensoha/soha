@@ -10,7 +10,7 @@ import {
   resolveBrandingLogos,
 } from '@/utils/branding'
 import { SwapOutlined } from '@ant-design/icons'
-import { Button, Card } from 'antd'
+import { Card } from 'antd'
 import type { ReactNode } from 'react'
 import './auth-stage-shell.css'
 import './login-page.css'
@@ -22,11 +22,7 @@ interface AuthStageShellProps {
 }
 
 export function AuthStageShell({ ariaLabelledBy, cardClassName, children }: AuthStageShellProps) {
-  const themeMode = usePreferencesStore((state) => state.themeMode)
-  const setThemeMode = usePreferencesStore((state) => state.setThemeMode)
   const localeCode = usePreferencesStore((state) => state.localeCode)
-  const setLocaleCode = usePreferencesStore((state) => state.setLocaleCode)
-  const resolvedTheme = resolveThemeMode(themeMode)
   const copyrightText = localeText(
     localeCode,
     '© 2026 Soha 版权所有，由项目贡献者设计与开发。',
@@ -36,27 +32,6 @@ export function AuthStageShell({ ariaLabelledBy, cardClassName, children }: Auth
   return (
     <div className="soha-auth-shell">
       <AmbientSkyCanvas variant="login" />
-      <div className="soha-auth-stage-controls">
-        <Button
-          type="text"
-          className="soha-auth-locale-toggle"
-          aria-label={localeText(localeCode, '切换到英文', 'Switch to Chinese')}
-          onClick={() => setLocaleCode(localeCode === 'zh_CN' ? 'en_US' : 'zh_CN')}
-        >
-          {localeCode === 'zh_CN' ? 'EN' : '中'}
-        </Button>
-        <Button
-          type="text"
-          className="soha-auth-theme-toggle"
-          aria-label={
-            resolvedTheme === 'dark'
-              ? localeText(localeCode, '切换浅色模式', 'Switch to light mode')
-              : localeText(localeCode, '切换深色模式', 'Switch to dark mode')
-          }
-          icon={<AnimatedIcon name={resolvedTheme === 'dark' ? 'sun' : 'moon'} />}
-          onClick={() => setThemeMode(resolvedTheme === 'dark' ? 'light' : 'dark')}
-        />
-      </div>
       <main className="soha-auth-layout soha-auth-stage-bezel">
         <Card
           className={
