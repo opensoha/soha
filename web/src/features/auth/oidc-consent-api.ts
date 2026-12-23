@@ -1,4 +1,5 @@
 import { api } from '@/services/api-client'
+import type { LocaleCode } from '@/i18n'
 
 const storageKey = `soha-oidc-consent-request:${import.meta.env.BASE_URL}`
 const tokenTTLMs = 10 * 60 * 1000
@@ -115,7 +116,25 @@ export const OIDC_SCOPE_META: Readonly<Record<string, { label: string; descripti
   offline_access: { label: '保持登录状态', description: '在你离线时允许应用持续刷新访问令牌' },
 }
 
-export function describeOIDCScope(scope: string) {
+const OIDC_SCOPE_META_EN: Readonly<Record<string, { label: string; description: string }>> = {
+  openid: { label: 'Basic identity', description: 'Verify your unique Soha account ID (sub)' },
+  profile: { label: 'Profile', description: 'Read your username and display name' },
+  email: { label: 'Email address', description: 'Read your email address and verification status' },
+  groups: { label: 'Groups', description: 'Read the organizations and groups you belong to' },
+  roles: { label: 'Roles', description: 'Read your assigned roles in Soha' },
+  teams: { label: 'Teams', description: 'Read the teams you belong to' },
+  projects: { label: 'Projects', description: 'Read the projects you participate in' },
+  tags: { label: 'Account tags', description: 'Read organization tags assigned to your account' },
+  offline_access: {
+    label: 'Offline access',
+    description: 'Allow the application to refresh access tokens while you are offline',
+  },
+}
+
+export function describeOIDCScope(scope: string, localeCode: LocaleCode = 'zh_CN') {
+  if (localeCode === 'en_US') {
+    return OIDC_SCOPE_META_EN[scope] ?? { label: scope, description: `Access the ${scope} scope` }
+  }
   return OIDC_SCOPE_META[scope] ?? { label: scope, description: `访问 ${scope} 权限范围` }
 }
 

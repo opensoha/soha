@@ -1,5 +1,45 @@
 /* Shared centered authentication stage aligned with /login global theme tokens. */
 
+.soha-auth-stage-controls {
+  position: absolute;
+  top: clamp(14px, 2vw, 24px);
+  right: clamp(14px, 2vw, 24px);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.soha-auth-stage-controls .soha-auth-theme-toggle.ant-btn {
+  position: static;
+}
+
+.soha-auth-locale-toggle.ant-btn {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--soha-border);
+  border-radius: 999px;
+  background: var(--soha-paper);
+  color: var(--soha-muted);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.soha-auth-locale-toggle.ant-btn:hover,
+.soha-auth-locale-toggle.ant-btn:focus {
+  border-color: var(--soha-link);
+  background: var(--soha-paper) !important;
+  color: var(--soha-ink) !important;
+}
+
+:root[data-theme-mode='dark'] .soha-auth-locale-toggle.ant-btn {
+  border-color: var(--soha-border);
+  background: var(--soha-paper);
+  color: var(--soha-muted);
+}
+
 .soha-auth-stage-bezel {
   width: min(100%, 448px);
 }

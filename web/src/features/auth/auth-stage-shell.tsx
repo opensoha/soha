@@ -1,5 +1,6 @@
 import { AmbientSkyCanvas } from '@/components/ambient-sky-canvas'
 import { AnimatedIcon } from '@/components/animated-icon'
+import { localeText } from '@/i18n'
 import { usePreferencesStore } from '@/stores/preferences-store'
 import { resolveThemeMode } from '@/theme/app-theme'
 import { appBrowserPath, appRouterPath } from '@/utils/app-base'
@@ -14,8 +15,6 @@ import type { ReactNode } from 'react'
 import './auth-stage-shell.css'
 import './login-page.css'
 
-const AUTH_STAGE_COPYRIGHT_TEXT = '© 2026 Soha 版权所有，由项目贡献者设计与开发。'
-
 interface AuthStageShellProps {
   ariaLabelledBy?: string
   cardClassName?: string
@@ -25,22 +24,45 @@ interface AuthStageShellProps {
 export function AuthStageShell({ ariaLabelledBy, cardClassName, children }: AuthStageShellProps) {
   const themeMode = usePreferencesStore((state) => state.themeMode)
   const setThemeMode = usePreferencesStore((state) => state.setThemeMode)
+  const localeCode = usePreferencesStore((state) => state.localeCode)
+  const setLocaleCode = usePreferencesStore((state) => state.setLocaleCode)
   const resolvedTheme = resolveThemeMode(themeMode)
+  const copyrightText = localeText(
+    localeCode,
+    '© 2026 Soha 版权所有，由项目贡献者设计与开发。',
+    '© 2026 Soha. Designed and built by project contributors.',
+  )
 
   return (
     <div className="soha-auth-shell">
       <AmbientSkyCanvas variant="login" />
-      <Button
-        type="text"
-        className="soha-auth-theme-toggle"
-        aria-label={resolvedTheme === 'dark' ? '切换浅色模式' : '切换深色模式'}
-        icon={<AnimatedIcon name={resolvedTheme === 'dark' ? 'sun' : 'moon'} />}
-        onClick={() => setThemeMode(resolvedTheme === 'dark' ? 'light' : 'dark')}
-      />
+      <div className="soha-auth-stage-controls">
+        <Button
+          type="text"
+          className="soha-auth-locale-toggle"
+          aria-label={localeText(localeCode, '切换到英文', 'Switch to Chinese')}
+          onClick={() => setLocaleCode(localeCode === 'zh_CN' ? 'en_US' : 'zh_CN')}
+        >
+          {localeCode === 'zh_CN' ? 'EN' : '中'}
+        </Button>
+        <Button
+          type="text"
+          className="soha-auth-theme-toggle"
+          aria-label={
+            resolvedTheme === 'dark'
+              ? localeText(localeCode, '切换浅色模式', 'Switch to light mode')
+              : localeText(localeCode, '切换深色模式', 'Switch to dark mode')
+          }
+          icon={<AnimatedIcon name={resolvedTheme === 'dark' ? 'sun' : 'moon'} />}
+          onClick={() => setThemeMode(resolvedTheme === 'dark' ? 'light' : 'dark')}
+        />
+      </div>
       <main className="soha-auth-layout soha-auth-stage-bezel">
         <Card
           className={
-            cardClassName ? `soha-auth-panel soha-auth-stage-card ${cardClassName}` : 'soha-auth-panel soha-auth-stage-card'
+            cardClassName
+              ? `soha-auth-panel soha-auth-stage-card ${cardClassName}`
+              : 'soha-auth-panel soha-auth-stage-card'
           }
           variant="borderless"
         >
@@ -49,7 +71,7 @@ export function AuthStageShell({ ariaLabelledBy, cardClassName, children }: Auth
           </section>
         </Card>
       </main>
-      <div className="soha-auth-copyright">{AUTH_STAGE_COPYRIGHT_TEXT}</div>
+      <div className="soha-auth-copyright">{copyrightText}</div>
     </div>
   )
 }

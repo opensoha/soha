@@ -161,10 +161,13 @@ func TestAutoLoginUsesBrowserPKCEAndBrandedCallbackPage(t *testing.T) {
 	if callbackStatus != http.StatusOK || !strings.Contains(callbackBody, "登录成功") || !strings.Contains(callbackBody, "Soha CLI") {
 		t.Fatalf("unexpected callback page status=%d body=%q", callbackStatus, callbackBody)
 	}
-	if strings.Contains(callbackBody, "soha-connect://") || strings.Contains(callbackBody, "soha-work://") || strings.Contains(callbackBody, "<script") {
-		t.Fatal("CLI callback page must not auto-open any custom URL scheme or execute scripts")
+	if !strings.Contains(callbackBody, `<canvas id="soha-ambient-sky"`) || !strings.Contains(callbackBody, "--soha-bg-wash: #f4f4f4;") || !strings.Contains(callbackBody, "--soha-bg-wash: #000000;") {
+		t.Fatal("CLI callback page missing unified ambient sky canvas or exact Soha surface tokens")
 	}
-	if !strings.Contains(callbackCSP, "default-src 'none'") {
+	if strings.Contains(callbackBody, "soha-connect://") || strings.Contains(callbackBody, "soha-work://") || strings.Contains(callbackBody, "window.location") {
+		t.Fatal("CLI callback page must not auto-open any custom URL scheme")
+	}
+	if !strings.Contains(callbackCSP, "default-src 'none'") || !strings.Contains(callbackCSP, "'sha256-"+cliCallbackSkyScriptHash+"'") {
 		t.Fatalf("unexpected callback CSP %q", callbackCSP)
 	}
 	cfg, err := loadConfig(path)
@@ -175,6 +178,50 @@ func TestAutoLoginUsesBrowserPKCEAndBrandedCallbackPage(t *testing.T) {
 	if err != nil || profile.AccessToken != "test-access-new" || profile.AccessMode != string(sohaapi.CredentialAccessModeGatewayOnly) {
 		t.Fatalf("unexpected saved PKCE profile: (%#v, %v)", profile, err)
 	}
+}
+
+func TestCLICallbackPageThemeLocaleAndColorValidation(t *testing.T) {
+	t.Run("explicit dark theme and English locale", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:50000/callback/tok?attempt=a1&code=c1&theme=dark&lang=en_US&bg=111111&sky=1677ff,4096ff,38bdf8", nil)
+		rec := httptest.NewRecorder()
+		writeCLICallbackPage(rec, req, http.StatusOK, cliCallbackVariantSuccess)
+		body := rec.Body.String()
+		for _, want := range []string{
+			`<html lang="en-US" data-theme="dark">`,
+			`<canvas id="soha-ambient-sky"`,
+			"--soha-bg-wash:#111111;",
+			"Sign-In Complete",
+			"Soha CLI · Device Authorization",
+		} {
+			if !strings.Contains(body, want) {
+				t.Fatalf("callback HTML missing %q", want)
+			}
+		}
+		if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "'sha256-"+cliCallbackSkyScriptHash+"'") {
+			t.Fatalf("CSP missing sky hash: %q", csp)
+		}
+	})
+
+	t.Run("Accept-Language English fallback", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:50000/callback/tok?attempt=a1&error=access_denied", nil)
+		req.Header.Set("Accept-Language", "en-US,en;q=0.9")
+		rec := httptest.NewRecorder()
+		writeCLICallbackPage(rec, req, http.StatusOK, cliCallbackVariantCancelled)
+		body := rec.Body.String()
+		if !strings.Contains(body, `<html lang="en-US">`) || !strings.Contains(body, "Sign-In Cancelled") {
+			t.Fatalf("expected English fallback, got %q", body[:min(len(body), 300)])
+		}
+	})
+
+	t.Run("ignores non-hex CSS injection attempts", func(t *testing.T) {
+		raw := "http://127.0.0.1:50000/callback/tok?attempt=a1&code=c1&bg=" + url.QueryEscape("red;body{display:none}")
+		req := httptest.NewRequest(http.MethodGet, raw, nil)
+		rec := httptest.NewRecorder()
+		writeCLICallbackPage(rec, req, http.StatusOK, cliCallbackVariantSuccess)
+		if strings.Contains(rec.Body.String(), "display:none") {
+			t.Fatal("malicious CSS param leaked into callback HTML")
+		}
+	})
 }
 
 func TestAutoLoginBrowserDenyDoesNotFallbackToDevice(t *testing.T) {

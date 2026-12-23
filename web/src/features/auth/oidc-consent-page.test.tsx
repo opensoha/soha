@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useAuthStore } from '@/stores/auth-store'
+import { usePreferencesStore } from '@/stores/preferences-store'
 import { OIDCConsentPage } from './oidc-consent-page'
 import { decideOIDCConsent, inspectOIDCConsent } from './oidc-consent-api'
 
@@ -67,6 +68,7 @@ beforeEach(() => {
   sessionStorage.clear()
   window.history.replaceState({}, '', '/oauth2/consent')
   vi.clearAllMocks()
+  usePreferencesStore.setState({ themeMode: 'light', localeCode: 'zh_CN' })
   useAuthStore.setState({
     accessToken: 'token-123',
     user: { userId: 'u-1', userName: 'zhangsan', email: 'zhangsan@example.com', roles: [], teams: [], projects: [], tags: [] },
@@ -123,5 +125,19 @@ describe('OIDCConsentPage', () => {
       error: 'access_denied',
       state: 's2',
     })
+  })
+
+  it('renders English copy and scope descriptions when localeCode is en_US', async () => {
+    usePreferencesStore.setState({ themeMode: 'dark', localeCode: 'en_US' })
+    window.history.replaceState({}, '', `/oauth2/consent#token=${'c'.repeat(43)}`)
+    vi.mocked(inspectOIDCConsent).mockResolvedValue(sampleView)
+    await mount()
+    expect(container.textContent).toContain('Allow Acme Docs to access your Soha account?')
+    expect(container.textContent).toContain('This application is requesting access to:')
+    expect(container.textContent).toContain('Basic identity')
+    expect(container.textContent).toContain('Offline access')
+    expect(container.textContent).toContain('New')
+    expect(container.textContent).toContain('Allow')
+    expect(container.textContent).toContain('Deny')
   })
 })

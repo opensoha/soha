@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeAll, beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/services/api-error'
 import { useAuthStore } from '@/stores/auth-store'
+import { usePreferencesStore } from '@/stores/preferences-store'
 import { CLIDevicePage } from './cli-device-page'
 import { cliAuthApi, desktopWebAuthApi } from './cli-auth-api'
 import { restoreAuthSession } from './auth-api'
@@ -96,6 +97,7 @@ beforeEach(() => {
   sessionStorage.clear()
   history.replaceState(null, '', `/auth/device#handle=${'h'.repeat(43)}`)
   useAuthStore.setState({ user, accessToken: 'browser-test' })
+  usePreferencesStore.setState({ themeMode: 'light', localeCode: 'zh_CN' })
   vi.mocked(cliAuthApi.inspect).mockImplementation(async () => confirmation())
   vi.mocked(cliAuthApi.decide).mockResolvedValue({
     grantId: 'grant-test',
@@ -380,7 +382,7 @@ describe('CLI browser authorization', () => {
       expect.any(AbortSignal),
     )
     expect(redirect).toHaveBeenCalledWith(
-      'http://127.0.0.1:49152/callback/abcdefghijklmnop?attempt=att-1&code=code-1',
+      'http://127.0.0.1:49152/callback/abcdefghijklmnop?attempt=att-1&code=code-1&theme=light&lang=zh_CN',
     )
   })
   it('renders soha-cli PKCE consent with governed AI, permissions, and session lifetime', async () => {
@@ -424,7 +426,7 @@ describe('CLI browser authorization', () => {
       expect.any(AbortSignal),
     )
     expect(redirect).toHaveBeenCalledWith(
-      'http://127.0.0.1:53120/callback/abcdefghijklmnop?attempt=att-cli-1&code=code-cli',
+      'http://127.0.0.1:53120/callback/abcdefghijklmnop?attempt=att-cli-1&code=code-cli&theme=light&lang=zh_CN',
     )
   })
   it('denies soha-cli PKCE consent and redirects with access_denied', async () => {
@@ -451,7 +453,56 @@ describe('CLI browser authorization', () => {
     await act(async () => button('拒绝').click())
     await flush()
     expect(redirect).toHaveBeenCalledWith(
-      'http://127.0.0.1:53121/callback/abcdefghijklmnop?attempt=att-cli-deny&error=access_denied',
+      'http://127.0.0.1:53121/callback/abcdefghijklmnop?attempt=att-cli-deny&error=access_denied&theme=light&lang=zh_CN',
     )
+  })
+  it('follows dark theme and en_US locale and forwards them to loopback callback', async () => {
+    usePreferencesStore.setState({ themeMode: 'dark', localeCode: 'en_US' })
+    const redirect = vi.fn()
+    history.replaceState(null, '', `/auth/device#consent=${'e'.repeat(43)}&client=soha-connect`)
+    vi.mocked(desktopWebAuthApi.inspect).mockResolvedValueOnce({
+      attemptId: 'att-en-1',
+      clientId: 'soha-connect',
+      deviceName: 'Ada MacBook',
+      clientVersion: '0.2.0',
+      callbackHost: '127.0.0.1:49155',
+      user: { userId: user.userId, userName: user.userName },
+      expiresAt: new Date(Date.now() + 60000).toISOString(),
+    })
+    vi.mocked(desktopWebAuthApi.decide).mockResolvedValueOnce({
+      status: 'approved',
+      redirectUrl: 'http://127.0.0.1:49155/callback/abcdefghijklmnop?attempt=att-en-1&code=code-en',
+    })
+    await mount(redirect)
+    expect(container.textContent).toContain('Allow Soha Connect to sign in?')
+    expect(container.textContent).toContain('Approve Soha Connect')
+    expect(container.textContent).toContain('Deny')
+    await act(async () => button('Approve Soha Connect').click())
+    await flush()
+    expect(redirect).toHaveBeenCalledWith(
+      'http://127.0.0.1:49155/callback/abcdefghijklmnop?attempt=att-en-1&code=code-en&theme=dark&lang=en_US',
+    )
+  })
+  it('switches language via top-right locale toggle', async () => {
+    history.replaceState(null, '', `/auth/device#consent=${'f'.repeat(43)}&client=soha-work`)
+    vi.mocked(desktopWebAuthApi.inspect).mockResolvedValueOnce({
+      attemptId: 'att-toggle-1',
+      clientId: 'soha-work',
+      deviceName: 'Work Mac',
+      clientVersion: '0.3.0',
+      callbackHost: '127.0.0.1:49156',
+      user: { userId: user.userId, userName: user.userName },
+      expiresAt: new Date(Date.now() + 60000).toISOString(),
+    })
+    await mount()
+    expect(container.textContent).toContain('允许 Soha Work 登录？')
+    await act(async () => button('EN').click())
+    await flush()
+    expect(container.textContent).toContain('Allow Soha Work to sign in?')
+    expect(usePreferencesStore.getState().localeCode).toBe('en_US')
+    await act(async () => button('中').click())
+    await flush()
+    expect(container.textContent).toContain('允许 Soha Work 登录？')
+    expect(usePreferencesStore.getState().localeCode).toBe('zh_CN')
   })
 })
