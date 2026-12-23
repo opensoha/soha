@@ -23,10 +23,12 @@ func deliveryCreationID(input any) string {
 
 func validateDeliveryWorkbenchResult(req deliveryWorkbenchRequest) error {
 	switch result := req.out.(type) {
-	case *sohaapi.WorkflowRequestReceiptEnvelope:
-		return validateWorkflowRequestReceipt(req, result)
-	case *sohaapi.WorkflowRunEnvelope:
-		return deliveryReceiptID(result.Data.ID, req.id)
+	case *sohaapi.DeliveryExecutionHistoryEnvelope:
+		for _, item := range result.Data.Items {
+			if !item.Kind.Valid() {
+				return fmt.Errorf("delivery execution history response contains an unknown entry kind")
+			}
+		}
 	case *sohaapi.ApplicationEnvelope:
 		return deliveryReceiptID(result.Data.ID, req.id)
 	case *sohaapi.ApplicationServiceEnvelope:
@@ -116,14 +118,6 @@ func filterDeliveryEnvironments(result *sohaapi.ApplicationEnvironmentListEnvelo
 }
 
 func deliveryWorkbenchOutcome(value any) error {
-	if receipt, ok := value.(*sohaapi.WorkflowRequestReceiptEnvelope); ok {
-		if receipt.Data.SubmissionStatus != "accepted" {
-			return fmt.Errorf("workflow submission is %s; preserve original request key %s and inspect it; no automatic replay", receipt.Data.SubmissionStatus, terminalLabel(receipt.Data.RequestKey))
-		}
-		if receipt.Data.Run != nil && receipt.Data.Run.Status == "failed" {
-			return fmt.Errorf("original workflow failed; inspect run %s before another submission", terminalLabel(receipt.Data.RunID))
-		}
-	}
 	if task, ok := value.(*sohaapi.ExecutionTaskEnvelope); ok {
 		switch task.Data.Status {
 		case "failed", "callback_timeout":
@@ -132,17 +126,6 @@ func deliveryWorkbenchOutcome(value any) error {
 	}
 	if action, ok := value.(*sohaapi.ManifestDeploymentActionEnvelope); ok && (action.Data.Task.Status == "failed" || action.Data.Task.Status == "callback_timeout") {
 		return fmt.Errorf("manifest execution task is %s; inspect the returned original task", action.Data.Task.Status)
-	}
-	return nil
-}
-
-func validateWorkflowRequestReceipt(req deliveryWorkbenchRequest, envelope *sohaapi.WorkflowRequestReceiptEnvelope) error {
-	item := envelope.Data
-	if !kubernetesSegment(item.ID) || !kubernetesSegment(item.RunID) || item.RequestKey != req.id || !item.SubmissionStatus.Valid() {
-		return fmt.Errorf("workflow receipt does not match the original request; preserve its key and do not create another run")
-	}
-	if item.Run != nil && item.Run.ID != item.RunID {
-		return fmt.Errorf("workflow receipt changed its original run identity")
 	}
 	return nil
 }

@@ -1294,83 +1294,101 @@ func normalizeSortDirection(order, defaultDir string) string {
 	}
 }
 
-func buildVirtualizationOrderBy(tableName, sortBy, sortOrder string) string {
-	dir := normalizeSortDirection(sortOrder, "DESC")
-	key := strings.TrimSpace(sortBy)
-	switch tableName {
-	case "virtualization_vms":
-		switch key {
-		case "name":
-			return fmt.Sprintf("LOWER(virtualization_vms.name) %s, virtualization_vms.updated_at DESC", dir)
-		case "status", "powerState":
-			return fmt.Sprintf(`CASE
+type virtualizationOrderSpec struct {
+	primary    string
+	secondary  string
+	tieBreaker string
+}
+
+func formatVirtualizationOrderSpec(dir string, spec virtualizationOrderSpec) string {
+	order := " DESC"
+	if dir == "ASC" {
+		order = " ASC"
+	}
+	clause := spec.primary + order
+	if spec.secondary != "" {
+		clause += ", " + spec.secondary + order
+	}
+	return clause + spec.tieBreaker
+}
+
+var (
+	virtualizationVMOrderSpecs = map[string]virtualizationOrderSpec{
+		"name": {primary: "LOWER(virtualization_vms.name)", tieBreaker: ", virtualization_vms.updated_at DESC"},
+		"status": {primary: `CASE
 				WHEN LOWER(COALESCE(virtualization_vms.status, '')) IN ('failed', 'error', 'degraded', 'stale', 'unknown')
 					OR LOWER(COALESCE(virtualization_vms.power_state, '')) IN ('failed', 'error', 'degraded', 'stale', 'unknown') THEN 0
 				WHEN LOWER(COALESCE(NULLIF(virtualization_vms.power_state, ''), virtualization_vms.status, '')) IN ('pending', 'creating', 'starting', 'stopping', 'restarting', 'migrating') THEN 1
 				WHEN LOWER(COALESCE(NULLIF(virtualization_vms.power_state, ''), virtualization_vms.status, '')) IN ('stopped', 'shutoff', 'paused') THEN 2
 				WHEN LOWER(COALESCE(NULLIF(virtualization_vms.power_state, ''), virtualization_vms.status, '')) IN ('running', 'ready', 'online') THEN 3
 				ELSE 4
-			END %s, LOWER(virtualization_vms.name) ASC`, dir)
-		case "provider":
-			return fmt.Sprintf("LOWER(virtualization_vms.provider) %s, LOWER(virtualization_vms.name) ASC", dir)
-		case "nodeName":
-			return fmt.Sprintf("LOWER(COALESCE(NULLIF(virtualization_vms.node_name, ''), virtualization_vms.namespace, '')) %s, LOWER(virtualization_vms.name) ASC", dir)
-		case "connectionName":
-			return fmt.Sprintf("COALESCE((SELECT LOWER(c.name) FROM virtualization_connections c WHERE c.id = virtualization_vms.connection_id), '') %s, LOWER(virtualization_vms.name) ASC", dir)
-		case "resources":
-			return fmt.Sprintf(`COALESCE((SELECT f.cpu_cores FROM virtualization_flavors f WHERE f.id = virtualization_vms.flavor_id), CASE WHEN COALESCE(virtualization_vms.config->>'cpu', '') ~ '^[0-9]+$' THEN CAST(virtualization_vms.config->>'cpu' AS INTEGER) ELSE 0 END, 0) %s, COALESCE((SELECT f.memory_mb FROM virtualization_flavors f WHERE f.id = virtualization_vms.flavor_id), CASE WHEN COALESCE(virtualization_vms.config->>'memoryMiB', '') ~ '^[0-9]+$' THEN CAST(virtualization_vms.config->>'memoryMiB' AS INTEGER) ELSE 0 END, 0) %s, LOWER(virtualization_vms.name) ASC`, dir, dir)
-		case "ipAddresses":
-			return fmt.Sprintf("LOWER(COALESCE(CAST(virtualization_vms.ip_addresses AS TEXT), '')) %s, LOWER(virtualization_vms.name) ASC", dir)
-		case "bootImageName":
-			return fmt.Sprintf("COALESCE((SELECT LOWER(i.name) FROM virtualization_images i WHERE i.id = virtualization_vms.image_id), LOWER(COALESCE(virtualization_vms.image_id, ''))) %s, LOWER(virtualization_vms.name) ASC", dir)
-		case "createdAt":
-			return fmt.Sprintf("virtualization_vms.created_at %s", dir)
-		case "updatedAt":
-			return fmt.Sprintf("virtualization_vms.updated_at %s", dir)
-		}
-	case "virtualization_images":
-		switch key {
-		case "name":
-			return fmt.Sprintf("LOWER(virtualization_images.name) %s, virtualization_images.updated_at DESC", dir)
-		case "provider":
-			return fmt.Sprintf("LOWER(virtualization_images.provider) %s, LOWER(virtualization_images.name) ASC", dir)
-		case "connectionName":
-			return fmt.Sprintf("COALESCE((SELECT LOWER(c.name) FROM virtualization_connections c WHERE c.id = virtualization_images.connection_id), '') %s, LOWER(virtualization_images.name) ASC", dir)
-		case "type":
-			return fmt.Sprintf("LOWER(COALESCE(NULLIF(virtualization_images.config->>'assetKind', ''), NULLIF(virtualization_images.config->>'sourceKind', ''), NULLIF(virtualization_images.config->>'source', ''), '')) %s, LOWER(virtualization_images.name) ASC", dir)
-		case "sourceRef":
-			return fmt.Sprintf("LOWER(COALESCE(NULLIF(virtualization_images.config->>'sourceRef', ''), virtualization_images.external_id, '')) %s, LOWER(virtualization_images.name) ASC", dir)
-		case "ready":
-			return fmt.Sprintf("CASE WHEN LOWER(COALESCE(virtualization_images.status, '')) IN ('failed', 'error', 'unavailable') OR LOWER(COALESCE(virtualization_images.config->>'active', '')) = 'false' THEN 0 ELSE 1 END %s, LOWER(virtualization_images.name) ASC", dir)
-		case "sizeGiB", "sizeBytes":
-			return fmt.Sprintf("virtualization_images.size_bytes %s, LOWER(virtualization_images.name) ASC", dir)
-		case "status":
-			return fmt.Sprintf(`CASE
+			END`, tieBreaker: ", LOWER(virtualization_vms.name) ASC"},
+		"powerState": {primary: `CASE
+				WHEN LOWER(COALESCE(virtualization_vms.status, '')) IN ('failed', 'error', 'degraded', 'stale', 'unknown')
+					OR LOWER(COALESCE(virtualization_vms.power_state, '')) IN ('failed', 'error', 'degraded', 'stale', 'unknown') THEN 0
+				WHEN LOWER(COALESCE(NULLIF(virtualization_vms.power_state, ''), virtualization_vms.status, '')) IN ('pending', 'creating', 'starting', 'stopping', 'restarting', 'migrating') THEN 1
+				WHEN LOWER(COALESCE(NULLIF(virtualization_vms.power_state, ''), virtualization_vms.status, '')) IN ('stopped', 'shutoff', 'paused') THEN 2
+				WHEN LOWER(COALESCE(NULLIF(virtualization_vms.power_state, ''), virtualization_vms.status, '')) IN ('running', 'ready', 'online') THEN 3
+				ELSE 4
+			END`, tieBreaker: ", LOWER(virtualization_vms.name) ASC"},
+		"provider":       {primary: "LOWER(virtualization_vms.provider)", tieBreaker: ", LOWER(virtualization_vms.name) ASC"},
+		"nodeName":       {primary: "LOWER(COALESCE(NULLIF(virtualization_vms.node_name, ''), virtualization_vms.namespace, ''))", tieBreaker: ", LOWER(virtualization_vms.name) ASC"},
+		"connectionName": {primary: "COALESCE((SELECT LOWER(c.name) FROM virtualization_connections c WHERE c.id = virtualization_vms.connection_id), '')", tieBreaker: ", LOWER(virtualization_vms.name) ASC"},
+		"resources": {
+			primary:    "COALESCE((SELECT f.cpu_cores FROM virtualization_flavors f WHERE f.id = virtualization_vms.flavor_id), CASE WHEN COALESCE(virtualization_vms.config->>'cpu', '') ~ '^[0-9]+$' THEN CAST(virtualization_vms.config->>'cpu' AS INTEGER) ELSE 0 END, 0)",
+			secondary:  "COALESCE((SELECT f.memory_mb FROM virtualization_flavors f WHERE f.id = virtualization_vms.flavor_id), CASE WHEN COALESCE(virtualization_vms.config->>'memoryMiB', '') ~ '^[0-9]+$' THEN CAST(virtualization_vms.config->>'memoryMiB' AS INTEGER) ELSE 0 END, 0)",
+			tieBreaker: ", LOWER(virtualization_vms.name) ASC",
+		},
+		"ipAddresses":   {primary: "LOWER(COALESCE(CAST(virtualization_vms.ip_addresses AS TEXT), ''))", tieBreaker: ", LOWER(virtualization_vms.name) ASC"},
+		"bootImageName": {primary: "COALESCE((SELECT LOWER(i.name) FROM virtualization_images i WHERE i.id = virtualization_vms.image_id), LOWER(COALESCE(virtualization_vms.image_id, '')))", tieBreaker: ", LOWER(virtualization_vms.name) ASC"},
+		"createdAt":     {primary: "virtualization_vms.created_at"},
+		"updatedAt":     {primary: "virtualization_vms.updated_at"},
+	}
+	virtualizationImageOrderSpecs = map[string]virtualizationOrderSpec{
+		"name":           {primary: "LOWER(virtualization_images.name)", tieBreaker: ", virtualization_images.updated_at DESC"},
+		"provider":       {primary: "LOWER(virtualization_images.provider)", tieBreaker: ", LOWER(virtualization_images.name) ASC"},
+		"connectionName": {primary: "COALESCE((SELECT LOWER(c.name) FROM virtualization_connections c WHERE c.id = virtualization_images.connection_id), '')", tieBreaker: ", LOWER(virtualization_images.name) ASC"},
+		"type":           {primary: "LOWER(COALESCE(NULLIF(virtualization_images.config->>'assetKind', ''), NULLIF(virtualization_images.config->>'sourceKind', ''), NULLIF(virtualization_images.config->>'source', ''), ''))", tieBreaker: ", LOWER(virtualization_images.name) ASC"},
+		"sourceRef":      {primary: "LOWER(COALESCE(NULLIF(virtualization_images.config->>'sourceRef', ''), virtualization_images.external_id, ''))", tieBreaker: ", LOWER(virtualization_images.name) ASC"},
+		"ready":          {primary: "CASE WHEN LOWER(COALESCE(virtualization_images.status, '')) IN ('failed', 'error', 'unavailable') OR LOWER(COALESCE(virtualization_images.config->>'active', '')) = 'false' THEN 0 ELSE 1 END", tieBreaker: ", LOWER(virtualization_images.name) ASC"},
+		"sizeGiB":        {primary: "virtualization_images.size_bytes", tieBreaker: ", LOWER(virtualization_images.name) ASC"},
+		"sizeBytes":      {primary: "virtualization_images.size_bytes", tieBreaker: ", LOWER(virtualization_images.name) ASC"},
+		"status": {primary: `CASE
 				WHEN LOWER(COALESCE(virtualization_images.status, '')) IN ('failed', 'error', 'unavailable') THEN 0
 				WHEN LOWER(COALESCE(virtualization_images.status, '')) IN ('pending', 'syncing', 'downloading') THEN 1
 				WHEN LOWER(COALESCE(virtualization_images.status, '')) IN ('active', 'ready', 'available') THEN 2
 				ELSE 3
-			END %s, LOWER(virtualization_images.name) ASC`, dir)
-		case "updatedAt":
-			return fmt.Sprintf("virtualization_images.updated_at %s", dir)
-		}
-	case "virtualization_flavors":
-		switch key {
-		case "name":
-			return fmt.Sprintf("LOWER(virtualization_flavors.name) %s, virtualization_flavors.updated_at DESC", dir)
-		case "cpu":
-			return fmt.Sprintf("virtualization_flavors.cpu_cores %s, LOWER(virtualization_flavors.name) ASC", dir)
-		case "memoryMiB":
-			return fmt.Sprintf("virtualization_flavors.memory_mb %s, LOWER(virtualization_flavors.name) ASC", dir)
-		case "diskGiB":
-			return fmt.Sprintf("virtualization_flavors.disk_gb %s, LOWER(virtualization_flavors.name) ASC", dir)
-		case "status":
-			return fmt.Sprintf("LOWER(COALESCE(virtualization_flavors.status, '')) %s, LOWER(virtualization_flavors.name) ASC", dir)
-		case "updatedAt":
-			return fmt.Sprintf("virtualization_flavors.updated_at %s", dir)
-		}
+			END`, tieBreaker: ", LOWER(virtualization_images.name) ASC"},
+		"updatedAt": {primary: "virtualization_images.updated_at"},
 	}
-	return fmt.Sprintf("%s.updated_at DESC", tableName)
+	virtualizationFlavorOrderSpecs = map[string]virtualizationOrderSpec{
+		"name":      {primary: "LOWER(virtualization_flavors.name)", tieBreaker: ", virtualization_flavors.updated_at DESC"},
+		"cpu":       {primary: "virtualization_flavors.cpu_cores", tieBreaker: ", LOWER(virtualization_flavors.name) ASC"},
+		"memoryMiB": {primary: "virtualization_flavors.memory_mb", tieBreaker: ", LOWER(virtualization_flavors.name) ASC"},
+		"diskGiB":   {primary: "virtualization_flavors.disk_gb", tieBreaker: ", LOWER(virtualization_flavors.name) ASC"},
+		"status":    {primary: "LOWER(COALESCE(virtualization_flavors.status, ''))", tieBreaker: ", LOWER(virtualization_flavors.name) ASC"},
+		"updatedAt": {primary: "virtualization_flavors.updated_at"},
+	}
+)
+
+func buildVirtualizationOrderBy(tableName, sortBy, sortOrder string) string {
+	dir := normalizeSortDirection(sortOrder, "DESC")
+	key := strings.TrimSpace(sortBy)
+	var specs map[string]virtualizationOrderSpec
+	switch tableName {
+	case "virtualization_vms":
+		specs = virtualizationVMOrderSpecs
+	case "virtualization_images":
+		specs = virtualizationImageOrderSpecs
+	case "virtualization_flavors":
+		specs = virtualizationFlavorOrderSpecs
+	default:
+		return tableName + ".updated_at DESC"
+	}
+	if spec, ok := specs[key]; ok {
+		return formatVirtualizationOrderSpec(dir, spec)
+	}
+	return tableName + ".updated_at DESC"
 }
 
 func buildAssetListQuery(selectSQL, tableName, provider, connectionID, status, search string, searchColumns []string, sortBy, sortOrder string, rawLimit, page, pageSize int) (string, []any, int, error) {

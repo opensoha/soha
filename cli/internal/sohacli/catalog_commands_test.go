@@ -61,10 +61,7 @@ func TestNativeCatalogCommandsUseFixedTypedEndpoints(t *testing.T) {
 		{"network-enrollments", []string{"network-access", "enrollments", "list"}, "GET", "/api/v1/network-access/enrollments?limit=50", ""},
 		{"network-grant-revoke", []string{"network-access", "access-grants", "revoke", "grant:1"}, "POST", "/api/v1/network-access/access-grants/grant:1/revoke", ""},
 		{"network-policy", []string{"network-access", "policy", "snapshot"}, "GET", "/api/v1/network-access/policy/snapshot", ""},
-		{"workflow-run-get", []string{"delivery", "executions", "get", "run:1"}, "GET", "/api/v1/workflows/run:1", ""},
-		{"workflow-runtime", []string{"delivery", "executions", "runtime", "run:1"}, "GET", "/api/v1/delivery/runtime/workflows/run:1", ""},
-		{"workflow-trigger", []string{"delivery", "executions", "trigger"}, "POST", "/api/v1/workflow-requests", `{"idempotencyKey":"original-request-1","workflow":{"applicationId":"app:1","triggerBuild":true}}`},
-		{"workflow-approve", []string{"delivery", "executions", "approve", "run:1"}, "POST", "/api/v1/workflows/run:1/approve", `{"comment":"reviewed"}`},
+		{"delivery-execution-history", []string{"delivery", "executions", "list", "--application-id", "app:1", "--limit", "20"}, "GET", "/api/v1/delivery/execution-history?applicationId=app%3A1&limit=20", ""},
 	}
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
@@ -85,10 +82,8 @@ func TestNativeCatalogCommandsUseFixedTypedEndpoints(t *testing.T) {
 				}
 				w.Header().Set("Content-Type", "application/json")
 				switch test.name {
-				case "workflow-trigger":
-					_, _ = fmt.Fprint(w, `{"data":{"id":"request-1","requestKey":"original-request-1","runId":"workflow:original","submissionStatus":"accepted"}}`)
-				case "workflow-run-get", "workflow-approve":
-					_, _ = fmt.Fprint(w, `{"data":{"id":"run:1","status":"running"}}`)
+				case "delivery-execution-history":
+					_, _ = fmt.Fprint(w, `{"data":{"items":[{"id":"hist-1","kind":"application"}]}}`)
 				case "directory-sync":
 					_, _ = fmt.Fprint(w, `{"data":{"protocol":"directory-sync-request-v1","idempotencyKey":"1d397734-d897-484d-9009-21924e904080","run":{"id":"143cbe75-a373-4ae6-a608-75bff78c2d53","connectionId":"directory:1","trigger":"manual","status":"running"}}}`)
 				case "network-command", "network-original":
@@ -131,7 +126,8 @@ func TestNativeCatalogRejectsInvalidScopeInputAndInapplicableFlagsBeforeHTTP(t *
 		{"directory", "runs", "list", "--connection-id", "directory-1", "--limit", "1"},
 		{"network-access", "sessions", "execute", "session-1", "--input-json", `{"action":"disconnect","planHash":"x","allow":true}`, "--yes"},
 		{"network-access", "telemetry", "get", "--show-access-details"},
-		{"delivery", "executions", "trigger", "--input-json", `{"applicationId":"app-1","shell":"sh"}`, "--yes"},
+		{"delivery", "executions", "trigger", "--yes"},
+		{"delivery", "executions", "list", "--limit", "101"},
 	}
 	for _, args := range cases {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
@@ -188,33 +184,27 @@ func TestNativeGrantCreationCannotBypassMFAOrExportSecretsImplicitly(t *testing.
 	}
 }
 
-func TestWorkflowRequestUnknownAndOldServerNeverFallBackOrReplay(t *testing.T) {
-	for _, status := range []int{202, 404, 503} {
-		t.Run(fmt.Sprint(status), func(t *testing.T) {
+func TestDeliveryExecutionsRejectsRemovedLegacyActionsBeforeHTTP(t *testing.T) {
+	cases := [][]string{
+		{"delivery", "executions", "trigger", "--input-json", `{"idempotencyKey":"original-request-1","workflow":{"applicationId":"app-1"}}`, "--yes"},
+		{"delivery", "executions", "request", "original-request-1"},
+		{"delivery", "executions", "get", "run-1"},
+		{"delivery", "executions", "approve", "run-1", "--yes"},
+		{"delivery", "executions", "reject", "run-1", "--yes"},
+		{"delivery", "executions", "runtime", "run-1"},
+	}
+	for _, args := range cases {
+		t.Run(strings.Join(args[:3], "-"), func(t *testing.T) {
 			calls := 0
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				calls++
-				if r.URL.Path != "/api/v1/workflow-requests" {
-					t.Error("legacy fallback attempted")
-				}
-				w.WriteHeader(status)
-				if status == 202 {
-					_, _ = fmt.Fprint(w, `{"data":{"id":"request-1","requestKey":"original-request-1","runId":"workflow:original","submissionStatus":"unknown"}}`)
-				} else {
-					_, _ = fmt.Fprint(w, `{"code":"unavailable","message":"request unavailable"}`)
-				}
+				w.WriteHeader(http.StatusInternalServerError)
 			}))
 			defer server.Close()
 			var out, stderr bytes.Buffer
-			code := Run(t.Context(), []string{"delivery", "executions", "trigger", "--input-json", `{"idempotencyKey":"original-request-1","workflow":{"applicationId":"app-1"}}`, "--yes"}, Runtime{Out: &out, Err: &stderr, ConfigPath: writeTestConfig(t, server.URL)})
-			if code != 1 || calls != 1 {
-				t.Fatalf("uncertain request replayed: code=%d calls=%d", code, calls)
-			}
-			if status == 202 && (!strings.Contains(out.String(), "original-request-1") || !strings.Contains(stderr.String(), "no automatic replay")) {
-				t.Fatal("original receipt lost")
-			}
-			if status == 503 && !strings.Contains(stderr.String(), "executions request original-request-1") {
-				t.Fatal("original lookup instruction missing")
+			code := Run(t.Context(), args, Runtime{Out: &out, Err: &stderr, ConfigPath: writeTestConfig(t, server.URL)})
+			if code == 0 || calls != 0 {
+				t.Fatalf("legacy executions action %v was not rejected before HTTP: code=%d calls=%d stderr=%s", args, code, calls, stderr.String())
 			}
 		})
 	}

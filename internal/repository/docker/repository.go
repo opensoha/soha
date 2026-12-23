@@ -50,147 +50,134 @@ func normalizeDockerSortDirection(order, defaultDir string) string {
 	}
 }
 
-func buildDockerOrderBy(kind, sortBy, sortOrder string) string {
-	dir := normalizeDockerSortDirection(sortOrder, "DESC")
-	key := strings.TrimSpace(sortBy)
-	switch kind {
-	case "hosts":
-		switch key {
-		case "name":
-			return fmt.Sprintf("LOWER(name) %s, updated_at DESC", dir)
-		case "status":
-			return fmt.Sprintf(`CASE
+type dockerOrderSpec struct {
+	prefix     string
+	primary    string
+	secondary  string
+	tieBreaker string
+}
+
+func formatDockerOrderSpec(dir string, spec dockerOrderSpec) string {
+	order := " DESC"
+	if dir == "ASC" {
+		order = " ASC"
+	}
+	clause := spec.prefix + spec.primary + order
+	if spec.secondary != "" {
+		clause += ", " + spec.secondary + order
+	}
+	return clause + spec.tieBreaker
+}
+
+var (
+	dockerHostOrderSpecs = map[string]dockerOrderSpec{
+		"name": {primary: "LOWER(name)", tieBreaker: ", updated_at DESC"},
+		"status": {primary: `CASE
 				WHEN LOWER(COALESCE(status, '')) IN ('failed', 'agent_failed', 'offline', 'unavailable', 'error') THEN 0
 				WHEN LOWER(COALESCE(status, '')) IN ('degraded', 'pending', 'provisioning', 'provisioned_waiting_agent', 'agent_bootstrapping') THEN 1
 				WHEN LOWER(COALESCE(status, '')) IN ('vm_ready', 'agent_registered') THEN 2
 				WHEN LOWER(COALESCE(status, '')) IN ('online', 'ready', 'docker_ready') THEN 3
 				ELSE 4
-			END %s, LOWER(name) ASC`, dir)
-		case "architecture":
-			return fmt.Sprintf("LOWER(COALESCE(architecture, '')) %s, LOWER(name) ASC", dir)
-		case "endpoint":
-			return fmt.Sprintf("LOWER(COALESCE(endpoint, '')) %s, LOWER(name) ASC", dir)
-		case "carrier":
-			return fmt.Sprintf("CASE WHEN COALESCE(vm_id, '') <> '' THEN 1 ELSE 0 END %s, LOWER(name) ASC", dir)
-		case "cpuCoreCount":
-			return fmt.Sprintf("cpu_core_count %s, memory_bytes %s, LOWER(name) ASC", dir, dir)
-		case "lastHeartbeatAt":
-			return fmt.Sprintf("CASE WHEN last_heartbeat_at IS NULL THEN 1 ELSE 0 END ASC, last_heartbeat_at %s", dir)
-		}
-		return "updated_at DESC"
-	case "projects":
-		switch key {
-		case "name":
-			return fmt.Sprintf("LOWER(name) %s, updated_at DESC", dir)
-		case "status":
-			return fmt.Sprintf(`CASE
+			END`, tieBreaker: ", LOWER(name) ASC"},
+		"architecture":    {primary: "LOWER(COALESCE(architecture, ''))", tieBreaker: ", LOWER(name) ASC"},
+		"endpoint":        {primary: "LOWER(COALESCE(endpoint, ''))", tieBreaker: ", LOWER(name) ASC"},
+		"carrier":         {primary: "CASE WHEN COALESCE(vm_id, '') <> '' THEN 1 ELSE 0 END", tieBreaker: ", LOWER(name) ASC"},
+		"cpuCoreCount":    {primary: "cpu_core_count", secondary: "memory_bytes", tieBreaker: ", LOWER(name) ASC"},
+		"lastHeartbeatAt": {prefix: "CASE WHEN last_heartbeat_at IS NULL THEN 1 ELSE 0 END ASC, ", primary: "last_heartbeat_at"},
+	}
+	dockerProjectOrderSpecs = map[string]dockerOrderSpec{
+		"name": {primary: "LOWER(name)", tieBreaker: ", updated_at DESC"},
+		"status": {primary: `CASE
 				WHEN LOWER(COALESCE(status, '')) IN ('failed', 'error', 'degraded') THEN 0
 				WHEN LOWER(COALESCE(status, '')) IN ('stopped', 'exited', 'draft') THEN 1
 				WHEN LOWER(COALESCE(status, '')) = 'defined' THEN 2
 				WHEN LOWER(COALESCE(status, '')) = 'running' THEN 3
 				ELSE 4
-			END %s, LOWER(name) ASC`, dir)
-		case "hostId":
-			return fmt.Sprintf("COALESCE((SELECT LOWER(h.name) FROM docker_hosts h WHERE h.id = docker_projects.host_id), '') %s, LOWER(name) ASC", dir)
-		case "serviceName":
-			return fmt.Sprintf("LOWER(COALESCE(NULLIF(config->>'serviceName', ''), (SELECT MIN(s.name) FROM docker_services s WHERE s.project_id = docker_projects.id), '')) %s, LOWER(name) ASC", dir)
-		case "image":
-			return fmt.Sprintf("LOWER(COALESCE(NULLIF(config->>'image', ''), (SELECT MIN(s.image) FROM docker_services s WHERE s.project_id = docker_projects.id), '')) %s, LOWER(name) ASC", dir)
-		case "ports":
-			return fmt.Sprintf("COALESCE((SELECT MIN(p.host_port) FROM docker_port_mappings p WHERE p.project_id = docker_projects.id), 0) %s, LOWER(name) ASC", dir)
-		}
-		return "updated_at DESC"
-	case "services":
-		switch key {
-		case "name":
-			return fmt.Sprintf("LOWER(name) %s, updated_at DESC", dir)
-		case "status":
-			return fmt.Sprintf(`CASE
+			END`, tieBreaker: ", LOWER(name) ASC"},
+		"hostId":      {primary: "COALESCE((SELECT LOWER(h.name) FROM docker_hosts h WHERE h.id = docker_projects.host_id), '')", tieBreaker: ", LOWER(name) ASC"},
+		"serviceName": {primary: "LOWER(COALESCE(NULLIF(config->>'serviceName', ''), (SELECT MIN(s.name) FROM docker_services s WHERE s.project_id = docker_projects.id), ''))", tieBreaker: ", LOWER(name) ASC"},
+		"image":       {primary: "LOWER(COALESCE(NULLIF(config->>'image', ''), (SELECT MIN(s.image) FROM docker_services s WHERE s.project_id = docker_projects.id), ''))", tieBreaker: ", LOWER(name) ASC"},
+		"ports":       {primary: "COALESCE((SELECT MIN(p.host_port) FROM docker_port_mappings p WHERE p.project_id = docker_projects.id), 0)", tieBreaker: ", LOWER(name) ASC"},
+	}
+	dockerServiceOrderSpecs = map[string]dockerOrderSpec{
+		"name": {primary: "LOWER(name)", tieBreaker: ", updated_at DESC"},
+		"status": {primary: `CASE
 				WHEN LOWER(COALESCE(status, '')) IN ('failed', 'error', 'degraded', 'unknown') THEN 0
 				WHEN LOWER(COALESCE(status, '')) IN ('exited', 'stopped') THEN 1
 				WHEN LOWER(COALESCE(status, '')) = 'defined' THEN 2
 				WHEN LOWER(COALESCE(status, '')) = 'running' THEN 3
 				ELSE 4
-			END %s, LOWER(name) ASC`, dir)
-		case "image":
-			return fmt.Sprintf("LOWER(COALESCE(image, '')) %s, LOWER(name) ASC", dir)
-		case "projectId":
-			return fmt.Sprintf("COALESCE((SELECT LOWER(p.name) FROM docker_projects p WHERE p.id = docker_services.project_id), LOWER(project_id)) %s, LOWER(name) ASC", dir)
-		case "hostId":
-			return fmt.Sprintf("COALESCE((SELECT LOWER(h.name) FROM docker_hosts h WHERE h.id = docker_services.host_id), LOWER(host_id)) %s, LOWER(name) ASC", dir)
-		case "network":
-			return fmt.Sprintf("(network_rx_bytes + network_tx_bytes) %s, LOWER(name) ASC", dir)
-		case "cpuPercent":
-			return fmt.Sprintf("cpu_percent %s, LOWER(name) ASC", dir)
-		case "memoryBytes":
-			return fmt.Sprintf("memory_bytes %s, LOWER(name) ASC", dir)
-		case "restartCount":
-			return fmt.Sprintf("restart_count %s, LOWER(name) ASC", dir)
-		}
-		return "updated_at DESC"
-	case "ports":
-		switch key {
-		case "name":
-			return fmt.Sprintf("LOWER(name) %s, host_port ASC", dir)
-		case "status":
-			return fmt.Sprintf(`CASE
+			END`, tieBreaker: ", LOWER(name) ASC"},
+		"image":        {primary: "LOWER(COALESCE(image, ''))", tieBreaker: ", LOWER(name) ASC"},
+		"projectId":    {primary: "COALESCE((SELECT LOWER(p.name) FROM docker_projects p WHERE p.id = docker_services.project_id), LOWER(project_id))", tieBreaker: ", LOWER(name) ASC"},
+		"hostId":       {primary: "COALESCE((SELECT LOWER(h.name) FROM docker_hosts h WHERE h.id = docker_services.host_id), LOWER(host_id))", tieBreaker: ", LOWER(name) ASC"},
+		"network":      {primary: "(network_rx_bytes + network_tx_bytes)", tieBreaker: ", LOWER(name) ASC"},
+		"cpuPercent":   {primary: "cpu_percent", tieBreaker: ", LOWER(name) ASC"},
+		"memoryBytes":  {primary: "memory_bytes", tieBreaker: ", LOWER(name) ASC"},
+		"restartCount": {primary: "restart_count", tieBreaker: ", LOWER(name) ASC"},
+	}
+	dockerPortOrderSpecs = map[string]dockerOrderSpec{
+		"name": {primary: "LOWER(name)", tieBreaker: ", host_port ASC"},
+		"status": {primary: `CASE
 				WHEN LOWER(COALESCE(status, '')) IN ('failed', 'error', 'conflict') THEN 0
 				WHEN LOWER(COALESCE(status, '')) IN ('pending', 'inactive', 'stopped') THEN 1
 				WHEN LOWER(COALESCE(status, '')) IN ('active', 'running', 'ready') THEN 2
 				ELSE 3
-			END %s, host_port ASC`, dir)
-		case "hostPort":
-			return fmt.Sprintf("host_port %s, updated_at DESC", dir)
-		case "containerPort":
-			return fmt.Sprintf("container_port %s, host_port ASC", dir)
-		case "protocol":
-			return fmt.Sprintf("LOWER(COALESCE(protocol, '')) %s, host_port ASC", dir)
-		case "exposureScope":
-			return fmt.Sprintf("LOWER(COALESCE(exposure_scope, '')) %s, host_port ASC", dir)
-		case "domainName":
-			return fmt.Sprintf("LOWER(COALESCE(domain_name, '')) %s, host_port ASC", dir)
-		case "accessUrl":
-			return fmt.Sprintf("LOWER(COALESCE(NULLIF(access_url, ''), domain_name, '')) %s, host_port ASC", dir)
-		case "hostId":
-			return fmt.Sprintf("COALESCE((SELECT LOWER(h.name) FROM docker_hosts h WHERE h.id = docker_port_mappings.host_id), LOWER(host_id)) %s, host_port ASC", dir)
-		case "projectId":
-			return fmt.Sprintf("COALESCE((SELECT LOWER(p.name) FROM docker_projects p WHERE p.id = docker_port_mappings.project_id), '') %s, COALESCE((SELECT LOWER(s.name) FROM docker_services s WHERE s.id = docker_port_mappings.service_id), '') %s, host_port ASC", dir, dir)
-		case "owner":
-			return fmt.Sprintf("LOWER(COALESCE(owner, '')) %s, host_port ASC", dir)
-		case "expiresAt":
-			return fmt.Sprintf("CASE WHEN expires_at IS NULL THEN 1 ELSE 0 END ASC, expires_at %s, host_port ASC", dir)
-		}
-		return "host_port ASC, updated_at DESC"
-	case "operations":
-		switch key {
-		case "operationKind":
-			return fmt.Sprintf("LOWER(COALESCE(operation_kind, '')) %s, created_at DESC", dir)
-		case "status":
-			return fmt.Sprintf(`CASE
+			END`, tieBreaker: ", host_port ASC"},
+		"hostPort":      {primary: "host_port", tieBreaker: ", updated_at DESC"},
+		"containerPort": {primary: "container_port", tieBreaker: ", host_port ASC"},
+		"protocol":      {primary: "LOWER(COALESCE(protocol, ''))", tieBreaker: ", host_port ASC"},
+		"exposureScope": {primary: "LOWER(COALESCE(exposure_scope, ''))", tieBreaker: ", host_port ASC"},
+		"domainName":    {primary: "LOWER(COALESCE(domain_name, ''))", tieBreaker: ", host_port ASC"},
+		"accessUrl":     {primary: "LOWER(COALESCE(NULLIF(access_url, ''), domain_name, ''))", tieBreaker: ", host_port ASC"},
+		"hostId":        {primary: "COALESCE((SELECT LOWER(h.name) FROM docker_hosts h WHERE h.id = docker_port_mappings.host_id), LOWER(host_id))", tieBreaker: ", host_port ASC"},
+		"projectId":     {primary: "COALESCE((SELECT LOWER(p.name) FROM docker_projects p WHERE p.id = docker_port_mappings.project_id), '')", secondary: "COALESCE((SELECT LOWER(s.name) FROM docker_services s WHERE s.id = docker_port_mappings.service_id), '')", tieBreaker: ", host_port ASC"},
+		"owner":         {primary: "LOWER(COALESCE(owner, ''))", tieBreaker: ", host_port ASC"},
+		"expiresAt":     {prefix: "CASE WHEN expires_at IS NULL THEN 1 ELSE 0 END ASC, ", primary: "expires_at", tieBreaker: ", host_port ASC"},
+	}
+	dockerOperationOrderSpecs = map[string]dockerOrderSpec{
+		"operationKind": {primary: "LOWER(COALESCE(operation_kind, ''))", tieBreaker: ", created_at DESC"},
+		"status": {primary: `CASE
 				WHEN LOWER(COALESCE(status, '')) IN ('failed', 'error', 'timeout', 'callback_timeout') THEN 0
 				WHEN LOWER(COALESCE(status, '')) IN ('queued', 'running', 'canceling') THEN 1
 				WHEN LOWER(COALESCE(status, '')) IN ('completed', 'succeeded') THEN 2
 				ELSE 3
-			END %s, created_at DESC`, dir)
-		case "requestedBy":
-			return fmt.Sprintf("LOWER(COALESCE(requested_by, '')) %s, created_at DESC", dir)
-		case "relatedResource":
-			return fmt.Sprintf("LOWER(COALESCE(NULLIF(host_id, ''), NULLIF(project_id, ''), service_id, '')) %s, created_at DESC", dir)
-		case "attemptCount":
-			return fmt.Sprintf("attempt_count %s, created_at DESC", dir)
-		case "claimedByWorkerId":
-			return fmt.Sprintf("LOWER(COALESCE(claimed_by_worker_id, '')) %s, created_at DESC", dir)
-		case "startedAt":
-			return fmt.Sprintf("CASE WHEN started_at IS NULL THEN 1 ELSE 0 END ASC, started_at %s", dir)
-		case "finishedAt":
-			return fmt.Sprintf("CASE WHEN finished_at IS NULL THEN 1 ELSE 0 END ASC, finished_at %s, created_at DESC", dir)
-		case "createdAt":
-			return fmt.Sprintf("created_at %s", dir)
-		}
-		return "created_at DESC"
+			END`, tieBreaker: ", created_at DESC"},
+		"requestedBy":       {primary: "LOWER(COALESCE(requested_by, ''))", tieBreaker: ", created_at DESC"},
+		"relatedResource":   {primary: "LOWER(COALESCE(NULLIF(host_id, ''), NULLIF(project_id, ''), service_id, ''))", tieBreaker: ", created_at DESC"},
+		"attemptCount":      {primary: "attempt_count", tieBreaker: ", created_at DESC"},
+		"claimedByWorkerId": {primary: "LOWER(COALESCE(claimed_by_worker_id, ''))", tieBreaker: ", created_at DESC"},
+		"startedAt":         {prefix: "CASE WHEN started_at IS NULL THEN 1 ELSE 0 END ASC, ", primary: "started_at"},
+		"finishedAt":        {prefix: "CASE WHEN finished_at IS NULL THEN 1 ELSE 0 END ASC, ", primary: "finished_at", tieBreaker: ", created_at DESC"},
+		"createdAt":         {primary: "created_at"},
+	}
+)
+
+func buildDockerOrderBy(kind, sortBy, sortOrder string) string {
+	dir := normalizeDockerSortDirection(sortOrder, "DESC")
+	key := strings.TrimSpace(sortBy)
+	var specs map[string]dockerOrderSpec
+	fallback := "updated_at DESC"
+	switch kind {
+	case "hosts":
+		specs = dockerHostOrderSpecs
+	case "projects":
+		specs = dockerProjectOrderSpecs
+	case "services":
+		specs = dockerServiceOrderSpecs
+	case "ports":
+		specs = dockerPortOrderSpecs
+		fallback = "host_port ASC, updated_at DESC"
+	case "operations":
+		specs = dockerOperationOrderSpecs
+		fallback = "created_at DESC"
 	default:
 		return "updated_at DESC"
 	}
+	if spec, ok := specs[key]; ok {
+		return formatDockerOrderSpec(dir, spec)
+	}
+	return fallback
 }
 
 func (r *Repository) ListHosts(ctx context.Context, filter domaindocker.HostFilter) ([]domaindocker.Host, error) {

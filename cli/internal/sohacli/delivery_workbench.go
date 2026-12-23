@@ -7,7 +7,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	sohaapi "github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	"io"
 	"net/http"
 	"net/url"
@@ -132,9 +131,6 @@ func prepareDeliveryWorkbench(resource, action string, args []string, rt Runtime
 		if err := validateDeliveryWorkbenchInput(action, req.id, req.body); err != nil {
 			return deliveryWorkbenchRequest{}, opt, err
 		}
-		if input, ok := req.body.(*sohaapi.WorkflowRequestInput); ok {
-			req.id = input.IdempotencyKey
-		}
 		if createdID := deliveryCreationID(req.body); action == "create" && createdID != "" {
 			req.id = createdID
 		}
@@ -221,9 +217,6 @@ func deliveryWorkbenchError(err error, resource, action string, req deliveryWork
 		if status.StatusCode < 500 && status.StatusCode != 408 {
 			return err
 		}
-	}
-	if resource == "executions" && action == "trigger" {
-		return fmt.Errorf("%w; submission outcome unknown: inspect soha delivery executions request %s using the same profile; do not submit under a new key", err, terminalLabel(req.id))
 	}
 	return fmt.Errorf("%w; outcome may be uncertain: inspect the original %s ID %s before deciding another action; no automatic replay", err, resource, terminalLabel(req.id))
 }
