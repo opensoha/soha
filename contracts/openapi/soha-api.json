@@ -14629,6 +14629,9 @@
           "permissionSnapshot": {
             "$ref": "#/components/schemas/PermissionSnapshot"
           },
+          "uiPreferences": {
+            "$ref": "#/components/schemas/UIPreferences"
+          },
           "user": {
             "$ref": "#/components/schemas/Principal"
           }
@@ -95109,6 +95112,107 @@
         ],
         "type": "object"
       },
+      "UIPreferences": {
+        "additionalProperties": false,
+        "properties": {
+          "accentColor": {
+            "type": "string"
+          },
+          "cornerRadius": {
+            "type": "integer"
+          },
+          "darkCanvasColor": {
+            "type": "string"
+          },
+          "lightCanvasColor": {
+            "type": "string"
+          },
+          "localeCode": {
+            "type": "string"
+          },
+          "themeColors": {
+            "$ref": "#/components/schemas/UIPreferencesThemeColors"
+          },
+          "themeMode": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "UIPreferencesEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UIPreferences"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-go-type": "*UIPreferences"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
+      "UIPreferencesModeColors": {
+        "additionalProperties": false,
+        "properties": {
+          "border": {
+            "type": "string"
+          },
+          "danger": {
+            "type": "string"
+          },
+          "ink": {
+            "type": "string"
+          },
+          "muted": {
+            "type": "string"
+          },
+          "navActive": {
+            "type": "string"
+          },
+          "sky1": {
+            "type": "string"
+          },
+          "sky2": {
+            "type": "string"
+          },
+          "sky3": {
+            "type": "string"
+          },
+          "success": {
+            "type": "string"
+          },
+          "surface": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "warning": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "UIPreferencesThemeColors": {
+        "additionalProperties": false,
+        "properties": {
+          "dark": {
+            "$ref": "#/components/schemas/UIPreferencesModeColors"
+          },
+          "light": {
+            "$ref": "#/components/schemas/UIPreferencesModeColors"
+          }
+        },
+        "type": "object"
+      },
       "UpdateAISkillsRequest": {
         "additionalProperties": false,
         "properties": {
@@ -95359,6 +95463,9 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "uiPreferences": {
+            "$ref": "#/components/schemas/UIPreferences"
           },
           "userId": {
             "type": "string"
@@ -128195,6 +128302,69 @@
               }
             },
             "description": "Password changed."
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Auth"
+        ],
+        "x-soha-permissions": {
+          "mode": "subject"
+        }
+      }
+    },
+    "/auth/profile/ui-preferences": {
+      "get": {
+        "operationId": "getCurrentUserUIPreferences",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UIPreferencesEnvelope"
+                }
+              }
+            },
+            "description": "Current user UI preferences."
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "tags": [
+          "Auth"
+        ],
+        "x-soha-permissions": {
+          "mode": "subject"
+        }
+      },
+      "put": {
+        "operationId": "updateCurrentUserUIPreferences",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UIPreferences"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UIPreferencesEnvelope"
+                }
+              }
+            },
+            "description": "Updated current user UI preferences."
           },
           "400": {
             "$ref": "#/components/responses/Error"

@@ -1506,6 +1506,43 @@ paths:
           $ref: "#/components/responses/Error"
         "409":
           $ref: "#/components/responses/Error"
+  /auth/profile/ui-preferences:
+    get:
+      tags: [ Auth ]
+      operationId: getCurrentUserUIPreferences
+      x-soha-permissions:
+        mode: subject
+      responses:
+        "200":
+          description: Current user UI preferences.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UIPreferencesEnvelope"
+        "401":
+          $ref: "#/components/responses/Error"
+    put:
+      tags: [ Auth ]
+      operationId: updateCurrentUserUIPreferences
+      x-soha-permissions:
+        mode: subject
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UIPreferences"
+      responses:
+        "200":
+          description: Updated current user UI preferences.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UIPreferencesEnvelope"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
   /auth/profile/password:
     post:
       tags: [ Auth ]
@@ -55278,6 +55315,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/UserSessionRecord"
+        uiPreferences:
+          $ref: "#/components/schemas/UIPreferences"
         createdAt:
           type: string
           format: date-time
@@ -55732,6 +55771,52 @@ components:
         data:
           $ref: "#/components/schemas/LoginOptions"
       additionalProperties: false
+    UIPreferencesModeColors:
+      type: object
+      additionalProperties: false
+      properties:
+        surface: { type: string }
+        border: { type: string }
+        navActive: { type: string }
+        ink: { type: string }
+        text: { type: string }
+        muted: { type: string }
+        success: { type: string }
+        warning: { type: string }
+        danger: { type: string }
+        sky1: { type: string }
+        sky2: { type: string }
+        sky3: { type: string }
+    UIPreferencesThemeColors:
+      type: object
+      additionalProperties: false
+      properties:
+        light:
+          $ref: "#/components/schemas/UIPreferencesModeColors"
+        dark:
+          $ref: "#/components/schemas/UIPreferencesModeColors"
+    UIPreferences:
+      type: object
+      additionalProperties: false
+      properties:
+        themeMode: { type: string }
+        localeCode: { type: string }
+        accentColor: { type: string }
+        lightCanvasColor: { type: string }
+        darkCanvasColor: { type: string }
+        cornerRadius: { type: integer }
+        themeColors:
+          $ref: "#/components/schemas/UIPreferencesThemeColors"
+    UIPreferencesEnvelope:
+      type: object
+      required: [ data ]
+      additionalProperties: false
+      properties:
+        data:
+          oneOf:
+            - $ref: "#/components/schemas/UIPreferences"
+            - type: "null"
+          x-go-type: "*UIPreferences"
     AuthBootstrap:
       type: object
       required: [ user, currentUser, permissionSnapshot ]
@@ -55742,6 +55827,8 @@ components:
           $ref: "#/components/schemas/Principal"
         permissionSnapshot:
           $ref: "#/components/schemas/PermissionSnapshot"
+        uiPreferences:
+          $ref: "#/components/schemas/UIPreferences"
       additionalProperties: false
     AuthBootstrapEnvelope:
       type: object

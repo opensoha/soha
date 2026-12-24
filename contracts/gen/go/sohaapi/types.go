@@ -25665,6 +25665,7 @@ type AuditLogListEnvelope struct {
 type AuthBootstrap struct {
 	CurrentUser        Principal          `json:"currentUser"`
 	PermissionSnapshot PermissionSnapshot `json:"permissionSnapshot"`
+	UIPreferences      *UIPreferences     `json:"uiPreferences,omitempty"`
 	User               Principal          `json:"user"`
 }
 
@@ -48809,6 +48810,44 @@ type TransferHostedAppOwnershipRequest struct {
 	Reason         string `json:"reason,omitempty"`
 }
 
+// UIPreferences defines model for UIPreferences.
+type UIPreferences struct {
+	AccentColor      string                    `json:"accentColor,omitempty"`
+	CornerRadius     int                       `json:"cornerRadius,omitempty"`
+	DarkCanvasColor  string                    `json:"darkCanvasColor,omitempty"`
+	LightCanvasColor string                    `json:"lightCanvasColor,omitempty"`
+	LocaleCode       string                    `json:"localeCode,omitempty"`
+	ThemeColors      *UIPreferencesThemeColors `json:"themeColors,omitempty"`
+	ThemeMode        string                    `json:"themeMode,omitempty"`
+}
+
+// UIPreferencesEnvelope defines model for UIPreferencesEnvelope.
+type UIPreferencesEnvelope struct {
+	Data *UIPreferences `json:"data"`
+}
+
+// UIPreferencesModeColors defines model for UIPreferencesModeColors.
+type UIPreferencesModeColors struct {
+	Border    string `json:"border,omitempty"`
+	Danger    string `json:"danger,omitempty"`
+	Ink       string `json:"ink,omitempty"`
+	Muted     string `json:"muted,omitempty"`
+	NavActive string `json:"navActive,omitempty"`
+	Sky1      string `json:"sky1,omitempty"`
+	Sky2      string `json:"sky2,omitempty"`
+	Sky3      string `json:"sky3,omitempty"`
+	Success   string `json:"success,omitempty"`
+	Surface   string `json:"surface,omitempty"`
+	Text      string `json:"text,omitempty"`
+	Warning   string `json:"warning,omitempty"`
+}
+
+// UIPreferencesThemeColors defines model for UIPreferencesThemeColors.
+type UIPreferencesThemeColors struct {
+	Dark  *UIPreferencesModeColors `json:"dark,omitempty"`
+	Light *UIPreferencesModeColors `json:"light,omitempty"`
+}
+
 // UpdateAISkillsRequest defines model for UpdateAISkillsRequest.
 type UpdateAISkillsRequest struct {
 	SkillsRegistry []AISkillSettings `json:"skillsRegistry"`
@@ -48873,22 +48912,23 @@ type UpdateProfileRequestAvatarFit string
 
 // UserProfile defines model for UserProfile.
 type UserProfile struct {
-	AvatarFit   UserProfileAvatarFit `json:"avatarFit,omitempty"`
-	AvatarURL   string               `json:"avatarUrl,omitempty"`
-	CreatedAt   *time.Time           `json:"createdAt,omitempty"`
-	DisplayName string               `json:"displayName"`
-	Email       string               `json:"email"`
-	Identities  []LinkedIdentity     `json:"identities,omitempty"`
-	LastLoginAt *time.Time           `json:"lastLoginAt,omitempty"`
-	Phone       string               `json:"phone,omitempty"`
-	Projects    []string             `json:"projects"`
-	Roles       []string             `json:"roles"`
-	Sessions    []UserSessionRecord  `json:"sessions,omitempty"`
-	Status      string               `json:"status"`
-	Tags        []string             `json:"tags"`
-	Teams       []string             `json:"teams"`
-	UserID      string               `json:"userId"`
-	Username    string               `json:"username"`
+	AvatarFit     UserProfileAvatarFit `json:"avatarFit,omitempty"`
+	AvatarURL     string               `json:"avatarUrl,omitempty"`
+	CreatedAt     *time.Time           `json:"createdAt,omitempty"`
+	DisplayName   string               `json:"displayName"`
+	Email         string               `json:"email"`
+	Identities    []LinkedIdentity     `json:"identities,omitempty"`
+	LastLoginAt   *time.Time           `json:"lastLoginAt,omitempty"`
+	Phone         string               `json:"phone,omitempty"`
+	Projects      []string             `json:"projects"`
+	Roles         []string             `json:"roles"`
+	Sessions      []UserSessionRecord  `json:"sessions,omitempty"`
+	Status        string               `json:"status"`
+	Tags          []string             `json:"tags"`
+	Teams         []string             `json:"teams"`
+	UIPreferences *UIPreferences       `json:"uiPreferences,omitempty"`
+	UserID        string               `json:"userId"`
+	Username      string               `json:"username"`
 }
 
 // UserProfileAvatarFit defines model for UserProfile.AvatarFit.
@@ -56667,6 +56707,9 @@ type UpdateCurrentUserProfileJSONRequestBody = UpdateProfileRequest
 
 // ChangeCurrentUserPasswordJSONRequestBody defines body for ChangeCurrentUserPassword for application/json ContentType.
 type ChangeCurrentUserPasswordJSONRequestBody = ChangePasswordRequest
+
+// UpdateCurrentUserUIPreferencesJSONRequestBody defines body for UpdateCurrentUserUIPreferences for application/json ContentType.
+type UpdateCurrentUserUIPreferencesJSONRequestBody = UIPreferences
 
 // RefreshAuthSessionJSONRequestBody defines body for RefreshAuthSession for application/json ContentType.
 type RefreshAuthSessionJSONRequestBody = RefreshRequest

@@ -610,6 +610,22 @@ export interface paths {
         patch: operations["updateCurrentUserProfile"];
         trace?: never;
     };
+    "/auth/profile/ui-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCurrentUserUIPreferences"];
+        put: operations["updateCurrentUserUIPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/profile/password": {
         parameters: {
             query?: never;
@@ -27152,6 +27168,7 @@ export interface components {
             tags: string[];
             identities?: components["schemas"]["LinkedIdentity"][];
             sessions?: components["schemas"]["UserSessionRecord"][];
+            uiPreferences?: components["schemas"]["UIPreferences"];
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -27374,10 +27391,41 @@ export interface components {
         LoginOptionsEnvelope: {
             data: components["schemas"]["LoginOptions"];
         };
+        UIPreferencesModeColors: {
+            surface?: string;
+            border?: string;
+            navActive?: string;
+            ink?: string;
+            text?: string;
+            muted?: string;
+            success?: string;
+            warning?: string;
+            danger?: string;
+            sky1?: string;
+            sky2?: string;
+            sky3?: string;
+        };
+        UIPreferencesThemeColors: {
+            light?: components["schemas"]["UIPreferencesModeColors"];
+            dark?: components["schemas"]["UIPreferencesModeColors"];
+        };
+        UIPreferences: {
+            themeMode?: string;
+            localeCode?: string;
+            accentColor?: string;
+            lightCanvasColor?: string;
+            darkCanvasColor?: string;
+            cornerRadius?: number;
+            themeColors?: components["schemas"]["UIPreferencesThemeColors"];
+        };
+        UIPreferencesEnvelope: {
+            data: components["schemas"]["UIPreferences"] | null;
+        };
         AuthBootstrap: {
             user: components["schemas"]["Principal"];
             currentUser: components["schemas"]["Principal"];
             permissionSnapshot: components["schemas"]["PermissionSnapshot"];
+            uiPreferences?: components["schemas"]["UIPreferences"];
         };
         AuthBootstrapEnvelope: {
             data: components["schemas"]["AuthBootstrap"];
@@ -47929,6 +47977,10 @@ export type PermissionSnapshot = components['schemas']['PermissionSnapshot'];
 export type VisibleMenu = components['schemas']['VisibleMenu'];
 export type AuthProviderListEnvelope = components['schemas']['AuthProviderListEnvelope'];
 export type LoginOptionsEnvelope = components['schemas']['LoginOptionsEnvelope'];
+export type UIPreferencesModeColors = components['schemas']['UIPreferencesModeColors'];
+export type UIPreferencesThemeColors = components['schemas']['UIPreferencesThemeColors'];
+export type UIPreferences = components['schemas']['UIPreferences'];
+export type UIPreferencesEnvelope = components['schemas']['UIPreferencesEnvelope'];
 export type AuthBootstrap = components['schemas']['AuthBootstrap'];
 export type AuthBootstrapEnvelope = components['schemas']['AuthBootstrapEnvelope'];
 export type StreamTicketEnvelope = components['schemas']['StreamTicketEnvelope'];
@@ -51647,6 +51699,53 @@ export interface operations {
             400: components["responses"]["Error"];
             401: components["responses"]["Error"];
             409: components["responses"]["Error"];
+        };
+    };
+    getCurrentUserUIPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current user UI preferences. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UIPreferencesEnvelope"];
+                };
+            };
+            401: components["responses"]["Error"];
+        };
+    };
+    updateCurrentUserUIPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UIPreferences"];
+            };
+        };
+        responses: {
+            /** @description Updated current user UI preferences. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UIPreferencesEnvelope"];
+                };
+            };
+            400: components["responses"]["Error"];
+            401: components["responses"]["Error"];
         };
     };
     changeCurrentUserPassword: {
