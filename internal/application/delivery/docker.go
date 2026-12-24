@@ -207,6 +207,9 @@ func (s *Service) materializeDockerConfigFiles(ctx context.Context, bundle domai
 		if !ok || strings.TrimSpace(pkgFile.StorageKey) == "" {
 			return nil, fmt.Errorf("%w: Docker config file %q is missing object storage reference", apperrors.ErrConflict, mount.ReleaseBundleFilePath)
 		}
+		if !validArtifactObjectKey(pkgFile.StorageKey) {
+			return nil, fmt.Errorf("%w: invalid object storage key for Docker config file %q", apperrors.ErrInvalidArgument, mount.ReleaseBundleFilePath)
+		}
 		expectedDigest, err := domaindelivery.NormalizeSHA256Digest(pkgFile.SHA256)
 		if err != nil {
 			return nil, fmt.Errorf("%w: invalid digest for Docker config file %q", apperrors.ErrConflict, mount.ReleaseBundleFilePath)

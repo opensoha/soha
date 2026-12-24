@@ -315,17 +315,32 @@ export function ChannelDistributionView() {
               render: (_, record) => {
                 const shareUrl = record.downloadUrl || record.previewUrl || record.externalUrl
                 if (!shareUrl) return <Text type="secondary">-</Text>
+                let safeHref: string | null = null
+                const trimmed = shareUrl.trim()
+                if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+                  safeHref = trimmed
+                } else {
+                  try {
+                    const parsed = new URL(trimmed)
+                    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+                      safeHref = parsed.toString()
+                    }
+                  } catch {
+                    safeHref = null
+                  }
+                }
+                if (!safeHref) return <Text type="secondary">-</Text>
                 return (
                   <Space size={6}>
-                    <a href={shareUrl} target="_blank" rel="noreferrer">
+                    <a href={safeHref} target="_blank" rel="noopener noreferrer">
                       打开链接
                     </a>
                     <Popover
                       title="扫码访问"
                       content={
                         <Space orientation="vertical" size={6} align="center">
-                          <QRCode value={shareUrl} size={132} />
-                          <Text copyable={{ text: shareUrl }}>{shareUrl}</Text>
+                          <QRCode value={safeHref} size={132} />
+                          <Text copyable={{ text: safeHref }}>{safeHref}</Text>
                         </Space>
                       }
                     >

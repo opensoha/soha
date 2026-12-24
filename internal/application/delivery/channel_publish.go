@@ -490,17 +490,15 @@ func (s *Service) publishChannelSoftware(ctx context.Context, principal domainid
 		}
 		if strings.TrimSpace(receipt.PackageID) != "" {
 			packageIDs = append(packageIDs, strings.TrimSpace(receipt.PackageID))
+			if pub.Metadata == nil {
+				pub.Metadata = map[string]any{}
+			}
+			pub.Metadata["softwarePackageIds"] = append([]string(nil), packageIDs...)
 		}
 		pub.SelectedFileDigests[i].DownloadURL = receipt.DownloadPath
 		if i == 0 {
 			pub.DownloadURL, pub.ExternalReferenceID = receipt.DownloadPath, receipt.PackageID
 		}
-	}
-	if len(packageIDs) > 0 {
-		if pub.Metadata == nil {
-			pub.Metadata = map[string]any{}
-		}
-		pub.Metadata["softwarePackageIds"] = packageIDs
 	}
 	return nil
 }
@@ -777,7 +775,7 @@ func (s *Service) withdrawChannelAppHosting(ctx context.Context, principal domai
 	}
 	reverter, ok := s.channelAppHosting.(ChannelAppHostingReverter)
 	if !ok {
-		return nil
+		return fmt.Errorf("%w: app hosting rollback during withdrawal is unavailable", apperrors.ErrServiceUnavailable)
 	}
 	revertedTo, err := reverter.RevertStaticRevision(ctx, principal, appHostingAppID, pub.ExternalReferenceID, reason)
 	if err != nil {
@@ -868,7 +866,7 @@ func (s *Service) restorePriorChannelLatest(ctx context.Context, repo channelPub
 		Limit:                    50,
 	})
 	if err != nil {
-		return "", false, nil
+		return "", false, fmt.Errorf("%w: list prior channel publications: %v", apperrors.ErrServiceUnavailable, err)
 	}
 	var candidates []domaindelivery.ChannelPublication
 	for _, item := range items {

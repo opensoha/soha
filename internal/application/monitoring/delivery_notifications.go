@@ -41,7 +41,11 @@ func (s *Service) DeliverWorkflowNotification(ctx context.Context, req domainale
 	if len(outputs) == 0 {
 		if result.SkippedCount == 0 && result.FailedCount == 0 {
 			result.SkippedCount = 1
-			result.Summary = "no enabled notification channels configured"
+			if strings.TrimSpace(req.PolicyID) == "" && !hasNonEmptyString(req.ChannelIDs) {
+				result.Summary = "no notification policy or channels configured"
+			} else {
+				result.Summary = "no enabled notification channels configured"
+			}
 		}
 		return result, nil
 	}
@@ -91,7 +95,7 @@ func (s *Service) resolveWorkflowNotificationOutputs(
 	ctx context.Context,
 	req domainalert.WorkflowNotificationRequest,
 	event domainalert.AlertEvent,
-	result *domainalert.WorkflowNotificationResult,
+	_ *domainalert.WorkflowNotificationResult,
 ) ([]map[string]any, error) {
 	if policyID := strings.TrimSpace(req.PolicyID); policyID != "" {
 		if s.notificationPolicies == nil {
@@ -108,6 +112,9 @@ func (s *Service) resolveWorkflowNotificationOutputs(
 		}
 		return nil, fmt.Errorf("%w: notification policy %q is missing or disabled", apperrors.ErrInvalidArgument, policyID)
 	}
+	if !hasNonEmptyString(req.ChannelIDs) {
+		return nil, nil
+	}
 	if s.channels == nil {
 		return nil, fmt.Errorf("%w: notification channels are unavailable", apperrors.ErrServiceUnavailable)
 	}
@@ -119,39 +126,37 @@ func (s *Service) resolveWorkflowNotificationOutputs(
 	if s.notificationTemplates != nil {
 		templates, _ = s.notificationTemplates.ListNotificationTemplates(ctx)
 	}
-	if len(req.ChannelIDs) > 0 {
-		outputs := make([]map[string]any, 0, len(req.ChannelIDs))
-		for _, ref := range req.ChannelIDs {
-			ref = strings.TrimSpace(ref)
-			if ref == "" {
-				continue
-			}
-			var matched *domainalert.NotificationChannel
-			for i := range channels {
-				if (channels[i].ID == ref || channels[i].Name == ref) && channels[i].Enabled {
-					matched = &channels[i]
-					break
-				}
-			}
-			if matched == nil {
-				result.FailedCount++
-				outputs = append(outputs, map[string]any{
-					"status":    "preview_failed",
-					"summary":   fmt.Sprintf("notification channel %q is missing or disabled", ref),
-					"channelId": ref,
-				})
-				continue
-			}
-			outputs = append(outputs, s.renderNotificationOutput(domainalert.NotificationPolicy{}, *matched, templates, event, nil))
-		}
-		return outputs, nil
-	}
-	outputs := make([]map[string]any, 0, len(channels))
-	for _, channel := range channels {
-		if !channel.Enabled {
+	outputs := make([]map[string]any, 0, len(req.ChannelIDs))
+	for _, ref := range req.ChannelIDs {
+		ref = strings.TrimSpace(ref)
+		if ref == "" {
 			continue
 		}
-		outputs = append(outputs, s.renderNotificationOutput(domainalert.NotificationPolicy{}, channel, templates, event, nil))
+		var matched *domainalert.NotificationChannel
+		for i := range channels {
+			if channels[i].ID == ref && channels[i].Enabled {
+				matched = &channels[i]
+				break
+			}
+		}
+		if matched == nil {
+			outputs = append(outputs, map[string]any{
+				"status":    "preview_failed",
+				"summary":   fmt.Sprintf("notification channel %q is missing or disabled", ref),
+				"channelId": ref,
+			})
+			continue
+		}
+		outputs = append(outputs, s.renderNotificationOutput(domainalert.NotificationPolicy{}, *matched, templates, event, nil))
 	}
 	return outputs, nil
+}
+
+func hasNonEmptyString(values []string) bool {
+	for _, v := range values {
+		if strings.TrimSpace(v) != "" {
+			return true
+		}
+	}
+	return false
 }

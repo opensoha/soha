@@ -191,6 +191,15 @@ func (s *DeclarativeService) DeleteDeployment(ctx context.Context, principal dom
 	if err := s.requireLegacyMigration(ctx, principal, item.ID); err != nil {
 		return DeploymentActionResult{}, err
 	}
+	if s.floorPolicies != nil {
+		floor, err := s.floorPolicies.EffectiveFloorPolicyForBinding(ctx, binding.ApplicationEnvironmentID)
+		if err != nil {
+			return DeploymentActionResult{}, err
+		}
+		if floor.RequireApproval {
+			return DeploymentActionResult{}, fmt.Errorf("%w: manifest deployment deletion requires approval by environment floor policy", apperrors.ErrConflict)
+		}
+	}
 	payload := s.taskPayload(domainmanifest.TaskActionDelete, item, binding, deployment, rendered, deployment.Generation, false, principal.UserID)
 	payload.IdempotencyKey = operationKey(deployment, domainmanifest.TaskActionDelete)
 	task, err := s.queueOperation(ctx, item, binding, deployment, payload, principal)
@@ -709,7 +718,10 @@ func (s *DeclarativeService) maybeQueueAutoRepair(ctx context.Context, deploymen
 		return false
 	}
 	floor, err := s.floorPolicies.EffectiveFloorPolicyForBinding(ctx, binding.ApplicationEnvironmentID)
-	if err != nil || floor.RequireApproval {
+	if err != nil || floor.RequireApproval || floor.RequirePreflight || len(floor.RequiredTestPlanIDs) > 0 {
+		return false
+	}
+	if err := s.queueAutomaticAction(ctx, deployment, domainmanifest.TaskActionRepair, now); err != nil {
 		return false
 	}
 	prev := *status
@@ -720,10 +732,6 @@ func (s *DeclarativeService) maybeQueueAutoRepair(ctx context.Context, deploymen
 		ObservedGeneration: payload.Generation, LastTransitionAt: now, EvidenceRefs: []string{taskID},
 	})
 	if err := s.updateStatusIgnoringStale(ctx, deployment.ID, payload.Generation, *status); err != nil {
-		*status = prev
-		return false
-	}
-	if err := s.queueAutomaticAction(ctx, deployment, domainmanifest.TaskActionRepair, now); err != nil {
 		*status = prev
 		return false
 	}

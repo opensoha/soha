@@ -103,6 +103,17 @@ func TestB5DeclarativeCRDValidationAndAutoRepair(t *testing.T) {
 	require.Empty(t, repo.createdTasks)
 	require.Equal(t, domainmanifest.DeploymentPhaseWaitingApproval, status.Phase)
 
+	// Floor policy requiring preflight or required test plans also blocks automatic repair.
+	svc.floorPolicies = b5FloorReader{floor: sohaapi.DeliveryFloorPolicy{RequirePreflight: true}}
+	status = applyObservedDriftState(domainmanifest.DeploymentStatus{}, domainmanifest.DriftPolicyRepair, 2, "obs-2b", time.Now().UTC())
+	require.False(t, svc.maybeQueueAutoRepair(t.Context(), repo.deployment, payload, &status, "obs-2b", time.Now().UTC()))
+	require.Empty(t, repo.createdTasks)
+
+	svc.floorPolicies = b5FloorReader{floor: sohaapi.DeliveryFloorPolicy{RequiredTestPlanIDs: []string{"tp-1"}}}
+	status = applyObservedDriftState(domainmanifest.DeploymentStatus{}, domainmanifest.DriftPolicyRepair, 2, "obs-2c", time.Now().UTC())
+	require.False(t, svc.maybeQueueAutoRepair(t.Context(), repo.deployment, payload, &status, "obs-2c", time.Now().UTC()))
+	require.Empty(t, repo.createdTasks)
+
 	// Prior AutoRepairFailed prevents infinite loop.
 	svc.floorPolicies = b5FloorReader{floor: sohaapi.DeliveryFloorPolicy{RequireApproval: false}}
 	status.Conditions = append(status.Conditions, domainmanifest.Condition{Type: "Synced", Status: "false", Reason: "AutoRepairFailed", ObservedGeneration: 2})

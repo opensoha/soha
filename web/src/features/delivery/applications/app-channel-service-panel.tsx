@@ -182,8 +182,11 @@ function ChannelPublicationCard({
                   <Text code copyable={{ text: file.sha256 }} ellipsis={{ tooltip: true }}>
                     {file.sha256.slice(0, 20)}...
                   </Text>
-                  {file.downloadUrl ? (
-                    <a href={file.downloadUrl} target="_blank" rel="noreferrer">
+                  {file.downloadUrl &&
+                  ((file.downloadUrl.trim().startsWith('/') &&
+                    !file.downloadUrl.trim().startsWith('//')) ||
+                    /^https?:\/\//i.test(file.downloadUrl.trim())) ? (
+                    <a href={file.downloadUrl.trim()} target="_blank" rel="noopener noreferrer">
                       <Button size="small" icon={<AnimatedIcon name="download" />}>
                         下载
                       </Button>

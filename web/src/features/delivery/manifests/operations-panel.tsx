@@ -85,7 +85,7 @@ export function parseBindingOverlay(value?: string): Record<string, string> {
 }
 
 export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
-  const { message } = App.useApp()
+  const { message, modal } = App.useApp()
   const queryClient = useQueryClient()
   const [sourceForm] = Form.useForm<SourceFormValue>()
   const [bindingForm] = Form.useForm<BindingFormValue>()
@@ -410,6 +410,7 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
                         'reconcile',
                         deploymentMutation,
                         message.success,
+                        message.error,
                       ),
                   }
                 : null,
@@ -424,6 +425,7 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
                         'repair',
                         deploymentMutation,
                         message.success,
+                        message.error,
                       ),
                   }
                 : null,
@@ -438,6 +440,7 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
                         'adopt',
                         deploymentMutation,
                         message.success,
+                        message.error,
                       ),
                   }
                 : null,
@@ -452,6 +455,7 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
                         'rollback',
                         deploymentMutation,
                         message.success,
+                        message.error,
                       ),
                   }
                 : null,
@@ -462,12 +466,21 @@ export function ManifestOperationsPanel({ item }: { item: ManifestPackage }) {
                     danger: true,
                     icon: <AnimatedIcon name="trash-2" />,
                     onClick: () =>
-                      void runDeploymentAction(
-                        value,
-                        'delete',
-                        deploymentMutation,
-                        message.success,
-                      ),
+                      modal.confirm({
+                        title: '确认删除托管资源？',
+                        content: `将排队删除绑定 ${value.bindingId} 对应的托管资源，请确认操作。`,
+                        okText: '确认删除',
+                        okButtonProps: { danger: true },
+                        cancelText: '取消',
+                        onOk: () =>
+                          runDeploymentAction(
+                            value,
+                            'delete',
+                            deploymentMutation,
+                            message.success,
+                            message.error,
+                          ),
+                      }),
                   }
                 : null,
             ]}
@@ -888,13 +901,18 @@ async function runDeploymentAction(
     }) => Promise<{ task: ManifestExecutionTask }>
   },
   notify: (content: string) => unknown,
+  notifyError: (content: string) => unknown,
 ) {
   const input =
     action === 'rollback'
       ? { expectedGeneration: deployment.generation, useLastKnownGood: true }
       : { expectedGeneration: deployment.generation }
-  const result = await mutation.mutateAsync({ id: deployment.id, action, input })
-  notify(`任务已创建：${result.task.id}`)
+  try {
+    const result = await mutation.mutateAsync({ id: deployment.id, action, input })
+    notify(`任务已创建：${result.task.id}`)
+  } catch (err) {
+    notifyError(err instanceof Error && err.message ? err.message : '操作执行失败')
+  }
 }
 
 async function decideIntent(

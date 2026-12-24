@@ -45,6 +45,30 @@ func (r *Repository) List(ctx context.Context, limit int) ([]domainregistry.Conn
 	return items, rows.Err()
 }
 
+func (r *Repository) GetByID(ctx context.Context, id string) (domainregistry.Connection, error) {
+	rows, err := r.db.WithContext(ctx).Raw(`
+		SELECT id, name, registry_type, endpoint, namespace, username, secret, insecure, metadata, created_at, updated_at
+		FROM registry_connections
+		WHERE id = ?
+		LIMIT 1
+	`, id).Rows()
+	if err != nil {
+		return domainregistry.Connection{}, fmt.Errorf("query registry connection: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	if !rows.Next() {
+		if err := rows.Err(); err != nil {
+			return domainregistry.Connection{}, err
+		}
+		return domainregistry.Connection{}, registryNotFound(id)
+	}
+	item, err := scanConnection(rows)
+	if err != nil {
+		return domainregistry.Connection{}, err
+	}
+	return item, rows.Err()
+}
+
 func (r *Repository) Create(ctx context.Context, item domainregistry.Connection) (domainregistry.Connection, error) {
 	metadata, err := json.Marshal(item.Metadata)
 	if err != nil {

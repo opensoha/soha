@@ -30,6 +30,7 @@ type Input struct {
 
 type Repository interface {
 	List(context.Context, int) ([]Connection, error)
+	GetByID(context.Context, string) (Connection, error)
 	Create(context.Context, Connection) (Connection, error)
 	Update(context.Context, string, Connection) (Connection, error)
 	Delete(context.Context, string) error

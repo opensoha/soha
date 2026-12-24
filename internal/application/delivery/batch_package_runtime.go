@@ -344,13 +344,13 @@ func (s *Service) cancelBatchPackageStage(ctx context.Context, run domainworkflo
 			}
 			return node, nil
 		}
-		var actor domainidentity.Principal
-		if s.executionPrincipals != nil {
-			tokenID, _ := run.Metadata["executionTokenId"].(string)
-			actor, err = s.executionPrincipals.CurrentExecutionPrincipal(ctx, batch.CreatedBy, tokenID)
-			if err != nil {
-				return node, err
-			}
+		if s.executionPrincipals == nil {
+			return node, fmt.Errorf("%w: execution principal resolver is unavailable", apperrors.ErrUnsupportedOperation)
+		}
+		tokenID, _ := run.Metadata["executionTokenId"].(string)
+		actor, err := s.executionPrincipals.CurrentExecutionPrincipal(ctx, batch.CreatedBy, tokenID)
+		if err != nil {
+			return node, err
 		}
 		canceled, err := s.CancelVMDeployment(ctx, actor, dep.ID, domaindelivery.VMCancelInput{Reason: strings.TrimSpace(run.StopSummary)})
 		if err != nil {

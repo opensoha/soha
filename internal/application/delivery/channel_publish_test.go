@@ -793,6 +793,7 @@ func TestChannelReprobeUpdatesOnlyPendingPublication(t *testing.T) {
 		{"conflicting claims", `{"version":"v2","manifestDigest":"wrong"}`, nil},
 		{"oversized body", `{"publicationId":"` + pub.ID + `"}` + strings.Repeat(" ", maxChannelProbeBody), nil},
 		{"different publication header", "", http.Header{"X-Soha-Publication-Id": []string{"other"}}},
+		{"version only without strong identity", `{"version":"` + pub.Version + `"}`, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			probeBody, probeHeader = tc.body, tc.header
@@ -810,7 +811,6 @@ func TestChannelReprobeUpdatesOnlyPendingPublication(t *testing.T) {
 	}{
 		{"same digest", `{"sha256":"` + strings.TrimPrefix(pub.ManifestDigest, "sha256:") + `"}`, nil},
 		{"same publication header", "", http.Header{"X-Soha-Publication-Id": []string{pub.ID}}},
-		{"same version", `{"version":"` + pub.Version + `"}`, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			pub.UpdatedAt = repo.rows[pub.ID].UpdatedAt

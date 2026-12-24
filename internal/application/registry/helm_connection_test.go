@@ -21,6 +21,14 @@ type helmConnStubRepo struct {
 func (r helmConnStubRepo) List(context.Context, int) ([]domainregistry.Connection, error) {
 	return r.items, nil
 }
+func (r helmConnStubRepo) GetByID(_ context.Context, id string) (domainregistry.Connection, error) {
+	for _, item := range r.items {
+		if item.ID == id {
+			return item, nil
+		}
+	}
+	return domainregistry.Connection{}, apperrors.ErrNotFound
+}
 func (r helmConnStubRepo) Create(context.Context, domainregistry.Connection) (domainregistry.Connection, error) {
 	return domainregistry.Connection{}, nil
 }
@@ -51,4 +59,24 @@ func TestResolveHelmCredentialsHostCheck(t *testing.T) {
 	// Cross-host reuse is denied.
 	_, err = svc.ResolveHelmCredentials(t.Context(), principal, "harbor", "https://evil.example.test/charts")
 	require.ErrorIs(t, err, apperrors.ErrAccessDenied)
+
+	// Port mismatch is denied.
+	_, err = svc.ResolveHelmCredentials(t.Context(), principal, "harbor", "https://registry.example.test:8443/charts")
+	require.ErrorIs(t, err, apperrors.ErrAccessDenied)
+
+	// Explicit matching default port passes.
+	_, err = svc.ResolveHelmCredentials(t.Context(), principal, "harbor", "oci://registry.example.test:443/team")
+	require.NoError(t, err)
+
+	// Plaintext HTTP against TLS connection is denied.
+	_, err = svc.ResolveHelmCredentials(t.Context(), principal, "harbor", "http://registry.example.test/charts")
+	require.ErrorIs(t, err, apperrors.ErrAccessDenied)
+
+	// Missing connection ID returns ErrNotFound.
+	_, err = svc.ResolveHelmCredentials(t.Context(), principal, "missing", "https://registry.example.test/charts")
+	require.ErrorIs(t, err, apperrors.ErrNotFound)
+
+	// Userinfo in repo URL is rejected.
+	_, err = svc.ResolveHelmCredentials(t.Context(), principal, "harbor", "https://user@registry.example.test/charts")
+	require.ErrorIs(t, err, apperrors.ErrInvalidArgument)
 }

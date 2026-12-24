@@ -160,7 +160,7 @@ func (s *Service) listComposeRevisionRecords(ctx context.Context, applicationID,
 	for _, bundle := range bundles {
 		plans, pErr := reader.ListDeliveryPlansByBundle(ctx, bundle.ID)
 		if pErr != nil {
-			continue
+			return nil, pErr
 		}
 		for _, plan := range plans {
 			if _, dup := seen[plan.ID]; dup {

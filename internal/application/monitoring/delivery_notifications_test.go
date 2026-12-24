@@ -96,4 +96,23 @@ func TestDeliverWorkflowNotification(t *testing.T) {
 		EventID: "ev-3", PolicyID: "missing",
 	})
 	require.Error(t, err)
+
+	// Empty PolicyID + empty ChannelIDs must skip instead of broadcasting globally.
+	res, err = svc.DeliverWorkflowNotification(t.Context(), domainalert.WorkflowNotificationRequest{
+		EventID: "ev-4", Title: "Unscoped notify",
+	})
+	require.NoError(t, err)
+	require.Equal(t, 0, res.DeliveredCount)
+	require.Equal(t, 0, res.FailedCount)
+	require.Equal(t, 1, res.SkippedCount)
+	require.Equal(t, int32(2), hits.Load())
+
+	// Channel name alone must not match; missing channel is counted strictly once.
+	res, err = svc.DeliverWorkflowNotification(t.Context(), domainalert.WorkflowNotificationRequest{
+		EventID: "ev-5", ChannelIDs: []string{"ops-webhook"}, Title: "By name",
+	})
+	require.Error(t, err)
+	require.Equal(t, 0, res.DeliveredCount)
+	require.Equal(t, 1, res.FailedCount)
+	require.Equal(t, int32(2), hits.Load())
 }

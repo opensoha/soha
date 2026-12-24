@@ -24,7 +24,20 @@ function endpointScopeTag(scope: DeliveryComposeEndpoint['scope']) {
   }
 }
 
+function safeLinkHref(raw?: string): string | null {
+  const value = raw?.trim()
+  if (!value) return null
+  if (value.startsWith('/') && !value.startsWith('//')) return value
+  try {
+    const parsed = new URL(value)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : null
+  } catch {
+    return null
+  }
+}
+
 function ComposeEndpointRow({ endpoint }: { endpoint: DeliveryComposeEndpoint }) {
+  const href = safeLinkHref(endpoint.url)
   return (
     <Space size={6} wrap>
       {endpointScopeTag(endpoint.scope)}
@@ -36,12 +49,12 @@ function ComposeEndpointRow({ endpoint }: { endpoint: DeliveryComposeEndpoint })
           {endpoint.protocol ? `/${endpoint.protocol}` : ''}
         </Tag>
       ) : null}
-      {endpoint.url ? (
-        <a href={endpoint.url} target="_blank" rel="noreferrer">
+      {href ? (
+        <a href={href} target="_blank" rel="noopener noreferrer">
           <AnimatedIcon name="link" /> {endpoint.url}
         </a>
       ) : (
-        <Text type="secondary">{endpoint.name || '-'}</Text>
+        <Text type="secondary">{endpoint.url || endpoint.name || '-'}</Text>
       )}
     </Space>
   )

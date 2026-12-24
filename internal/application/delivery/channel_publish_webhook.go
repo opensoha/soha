@@ -203,9 +203,6 @@ func (s *Service) buildChannelHTTPClient(ctx context.Context, endpoint *url.URL,
 		client, err = s.channelHTTPClient(ctx, endpoint.Scheme, host, port, allowPrivate)
 	} else {
 		// Resolve every DNS answer and pin the approved address at the transport boundary.
-		if _, err := netguard.ResolveAllowedAddress(ctx, host, nil); err != nil {
-			return nil, fmt.Errorf("%w: channel endpoint could not be resolved to an allowed address", apperrors.ErrInvalidArgument)
-		}
 		client, err = netguard.PinnedHTTPSClient(ctx, host, port, nil, "")
 	}
 	if err != nil || client == nil {
@@ -430,7 +427,8 @@ func channelProbeMatches(response *http.Response, pub domaindelivery.ChannelPubl
 			return false
 		}
 	}
-	return evidence != (channelProbeEvidence{}) &&
+	hasStrongIdentity := evidence.PublicationID != "" || evidence.ManifestDigest != "" || evidence.SHA256 != ""
+	return hasStrongIdentity &&
 		(evidence.PublicationID == "" || evidence.PublicationID == pub.ID) &&
 		(evidence.Version == "" || evidence.Version == pub.Version) &&
 		(evidence.ManifestDigest == "" || traceDigestMatches(evidence.ManifestDigest, pub.ManifestDigest)) &&

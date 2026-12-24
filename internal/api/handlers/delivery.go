@@ -753,6 +753,10 @@ func (h *DeliveryHandler) GetExecutionTaskRunnerStatus(c *gin.Context) {
 		apiresponse.Error(c, http.StatusUnauthorized, "unauthorized", "invalid runner token")
 		return
 	}
+	if h == nil || h.runner == nil {
+		apiresponse.Error(c, http.StatusServiceUnavailable, "service_unavailable", "execution task runner is unavailable")
+		return
+	}
 	item, err := h.runner.GetExecutionTaskForRunner(c.Request.Context(), c.Param("taskID"))
 	if err != nil {
 		writeError(c, err)
@@ -765,6 +769,10 @@ func (h *DeliveryHandler) RecordExecutionCallback(c *gin.Context) {
 	var req dto.ExecutionCallbackRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid execution callback payload")
+		return
+	}
+	if h == nil || h.runner == nil {
+		apiresponse.Error(c, http.StatusServiceUnavailable, "service_unavailable", "execution task runner is unavailable")
 		return
 	}
 	item, err := h.runner.RecordCallback(c.Request.Context(), domaindelivery.ExecutionCallbackInput{
@@ -797,6 +805,10 @@ func (h *DeliveryHandler) ClaimExecutionTask(c *gin.Context) {
 	providers := h.authorizedExecutionProviders(c, req.ProviderKinds)
 	if len(providers) == 0 {
 		apiresponse.Error(c, http.StatusUnauthorized, "unauthorized", "no authorized execution providers")
+		return
+	}
+	if h == nil || h.runner == nil {
+		apiresponse.Error(c, http.StatusServiceUnavailable, "service_unavailable", "execution task runner is unavailable")
 		return
 	}
 	c.Header("Cache-Control", "no-store")

@@ -257,7 +257,13 @@ func (s *Service) executeBatchManifestRollback(ctx context.Context, principal do
 			continue
 		}
 		priorPlan, pErr := s.repository.GetDeliveryPlan(ctx, priorPlanID)
-		if pErr != nil || len(priorPlan.ManifestSnapshots) == 0 {
+		if pErr != nil {
+			if errors.Is(pErr, apperrors.ErrNotFound) {
+				continue
+			}
+			return node, pErr
+		}
+		if len(priorPlan.ManifestSnapshots) == 0 {
 			continue
 		}
 		for _, candidate := range priorPlan.ManifestSnapshots {
@@ -305,7 +311,7 @@ func (s *Service) executeBatchDockerRollback(ctx context.Context, principal doma
 	for _, bundle := range bundles {
 		plans, pErr := reader.ListDeliveryPlansByBundle(ctx, bundle.ID)
 		if pErr != nil {
-			continue
+			return node, pErr
 		}
 		for _, plan := range plans {
 			if plan.ID == deployNode.DeliveryPlanID || plan.Status != domaindelivery.DeliveryPlanStatusConfirmed || plan.ApplicationEnvironmentID != snapshot.Target.ApplicationEnvironmentID {
