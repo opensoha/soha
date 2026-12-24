@@ -129,6 +129,7 @@ func mutateProviderInstance[T any](c *gin.Context, input any, status int, invoke
 	if !ok {
 		return
 	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 256<<10)
 	if err := c.ShouldBindJSON(input); err != nil {
 		writeError(c, invalidComputeFilter("request body"))
 		return
@@ -174,6 +175,7 @@ func (h *ComputeHandler) ExecuteResourceAction(c *gin.Context) {
 		return
 	}
 	var input sohaapi.ComputeResourceActionRequest
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 256<<10)
 	if err := c.ShouldBindJSON(&input); err != nil {
 		writeError(c, invalidComputeFilter("request body"))
 		return

@@ -118,8 +118,11 @@ func extractWebhookHeaders(c *gin.Context, expectedProvider string) (domain.Webh
 	}
 
 	stdPresent := hasAny(standardKeys)
-	ghPresent := hasAny(githubKeys)
 	gtPresent := hasAny(giteaKeys)
+	// Gitea includes X-Hub-Signature-256 alongside X-Gitea-* headers; only
+	// classify a request as GitHub when no Gitea header is present or when
+	// GitHub-specific event/delivery headers are also sent.
+	ghPresent := hasAny(githubKeys[1:]) || (!gtPresent && hasAny(githubKeys[:1]))
 	activeCount := 0
 	family := ""
 	if stdPresent {

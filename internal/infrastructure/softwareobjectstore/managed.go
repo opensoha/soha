@@ -35,8 +35,8 @@ func (p *Provider) PrepareManaged(ctx context.Context, id string) (*ManagedSnaps
 		return nil, err
 	}
 	// Managed content may contain protected plaintext. Keep legacy installer
-	// configuration compatible while requiring encrypted managed transport.
-	if strings.HasPrefix(store.config.Endpoint, "http://") {
+	// configuration compatible while requiring encrypted, verified transport.
+	if store.config.Insecure || strings.HasPrefix(store.config.Endpoint, "http://") {
 		return nil, apperrors.ErrInvalidArgument
 	}
 	return &ManagedSnapshot{Store: store, revision: item.Version}, nil

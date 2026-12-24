@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/opensoha/soha/internal/platform/apperrors"
+	"github.com/opensoha/soha/internal/platform/netguard"
 )
 
 const defaultBaseURL = "https://api.github.com"
@@ -23,12 +24,13 @@ const defaultBaseURL = "https://api.github.com"
 var numericIDPattern = regexp.MustCompile(`^[1-9][0-9]*$`)
 
 type Client struct {
-	baseURL string
-	token   string
-	org     string
-	perPage int
-	http    *http.Client
-	enabled bool
+	baseURL            string
+	token              string
+	org                string
+	perPage            int
+	http               *http.Client
+	artifactRedirect   *http.Client
+	enabled            bool
 }
 
 type Options struct {
@@ -157,6 +159,115 @@ func (c *Client) readBounded(ctx context.Context, path string, params url.Values
 		return nil, resp.Header.Clone(), fmt.Errorf("%w: github response exceeds limit", apperrors.ErrConflict)
 	}
 	return data, resp.Header.Clone(), nil
+}
+
+func (c *Client) readBoundedRedirect(ctx context.Context, path string, params url.Values, accept string, limit int64) ([]byte, http.Header, error) {
+	if err := c.validateConfigured(); err != nil {
+		return nil, nil, err
+	}
+	if limit < 1 || limit > 4<<20 {
+		return nil, nil, fmt.Errorf("%w: invalid read limit", apperrors.ErrInvalidArgument)
+	}
+	req, err := c.request(ctx, http.MethodGet, path, params, nil, accept)
+	if err != nil {
+		return nil, nil, err
+	}
+	resp, err := c.noRedirectClient().Do(req)
+	if err != nil {
+		return nil, nil, wrapTransportError(ctx, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode == http.StatusFound || resp.StatusCode == http.StatusTemporaryRedirect {
+		location := strings.TrimSpace(resp.Header.Get("Location"))
+		target, err := validateArtifactRedirectURL(location)
+		if err != nil {
+			return nil, resp.Header.Clone(), err
+		}
+		return c.fetchArtifactBlob(ctx, target, limit)
+	}
+	if err := statusError(resp.StatusCode); err != nil {
+		return nil, resp.Header.Clone(), err
+	}
+	return readLimitedBody(resp, limit)
+}
+
+func validateArtifactRedirectURL(raw string) (*url.URL, error) {
+	parsed, err := url.Parse(raw)
+	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil || parsed.Fragment != "" {
+		return nil, fmt.Errorf("%w: unsafe github artifact redirect target", apperrors.ErrClusterUnready)
+	}
+	if ip := net.ParseIP(parsed.Hostname()); ip != nil && netguard.BlockedOutboundIP(ip) {
+		return nil, fmt.Errorf("%w: github artifact redirect resolved to blocked address", apperrors.ErrClusterUnready)
+	}
+	return parsed, nil
+}
+
+func (c *Client) fetchArtifactBlob(ctx context.Context, target *url.URL, limit int64) ([]byte, http.Header, error) {
+	client := c.artifactRedirect
+	if client == nil {
+		timeout := c.http.Timeout
+		if timeout <= 0 {
+			timeout = 10 * time.Second
+		}
+		client = &http.Client{
+			Timeout: timeout,
+			Transport: &http.Transport{
+				Proxy:                 nil,
+				TLSHandshakeTimeout:   10 * time.Second,
+				ResponseHeaderTimeout: 30 * time.Second,
+				IdleConnTimeout:       90 * time.Second,
+				DialContext:           dialPublicAddress,
+			},
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		}
+	}
+	// Never forward GitHub Authorization or API headers to the signed blob origin.
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%w: invalid github artifact redirect target", apperrors.ErrClusterUnready)
+	}
+	req.Header.Set("User-Agent", "OpenSoha")
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, nil, wrapTransportError(ctx, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if err := statusError(resp.StatusCode); err != nil {
+		return nil, resp.Header.Clone(), err
+	}
+	return readLimitedBody(resp, limit)
+}
+
+func readLimitedBody(resp *http.Response, limit int64) ([]byte, http.Header, error) {
+	if resp.ContentLength > limit {
+		return nil, resp.Header.Clone(), fmt.Errorf("%w: github response exceeds limit", apperrors.ErrConflict)
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	if err != nil {
+		return nil, resp.Header.Clone(), fmt.Errorf("%w: github response interrupted", apperrors.ErrClusterUnready)
+	}
+	if int64(len(data)) > limit {
+		return nil, resp.Header.Clone(), fmt.Errorf("%w: github response exceeds limit", apperrors.ErrConflict)
+	}
+	return data, resp.Header.Clone(), nil
+}
+
+func dialPublicAddress(ctx context.Context, network, address string) (net.Conn, error) {
+	host, port, err := net.SplitHostPort(address)
+	if err != nil {
+		return nil, err
+	}
+	addresses, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	if err != nil || len(addresses) == 0 {
+		return nil, fmt.Errorf("github artifact host did not resolve")
+	}
+	for _, addr := range addresses {
+		if netguard.BlockedOutboundIP(addr.IP) {
+			return nil, fmt.Errorf("github artifact host resolved to a private or reserved address")
+		}
+	}
+	var dialer net.Dialer
+	return dialer.DialContext(ctx, network, net.JoinHostPort(addresses[0].IP.String(), port))
 }
 
 func (c *Client) writeJSON(ctx context.Context, method, path string, payload any) ([]byte, int, error) {

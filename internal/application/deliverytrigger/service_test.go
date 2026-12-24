@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	appaccess "github.com/opensoha/soha/internal/application/access"
 	domainapp "github.com/opensoha/soha/internal/domain/application"
 	domainbuild "github.com/opensoha/soha/internal/domain/build"
@@ -470,6 +471,36 @@ func TestMultiGitWebhookProvidersVerificationAndEvents(t *testing.T) {
 		}, body)
 		if err != nil || ev.ResolvedCommit != commit {
 			t.Fatalf("standard_webhook failed: %+v %v", ev, err)
+		}
+	})
+
+	t.Run("github and gitea verify whsec_ prefixed secrets as literal UTF-8 bytes", func(t *testing.T) {
+		for _, provider := range []struct {
+			name, repoID, repoProvider, extID string
+		}{
+			{name: "github", repoID: "repo-gh", repoProvider: "github", extID: "101"},
+			{name: "gitea", repoID: "repo-gt", repoProvider: "gitea", extID: "202"},
+		} {
+			s, _, _, sources, _, input := triggerFixture(t)
+			sources.source.RepositoryID = provider.repoID
+			s.repositories = providerRepositories{repo: domainapp.SourceRepository{ID: provider.repoID, Provider: provider.repoProvider, ProviderRepositoryID: provider.extID, SourceConnectionID: "conn", URL: "https://git.example/a/b.git"}}
+			input.Type, input.Schedule, input.WebhookSigningSecret = "webhook", nil, whsec
+			input.Webhook = &domain.Webhook{Provider: sohaapi.DeliveryTriggerWebhookProvider(provider.name), RepositoryID: provider.repoID, RefType: "branch", RefValue: "main"}
+			item, err := s.Save(t.Context(), triggerOwner(), "", input)
+			if err != nil {
+				t.Fatalf("save %s trigger: %v", provider.name, err)
+			}
+			body := []byte(fmt.Sprintf(`{"ref":"refs/heads/main","after":"%s","repository":{"id":%s,"full_name":"a/b"}}`, commit, provider.extID))
+			var headers domain.WebhookHeaders
+			if provider.name == "github" {
+				headers = domain.WebhookHeaders{Provider: "github", GitHubSignature: "sha256=" + signHexSHA256(whsec, body), GitHubEvent: "push", GitHubDelivery: "gh-whsec"}
+			} else {
+				headers = domain.WebhookHeaders{Provider: "gitea", GiteaSignature: signHexSHA256(whsec, body), GiteaEvent: "push", GiteaDelivery: "gt-whsec"}
+			}
+			ev, err := s.ReceiveProviderWebhook(t.Context(), item.ID, headers, body)
+			if err != nil || ev.ResolvedCommit != commit {
+				t.Fatalf("%s literal whsec_ verification failed: %+v %v", provider.name, ev, err)
+			}
 		}
 	})
 }

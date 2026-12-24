@@ -128,4 +128,16 @@ func TestDeliveryProviderWebhookDispatchesAndRejectsMixedHeaders(t *testing.T) {
 	if mismatchRec.Code != http.StatusUnauthorized || service.calls != 1 {
 		t.Fatalf("expected 401 for provider mismatch, got %d", mismatchRec.Code)
 	}
+
+	// Gitea legitimately includes X-Hub-Signature-256 alongside X-Gitea-* headers.
+	gitea := httptest.NewRequest(http.MethodPost, "/triggers/t1/webhooks/gitea", strings.NewReader(`{"ref":"refs/heads/main"}`))
+	gitea.Header.Set("X-Gitea-Signature", strings.Repeat("b", 64))
+	gitea.Header.Set("X-Gitea-Event", "push")
+	gitea.Header.Set("X-Gitea-Delivery", "gd-1")
+	gitea.Header.Set("X-Hub-Signature-256", "sha256="+strings.Repeat("b", 64))
+	giteaRec := httptest.NewRecorder()
+	router.ServeHTTP(giteaRec, gitea)
+	if giteaRec.Code != http.StatusAccepted || service.calls != 2 || service.headers.Provider != "gitea" || service.headers.GiteaDelivery != "gd-1" {
+		t.Fatalf("expected Gitea webhook with X-Hub-Signature-256 to succeed, got code=%d calls=%d headers=%+v", giteaRec.Code, service.calls, service.headers)
+	}
 }

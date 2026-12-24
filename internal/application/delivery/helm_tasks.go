@@ -352,7 +352,9 @@ func (s *Service) validateHelmTaskAdmission(ctx context.Context, task domaindeli
 	if err := s.validateServiceReferenceImpact(ctx, task.SecretPrincipal, plan); err != nil {
 		return task, plan, err
 	}
-	if err := s.validateHelmSnapshot(ctx, task.SecretPrincipal, payload.Snapshot, payload.Action != sohaapi.Preflight); err != nil {
+	requirePreflight := payload.Action != sohaapi.Preflight &&
+		!(plan.Source == "delivery_batch_rollback" && payload.Snapshot.RollbackRevision > 0 && payload.Snapshot.Operation == sohaapi.HelmDeliverySnapshotOperationRollback)
+	if err := s.validateHelmSnapshot(ctx, task.SecretPrincipal, payload.Snapshot, requirePreflight); err != nil {
 		return task, plan, err
 	}
 	provider, err := s.helm.Runtime.AuthorizeHelmDelivery(ctx, task.SecretPrincipal, payload.Snapshot, payload.Action == sohaapi.Apply)

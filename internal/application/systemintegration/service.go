@@ -689,6 +689,14 @@ func validateS3ConfigurationKeys(config map[string]string) error {
 
 func validateS3Endpoint(value string, insecure, allowPrivate bool) error {
 	endpoint := strings.TrimRight(value, "/")
+	if insecure {
+		if endpoint == "" {
+			return fmt.Errorf("%w: insecure s3 mode requires an explicit endpoint", apperrors.ErrInvalidArgument)
+		}
+		if parsed, err := url.Parse(endpoint); err == nil && parsed.Scheme == "https" && !allowPrivate {
+			return fmt.Errorf("%w: insecure HTTPS s3 endpoint requires allow_private=true", apperrors.ErrInvalidArgument)
+		}
+	}
 	if endpoint == "" {
 		return nil
 	}

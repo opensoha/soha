@@ -1641,6 +1641,9 @@ var dockerSearchSynonyms = map[string][]string{
 
 func buildDockerMultiTokenSearchClauses(search string, predicates []string, includeHostCarrier bool) ([]string, []any) {
 	tokens := strings.Fields(strings.ToLower(strings.TrimSpace(search)))
+	if len(tokens) > 8 {
+		tokens = tokens[:8]
+	}
 	if len(tokens) == 0 || len(predicates) == 0 {
 		return nil, nil
 	}

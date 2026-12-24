@@ -1247,6 +1247,9 @@ func (s *Service) CreateDeliveryPlan(ctx context.Context, principal domainidenti
 }
 
 func (s *Service) createDeliveryPlan(ctx context.Context, principal domainidentity.Principal, input domaindelivery.DeliveryPlanInput, workflowFloor *sohaapi.DeliveryFloorPolicy) (domaindelivery.DeliveryPlan, error) {
+	if input.Source == "delivery_batch_rollback" {
+		return domaindelivery.DeliveryPlan{}, apperrors.ErrConflict
+	}
 	if input.Source == domainworkflow.ScopeDeliveryBatch {
 		node, ok := domainworkflow.NodeExecutionFrom(ctx)
 		if !ok || node.Stage != "plan" {

@@ -577,6 +577,21 @@ func (s *Service) cancelBatchDockerStage(ctx context.Context, run domainworkflow
 	}
 	ctx = domainworkflow.WithNodeExecution(ctx, run, node)
 	execution, _ := domainworkflow.NodeExecutionFrom(ctx)
+	if node.Stage == "rollback" {
+		if node.DockerOperationID == "" {
+			node.Status, node.Summary = "canceled", "Docker rollback stopped before dispatch"
+			return node, nil
+		}
+		operation, err := s.docker.CancelDeliveryProject(ctx, node.DockerOperationID, node.DeliveryPlanID, run.StopSummary)
+		if errors.Is(err, apperrors.ErrNotFound) {
+			node.Status, node.Summary = "canceled", "Docker rollback stopped before dispatch"
+			return node, nil
+		}
+		if err != nil {
+			return node, err
+		}
+		return projectDockerOperation(node, operation), nil
+	}
 	planID := node.DeliveryPlanID
 	if node.Stage == "plan" {
 		planID = execution.ResourceID("plan")

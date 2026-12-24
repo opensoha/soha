@@ -406,6 +406,9 @@ func (s *Service) QueueDeliveryRollback(ctx context.Context, principal domainide
 	if frozen.RuntimeBinding != nil {
 		payload["runtimeBinding"] = *frozen.RuntimeBinding
 	}
+	if node, ok := domainworkflow.NodeExecutionFrom(ctx); ok && node.Scope == domainworkflow.ScopeDeliveryBatch {
+		payload = node.Metadata(payload)
+	}
 	return s.enqueueClaimedOperation(ctx, principal, OperationKindProjectDeploy, snapshot.HostID, snapshot.ProjectID, "", payload, claim)
 }
 

@@ -2,16 +2,19 @@ package delivery
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	domaindelivery "github.com/opensoha/soha/internal/domain/delivery"
+	domaindocker "github.com/opensoha/soha/internal/domain/docker"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
+	domainmanifest "github.com/opensoha/soha/internal/domain/manifest"
 	domainworkflow "github.com/opensoha/soha/internal/domain/workflow"
 	"github.com/opensoha/soha/internal/platform/apperrors"
+	"github.com/opensoha/soha/internal/platform/secretcrypto"
 )
 
 func (s *Service) executeBatchRollback(
@@ -160,7 +163,7 @@ func (s *Service) executeBatchHelmRollback(ctx context.Context, principal domain
 		return node, nil
 	}
 	capability, _ := domainworkflow.NodeExecutionFrom(ctx)
-	taskID := capability.ResourceID("task")
+	taskID := firstNonEmpty(node.ExecutionTaskID, capability.ResourceID("task"))
 	task, err := s.repository.GetExecutionTask(ctx, taskID)
 	if err == nil {
 		return projectBatchTask(node, task), nil
@@ -170,11 +173,53 @@ func (s *Service) executeBatchHelmRollback(ctx context.Context, principal domain
 	}
 	rollbackSnap := *snapshot.FrozenHelm
 	rollbackSnap.RollbackRevision = rollbackSnap.ExpectedRevision
+	rollbackSnap.Operation = sohaapi.HelmDeliverySnapshotOperationRollback
 	prepared, err := s.historicalHelmPreparation(ctx, principal, rollbackSnap)
 	if err != nil {
 		node.Status, node.Summary = "skipped", err.Error()
 		return node, nil
 	}
+	rollbackPlanID := capability.ResourceID("helm_rollback_plan")
+	prepared.Payload.Snapshot.DeliveryPlanID = rollbackPlanID
+	prepared.Payload.Snapshot.Operation = sohaapi.HelmDeliverySnapshotOperationRollback
+	plan, err := s.repository.GetDeliveryPlan(ctx, rollbackPlanID)
+	if errors.Is(err, apperrors.ErrNotFound) {
+		encoded, marshalErr := json.Marshal(map[string]helmPreparation{prepared.Payload.Snapshot.TargetID: prepared})
+		if marshalErr != nil {
+			return node, marshalErr
+		}
+		ciphertext, encryptErr := secretcrypto.EncryptStringWithKeyring(s.helm.Keys, string(encoded))
+		if encryptErr != nil {
+			return node, encryptErr
+		}
+		plan, err = s.createPlanWithServiceReferenceImpact(ctx, principal, domaindelivery.DeliveryPlanInput{
+			ID:                       rollbackPlanID,
+			Source:                   "delivery_batch_rollback",
+			ApplicationID:            prepared.Payload.Snapshot.ApplicationID,
+			ApplicationEnvironmentID: prepared.Payload.Snapshot.ApplicationEnvironmentID,
+			Action:                   domaindelivery.ApplicationDeliveryActionDeploy,
+			TargetIDs:                []string{prepared.Payload.Snapshot.TargetID},
+			ReleaseBundleID:          prepared.Payload.Snapshot.ReleaseBundleID,
+			HelmSnapshots:            []sohaapi.HelmDeliverySnapshot{prepared.Payload.Snapshot},
+			HelmPreparedCiphertext:   ciphertext,
+			RequiresApproval:         false,
+		})
+		if err != nil {
+			return node, err
+		}
+	} else if err != nil {
+		return node, err
+	}
+	if plan.Status != domaindelivery.DeliveryPlanStatusConfirmed {
+		now := time.Now().UTC()
+		plan.Status = domaindelivery.DeliveryPlanStatusConfirmed
+		plan.ConfirmedAt = &now
+		plan.UpdatedAt = now
+		if plan, err = s.repository.UpdateDeliveryPlan(ctx, plan); err != nil {
+			return node, err
+		}
+	}
+	node.DeliveryPlanID = plan.ID
 	task, err = s.queueHelmTask(ctx, principal, prepared.Payload.Snapshot, sohaapi.Apply, 0)
 	if err != nil {
 		return node, err
@@ -188,7 +233,7 @@ func (s *Service) executeBatchManifestRollback(ctx context.Context, principal do
 		return node, nil
 	}
 	capability, _ := domainworkflow.NodeExecutionFrom(ctx)
-	taskID := capability.ResourceID("task")
+	taskID := firstNonEmpty(node.ExecutionTaskID, capability.ResourceID("task"))
 	task, err := s.repository.GetExecutionTask(ctx, taskID)
 	if err == nil {
 		return projectBatchTask(node, task), nil
@@ -217,7 +262,15 @@ func (s *Service) executeBatchManifestRollback(ctx context.Context, principal do
 		}
 		for _, candidate := range priorPlan.ManifestSnapshots {
 			if candidate.TargetID == snapshot.Target.ReleaseTargetID {
-				_, appliedTask, applyErr := s.manifestDelivery.ApplyDeliverySnapshot(ctx, principal, candidate)
+				var appliedTask domaindelivery.ExecutionTask
+				var applyErr error
+				if rollbacker, ok := s.manifestDelivery.(interface {
+					ApplyDeliveryRollback(context.Context, domainidentity.Principal, domainmanifest.DeliverySnapshot) (domainmanifest.Deployment, domaindelivery.ExecutionTask, error)
+				}); ok {
+					_, appliedTask, applyErr = rollbacker.ApplyDeliveryRollback(ctx, principal, candidate)
+				} else {
+					_, appliedTask, applyErr = s.manifestDelivery.ApplyDeliverySnapshot(ctx, principal, candidate)
+				}
 				if applyErr != nil {
 					return node, applyErr
 				}
@@ -277,15 +330,29 @@ func (s *Service) executeBatchDockerRollback(ctx context.Context, principal doma
 		return node, nil
 	}
 	capability, _ := domainworkflow.NodeExecutionFrom(ctx)
-	rollbackOpID := uuid.NewSHA1(uuid.NameSpaceURL, []byte(capability.ResourceID("docker_rollback"))).String()
-	rollbackSnap := bestSnap
-	rollbackSnap.DeployOperationID = rollbackOpID
-	operation, err := s.docker.GetOperation(ctx, principal, rollbackOpID)
-	if errors.Is(err, apperrors.ErrNotFound) {
-		operation, err = s.docker.QueueDeliveryProject(ctx, principal, rollbackSnap, bestPlan.DockerPrepared[bestSnap.TargetID], "delivery_deploy")
+	rollbackKey := capability.ResourceID("docker_rollback")
+	var operation domaindocker.Operation
+	var opErr error
+	found := false
+	if node.DockerOperationID != "" {
+		operation, opErr = s.docker.GetOperation(ctx, principal, node.DockerOperationID)
+		if opErr == nil {
+			found = true
+		} else if !errors.Is(opErr, apperrors.ErrNotFound) {
+			return node, opErr
+		}
 	}
-	if err != nil {
-		return node, err
+	if !found {
+		rollbacker, ok := s.docker.(dockerDeliveryRollbacker)
+		if !ok {
+			node.Status, node.Summary = "skipped", "Docker rollback capability unavailable"
+			return node, nil
+		}
+		operation, opErr = rollbacker.QueueDeliveryRollback(ctx, principal, bestSnap, bestPlan.DockerPrepared[bestSnap.TargetID], "automatic rollback after delivery failure", rollbackKey)
+		if opErr != nil {
+			return node, opErr
+		}
 	}
+	node.DeliveryPlanID = bestPlan.ID
 	return projectDockerOperation(node, operation), nil
 }

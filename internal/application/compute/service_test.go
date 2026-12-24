@@ -455,3 +455,38 @@ func TestRuntimeLogPermissionDoesNotAdvertiseTaskActions(t *testing.T) {
 		t.Fatalf("runtime mutation actions = %v", actions)
 	}
 }
+
+func TestComputeModuleGatingAndActionRBAC(t *testing.T) {
+	service, virt, _ := newTestService(appaccess.PermVirtualizationVMsPower, appaccess.PermVirtualizationClustersView)
+	virt.connections = []domainvirtualization.Connection{{ID: "conn-1", Provider: "pve", Name: "PVE-1", Enabled: true}}
+
+	// Disabled virtualization module blocks ExecuteResourceAction.
+	service.virtualizationEnabled = false
+	if _, err := service.ExecuteResourceAction(context.Background(), testPrincipal(), "virtualization", "vm", "vm-1", "start", "k-1", sohaapi.ComputeResourceActionRequest{}); !errors.Is(err, apperrors.ErrUnsupportedOperation) {
+		t.Fatalf("expected unsupported operation when virtualization disabled, got %v", err)
+	}
+
+	// Re-enable and verify missing test/sync permission fails BEFORE connection lookup.
+	service.virtualizationEnabled = true
+	if _, err := service.CheckProviderInstanceHealth(context.Background(), testPrincipal(), "virtualization", "pve", "missing-conn", sohaapi.ComputeProviderReadRequest{ExpectedGeneration: generation}); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("expected ErrAccessDenied before GetConnection for health check, got %v", err)
+	}
+	if _, err := service.DiscoverProviderInstance(context.Background(), testPrincipal(), "virtualization", "pve", "missing-conn", "k-2", sohaapi.ComputeProviderDiscoverRequest{ExpectedGeneration: generation}); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("expected ErrAccessDenied before GetConnection for discovery, got %v", err)
+	}
+
+	// Direct lookup succeeds for existing connection and returns ErrNotFound for wrong provider.
+	inst, err := service.GetProviderInstance(context.Background(), testPrincipal(), "virtualization", "pve", "conn-1")
+	if err != nil || inst.InstanceRef != "conn-1" {
+		t.Fatalf("GetProviderInstance = %#v, err = %v", inst, err)
+	}
+	if _, err := service.GetProviderInstance(context.Background(), testPrincipal(), "virtualization", "kubevirt", "conn-1"); !errors.Is(err, apperrors.ErrNotFound) {
+		t.Fatalf("expected ErrNotFound for mismatched provider, got %v", err)
+	}
+
+	// Disabled docker module blocks agent resource reads.
+	service.runtimeEnabled = false
+	if _, err := service.GetResource(context.Background(), testPrincipal(), "agent", "agent_host", "agent-1"); !errors.Is(err, apperrors.ErrUnsupportedOperation) {
+		t.Fatalf("expected unsupported operation for agent read when docker disabled, got %v", err)
+	}
+}

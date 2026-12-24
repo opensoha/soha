@@ -242,4 +242,59 @@ func TestStorageHTTPTransportHonorsInsecureFlag(t *testing.T) {
 	if insecure.TLSClientConfig == nil || !insecure.TLSClientConfig.InsecureSkipVerify || insecure.TLSClientConfig.MinVersion != tls.VersionTLS12 {
 		t.Fatalf("expected TLS 1.2 InsecureSkipVerify when insecure=true, got %#v", insecure.TLSClientConfig)
 	}
+	// Shared transport reuse: identical flags return the same pooled *http.Transport.
+	if storageHTTPTransport(true, true) != insecure {
+		t.Fatal("expected storageHTTPTransport to reuse pooled transport")
+	}
+	if storageDriverHTTPTransport(true, true) == insecure {
+		t.Fatal("expected driver transport pool to remain distinct from store transport pool")
+	}
+}
+
+func TestManagedAndInsecureS3Validation(t *testing.T) {
+	base := func(cfg ...sohaapi.SystemIntegrationConfigurationField) domain.Integration {
+		return domain.Integration{
+			ID: "storage-1", Category: domain.CategoryStorage, ProviderType: domain.ProviderS3,
+			Configuration: cfg,
+		}
+	}
+	creds := map[string]string{"access_key_id": "access", "secret_access_key": "secret"}
+
+	// insecure=true without endpoint or HTTPS+insecure without allow_private=true must be rejected.
+	if _, err := parseConnection(base(
+		sohaapi.SystemIntegrationConfigurationField{Key: "bucket", Value: "b"},
+		sohaapi.SystemIntegrationConfigurationField{Key: "region", Value: "us-east-1"},
+		sohaapi.SystemIntegrationConfigurationField{Key: "insecure", Value: "true"},
+	), creds); err == nil {
+		t.Fatal("expected insecure without endpoint to be rejected")
+	}
+	if _, err := parseConnection(base(
+		sohaapi.SystemIntegrationConfigurationField{Key: "endpoint", Value: "https://minio.example.com"},
+		sohaapi.SystemIntegrationConfigurationField{Key: "bucket", Value: "b"},
+		sohaapi.SystemIntegrationConfigurationField{Key: "region", Value: "us-east-1"},
+		sohaapi.SystemIntegrationConfigurationField{Key: "insecure", Value: "true"},
+	), creds); err == nil {
+		t.Fatal("expected insecure HTTPS without allow_private to be rejected")
+	}
+	if _, err := parseConnection(base(
+		sohaapi.SystemIntegrationConfigurationField{Key: "endpoint", Value: "http://minio.example.com"},
+		sohaapi.SystemIntegrationConfigurationField{Key: "bucket", Value: "b"},
+		sohaapi.SystemIntegrationConfigurationField{Key: "region", Value: "us-east-1"},
+		sohaapi.SystemIntegrationConfigurationField{Key: "insecure", Value: "true"},
+	), creds); err != nil {
+		t.Fatalf("expected non-private HTTP with insecure=true to remain accepted: %v", err)
+	}
+
+	// PrepareManaged must reject insecure=true even with https + allow_private.
+	item := base(
+		sohaapi.SystemIntegrationConfigurationField{Key: "endpoint", Value: "https://127.0.0.1:9000"},
+		sohaapi.SystemIntegrationConfigurationField{Key: "bucket", Value: "b"},
+		sohaapi.SystemIntegrationConfigurationField{Key: "region", Value: "us-east-1"},
+		sohaapi.SystemIntegrationConfigurationField{Key: "insecure", Value: "true"},
+		sohaapi.SystemIntegrationConfigurationField{Key: "allow_private", Value: "true"},
+	)
+	provider := NewProvider(staticResolver{item: item, credentials: creds})
+	if _, err := provider.PrepareManaged(t.Context(), "storage-1"); err == nil {
+		t.Fatal("expected PrepareManaged to reject insecure=true storage")
+	}
 }

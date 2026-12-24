@@ -1450,6 +1450,9 @@ var virtualizationSearchSynonyms = map[string][]string{
 
 func buildMultiTokenSearchClauses(search string, predicates []string, synonyms map[string][]string) ([]string, []any) {
 	tokens := strings.Fields(strings.ToLower(strings.TrimSpace(search)))
+	if len(tokens) > 8 {
+		tokens = tokens[:8]
+	}
 	if len(tokens) == 0 || len(predicates) == 0 {
 		return nil, nil
 	}

@@ -53,11 +53,8 @@ func decodeSigningSecret(value string) ([]byte, error) {
 func decodeSigningSecretForProvider(provider, value string) ([]byte, error) {
 	switch provider {
 	case "github", "gitea":
-		if strings.HasPrefix(value, "whsec_") {
-			return decodeSigningSecret(value)
-		}
 		if len(value) < 32 || len(value) > 2000 || strings.ContainsFunc(value, unicode.IsControl) {
-			return nil, fmt.Errorf("%w: webhook signing secret must be 32..2000 printable characters or whsec_ token", apperrors.ErrInvalidArgument)
+			return nil, fmt.Errorf("%w: webhook signing secret must be 32..2000 printable characters", apperrors.ErrInvalidArgument)
 		}
 		return []byte(value), nil
 	default:

@@ -357,7 +357,7 @@ func (c *Client) readPipelineArtifact(ctx context.Context, owner, repo string, r
 	if artifactID == 0 {
 		return result, fmt.Errorf("%w: GitHub Actions artifact soha-artifact.json is missing", apperrors.ErrConflict)
 	}
-	raw, _, err := c.readBounded(ctx, base+"/artifacts/"+strconv.FormatInt(artifactID, 10)+"/zip", nil, "application/vnd.github+json", 1<<20)
+	raw, _, err := c.readBoundedRedirect(ctx, base+"/artifacts/"+strconv.FormatInt(artifactID, 10)+"/zip", nil, "application/vnd.github+json", 1<<20)
 	if err != nil {
 		return result, err
 	}

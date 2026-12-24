@@ -155,3 +155,59 @@ func TestGitHubActionsPipelineLifecycleAndTagProtection(t *testing.T) {
 		t.Fatalf("expected cancel request without premature stop confirmation: %+v canceled=%v err=%v", stopInspection, canceled.Load(), err)
 	}
 }
+
+func TestGitHubArtifactRedirectDropsAuthAndRejectsUnsafeTargets(t *testing.T) {
+	if _, err := validateArtifactRedirectURL("http://blob.example.com/artifact.zip"); err == nil {
+		t.Fatal("expected http redirect target to be rejected")
+	}
+	if _, err := validateArtifactRedirectURL("https://user:pass@blob.example.com/artifact.zip"); err == nil {
+		t.Fatal("expected userinfo redirect target to be rejected")
+	}
+	if _, err := validateArtifactRedirectURL("https://127.0.0.1/artifact.zip"); err == nil {
+		t.Fatal("expected private IP redirect target to be rejected")
+	}
+
+	var blobSawAuth atomic.Bool
+	blobServer := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "" || r.Header.Get("X-GitHub-Api-Version") != "" {
+			blobSawAuth.Store(true)
+		}
+		_, _ = w.Write([]byte("zip-bytes"))
+	}))
+	defer blobServer.Close()
+
+	apiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Location", "https://objects.githubusercontent.com/signed-zip?token=ok")
+		w.WriteHeader(http.StatusFound)
+	}))
+	defer apiServer.Close()
+
+	client := NewWithOptions(Options{Enabled: true, BaseURL: apiServer.URL, Token: "secret-gh-token"})
+	redirectClient := blobServer.Client()
+	baseTransport := redirectClient.Transport.(*http.Transport).Clone()
+	redirectClient.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		if req.URL.Host != "objects.githubusercontent.com" {
+			t.Fatalf("unexpected blob host %s", req.URL.Host)
+		}
+		req = req.Clone(req.Context())
+		req.URL.Scheme = "https"
+		req.URL.Host = strings.TrimPrefix(blobServer.URL, "https://")
+		return baseTransport.RoundTrip(req)
+	})
+	client.artifactRedirect = redirectClient
+
+	data, _, err := client.readBoundedRedirect(context.Background(), "/repos/acme/demo/actions/artifacts/55/zip", nil, "application/vnd.github+json", 1<<20)
+	if err != nil {
+		t.Fatalf("expected redirect download to succeed, got %v", err)
+	}
+	if string(data) != "zip-bytes" {
+		t.Fatalf("unexpected artifact bytes: %q", string(data))
+	}
+	if blobSawAuth.Load() {
+		t.Fatal("GitHub Authorization/API headers leaked to redirect origin")
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
