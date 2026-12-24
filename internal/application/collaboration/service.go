@@ -5,12 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
 
 	domain "github.com/opensoha/soha/internal/domain/collaboration"
-	feishucollab "github.com/opensoha/soha/internal/infrastructure/collaboration/feishu"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
@@ -104,10 +104,26 @@ func (s *Service) GetBinding(ctx context.Context, id string) (domain.Binding, er
 	return s.repo.GetBinding(ctx, strings.TrimSpace(id))
 }
 
+func validateFeishuBaseURL(raw string) (string, error) {
+	trimmed := strings.TrimRight(strings.TrimSpace(raw), "/")
+	if trimmed == "" {
+		return "", nil
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return "", fmt.Errorf("%w: baseUrl must be an https URL without credentials, query, or fragment", apperrors.ErrInvalidArgument)
+	}
+	host := strings.ToLower(parsed.Hostname())
+	if host != "open.feishu.cn" && host != "open.larksuite.com" {
+		return "", fmt.Errorf("%w: baseUrl host %q is not in Feishu/Lark allowlist", apperrors.ErrInvalidArgument, host)
+	}
+	return "https://" + parsed.Host + strings.TrimRight(parsed.Path, "/"), nil
+}
+
 func validateBindingConfig(providerID string, cfg map[string]string) error {
 	if providerID == domain.ProviderFeishu && cfg != nil {
 		if raw := strings.TrimSpace(cfg["baseUrl"]); raw != "" {
-			normalized, err := feishucollab.ValidateBaseURL(raw)
+			normalized, err := validateFeishuBaseURL(raw)
 			if err != nil {
 				return err
 			}
