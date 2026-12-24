@@ -175,12 +175,22 @@ const DEFAULT_CALLBACK_THEME_COLORS = {
     bg: 'f4f4f4',
     paper: 'ffffff',
     primary: '1677ff',
+    ph: '4096ff',
+    border: 'e5e5e5',
+    ink: '000000',
+    text: '444444',
+    muted: '666666',
     sky: ['1677ff', '4096ff', '38bdf8'] as const,
   },
   dark: {
     bg: '000000',
     paper: '0a0a0a',
     primary: '1668dc',
+    ph: '3c89e8',
+    border: '2e2e2e',
+    ink: 'ededed',
+    text: 'c2cad5',
+    muted: 'a0a9b6',
     sky: ['1677ff', '4096ff', '38bdf8'] as const,
   },
 }
@@ -192,7 +202,7 @@ function normalizeSixHex(raw: string): string | null {
 
 function decorateLoopbackCallbackUrl(rawUrl: string): string {
   const url = new URL(rawUrl)
-  const { themeMode, localeCode } = usePreferencesStore.getState()
+  const { themeMode, localeCode, cornerRadius } = usePreferencesStore.getState()
   const resolvedTheme = resolveThemeMode(themeMode)
   url.searchParams.set('theme', resolvedTheme)
   url.searchParams.set('lang', localeCode)
@@ -200,15 +210,23 @@ function decorateLoopbackCallbackUrl(rawUrl: string): string {
   if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     const style = window.getComputedStyle(document.documentElement)
     const defaults = DEFAULT_CALLBACK_THEME_COLORS[resolvedTheme]
-    const bg = normalizeSixHex(style.getPropertyValue('--soha-bg-wash'))
-    const paper = normalizeSixHex(style.getPropertyValue('--soha-paper'))
-    const primary = normalizeSixHex(style.getPropertyValue('--soha-primary'))
+    const hexVars: Array<[string, string, string]> = [
+      ['bg', '--soha-bg-wash', defaults.bg],
+      ['paper', '--soha-paper', defaults.paper],
+      ['primary', '--soha-primary', defaults.primary],
+      ['ph', '--soha-primary-hover', defaults.ph],
+      ['border', '--soha-border', defaults.border],
+      ['ink', '--soha-ink', defaults.ink],
+      ['text', '--soha-text', defaults.text],
+      ['muted', '--soha-muted', defaults.muted],
+    ]
+    for (const [param, cssVar, defVal] of hexVars) {
+      const hex = normalizeSixHex(style.getPropertyValue(cssVar))
+      if (hex && hex !== defVal) url.searchParams.set(param, hex)
+    }
     const c1 = normalizeSixHex(style.getPropertyValue('--soha-sky-c1'))
     const c2 = normalizeSixHex(style.getPropertyValue('--soha-sky-c2'))
     const c3 = normalizeSixHex(style.getPropertyValue('--soha-sky-c3'))
-    if (bg && bg !== defaults.bg) url.searchParams.set('bg', bg)
-    if (paper && paper !== defaults.paper) url.searchParams.set('paper', paper)
-    if (primary && primary !== defaults.primary) url.searchParams.set('primary', primary)
     if (
       c1 &&
       c2 &&
@@ -217,6 +235,9 @@ function decorateLoopbackCallbackUrl(rawUrl: string): string {
     ) {
       url.searchParams.set('sky', `${c1},${c2},${c3}`)
     }
+  }
+  if (Number.isInteger(cornerRadius) && cornerRadius >= 4 && cornerRadius <= 20 && cornerRadius !== 10) {
+    url.searchParams.set('radius', String(cornerRadius))
   }
   return url.toString()
 }

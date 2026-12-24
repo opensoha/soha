@@ -1,5 +1,6 @@
 import { useLayoutEffect } from 'react'
 import { AppErrorBoundary } from './components/app-error-boundary'
+import { useUIPreferencesSync } from './features/auth/ui-preferences-sync'
 import { AppRouter } from './routes'
 import { usePreferencesStore } from './stores/preferences-store'
 import {
@@ -19,6 +20,7 @@ export default function App() {
     (state) => state.themeColors ?? DEFAULT_THEME_COLOR_OVERRIDES,
   )
   const cornerRadius = usePreferencesStore((state) => state.cornerRadius)
+  useUIPreferencesSync()
 
   useLayoutEffect(() => {
     const resolved = resolveThemeMode(themeMode)

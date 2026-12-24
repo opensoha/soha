@@ -133,7 +133,7 @@ describe('OIDCConsentPage', () => {
     vi.mocked(inspectOIDCConsent).mockResolvedValue(sampleView)
     await mount()
     expect(container.textContent).toContain('Allow Acme Docs to access your Soha account?')
-    expect(container.textContent).toContain('This application is requesting access to:')
+    expect(container.textContent).toContain('This application is requesting access to (4):')
     expect(container.textContent).toContain('Basic identity')
     expect(container.textContent).toContain('Offline access')
     expect(container.textContent).toContain('New')

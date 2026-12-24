@@ -8,11 +8,13 @@ import { appBrowserPath } from '@/utils/app-base'
 import { readableQueryData } from '@/utils/query-feedback'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Spin } from 'antd'
+import { useEffect } from 'react'
 import { useParams } from 'react-router-dom'
 import { AuthStageBrandMark, AuthStageDualBrandMark, AuthStageShell } from './auth-stage-shell'
 import { completeBrowserHandoff, inspectBrowserHandoff } from './browser-handoff-api'
 import './browser-handoff-page.css'
 import { authKeys } from './keys'
+import { applyServerUIPreferences } from './ui-preferences-sync'
 
 export function BrowserHandoffPage({
   navigate = (destinationUrl: string) => window.location.assign(destinationUrl),
@@ -50,6 +52,12 @@ export function BrowserHandoffPage({
     },
   )
   const handoff = readableQueryData(handoffQuery)
+
+  useEffect(() => {
+    if (handoff?.uiPreferences) {
+      applyServerUIPreferences(handoff.uiPreferences)
+    }
+  }, [handoff?.uiPreferences])
 
   return (
     <AuthStageShell ariaLabelledBy="browser-handoff-title">

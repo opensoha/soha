@@ -280,7 +280,10 @@ export function OIDCConsentPage({
 
           <div className="soha-oidc-consent-scopes">
             <div className="soha-oidc-consent-scopes-title">
-              {tr('该应用申请获取以下信息与权限：', 'This application is requesting access to:')}
+              {tr(
+                `该应用申请获取以下信息与权限（${consent.requestedScopes.length}）：`,
+                `This application is requesting access to (${consent.requestedScopes.length}):`,
+              )}
             </div>
             <ul className="soha-oidc-consent-scope-list">
               {consent.requestedScopes.map((scope) => {

@@ -1436,40 +1436,79 @@ export function watchSystemMotion(onChange: () => void) {
   return () => media.removeEventListener('change', onChange)
 }
 
-export function readStoredThemePreference(): {
+export interface StoredThemePreference {
   themeId: AppThemeId
   themeMode: ThemeMode
-} {
+  accentColor: string
+  lightCanvasColor: string
+  darkCanvasColor: string
+  themeColors: ThemeColorOverrides
+  cornerRadius: number
+}
+
+const DEFAULT_STORED_THEME_PREFERENCE: StoredThemePreference = {
+  themeId: DEFAULT_APP_THEME_ID,
+  themeMode: DEFAULT_THEME_MODE,
+  accentColor: DEFAULT_ACCENT_COLOR,
+  lightCanvasColor: DEFAULT_LIGHT_CANVAS_COLOR,
+  darkCanvasColor: DEFAULT_DARK_CANVAS_COLOR,
+  themeColors: DEFAULT_THEME_COLOR_OVERRIDES,
+  cornerRadius: DEFAULT_CORNER_RADIUS,
+}
+
+export function readStoredThemePreference(): StoredThemePreference {
   if (typeof window === 'undefined') {
-    return {
-      themeId: DEFAULT_APP_THEME_ID,
-      themeMode: DEFAULT_THEME_MODE,
-    }
+    return DEFAULT_STORED_THEME_PREFERENCE
   }
 
   try {
     const raw = window.localStorage.getItem(PREFERENCES_STORAGE_KEY)
     if (!raw) {
-      return {
-        themeId: DEFAULT_APP_THEME_ID,
-        themeMode: DEFAULT_THEME_MODE,
-      }
+      return DEFAULT_STORED_THEME_PREFERENCE
     }
 
     const parsed = JSON.parse(raw)
     const state = parsed?.state ?? parsed
-    const themeMode = ['light', 'dark', 'system'].includes(state?.themeMode)
+    const themeMode: ThemeMode = ['light', 'dark', 'system'].includes(state?.themeMode)
       ? state.themeMode
       : DEFAULT_THEME_MODE
+    const accentColor =
+      typeof state?.accentColor === 'string'
+        ? normalizeHexColor(state.accentColor, DEFAULT_ACCENT_COLOR)
+        : DEFAULT_ACCENT_COLOR
+    const lightCanvasColor =
+      typeof state?.lightCanvasColor === 'string'
+        ? normalizeHexColor(state.lightCanvasColor, DEFAULT_LIGHT_CANVAS_COLOR)
+        : DEFAULT_LIGHT_CANVAS_COLOR
+    const darkCanvasColor =
+      typeof state?.darkCanvasColor === 'string'
+        ? normalizeHexColor(state.darkCanvasColor, DEFAULT_DARK_CANVAS_COLOR)
+        : DEFAULT_DARK_CANVAS_COLOR
+    const cornerRadius =
+      typeof state?.cornerRadius === 'number' && Number.isFinite(state.cornerRadius)
+        ? Math.max(4, Math.min(20, Math.round(state.cornerRadius)))
+        : DEFAULT_CORNER_RADIUS
+    const themeColors: ThemeColorOverrides = {
+      light:
+        state?.themeColors?.light && typeof state.themeColors.light === 'object'
+          ? state.themeColors.light
+          : {},
+      dark:
+        state?.themeColors?.dark && typeof state.themeColors.dark === 'object'
+          ? state.themeColors.dark
+          : {},
+    }
 
     return {
       themeId: DEFAULT_APP_THEME_ID,
       themeMode,
+      accentColor,
+      lightCanvasColor,
+      darkCanvasColor,
+      themeColors,
+      cornerRadius,
     }
   } catch {
-    return {
-      themeId: DEFAULT_APP_THEME_ID,
-      themeMode: DEFAULT_THEME_MODE,
-    }
+    return DEFAULT_STORED_THEME_PREFERENCE
   }
 }

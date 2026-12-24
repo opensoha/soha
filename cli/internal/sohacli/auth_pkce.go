@@ -9,11 +9,13 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -40,13 +42,19 @@ func init() {
 }
 
 type cliCallbackPagePrefs struct {
-	theme   string
-	lang    string
-	bg      string
-	paper   string
-	primary string
-	sky     [3]string
-	hasSky  bool
+	theme        string
+	lang         string
+	bg           string
+	paper        string
+	primary      string
+	primaryHover string
+	border       string
+	ink          string
+	text         string
+	muted        string
+	sky          [3]string
+	hasSky       bool
+	radius       int
 }
 
 func isSixHex(s string) bool {
@@ -86,15 +94,20 @@ func parseCLICallbackPagePrefs(r *http.Request) cliCallbackPagePrefs {
 			prefs.lang = "en-US"
 		}
 	}
-	if bg := strings.ToLower(strings.TrimSpace(q.Get("bg"))); isSixHex(bg) {
-		prefs.bg = bg
+	pickHex := func(key string) string {
+		if v := strings.ToLower(strings.TrimSpace(q.Get(key))); isSixHex(v) {
+			return v
+		}
+		return ""
 	}
-	if paper := strings.ToLower(strings.TrimSpace(q.Get("paper"))); isSixHex(paper) {
-		prefs.paper = paper
-	}
-	if primary := strings.ToLower(strings.TrimSpace(q.Get("primary"))); isSixHex(primary) {
-		prefs.primary = primary
-	}
+	prefs.bg = pickHex("bg")
+	prefs.paper = pickHex("paper")
+	prefs.primary = pickHex("primary")
+	prefs.primaryHover = pickHex("ph")
+	prefs.border = pickHex("border")
+	prefs.ink = pickHex("ink")
+	prefs.text = pickHex("text")
+	prefs.muted = pickHex("muted")
 	if rawSky := strings.TrimSpace(q.Get("sky")); rawSky != "" {
 		parts := strings.Split(rawSky, ",")
 		if len(parts) == 3 {
@@ -103,6 +116,11 @@ func parseCLICallbackPagePrefs(r *http.Request) cliCallbackPagePrefs {
 				prefs.sky = [3]string{c1, c2, c3}
 				prefs.hasSky = true
 			}
+		}
+	}
+	if rawRadius := strings.TrimSpace(q.Get("radius")); rawRadius != "" {
+		if n, err := strconv.Atoi(rawRadius); err == nil && n >= 4 && n <= 20 {
+			prefs.radius = n
 		}
 	}
 	return prefs
@@ -251,8 +269,27 @@ func renderCLICallbackPage(variant cliCallbackPageVariant, prefs cliCallbackPage
 	if prefs.primary != "" {
 		overrideVars.WriteString("--soha-primary:#" + prefs.primary + ";")
 	}
+	if prefs.primaryHover != "" {
+		overrideVars.WriteString("--soha-primary-hover:#" + prefs.primaryHover + ";")
+	}
+	if prefs.border != "" {
+		overrideVars.WriteString("--soha-border:#" + prefs.border + ";")
+	}
+	if prefs.ink != "" {
+		overrideVars.WriteString("--soha-ink:#" + prefs.ink + ";")
+	}
+	if prefs.text != "" {
+		overrideVars.WriteString("--soha-text:#" + prefs.text + ";")
+	}
+	if prefs.muted != "" {
+		overrideVars.WriteString("--soha-muted:#" + prefs.muted + ";")
+	}
 	if prefs.hasSky {
 		overrideVars.WriteString("--soha-sky-c1:#" + prefs.sky[0] + ";--soha-sky-c2:#" + prefs.sky[1] + ";--soha-sky-c3:#" + prefs.sky[2] + ";")
+	}
+	if prefs.radius >= 4 && prefs.radius <= 20 {
+		cardRadius := int(math.Round(float64(prefs.radius) * 1.15))
+		overrideVars.WriteString(fmt.Sprintf("--soha-card-radius:%dpx;", cardRadius))
 	}
 	overrideCSS := ""
 	if overrideVars.Len() > 0 {
@@ -370,7 +407,7 @@ main {
   display: grid;
   gap: 18px;
   padding: 32px;
-  border-radius: 14px;
+  border-radius: var(--soha-card-radius, 14px);
   border: 1px solid var(--soha-border);
   background: var(--soha-paper);
   box-shadow: var(--soha-shadow-float);
@@ -382,9 +419,9 @@ main {
   width: 48px;
   height: 48px;
   border-radius: 12px;
-  background: var(--soha-badge-bg);
-  border: 1px solid var(--soha-badge-border);
-  box-shadow: 0 2px 8px rgba(22, 119, 255, 0.12);
+  background: color-mix(in srgb, var(--soha-primary) 10%%, var(--soha-paper));
+  border: 1px solid color-mix(in srgb, var(--soha-primary) 22%%, var(--soha-border));
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--soha-primary) 12%%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;

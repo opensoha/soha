@@ -1,0 +1,200 @@
+package identity
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	domainidentity "github.com/opensoha/soha/internal/domain/identity"
+	"github.com/opensoha/soha/internal/platform/apperrors"
+)
+
+const uiPreferencesKey = "ui"
+
+func normalizeOptionalHexColor(raw string) (string, error) {
+	value := strings.ToLower(strings.TrimSpace(raw))
+	if value == "" {
+		return "", nil
+	}
+	cleaned := strings.TrimPrefix(value, "#")
+	if len(cleaned) == 3 {
+		cleaned = string([]byte{cleaned[0], cleaned[0], cleaned[1], cleaned[1], cleaned[2], cleaned[2]})
+	}
+	if len(cleaned) != 6 {
+		return "", fmt.Errorf("%w: invalid color %q", apperrors.ErrInvalidArgument, raw)
+	}
+	for i := 0; i < 6; i++ {
+		c := cleaned[i]
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+			return "", fmt.Errorf("%w: invalid color %q", apperrors.ErrInvalidArgument, raw)
+		}
+	}
+	return "#" + cleaned, nil
+}
+
+func normalizeModeColors(in domainidentity.UIPreferencesModeColors) (domainidentity.UIPreferencesModeColors, error) {
+	var out domainidentity.UIPreferencesModeColors
+	pairs := []struct {
+		src string
+		dst *string
+	}{
+		{in.Surface, &out.Surface},
+		{in.Border, &out.Border},
+		{in.NavActive, &out.NavActive},
+		{in.Ink, &out.Ink},
+		{in.Text, &out.Text},
+		{in.Muted, &out.Muted},
+		{in.Success, &out.Success},
+		{in.Warning, &out.Warning},
+		{in.Danger, &out.Danger},
+		{in.Sky1, &out.Sky1},
+		{in.Sky2, &out.Sky2},
+		{in.Sky3, &out.Sky3},
+	}
+	for _, pair := range pairs {
+		normalized, err := normalizeOptionalHexColor(pair.src)
+		if err != nil {
+			return domainidentity.UIPreferencesModeColors{}, err
+		}
+		*pair.dst = normalized
+	}
+	return out, nil
+}
+
+func normalizeUIPreferences(in domainidentity.UIPreferences) (domainidentity.UIPreferences, error) {
+	var out domainidentity.UIPreferences
+	switch strings.ToLower(strings.TrimSpace(in.ThemeMode)) {
+	case "":
+	case "light", "dark", "system":
+		out.ThemeMode = strings.ToLower(strings.TrimSpace(in.ThemeMode))
+	default:
+		return out, fmt.Errorf("%w: invalid themeMode %q", apperrors.ErrInvalidArgument, in.ThemeMode)
+	}
+
+	switch strings.TrimSpace(in.LocaleCode) {
+	case "":
+	case "zh_CN", "en_US":
+		out.LocaleCode = strings.TrimSpace(in.LocaleCode)
+	default:
+		return out, fmt.Errorf("%w: invalid localeCode %q", apperrors.ErrInvalidArgument, in.LocaleCode)
+	}
+
+	var err error
+	if out.AccentColor, err = normalizeOptionalHexColor(in.AccentColor); err != nil {
+		return out, err
+	}
+	if out.LightCanvasColor, err = normalizeOptionalHexColor(in.LightCanvasColor); err != nil {
+		return out, err
+	}
+	if out.DarkCanvasColor, err = normalizeOptionalHexColor(in.DarkCanvasColor); err != nil {
+		return out, err
+	}
+	if in.CornerRadius != nil {
+		r := *in.CornerRadius
+		if r < 4 || r > 20 {
+			return out, fmt.Errorf("%w: cornerRadius must be between 4 and 20", apperrors.ErrInvalidArgument)
+		}
+		out.CornerRadius = &r
+	}
+	if in.ThemeColors != nil {
+		light, err := normalizeModeColors(in.ThemeColors.Light)
+		if err != nil {
+			return out, err
+		}
+		dark, err := normalizeModeColors(in.ThemeColors.Dark)
+		if err != nil {
+			return out, err
+		}
+		out.ThemeColors = &domainidentity.UIPreferencesThemeColors{
+			Light: light,
+			Dark:  dark,
+		}
+	}
+	return out, nil
+}
+
+func isEmptyUIPreferences(p domainidentity.UIPreferences) bool {
+	if p.ThemeMode != "" || p.LocaleCode != "" || p.AccentColor != "" || p.LightCanvasColor != "" || p.DarkCanvasColor != "" || p.CornerRadius != nil {
+		return false
+	}
+	if p.ThemeColors != nil {
+		var zero domainidentity.UIPreferencesModeColors
+		if p.ThemeColors.Light != zero || p.ThemeColors.Dark != zero {
+			return false
+		}
+	}
+	return true
+}
+
+func extractUIPreferences(preferences map[string]any) *domainidentity.UIPreferences {
+	if preferences == nil {
+		return nil
+	}
+	raw, ok := preferences[uiPreferencesKey]
+	if !ok || raw == nil {
+		return nil
+	}
+	encoded, err := json.Marshal(raw)
+	if err != nil {
+		return nil
+	}
+	var parsed domainidentity.UIPreferences
+	if err := json.Unmarshal(encoded, &parsed); err != nil {
+		return nil
+	}
+	normalized, err := normalizeUIPreferences(parsed)
+	if err != nil || isEmptyUIPreferences(normalized) {
+		return nil
+	}
+	return &normalized
+}
+
+func (s *Service) CurrentUIPreferences(ctx context.Context, principal domainidentity.Principal) (*domainidentity.UIPreferences, error) {
+	userID := strings.TrimSpace(principal.UserID)
+	if userID == "" {
+		return nil, fmt.Errorf("%w: current user is required", apperrors.ErrUnauthorized)
+	}
+	user, err := s.accounts.GetByID(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("%w: user not found", apperrors.ErrUnauthorized)
+	}
+	return extractUIPreferences(user.Preferences), nil
+}
+
+func (s *Service) UpdateCurrentUIPreferences(ctx context.Context, principal domainidentity.Principal, input domainidentity.UIPreferences) (*domainidentity.UIPreferences, error) {
+	userID := strings.TrimSpace(principal.UserID)
+	if userID == "" {
+		return nil, fmt.Errorf("%w: current user is required", apperrors.ErrUnauthorized)
+	}
+	normalized, err := normalizeUIPreferences(input)
+	if err != nil {
+		return nil, err
+	}
+	user, err := s.accounts.GetByID(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("%w: user not found", apperrors.ErrUnauthorized)
+	}
+	preferences := clonePreferences(user.Preferences)
+	if isEmptyUIPreferences(normalized) {
+		delete(preferences, uiPreferencesKey)
+	} else {
+		raw, err := json.Marshal(normalized)
+		if err != nil {
+			return nil, fmt.Errorf("encode ui preferences: %w", err)
+		}
+		var mapped map[string]any
+		if err := json.Unmarshal(raw, &mapped); err != nil {
+			return nil, fmt.Errorf("map ui preferences: %w", err)
+		}
+		preferences[uiPreferencesKey] = mapped
+	}
+	user.Preferences = preferences
+	if err := s.accounts.UpsertUser(ctx, user); err != nil {
+		return nil, fmt.Errorf("update ui preferences: %w", err)
+	}
+	if isEmptyUIPreferences(normalized) {
+		return nil, nil
+	}
+	return &normalized, nil
+}

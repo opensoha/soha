@@ -175,4 +175,29 @@ describe('browser handoff page', () => {
     expect(container.textContent).toContain('Continue sign-in')
     expect(container.textContent).toContain('Cancel')
   })
+
+  it('hydrates dark theme, en_US locale, and palette from handoff.uiPreferences', async () => {
+    usePreferencesStore.setState({ themeMode: 'light', localeCode: 'zh_CN', cornerRadius: 10 })
+    vi.mocked(inspectBrowserHandoff).mockResolvedValueOnce({
+      status: 'pending',
+      expiresAt: '2026-08-31T01:01:00Z',
+      accountName: 'OpenSoha',
+      application: { id: 'app-1', name: 'Pi Proxy Demo' },
+      uiPreferences: {
+        themeMode: 'dark',
+        localeCode: 'en_US',
+        accentColor: '#7c3aed',
+        cornerRadius: 16,
+        themeColors: { dark: { sky1: '#a855f7' } },
+      },
+    })
+    const { container } = await renderPage()
+    await waitForText(container, 'Continue in browser')
+    const state = usePreferencesStore.getState()
+    expect(state.themeMode).toBe('dark')
+    expect(state.localeCode).toBe('en_US')
+    expect(state.accentColor).toBe('#7c3aed')
+    expect(state.cornerRadius).toBe(16)
+    expect(state.themeColors.dark.sky1).toBe('#a855f7')
+  })
 })

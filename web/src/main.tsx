@@ -31,8 +31,23 @@ import './styles/globals.css'
 import './styles/shared-surfaces.css'
 
 const storedThemePreference = readStoredThemePreference()
+const initialResolvedTheme = resolveThemeMode(storedThemePreference.themeMode)
 
-applyAppTheme(DEFAULT_APP_THEME_ID, storedThemePreference.themeMode)
+applyAppTheme(
+  DEFAULT_APP_THEME_ID,
+  storedThemePreference.themeMode,
+  storedThemePreference.accentColor,
+  initialResolvedTheme === 'dark'
+    ? storedThemePreference.darkCanvasColor
+    : storedThemePreference.lightCanvasColor,
+  {
+    cornerRadius: storedThemePreference.cornerRadius,
+    colors:
+      initialResolvedTheme === 'dark'
+        ? storedThemePreference.themeColors.dark
+        : storedThemePreference.themeColors.light,
+  },
+)
 applyBrandingSettings(readStoredBrandingSettings())
 
 function AppProviders() {

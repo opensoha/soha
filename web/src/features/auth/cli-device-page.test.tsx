@@ -505,4 +505,42 @@ describe('CLI browser authorization', () => {
     await flush()
     expect(container.textContent).toContain('Allow Soha Work to sign in?')
   })
+  it('forwards custom Appearance & Palette tokens and cornerRadius to loopback callback', async () => {
+    usePreferencesStore.setState({ themeMode: 'dark', localeCode: 'en_US', cornerRadius: 18 })
+    document.documentElement.style.setProperty('--soha-primary', '#7c3aed')
+    document.documentElement.style.setProperty('--soha-primary-hover', '#a78bfa')
+    document.documentElement.style.setProperty('--soha-border', '#334155')
+    try {
+      const redirect = vi.fn()
+      history.replaceState(null, '', `/auth/device#consent=${'g'.repeat(43)}&client=soha-connect`)
+      vi.mocked(desktopWebAuthApi.inspect).mockResolvedValueOnce({
+        attemptId: 'att-pal-1',
+        clientId: 'soha-connect',
+        deviceName: 'Palette Mac',
+        clientVersion: '0.2.0',
+        callbackHost: '127.0.0.1:49158',
+        user: { userId: user.userId, userName: user.userName },
+        expiresAt: new Date(Date.now() + 60000).toISOString(),
+      })
+      vi.mocked(desktopWebAuthApi.decide).mockResolvedValueOnce({
+        status: 'approved',
+        redirectUrl: 'http://127.0.0.1:49158/callback/abcdefghijklmnop?attempt=att-pal-1&code=cp',
+      })
+      await mount(redirect)
+      await act(async () => button('Approve Soha Connect').click())
+      await flush()
+      const calledUrl = new URL(redirect.mock.calls[0][0] as string)
+      expect(calledUrl.searchParams.get('theme')).toBe('dark')
+      expect(calledUrl.searchParams.get('lang')).toBe('en_US')
+      expect(calledUrl.searchParams.get('primary')).toBe('7c3aed')
+      expect(calledUrl.searchParams.get('ph')).toBe('a78bfa')
+      expect(calledUrl.searchParams.get('border')).toBe('334155')
+      expect(calledUrl.searchParams.get('radius')).toBe('18')
+    } finally {
+      document.documentElement.style.removeProperty('--soha-primary')
+      document.documentElement.style.removeProperty('--soha-primary-hover')
+      document.documentElement.style.removeProperty('--soha-border')
+      usePreferencesStore.setState({ cornerRadius: 10 })
+    }
+  })
 })

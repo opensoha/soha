@@ -115,6 +115,12 @@
 .soha-cli-device-disclosures {
   display: grid;
   gap: 8px;
+  max-height: min(208px, 27dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--soha-border) transparent;
 }
 
 .soha-cli-device-details {
@@ -139,7 +145,7 @@
 }
 
 .soha-cli-device-details ul {
-  max-height: 168px;
+  max-height: 140px;
   overflow: auto;
   padding-left: 20px;
   margin: 0 0 12px;

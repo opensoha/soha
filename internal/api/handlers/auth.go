@@ -43,6 +43,11 @@ type IdentityProfileService interface {
 	ChangeCurrentPassword(context.Context, domainidentity.Principal, domainidentity.PasswordChange) error
 }
 
+type identityUIPreferencesService interface {
+	CurrentUIPreferences(context.Context, domainidentity.Principal) (*domainidentity.UIPreferences, error)
+	UpdateCurrentUIPreferences(context.Context, domainidentity.Principal, domainidentity.UIPreferences) (*domainidentity.UIPreferences, error)
+}
+
 type IdentityFederationService interface {
 	BeginProviderLogin(context.Context, string, string) (string, error)
 	BeginProviderLink(context.Context, domainidentity.Principal, string, string) (string, error)
@@ -356,6 +361,40 @@ func (h *AuthHandler) UpdateProfile(c *gin.Context) {
 		return
 	}
 	apiresponse.Item(c, http.StatusOK, profile)
+}
+
+func (h *AuthHandler) UIPreferences(c *gin.Context) {
+	svc, ok := h.profile.(identityUIPreferencesService)
+	if !ok {
+		apiresponse.Item(c, http.StatusOK, nil)
+		return
+	}
+	prefs, err := svc.CurrentUIPreferences(c.Request.Context(), apiMiddleware.PrincipalFromContext(c))
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	apiresponse.Item(c, http.StatusOK, prefs)
+}
+
+func (h *AuthHandler) UpdateUIPreferences(c *gin.Context) {
+	svc, ok := h.profile.(identityUIPreferencesService)
+	if !ok {
+		writeError(c, fmt.Errorf("%w: ui preferences sync is unavailable", apperrors.ErrUnsupportedOperation))
+		return
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 8<<10)
+	var req domainidentity.UIPreferences
+	if err := c.ShouldBindJSON(&req); err != nil {
+		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid ui preferences payload")
+		return
+	}
+	prefs, err := svc.UpdateCurrentUIPreferences(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), req)
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	apiresponse.Item(c, http.StatusOK, prefs)
 }
 
 func (h *AuthHandler) ChangePassword(c *gin.Context) {

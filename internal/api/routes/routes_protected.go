@@ -103,6 +103,8 @@ func registerProtectedAuthRoutes(protected gin.IRoutes, deps Dependencies) {
 	protected.POST("/auth/desktop/web/decision", deps.Auth.DecideDesktopWebConsent)
 	protected.GET("/auth/profile", deps.Auth.Profile)
 	protected.PATCH("/auth/profile", deps.Auth.UpdateProfile)
+	protected.GET("/auth/profile/ui-preferences", deps.Auth.UIPreferences)
+	protected.PUT("/auth/profile/ui-preferences", deps.Auth.UpdateUIPreferences)
 	protected.POST("/auth/profile/password", deps.Auth.ChangePassword)
 	protected.POST("/auth/profile/identities/:providerID/link", deps.Auth.ProviderLink)
 	protected.GET("/auth/bootstrap", deps.Auth.Bootstrap)

@@ -182,7 +182,7 @@ func TestAutoLoginUsesBrowserPKCEAndBrandedCallbackPage(t *testing.T) {
 
 func TestCLICallbackPageThemeLocaleAndColorValidation(t *testing.T) {
 	t.Run("explicit dark theme and English locale", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:50000/callback/tok?attempt=a1&code=c1&theme=dark&lang=en_US&bg=111111&sky=1677ff,4096ff,38bdf8", nil)
+		req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:50000/callback/tok?attempt=a1&code=c1&theme=dark&lang=en_US&bg=111111&border=334155&ink=f8fafc&radius=18&sky=1677ff,4096ff,38bdf8", nil)
 		rec := httptest.NewRecorder()
 		writeCLICallbackPage(rec, req, http.StatusOK, cliCallbackVariantSuccess)
 		body := rec.Body.String()
@@ -190,6 +190,9 @@ func TestCLICallbackPageThemeLocaleAndColorValidation(t *testing.T) {
 			`<html lang="en-US" data-theme="dark">`,
 			`<canvas id="soha-ambient-sky"`,
 			"--soha-bg-wash:#111111;",
+			"--soha-border:#334155;",
+			"--soha-ink:#f8fafc;",
+			"--soha-card-radius:21px;",
 			"Sign-In Complete",
 			"Soha CLI · Device Authorization",
 		} {
@@ -199,6 +202,15 @@ func TestCLICallbackPageThemeLocaleAndColorValidation(t *testing.T) {
 		}
 		if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "'sha256-"+cliCallbackSkyScriptHash+"'") {
 			t.Fatalf("CSP missing sky hash: %q", csp)
+		}
+	})
+
+	t.Run("ignores out-of-range radius", func(t *testing.T) {
+		req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:50000/callback/tok?attempt=a1&code=c1&radius=999", nil)
+		rec := httptest.NewRecorder()
+		writeCLICallbackPage(rec, req, http.StatusOK, cliCallbackVariantSuccess)
+		if strings.Contains(rec.Body.String(), "--soha-card-radius:") {
+			t.Fatal("out-of-range radius should be ignored")
 		}
 	})
 

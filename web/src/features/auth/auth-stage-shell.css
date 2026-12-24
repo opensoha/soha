@@ -93,3 +93,10 @@
 .soha-auth-stage-connector::after {
   margin-left: 6px;
 }
+
+@media (max-height: 820px) {
+  .soha-auth-stage-inner {
+    padding: 24px 28px;
+    gap: 14px;
+  }
+}
