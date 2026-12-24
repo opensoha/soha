@@ -119,6 +119,7 @@ type authBootstrapResponse struct {
 	CurrentUser        domainidentity.Principal        `json:"currentUser"`
 	PermissionSnapshot domainaccess.PermissionSnapshot `json:"permissionSnapshot"`
 	Branding           domainsettings.BrandingSettings `json:"branding"`
+	UIPreferences      *domainidentity.UIPreferences   `json:"uiPreferences,omitempty"`
 }
 
 const (
@@ -364,6 +365,8 @@ func (h *AuthHandler) UpdateProfile(c *gin.Context) {
 }
 
 func (h *AuthHandler) UIPreferences(c *gin.Context) {
+	c.Header("Cache-Control", "private, no-store")
+	c.Header("Pragma", "no-cache")
 	svc, ok := h.profile.(identityUIPreferencesService)
 	if !ok {
 		apiresponse.Item(c, http.StatusOK, nil)
@@ -378,6 +381,8 @@ func (h *AuthHandler) UIPreferences(c *gin.Context) {
 }
 
 func (h *AuthHandler) UpdateUIPreferences(c *gin.Context) {
+	c.Header("Cache-Control", "private, no-store")
+	c.Header("Pragma", "no-cache")
 	svc, ok := h.profile.(identityUIPreferencesService)
 	if !ok {
 		writeError(c, fmt.Errorf("%w: ui preferences sync is unavailable", apperrors.ErrUnsupportedOperation))
@@ -446,11 +451,17 @@ func (h *AuthHandler) Bootstrap(c *gin.Context) {
 		}
 	}
 
+	var uiPrefs *domainidentity.UIPreferences
+	if svc, ok := h.profile.(identityUIPreferencesService); ok {
+		uiPrefs, _ = svc.CurrentUIPreferences(c.Request.Context(), current)
+	}
+
 	apiresponse.Item(c, http.StatusOK, authBootstrapResponse{
 		User:               current,
 		CurrentUser:        current,
 		PermissionSnapshot: snapshot,
 		Branding:           branding,
+		UIPreferences:      uiPrefs,
 	})
 }
 

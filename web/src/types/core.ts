@@ -93,6 +93,18 @@ export interface UserProfile {
   tags: string[]
   identities: LinkedIdentity[]
   sessions: UserSession[]
+  uiPreferences?: {
+    themeMode?: 'light' | 'dark' | 'system'
+    localeCode?: 'zh_CN' | 'en_US'
+    accentColor?: string
+    lightCanvasColor?: string
+    darkCanvasColor?: string
+    cornerRadius?: number
+    themeColors?: {
+      light?: Record<string, string>
+      dark?: Record<string, string>
+    }
+  }
   createdAt?: string
   lastLoginAt?: string
 }

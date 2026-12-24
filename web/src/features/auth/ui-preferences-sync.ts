@@ -3,6 +3,10 @@ import { claimApiErrorPresentation } from '@/services/api-error'
 import { useAuthStore } from '@/stores/auth-store'
 import { usePreferencesStore } from '@/stores/preferences-store'
 import {
+  DEFAULT_ACCENT_COLOR,
+  DEFAULT_CORNER_RADIUS,
+  DEFAULT_DARK_CANVAS_COLOR,
+  DEFAULT_LIGHT_CANVAS_COLOR,
   DEFAULT_THEME_COLOR_OVERRIDES,
   type ModeColorOverrides,
   type ThemeColorOverrides,
@@ -22,6 +26,25 @@ export interface ServerUIPreferences {
 }
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/
+const UI_PREFS_OWNER_KEY = 'soha-ui-prefs-owner'
+
+function readUIPrefsOwner(): string | null {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null
+    return window.localStorage.getItem(UI_PREFS_OWNER_KEY)
+  } catch {
+    return null
+  }
+}
+
+function writeUIPrefsOwner(userId: string): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return
+    window.localStorage.setItem(UI_PREFS_OWNER_KEY, userId)
+  } catch {
+    // ignore storage quota or privacy mode errors
+  }
+}
 
 function pickHex(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined
@@ -71,8 +94,40 @@ export function extractCurrentUIPreferences(): ServerUIPreferences {
   }
 }
 
-export function applyServerUIPreferences(prefs?: ServerUIPreferences | null): boolean {
+function isDefaultUIPreferences(prefs: ServerUIPreferences): boolean {
+  const light = sanitizeModeColors(prefs.themeColors?.light)
+  const dark = sanitizeModeColors(prefs.themeColors?.dark)
+  return (
+    (prefs.themeMode ?? 'light') === 'light' &&
+    (prefs.localeCode ?? 'zh_CN') === 'zh_CN' &&
+    (pickHex(prefs.accentColor) ?? DEFAULT_ACCENT_COLOR) === DEFAULT_ACCENT_COLOR &&
+    (pickHex(prefs.lightCanvasColor) ?? DEFAULT_LIGHT_CANVAS_COLOR) ===
+      DEFAULT_LIGHT_CANVAS_COLOR &&
+    (pickHex(prefs.darkCanvasColor) ?? DEFAULT_DARK_CANVAS_COLOR) === DEFAULT_DARK_CANVAS_COLOR &&
+    (prefs.cornerRadius ?? DEFAULT_CORNER_RADIUS) === DEFAULT_CORNER_RADIUS &&
+    Object.keys(light).length === 0 &&
+    Object.keys(dark).length === 0
+  )
+}
+
+function resetLocalUIPreferences(): void {
+  usePreferencesStore.setState({
+    themeMode: 'light',
+    localeCode: 'zh_CN',
+    accentColor: DEFAULT_ACCENT_COLOR,
+    lightCanvasColor: DEFAULT_LIGHT_CANVAS_COLOR,
+    darkCanvasColor: DEFAULT_DARK_CANVAS_COLOR,
+    cornerRadius: DEFAULT_CORNER_RADIUS,
+    themeColors: { light: {}, dark: {} },
+  })
+}
+
+export function applyServerUIPreferences(
+  prefs?: ServerUIPreferences | null,
+  options?: { replace?: boolean },
+): boolean {
   if (!prefs || typeof prefs !== 'object') return false
+  const replace = Boolean(options?.replace)
   const patch: Partial<{
     themeMode: ThemeMode
     localeCode: 'zh_CN' | 'en_US'
@@ -85,16 +140,32 @@ export function applyServerUIPreferences(prefs?: ServerUIPreferences | null): bo
 
   if (prefs.themeMode === 'light' || prefs.themeMode === 'dark' || prefs.themeMode === 'system') {
     patch.themeMode = prefs.themeMode
+  } else if (replace) {
+    patch.themeMode = 'light'
   }
   if (prefs.localeCode === 'zh_CN' || prefs.localeCode === 'en_US') {
     patch.localeCode = prefs.localeCode
+  } else if (replace) {
+    patch.localeCode = 'zh_CN'
   }
   const accentColor = pickHex(prefs.accentColor)
-  if (accentColor) patch.accentColor = accentColor
+  if (accentColor) {
+    patch.accentColor = accentColor
+  } else if (replace) {
+    patch.accentColor = DEFAULT_ACCENT_COLOR
+  }
   const lightCanvasColor = pickHex(prefs.lightCanvasColor)
-  if (lightCanvasColor) patch.lightCanvasColor = lightCanvasColor
+  if (lightCanvasColor) {
+    patch.lightCanvasColor = lightCanvasColor
+  } else if (replace) {
+    patch.lightCanvasColor = DEFAULT_LIGHT_CANVAS_COLOR
+  }
   const darkCanvasColor = pickHex(prefs.darkCanvasColor)
-  if (darkCanvasColor) patch.darkCanvasColor = darkCanvasColor
+  if (darkCanvasColor) {
+    patch.darkCanvasColor = darkCanvasColor
+  } else if (replace) {
+    patch.darkCanvasColor = DEFAULT_DARK_CANVAS_COLOR
+  }
   if (
     typeof prefs.cornerRadius === 'number' &&
     Number.isFinite(prefs.cornerRadius) &&
@@ -102,12 +173,16 @@ export function applyServerUIPreferences(prefs?: ServerUIPreferences | null): bo
     prefs.cornerRadius <= 20
   ) {
     patch.cornerRadius = Math.round(prefs.cornerRadius)
+  } else if (replace) {
+    patch.cornerRadius = DEFAULT_CORNER_RADIUS
   }
   if (prefs.themeColors && typeof prefs.themeColors === 'object') {
     patch.themeColors = {
       light: sanitizeModeColors(prefs.themeColors.light),
       dark: sanitizeModeColors(prefs.themeColors.dark),
     }
+  } else if (replace) {
+    patch.themeColors = { light: {}, dark: {} }
   }
   if (Object.keys(patch).length === 0) return false
   usePreferencesStore.setState(patch)
@@ -121,21 +196,23 @@ function serializePreferences(prefs: ServerUIPreferences): string {
     accentColor: prefs.accentColor ?? '',
     lightCanvasColor: prefs.lightCanvasColor ?? '',
     darkCanvasColor: prefs.darkCanvasColor ?? '',
-    cornerRadius: prefs.cornerRadius ?? 10,
+    cornerRadius: prefs.cornerRadius ?? DEFAULT_CORNER_RADIUS,
     light: sanitizeModeColors(prefs.themeColors?.light),
     dark: sanitizeModeColors(prefs.themeColors?.dark),
   })
 }
 
-async function fetchServerUIPreferences(): Promise<ServerUIPreferences | null> {
+async function fetchServerUIPreferences(): Promise<
+  { ok: true; data: ServerUIPreferences | null } | { ok: false }
+> {
   try {
     const response = await api.get<ApiResponse<ServerUIPreferences | null>>(
       '/auth/profile/ui-preferences',
     )
-    return response.data ?? null
+    return { ok: true, data: response.data ?? null }
   } catch (error) {
     claimApiErrorPresentation(error instanceof Error ? error : null)
-    return null
+    return { ok: false }
   }
 }
 
@@ -173,19 +250,39 @@ export function useUIPreferencesSync() {
       return
     }
     let cancelled = false
-    void fetchServerUIPreferences().then(async (serverPrefs) => {
-      if (cancelled) return
-      if (serverPrefs) {
-        applyServerUIPreferences(serverPrefs)
+    void fetchServerUIPreferences().then(async (result) => {
+      if (cancelled || !result.ok) return
+      if (result.data !== null) {
+        applyServerUIPreferences(result.data, { replace: true })
+        writeUIPrefsOwner(userId)
+        lastSyncedSignatureRef.current = serializePreferences(extractCurrentUIPreferences())
+        hydratedUserRef.current = userId
+        return
+      }
+      const previousOwner = readUIPrefsOwner()
+      if (previousOwner && previousOwner !== userId) {
+        // Account switched on a shared browser: clear prior user's local overrides without leaking them.
+        resetLocalUIPreferences()
+        writeUIPrefsOwner(userId)
         lastSyncedSignatureRef.current = serializePreferences(extractCurrentUIPreferences())
         hydratedUserRef.current = userId
         return
       }
       const current = extractCurrentUIPreferences()
       const sig = serializePreferences(current)
+      if (!isDefaultUIPreferences(current)) {
+        const saved = await saveServerUIPreferences(current)
+        if (cancelled) return
+        if (saved) {
+          lastSyncedSignatureRef.current = sig
+          writeUIPrefsOwner(userId)
+        }
+        hydratedUserRef.current = userId
+        return
+      }
+      writeUIPrefsOwner(userId)
       lastSyncedSignatureRef.current = sig
       hydratedUserRef.current = userId
-      await saveServerUIPreferences(current)
     })
     return () => {
       cancelled = true
@@ -206,11 +303,18 @@ export function useUIPreferencesSync() {
     }
     const sig = serializePreferences(current)
     if (sig === lastSyncedSignatureRef.current) return
+    let cancelled = false
     const timer = window.setTimeout(() => {
-      lastSyncedSignatureRef.current = sig
-      void saveServerUIPreferences(current)
+      void saveServerUIPreferences(current).then((saved) => {
+        if (cancelled || !saved) return
+        lastSyncedSignatureRef.current = sig
+        writeUIPrefsOwner(userId)
+      })
     }, 350)
-    return () => window.clearTimeout(timer)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
   }, [
     accentColor,
     accessToken,

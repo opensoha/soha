@@ -204,6 +204,79 @@ func TestAuthBootstrapReturnsCurrentUserSnapshotAndBranding(t *testing.T) {
 	}
 }
 
+type stubIdentityServiceWithUIPrefs struct {
+	stubIdentityService
+	prefs *domainidentity.UIPreferences
+}
+
+func (s stubIdentityServiceWithUIPrefs) CurrentUIPreferences(context.Context, domainidentity.Principal) (*domainidentity.UIPreferences, error) {
+	return s.prefs, nil
+}
+
+func (s stubIdentityServiceWithUIPrefs) UpdateCurrentUIPreferences(_ context.Context, _ domainidentity.Principal, input domainidentity.UIPreferences) (*domainidentity.UIPreferences, error) {
+	copied := input
+	return &copied, nil
+}
+
+func TestAuthBootstrapAndUIPreferencesHeaders(t *testing.T) {
+	t.Parallel()
+	gin.SetMode(gin.TestMode)
+
+	prefs := &domainidentity.UIPreferences{
+		ThemeMode:   "dark",
+		LocaleCode:  "en_US",
+		AccentColor: "#7c3aed",
+	}
+	handler := NewAuthHandler(
+		stubIdentityServiceWithUIPrefs{
+			stubIdentityService: stubIdentityService{
+				current: domainidentity.Principal{UserID: "u-1", UserName: "alice"},
+			},
+			prefs: prefs,
+		},
+		stubAuthBootstrapAccessService{},
+		stubAuthBootstrapSettingsService{},
+		cfgpkg.AuthConfig{},
+	)
+
+	recBoot := httptest.NewRecorder()
+	ctxBoot, _ := gin.CreateTestContext(recBoot)
+	ctxBoot.Request = httptest.NewRequest(http.MethodGet, "/api/v1/auth/bootstrap", nil)
+	ctxBoot.Set("principal", domainidentity.Principal{UserID: "u-1"})
+	handler.Bootstrap(ctxBoot)
+	if recBoot.Code != http.StatusOK {
+		t.Fatalf("bootstrap status = %d, want 200", recBoot.Code)
+	}
+	var bootPayload struct {
+		Data authBootstrapResponse `json:"data"`
+	}
+	if err := json.Unmarshal(recBoot.Body.Bytes(), &bootPayload); err != nil {
+		t.Fatalf("decode bootstrap: %v", err)
+	}
+	if bootPayload.Data.UIPreferences == nil || bootPayload.Data.UIPreferences.ThemeMode != "dark" || bootPayload.Data.UIPreferences.LocaleCode != "en_US" {
+		t.Fatalf("expected uiPreferences in bootstrap, got %#v", bootPayload.Data.UIPreferences)
+	}
+
+	recGet := httptest.NewRecorder()
+	ctxGet, _ := gin.CreateTestContext(recGet)
+	ctxGet.Request = httptest.NewRequest(http.MethodGet, "/api/v1/auth/profile/ui-preferences", nil)
+	ctxGet.Set("principal", domainidentity.Principal{UserID: "u-1"})
+	handler.UIPreferences(ctxGet)
+	if recGet.Code != http.StatusOK || recGet.Header().Get("Cache-Control") != "private, no-store" || recGet.Header().Get("Pragma") != "no-cache" {
+		t.Fatalf("GET ui-preferences status=%d headers=%v", recGet.Code, recGet.Header())
+	}
+
+	recPut := httptest.NewRecorder()
+	ctxPut, _ := gin.CreateTestContext(recPut)
+	ctxPut.Request = httptest.NewRequest(http.MethodPut, "/api/v1/auth/profile/ui-preferences", strings.NewReader(`{"themeMode":"light"}`))
+	ctxPut.Request.Header.Set("Content-Type", "application/json")
+	ctxPut.Set("principal", domainidentity.Principal{UserID: "u-1"})
+	handler.UpdateUIPreferences(ctxPut)
+	if recPut.Code != http.StatusOK || recPut.Header().Get("Cache-Control") != "private, no-store" || recPut.Header().Get("Pragma") != "no-cache" {
+		t.Fatalf("PUT ui-preferences status=%d headers=%v", recPut.Code, recPut.Header())
+	}
+}
+
 func TestSAMLACSRejectsOversizedFormBeforeServiceCall(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	service := &stubSAMLService{redirectURL: "/"}

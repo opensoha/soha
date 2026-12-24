@@ -581,6 +581,7 @@ func (s *Service) DecideDesktopWebConsent(
 		_ = s.recordAudit(ctx, principal, "desktop.web.deny", "success", "desktop web login denied", map[string]any{
 			"attemptId": attemptID, "clientId": clientID,
 		})
+		redirectURL = appendUIPreferencesToCallbackURL(redirectURL, s.userUIPreferencesByID(ctx, principal.UserID))
 		return domainidentity.DesktopWebConsentDecisionResult{Status: "denied", RedirectURL: redirectURL}, nil
 	}
 	current, err := s.CurrentPrincipal(ctx, principal.UserID)
@@ -755,7 +756,26 @@ func (s *Service) storeDesktopAuthCallback(
 	if err != nil {
 		return "", err
 	}
-	return addQueryValue(redirectURL, "code", code)
+	redirectURL, err = addQueryValue(redirectURL, "code", code)
+	if err != nil {
+		return "", err
+	}
+	return appendUIPreferencesToCallbackURL(redirectURL, s.userUIPreferencesByID(ctx, principal.UserID)), nil
+}
+
+func (s *Service) userUIPreferencesByID(ctx context.Context, userID string) *domainidentity.UIPreferences {
+	if s.accounts == nil {
+		return nil
+	}
+	userID = strings.TrimSpace(userID)
+	if userID == "" {
+		return nil
+	}
+	user, err := s.accounts.GetByID(ctx, userID)
+	if err != nil {
+		return nil
+	}
+	return extractUIPreferences(user.Preferences)
 }
 
 func desktopCompletionFromState(payload map[string]any) (desktopAuthCompletion, error) {

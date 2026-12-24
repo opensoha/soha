@@ -914,10 +914,11 @@ func (s *Service) CurrentProfile(ctx context.Context, principal domainidentity.P
 		Teams:       teams,
 		Projects:    projects,
 		Tags:        append([]string(nil), user.Tags...),
-		Identities:  linkedIdentities,
-		Sessions:    activeSessions,
-		CreatedAt:   createdAt,
-		LastLoginAt: latestLoginAt(linkedIdentities, activeSessions),
+		Identities:    linkedIdentities,
+		Sessions:      activeSessions,
+		UIPreferences: extractUIPreferences(user.Preferences),
+		CreatedAt:     createdAt,
+		LastLoginAt:   latestLoginAt(linkedIdentities, activeSessions),
 	}, nil
 }
 

@@ -138,6 +138,37 @@ func (r *Repository) UpsertUser(ctx context.Context, user User) error {
 	return nil
 }
 
+func (r *Repository) UpdateUserUIPreferences(ctx context.Context, userID string, uiJSON []byte) error {
+	userID = strings.TrimSpace(userID)
+	if userID == "" {
+		return ErrNotFound
+	}
+	now := time.Now().UTC()
+	var result *gorm.DB
+	if len(uiJSON) == 0 {
+		result = dbtx.DB(ctx, r.db).Exec(`
+			UPDATE users
+			SET preferences = (COALESCE(preferences::jsonb, '{}'::jsonb) - 'ui')::json,
+				updated_at = ?
+			WHERE id = ?
+		`, now, userID)
+	} else {
+		result = dbtx.DB(ctx, r.db).Exec(`
+			UPDATE users
+			SET preferences = (COALESCE(preferences::jsonb, '{}'::jsonb) || jsonb_build_object('ui', ?::jsonb))::json,
+				updated_at = ?
+			WHERE id = ?
+		`, string(uiJSON), now, userID)
+	}
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 func (r *Repository) SetPasswordHash(ctx context.Context, userID, passwordHash string) error {
 	now := time.Now().UTC()
 	return dbtx.DB(ctx, r.db).Exec(`

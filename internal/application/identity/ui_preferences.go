@@ -3,7 +3,10 @@ package identity
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net/url"
+	"strconv"
 	"strings"
 
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
@@ -11,6 +14,10 @@ import (
 )
 
 const uiPreferencesKey = "ui"
+
+type userUIPreferencesWriter interface {
+	UpdateUserUIPreferences(ctx context.Context, userID string, uiJSON []byte) error
+}
 
 func normalizeOptionalHexColor(raw string) (string, error) {
 	value := strings.ToLower(strings.TrimSpace(raw))
@@ -106,9 +113,12 @@ func normalizeUIPreferences(in domainidentity.UIPreferences) (domainidentity.UIP
 		if err != nil {
 			return out, err
 		}
-		out.ThemeColors = &domainidentity.UIPreferencesThemeColors{
-			Light: light,
-			Dark:  dark,
+		var zero domainidentity.UIPreferencesModeColors
+		if light != zero || dark != zero {
+			out.ThemeColors = &domainidentity.UIPreferencesThemeColors{
+				Light: light,
+				Dark:  dark,
+			}
 		}
 	}
 	return out, nil
@@ -171,12 +181,32 @@ func (s *Service) UpdateCurrentUIPreferences(ctx context.Context, principal doma
 	if err != nil {
 		return nil, err
 	}
+	empty := isEmptyUIPreferences(normalized)
+	if writer, ok := s.accounts.(userUIPreferencesWriter); ok {
+		var payload []byte
+		if !empty {
+			payload, err = json.Marshal(normalized)
+			if err != nil {
+				return nil, fmt.Errorf("encode ui preferences: %w", err)
+			}
+		}
+		if err := writer.UpdateUserUIPreferences(ctx, userID, payload); err != nil {
+			if errors.Is(err, apperrors.ErrNotFound) {
+				return nil, fmt.Errorf("%w: user not found", apperrors.ErrUnauthorized)
+			}
+			return nil, fmt.Errorf("update ui preferences: %w", err)
+		}
+		if empty {
+			return nil, nil
+		}
+		return &normalized, nil
+	}
 	user, err := s.accounts.GetByID(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("%w: user not found", apperrors.ErrUnauthorized)
 	}
 	preferences := clonePreferences(user.Preferences)
-	if isEmptyUIPreferences(normalized) {
+	if empty {
 		delete(preferences, uiPreferencesKey)
 	} else {
 		raw, err := json.Marshal(normalized)
@@ -193,8 +223,73 @@ func (s *Service) UpdateCurrentUIPreferences(ctx context.Context, principal doma
 	if err := s.accounts.UpsertUser(ctx, user); err != nil {
 		return nil, fmt.Errorf("update ui preferences: %w", err)
 	}
-	if isEmptyUIPreferences(normalized) {
+	if empty {
 		return nil, nil
 	}
 	return &normalized, nil
+}
+
+func appendUIPreferencesToCallbackURL(rawURL string, prefs *domainidentity.UIPreferences) string {
+	if prefs == nil {
+		return rawURL
+	}
+	parsed, err := url.Parse(rawURL)
+	if err != nil {
+		return rawURL
+	}
+	q := parsed.Query()
+	setIfEmpty := func(key, value string) {
+		if value != "" && q.Get(key) == "" {
+			q.Set(key, value)
+		}
+	}
+	stripHex := func(raw string) string {
+		cleaned := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(raw)), "#")
+		if len(cleaned) != 6 {
+			return ""
+		}
+		for i := 0; i < 6; i++ {
+			c := cleaned[i]
+			if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+				return ""
+			}
+		}
+		return cleaned
+	}
+	explicitMode := ""
+	if prefs.ThemeMode == "light" || prefs.ThemeMode == "dark" {
+		explicitMode = prefs.ThemeMode
+		setIfEmpty("theme", explicitMode)
+	}
+	if prefs.LocaleCode == "zh_CN" || prefs.LocaleCode == "en_US" {
+		setIfEmpty("lang", prefs.LocaleCode)
+	}
+	setIfEmpty("primary", stripHex(prefs.AccentColor))
+	if explicitMode != "" {
+		if explicitMode == "light" {
+			setIfEmpty("bg", stripHex(prefs.LightCanvasColor))
+		} else {
+			setIfEmpty("bg", stripHex(prefs.DarkCanvasColor))
+		}
+		if prefs.ThemeColors != nil {
+			modeColors := prefs.ThemeColors.Light
+			if explicitMode == "dark" {
+				modeColors = prefs.ThemeColors.Dark
+			}
+			setIfEmpty("paper", stripHex(modeColors.Surface))
+			setIfEmpty("border", stripHex(modeColors.Border))
+			setIfEmpty("ink", stripHex(modeColors.Ink))
+			setIfEmpty("text", stripHex(modeColors.Text))
+			setIfEmpty("muted", stripHex(modeColors.Muted))
+			s1, s2, s3 := stripHex(modeColors.Sky1), stripHex(modeColors.Sky2), stripHex(modeColors.Sky3)
+			if s1 != "" && s2 != "" && s3 != "" {
+				setIfEmpty("sky", s1+","+s2+","+s3)
+			}
+		}
+	}
+	if prefs.CornerRadius != nil && *prefs.CornerRadius >= 4 && *prefs.CornerRadius <= 20 {
+		setIfEmpty("radius", strconv.Itoa(*prefs.CornerRadius))
+	}
+	parsed.RawQuery = q.Encode()
+	return parsed.String()
 }

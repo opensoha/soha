@@ -163,6 +163,7 @@ type Services struct {
 	OIDCClients            OIDCClientService
 	OIDC                   OIDCService
 	OIDCLogout             OIDCLogoutService
+	UIPreferences          UIPreferencesReader
 	SAML                   SAMLService
 	Proxy                  ProxyService
 	OutpostContractRuntime OutpostContractRuntimeService
@@ -212,10 +213,15 @@ type oidcClientHandler struct {
 	service OIDCClientService
 }
 
+type UIPreferencesReader interface {
+	CurrentUIPreferences(context.Context, domainidentity.Principal) (*domainidentity.UIPreferences, error)
+}
+
 type oidcHandler struct {
 	service   OIDCService
 	logout    OIDCLogoutService
 	consent   OIDCConsentService
+	uiPrefs   UIPreferencesReader
 	accessURL interface{ AccessURL() string }
 	reauth    reauthCookieService
 }
@@ -268,7 +274,7 @@ func New(services Services) *Handler {
 		providerHandler:               providerHandler{service: services.Providers, accessURL: services.AccessURL},
 		outpostHandler:                outpostHandler{service: services.Outposts},
 		oidcClientHandler:             oidcClientHandler{service: services.OIDCClients},
-		oidcHandler:                   oidcHandler{service: services.OIDC, logout: services.OIDCLogout, consent: oidcConsent, accessURL: services.AccessURL, reauth: oidcReauth},
+		oidcHandler:                   oidcHandler{service: services.OIDC, logout: services.OIDCLogout, consent: oidcConsent, uiPrefs: services.UIPreferences, accessURL: services.AccessURL, reauth: oidcReauth},
 		samlHandler:                   samlHandler{service: services.SAML, accessURL: services.AccessURL, reauth: samlReauth},
 		proxyHandler:                  proxyHandler{service: services.Proxy, accessURL: services.AccessURL},
 		outpostContractRuntimeHandler: outpostContractRuntimeHandler{service: services.OutpostContractRuntime},
@@ -1507,7 +1513,7 @@ func (h *oidcHandler) OIDCEndSession(c *gin.Context) {
 		CurrentSessionID:      accessCtx.SessionID,
 	}
 	if input.IDTokenHint == "" && input.PostLogoutRedirectURI == "" && input.CurrentSessionID != "" {
-		if !h.confirmOIDCLogout(c, input.CurrentSessionID) {
+		if !h.confirmOIDCLogout(c, principal, input.CurrentSessionID) {
 			return
 		}
 	}
@@ -1537,7 +1543,116 @@ func (h *oidcHandler) OIDCEndSession(c *gin.Context) {
 	c.Redirect(http.StatusFound, target.String())
 }
 
-func (h *oidcHandler) confirmOIDCLogout(c *gin.Context, sessionID string) bool {
+func strictHexColor(raw, fallback string) string {
+	value := strings.ToLower(strings.TrimSpace(raw))
+	if len(value) != 7 || value[0] != '#' {
+		return fallback
+	}
+	for i := 1; i < 7; i++ {
+		c := value[i]
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+			return fallback
+		}
+	}
+	return value
+}
+
+func buildOIDCLogoutThemeCSS(uiPrefs *domainidentity.UIPreferences) string {
+	type palette struct {
+		colorScheme  string
+		bg           string
+		paper        string
+		border       string
+		hairline     string
+		ink          string
+		text         string
+		muted        string
+		subtle       string
+		primary      string
+		primaryHover string
+		sky1         string
+		sky2         string
+		sky3         string
+		badgeBg      string
+		badgeBorder  string
+		shadow       string
+		skyAlpha     string
+	}
+	light := palette{
+		colorScheme: "light", bg: "#f4f4f4", paper: "#ffffff", border: "#e5e5e5", hairline: "rgba(29,29,31,.065)",
+		ink: "#000000", text: "#444444", muted: "#666666", subtle: "#76767d",
+		primary: "#1677ff", primaryHover: "#4096ff", sky1: "#1677ff", sky2: "#4096ff", sky3: "#38bdf8",
+		badgeBg: "color-mix(in srgb,var(--primary) 8%,transparent)", badgeBorder: "color-mix(in srgb,var(--primary) 18%,transparent)",
+		shadow: "0 12px 42px rgba(15,23,42,.14),0 1px 4px rgba(15,23,42,.06)", skyAlpha: "12%",
+	}
+	dark := palette{
+		colorScheme: "dark", bg: "#000000", paper: "#0a0a0a", border: "#2e2e2e", hairline: "rgba(148,163,184,.10)",
+		ink: "#ededed", text: "#c2cad5", muted: "#a0a9b6", subtle: "#7c8594",
+		primary: "#1668dc", primaryHover: "#3c89e8", sky1: "#1677ff", sky2: "#4096ff", sky3: "#38bdf8",
+		badgeBg: "color-mix(in srgb,var(--primary) 16%,transparent)", badgeBorder: "color-mix(in srgb,var(--primary) 28%,transparent)",
+		shadow: "0 16px 48px rgba(0,0,0,.58)", skyAlpha: "20%",
+	}
+	cardRadius, btnRadius := 14, 8
+	mode := "system"
+	if uiPrefs != nil {
+		if uiPrefs.ThemeMode == "light" || uiPrefs.ThemeMode == "dark" || uiPrefs.ThemeMode == "system" {
+			mode = uiPrefs.ThemeMode
+		}
+		if accent := strictHexColor(uiPrefs.AccentColor, ""); accent != "" {
+			light.primary, light.primaryHover = accent, accent
+			dark.primary, dark.primaryHover = accent, accent
+			light.sky1, light.sky2 = accent, accent
+			dark.sky1, dark.sky2 = accent, accent
+		}
+		light.bg = strictHexColor(uiPrefs.LightCanvasColor, light.bg)
+		dark.bg = strictHexColor(uiPrefs.DarkCanvasColor, dark.bg)
+		if uiPrefs.ThemeColors != nil {
+			lc := uiPrefs.ThemeColors.Light
+			light.paper = strictHexColor(lc.Surface, light.paper)
+			light.border = strictHexColor(lc.Border, light.border)
+			light.ink = strictHexColor(lc.Ink, light.ink)
+			light.text = strictHexColor(lc.Text, light.text)
+			light.muted = strictHexColor(lc.Muted, light.muted)
+			light.sky1 = strictHexColor(lc.Sky1, light.sky1)
+			light.sky2 = strictHexColor(lc.Sky2, light.sky2)
+			light.sky3 = strictHexColor(lc.Sky3, light.sky3)
+			dc := uiPrefs.ThemeColors.Dark
+			dark.paper = strictHexColor(dc.Surface, dark.paper)
+			dark.border = strictHexColor(dc.Border, dark.border)
+			dark.ink = strictHexColor(dc.Ink, dark.ink)
+			dark.text = strictHexColor(dc.Text, dark.text)
+			dark.muted = strictHexColor(dc.Muted, dark.muted)
+			dark.sky1 = strictHexColor(dc.Sky1, dark.sky1)
+			dark.sky2 = strictHexColor(dc.Sky2, dark.sky2)
+			dark.sky3 = strictHexColor(dc.Sky3, dark.sky3)
+		}
+		if uiPrefs.CornerRadius != nil && *uiPrefs.CornerRadius >= 4 && *uiPrefs.CornerRadius <= 20 {
+			r := *uiPrefs.CornerRadius
+			cardRadius = r + 4
+			btnRadius = (r*8 + 5) / 10
+			if btnRadius < 4 {
+				btnRadius = 4
+			}
+		}
+	}
+	vars := func(p palette) string {
+		return fmt.Sprintf(
+			`color-scheme:%s;--bg:%s;--paper:%s;--border:%s;--hairline:%s;--ink:%s;--text:%s;--muted:%s;--subtle:%s;--primary:%s;--primary-hover:%s;--sky1:%s;--sky2:%s;--sky3:%s;--badge-bg:%s;--badge-border:%s;--shadow:%s;--sky-alpha:%s;--card-radius:%dpx;--btn-radius:%dpx`,
+			p.colorScheme, p.bg, p.paper, p.border, p.hairline, p.ink, p.text, p.muted, p.subtle,
+			p.primary, p.primaryHover, p.sky1, p.sky2, p.sky3, p.badgeBg, p.badgeBorder, p.shadow, p.skyAlpha, cardRadius, btnRadius,
+		)
+	}
+	switch mode {
+	case "dark":
+		return `:root{` + vars(dark) + `}`
+	case "light":
+		return `:root{` + vars(light) + `}`
+	default:
+		return `:root{` + vars(light) + `}@media(prefers-color-scheme:dark){:root{` + vars(dark) + `}}`
+	}
+}
+
+func (h *oidcHandler) confirmOIDCLogout(c *gin.Context, principal domainidentity.Principal, sessionID string) bool {
 	const tokenField = "logout_confirmation"
 	confirmation, ok := h.logout.(oidcLogoutConfirmationService)
 	if !ok {
@@ -1550,7 +1665,18 @@ func (h *oidcHandler) confirmOIDCLogout(c *gin.Context, sessionID string) bool {
 			writeOIDCError(c, http.StatusServiceUnavailable, "server_error", "oidc logout confirmation is unavailable")
 			return false
 		}
+		var uiPrefs *domainidentity.UIPreferences
+		if h.uiPrefs != nil && strings.TrimSpace(principal.UserID) != "" {
+			uiPrefs, _ = h.uiPrefs.CurrentUIPreferences(c.Request.Context(), principal)
+		}
 		isEn := strings.HasPrefix(strings.ToLower(strings.TrimSpace(strings.Split(c.GetHeader("Accept-Language"), ",")[0])), "en")
+		if uiPrefs != nil {
+			if uiPrefs.LocaleCode == "en_US" {
+				isEn = true
+			} else if uiPrefs.LocaleCode == "zh_CN" {
+				isEn = false
+			}
+		}
 		langAttr, title, heading, desc, submitLabel, footer, copyright := "zh-CN", "确认退出登录", "确认退出 Soha 登录？", "确认后将退出当前浏览器中的 Soha 登录会话。", "确认退出登录", "Soha 统一身份认证 · OAuth 2.0 / OIDC", "© 2026 Soha 版权所有，由项目贡献者设计与开发。"
 		if isEn {
 			langAttr, title, heading, desc, submitLabel, footer, copyright = "en-US", "Confirm sign out", "Sign out of Soha?", "Confirming will end your current Soha session in this browser.", "Sign out", "Soha Identity · OAuth 2.0 / OIDC", "© 2026 Soha. Designed and built by project contributors."
@@ -1558,13 +1684,12 @@ func (h *oidcHandler) confirmOIDCLogout(c *gin.Context, sessionID string) bool {
 		c.Header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 		body := `<!doctype html><html lang="` + langAttr + `"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>` +
 			html.EscapeString(title) + ` · Soha</title><style>` +
-			`:root{color-scheme:light;--bg:#f4f4f4;--paper:#ffffff;--border:#e5e5e5;--hairline:rgba(29,29,31,.065);--ink:#000000;--text:#444444;--muted:#666666;--subtle:#76767d;--primary:#1677ff;--primary-hover:#4096ff;--badge-bg:rgba(22,119,255,.08);--badge-border:rgba(22,119,255,.18);--shadow:0 12px 42px rgba(15,23,42,.14),0 1px 4px rgba(15,23,42,.06)}` +
-			`@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#000000;--paper:#0a0a0a;--border:#2e2e2e;--hairline:rgba(148,163,184,.10);--ink:#ededed;--text:#c2cad5;--muted:#a0a9b6;--subtle:#7c8594;--primary:#1668dc;--primary-hover:#3c89e8;--badge-bg:rgba(22,119,255,.16);--badge-border:rgba(64,150,255,.28);--shadow:0 16px 48px rgba(0,0,0,.58)}}` +
-			`*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:grid;grid-template-rows:minmax(24px,1fr) auto minmax(24px,1fr);justify-items:center;row-gap:12px;min-height:100dvh;padding:20px clamp(16px,4vw,36px);background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}` +
-			`main{grid-row:2;width:min(100%,448px)}.card{display:grid;gap:18px;padding:32px;border-radius:14px;border:1px solid var(--border);background:var(--paper);box-shadow:var(--shadow);text-align:center}` +
+			buildOIDCLogoutThemeCSS(uiPrefs) +
+			`*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:grid;grid-template-rows:minmax(24px,1fr) auto minmax(24px,1fr);justify-items:center;row-gap:12px;min-height:100dvh;padding:20px clamp(16px,4vw,36px);background-color:var(--bg);background-image:radial-gradient(ellipse 65% 55% at 18% 20%,color-mix(in srgb,var(--sky1) var(--sky-alpha),transparent),transparent 70%),radial-gradient(ellipse 60% 50% at 84% 28%,color-mix(in srgb,var(--sky2) var(--sky-alpha),transparent),transparent 70%),radial-gradient(ellipse 55% 45% at 52% 88%,color-mix(in srgb,var(--sky3) var(--sky-alpha),transparent),transparent 72%);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}` +
+			`main{grid-row:2;width:min(100%,448px)}.card{display:grid;gap:18px;padding:32px;border-radius:var(--card-radius);border:1px solid var(--border);background:var(--paper);box-shadow:var(--shadow);text-align:center}` +
 			`.brand{display:flex;justify-content:center}.tile{width:48px;height:48px;border-radius:12px;background:var(--badge-bg);border:1px solid var(--badge-border);display:flex;align-items:center;justify-content:center}.tile svg{width:30px;height:30px;display:block}` +
 			`h1{margin:0;font-size:22px;font-weight:700;line-height:1.35;letter-spacing:-.02em;color:var(--ink)}p{margin:8px 0 0;font-size:13.5px;line-height:1.65;color:var(--muted)}` +
-			`button{width:100%;height:44px;border:0;border-radius:8px;background:var(--primary);color:#fff;font-size:14px;font-weight:600;cursor:pointer}button:hover{background:var(--primary-hover)}` +
+			`button{width:100%;height:44px;border:0;border-radius:var(--btn-radius);background:var(--primary);color:#fff;font-size:14px;font-weight:600;cursor:pointer}button:hover{filter:brightness(1.08)}` +
 			`footer{padding-top:12px;border-top:1px solid var(--hairline);font-size:12px;color:var(--subtle)}.cp{grid-row:3;align-self:end;font-size:12px;color:var(--text);text-align:center}` +
 			`</style></head><body><main><section class="card"><div class="brand"><span class="tile"><svg viewBox="0 0 400 400" aria-hidden="true"><g fill="var(--primary)"><path d="M52.00 114.55 L200.00 29.10 L348.00 114.55 L264.00 163.05 L264.00 200.00 L230.00 180.37 L230.00 143.42 L280.00 114.55 L200.00 68.36 L120.00 114.55 L170.00 143.42 L170.00 256.58 L120.00 285.45 L200.00 331.64 L280.00 285.45 L230.00 256.58 L264.00 236.95 L314.00 265.82 L314.00 171.13 L348.00 151.50 L348.00 285.45 L200.00 370.90 L52.00 285.45 L136.00 236.95 L136.00 163.05 L86.00 134.18 L86.00 228.87 L52.00 248.50 Z"/><path d="M200.00 180.00 L217.32 190.00 L217.32 210.00 L200.00 220.00 L182.68 210.00 L182.68 190.00 Z"/></g></svg></span></div>` +
 			`<div><h1>` + html.EscapeString(heading) + `</h1><p>` + html.EscapeString(desc) + `</p></div>` +

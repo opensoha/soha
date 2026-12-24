@@ -80,7 +80,7 @@ export function BrowserHandoffPage({
 
   useEffect(() => {
     if (handoff?.uiPreferences) {
-      applyServerUIPreferences(handoff.uiPreferences)
+      applyServerUIPreferences(handoff.uiPreferences, { replace: true })
     }
   }, [handoff?.uiPreferences])
 

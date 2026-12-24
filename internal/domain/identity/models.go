@@ -115,22 +115,23 @@ type LinkedIdentity struct {
 }
 
 type UserProfile struct {
-	UserID      string           `json:"userId"`
-	Username    string           `json:"username"`
-	DisplayName string           `json:"displayName"`
-	Email       string           `json:"email"`
-	Phone       string           `json:"phone,omitempty"`
-	AvatarURL   string           `json:"avatarUrl,omitempty"`
-	AvatarFit   string           `json:"avatarFit,omitempty"`
-	Status      string           `json:"status"`
-	Roles       []string         `json:"roles"`
-	Teams       []string         `json:"teams"`
-	Projects    []string         `json:"projects"`
-	Tags        []string         `json:"tags"`
-	Identities  []LinkedIdentity `json:"identities"`
-	Sessions    []SessionRecord  `json:"sessions"`
-	CreatedAt   *time.Time       `json:"createdAt,omitempty"`
-	LastLoginAt *time.Time       `json:"lastLoginAt,omitempty"`
+	UserID        string           `json:"userId"`
+	Username      string           `json:"username"`
+	DisplayName   string           `json:"displayName"`
+	Email         string           `json:"email"`
+	Phone         string           `json:"phone,omitempty"`
+	AvatarURL     string           `json:"avatarUrl,omitempty"`
+	AvatarFit     string           `json:"avatarFit,omitempty"`
+	Status        string           `json:"status"`
+	Roles         []string         `json:"roles"`
+	Teams         []string         `json:"teams"`
+	Projects      []string         `json:"projects"`
+	Tags          []string         `json:"tags"`
+	Identities    []LinkedIdentity `json:"identities"`
+	Sessions      []SessionRecord  `json:"sessions"`
+	UIPreferences *UIPreferences   `json:"uiPreferences,omitempty"`
+	CreatedAt     *time.Time       `json:"createdAt,omitempty"`
+	LastLoginAt   *time.Time       `json:"lastLoginAt,omitempty"`
 }
 
 type ProfileUpdate struct {

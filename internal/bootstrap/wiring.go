@@ -1878,6 +1878,7 @@ func wirePlatformRouteHandlers(dependencies *apiRoutes.Dependencies, cfg cfgpkg.
 		OIDCClients:            core.identityProviderService,
 		OIDC:                   core.identityProviderService,
 		OIDCLogout:             core.identityProviderService,
+		UIPreferences:          core.identityService,
 		SAML:                   core.identityProviderService,
 		Proxy:                  core.identityProviderService,
 		OutpostContractRuntime: core.identityProviderService,
