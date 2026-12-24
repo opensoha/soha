@@ -14,6 +14,7 @@ import { UserProfilePage } from './user-profile-page'
 
 const apiMocks = vi.hoisted(() => ({
   get: vi.fn(),
+  getEnvelope: vi.fn(),
   post: vi.fn(),
   put: vi.fn(),
   delete: vi.fn(),
@@ -76,6 +77,9 @@ beforeAll(() => {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  apiMocks.getEnvelope.mockImplementation((path: string, config?: unknown) =>
+    apiMocks.get(path, config),
+  )
   usePreferencesStore.setState({ localeCode: 'zh_CN', drawerPresentation: 'split-card' })
   useAuthStore.setState({
     user: {

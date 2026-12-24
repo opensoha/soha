@@ -133,6 +133,60 @@ func (r *Repository) RevokeOIDCUserGrant(ctx context.Context, userID, clientID s
 	return nil
 }
 
+func (r *Repository) RevokeOIDCUserGrantAndSessions(ctx context.Context, userID, clientID string, now time.Time) ([]domainprovider.OIDCSession, error) {
+	userID = strings.TrimSpace(userID)
+	clientID = strings.TrimSpace(clientID)
+	if userID == "" || clientID == "" {
+		return nil, fmt.Errorf("%w: oidc user grant not found", apperrors.ErrNotFound)
+	}
+	var sessions []domainprovider.OIDCSession
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		result := tx.Exec(`
+			UPDATE identity_oidc_user_grants
+			SET revoked_at = COALESCE(revoked_at, ?), updated_at = ?
+			WHERE user_id = ? AND client_id = ? AND revoked_at IS NULL
+		`, now.UTC(), now.UTC(), userID, clientID)
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return fmt.Errorf("%w: oidc user grant not found", apperrors.ErrNotFound)
+		}
+		var err error
+		sessions, err = revokeOIDCSessionsQuery(tx, `
+			UPDATE identity_oidc_sessions
+			SET revoked_at = ?
+			WHERE user_id = ? AND client_id = ? AND revoked_at IS NULL AND expires_at > ?
+			RETURNING id, provider_id, client_id, user_id, platform_session_id, authorization_code_id,
+			          platform_session_bound, offline_access, COALESCE(host(authorization_source_ip), ''), scopes,
+			          auth_time, expires_at, last_seen_at, revoked_at, created_at
+		`, now.UTC(), now.UTC(), userID, clientID, now.UTC())
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return sessions, nil
+}
+
+func (r *Repository) ListActiveOIDCSessionsByUser(ctx context.Context, userID string, now time.Time) ([]domainprovider.OIDCSession, error) {
+	userID = strings.TrimSpace(userID)
+	if userID == "" {
+		return nil, nil
+	}
+	rows, err := r.db.WithContext(ctx).Raw(`
+		SELECT id, provider_id, client_id, user_id, platform_session_id, authorization_code_id,
+		       platform_session_bound, offline_access, COALESCE(host(authorization_source_ip), ''), scopes,
+		       auth_time, expires_at, last_seen_at, revoked_at, created_at
+		FROM identity_oidc_sessions
+		WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?
+	`, userID, now.UTC()).Rows()
+	if err != nil {
+		return nil, err
+	}
+	return scanOIDCSessionRows(rows)
+}
+
 func (r *Repository) CreateOIDCConsentRequest(ctx context.Context, item domainprovider.OIDCConsentRequest) error {
 	scopes, err := marshalJSON(item.Scopes)
 	if err != nil {
@@ -227,6 +281,32 @@ func (r *Repository) ConsumeOIDCConsentRequest(ctx context.Context, tokenHash, u
 	return item, nil
 }
 
+func revokeOIDCSessionsQuery(tx *gorm.DB, updateSQL string, now time.Time, args ...any) ([]domainprovider.OIDCSession, error) {
+	rows, err := tx.Raw(updateSQL, args...).Rows()
+	if err != nil {
+		return nil, err
+	}
+	sessions, err := scanOIDCSessionRows(rows)
+	if err != nil {
+		return nil, err
+	}
+	if len(sessions) == 0 {
+		return nil, nil
+	}
+	sessionIDs := make([]string, 0, len(sessions))
+	for _, s := range sessions {
+		sessionIDs = append(sessionIDs, s.ID)
+	}
+	if err := tx.Exec(`
+		UPDATE identity_oidc_refresh_tokens
+		SET revoked_at = COALESCE(revoked_at, ?)
+		WHERE session_id IN ? AND revoked_at IS NULL
+	`, now, sessionIDs).Error; err != nil {
+		return nil, err
+	}
+	return sessions, nil
+}
+
 func (r *Repository) RevokeOIDCSessionsByPlatformSession(ctx context.Context, platformSessionID string, now time.Time) ([]domainprovider.OIDCSession, error) {
 	platformSessionID = strings.TrimSpace(platformSessionID)
 	if platformSessionID == "" {
@@ -234,37 +314,16 @@ func (r *Repository) RevokeOIDCSessionsByPlatformSession(ctx context.Context, pl
 	}
 	var sessions []domainprovider.OIDCSession
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		rows, err := tx.Raw(`
-			SELECT id, provider_id, client_id, user_id, platform_session_id, authorization_code_id,
-			       platform_session_bound, offline_access, COALESCE(host(authorization_source_ip), ''), scopes,
-			       auth_time, expires_at, last_seen_at, revoked_at, created_at
-			FROM identity_oidc_sessions
-			WHERE platform_session_id = ? AND revoked_at IS NULL AND expires_at > ?
-		`, platformSessionID, now.UTC()).Rows()
-		if err != nil {
-			return err
-		}
-		sessions, err = scanOIDCSessionRows(rows)
-		if err != nil {
-			return err
-		}
-		if len(sessions) == 0 {
-			return nil
-		}
-		if err := tx.Exec(`
+		var err error
+		sessions, err = revokeOIDCSessionsQuery(tx, `
 			UPDATE identity_oidc_sessions
-			SET revoked_at = COALESCE(revoked_at, ?)
-			WHERE platform_session_id = ? AND revoked_at IS NULL
-		`, now.UTC(), platformSessionID).Error; err != nil {
-			return err
-		}
-		return tx.Exec(`
-			UPDATE identity_oidc_refresh_tokens
-			SET revoked_at = COALESCE(revoked_at, ?)
-			WHERE session_id IN (
-				SELECT id FROM identity_oidc_sessions WHERE platform_session_id = ?
-			) AND revoked_at IS NULL
-		`, now.UTC(), platformSessionID).Error
+			SET revoked_at = ?
+			WHERE platform_session_id = ? AND offline_access = FALSE AND revoked_at IS NULL AND expires_at > ?
+			RETURNING id, provider_id, client_id, user_id, platform_session_id, authorization_code_id,
+			          platform_session_bound, offline_access, COALESCE(host(authorization_source_ip), ''), scopes,
+			          auth_time, expires_at, last_seen_at, revoked_at, created_at
+		`, now.UTC(), now.UTC(), platformSessionID, now.UTC())
+		return err
 	})
 	if err != nil {
 		return nil, err
@@ -280,37 +339,16 @@ func (r *Repository) RevokeOIDCSessionsByUserAndClient(ctx context.Context, user
 	}
 	var sessions []domainprovider.OIDCSession
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		rows, err := tx.Raw(`
-			SELECT id, provider_id, client_id, user_id, platform_session_id, authorization_code_id,
-			       platform_session_bound, offline_access, COALESCE(host(authorization_source_ip), ''), scopes,
-			       auth_time, expires_at, last_seen_at, revoked_at, created_at
-			FROM identity_oidc_sessions
-			WHERE user_id = ? AND client_id = ? AND revoked_at IS NULL AND expires_at > ?
-		`, userID, clientID, now.UTC()).Rows()
-		if err != nil {
-			return err
-		}
-		sessions, err = scanOIDCSessionRows(rows)
-		if err != nil {
-			return err
-		}
-		if len(sessions) == 0 {
-			return nil
-		}
-		if err := tx.Exec(`
+		var err error
+		sessions, err = revokeOIDCSessionsQuery(tx, `
 			UPDATE identity_oidc_sessions
-			SET revoked_at = COALESCE(revoked_at, ?)
-			WHERE user_id = ? AND client_id = ? AND revoked_at IS NULL
-		`, now.UTC(), userID, clientID).Error; err != nil {
-			return err
-		}
-		return tx.Exec(`
-			UPDATE identity_oidc_refresh_tokens
-			SET revoked_at = COALESCE(revoked_at, ?)
-			WHERE session_id IN (
-				SELECT id FROM identity_oidc_sessions WHERE user_id = ? AND client_id = ?
-			) AND revoked_at IS NULL
-		`, now.UTC(), userID, clientID).Error
+			SET revoked_at = ?
+			WHERE user_id = ? AND client_id = ? AND revoked_at IS NULL AND expires_at > ?
+			RETURNING id, provider_id, client_id, user_id, platform_session_id, authorization_code_id,
+			          platform_session_bound, offline_access, COALESCE(host(authorization_source_ip), ''), scopes,
+			          auth_time, expires_at, last_seen_at, revoked_at, created_at
+		`, now.UTC(), now.UTC(), userID, clientID, now.UTC())
+		return err
 	})
 	if err != nil {
 		return nil, err
@@ -325,37 +363,16 @@ func (r *Repository) RevokeOIDCSessionsByUser(ctx context.Context, userID string
 	}
 	var sessions []domainprovider.OIDCSession
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		rows, err := tx.Raw(`
-			SELECT id, provider_id, client_id, user_id, platform_session_id, authorization_code_id,
-			       platform_session_bound, offline_access, COALESCE(host(authorization_source_ip), ''), scopes,
-			       auth_time, expires_at, last_seen_at, revoked_at, created_at
-			FROM identity_oidc_sessions
-			WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?
-		`, userID, now.UTC()).Rows()
-		if err != nil {
-			return err
-		}
-		sessions, err = scanOIDCSessionRows(rows)
-		if err != nil {
-			return err
-		}
-		if len(sessions) == 0 {
-			return nil
-		}
-		if err := tx.Exec(`
+		var err error
+		sessions, err = revokeOIDCSessionsQuery(tx, `
 			UPDATE identity_oidc_sessions
-			SET revoked_at = COALESCE(revoked_at, ?)
-			WHERE user_id = ? AND revoked_at IS NULL
-		`, now.UTC(), userID).Error; err != nil {
-			return err
-		}
-		return tx.Exec(`
-			UPDATE identity_oidc_refresh_tokens
-			SET revoked_at = COALESCE(revoked_at, ?)
-			WHERE session_id IN (
-				SELECT id FROM identity_oidc_sessions WHERE user_id = ?
-			) AND revoked_at IS NULL
-		`, now.UTC(), userID).Error
+			SET revoked_at = ?
+			WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?
+			RETURNING id, provider_id, client_id, user_id, platform_session_id, authorization_code_id,
+			          platform_session_bound, offline_access, COALESCE(host(authorization_source_ip), ''), scopes,
+			          auth_time, expires_at, last_seen_at, revoked_at, created_at
+		`, now.UTC(), now.UTC(), userID, now.UTC())
+		return err
 	})
 	if err != nil {
 		return nil, err

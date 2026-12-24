@@ -1220,12 +1220,25 @@ func (h *oidcHandler) OIDCAuthorize(c *gin.Context) {
 	c.Redirect(http.StatusFound, target.String())
 }
 
+func requireInteractiveOIDCSession(c *gin.Context) (domainidentity.AccessContext, bool) {
+	accessCtx := apiMiddleware.AccessContextFromContext(c)
+	if accessCtx.TokenKind != "session_access" || strings.TrimSpace(accessCtx.SessionID) == "" || (accessCtx.SubjectType != "" && accessCtx.SubjectType != "user") {
+		writeError(c, fmt.Errorf("%w: interactive browser session required", apperrors.ErrAccessDenied))
+		return domainidentity.AccessContext{}, false
+	}
+	return accessCtx, true
+}
+
 func (h *oidcHandler) InspectOIDCConsent(c *gin.Context) {
 	setOIDCNoStoreHeaders(c, true)
 	if h.consent == nil {
 		writeError(c, fmt.Errorf("%w: oidc consent service is not configured", apperrors.ErrUnsupportedOperation))
 		return
 	}
+	if _, ok := requireInteractiveOIDCSession(c); !ok {
+		return
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 8<<10)
 	var req struct {
 		ConsentToken string `json:"consentToken"`
 	}
@@ -1247,11 +1260,17 @@ func (h *oidcHandler) DecideOIDCConsent(c *gin.Context) {
 		writeError(c, fmt.Errorf("%w: oidc consent service is not configured", apperrors.ErrUnsupportedOperation))
 		return
 	}
+	accessCtx, ok := requireInteractiveOIDCSession(c)
+	if !ok {
+		return
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 8<<10)
 	var req domainprovider.OIDCConsentDecisionInput
 	if err := c.ShouldBindJSON(&req); err != nil {
 		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid consent decision payload")
 		return
 	}
+	req.PlatformSessionID = strings.TrimSpace(accessCtx.SessionID)
 	item, err := h.consent.DecideOIDCConsent(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), req)
 	if err != nil {
 		writeError(c, err)
@@ -1265,6 +1284,9 @@ func (h *oidcHandler) ListAuthorizedApps(c *gin.Context) {
 		writeError(c, fmt.Errorf("%w: oidc consent service is not configured", apperrors.ErrUnsupportedOperation))
 		return
 	}
+	if _, ok := requireInteractiveOIDCSession(c); !ok {
+		return
+	}
 	items, err := h.consent.ListUserOIDCGrants(c.Request.Context(), apiMiddleware.PrincipalFromContext(c))
 	if err != nil {
 		writeError(c, err)
@@ -1276,6 +1298,9 @@ func (h *oidcHandler) ListAuthorizedApps(c *gin.Context) {
 func (h *oidcHandler) RevokeAuthorizedApp(c *gin.Context) {
 	if h.consent == nil {
 		writeError(c, fmt.Errorf("%w: oidc consent service is not configured", apperrors.ErrUnsupportedOperation))
+		return
+	}
+	if _, ok := requireInteractiveOIDCSession(c); !ok {
 		return
 	}
 	if err := h.consent.RevokeUserOIDCGrant(c.Request.Context(), issuerFromRequest(c, h.accessURL), apiMiddleware.PrincipalFromContext(c), c.Param("clientID")); err != nil {

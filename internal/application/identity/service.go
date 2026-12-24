@@ -1027,6 +1027,18 @@ func (s *Service) ChangeCurrentPassword(ctx context.Context, principal domainide
 		}
 	}
 	if revoker, ok := s.sessionAdmin.(interface {
+		RevokeOtherSessionsByUserIDReturning(context.Context, string, string) ([]string, error)
+	}); ok {
+		revokedIDs, err := revoker.RevokeOtherSessionsByUserIDReturning(ctx, userID, input.CurrentSessionID)
+		if err != nil {
+			return fmt.Errorf("revoke other sessions after password change: %w", err)
+		}
+		if s.sessionRevokedHook != nil {
+			for _, sid := range revokedIDs {
+				s.sessionRevokedHook(ctx, userID, sid)
+			}
+		}
+	} else if revoker, ok := s.sessionAdmin.(interface {
 		RevokeOtherSessionsByUserID(context.Context, string, string) error
 	}); ok {
 		if err := revoker.RevokeOtherSessionsByUserID(ctx, userID, input.CurrentSessionID); err != nil {

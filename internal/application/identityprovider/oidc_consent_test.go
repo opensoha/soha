@@ -196,3 +196,46 @@ func TestAuthorizeConsentPolicyAndGrantLifecycle(t *testing.T) {
 		t.Fatalf("expected 0 grants after revoke, got %+v err=%v", appsAfter, err)
 	}
 }
+
+func TestDecideOIDCConsentEnforcesPlatformSessionBindingWithoutConsuming(t *testing.T) {
+	repo := newMemoryRepo(t)
+	users := &memoryUsers{}
+	service := New(repo, users, nil, &oidcSecretAuditRecorder{}, "test-encryption-key-32-bytes-long")
+	ctx := context.Background()
+	principal := users.principal()
+	challenge := "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+	repo.client.ConsentPolicy = domainprovider.OIDCConsentPolicyAlways
+
+	_, err := service.Authorize(ctx, "https://auth.example.com", principal, domainprovider.AuthorizeInput{
+		ResponseType:        "code",
+		ClientID:            repo.client.ClientID,
+		RedirectURI:         repo.client.RedirectURIs[0],
+		Scope:               "openid profile",
+		State:               "s-bind",
+		CodeChallenge:       challenge,
+		CodeChallengeMethod: "S256",
+		PlatformSessionID:   "platform-1",
+	})
+	var consentErr *domainprovider.AuthorizeConsentError
+	if !errors.As(err, &consentErr) || consentErr.ConsentToken == "" {
+		t.Fatalf("expected AuthorizeConsentError, got %v", err)
+	}
+
+	if _, err := service.DecideOIDCConsent(ctx, principal, domainprovider.OIDCConsentDecisionInput{
+		ConsentToken:      consentErr.ConsentToken,
+		Decision:          "approve",
+		PlatformSessionID: "platform-other",
+	}); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("mismatched PlatformSessionID expected ErrAccessDenied, got %v", err)
+	}
+
+	// Token must remain unconsumed for the rightful session.
+	decision, err := service.DecideOIDCConsent(ctx, principal, domainprovider.OIDCConsentDecisionInput{
+		ConsentToken:      consentErr.ConsentToken,
+		Decision:          "approve",
+		PlatformSessionID: "platform-1",
+	})
+	if err != nil || decision.Status != "approved" {
+		t.Fatalf("matching PlatformSessionID approve failed: %+v err=%v", decision, err)
+	}
+}

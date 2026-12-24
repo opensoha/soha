@@ -504,8 +504,9 @@ type OIDCConsentView struct {
 }
 
 type OIDCConsentDecisionInput struct {
-	ConsentToken string `json:"consentToken"`
-	Decision     string `json:"decision"`
+	ConsentToken      string `json:"consentToken"`
+	Decision          string `json:"decision"`
+	PlatformSessionID string `json:"-"`
 }
 
 type OIDCConsentDecisionResult struct {

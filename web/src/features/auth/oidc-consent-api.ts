@@ -164,7 +164,7 @@ export async function decideOIDCConsent(
 }
 
 export async function listAuthorizedApps(signal?: AbortSignal) {
-  const response = await api.get<{ items: OIDCAuthorizedApp[] }>(
+  const response = await api.getEnvelope<{ items: OIDCAuthorizedApp[] }>(
     '/auth/profile/authorized-apps',
     signal ? { signal } : undefined,
   )

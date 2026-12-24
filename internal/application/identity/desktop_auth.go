@@ -362,6 +362,30 @@ func (s *Service) CreateDesktopAuthAttempt(ctx context.Context, input domainiden
 	return domainidentity.DesktopAuthAttempt{AttemptID: attemptID, ExpiresAt: expiresAt}, nil
 }
 
+// DesktopAuthAttemptProviderKind peeks the attempt without consuming it so the
+// HTTP handler can set SameSite=None for cross-site SAML POST callbacks or skip
+// the federation transaction cookie for Soha Web PKCE.
+func (s *Service) DesktopAuthAttemptProviderKind(ctx context.Context, attemptID string) (providerID string, isSAML bool) {
+	attemptID = strings.TrimSpace(attemptID)
+	if attemptID == "" || len(attemptID) > desktopAuthMaxAttemptIDBytes || s.ephemeralTokens == nil {
+		return "", false
+	}
+	token, err := s.ephemeralTokens.GetEphemeralToken(ctx, attemptID, desktopAuthAttemptKind)
+	if err != nil {
+		return "", false
+	}
+	providerID, _ = token.Payload["providerId"].(string)
+	providerID = strings.TrimSpace(providerID)
+	if providerID == "" || providerID == DesktopAuthSohaWebProviderID {
+		return providerID, false
+	}
+	provider, err := s.resolveLoginProvider(ctx, providerID)
+	if err != nil {
+		return providerID, false
+	}
+	return providerID, strings.EqualFold(provider.Type, "saml")
+}
+
 func (s *Service) BeginDesktopAuthAttempt(ctx context.Context, attemptID string) (string, error) {
 	return s.BeginDesktopAuthAttemptWithOrigin(ctx, attemptID, "")
 }

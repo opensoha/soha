@@ -242,11 +242,16 @@ export function useUIPreferencesSync() {
   const hydratedUserRef = useRef<string | null>(null)
   const lastSyncedSignatureRef = useRef<string | null>(null)
 
+  const isAuthenticated = Boolean(accessToken)
+
   // Hydrate or bootstrap per-user UI preferences when authenticated session starts.
   useEffect(() => {
-    if (!accessToken || !userId) {
+    if (!isAuthenticated || !userId) {
       hydratedUserRef.current = null
       lastSyncedSignatureRef.current = null
+      return
+    }
+    if (hydratedUserRef.current === userId) {
       return
     }
     let cancelled = false
@@ -287,11 +292,11 @@ export function useUIPreferencesSync() {
     return () => {
       cancelled = true
     }
-  }, [accessToken, userId])
+  }, [isAuthenticated, userId])
 
   // Debounce pushing local Appearance & Palette / Locale edits back to Soha Core.
   useEffect(() => {
-    if (!accessToken || !userId || hydratedUserRef.current !== userId) return
+    if (!isAuthenticated || !userId || hydratedUserRef.current !== userId) return
     const current: ServerUIPreferences = {
       themeMode,
       localeCode,
@@ -317,9 +322,9 @@ export function useUIPreferencesSync() {
     }
   }, [
     accentColor,
-    accessToken,
     cornerRadius,
     darkCanvasColor,
+    isAuthenticated,
     lightCanvasColor,
     localeCode,
     themeColors,

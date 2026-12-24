@@ -106,7 +106,7 @@ export const providerPortalApi = {
     )
   },
   mfaCredentials: async () => {
-    const response = await api.get<{ items: MFACredential[] }>('/identity/mfa/credentials')
+    const response = await api.getEnvelope<{ items: MFACredential[] }>('/identity/mfa/credentials')
     return response.items ?? []
   },
   revokeMFACredential: async (credentialId: string): Promise<void> => {

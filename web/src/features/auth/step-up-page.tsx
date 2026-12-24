@@ -5,6 +5,7 @@ import { providerPortalMFA, requestPasskeyAssertion } from '@/features/provider-
 import { localeText } from '@/i18n'
 import { isApiError } from '@/services/api-error'
 import { usePreferencesStore } from '@/stores/preferences-store'
+import { appBrowserPath } from '@/utils/app-base'
 import type { MFACredential } from '@opensoha/contracts/gen/ts/sohaapi'
 import { Button, Form, Input, Spin } from 'antd'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -73,7 +74,7 @@ export function StepUpPage() {
 
   const completeNavigation = () => {
     if (shouldUseDocumentNavigation(safeReturnTo)) {
-      window.location.assign(safeReturnTo)
+      window.location.assign(appBrowserPath(safeReturnTo))
       return
     }
     navigate(safeReturnTo, { replace: true })

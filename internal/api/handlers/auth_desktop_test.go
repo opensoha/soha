@@ -24,6 +24,8 @@ type desktopStubIdentityService struct {
 	beginAttemptID    string
 	beginURL          string
 	beginErr          error
+	providerID        string
+	providerIsSAML    bool
 	exchangeAttemptID string
 	exchangeCode      string
 	exchangeVerifier  string
@@ -39,6 +41,10 @@ func (s *desktopStubIdentityService) CreateDesktopAuthAttempt(_ context.Context,
 func (s *desktopStubIdentityService) BeginDesktopAuthAttempt(_ context.Context, attemptID string) (string, error) {
 	s.beginAttemptID = attemptID
 	return s.beginURL, s.beginErr
+}
+
+func (s *desktopStubIdentityService) DesktopAuthAttemptProviderKind(_ context.Context, _ string) (string, bool) {
+	return s.providerID, s.providerIsSAML
 }
 
 func (s *desktopStubIdentityService) ConsumeDesktopAuthAttempt(_ context.Context, attemptID, code, verifier string) (domainidentity.AuthResult, error) {
@@ -226,4 +232,63 @@ func TestExchangeDesktopAuthAttemptDoesNotSetBrowserAuthCookies(t *testing.T) {
 	if got := recorder.Header().Get("Cache-Control"); !strings.Contains(got, "no-store") {
 		t.Fatalf("Cache-Control = %q, want no-store", got)
 	}
+}
+
+func TestStartDesktopAuthAttemptCookiePolicyByProviderKind(t *testing.T) {
+	t.Run("saml sets SameSite=None federation cookie", func(t *testing.T) {
+		service := &desktopStubIdentityService{
+			beginURL:       "https://idp.example/sso",
+			providerID:     "saml-corp",
+			providerIsSAML: true,
+		}
+		handler := NewAuthHandler(service, nil, cfgpkg.AuthConfig{})
+		router := gin.New()
+		router.Use(apiMiddleware.TrustedRequestTLS([]string{"127.0.0.1/32"}))
+		router.GET("/api/v1/auth/desktop/attempts/:attemptID/start", handler.StartDesktopAuthAttempt)
+		recorder := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/auth/desktop/attempts/attempt-saml/start", nil)
+		req.RemoteAddr = "127.0.0.1:50000"
+		req.Header.Set("X-Forwarded-Proto", "https")
+
+		router.ServeHTTP(recorder, req)
+
+		if recorder.Code != http.StatusTemporaryRedirect {
+			t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
+		}
+		var found *http.Cookie
+		for _, ck := range recorder.Result().Cookies() {
+			if ck.Name == hostFederationTxCookieName {
+				found = ck
+				break
+			}
+		}
+		if found == nil {
+			t.Fatalf("expected %s cookie for SAML, got %#v", hostFederationTxCookieName, recorder.Result().Cookies())
+		}
+		if found.SameSite != http.SameSiteNoneMode || !found.Secure {
+			t.Fatalf("SAML federation cookie = %#v, want SameSite=None and Secure", found)
+		}
+	})
+
+	t.Run("soha skips federation tx cookie", func(t *testing.T) {
+		service := &desktopStubIdentityService{
+			beginURL:       "/auth/device?attempt=attempt-soha",
+			providerID:     "soha",
+			providerIsSAML: false,
+		}
+		handler := NewAuthHandler(service, nil, cfgpkg.AuthConfig{})
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Request = httptest.NewRequest(http.MethodGet, "/api/v1/auth/desktop/attempts/attempt-soha/start", nil)
+		ctx.Params = gin.Params{{Key: "attemptID", Value: "attempt-soha"}}
+
+		handler.StartDesktopAuthAttempt(ctx)
+
+		if recorder.Code != http.StatusTemporaryRedirect {
+			t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
+		}
+		if cookies := recorder.Result().Cookies(); len(cookies) != 0 {
+			t.Fatalf("expected no federation cookie for soha provider, got %#v", cookies)
+		}
+	})
 }

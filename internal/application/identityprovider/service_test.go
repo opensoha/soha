@@ -2192,7 +2192,7 @@ func (r *memoryRepo) RevokeOIDCSessionsByPlatformSession(_ context.Context, plat
 	}
 	revoked := make([]domainprovider.OIDCSession, 0)
 	for id, session := range r.sessions {
-		if session.PlatformSessionID == platformSessionID && session.RevokedAt == nil && session.ExpiresAt.After(now) {
+		if session.PlatformSessionID == platformSessionID && !session.OfflineAccess && session.RevokedAt == nil && session.ExpiresAt.After(now) {
 			when := now
 			session.RevokedAt = &when
 			r.sessions[id] = session
@@ -2206,6 +2206,23 @@ func (r *memoryRepo) RevokeOIDCSessionsByPlatformSession(_ context.Context, plat
 		}
 	}
 	return revoked, nil
+}
+
+func (r *memoryRepo) ListActiveOIDCSessionsByUser(_ context.Context, userID string, now time.Time) ([]domainprovider.OIDCSession, error) {
+	out := make([]domainprovider.OIDCSession, 0)
+	for _, session := range r.sessions {
+		if session.UserID == userID && session.RevokedAt == nil && session.ExpiresAt.After(now) {
+			out = append(out, session)
+		}
+	}
+	return out, nil
+}
+
+func (r *memoryRepo) RevokeOIDCUserGrantAndSessions(ctx context.Context, userID, clientID string, now time.Time) ([]domainprovider.OIDCSession, error) {
+	if err := r.RevokeOIDCUserGrant(ctx, userID, clientID, now); err != nil {
+		return nil, err
+	}
+	return r.RevokeOIDCSessionsByUserAndClient(ctx, userID, clientID, now)
 }
 
 func (r *memoryRepo) RevokeOIDCSessionsByUserAndClient(_ context.Context, userID, clientID string, now time.Time) ([]domainprovider.OIDCSession, error) {

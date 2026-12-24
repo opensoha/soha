@@ -50,6 +50,10 @@ var authStateCleanupTargets = []authStateCleanupTarget{
 		query: `DELETE FROM public.identity_authorization_codes WHERE expires_at <= ?`,
 		grace: authCodeReplayGrace,
 	},
+	{
+		name:  "identity_oidc_consent_requests",
+		query: `DELETE FROM public.identity_oidc_consent_requests WHERE expires_at <= ?`,
+	},
 }
 
 func startAuthStateCleanup(ctx context.Context, db *gorm.DB, logger *zap.Logger) <-chan struct{} {

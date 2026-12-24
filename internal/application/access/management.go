@@ -53,7 +53,8 @@ type ManagementService struct {
 	permissions             *PermissionResolver
 	audit                   AuditRecorder
 	operations              OperationRecorder
-	userSessionsRevokedHook func(context.Context, string)
+	userSessionsRevokedHook        func(context.Context, string)
+	prepareUserDeletionBackchannel func(context.Context, string) func(context.Context)
 }
 
 func (s *ManagementService) SetUserSessionRevocationHook(hook func(context.Context, string)) {
@@ -61,6 +62,13 @@ func (s *ManagementService) SetUserSessionRevocationHook(hook func(context.Conte
 		return
 	}
 	s.userSessionsRevokedHook = hook
+}
+
+func (s *ManagementService) SetUserDeletionBackchannelHook(hook func(context.Context, string) func(context.Context)) {
+	if s == nil {
+		return
+	}
+	s.prepareUserDeletionBackchannel = hook
 }
 
 func NewManagement(users UserManager, policies PolicyManager, permissions *PermissionResolver, audit AuditRecorder, operations OperationRecorder) *ManagementService {
@@ -395,10 +403,16 @@ func (s *ManagementService) DeleteUser(ctx context.Context, principal domainiden
 	if strings.TrimSpace(userID) == "" {
 		return fmt.Errorf("%w: user id is required", apperrors.ErrInvalidArgument)
 	}
+	var dispatchDeletedBackchannel func(context.Context)
+	if s.prepareUserDeletionBackchannel != nil {
+		dispatchDeletedBackchannel = s.prepareUserDeletionBackchannel(ctx, userID)
+	}
 	if err := normalizeWriteError(s.users.DeleteUser(ctx, userID)); err != nil {
 		return err
 	}
-	if s.userSessionsRevokedHook != nil {
+	if dispatchDeletedBackchannel != nil {
+		dispatchDeletedBackchannel(ctx)
+	} else if s.userSessionsRevokedHook != nil {
 		s.userSessionsRevokedHook(ctx, userID)
 	}
 	s.recordWriteLogs(ctx, principal, "access.user.delete", "User", userID, userID, "deleted user")

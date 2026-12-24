@@ -19,6 +19,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -85,9 +86,11 @@ type Service struct {
 	jwksCache             *jwksCacheState
 	proxyMem                  *proxyMemoryStore
 	backchannelClient         *http.Client
+	defaultBackchannelClient  *http.Client
 	backchannelSync           bool
 	backchannelFallbackIssuer string
 	backchannelSem            chan struct{}
+	backchannelInitOnce       *sync.Once
 }
 
 func (s *Service) SetPublicAccessURL(accessURL func() string) { s.publicAccessURL = accessURL }
@@ -106,24 +109,32 @@ func (s *Service) SetOutpostSigningKey(keyID string, key ed25519.PrivateKey) {
 }
 
 func New(repo domainprovider.Repository, users UserRepository, permissions *appaccess.PermissionResolver, audit AuditRecorder, encryptionKey string) *Service {
+	var once sync.Once
 	return &Service{
-		repo:          repo,
-		users:         users,
-		permissions:   permissions,
-		audit:         audit,
-		encryptionKey: strings.TrimSpace(encryptionKey),
-		jwksCache:     &jwksCacheState{},
+		repo:                     repo,
+		users:                    users,
+		permissions:              permissions,
+		audit:                    audit,
+		encryptionKey:            strings.TrimSpace(encryptionKey),
+		jwksCache:                &jwksCacheState{},
+		backchannelSem:           make(chan struct{}, maxBackchannelConcurrency),
+		defaultBackchannelClient: newDefaultBackchannelHTTPClient(),
+		backchannelInitOnce:      &once,
 	}
 }
 
 func NewWithEncryptionKeys(repo domainprovider.Repository, users UserRepository, permissions *appaccess.PermissionResolver, audit AuditRecorder, encryptionKeys keyring.Ring) *Service {
+	var once sync.Once
 	return &Service{
-		repo:           repo,
-		users:          users,
-		permissions:    permissions,
-		audit:          audit,
-		encryptionKeys: encryptionKeys,
-		jwksCache:      &jwksCacheState{},
+		repo:                     repo,
+		users:                    users,
+		permissions:              permissions,
+		audit:                    audit,
+		encryptionKeys:           encryptionKeys,
+		jwksCache:                &jwksCacheState{},
+		backchannelSem:           make(chan struct{}, maxBackchannelConcurrency),
+		defaultBackchannelClient: newDefaultBackchannelHTTPClient(),
+		backchannelInitOnce:      &once,
 	}
 }
 
@@ -900,7 +911,7 @@ func (s *Service) EndSession(ctx context.Context, issuer string, input domainpro
 	hint := strings.TrimSpace(input.IDTokenHint)
 	redirectURI := strings.TrimSpace(input.PostLogoutRedirectURI)
 	if hint == "" {
-		return s.endSessionWithoutHint(ctx, redirectURI, input.CurrentSessionID)
+		return s.endSessionWithoutHint(ctx, issuer, redirectURI, input.CurrentSessionID)
 	}
 	claims, err := s.parseOIDCToken(ctx, issuer, hint, domainprovider.TokenTypeID, false, true)
 	if err != nil {
@@ -928,7 +939,7 @@ func (s *Service) EndSession(ctx context.Context, issuer string, input domainpro
 	}, nil
 }
 
-func (s *Service) endSessionWithoutHint(ctx context.Context, redirectURI, currentSessionID string) (domainprovider.EndSessionResult, error) {
+func (s *Service) endSessionWithoutHint(ctx context.Context, issuer, redirectURI, currentSessionID string) (domainprovider.EndSessionResult, error) {
 	if redirectURI != "" {
 		return domainprovider.EndSessionResult{}, oauthInvalidRequestError("id_token_hint is required with post_logout_redirect_uri")
 	}
@@ -939,7 +950,7 @@ func (s *Service) endSessionWithoutHint(ctx context.Context, redirectURI, curren
 	if err := s.revokePlatformSessionIfPresent(ctx, currentSessionID); err != nil {
 		return domainprovider.EndSessionResult{}, err
 	}
-	s.dispatchBackchannelLogouts(ctx, "", revoked)
+	s.dispatchBackchannelLogouts(ctx, issuer, revoked)
 	return domainprovider.EndSessionResult{ClearCookies: true}, nil
 }
 
@@ -1984,6 +1995,12 @@ func (s *Service) parseOIDCToken(ctx context.Context, issuer, tokenString, token
 	parseOpts := oidcJWTParserOptions(expectedIssuer, allowExpired)
 	claims := &oidcTokenClaims{}
 	token, err := jwt.ParseWithClaims(tokenString, claims, oidcKeyFunc(publicKeys), parseOpts...)
+	if err != nil && errors.Is(err, errOIDCUnknownSigningKey) {
+		if refreshed, reloadErr := s.forceReloadOIDCPublicKeyMap(ctx); reloadErr == nil && refreshed != nil {
+			claims = &oidcTokenClaims{}
+			token, err = jwt.ParseWithClaims(tokenString, claims, oidcKeyFunc(refreshed), parseOpts...)
+		}
+	}
 	if err != nil || !token.Valid {
 		return nil, fmt.Errorf("%w: invalid token", apperrors.ErrUnauthorized)
 	}
@@ -2016,12 +2033,14 @@ func oidcJWTParserOptions(expectedIssuer string, allowExpired bool) []jwt.Parser
 	return append(opts, jwt.WithIssuer(expectedIssuer))
 }
 
+var errOIDCUnknownSigningKey = errors.New("unknown signing key")
+
 func oidcKeyFunc(publicKeys map[string]cachedPublicKey) jwt.Keyfunc {
 	return func(token *jwt.Token) (any, error) {
 		kid, _ := token.Header["kid"].(string)
 		entry, ok := publicKeys[kid]
 		if !ok {
-			return nil, fmt.Errorf("unknown signing key")
+			return nil, errOIDCUnknownSigningKey
 		}
 		if !strings.EqualFold(token.Method.Alg(), entry.alg) {
 			return nil, fmt.Errorf("unexpected signing method: %s", token.Method.Alg())

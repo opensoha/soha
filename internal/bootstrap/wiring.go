@@ -654,6 +654,9 @@ func newCoreServices(ctx context.Context, cfg cfgpkg.Config, infra *infrastructu
 	accessManagementService.SetUserSessionRevocationHook(func(hookCtx context.Context, userID string) {
 		deliveryCore.identityProvider.NotifyUserSessionsRevoked(hookCtx, "", userID)
 	})
+	accessManagementService.SetUserDeletionBackchannelHook(func(hookCtx context.Context, userID string) func(context.Context) {
+		return deliveryCore.identityProvider.PrepareUserSessionsRevocation(hookCtx, "", userID)
+	})
 	companionService, err := appcompanion.New(repos.companionRepository, repos.pluginRepository, permissionResolver, auditService)
 	if err != nil {
 		return nil, fmt.Errorf("build companion service: %w", err)

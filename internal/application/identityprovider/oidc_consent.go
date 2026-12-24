@@ -229,9 +229,25 @@ func (s *Service) DecideOIDCConsent(ctx context.Context, principal domainidentit
 		return domainprovider.OIDCConsentDecisionResult{}, fmt.Errorf("%w: decision must be approve or deny", apperrors.ErrInvalidArgument)
 	}
 	now := time.Now().UTC()
+	callerSessionID := strings.TrimSpace(input.PlatformSessionID)
+	if callerSessionID != "" {
+		storedReq, getErr := s.repo.GetOIDCConsentRequest(ctx, hashToken(token), now)
+		if getErr != nil {
+			return domainprovider.OIDCConsentDecisionResult{}, getErr
+		}
+		if storedReq.UserID != principal.UserID {
+			return domainprovider.OIDCConsentDecisionResult{}, fmt.Errorf("%w: consent request does not belong to current user", apperrors.ErrAccessDenied)
+		}
+		if storedReq.PlatformSessionID != "" && storedReq.PlatformSessionID != callerSessionID {
+			return domainprovider.OIDCConsentDecisionResult{}, fmt.Errorf("%w: consent session mismatch", apperrors.ErrAccessDenied)
+		}
+	}
 	req, err := s.repo.ConsumeOIDCConsentRequest(ctx, hashToken(token), principal.UserID, now)
 	if err != nil {
 		return domainprovider.OIDCConsentDecisionResult{}, err
+	}
+	if callerSessionID != "" && req.PlatformSessionID != "" && req.PlatformSessionID != callerSessionID {
+		return domainprovider.OIDCConsentDecisionResult{}, fmt.Errorf("%w: consent session mismatch", apperrors.ErrAccessDenied)
 	}
 	client, provider, application, resolveErr := s.resolveAuthorizeClient(ctx, req.ClientID)
 	if decision == "deny" {
@@ -243,6 +259,14 @@ func (s *Service) DecideOIDCConsent(ctx context.Context, principal domainidentit
 	if resolveErr != nil {
 		return domainprovider.OIDCConsentDecisionResult{}, resolveErr
 	}
+	if !redirectURIAllowed(client, req.RedirectURI) {
+		return buildConsentErrorDecision(req, "invalid_request", "redirect_uri is no longer allowed"), nil
+	}
+	validatedScopes, scopeErr := normalizeRequestedScopes(strings.Join(req.Scopes, " "), client.AllowedScopes)
+	if scopeErr != nil || len(validatedScopes) == 0 {
+		return buildConsentErrorDecision(req, "invalid_scope", "requested scopes are no longer allowed"), nil
+	}
+	req.Scopes = validatedScopes
 	if err := s.validateProviderAccess(ctx, principal, provider, application, req.PlatformSessionID); err != nil {
 		s.recordAudit(ctx, principal, "oidc.consent.approve", "deny", provider, client, map[string]any{"reason": err.Error()})
 		return buildConsentErrorDecision(req, authorizeRedirectErrorCode(err), err.Error()), nil
@@ -394,12 +418,24 @@ func (s *Service) RevokeUserOIDCGrant(ctx context.Context, issuer string, princi
 		return fmt.Errorf("%w: client_id is required", apperrors.ErrInvalidArgument)
 	}
 	now := time.Now().UTC()
-	if err := s.repo.RevokeOIDCUserGrant(ctx, principal.UserID, clientID, now); err != nil {
-		return err
-	}
-	sessions, err := s.repo.RevokeOIDCSessionsByUserAndClient(ctx, principal.UserID, clientID, now)
-	if err != nil {
-		return err
+	var sessions []domainprovider.OIDCSession
+	if atomicRepo, ok := s.repo.(interface {
+		RevokeOIDCUserGrantAndSessions(context.Context, string, string, time.Time) ([]domainprovider.OIDCSession, error)
+	}); ok {
+		var err error
+		sessions, err = atomicRepo.RevokeOIDCUserGrantAndSessions(ctx, principal.UserID, clientID, now)
+		if err != nil {
+			return err
+		}
+	} else {
+		if err := s.repo.RevokeOIDCUserGrant(ctx, principal.UserID, clientID, now); err != nil {
+			return err
+		}
+		var err error
+		sessions, err = s.repo.RevokeOIDCSessionsByUserAndClient(ctx, principal.UserID, clientID, now)
+		if err != nil {
+			return err
+		}
 	}
 	client, _ := s.repo.GetOIDCClientByClientID(ctx, clientID)
 	s.recordAudit(ctx, principal, "oidc.grant.revoke", "success", domainprovider.Provider{ID: client.ProviderID, Type: domainprovider.ProviderTypeOIDC}, client, map[string]any{

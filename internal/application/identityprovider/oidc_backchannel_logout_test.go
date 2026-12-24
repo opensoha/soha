@@ -2,6 +2,7 @@ package identityprovider
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -174,4 +175,66 @@ func TestBackchannelLogoutFailureDoesNotBreakRevoke(t *testing.T) {
 	if !foundFail {
 		t.Fatalf("expected failure audit entry, got %+v", audit.entries)
 	}
+}
+
+func TestBackchannelLogoutPreservesOfflineAccessAndReusesClientWithoutRace(t *testing.T) {
+	repo := newMemoryRepo(t)
+	users := &memoryUsers{}
+	service := New(repo, users, nil, nil, "test-encryption-key-32-bytes-long")
+	if c1, c2 := service.backchannelHTTPClient(), service.backchannelHTTPClient(); c1 != c2 {
+		t.Fatal("expected backchannelHTTPClient to reuse a single shared http.Client")
+	}
+	if !isBlockedBackchannelIP(net.ParseIP("169.254.169.254")) || !isBlockedBackchannelIP(net.ParseIP("0.0.0.0")) {
+		t.Fatal("expected link-local and unspecified IPs to be blocked")
+	}
+	if isBlockedBackchannelIP(net.ParseIP("127.0.0.1")) {
+		t.Fatal("expected loopback IP to remain allowed for local dev apps")
+	}
+
+	now := time.Now().UTC()
+	principal := users.principal()
+	repo.sessions["online-1"] = domainprovider.OIDCSession{
+		ID: "online-1", ProviderID: repo.provider.ID, ClientID: repo.client.ClientID,
+		UserID: principal.UserID, PlatformSessionID: "plat-1", OfflineAccess: false,
+		Scopes: []string{"openid"}, AuthTime: now, ExpiresAt: now.Add(time.Hour), LastSeenAt: now, CreatedAt: now,
+	}
+	repo.sessions["offline-1"] = domainprovider.OIDCSession{
+		ID: "offline-1", ProviderID: repo.provider.ID, ClientID: repo.client.ClientID,
+		UserID: principal.UserID, PlatformSessionID: "plat-1", OfflineAccess: true,
+		Scopes: []string{"openid", "offline_access"}, AuthTime: now, ExpiresAt: now.Add(time.Hour), LastSeenAt: now, CreatedAt: now,
+	}
+	revoked, err := repo.RevokeOIDCSessionsByPlatformSession(context.Background(), "plat-1", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(revoked) != 1 || revoked[0].ID != "online-1" {
+		t.Fatalf("expected only non-offline session revoked, got %+v", revoked)
+	}
+	if repo.sessions["offline-1"].RevokedAt != nil {
+		t.Fatal("offline_access session must survive platform browser logout")
+	}
+
+	// Concurrent async dispatches under -race must share initialized semaphore safely.
+	var wg sync.WaitGroup
+	rp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer rp.Close()
+	service.SetBackchannelHTTPClient(rp.Client())
+	repo.client.BackchannelLogoutURI = rp.URL + "/bcl"
+	if _, _, err := service.ensureSigningKey(context.Background(), repo.provider); err != nil {
+		t.Fatal(err)
+	}
+	dispatch := service.PrepareUserSessionsRevocation(context.Background(), "https://auth.example.com", principal.UserID)
+	if dispatch == nil {
+		t.Fatal("expected PrepareUserSessionsRevocation to snapshot remaining offline-1 session")
+	}
+	for range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			dispatch(context.Background())
+		}()
+	}
+	wg.Wait()
 }

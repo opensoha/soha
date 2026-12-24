@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -77,6 +78,37 @@ func (s *Service) NotifyUserSessionsRevoked(ctx context.Context, issuer, userID 
 	s.dispatchBackchannelLogouts(ctx, issuer, sessions)
 }
 
+// PrepareUserSessionsRevocation snapshots a user's active OIDC sessions before
+// the user row is deleted (ON DELETE CASCADE removes identity_oidc_sessions),
+// returning a callback to dispatch back-channel logouts only after commit.
+func (s *Service) PrepareUserSessionsRevocation(ctx context.Context, issuer, userID string) func(context.Context) {
+	userID = strings.TrimSpace(userID)
+	if userID == "" || s.repo == nil {
+		return nil
+	}
+	lister, ok := s.repo.(interface {
+		ListActiveOIDCSessionsByUser(context.Context, string, time.Time) ([]domainprovider.OIDCSession, error)
+	})
+	if !ok {
+		return nil
+	}
+	sessions, err := lister.ListActiveOIDCSessionsByUser(ctx, userID, time.Now().UTC())
+	if err != nil || len(sessions) == 0 {
+		return nil
+	}
+	resolvedIssuer := s.resolveBackchannelIssuer(issuer)
+	targets := s.resolveBackchannelTargets(ctx, sessions)
+	if len(targets) == 0 {
+		return nil
+	}
+	return func(dispatchCtx context.Context) {
+		if resolvedIssuer == "" {
+			return
+		}
+		s.dispatchBackchannelTargets(dispatchCtx, resolvedIssuer, targets)
+	}
+}
+
 func (s *Service) resolveBackchannelIssuer(issuer string) string {
 	if normalized := normalizeIssuer(issuer); normalized != "" {
 		return normalized
@@ -89,12 +121,10 @@ func (s *Service) resolveBackchannelIssuer(issuer string) string {
 	return normalizeIssuer(s.backchannelFallbackIssuer)
 }
 
-func (s *Service) backchannelHTTPClient() *http.Client {
-	if s.backchannelClient != nil {
-		return s.backchannelClient
-	}
+func newDefaultBackchannelHTTPClient() *http.Client {
 	dialer := &net.Dialer{Timeout: oidcBackchannelLogoutTimeout, KeepAlive: 30 * time.Second}
 	transport := &http.Transport{
+		Proxy: nil,
 		DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
 			host, port, err := net.SplitHostPort(address)
 			if err != nil {
@@ -113,6 +143,9 @@ func (s *Service) backchannelHTTPClient() *http.Client {
 			return nil, errors.New("backchannel logout target resolves to a blocked address")
 		},
 		TLSHandshakeTimeout: oidcBackchannelLogoutTimeout,
+		IdleConnTimeout:     90 * time.Second,
+		MaxIdleConns:        64,
+		MaxIdleConnsPerHost: 8,
 	}
 	return &http.Client{
 		Transport: transport,
@@ -121,6 +154,29 @@ func (s *Service) backchannelHTTPClient() *http.Client {
 			return http.ErrUseLastResponse
 		},
 	}
+}
+
+func (s *Service) ensureBackchannelRuntime() {
+	if s.backchannelInitOnce == nil {
+		// Defensive fallback for zero-value &Service{} literals in unit tests.
+		s.backchannelInitOnce = &sync.Once{}
+	}
+	s.backchannelInitOnce.Do(func() {
+		if s.backchannelSem == nil {
+			s.backchannelSem = make(chan struct{}, maxBackchannelConcurrency)
+		}
+		if s.defaultBackchannelClient == nil {
+			s.defaultBackchannelClient = newDefaultBackchannelHTTPClient()
+		}
+	})
+}
+
+func (s *Service) backchannelHTTPClient() *http.Client {
+	if s.backchannelClient != nil {
+		return s.backchannelClient
+	}
+	s.ensureBackchannelRuntime()
+	return s.defaultBackchannelClient
 }
 
 // isBlockedBackchannelIP blocks link-local (including cloud metadata 169.254.169.254),
@@ -150,15 +206,20 @@ func (s *Service) dispatchBackchannelLogouts(ctx context.Context, issuer string,
 	if len(targets) == 0 {
 		return
 	}
+	s.dispatchBackchannelTargets(ctx, resolvedIssuer, targets)
+}
+
+func (s *Service) dispatchBackchannelTargets(ctx context.Context, resolvedIssuer string, targets []backchannelTarget) {
+	if len(targets) == 0 {
+		return
+	}
 	if s.backchannelSync {
 		for _, target := range targets {
 			s.sendBackchannelLogout(ctx, resolvedIssuer, target.client, target.session)
 		}
 		return
 	}
-	if s.backchannelSem == nil {
-		s.backchannelSem = make(chan struct{}, maxBackchannelConcurrency)
-	}
+	s.ensureBackchannelRuntime()
 	detached := context.WithoutCancel(ctx)
 	for _, target := range targets {
 		select {

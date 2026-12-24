@@ -350,6 +350,7 @@ export function CLIDevicePage({
       disposed = true
     }
   }, [accessToken])
+  const isAuthenticated = Boolean(accessToken)
   useEffect(() => {
     request.current?.abort()
     setConfirmation(null)
@@ -359,7 +360,7 @@ export function CLIDevicePage({
     setPhase('code')
     setError(null)
     if (mountedForm.current) form.resetFields()
-  }, [user?.userId, accessToken, form])
+  }, [user?.userId, isAuthenticated, form])
   useEffect(() => {
     if (isPKCE && handle && now < handle.expiresAt && auth === 'login') {
       navigate('/login?return_to=%2Fauth%2Fdevice', { replace: true })

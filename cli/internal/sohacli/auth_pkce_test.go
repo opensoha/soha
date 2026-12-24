@@ -64,6 +64,7 @@ func TestAutoLoginUsesBrowserPKCEAndBrandedCallbackPage(t *testing.T) {
 	var callbackBody string
 	var callbackCSP string
 	var callbackStatus int
+	callbackDone := make(chan struct{})
 	var server *httptest.Server
 	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -120,6 +121,7 @@ func TestAutoLoginUsesBrowserPKCEAndBrandedCallbackPage(t *testing.T) {
 				t.Errorf("unexpected authURL %q", authURL)
 			}
 			go func() {
+				defer close(callbackDone)
 				callbackURL, _ := url.Parse(createdReq.RedirectURI)
 				q := callbackURL.Query()
 				q.Set("attempt", "att-cli-1")
@@ -158,6 +160,7 @@ func TestAutoLoginUsesBrowserPKCEAndBrandedCallbackPage(t *testing.T) {
 	if len(createdReq.PermissionKeys) != 2 {
 		t.Fatalf("expected 2 permission keys, got %#v", createdReq.PermissionKeys)
 	}
+	<-callbackDone
 	if callbackStatus != http.StatusOK || !strings.Contains(callbackBody, "登录成功") || !strings.Contains(callbackBody, "Soha CLI") {
 		t.Fatalf("unexpected callback page status=%d body=%q", callbackStatus, callbackBody)
 	}
@@ -232,6 +235,17 @@ func TestCLICallbackPageThemeLocaleAndColorValidation(t *testing.T) {
 		writeCLICallbackPage(rec, req, http.StatusOK, cliCallbackVariantSuccess)
 		if strings.Contains(rec.Body.String(), "display:none") {
 			t.Fatal("malicious CSS param leaked into callback HTML")
+		}
+	})
+
+	t.Run("emits :root:root override specificity for dark theme custom colors", func(t *testing.T) {
+		raw := "http://127.0.0.1:50000/callback/tok?attempt=a1&code=c1&theme=dark&bg=111111&paper=222222"
+		req := httptest.NewRequest(http.MethodGet, raw, nil)
+		rec := httptest.NewRecorder()
+		writeCLICallbackPage(rec, req, http.StatusOK, cliCallbackVariantSuccess)
+		body := rec.Body.String()
+		if !strings.Contains(body, ":root:root {") || !strings.Contains(body, "--soha-bg-wash:#111111;") {
+			t.Fatalf("expected :root:root dark override block, got:\n%s", body)
 		}
 	})
 }

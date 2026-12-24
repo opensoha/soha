@@ -510,17 +510,30 @@ func (h *AuthHandler) StartDesktopAuthAttempt(c *gin.Context) {
 		writeError(c, fmt.Errorf("%w: desktop authentication is not enabled", apperrors.ErrUnsupportedOperation))
 		return
 	}
-	txCtx, err := h.issueFederationTxContext(c, false)
-	if err != nil {
-		writeError(c, err)
-		return
+	attemptID := c.Param("attemptID")
+	providerID := ""
+	isSAML := false
+	if inspector, ok := h.desktop.(interface {
+		DesktopAuthAttemptProviderKind(context.Context, string) (string, bool)
+	}); ok {
+		providerID, isSAML = inspector.DesktopAuthAttemptProviderKind(c.Request.Context(), attemptID)
+	}
+	txCtx := c.Request.Context()
+	if providerID != "soha" {
+		var err error
+		txCtx, err = h.issueFederationTxContext(c, isSAML)
+		if err != nil {
+			writeError(c, err)
+			return
+		}
 	}
 	var loginURL string
+	var err error
 	if originSvc, ok := h.desktop.(identityDesktopAuthOriginService); ok {
 		fallbackOrigin, _ := authRequestOrigin(c)
-		loginURL, err = originSvc.BeginDesktopAuthAttemptWithOrigin(txCtx, c.Param("attemptID"), fallbackOrigin)
+		loginURL, err = originSvc.BeginDesktopAuthAttemptWithOrigin(txCtx, attemptID, fallbackOrigin)
 	} else {
-		loginURL, err = h.desktop.BeginDesktopAuthAttempt(txCtx, c.Param("attemptID"))
+		loginURL, err = h.desktop.BeginDesktopAuthAttempt(txCtx, attemptID)
 	}
 	if err != nil {
 		writeError(c, err)

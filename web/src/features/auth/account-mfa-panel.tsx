@@ -14,6 +14,7 @@ import {
 } from '@/features/provider-portal'
 import { localeText, useI18n } from '@/i18n'
 import { isApiError } from '@/services/api-error'
+import { appBrowserPath } from '@/utils/app-base'
 import { queryAccessDenied, readableQueryData } from '@/utils/query-feedback'
 import { formatDateTime } from '@/utils/time'
 import {
@@ -30,7 +31,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Empty, Input, Modal, Popconfirm, Space, Spin, Tag, Typography } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { normalizeLocalReturnTo } from './return-to'
+import { normalizeLocalReturnTo, shouldUseDocumentNavigation } from './return-to'
 
 const { Text } = Typography
 
@@ -51,7 +52,7 @@ export function AccountMfaPanel({ returnTo }: AccountMfaPanelProps) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const text = (zh: string, en: string) => localeText(localeCode, zh, en)
-  const safeReturnTo = returnTo ? normalizeLocalReturnTo(returnTo, '') : ''
+  const safeReturnTo = returnTo ? normalizeLocalReturnTo(returnTo) : ''
 
   const runtimeQuery = useQuery(identityRuntimeQueries.capabilities())
   const runtime = readableQueryData(runtimeQuery)
@@ -349,7 +350,13 @@ export function AccountMfaPanel({ returnTo }: AccountMfaPanelProps) {
               size="small"
               type="primary"
               icon={<ArrowLeftOutlined />}
-              onClick={() => navigate(safeReturnTo)}
+              onClick={() => {
+                if (shouldUseDocumentNavigation(safeReturnTo)) {
+                  window.location.assign(appBrowserPath(safeReturnTo))
+                  return
+                }
+                navigate(safeReturnTo)
+              }}
             >
               {text('返回原页面', 'Return')}
             </Button>

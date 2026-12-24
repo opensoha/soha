@@ -108,7 +108,11 @@ func (r *Repository) UpsertUser(ctx context.Context, user User) error {
 	if err != nil {
 		return fmt.Errorf("marshal user tags: %w", err)
 	}
-	preferences, err := json.Marshal(user.Preferences)
+	prefsMap := user.Preferences
+	if prefsMap == nil {
+		prefsMap = map[string]any{}
+	}
+	preferences, err := json.Marshal(prefsMap)
 	if err != nil {
 		return fmt.Errorf("marshal user preferences: %w", err)
 	}
@@ -148,14 +152,14 @@ func (r *Repository) UpdateUserUIPreferences(ctx context.Context, userID string,
 	if len(uiJSON) == 0 {
 		result = dbtx.DB(ctx, r.db).Exec(`
 			UPDATE users
-			SET preferences = (COALESCE(preferences::jsonb, '{}'::jsonb) - 'ui')::json,
+			SET preferences = ((CASE WHEN preferences IS NOT NULL AND jsonb_typeof(preferences::jsonb) = 'object' THEN preferences::jsonb ELSE '{}'::jsonb END) - 'ui')::json,
 				updated_at = ?
 			WHERE id = ?
 		`, now, userID)
 	} else {
 		result = dbtx.DB(ctx, r.db).Exec(`
 			UPDATE users
-			SET preferences = (COALESCE(preferences::jsonb, '{}'::jsonb) || jsonb_build_object('ui', ?::jsonb))::json,
+			SET preferences = ((CASE WHEN preferences IS NOT NULL AND jsonb_typeof(preferences::jsonb) = 'object' THEN preferences::jsonb ELSE '{}'::jsonb END) || jsonb_build_object('ui', ?::jsonb))::json,
 				updated_at = ?
 			WHERE id = ?
 		`, string(uiJSON), now, userID)
@@ -768,15 +772,39 @@ func (r *Repository) RevokeSessionsByUserID(ctx context.Context, userID string) 
 }
 
 func (r *Repository) RevokeOtherSessionsByUserID(ctx context.Context, userID, keepSessionID string) error {
+	_, err := r.RevokeOtherSessionsByUserIDReturning(ctx, userID, keepSessionID)
+	return err
+}
+
+func (r *Repository) RevokeOtherSessionsByUserIDReturning(ctx context.Context, userID, keepSessionID string) ([]string, error) {
 	keepSessionID = strings.TrimSpace(keepSessionID)
-	if keepSessionID == "" {
-		return r.RevokeSessionsByUserID(ctx, userID)
+	var rows []struct {
+		ID string `gorm:"column:id"`
 	}
-	return dbtx.DB(ctx, r.db).Exec(`
-		UPDATE sessions
-		SET status = 'revoked', updated_at = ?
-		WHERE user_id = ? AND status = 'active' AND id <> ?
-	`, time.Now().UTC(), userID, keepSessionID).Error
+	var err error
+	if keepSessionID == "" {
+		err = dbtx.DB(ctx, r.db).Raw(`
+			UPDATE sessions
+			SET status = 'revoked', updated_at = ?
+			WHERE user_id = ? AND status = 'active'
+			RETURNING id
+		`, time.Now().UTC(), userID).Scan(&rows).Error
+	} else {
+		err = dbtx.DB(ctx, r.db).Raw(`
+			UPDATE sessions
+			SET status = 'revoked', updated_at = ?
+			WHERE user_id = ? AND status = 'active' AND id <> ?
+			RETURNING id
+		`, time.Now().UTC(), userID, keepSessionID).Scan(&rows).Error
+	}
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(rows))
+	for _, row := range rows {
+		ids = append(ids, row.ID)
+	}
+	return ids, nil
 }
 
 func (r *Repository) CreateEphemeralToken(ctx context.Context, token EphemeralToken) error {
@@ -1000,7 +1028,11 @@ func (r *Repository) CreateUser(ctx context.Context, input domainaccess.UserInpu
 	if err != nil {
 		return domainaccess.UserRecord{}, fmt.Errorf("marshal user tags: %w", err)
 	}
-	preferences, err := json.Marshal(input.Preferences)
+	prefsMap := input.Preferences
+	if prefsMap == nil {
+		prefsMap = map[string]any{}
+	}
+	preferences, err := json.Marshal(prefsMap)
 	if err != nil {
 		return domainaccess.UserRecord{}, fmt.Errorf("marshal user preferences: %w", err)
 	}
@@ -1067,7 +1099,11 @@ func (r *Repository) UpdateUser(ctx context.Context, userID string, input domain
 	if err != nil {
 		return domainaccess.UserRecord{}, fmt.Errorf("marshal user tags: %w", err)
 	}
-	preferences, err := json.Marshal(input.Preferences)
+	prefsMap := input.Preferences
+	if prefsMap == nil {
+		prefsMap = map[string]any{}
+	}
+	preferences, err := json.Marshal(prefsMap)
 	if err != nil {
 		return domainaccess.UserRecord{}, fmt.Errorf("marshal user preferences: %w", err)
 	}

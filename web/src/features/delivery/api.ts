@@ -386,41 +386,45 @@ export const deliveryApi = {
   gitlab: {
     projects: async (params: Omit<RepositoryListParams, 'applicationId'> = {}) =>
       (
-        await api.get<{ items: GitProject[] }>(
+        await api.getEnvelope<{ items: GitProject[] }>(
           withQuery('/integrations/gitlab/projects', {
             search: params.search?.trim(),
             limit: params.limit,
           }),
         )
-      ).items,
+      ).items ?? [],
     branches: async (params: GitReferenceParams) =>
       (
-        await api.get<{ items: GitReference[] }>(
+        await api.getEnvelope<{ items: GitReference[] }>(
           withQuery('/integrations/gitlab/branches', {
             projectId: params.projectId,
             search: params.search,
             limit: params.limit,
           }),
         )
-      ).items,
+      ).items ?? [],
     tags: async (params: GitReferenceParams) =>
       (
-        await api.get<{ items: GitReference[] }>(
+        await api.getEnvelope<{ items: GitReference[] }>(
           withQuery('/integrations/gitlab/tags', {
             projectId: params.projectId,
             search: params.search,
             limit: params.limit,
           }),
         )
-      ).items,
+      ).items ?? [],
     commits: (params: GitCommitParams) =>
-      api.get<{ items: GitCommit[]; page: number; limit: number; hasMore: boolean }>(
-        withQuery('/integrations/gitlab/commits', {
-          projectId: params.projectId,
-          search: params.search,
-          limit: params.limit,
-          page: params.page,
-        }),
+      unwrap(
+        api.get<
+          ApiResponse<{ items: GitCommit[]; page: number; limit: number; hasMore: boolean }>
+        >(
+          withQuery('/integrations/gitlab/commits', {
+            projectId: params.projectId,
+            search: params.search,
+            limit: params.limit,
+            page: params.page,
+          }),
+        ),
       ),
   },
   applications: {

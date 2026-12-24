@@ -30,12 +30,14 @@ const (
 	oidcIDTokenHeaderTyp     = "JWT"
 	oidcLogoutTokenHeaderTyp = "logout+jwt"
 	oidcJWKSCacheTTL         = 30 * time.Second
+	oidcJWKSForceReloadDelay = 2 * time.Second
 )
 
 type jwksCacheState struct {
-	mu       sync.RWMutex
-	cachedAt time.Time
-	keys     []cachedPublicKey
+	mu               sync.RWMutex
+	cachedAt         time.Time
+	lastForcedReload time.Time
+	keys             []cachedPublicKey
 }
 
 type cachedPublicKey struct {
@@ -103,6 +105,21 @@ func (s *Service) cachedPublicKeys(ctx context.Context) ([]cachedPublicKey, erro
 		s.jwksCache.mu.Unlock()
 	}
 	return append([]cachedPublicKey(nil), parsed...), nil
+}
+
+func (s *Service) forceReloadOIDCPublicKeyMap(ctx context.Context) (map[string]cachedPublicKey, error) {
+	now := time.Now().UTC()
+	if s.jwksCache != nil {
+		s.jwksCache.mu.Lock()
+		if !s.jwksCache.lastForcedReload.IsZero() && now.Sub(s.jwksCache.lastForcedReload) < oidcJWKSForceReloadDelay {
+			s.jwksCache.mu.Unlock()
+			return nil, nil
+		}
+		s.jwksCache.lastForcedReload = now
+		s.jwksCache.cachedAt = time.Time{}
+		s.jwksCache.mu.Unlock()
+	}
+	return s.oidcPublicKeyMap(ctx)
 }
 
 func (s *Service) ensureSigningKey(ctx context.Context, provider domainprovider.Provider) (domainprovider.SigningKey, crypto.Signer, error) {
