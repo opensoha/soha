@@ -91,7 +91,10 @@ func materializeDeliveryConfigFiles(dir string, payload map[string]any) ([]strin
 	if len(envelope.Files) > maxDeliveryConfigFiles {
 		return nil, fmt.Errorf("docker compose configFiles exceed %d entries", maxDeliveryConfigFiles)
 	}
-	if len(envelope.Digests) > 0 && len(envelope.Digests) != len(envelope.Files) {
+	if len(envelope.Digests) == 0 {
+		return nil, fmt.Errorf("docker compose configFileMounts require configFileDigests")
+	}
+	if len(envelope.Digests) != len(envelope.Files) {
 		return nil, fmt.Errorf("docker compose configFiles count does not match configFileDigests")
 	}
 	absDir, err := filepath.Abs(dir)
@@ -102,65 +105,84 @@ func materializeDeliveryConfigFiles(dir string, payload map[string]any) ([]strin
 	if err != nil {
 		return nil, fmt.Errorf("resolve compose workspace symlinks: %w", err)
 	}
+	type preparedConfigFile struct {
+		rel        string
+		targetPath string
+		content    []byte
+		mode       os.FileMode
+		actual     string
+	}
 	seen := make(map[string]struct{}, len(envelope.Files))
+	prepared := make([]preparedConfigFile, 0, len(envelope.Files))
 	total := 0
-	logs := make([]string, 0, len(envelope.Files))
 	for _, file := range envelope.Files {
 		rel, err := cleanDeliveryConfigPath(file.TargetRelativePath)
 		if err != nil {
-			return logs, err
+			return nil, err
 		}
 		if _, dup := seen[rel]; dup {
-			return logs, fmt.Errorf("duplicate docker compose config file %q", rel)
+			return nil, fmt.Errorf("duplicate docker compose config file %q", rel)
 		}
 		seen[rel] = struct{}{}
 		normalizedDigest, err := normalizeDeliveryConfigSHA256(file.SHA256)
 		if err != nil {
-			return logs, fmt.Errorf("invalid sha256 for docker compose config file %q", rel)
+			return nil, fmt.Errorf("invalid sha256 for docker compose config file %q", rel)
 		}
-		if len(envelope.Digests) > 0 {
-			expected, ok := envelope.Digests[rel]
-			if !ok || !strings.EqualFold(expected, normalizedDigest) {
-				return logs, fmt.Errorf("docker compose config file %q digest does not match frozen digest", rel)
-			}
+		expected, ok := envelope.Digests[rel]
+		if !ok || !strings.EqualFold(expected, normalizedDigest) {
+			return nil, fmt.Errorf("docker compose config file %q digest does not match frozen digest", rel)
 		}
 		content, err := base64.StdEncoding.DecodeString(file.ContentBase64)
 		if err != nil {
-			return logs, fmt.Errorf("invalid base64 content for docker compose config file %q", rel)
+			return nil, fmt.Errorf("invalid base64 content for docker compose config file %q", rel)
 		}
 		if len(content) > maxDeliveryConfigFileBytes {
-			return logs, fmt.Errorf("docker compose config file %q exceeds %d bytes", rel, maxDeliveryConfigFileBytes)
+			return nil, fmt.Errorf("docker compose config file %q exceeds %d bytes", rel, maxDeliveryConfigFileBytes)
 		}
 		total += len(content)
 		if total > maxDeliveryConfigTotalBytes {
-			return logs, fmt.Errorf("docker compose config files exceed %d bytes", maxDeliveryConfigTotalBytes)
+			return nil, fmt.Errorf("docker compose config files exceed %d bytes", maxDeliveryConfigTotalBytes)
 		}
 		sum := sha256.Sum256(content)
 		actual := "sha256:" + hex.EncodeToString(sum[:])
 		if !strings.EqualFold(actual, normalizedDigest) {
-			return logs, fmt.Errorf("docker compose config file %q failed SHA-256 verification", rel)
+			return nil, fmt.Errorf("docker compose config file %q failed SHA-256 verification", rel)
 		}
 		mode, err := parseDeliveryConfigMode(file.Mode)
 		if err != nil {
-			return logs, fmt.Errorf("invalid mode for docker compose config file %q: %w", rel, err)
+			return nil, fmt.Errorf("invalid mode for docker compose config file %q: %w", rel, err)
 		}
 		targetPath, err := resolveSafeConfigTarget(realDir, rel)
 		if err != nil {
-			return logs, err
+			return nil, err
 		}
-		if err := os.MkdirAll(filepath.Dir(targetPath), 0o755); err != nil {
-			return logs, fmt.Errorf("create parent directory for config file %q: %w", rel, err)
+		prepared = append(prepared, preparedConfigFile{rel: rel, targetPath: targetPath, content: content, mode: mode, actual: actual})
+	}
+	logs := make([]string, 0, len(prepared))
+	writtenPaths := make([]string, 0, len(prepared))
+	cleanupWritten := func() {
+		for _, p := range writtenPaths {
+			_ = os.Remove(p)
+		}
+	}
+	for _, file := range prepared {
+		if err := os.MkdirAll(filepath.Dir(file.targetPath), 0o755); err != nil {
+			cleanupWritten()
+			return logs, fmt.Errorf("create parent directory for config file %q: %w", file.rel, err)
 		}
 		// Re-check resolved parent after MkdirAll to ensure no symlink escaped workspace root.
-		realParent, err := filepath.EvalSymlinks(filepath.Dir(targetPath))
+		realParent, err := filepath.EvalSymlinks(filepath.Dir(file.targetPath))
 		if err != nil || (realParent != realDir && !strings.HasPrefix(realParent, realDir+string(filepath.Separator))) {
-			return logs, fmt.Errorf("docker compose config file %q escapes workspace root", rel)
+			cleanupWritten()
+			return logs, fmt.Errorf("docker compose config file %q escapes workspace root", file.rel)
 		}
-		finalPath := filepath.Join(realParent, filepath.Base(targetPath))
-		if err := writeAtomicConfigFile(finalPath, content, mode); err != nil {
-			return logs, fmt.Errorf("write docker compose config file %q: %w", rel, err)
+		finalPath := filepath.Join(realParent, filepath.Base(file.targetPath))
+		if err := writeAtomicConfigFile(finalPath, file.content, file.mode); err != nil {
+			cleanupWritten()
+			return logs, fmt.Errorf("write docker compose config file %q: %w", file.rel, err)
 		}
-		logs = append(logs, fmt.Sprintf("materialized config file %s (%s)", rel, actual))
+		writtenPaths = append(writtenPaths, finalPath)
+		logs = append(logs, fmt.Sprintf("materialized config file %s (%s)", file.rel, file.actual))
 	}
 	return logs, nil
 }
@@ -174,12 +196,14 @@ func cleanDeliveryConfigPath(raw string) (string, error) {
 	if cleaned == "." || cleaned == ".." || strings.HasPrefix(cleaned, "../") || strings.Contains(cleaned, "/../") {
 		return "", fmt.Errorf("docker compose config file path %q escapes workspace root", raw)
 	}
-	base := strings.ToLower(path.Base(cleaned))
-	switch cleaned {
-	case "compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml", ".env":
+	cleanedLower := strings.ToLower(cleaned)
+	base := path.Base(cleanedLower)
+	switch cleanedLower {
+	case "compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml",
+		"compose.override.yaml", "compose.override.yml", "docker-compose.override.yaml", "docker-compose.override.yml", ".env":
 		return "", fmt.Errorf("docker compose config file path %q cannot overwrite protected compose files", cleaned)
 	}
-	if strings.HasPrefix(strings.ToLower(cleaned), ".soha") || base == ".env" {
+	if strings.HasPrefix(cleanedLower, ".soha") || base == ".env" {
 		return "", fmt.Errorf("docker compose config file path %q targets a protected path", cleaned)
 	}
 	return cleaned, nil

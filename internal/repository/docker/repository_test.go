@@ -137,8 +137,11 @@ func TestHostAndProjectClausesSupportMultiTokenFuzzySearch(t *testing.T) {
 	if !strings.Contains(hClauses[0], "COALESCE(vm_id, '') = ''") {
 		t.Fatalf("expected standalone carrier clause, got %s", hClauses[0])
 	}
-	if !strings.Contains(hClauses[2], "CAST(config AS TEXT)") {
-		t.Fatalf("expected hardware fingerprint config search, got %s", hClauses[2])
+	if strings.Contains(hClauses[2], "CAST(config AS TEXT)") {
+		t.Fatalf("unexpected raw config search oracle, got %s", hClauses[2])
+	}
+	if !strings.Contains(hClauses[2], `ESCAPE '\'`) {
+		t.Fatalf("expected LIKE ESCAPE clause, got %s", hClauses[2])
 	}
 	foundAMD64 := false
 	for _, arg := range hArgs {
@@ -162,13 +165,13 @@ func TestHostAndProjectClausesSupportMultiTokenFuzzySearch(t *testing.T) {
 	}
 	foundSingle := false
 	for _, arg := range pArgs {
-		if arg == "%single_container%" {
+		if arg == `%single\_container%` {
 			foundSingle = true
 			break
 		}
 	}
 	if !foundSingle {
-		t.Fatalf("expected 单容器 synonym %%single_container%% in project search args")
+		t.Fatalf(`expected 单容器 synonym %%single\_container%% in project search args`)
 	}
 }
 

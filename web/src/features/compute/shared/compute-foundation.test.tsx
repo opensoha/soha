@@ -147,7 +147,7 @@ describe('B2 Compute UI foundation', () => {
     )
     const toolbar = container.querySelector('.soha-compute-toolbar')
     expect(toolbar?.classList.contains('is-inline')).toBe(true)
-    expect(toolbar?.querySelector('.soha-compute-toolbar__right')).toBeNull()
+    expect(toolbar?.querySelector('.soha-workbench-toolbar__right')).toBeNull()
 
     const candidate = {
       name: 'prod-pve-01',

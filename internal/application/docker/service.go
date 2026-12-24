@@ -1236,13 +1236,9 @@ func (s *Service) ClaimOperation(ctx context.Context, input domaindocker.Operati
 			return domaindocker.Operation{}, apperrors.ErrNotFound
 		}
 	}
-	callbackToken := ""
-	if input.CallbackTokenSupported {
-		var tokenErr error
-		callbackToken, tokenErr = newDockerCallbackToken()
-		if tokenErr != nil {
-			return domaindocker.Operation{}, tokenErr
-		}
+	callbackToken, tokenErr := newDockerCallbackToken()
+	if tokenErr != nil {
+		return domaindocker.Operation{}, tokenErr
 	}
 	item, err := s.claimRuntimeOperation(ctx, input, workerID, kinds, callbackToken)
 	if err != nil {
@@ -1882,11 +1878,15 @@ func (s *Service) touchProvisionedDockerHost(ctx context.Context, item domaindoc
 	}
 	vmID := firstNonEmpty(task.VMID, stringValue(task.Result, "vmId"))
 	vmName := firstNonEmpty(task.VMName, stringValue(task.Result, "name"))
+	endpoint := firstNonEmpty(stringValue(task.Result, "endpoint"), stringValue(task.Result, "accessUrl"))
+	if err := validateRuntimeEndpoint(endpoint); err != nil {
+		endpoint = ""
+	}
 	_, _ = s.repo.TouchHostRuntime(ctx, item.HostID, domaindocker.HostInput{
 		Status:       status,
 		VMID:         vmID,
 		VMName:       vmName,
-		Endpoint:     firstNonEmpty(stringValue(task.Result, "endpoint"), stringValue(task.Result, "accessUrl")),
+		Endpoint:     endpoint,
 		IPAddress:    firstNonEmpty(stringValue(task.Result, "ipAddress"), stringValue(task.Result, "ip")),
 		Architecture: firstNonEmpty(stringValue(task.Result, "architecture"), stringValue(item.Payload, "architecture")),
 		Config: map[string]any{
@@ -1965,6 +1965,13 @@ func (s *Service) validatePortMapping(ctx context.Context, input domaindocker.Po
 	}
 	if err := validateDomainAccess(input.DomainName, input.DomainScheme); err != nil {
 		return err
+	}
+	if accessURL := strings.TrimSpace(input.AccessURL); accessURL != "" {
+		parsed, err := url.Parse(accessURL)
+		scheme := strings.ToLower(parsed.Scheme)
+		if err != nil || (scheme != "http" && scheme != "https") || parsed.Hostname() == "" || parsed.User != nil {
+			return fmt.Errorf("%w: accessUrl must be a valid http or https URL without credentials", apperrors.ErrInvalidArgument)
+		}
 	}
 	existing, err := s.repo.ListPortMappings(ctx, domaindocker.PortMappingFilter{
 		HostID:    input.HostID,
@@ -2084,6 +2091,9 @@ func runnerPrincipal(workerID string) domainidentity.Principal {
 func validateHostInput(input domaindocker.HostInput) error {
 	if strings.TrimSpace(input.Name) == "" {
 		return fmt.Errorf("%w: docker host name is required", apperrors.ErrInvalidArgument)
+	}
+	if err := validateRuntimeEndpoint(input.Endpoint); err != nil {
+		return err
 	}
 	if input.AvailablePortStart > 0 && input.AvailablePortEnd > 0 && input.AvailablePortStart > input.AvailablePortEnd {
 		return fmt.Errorf("%w: available port range is invalid", apperrors.ErrInvalidArgument)
@@ -2800,13 +2810,37 @@ func mergeMap(base map[string]any, updates map[string]any) map[string]any {
 	return out
 }
 
+func isSensitiveMetadataKey(key string) bool {
+	lower := strings.ToLower(strings.TrimSpace(key))
+	switch lower {
+	case "credential", "token", "password", "secret", "envcontent", "authorization", "apikey", "api_key", "privatekey", "private_key":
+		return true
+	}
+	return strings.Contains(lower, "secret") || strings.Contains(lower, "password") || strings.Contains(lower, "token")
+}
+
+func sanitizeMetadataValue(value any) any {
+	switch typed := value.(type) {
+	case map[string]any:
+		return sanitizeMetadata(typed)
+	case []any:
+		out := make([]any, len(typed))
+		for i, item := range typed {
+			out[i] = sanitizeMetadataValue(item)
+		}
+		return out
+	default:
+		return value
+	}
+}
+
 func sanitizeMetadata(metadata map[string]any) map[string]any {
 	out := map[string]any{}
 	for key, value := range metadata {
-		out[key] = value
-	}
-	for _, key := range []string{"credential", "token", "password", "secret", "envContent"} {
-		delete(out, key)
+		if isSensitiveMetadataKey(key) {
+			continue
+		}
+		out[key] = sanitizeMetadataValue(value)
 	}
 	return out
 }
@@ -3208,8 +3242,12 @@ func sanitizeHardwareFingerprint(raw any) map[string]any {
 	}
 	out := make(map[string]any)
 	for _, key := range []string{"productSerial", "productUuid", "productName", "sysVendor"} {
-		val := strings.TrimSpace(fmt.Sprint(input[key]))
-		if val == "" || val == "<nil>" || len(val) > 128 {
+		str, ok := input[key].(string)
+		if !ok {
+			continue
+		}
+		val := strings.TrimSpace(str)
+		if val == "" || len(val) > 128 {
 			continue
 		}
 		out[key] = val
@@ -3291,7 +3329,7 @@ func validateDockerOperationCallback(item domaindocker.Operation, input domaindo
 	if claimedBy != workerID {
 		return "", "", fmt.Errorf("%w: docker operation is claimed by another worker", apperrors.ErrAccessDenied)
 	}
-	if item.CallbackToken != "" && subtle.ConstantTimeCompare([]byte(item.CallbackToken), []byte(strings.TrimSpace(input.CallbackToken))) != 1 {
+	if item.CallbackToken == "" || subtle.ConstantTimeCompare([]byte(item.CallbackToken), []byte(strings.TrimSpace(input.CallbackToken))) != 1 {
 		return "", "", fmt.Errorf("%w: invalid docker operation callback token", apperrors.ErrAccessDenied)
 	}
 	status := strings.TrimSpace(input.Status)

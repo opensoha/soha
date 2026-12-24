@@ -123,11 +123,24 @@ func (s *Service) executeAssetSync(ctx context.Context, task domainvirtualizatio
 	imageCount := 0
 	flavorCount := 0
 	existingVMs := make(map[string]domainvirtualization.VM)
-	if currentVMs, listErr := s.vms.ListVMs(ctx, domainvirtualization.VMFilter{ConnectionID: connection.ID, Limit: 2000}); listErr == nil {
+	const existingVMPageSize = 500
+	for page := 1; page <= 1000; page++ {
+		currentVMs, listErr := s.vms.ListVMs(ctx, domainvirtualization.VMFilter{
+			ConnectionID: connection.ID,
+			Page:         page,
+			PageSize:     existingVMPageSize,
+		})
+		if listErr != nil {
+			s.failTask(ctx, task, fmt.Errorf("list existing VMs before sync: %w", listErr))
+			return runtimeobs.OutcomeFailed, listErr
+		}
 		for _, existing := range currentVMs {
 			if key := strings.TrimSpace(existing.ExternalID); key != "" {
 				existingVMs[key] = existing
 			}
+		}
+		if len(currentVMs) < existingVMPageSize {
+			break
 		}
 	}
 	for _, asset := range result.Assets {

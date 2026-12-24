@@ -275,70 +275,80 @@ func (r *Repository) HeartbeatHost(ctx context.Context, id, agentID string) erro
 }
 
 func (r *Repository) TouchHostRuntime(ctx context.Context, id string, input domaindocker.HostInput) (domaindocker.Host, error) {
-	item, err := r.GetHost(ctx, id)
+	var updated domaindocker.Host
+	trimmedID := strings.TrimSpace(id)
+	err := dbtx.DB(ctx, r.db).Transaction(func(tx *gorm.DB) error {
+		row := tx.Raw(hostSelect()+" WHERE id = ? LIMIT 1 FOR UPDATE", trimmedID).Row()
+		item, err := scanHostRow(row)
+		if err != nil {
+			return err
+		}
+		if value := strings.TrimSpace(input.Status); value != "" {
+			item.Status = value
+		}
+		if value := strings.TrimSpace(input.Endpoint); value != "" {
+			item.Endpoint = value
+		}
+		if value := strings.TrimSpace(input.AgentID); value != "" {
+			item.AgentID = value
+		}
+		if value := strings.TrimSpace(input.AgentVersion); value != "" {
+			item.AgentVersion = value
+		}
+		if value := strings.TrimSpace(input.DockerVersion); value != "" {
+			item.DockerVersion = value
+		}
+		if value := strings.TrimSpace(input.ComposeVersion); value != "" {
+			item.ComposeVersion = value
+		}
+		if value := strings.TrimSpace(input.Architecture); value != "" {
+			item.Architecture = value
+		}
+		if value := strings.TrimSpace(input.IPAddress); value != "" {
+			item.IPAddress = value
+		}
+		if value := strings.TrimSpace(input.VMID); value != "" {
+			item.VMID = value
+		}
+		if value := strings.TrimSpace(input.VMName); value != "" {
+			item.VMName = value
+		}
+		if len(input.Config) > 0 {
+			item.Config = mergeJSONMap(item.Config, input.Config)
+		}
+		now := time.Now().UTC()
+		item.LastHeartbeatAt = &now
+		item.UpdatedAt = now
+		labels, err := marshalJSON(item.Labels)
+		if err != nil {
+			return fmt.Errorf("marshal docker host labels: %w", err)
+		}
+		config, err := marshalJSON(item.Config)
+		if err != nil {
+			return fmt.Errorf("marshal docker host config: %w", err)
+		}
+		result := tx.Exec(`
+			UPDATE docker_hosts
+			SET status = ?, endpoint = ?, agent_id = ?, agent_version = ?, docker_version = ?, compose_version = ?,
+				architecture = ?, ip_address = ?, vm_id = ?, vm_name = ?, labels = ?::jsonb, config = ?::jsonb, last_heartbeat_at = ?, updated_at = ?
+			WHERE id = ?
+		`, item.Status, nullableString(item.Endpoint), nullableString(item.AgentID), nullableString(item.AgentVersion),
+			nullableString(item.DockerVersion), nullableString(item.ComposeVersion), nullableString(item.Architecture), nullableString(item.IPAddress),
+			nullableString(item.VMID), nullableString(item.VMName), string(labels), string(config), item.LastHeartbeatAt,
+			item.UpdatedAt, item.ID)
+		if result.Error != nil {
+			return fmt.Errorf("touch docker host runtime: %w", result.Error)
+		}
+		if result.RowsAffected == 0 {
+			return ErrNotFound
+		}
+		updated = item
+		return nil
+	})
 	if err != nil {
 		return domaindocker.Host{}, err
 	}
-	if value := strings.TrimSpace(input.Status); value != "" {
-		item.Status = value
-	}
-	if value := strings.TrimSpace(input.Endpoint); value != "" {
-		item.Endpoint = value
-	}
-	if value := strings.TrimSpace(input.AgentID); value != "" {
-		item.AgentID = value
-	}
-	if value := strings.TrimSpace(input.AgentVersion); value != "" {
-		item.AgentVersion = value
-	}
-	if value := strings.TrimSpace(input.DockerVersion); value != "" {
-		item.DockerVersion = value
-	}
-	if value := strings.TrimSpace(input.ComposeVersion); value != "" {
-		item.ComposeVersion = value
-	}
-	if value := strings.TrimSpace(input.Architecture); value != "" {
-		item.Architecture = value
-	}
-	if value := strings.TrimSpace(input.IPAddress); value != "" {
-		item.IPAddress = value
-	}
-	if value := strings.TrimSpace(input.VMID); value != "" {
-		item.VMID = value
-	}
-	if value := strings.TrimSpace(input.VMName); value != "" {
-		item.VMName = value
-	}
-	if len(input.Config) > 0 {
-		item.Config = mergeJSONMap(item.Config, input.Config)
-	}
-	now := time.Now().UTC()
-	item.LastHeartbeatAt = &now
-	item.UpdatedAt = now
-	labels, err := marshalJSON(item.Labels)
-	if err != nil {
-		return domaindocker.Host{}, fmt.Errorf("marshal docker host labels: %w", err)
-	}
-	config, err := marshalJSON(item.Config)
-	if err != nil {
-		return domaindocker.Host{}, fmt.Errorf("marshal docker host config: %w", err)
-	}
-	result := dbtx.DB(ctx, r.db).Exec(`
-		UPDATE docker_hosts
-		SET status = ?, endpoint = ?, agent_id = ?, agent_version = ?, docker_version = ?, compose_version = ?,
-			architecture = ?, ip_address = ?, vm_id = ?, vm_name = ?, labels = ?::jsonb, config = ?::jsonb, last_heartbeat_at = ?, updated_at = ?
-		WHERE id = ?
-	`, item.Status, nullableString(item.Endpoint), nullableString(item.AgentID), nullableString(item.AgentVersion),
-		nullableString(item.DockerVersion), nullableString(item.ComposeVersion), nullableString(item.Architecture), nullableString(item.IPAddress),
-		nullableString(item.VMID), nullableString(item.VMName), string(labels), string(config), item.LastHeartbeatAt,
-		item.UpdatedAt, item.ID)
-	if result.Error != nil {
-		return domaindocker.Host{}, fmt.Errorf("touch docker host runtime: %w", result.Error)
-	}
-	if result.RowsAffected == 0 {
-		return domaindocker.Host{}, ErrNotFound
-	}
-	return r.GetHost(ctx, item.ID)
+	return updated, nil
 }
 
 func (r *Repository) DeleteHost(ctx context.Context, id string) error {
@@ -1424,7 +1434,6 @@ func hostClauses(filter domaindocker.HostFilter) ([]string, []any) {
 		"LOWER(COALESCE(docker_version, '')) LIKE ?",
 		"LOWER(COALESCE(compose_version, '')) LIKE ?",
 		"LOWER(COALESCE(agent_version, '')) LIKE ?",
-		"LOWER(COALESCE(CAST(config AS TEXT), '')) LIKE ?",
 	}, true)
 	clauses = append(clauses, searchClauses...)
 	args = append(args, searchArgs...)
@@ -1467,7 +1476,6 @@ func projectClauses(filter domaindocker.ProjectFilter) ([]string, []any) {
 		"LOWER(COALESCE(source_ref, '')) LIKE ?",
 		"LOWER(COALESCE(environment, '')) LIKE ?",
 		"LOWER(COALESCE(host_id, '')) LIKE ?",
-		"LOWER(COALESCE(CAST(config AS TEXT), '')) LIKE ?",
 		"EXISTS (SELECT 1 FROM docker_hosts h WHERE h.id = docker_projects.host_id AND LOWER(h.name) LIKE ?)",
 	}, false)
 	clauses = append(clauses, searchClauses...)
@@ -1639,10 +1647,14 @@ var dockerSearchSynonyms = map[string][]string{
 	"aarch64": {"arm64"},
 }
 
+func escapeDockerSQLLike(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
+}
+
 func buildDockerMultiTokenSearchClauses(search string, predicates []string, includeHostCarrier bool) ([]string, []any) {
 	tokens := strings.Fields(strings.ToLower(strings.TrimSpace(search)))
-	if len(tokens) > 8 {
-		tokens = tokens[:8]
+	if len(tokens) > 6 {
+		tokens = tokens[:6]
 	}
 	if len(tokens) == 0 || len(predicates) == 0 {
 		return nil, nil
@@ -1654,6 +1666,9 @@ func buildDockerMultiTokenSearchClauses(search string, predicates []string, incl
 		for _, alt := range dockerSearchSynonyms[token] {
 			if alt != "" && alt != token {
 				expanded = append(expanded, alt)
+				if len(expanded) >= 3 {
+					break
+				}
 			}
 		}
 		parts := make([]string, 0, len(predicates)*len(expanded)+1)
@@ -1666,8 +1681,9 @@ func buildDockerMultiTokenSearchClauses(search string, predicates []string, incl
 			}
 		}
 		for _, candidate := range expanded {
-			pattern := "%" + candidate + "%"
+			pattern := "%" + escapeDockerSQLLike(candidate) + "%"
 			for _, predicate := range predicates {
+				predicate = strings.ReplaceAll(predicate, "LIKE ?", `LIKE ? ESCAPE '\'`)
 				parts = append(parts, predicate)
 				args = append(args, pattern)
 			}

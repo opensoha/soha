@@ -968,7 +968,7 @@ describe('virtualization pages', () => {
     expect(toolbar?.textContent).not.toContain('运行中')
     expect(toolbar?.textContent).not.toContain('已停止')
     const groupBtn = container.querySelector<HTMLButtonElement>(
-      '.soha-compute-toolbar__right button[aria-label="按宿主机分组"]',
+      '.soha-workbench-toolbar__right button[aria-label="按宿主机分组"]',
     )
     expect(groupBtn).not.toBeNull()
   })

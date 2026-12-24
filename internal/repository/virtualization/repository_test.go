@@ -206,7 +206,7 @@ func TestBuildMultiTokenSearchClausesCoversVMsAndImages(t *testing.T) {
 	}
 
 	imgClauses, imgArgs := buildMultiTokenSearchClauses("ubuntu pve-prod", imageSearchExpressions(), virtualizationSearchSynonyms)
-	if len(imgClauses) != 2 || !strings.Contains(imgClauses[0], "config") || !strings.Contains(imgClauses[0], "virtualization_connections") {
+	if len(imgClauses) != 2 || strings.Contains(imgClauses[0], "CAST(config AS TEXT)") || !strings.Contains(imgClauses[0], "virtualization_connections") || !strings.Contains(imgClauses[0], `ESCAPE '\'`) {
 		t.Fatalf("unexpected image clauses: %#v", imgClauses)
 	}
 	if !slices.Contains(imgArgs, any("%ubuntu%")) || !slices.Contains(imgArgs, any("%pve-prod%")) {

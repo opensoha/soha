@@ -193,7 +193,7 @@ export function PortsTable({
       render: (_value, record) => {
         const url = formatAccessURL(record)
         return url ? (
-          <Typography.Link href={url} target="_blank">
+          <Typography.Link href={url} target="_blank" rel="noopener noreferrer">
             {url}
           </Typography.Link>
         ) : (

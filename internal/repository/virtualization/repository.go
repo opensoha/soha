@@ -1335,8 +1335,8 @@ var (
 		"nodeName":       {primary: "LOWER(COALESCE(NULLIF(virtualization_vms.node_name, ''), virtualization_vms.namespace, ''))", tieBreaker: ", LOWER(virtualization_vms.name) ASC"},
 		"connectionName": {primary: "COALESCE((SELECT LOWER(c.name) FROM virtualization_connections c WHERE c.id = virtualization_vms.connection_id), '')", tieBreaker: ", LOWER(virtualization_vms.name) ASC"},
 		"resources": {
-			primary:    "COALESCE((SELECT f.cpu_cores FROM virtualization_flavors f WHERE f.id = virtualization_vms.flavor_id), CASE WHEN COALESCE(virtualization_vms.config->>'cpu', '') ~ '^[0-9]+$' THEN CAST(virtualization_vms.config->>'cpu' AS INTEGER) ELSE 0 END, 0)",
-			secondary:  "COALESCE((SELECT f.memory_mb FROM virtualization_flavors f WHERE f.id = virtualization_vms.flavor_id), CASE WHEN COALESCE(virtualization_vms.config->>'memoryMiB', '') ~ '^[0-9]+$' THEN CAST(virtualization_vms.config->>'memoryMiB' AS INTEGER) ELSE 0 END, 0)",
+			primary:    "COALESCE((SELECT f.cpu_cores FROM virtualization_flavors f WHERE f.id = virtualization_vms.flavor_id), CASE WHEN COALESCE(virtualization_vms.config->>'cpu', '') ~ '^[0-9]{1,9}$' THEN CAST(virtualization_vms.config->>'cpu' AS INTEGER) ELSE 0 END, 0)",
+			secondary:  "COALESCE((SELECT f.memory_mb FROM virtualization_flavors f WHERE f.id = virtualization_vms.flavor_id), CASE WHEN COALESCE(virtualization_vms.config->>'memoryMiB', '') ~ '^[0-9]{1,9}$' THEN CAST(virtualization_vms.config->>'memoryMiB' AS INTEGER) ELSE 0 END, 0)",
 			tieBreaker: ", LOWER(virtualization_vms.name) ASC",
 		},
 		"ipAddresses":   {primary: "LOWER(COALESCE(CAST(virtualization_vms.ip_addresses AS TEXT), ''))", tieBreaker: ", LOWER(virtualization_vms.name) ASC"},
@@ -1448,10 +1448,14 @@ var virtualizationSearchSynonyms = map[string][]string{
 	"停用":  {"disabled"},
 }
 
+func escapeSQLLike(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
+}
+
 func buildMultiTokenSearchClauses(search string, predicates []string, synonyms map[string][]string) ([]string, []any) {
 	tokens := strings.Fields(strings.ToLower(strings.TrimSpace(search)))
-	if len(tokens) > 8 {
-		tokens = tokens[:8]
+	if len(tokens) > 6 {
+		tokens = tokens[:6]
 	}
 	if len(tokens) == 0 || len(predicates) == 0 {
 		return nil, nil
@@ -1463,12 +1467,16 @@ func buildMultiTokenSearchClauses(search string, predicates []string, synonyms m
 		for _, alt := range synonyms[token] {
 			if alt != "" && alt != token {
 				expanded = append(expanded, alt)
+				if len(expanded) >= 3 {
+					break
+				}
 			}
 		}
 		parts := make([]string, 0, len(predicates)*len(expanded))
 		for _, candidate := range expanded {
-			pattern := "%" + candidate + "%"
+			pattern := "%" + escapeSQLLike(candidate) + "%"
 			for _, predicate := range predicates {
+				predicate = strings.ReplaceAll(predicate, "LIKE ?", `LIKE ? ESCAPE '\'`)
 				parts = append(parts, predicate)
 				args = append(args, pattern)
 			}
@@ -1490,7 +1498,6 @@ func vmSearchExpressions() []string {
 		"LOWER(COALESCE(power_state, '')) LIKE ?",
 		"LOWER(COALESCE(CAST(ip_addresses AS TEXT), '')) LIKE ?",
 		"LOWER(COALESCE(CAST(labels AS TEXT), '')) LIKE ?",
-		"LOWER(COALESCE(CAST(config AS TEXT), '')) LIKE ?",
 		"EXISTS (SELECT 1 FROM virtualization_connections c WHERE c.id = virtualization_vms.connection_id AND LOWER(c.name) LIKE ?)",
 	}
 }
@@ -1504,7 +1511,6 @@ func imageSearchExpressions() []string {
 		"LOWER(COALESCE(status, '')) LIKE ?",
 		"LOWER(COALESCE(os_type, '')) LIKE ?",
 		"LOWER(COALESCE(architecture, '')) LIKE ?",
-		"LOWER(COALESCE(CAST(config AS TEXT), '')) LIKE ?",
 		"EXISTS (SELECT 1 FROM virtualization_connections c WHERE c.id = virtualization_images.connection_id AND LOWER(c.name) LIKE ?)",
 	}
 }
@@ -1518,7 +1524,6 @@ func flavorSearchExpressions() []string {
 		"LOWER(CAST(cpu_cores AS TEXT)) LIKE ?",
 		"LOWER(CAST(memory_mb AS TEXT)) LIKE ?",
 		"LOWER(CAST(disk_gb AS TEXT)) LIKE ?",
-		"LOWER(COALESCE(CAST(config AS TEXT), '')) LIKE ?",
 	}
 }
 
@@ -1529,7 +1534,6 @@ func connectionSearchExpressions() []string {
 		"LOWER(COALESCE(endpoint, '')) LIKE ?",
 		"LOWER(COALESCE(kubernetes_cluster_id, '')) LIKE ?",
 		"LOWER(COALESCE(status, '')) LIKE ?",
-		"LOWER(COALESCE(CAST(config AS TEXT), '')) LIKE ?",
 	}
 }
 

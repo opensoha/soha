@@ -209,9 +209,10 @@ func TestRunnerClaimAndCallbackCompletesOperation(t *testing.T) {
 	}
 
 	updated, err := service.RecordOperationCallback(context.Background(), domaindocker.OperationCallbackInput{
-		OperationID: claimed.ID,
-		WorkerID:    "worker-1",
-		Status:      OperationStatusCompleted,
+		OperationID:   claimed.ID,
+		WorkerID:      "worker-1",
+		CallbackToken: claimed.CallbackToken,
+		Status:        OperationStatusCompleted,
 		Payload: map[string]any{
 			"services": []any{
 				map[string]any{"name": "web", "image": "nginx:alpine", "status": "running"},
@@ -497,6 +498,7 @@ func TestRunnerCallbackRejectsInvalidRuntimeEndpoint(t *testing.T) {
 	_, err = service.RecordOperationCallback(context.Background(), domaindocker.OperationCallbackInput{
 		OperationID:   claimed.ID,
 		WorkerID:      "host-1",
+		CallbackToken: claimed.CallbackToken,
 		Authorization: authorization,
 		Status:        OperationStatusCompleted,
 		Payload:       map[string]any{"endpoint": "file:///etc/passwd"},
@@ -638,12 +640,14 @@ func TestRunnerCallbackDoesNotWriteNilRuntimeFields(t *testing.T) {
 		OperationKind:     OperationKindHostSync,
 		Status:            OperationStatusRunning,
 		ClaimedByWorkerID: "host-1",
+		CallbackToken:     "test-callback-token",
 	}
 	service := New(repo, dockerTestPermissions(), nil)
 
 	_, err := service.RecordOperationCallback(context.Background(), domaindocker.OperationCallbackInput{
 		OperationID:   "operation-1",
 		WorkerID:      "host-1",
+		CallbackToken: "test-callback-token",
 		Authorization: domaindocker.RunnerAuthorization{HostID: "host-1", AgentID: "agent-1"},
 		Status:        OperationStatusCompleted,
 		Payload: map[string]any{
@@ -893,9 +897,10 @@ func TestContainerStartFailureMarksRuntimeRecordsFailed(t *testing.T) {
 		t.Fatalf("ClaimOperation() error = %v", err)
 	}
 	_, err = service.RecordOperationCallback(context.Background(), domaindocker.OperationCallbackInput{
-		OperationID: claimed.ID,
-		WorkerID:    "worker-1",
-		Status:      OperationStatusFailed,
+		OperationID:   claimed.ID,
+		WorkerID:      "worker-1",
+		CallbackToken: claimed.CallbackToken,
+		Status:        OperationStatusFailed,
 		Payload:     map[string]any{"agentId": "agent-1", "error": "compose failed"},
 		Logs:        []string{"compose failed"},
 	})
@@ -1247,9 +1252,10 @@ func TestHostProvisionRunnerClaimAndCallbackTracksAgentStages(t *testing.T) {
 	}
 
 	running, err := service.RecordOperationCallback(context.Background(), domaindocker.OperationCallbackInput{
-		OperationID: claimed.ID,
-		WorkerID:    "worker-1",
-		Status:      OperationStatusRunning,
+		OperationID:   claimed.ID,
+		WorkerID:      "worker-1",
+		CallbackToken: claimed.CallbackToken,
+		Status:        OperationStatusRunning,
 		Payload:     map[string]any{"agentId": "agent-1", "agentVersion": "0.1.0", "endpoint": "http://10.0.0.21:2375", "ipAddress": "10.0.0.21"},
 		Logs:        []string{"installing docker runtime"},
 	})
@@ -1265,9 +1271,10 @@ func TestHostProvisionRunnerClaimAndCallbackTracksAgentStages(t *testing.T) {
 	}
 
 	completed, err := service.RecordOperationCallback(context.Background(), domaindocker.OperationCallbackInput{
-		OperationID: claimed.ID,
-		WorkerID:    "worker-1",
-		Status:      OperationStatusCompleted,
+		OperationID:   claimed.ID,
+		WorkerID:      "worker-1",
+		CallbackToken: claimed.CallbackToken,
+		Status:        OperationStatusCompleted,
 		Payload:     map[string]any{"agentId": "agent-1", "dockerVersion": "26.1.0", "composeVersion": "v2.27.0", "architecture": "arm64"},
 		Logs:        []string{"docker runtime ready"},
 	})

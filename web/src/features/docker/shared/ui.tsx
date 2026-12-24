@@ -215,10 +215,18 @@ export function renderProjectPortSummary(record: DockerProject) {
 }
 
 export function formatAccessURL(record: DockerPortMapping) {
-  if (record.accessUrl) return record.accessUrl
-  if (record.domainName)
-    return `${record.domainScheme || (record.domainTlsEnabled ? 'https' : 'http')}://${record.domainName}`
-  return ''
+  const candidate = record.accessUrl?.trim()
+    ? record.accessUrl.trim()
+    : record.domainName
+      ? `${record.domainScheme || (record.domainTlsEnabled ? 'https' : 'http')}://${record.domainName}`
+      : ''
+  if (!candidate) return ''
+  try {
+    const parsed = new URL(candidate)
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : ''
+  } catch {
+    return ''
+  }
 }
 
 export function compactRecord<T extends object>(values: T): T {

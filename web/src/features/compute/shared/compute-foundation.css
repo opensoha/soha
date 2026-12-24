@@ -12,23 +12,6 @@
   justify-content: flex-start;
 }
 
-.soha-compute-toolbar__left,
-.soha-compute-toolbar__right {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-width: 0;
-}
-
-.soha-compute-toolbar__left {
-  flex: 1 1 auto;
-}
-
-.soha-compute-toolbar__right {
-  margin-inline-start: auto;
-}
-
 .soha-compute-toolbar__search {
   width: 280px;
   max-width: 100%;

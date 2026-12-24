@@ -595,6 +595,13 @@ func (s *Service) GetVM(ctx context.Context, principal domainidentity.Principal,
 	if err != nil {
 		return domainvirtualization.VM{}, mapNotFound(err)
 	}
+	if err := domainvirtualization.CheckScope(ctx, map[string]string{
+		"vmId":                       item.ID,
+		"virtualizationConnectionId": item.ConnectionID,
+		"namespace":                  item.Namespace,
+	}); err != nil {
+		return domainvirtualization.VM{}, err
+	}
 	permissionKeys, err := appaccess.RuntimePermissionKeys(ctx, s.permissions, principal)
 	if err != nil {
 		return domainvirtualization.VM{}, err
@@ -680,9 +687,13 @@ func (s *Service) GetVMDetail(ctx context.Context, principal domainidentity.Prin
 		return VMDetail{}, err
 	}
 	tasks = domainvirtualization.WithOperationStates(tasks, time.Now().UTC())
+	const maxDetailTaskLogs = 5
 	detail.Operations = make([]OperationWithLogs, 0, len(tasks))
 	for index, task := range tasks {
-		logs, _ := s.taskLogs.ListTaskLogs(ctx, task.ID, 100)
+		var logs []domainvirtualization.TaskLog
+		if index < maxDetailTaskLogs {
+			logs, _ = s.taskLogs.ListTaskLogs(ctx, task.ID, 100)
+		}
 		detail.Operations = append(detail.Operations, OperationWithLogs{Task: task, Logs: logs})
 		if index == 0 {
 			detail.Logs = logs
@@ -698,6 +709,11 @@ func (s *Service) ListVMDevices(ctx context.Context, principal domainidentity.Pr
 	}
 	connection, err := s.connections.GetConnection(ctx, vm.ConnectionID)
 	if err != nil {
+		return nil, err
+	}
+	scope := connectionCapabilityScope(connection, vm.Namespace)
+	scope["vmId"] = vm.ID
+	if err := domainvirtualization.CheckScope(ctx, scope); err != nil {
 		return nil, err
 	}
 	adapter, adapterConnection, err := s.adapterForConnection(ctx, connection)
@@ -1590,10 +1606,21 @@ func (s *Service) GetConsoleURL(ctx context.Context, principal domainidentity.Pr
 	if err != nil {
 		return consoleport.ConsoleURLResult{}, mapNotFound(err)
 	}
+	if strings.EqualFold(strings.TrimSpace(vm.Status), "deleted") {
+		return consoleport.ConsoleURLResult{}, fmt.Errorf("%w: deleted VM does not support console access", apperrors.ErrConflict)
+	}
 
 	connection, err := s.connections.GetConnection(ctx, vm.ConnectionID)
 	if err != nil {
 		return consoleport.ConsoleURLResult{}, mapNotFound(err)
+	}
+	if !connection.Enabled {
+		return consoleport.ConsoleURLResult{}, fmt.Errorf("%w: virtualization connection is disabled", apperrors.ErrConflict)
+	}
+	scope := connectionCapabilityScope(connection, vm.Namespace)
+	scope["vmId"] = vm.ID
+	if err := domainvirtualization.CheckScope(ctx, scope); err != nil {
+		return consoleport.ConsoleURLResult{}, err
 	}
 
 	adapter, err := s.adapterFor(connection.Provider)
@@ -1786,16 +1813,17 @@ func connectionConfigAndCredential(
 		config["description"] = input.Description
 	}
 	credential := compactCredential(cloneMap(input.Credential))
+	token := strings.TrimSpace(stringValue(config, "prometheusBearerToken"))
+	delete(config, "prometheusBearerToken")
 	if provider != ProviderKubeVirt {
 		return config, credential
 	}
-	if token := strings.TrimSpace(stringValue(config, "prometheusBearerToken")); token != "" {
+	if token != "" {
 		if credential == nil {
 			credential = map[string]any{}
 		}
 		credential["prometheusBearerToken"] = token
 	}
-	delete(config, "prometheusBearerToken")
 	return config, credential
 }
 

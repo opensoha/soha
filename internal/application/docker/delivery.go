@@ -176,7 +176,14 @@ func validateMaterializedConfigFiles(digests map[string]string, files []domaindo
 		if rel == "." || rel == ".." || strings.HasPrefix(rel, "../") || strings.Contains(rel, "/../") {
 			return nil, fmt.Errorf("%w: config file path %q escapes project directory", apperrors.ErrInvalidArgument, file.TargetRelativePath)
 		}
-		if rel == "compose.yaml" || rel == "compose.yml" || rel == "docker-compose.yaml" || rel == "docker-compose.yml" || rel == ".env" || strings.HasPrefix(strings.ToLower(rel), ".soha") {
+		relLower := strings.ToLower(rel)
+		baseLower := path.Base(relLower)
+		switch relLower {
+		case "compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml",
+			"compose.override.yaml", "compose.override.yml", "docker-compose.override.yaml", "docker-compose.override.yml", ".env":
+			return nil, fmt.Errorf("%w: config file path %q cannot overwrite protected compose files", apperrors.ErrInvalidArgument, rel)
+		}
+		if strings.HasPrefix(relLower, ".soha") || baseLower == ".env" {
 			return nil, fmt.Errorf("%w: config file path %q cannot overwrite protected compose files", apperrors.ErrInvalidArgument, rel)
 		}
 		if _, dup := seen[rel]; dup {
@@ -348,6 +355,9 @@ func (s *Service) QueueDeliveryRollback(ctx context.Context, principal domainide
 	if frozen.Project.ID != snapshot.ProjectID || frozen.Project.HostID != snapshot.HostID || rendered != snapshot.RenderedDigest {
 		return domaindocker.Operation{}, apperrors.ErrConflict
 	}
+	if strings.TrimSpace(snapshot.ProjectDigest) != "" && frozen.ProjectDigest != snapshot.ProjectDigest {
+		return domaindocker.Operation{}, apperrors.ErrConflict
+	}
 	current, err := s.GetProject(ctx, principal, frozen.Project.ID)
 	if err != nil {
 		return domaindocker.Operation{}, err
@@ -372,6 +382,8 @@ func (s *Service) QueueDeliveryRollback(ctx context.Context, principal domainide
 		if _, err := validateMaterializedConfigFiles(snapshot.ConfigFileDigests, frozen.ConfigFiles); err != nil {
 			return domaindocker.Operation{}, err
 		}
+	} else if len(frozen.ConfigFiles) > 0 || len(frozen.ConfigFileDigests) > 0 {
+		return domaindocker.Operation{}, fmt.Errorf("%w: unexpected Docker config files in rollback payload", apperrors.ErrConflict)
 	}
 	key := strings.TrimSpace(idempotencyKey)
 	if key == "" {
