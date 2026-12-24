@@ -104,7 +104,7 @@ func validDriverEndpoint(endpoint string) bool {
 }
 
 func newS3DriverBinding(config Config) s3DriverBinding {
-	transport := storageHTTPTransport(config.AllowPrivate)
+	transport := storageHTTPTransport(config.AllowPrivate, config.Insecure)
 	// A stored object's bytes and range offsets refer to its encoded form.
 	transport.DisableCompression = true
 	transport.ResponseHeaderTimeout = 30 * time.Second

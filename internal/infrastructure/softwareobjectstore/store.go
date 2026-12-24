@@ -3,6 +3,7 @@ package softwareobjectstore
 import (
 	"context"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -131,7 +132,7 @@ func buildStore(item domain.Integration, values map[string]string) (*Store, erro
 	if err != nil {
 		return nil, err
 	}
-	httpClient := storageHTTPClient(config.AllowPrivate)
+	httpClient := storageHTTPClient(config.AllowPrivate, config.Insecure)
 	if config.BucketEndpoint {
 		httpClient.CheckRedirect = s3endpoint.RejectRedirect
 	}
@@ -292,15 +293,21 @@ func (s *Store) cleanup(ctx context.Context, objectKey string) error {
 	return nil
 }
 
-func storageHTTPClient(allowPrivate bool) *http.Client {
-	return &http.Client{Transport: storageHTTPTransport(allowPrivate)}
+func storageHTTPClient(allowPrivate, insecure bool) *http.Client {
+	return &http.Client{Transport: storageHTTPTransport(allowPrivate, insecure)}
 }
 
-func storageHTTPTransport(allowPrivate bool) *http.Transport {
+func storageHTTPTransport(allowPrivate, insecure bool) *http.Transport {
 	transport := cloneHTTPTransport(http.DefaultTransport)
 	transport.Proxy = nil
 	if !allowPrivate {
 		transport.DialContext = dialPublicAddress
+	}
+	if insecure {
+		transport.TLSClientConfig = &tls.Config{
+			MinVersion:         tls.VersionTLS12,
+			InsecureSkipVerify: true, // #nosec G402 -- explicit opt-in via storage integration insecure=true
+		}
 	}
 	return transport
 }

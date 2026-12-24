@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/hex"
 	"io"
 	"net"
@@ -227,7 +228,18 @@ func TestStorageHTTPClientBlocksPrivateResolutionUnlessExplicitlyAllowed(t *test
 	if _, err := dialPublicAddress(t.Context(), "tcp", "127.0.0.1:9000"); err == nil {
 		t.Fatal("private literal endpoint should not be dialed")
 	}
-	if storageHTTPClient(false).Transport == nil || storageHTTPClient(true).Transport == nil {
+	if storageHTTPClient(false, false).Transport == nil || storageHTTPClient(true, false).Transport == nil {
 		t.Fatal("storage clients require explicit transports")
+	}
+}
+
+func TestStorageHTTPTransportHonorsInsecureFlag(t *testing.T) {
+	strict := storageHTTPTransport(true, false)
+	if strict.TLSClientConfig != nil && strict.TLSClientConfig.InsecureSkipVerify {
+		t.Fatal("expected TLS verification enabled when insecure=false")
+	}
+	insecure := storageHTTPTransport(true, true)
+	if insecure.TLSClientConfig == nil || !insecure.TLSClientConfig.InsecureSkipVerify || insecure.TLSClientConfig.MinVersion != tls.VersionTLS12 {
+		t.Fatalf("expected TLS 1.2 InsecureSkipVerify when insecure=true, got %#v", insecure.TLSClientConfig)
 	}
 }
