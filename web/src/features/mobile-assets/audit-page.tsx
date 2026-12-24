@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import { Button, Card, Empty, Flex, message, Space, Tag, Typography } from 'antd'
+import { App, Button, Card, Empty, Flex, Space, Tag, Typography } from 'antd'
 import { useParams } from 'react-router-dom'
 import { assetQueries, useAssetMutations } from '@/features/asset'
 
 const { Title, Text } = Typography
 
 export function MobileAssetAuditPage() {
+  const { message } = App.useApp()
   const { auditId = '' } = useParams()
   const itemsQuery = useQuery(assetQueries.auditItems(auditId, { mineOnly: true }))
   const mutations = useAssetMutations()
@@ -36,12 +37,16 @@ export function MobileAssetAuditPage() {
                     type="primary"
                     loading={mutations.selfConfirmAuditItem.isPending}
                     onClick={async () => {
-                      await mutations.selfConfirmAuditItem.mutateAsync({
-                        auditItemId: item.id,
-                        resultStatus: 'matched',
-                        note: '员工移动端确认在手',
-                      })
-                      message.success('已确认在手')
+                      try {
+                        await mutations.selfConfirmAuditItem.mutateAsync({
+                          auditItemId: item.id,
+                          resultStatus: 'matched',
+                          note: '员工移动端确认在手',
+                        })
+                        void message.success('已确认在手')
+                      } catch (err) {
+                        void message.error(err instanceof Error ? err.message : '提交失败')
+                      }
                     }}
                   >
                     确认在手
@@ -50,12 +55,16 @@ export function MobileAssetAuditPage() {
                     size="small"
                     danger
                     onClick={async () => {
-                      await mutations.selfConfirmAuditItem.mutateAsync({
-                        auditItemId: item.id,
-                        resultStatus: 'missing',
-                        note: '员工报告不在手，待管理员核查',
-                      })
-                      message.warning('已标记异常，管理员将联系您核查')
+                      try {
+                        await mutations.selfConfirmAuditItem.mutateAsync({
+                          auditItemId: item.id,
+                          resultStatus: 'missing',
+                          note: '员工报告不在手，待管理员核查',
+                        })
+                        void message.warning('已标记异常，管理员将联系您核查')
+                      } catch (err) {
+                        void message.error(err instanceof Error ? err.message : '提交失败')
+                      }
                     }}
                   >
                     不在手/异常

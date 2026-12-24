@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Descriptions, Form, Input, message, Select, Space } from 'antd'
+import { App, Button, Descriptions, Form, Input, Select, Space } from 'antd'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AnimatedIcon } from '@/components/animated-icon'
 import { SplitInspector } from '@/components/split-card-drawer'
@@ -27,19 +27,43 @@ import type { AssetRequest } from './types'
 import './asset.css'
 
 export function AssetRequestsPage() {
+  const { message } = App.useApp()
   const [searchParams, setSearchParams] = useSearchParams()
   const statusFilter = searchParams.get('status') || 'all'
   const search = useResourceSearch()
   const [selected, setSelected] = useState<AssetRequest | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const [fulfillOpen, setFulfillOpen] = useState(false)
+  const [assetSearchInput, setAssetSearchInput] = useState('')
+  const [assetSearchTerm, setAssetSearchTerm] = useState('')
   const [createForm] = Form.useForm()
   const [fulfillForm] = Form.useForm()
   const mutations = useAssetMutations()
   const requestsQuery = useQuery(
     assetQueries.requests({ status: statusFilter === 'all' ? undefined : statusFilter }),
   )
-  const assetsQuery = useQuery(assetQueries.items({ pageSize: 200 }))
+  useEffect(() => {
+    const timer = window.setTimeout(() => setAssetSearchTerm(assetSearchInput.trim()), 250)
+    return () => window.clearTimeout(timer)
+  }, [assetSearchInput])
+  const assetsQuery = useQuery({
+    ...assetQueries.items({ pageSize: 50, search: assetSearchTerm || undefined }),
+    enabled: createOpen || fulfillOpen,
+  })
+  const handleDownloadPdf = (requestId: string) => {
+    void assetApi.downloadReceiptPdf(requestId).catch((err: unknown) => {
+      void message.error(err instanceof Error ? err.message : '下载 PDF 签收单失败')
+    })
+  }
+  const runRequestMutation = async (fn: () => Promise<AssetRequest>, successText: string) => {
+    try {
+      const res = await fn()
+      setSelected(res)
+      void message.success(successText)
+    } catch (err) {
+      void message.error(err instanceof Error ? err.message : '操作失败')
+    }
+  }
 
   const setStatusFilter = (nextStatus: string) => {
     const next = new URLSearchParams(searchParams)
@@ -176,11 +200,11 @@ export function AssetRequestsPage() {
                     key: 'submit',
                     icon: <AnimatedIcon name="send" />,
                     label: '提交审批',
-                    onClick: async () => {
-                      const res = await mutations.submitRequest.mutateAsync(record.id)
-                      setSelected(res)
-                      message.success('已提交')
-                    },
+                    onClick: () =>
+                      void runRequestMutation(
+                        () => mutations.submitRequest.mutateAsync(record.id),
+                        '已提交',
+                      ),
                   },
                 ]
               : []),
@@ -190,28 +214,30 @@ export function AssetRequestsPage() {
                     key: 'approve',
                     icon: <AnimatedIcon name="check" />,
                     label: '批准',
-                    onClick: async () => {
-                      const res = await mutations.approveRequest.mutateAsync({
-                        id: record.id,
-                        decision: 'approve',
-                      })
-                      setSelected(res)
-                      message.success('已批准')
-                    },
+                    onClick: () =>
+                      void runRequestMutation(
+                        () =>
+                          mutations.approveRequest.mutateAsync({
+                            id: record.id,
+                            decision: 'approve',
+                          }),
+                        '已批准',
+                      ),
                   },
                   {
                     key: 'reject',
                     icon: <AnimatedIcon name="x-circle" />,
                     label: '驳回',
                     danger: true,
-                    onClick: async () => {
-                      const res = await mutations.approveRequest.mutateAsync({
-                        id: record.id,
-                        decision: 'reject',
-                      })
-                      setSelected(res)
-                      message.success('已驳回')
-                    },
+                    onClick: () =>
+                      void runRequestMutation(
+                        () =>
+                          mutations.approveRequest.mutateAsync({
+                            id: record.id,
+                            decision: 'reject',
+                          }),
+                        '已驳回',
+                      ),
                   },
                 ]
               : []),
@@ -231,10 +257,11 @@ export function AssetRequestsPage() {
                     key: 'resend',
                     icon: <AnimatedIcon name="refresh-cw" />,
                     label: '重发签收提醒',
-                    onClick: async () => {
-                      await mutations.resendSignoff.mutateAsync(record.id)
-                      message.success('已重新推送签收提醒')
-                    },
+                    onClick: () =>
+                      void runRequestMutation(
+                        () => mutations.resendSignoff.mutateAsync(record.id),
+                        '已重新推送签收提醒',
+                      ),
                   },
                 ]
               : []),
@@ -244,9 +271,7 @@ export function AssetRequestsPage() {
                     key: 'pdf',
                     icon: <AnimatedIcon name="download" />,
                     label: '下载 PDF 签收单',
-                    onClick: () => {
-                      window.open(assetApi.receiptPdfUrl(record.id), '_blank', 'noopener,noreferrer')
-                    },
+                    onClick: () => handleDownloadPdf(record.id),
                   },
                 ]
               : []),
@@ -356,11 +381,12 @@ export function AssetRequestsPage() {
                 <Button
                   type="primary"
                   icon={<AnimatedIcon name="send" />}
-                  onClick={async () => {
-                    const res = await mutations.submitRequest.mutateAsync(selected.id)
-                    setSelected(res)
-                    message.success('已提交')
-                  }}
+                  onClick={() =>
+                    void runRequestMutation(
+                      () => mutations.submitRequest.mutateAsync(selected.id),
+                      '已提交',
+                    )
+                  }
                 >
                   提交审批
                 </Button>
@@ -370,38 +396,43 @@ export function AssetRequestsPage() {
                   <Button
                     type="primary"
                     icon={<AnimatedIcon name="check" />}
-                    onClick={async () => {
-                      const res = await mutations.approveRequest.mutateAsync({
-                        id: selected.id,
-                        decision: 'approve',
-                      })
-                      setSelected(res)
-                      message.success('已批准')
-                    }}
+                    onClick={() =>
+                      void runRequestMutation(
+                        () =>
+                          mutations.approveRequest.mutateAsync({
+                            id: selected.id,
+                            decision: 'approve',
+                          }),
+                        '已批准',
+                      )
+                    }
                   >
                     批准
                   </Button>
                   <Button
                     danger
-                    onClick={async () => {
-                      const res = await mutations.approveRequest.mutateAsync({
-                        id: selected.id,
-                        decision: 'reject',
-                      })
-                      setSelected(res)
-                      message.success('已驳回')
-                    }}
+                    onClick={() =>
+                      void runRequestMutation(
+                        () =>
+                          mutations.approveRequest.mutateAsync({
+                            id: selected.id,
+                            decision: 'reject',
+                          }),
+                        '已驳回',
+                      )
+                    }
                   >
                     驳回
                   </Button>
                   {selected.approvalMode === 'external' && (
                     <Button
                       icon={<AnimatedIcon name="refresh-cw" />}
-                      onClick={async () => {
-                        const res = await mutations.syncApproval.mutateAsync(selected.id)
-                        setSelected(res)
-                        message.success('已同步外部审批状态')
-                      }}
+                      onClick={() =>
+                        void runRequestMutation(
+                          () => mutations.syncApproval.mutateAsync(selected.id),
+                          '已同步外部审批状态',
+                        )
+                      }
                     >
                       同步外部审批
                     </Button>
@@ -416,14 +447,22 @@ export function AssetRequestsPage() {
               {selected.status === 'pending_signoff' && (
                 <>
                   <Button
-                    onClick={async () => {
-                      await mutations.resendSignoff.mutateAsync(selected.id)
-                      message.success('已重新推送签收提醒')
-                    }}
+                    onClick={() =>
+                      void runRequestMutation(
+                        () => mutations.resendSignoff.mutateAsync(selected.id),
+                        '已重新推送签收提醒',
+                      )
+                    }
                   >
                     重发签收提醒
                   </Button>
-                  <Link to={`/m/assets/signoff/${selected.id}`}>
+                  <Link
+                    to={
+                      selected.signoffTokenPreview
+                        ? `/m/assets/signoff/${selected.id}?token=${encodeURIComponent(selected.signoffTokenPreview)}`
+                        : `/m/assets/signoff/${selected.id}`
+                    }
+                  >
                     <Button type="primary">打开 H5 签收页</Button>
                   </Link>
                 </>
@@ -431,8 +470,7 @@ export function AssetRequestsPage() {
               {selected.status === 'completed' && (
                 <Button
                   icon={<AnimatedIcon name="download" />}
-                  href={assetApi.receiptPdfUrl(selected.id)}
-                  target="_blank"
+                  onClick={() => handleDownloadPdf(selected.id)}
                 >
                   下载 PDF 签收单
                 </Button>
@@ -454,10 +492,15 @@ export function AssetRequestsPage() {
               type="primary"
               loading={mutations.createRequest.isPending}
               onClick={async () => {
-                const vals = await createForm.validateFields()
-                await mutations.createRequest.mutateAsync({ ...vals, submitImmediately: true })
-                message.success('工单已创建并提交')
-                setCreateOpen(false)
+                try {
+                  const vals = await createForm.validateFields()
+                  await mutations.createRequest.mutateAsync({ ...vals, submitImmediately: true })
+                  void message.success('工单已创建并提交')
+                  setCreateOpen(false)
+                } catch (err) {
+                  if (err && typeof err === 'object' && 'errorFields' in err) return
+                  void message.error(err instanceof Error ? err.message : '创建工单失败')
+                }
               }}
             >
               创建并提交
@@ -481,6 +524,9 @@ export function AssetRequestsPage() {
             <Select
               allowClear
               showSearch
+              filterOption={false}
+              onSearch={setAssetSearchInput}
+              loading={assetsQuery.isFetching}
               options={(assetsQuery.data?.items ?? []).map((a) => ({
                 value: a.id,
                 label: `${a.assetCode} ${a.name}`,
@@ -491,6 +537,9 @@ export function AssetRequestsPage() {
             <Select
               allowClear
               showSearch
+              filterOption={false}
+              onSearch={setAssetSearchInput}
+              loading={assetsQuery.isFetching}
               options={(assetsQuery.data?.items ?? []).map((a) => ({
                 value: a.id,
                 label: `${a.assetCode} ${a.name}`,
@@ -516,14 +565,19 @@ export function AssetRequestsPage() {
               loading={mutations.fulfillRequest.isPending}
               onClick={async () => {
                 if (!selected) return
-                const vals = await fulfillForm.validateFields()
-                const res = await mutations.fulfillRequest.mutateAsync({
-                  id: selected.id,
-                  body: vals,
-                })
-                setSelected(res)
-                setFulfillOpen(false)
-                message.success('已发放，待员工手写签收')
+                try {
+                  const vals = await fulfillForm.validateFields()
+                  const res = await mutations.fulfillRequest.mutateAsync({
+                    id: selected.id,
+                    body: vals,
+                  })
+                  setSelected(res)
+                  setFulfillOpen(false)
+                  void message.success('已发放，待员工手写签收')
+                } catch (err) {
+                  if (err && typeof err === 'object' && 'errorFields' in err) return
+                  void message.error(err instanceof Error ? err.message : '发放失败')
+                }
               }}
             >
               确认发放
@@ -536,6 +590,9 @@ export function AssetRequestsPage() {
             <Select
               allowClear
               showSearch
+              filterOption={false}
+              onSearch={setAssetSearchInput}
+              loading={assetsQuery.isFetching}
               options={(assetsQuery.data?.items ?? []).map((a) => ({
                 value: a.id,
                 label: `${a.assetCode} ${a.name}`,
@@ -546,6 +603,9 @@ export function AssetRequestsPage() {
             <Select
               allowClear
               showSearch
+              filterOption={false}
+              onSearch={setAssetSearchInput}
+              loading={assetsQuery.isFetching}
               options={(assetsQuery.data?.items ?? []).map((a) => ({
                 value: a.id,
                 label: `${a.assetCode} ${a.name}`,

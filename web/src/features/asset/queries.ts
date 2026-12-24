@@ -55,4 +55,11 @@ export const assetQueries = {
     queryOptions({ queryKey: assetKeys.approvalRules(), queryFn: assetApi.listApprovalRules }),
   myPortal: () =>
     queryOptions({ queryKey: assetKeys.myPortal(), queryFn: assetApi.getMyPortalAssets }),
+  scanMyAsset: (code: string) =>
+    queryOptions({
+      queryKey: [...assetKeys.all, 'scan', code] as const,
+      queryFn: () => assetApi.scanMyAsset(code),
+      enabled: Boolean(code.trim()),
+      retry: false,
+    }),
 }

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Input, message, Modal, Space, Typography } from 'antd'
+import { App, Button, Input, Modal, Space, Typography } from 'antd'
 import { AnimatedIcon } from '@/components/animated-icon'
 import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
@@ -24,6 +24,7 @@ import './asset.css'
 const { Text } = Typography
 
 export function AssetLabelsPage() {
+  const { message } = App.useApp()
   const search = useResourceSearch()
   const [importOpen, setImportOpen] = useState(false)
   const [stockText, setStockText] = useState('')
@@ -61,13 +62,17 @@ export function AssetLabelsPage() {
       })
       .filter((i) => i.value)
     if (!items.length) return
-    const res = await mutations.importIdentifierStock.mutateAsync({
-      batchId: `BATCH-${Date.now()}`,
-      items,
-    })
-    setStockText('')
-    setImportOpen(false)
-    message.success(`已导入 ${res.created} 条标签`)
+    try {
+      const res = await mutations.importIdentifierStock.mutateAsync({
+        batchId: `BATCH-${Date.now()}`,
+        items,
+      })
+      setStockText('')
+      setImportOpen(false)
+      void message.success(`已导入 ${res.created} 条标签`)
+    } catch (err) {
+      void message.error(err instanceof Error ? err.message : '导入标签失败')
+    }
   }
 
   return (

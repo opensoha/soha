@@ -3,7 +3,32 @@ import { useDeferredValue, useMemo, useState } from 'react'
 export type SearchableField = string | number | boolean | null | undefined
 
 const MAX_REGEX_LENGTH = 200
-const NESTED_QUANTIFIER_RE = /\([^)]*[+*][^)]*\)[+*{]/
+const MAX_QUANTIFIER_BOUND = 100
+const NESTED_QUANTIFIER_RE =
+  /\((?:[^()\\]|\\.)*(?:[+*]|\{\d+,?\d*\})(?:[^()\\]|\\.)*\)(?:[+*]|\{\d+)/
+const OVERLAPPING_ALT_QUANTIFIER_RE =
+  /\((?:[^()|]*\|)+[^()]*\)(?:[+*]|\{\d+,?\d*\})/
+const BACKREFERENCE_RE = /\\[1-9]/
+const LARGE_QUANTIFIER_RE = /\{(\d+)(?:,(\d*))?\}/g
+
+function isUnsafeRegex(query: string): string | null {
+  if (BACKREFERENCE_RE.test(query)) {
+    return 'Backreferences are not supported'
+  }
+  if (NESTED_QUANTIFIER_RE.test(query) || OVERLAPPING_ALT_QUANTIFIER_RE.test(query)) {
+    return 'Nested or repeated group quantifiers are not supported'
+  }
+  LARGE_QUANTIFIER_RE.lastIndex = 0
+  let match: RegExpExecArray | null
+  while ((match = LARGE_QUANTIFIER_RE.exec(query)) !== null) {
+    const min = Number(match[1])
+    const max = match[2] ? Number(match[2]) : min
+    if (min > MAX_QUANTIFIER_BOUND || max > MAX_QUANTIFIER_BOUND) {
+      return `Quantifier bounds must not exceed ${MAX_QUANTIFIER_BOUND}`
+    }
+  }
+  return null
+}
 
 export interface CompiledResourceSearch {
   query: string
@@ -36,13 +61,14 @@ export function compileResourceSearch(raw: string, regexMode: boolean): Compiled
       error: `Pattern exceeds ${MAX_REGEX_LENGTH} characters`,
     }
   }
-  if (NESTED_QUANTIFIER_RE.test(query)) {
+  const unsafeReason = isUnsafeRegex(query)
+  if (unsafeReason) {
     return {
       query,
       regexMode: true,
       regex: null,
       invalid: true,
-      error: 'Nested quantifiers are not supported',
+      error: unsafeReason,
     }
   }
   try {

@@ -1,5 +1,4 @@
 export { PortalMyAssetsCard } from './my-assets-card'
-export { ComputeAssetContextSlot } from './compute-asset-context-slot'
 export { assetQueries } from './queries'
 export { useAssetMutations } from './mutations'
 export { assetApi } from './api'

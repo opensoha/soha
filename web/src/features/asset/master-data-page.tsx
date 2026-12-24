@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Form, Input, message, Select, Space, Typography } from 'antd'
+import { App, Button, Form, Input, Select, Space, Typography } from 'antd'
 import { AnimatedIcon } from '@/components/animated-icon'
 import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag } from '@/components/status-tag'
@@ -24,6 +24,7 @@ const { Text } = Typography
 type MasterDataTabKey = 'categories' | 'locations'
 
 export function AssetMasterDataPage() {
+  const { message } = App.useApp()
   const [tab, setTab] = useState<MasterDataTabKey>('categories')
   const search = useResourceSearch()
   const [catOpen, setCatOpen] = useState(false)
@@ -272,10 +273,15 @@ export function AssetMasterDataPage() {
               type="primary"
               loading={mutations.createCategory.isPending}
               onClick={async () => {
-                const vals = await catForm.validateFields()
-                await mutations.createCategory.mutateAsync({ ...vals, enabled: true })
-                message.success('分类已创建')
-                setCatOpen(false)
+                try {
+                  const vals = await catForm.validateFields()
+                  await mutations.createCategory.mutateAsync({ ...vals, enabled: true })
+                  void message.success('分类已创建')
+                  setCatOpen(false)
+                } catch (err) {
+                  if (err && typeof err === 'object' && 'errorFields' in err) return
+                  void message.error(err instanceof Error ? err.message : '创建分类失败')
+                }
               }}
             >
               保存
@@ -321,10 +327,15 @@ export function AssetMasterDataPage() {
               type="primary"
               loading={mutations.createLocation.isPending}
               onClick={async () => {
-                const vals = await locForm.validateFields()
-                await mutations.createLocation.mutateAsync({ ...vals, enabled: true })
-                message.success('位置已创建')
-                setLocOpen(false)
+                try {
+                  const vals = await locForm.validateFields()
+                  await mutations.createLocation.mutateAsync({ ...vals, enabled: true })
+                  void message.success('位置已创建')
+                  setLocOpen(false)
+                } catch (err) {
+                  if (err && typeof err === 'object' && 'errorFields' in err) return
+                  void message.error(err instanceof Error ? err.message : '创建位置失败')
+                }
               }}
             >
               保存

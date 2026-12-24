@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Form, Input, message, Select, Space } from 'antd'
+import { App, Button, Form, Input, Select, Space } from 'antd'
 import { AnimatedIcon } from '@/components/animated-icon'
 import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
@@ -25,6 +25,7 @@ import './asset.css'
 type DiscoveryViewKey = 'pool' | 'anomalies'
 
 export function AssetDiscoveryPage() {
+  const { message } = App.useApp()
   const [view, setView] = useState<DiscoveryViewKey>('pool')
   const search = useResourceSearch()
   const [adoptTarget, setAdoptTarget] = useState<DiscoveryPoolItem | null>(null)
@@ -317,13 +318,18 @@ export function AssetDiscoveryPage() {
               loading={mutations.adoptDevice.isPending}
               onClick={async () => {
                 if (!adoptTarget) return
-                const vals = await adoptForm.validateFields()
-                await mutations.adoptDevice.mutateAsync({
-                  deviceId: adoptTarget.deviceId,
-                  body: vals,
-                })
-                message.success('已纳管为资产台账记录')
-                setAdoptTarget(null)
+                try {
+                  const vals = await adoptForm.validateFields()
+                  await mutations.adoptDevice.mutateAsync({
+                    deviceId: adoptTarget.deviceId,
+                    body: vals,
+                  })
+                  void message.success('已纳管为资产台账记录')
+                  setAdoptTarget(null)
+                } catch (err) {
+                  if (err && typeof err === 'object' && 'errorFields' in err) return
+                  void message.error(err instanceof Error ? err.message : '纳管失败')
+                }
               }}
             >
               确认纳管

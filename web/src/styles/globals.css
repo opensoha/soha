@@ -1536,28 +1536,6 @@ body.soha-is-resizing-k8s-nav {
   white-space: nowrap;
 }
 
-.soha-sider-brand {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  height: 100%;
-  min-height: 0;
-  width: 100%;
-  padding: 0;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  text-align: left;
-  transition:
-    opacity 0.24s var(--soha-ease-fluid),
-    transform 0.24s var(--soha-ease-fluid);
-}
-
-.soha-sider-brand:hover {
-  opacity: 0.88;
-  transform: translateX(1px);
-}
-
 .soha-workspace-switcher-shell,
 .soha-workbench-switcher-shell {
   flex: 0 0 auto;

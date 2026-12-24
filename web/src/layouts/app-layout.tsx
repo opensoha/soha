@@ -302,7 +302,7 @@ function buildWorkbenchOptions(localeCode: 'zh_CN' | 'en_US'): WorkbenchOption[]
     {
       key: 'settings',
       label: '设置中心',
-      description: '登录、品牌、监控与 AI 设置',
+      description: '登录、监控与 AI 设置',
       icon: resolveWorkbenchIcon('settings'),
     },
   ]

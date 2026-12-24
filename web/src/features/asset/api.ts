@@ -258,6 +258,20 @@ export const assetApi = {
       .post<{ data: AssetRequest }>(`/asset-requests/${enc(requestId)}/resend-signoff`)
       .then((r) => r.data),
   receiptPdfUrl: (requestId: string) => `/api/v1/asset-requests/${enc(requestId)}/receipt.pdf`,
+  downloadReceiptPdf: async (requestId: string) => {
+    const blob = await api.getBlob(`/asset-requests/${enc(requestId)}/receipt.pdf`)
+    const url = URL.createObjectURL(blob)
+    try {
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `asset-receipt-${requestId}.pdf`
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  },
 
   listAudits: () =>
     api.getEnvelope<{ items: AssetAudit[] }>('/asset-audits').then((r) => r.items ?? []),
@@ -371,6 +385,10 @@ export const assetApi = {
         recentRequests: d.recentRequests ?? [],
       } satisfies PortalMyAssets
     }),
+  scanMyAsset: (code: string) =>
+    api
+      .get<{ data: AssetItem }>(`/portal/my-assets/scan${qs({ code })}`)
+      .then((r) => r.data),
   selfConfirmAuditItem: (body: { auditItemId: string; resultStatus: string; note?: string }) =>
     api
       .post<{ data: AssetAuditItem }>('/portal/my-assets/self-confirm', body)

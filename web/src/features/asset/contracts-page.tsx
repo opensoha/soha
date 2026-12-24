@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Form, Input, InputNumber, message, Select, Space } from 'antd'
+import { App, Button, Form, Input, InputNumber, Select, Space } from 'antd'
 import { AnimatedIcon } from '@/components/animated-icon'
 import { SplitInspector } from '@/components/split-card-drawer'
 import { MetadataTag, StatusTag } from '@/components/status-tag'
@@ -22,6 +22,7 @@ import { formatMoneyCents, type AssetContract } from './types'
 import './asset.css'
 
 export function AssetContractsPage() {
+  const { message } = App.useApp()
   const search = useResourceSearch()
   const [createOpen, setCreateOpen] = useState(false)
   const [form] = Form.useForm()
@@ -230,10 +231,15 @@ export function AssetContractsPage() {
               type="primary"
               loading={mutations.createContract.isPending}
               onClick={async () => {
-                const vals = await form.validateFields()
-                await mutations.createContract.mutateAsync(vals)
-                message.success('合同已创建')
-                setCreateOpen(false)
+                try {
+                  const vals = await form.validateFields()
+                  await mutations.createContract.mutateAsync(vals)
+                  void message.success('合同已创建')
+                  setCreateOpen(false)
+                } catch (err) {
+                  if (err && typeof err === 'object' && 'errorFields' in err) return
+                  void message.error(err instanceof Error ? err.message : '创建合同失败')
+                }
               }}
             >
               保存

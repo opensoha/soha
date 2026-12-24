@@ -468,9 +468,23 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
               }
             }}
             onPaste={(event) => {
-              if (onAttachImage && event.clipboardData?.files?.[0]) {
+              const files = Array.from(event.clipboardData?.files ?? [])
+              if (files.length === 0) return
+              const imageFiles = files.filter((file) => file.type.startsWith('image/'))
+              const otherFiles = files.filter((file) => !file.type.startsWith('image/'))
+              let handled = false
+              if (onAttachImage && imageFiles.length > 0) {
+                handled = true
+                for (const file of imageFiles) {
+                  void onAttachImage(file)
+                }
+              }
+              if (onAttachFiles && otherFiles.length > 0) {
+                handled = true
+                void onAttachFiles(otherFiles)
+              }
+              if (handled) {
                 event.preventDefault()
-                void onAttachImage(event.clipboardData.files[0])
               }
             }}
             placeholder={resolvedPlaceholder}

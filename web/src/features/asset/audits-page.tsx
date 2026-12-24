@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
+  App,
   Button,
   Checkbox,
   Form,
   Input,
   InputNumber,
-  message,
   Space,
   Typography,
 } from 'antd'
@@ -35,6 +35,7 @@ import './asset.css'
 const { Text } = Typography
 
 export function AssetAuditsPage() {
+  const { message } = App.useApp()
   const [statusFilter, setStatusFilter] = useState('all')
   const search = useResourceSearch()
   const [selected, setSelected] = useState<AssetAudit | null>(null)
@@ -157,9 +158,13 @@ export function AssetAuditsPage() {
                     icon: <AnimatedIcon name="play-circle" />,
                     label: '启动盘点',
                     onClick: async () => {
-                      const updated = await mutations.startAudit.mutateAsync(record.id)
-                      setSelected(updated)
-                      message.success('已冻结基准清单并按人聚合推送盘点卡片')
+                      try {
+                        const updated = await mutations.startAudit.mutateAsync(record.id)
+                        setSelected(updated)
+                        void message.success('已冻结基准清单并按人聚合推送盘点卡片')
+                      } catch (err) {
+                        void message.error(err instanceof Error ? err.message : '启动盘点失败')
+                      }
                     },
                   },
                 ]
@@ -171,9 +176,13 @@ export function AssetAuditsPage() {
                     icon: <AnimatedIcon name="check-circle" />,
                     label: '结束盘点',
                     onClick: async () => {
-                      const done = await mutations.completeAudit.mutateAsync(record.id)
-                      setSelected(done)
-                      message.success('盘点任务已结项')
+                      try {
+                        const done = await mutations.completeAudit.mutateAsync(record.id)
+                        setSelected(done)
+                        void message.success('盘点任务已结项')
+                      } catch (err) {
+                        void message.error(err instanceof Error ? err.message : '结项失败')
+                      }
                     },
                   },
                 ]
@@ -249,13 +258,17 @@ export function AssetAuditsPage() {
                 icon: <AnimatedIcon name="check" />,
                 label: '复核一致',
                 onClick: async () => {
-                  await mutations.resolveAuditItem.mutateAsync({
-                    id: selected.id,
-                    auditItemId: it.id,
-                    resultStatus: 'matched',
-                    note: '管理员复核一致',
-                  })
-                  message.success('已更新复核结果')
+                  try {
+                    await mutations.resolveAuditItem.mutateAsync({
+                      id: selected.id,
+                      auditItemId: it.id,
+                      resultStatus: 'matched',
+                      note: '管理员复核一致',
+                    })
+                    void message.success('已更新复核结果')
+                  } catch (err) {
+                    void message.error(err instanceof Error ? err.message : '复核失败')
+                  }
                 },
               },
               {
@@ -264,13 +277,17 @@ export function AssetAuditsPage() {
                 label: '标记盘亏',
                 danger: true,
                 onClick: async () => {
-                  await mutations.resolveAuditItem.mutateAsync({
-                    id: selected.id,
-                    auditItemId: it.id,
-                    resultStatus: 'missing',
-                    note: '管理员复核盘亏',
-                  })
-                  message.success('已标记盘亏')
+                  try {
+                    await mutations.resolveAuditItem.mutateAsync({
+                      id: selected.id,
+                      auditItemId: it.id,
+                      resultStatus: 'missing',
+                      note: '管理员复核盘亏',
+                    })
+                    void message.success('已标记盘亏')
+                  } catch (err) {
+                    void message.error(err instanceof Error ? err.message : '标记盘亏失败')
+                  }
                 },
               },
             ]}
@@ -355,9 +372,13 @@ export function AssetAuditsPage() {
                   type="primary"
                   icon={<AnimatedIcon name="play-circle" />}
                   onClick={async () => {
-                    const updated = await mutations.startAudit.mutateAsync(selected.id)
-                    setSelected(updated)
-                    message.success('已冻结基准清单并按人聚合推送盘点卡片')
+                    try {
+                      const updated = await mutations.startAudit.mutateAsync(selected.id)
+                      setSelected(updated)
+                      void message.success('已冻结基准清单并按人聚合推送盘点卡片')
+                    } catch (err) {
+                      void message.error(err instanceof Error ? err.message : '启动盘点失败')
+                    }
                   }}
                 >
                   启动盘点
@@ -368,9 +389,13 @@ export function AssetAuditsPage() {
                   type="primary"
                   icon={<AnimatedIcon name="check-circle" />}
                   onClick={async () => {
-                    const done = await mutations.completeAudit.mutateAsync(selected.id)
-                    setSelected(done)
-                    message.success('盘点任务已结项')
+                    try {
+                      const done = await mutations.completeAudit.mutateAsync(selected.id)
+                      setSelected(done)
+                      void message.success('盘点任务已结项')
+                    } catch (err) {
+                      void message.error(err instanceof Error ? err.message : '结项失败')
+                    }
                   }}
                 >
                   结束盘点
@@ -396,12 +421,16 @@ export function AssetAuditsPage() {
                     icon={<AnimatedIcon name="qr-code" />}
                     onClick={async () => {
                       if (!qrInput.trim()) return
-                      await mutations.verifyAuditQr.mutateAsync({
-                        id: selected.id,
-                        qrCode: qrInput.trim(),
-                      })
-                      setQrInput('')
-                      message.success('QR 核验完成')
+                      try {
+                        await mutations.verifyAuditQr.mutateAsync({
+                          id: selected.id,
+                          qrCode: qrInput.trim(),
+                        })
+                        setQrInput('')
+                        void message.success('QR 核验完成')
+                      } catch (err) {
+                        void message.error(err instanceof Error ? err.message : 'QR 核验失败')
+                      }
                     }}
                   >
                     核验 QR
@@ -420,12 +449,16 @@ export function AssetAuditsPage() {
                   <Button
                     onClick={async () => {
                       if (!roomQrInput.trim()) return
-                      const res = await mutations.verifyAuditRoom.mutateAsync({
-                        id: selected.id,
-                        locationQrCode: roomQrInput.trim(),
-                      })
-                      setRoomQrInput('')
-                      message.success(`房间核验匹配 ${res.matchedCount} 项`)
+                      try {
+                        const res = await mutations.verifyAuditRoom.mutateAsync({
+                          id: selected.id,
+                          locationQrCode: roomQrInput.trim(),
+                        })
+                        setRoomQrInput('')
+                        void message.success(`房间核验匹配 ${res.matchedCount} 项`)
+                      } catch (err) {
+                        void message.error(err instanceof Error ? err.message : '房间核验失败')
+                      }
                     }}
                   >
                     核验房间
@@ -452,12 +485,16 @@ export function AssetAuditsPage() {
                       .map((s) => s.trim())
                       .filter(Boolean)
                     if (epcs.length === 0) return
-                    const res = await mutations.importAuditRfid.mutateAsync({
-                      id: selected.id,
-                      epcs,
-                    })
-                    setRfidInput('')
-                    message.success(`RFID 匹配 ${res.matchedCount} 项，盘盈 ${res.surplusCount} 项`)
+                    try {
+                      const res = await mutations.importAuditRfid.mutateAsync({
+                        id: selected.id,
+                        epcs,
+                      })
+                      setRfidInput('')
+                      void message.success(`RFID 匹配 ${res.matchedCount} 项，盘盈 ${res.surplusCount} 项`)
+                    } catch (err) {
+                      void message.error(err instanceof Error ? err.message : 'RFID 导入失败')
+                    }
                   }}
                 >
                   导入 RFID
@@ -497,10 +534,15 @@ export function AssetAuditsPage() {
               type="primary"
               loading={mutations.createAudit.isPending}
               onClick={async () => {
-                const vals = await form.validateFields()
-                await mutations.createAudit.mutateAsync(vals)
-                message.success('盘点任务已创建')
-                setCreateOpen(false)
+                try {
+                  const vals = await form.validateFields()
+                  await mutations.createAudit.mutateAsync(vals)
+                  void message.success('盘点任务已创建')
+                  setCreateOpen(false)
+                } catch (err) {
+                  if (err && typeof err === 'object' && 'errorFields' in err) return
+                  void message.error(err instanceof Error ? err.message : '创建盘点任务失败')
+                }
               }}
             >
               创建

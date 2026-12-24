@@ -46,7 +46,11 @@ export function parseSafeHttpUrl(raw: string): string | undefined {
   if (!trimmed) return undefined
   try {
     const parsed = new URL(trimmed)
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+    if (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      !parsed.username &&
+      !parsed.password
+    ) {
       return parsed.toString()
     }
     return undefined
@@ -265,6 +269,7 @@ function renderInline(
             className="soha-markdown-image"
             key={key}
             loading="lazy"
+            referrerPolicy="no-referrer"
             src={safeUrl}
           />,
         )
@@ -293,6 +298,7 @@ function renderInline(
               className="soha-markdown-link"
               href={safeUrl}
               key={key}
+              referrerPolicy="no-referrer"
               rel="noopener noreferrer"
               target="_blank"
             >

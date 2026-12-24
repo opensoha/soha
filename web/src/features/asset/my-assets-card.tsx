@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Card, Flex, Form, Input, message, Select, Space, Tag, Typography } from 'antd'
+import { App, Button, Card, Flex, Form, Input, Select, Space, Tag, Typography } from 'antd'
 import { Link } from 'react-router-dom'
 import { SplitInspector } from '@/components/split-card-drawer'
 import { useWorkbenchModuleEnabled } from '@/features/modules'
@@ -10,6 +10,7 @@ import { assetQueries } from './queries'
 const { Text } = Typography
 
 export function PortalMyAssetsCard() {
+  const { message } = App.useApp()
   const { moduleEnabled } = useWorkbenchModuleEnabled('asset')
   const [reqOpen, setReqOpen] = useState(false)
   const [form] = Form.useForm()
@@ -54,12 +55,16 @@ export function PortalMyAssetsCard() {
             <Button
               size="small"
               onClick={async () => {
-                await mutations.selfConfirmAuditItem.mutateAsync({
-                  auditItemId: it.id,
-                  resultStatus: 'matched',
-                  note: '员工门户确认在用',
-                })
-                message.success('已确认盘点一致')
+                try {
+                  await mutations.selfConfirmAuditItem.mutateAsync({
+                    auditItemId: it.id,
+                    resultStatus: 'matched',
+                    note: '员工门户确认在用',
+                  })
+                  void message.success('已确认盘点一致')
+                } catch (err) {
+                  void message.error(err instanceof Error ? err.message : '确认失败')
+                }
               }}
             >
               确认在手
@@ -88,10 +93,15 @@ export function PortalMyAssetsCard() {
               type="primary"
               loading={mutations.createMyPortalRequest.isPending}
               onClick={async () => {
-                const vals = await form.validateFields()
-                await mutations.createMyPortalRequest.mutateAsync(vals)
-                message.success('申请已提交')
-                setReqOpen(false)
+                try {
+                  const vals = await form.validateFields()
+                  await mutations.createMyPortalRequest.mutateAsync(vals)
+                  void message.success('申请已提交')
+                  setReqOpen(false)
+                } catch (err) {
+                  if (err && typeof err === 'object' && 'errorFields' in err) return
+                  void message.error(err instanceof Error ? err.message : '申请提交失败')
+                }
               }}
             >
               提交

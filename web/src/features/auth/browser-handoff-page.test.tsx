@@ -103,7 +103,7 @@ afterEach(async () => {
 describe('browser handoff page', () => {
   it('shows the bound App account and does not complete on page load', async () => {
     const { container } = await renderPage()
-    await waitForText(container, 'OpenSoha')
+    await waitForText(container, 'Soha Console')
 
     expect(container.textContent).toContain('OpenSoha')
     expect(container.textContent).not.toContain('@soha.local')
@@ -114,7 +114,7 @@ describe('browser handoff page', () => {
   it('completes only after explicit confirmation', async () => {
     const storageWrite = vi.spyOn(Storage.prototype, 'setItem')
     const { container, navigate } = await renderPage()
-    await waitForText(container, 'OpenSoha')
+    await waitForText(container, 'Soha Console')
     const continueButton = [...container.querySelectorAll('button')].find((button) =>
       button.textContent?.includes('继续'),
     )
@@ -142,7 +142,7 @@ describe('browser handoff page', () => {
   it('keeps the confirmation page visible when the browser account conflicts', async () => {
     vi.mocked(completeBrowserHandoff).mockRejectedValueOnce(new Error('browser account conflict'))
     const { container, navigate } = await renderPage()
-    await waitForText(container, 'OpenSoha')
+    await waitForText(container, 'Soha Console')
     const continueButton = [...container.querySelectorAll('button')].find((button) =>
       button.textContent?.includes('继续'),
     )
@@ -168,7 +168,7 @@ describe('browser handoff page', () => {
       }),
     )
     const { container, navigate } = await renderPage()
-    await waitForText(container, 'OpenSoha')
+    await waitForText(container, 'Soha Console')
     const continueButton = [...container.querySelectorAll('button')].find((button) =>
       button.textContent?.includes('继续'),
     )
@@ -193,7 +193,7 @@ describe('browser handoff page', () => {
   it('uses AuthStageShell with no top-right controls and follows en_US locale', async () => {
     usePreferencesStore.setState({ themeMode: 'dark', localeCode: 'en_US' })
     const { container } = await renderPage()
-    await waitForText(container, 'OpenSoha')
+    await waitForText(container, 'Continue in browser')
 
     expect(container.querySelector('.soha-auth-shell')).not.toBeNull()
     expect(container.querySelector('.soha-browser-handoff-theme-toggle')).toBeNull()

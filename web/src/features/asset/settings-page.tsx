@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Checkbox, Form, Input, message, Modal, Select, Space, Typography } from 'antd'
+import { App, Button, Checkbox, Form, Input, Modal, Select, Space, Typography } from 'antd'
 import { AnimatedIcon } from '@/components/animated-icon'
 import { ManagementRefreshButton, ManagementTableToolbar } from '@/components/management-list'
 import { SplitInspector } from '@/components/split-card-drawer'
@@ -33,6 +33,7 @@ const { Text } = Typography
 type SettingsTabKey = 'collab' | 'rules' | 'templates'
 
 export function AssetSettingsPage() {
+  const { message } = App.useApp()
   const [tab, setTab] = useState<SettingsTabKey>('collab')
   const search = useResourceSearch()
   const [bindingOpen, setBindingOpen] = useState(false)
@@ -240,10 +241,14 @@ export function AssetSettingsPage() {
                       icon: <AnimatedIcon name="activity" />,
                       label: '健康检查',
                       onClick: async () => {
-                        const res = await mutations.checkHealth.mutateAsync(b.id)
-                        message.info(
-                          res.healthy ? `连接正常: ${res.message}` : `异常: ${res.message}`,
-                        )
+                        try {
+                          const res = await mutations.checkHealth.mutateAsync(b.id)
+                          void message.info(
+                            res.healthy ? `连接正常: ${res.message}` : `异常: ${res.message}`,
+                          )
+                        } catch (err) {
+                          void message.error(err instanceof Error ? err.message : '健康检查失败')
+                        }
                       },
                     },
                     ...(b.providerId === 'feishu'
@@ -329,11 +334,15 @@ export function AssetSettingsPage() {
                     label,
                   }))}
                   onChange={async (approvalMode) => {
-                    await mutations.upsertApprovalRule.mutateAsync({
-                      ...rule,
-                      approvalMode: approvalMode as CollaborationApprovalRule['approvalMode'],
-                    })
-                    message.success(`已更新 ${labelOf(REQUEST_KIND_LABELS, rule.requestKind)} 审批规则`)
+                    try {
+                      await mutations.upsertApprovalRule.mutateAsync({
+                        ...rule,
+                        approvalMode: approvalMode as CollaborationApprovalRule['approvalMode'],
+                      })
+                      void message.success(`已更新 ${labelOf(REQUEST_KIND_LABELS, rule.requestKind)} 审批规则`)
+                    } catch (err) {
+                      void message.error(err instanceof Error ? err.message : '更新审批规则失败')
+                    }
                   }}
                 />
               ),
@@ -356,8 +365,12 @@ export function AssetSettingsPage() {
                   value={value}
                   options={bindings.map((b) => ({ value: b.id, label: b.displayName }))}
                   onChange={async (bindingId) => {
-                    await mutations.upsertApprovalRule.mutateAsync({ ...rule, bindingId })
-                    message.success('绑定已更新')
+                    try {
+                      await mutations.upsertApprovalRule.mutateAsync({ ...rule, bindingId })
+                      void message.success('绑定已更新')
+                    } catch (err) {
+                      void message.error(err instanceof Error ? err.message : '更新绑定失败')
+                    }
                   }}
                 />
               ),
@@ -374,11 +387,15 @@ export function AssetSettingsPage() {
                 <Checkbox
                   checked={value}
                   onChange={async (e) => {
-                    await mutations.upsertApprovalRule.mutateAsync({
-                      ...rule,
-                      requireSignoff: e.target.checked,
-                    })
-                    message.success('签收策略已更新')
+                    try {
+                      await mutations.upsertApprovalRule.mutateAsync({
+                        ...rule,
+                        requireSignoff: e.target.checked,
+                      })
+                      void message.success('签收策略已更新')
+                    } catch (err) {
+                      void message.error(err instanceof Error ? err.message : '更新签收策略失败')
+                    }
                   }}
                 />
               ),
@@ -442,10 +459,15 @@ export function AssetSettingsPage() {
               type="primary"
               loading={mutations.createBinding.isPending}
               onClick={async () => {
-                const vals = await bindingForm.validateFields()
-                await mutations.createBinding.mutateAsync({ ...vals, enabled: true, config: {} })
-                message.success('绑定已创建')
-                setBindingOpen(false)
+                try {
+                  const vals = await bindingForm.validateFields()
+                  await mutations.createBinding.mutateAsync({ ...vals, enabled: true, config: {} })
+                  void message.success('绑定已创建')
+                  setBindingOpen(false)
+                } catch (err) {
+                  if (err && typeof err === 'object' && 'errorFields' in err) return
+                  void message.error(err instanceof Error ? err.message : '创建绑定失败')
+                }
               }}
             >
               保存
@@ -481,13 +503,17 @@ export function AssetSettingsPage() {
               loading={mutations.verifyTemplate.isPending}
               onClick={async () => {
                 if (!verifyTarget || !verifyCode.trim()) return
-                const res = await mutations.verifyTemplate.mutateAsync({
-                  id: verifyTarget.id,
-                  templateCode: verifyCode.trim(),
-                  fieldMapping: templates[0]?.defaultFieldMapping ?? {},
-                })
-                if (res.valid) message.success('模板控件校验通过')
-                else message.warning(`缺少控件: ${res.missingWidgets.join(', ')}`)
+                try {
+                  const res = await mutations.verifyTemplate.mutateAsync({
+                    id: verifyTarget.id,
+                    templateCode: verifyCode.trim(),
+                    fieldMapping: templates[0]?.defaultFieldMapping ?? {},
+                  })
+                  if (res.valid) void message.success('模板控件校验通过')
+                  else void message.warning(`缺少控件: ${res.missingWidgets.join(', ')}`)
+                } catch (err) {
+                  void message.error(err instanceof Error ? err.message : '模板校验失败')
+                }
               }}
             >
               执行校验

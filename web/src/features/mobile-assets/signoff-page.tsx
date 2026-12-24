@@ -1,20 +1,31 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Card, Checkbox, Descriptions, Flex, Input, message, Result, Tag, Typography } from 'antd'
+import { App, Button, Card, Checkbox, Descriptions, Flex, Input, Result, Tag, Typography } from 'antd'
 import { useParams, useSearchParams } from 'react-router-dom'
 import { assetApi, assetQueries, useAssetMutations } from '@/features/asset'
 
 const { Title, Text } = Typography
 
 export function MobileAssetSignoffPage() {
+  const { message } = App.useApp()
   const { requestId = '' } = useParams()
   const [searchParams] = useSearchParams()
-  const [token, setToken] = useState(searchParams.get('token') ?? '')
+  const urlToken = searchParams.get('token') ?? searchParams.get('t') ?? ''
+  const [token, setToken] = useState(urlToken)
   const [checked, setChecked] = useState<string[]>([])
   const [note, setNote] = useState('')
   const [hasInk, setHasInk] = useState(false)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const drawingRef = useRef(false)
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+  }, [])
 
   const reqQuery = useQuery(assetQueries.request(requestId))
   const mutations = useAssetMutations()
@@ -24,7 +35,9 @@ export function MobileAssetSignoffPage() {
     const canvas = canvasRef.current
     if (!canvas) return { x: 0, y: 0 }
     const rect = canvas.getBoundingClientRect()
-    return { x: e.clientX - rect.left, y: e.clientY - rect.top }
+    const scaleX = rect.width > 0 ? canvas.width / rect.width : 1
+    const scaleY = rect.height > 0 ? canvas.height / rect.height : 1
+    return { x: (e.clientX - rect.left) * scaleX, y: (e.clientY - rect.top) * scaleY }
   }
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -67,21 +80,29 @@ export function MobileAssetSignoffPage() {
 
   const handleSubmit = async () => {
     if (!token.trim()) {
-      message.warning('缺少签收凭证 Token')
+      void message.warning('缺少签收凭证 Token')
       return
     }
-    const sigDataUrl = canvasRef.current?.toDataURL('image/png') ?? ''
-    const base64 = sigDataUrl.replace(/^data:image\/png;base64,/, '')
-    await mutations.signoffRequest.mutateAsync({
-      id: requestId,
-      body: {
-        token: token.trim(),
-        signaturePngBase64: base64,
-        accessoriesChecked: checked,
-        conditionNote: note.trim(),
-      },
-    })
-    message.success('签收已完成，正在归档电子回执 PDF')
+    if (!hasInk) {
+      void message.warning('请先完成手写签名')
+      return
+    }
+    try {
+      const sigDataUrl = canvasRef.current?.toDataURL('image/png') ?? ''
+      const base64 = sigDataUrl.replace(/^data:image\/png;base64,/, '')
+      await mutations.signoffRequest.mutateAsync({
+        id: requestId,
+        body: {
+          token: token.trim(),
+          signaturePngBase64: base64,
+          accessoriesChecked: checked,
+          conditionNote: note.trim(),
+        },
+      })
+      void message.success('签收已完成，正在归档电子回执 PDF')
+    } catch (err) {
+      void message.error(err instanceof Error ? err.message : '签收失败，请重试')
+    }
   }
 
   if (req?.status === 'completed') {
@@ -91,7 +112,14 @@ export function MobileAssetSignoffPage() {
         title="已完成手写签收"
         subTitle={`工单 ${req.requestNo} 交接回执已生成并固化 SHA-256 摘要。`}
         extra={
-          <Button type="primary" href={assetApi.receiptPdfUrl(req.id)} target="_blank">
+          <Button
+            type="primary"
+            onClick={() => {
+              void assetApi.downloadReceiptPdf(req.id).catch((err: unknown) => {
+                void message.error(err instanceof Error ? err.message : '下载 PDF 失败')
+              })
+            }}
+          >
             下载电子签收单 PDF
           </Button>
         }
@@ -125,7 +153,7 @@ export function MobileAssetSignoffPage() {
         </Card>
       )}
 
-      {!searchParams.get('token') && (
+      {!urlToken && (
         <Input
           placeholder="输入签收凭证 Token"
           value={token}
@@ -168,7 +196,7 @@ export function MobileAssetSignoffPage() {
           size="large"
           block
           loading={mutations.signoffRequest.isPending}
-          disabled={!token.trim() && !hasInk}
+          disabled={!token.trim() || !hasInk || mutations.signoffRequest.isPending}
           onClick={() => void handleSubmit()}
         >
           确认本人签收

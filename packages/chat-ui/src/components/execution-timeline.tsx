@@ -242,6 +242,7 @@ export function RuntimeProfileSelect({
   loading,
   onChange,
   onManage,
+  portalContainer,
 }: {
   profiles?: readonly ChatRuntimeProfile[]
   scope: ChatSurfaceMode
@@ -291,7 +292,7 @@ export function RuntimeProfileSelect({
             <ChevronDownIcon size={11} />
           </Select.Icon>
         </Select.Trigger>
-        <Select.Portal>
+        <Select.Portal container={portalContainer}>
           <Select.Positioner align="start" sideOffset={6}>
             <Select.Popup className="soha-chat-select-popup soha-chat-glass">
               <Select.List className="soha-chat-select-list">

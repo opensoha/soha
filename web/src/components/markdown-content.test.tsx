@@ -32,7 +32,7 @@ describe('MarkdownContent', () => {
       'echo "hello"',
       '```',
       '',
-      '访问 [文档](https://docs.example.com) 或 [危险链接](javascript:alert(1))',
+      '访问 [文档](https://docs.example.com) 或 [危险链接](javascript:alert(1)) 或 [钓鱼链接](https://user:pass@evil.example.com) ![图](https://cdn.example.com/a.png)',
     ].join('\n')
 
     const container = document.createElement('div')
@@ -67,8 +67,12 @@ describe('MarkdownContent', () => {
     expect(links[0].getAttribute('href')).toBe('https://docs.example.com/')
     expect(links[0].getAttribute('target')).toBe('_blank')
     expect(links[0].getAttribute('rel')).toBe('noopener noreferrer')
+    expect(links[0].getAttribute('referrerpolicy')).toBe('no-referrer')
     expect(container.textContent).toContain('危险链接')
+    expect(container.textContent).toContain('钓鱼链接')
     expect(container.querySelector('[href^="javascript:"]')).toBeNull()
+    expect(container.querySelector('[href*="user:pass"]')).toBeNull()
+    expect(container.querySelector('img.soha-markdown-image')?.getAttribute('referrerpolicy')).toBe('no-referrer')
 
     await act(async () => root.unmount())
   })

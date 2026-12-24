@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Form, Input, InputNumber, message, Select, Space } from 'antd'
+import { App, Button, Form, Input, InputNumber, Select, Space } from 'antd'
 import { AnimatedIcon } from '@/components/animated-icon'
 import { SplitInspector } from '@/components/split-card-drawer'
 import { StatusTag } from '@/components/status-tag'
@@ -17,6 +17,7 @@ import type { ConsumableStock } from './types'
 import './asset.css'
 
 export function AssetConsumablesPage() {
+  const { message } = App.useApp()
   const search = useResourceSearch()
   const [moveStock, setMoveStock] = useState<ConsumableStock | null>(null)
   const [moveForm] = Form.useForm()
@@ -155,10 +156,15 @@ export function AssetConsumablesPage() {
               loading={mutations.moveConsumable.isPending}
               onClick={async () => {
                 if (!moveStock) return
-                const vals = await moveForm.validateFields()
-                await mutations.moveConsumable.mutateAsync({ id: moveStock.id, body: vals })
-                message.success('库存已更新')
-                setMoveStock(null)
+                try {
+                  const vals = await moveForm.validateFields()
+                  await mutations.moveConsumable.mutateAsync({ id: moveStock.id, body: vals })
+                  void message.success('库存已更新')
+                  setMoveStock(null)
+                } catch (err) {
+                  if (err && typeof err === 'object' && 'errorFields' in err) return
+                  void message.error(err instanceof Error ? err.message : '库存更新失败')
+                }
               }}
             >
               提交

@@ -214,7 +214,7 @@ describe('PortalInboxPage', () => {
     expect(container.querySelector('article')?.textContent).toContain('Billing engineering')
     expect(container.querySelector('article')?.textContent).toContain('billing-api@sha256:6046')
     expect(container.querySelector('article a')?.getAttribute('href')).toBe(release.targetPath)
-    expect(container.querySelectorAll('.soha-inbox-filter__count')).toHaveLength(6)
+    expect(container.querySelectorAll('.soha-inbox-filter__count')).toHaveLength(7)
 
     await click(button('Approve'))
     expect(mocks.post).toHaveBeenCalledWith('/portal/inbox/delivery%2Frelease%3A42/decide', {

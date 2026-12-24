@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Descriptions, Form, Input, message, Modal, Select, Space, Tabs, Typography } from 'antd'
+import { App, Button, Descriptions, Form, Input, Select, Space, Tabs, Typography } from 'antd'
 import { AnimatedIcon } from '@/components/animated-icon'
 import { ManagementState } from '@/components/management-list'
 import { SplitInspector } from '@/components/split-card-drawer'
@@ -8,6 +8,7 @@ import { MetadataTag, StatusTag } from '@/components/status-tag'
 import { TableCellText } from '@/components/table-cell-content'
 import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import { WorkbenchListToolbar } from '@/components/workbench-list-toolbar'
+import { hasPermission, usePermissionSnapshot } from '@/features/auth'
 import { matchesCompiledSearch, useResourceSearch } from '@/utils/resource-search'
 import { tableColumnPresets } from '@/utils/table-columns'
 import { formatDateTime } from '@/utils/time'
@@ -67,13 +68,16 @@ const LEDGER_META: Record<
 
 function AssetDetailPane({
   asset,
+  canManage,
   onIsolate,
   onArchive,
 }: {
   asset: AssetItem
+  canManage: boolean
   onIsolate: (asset: AssetItem) => void
   onArchive: (asset: AssetItem) => void
 }) {
+  const { message } = App.useApp()
   const mutations = useAssetMutations()
   const eventsQuery = useQuery(assetQueries.itemEvents(asset.id))
   const identifiersQuery = useQuery(assetQueries.itemIdentifiers(asset.id))
@@ -84,14 +88,16 @@ function AssetDetailPane({
 
   return (
     <div className="soha-asset-inspector-stack">
-      <div className="soha-asset-inspector-actions">
-        <Button danger icon={<AnimatedIcon name="shield-alert" />} onClick={() => onIsolate(asset)}>
-          隔离终端
-        </Button>
-        <Button danger icon={<AnimatedIcon name="trash-2" />} onClick={() => onArchive(asset)}>
-          归档/报废
-        </Button>
-      </div>
+      {canManage ? (
+        <div className="soha-asset-inspector-actions">
+          <Button danger icon={<AnimatedIcon name="shield-alert" />} onClick={() => onIsolate(asset)}>
+            隔离终端
+          </Button>
+          <Button danger icon={<AnimatedIcon name="trash-2" />} onClick={() => onArchive(asset)}>
+            归档/报废
+          </Button>
+        </div>
+      ) : null}
       <Tabs
         items={[
         {
@@ -177,41 +183,47 @@ function AssetDetailPane({
                   ))
                 )}
               </div>
-              <div className="soha-asset-inspector-section">
-                <Text strong>绑定新标识</Text>
-                <div className="soha-asset-inline-form">
-                  <Select
-                    value={newIdentKind}
-                    onChange={setNewIdentKind}
-                    style={{ width: 132 }}
-                    options={Object.entries(IDENTIFIER_KIND_LABELS).map(([value, label]) => ({
-                      value,
-                      label,
-                    }))}
-                  />
-                  <Input
-                    className="soha-asset-inline-form__grow"
-                    placeholder="输入标识编码"
-                    value={newIdentVal}
-                    onChange={(e) => setNewIdentVal(e.target.value)}
-                  />
-                  <Button
-                    type="primary"
-                    loading={mutations.bindIdentifier.isPending}
-                    onClick={async () => {
-                      if (!newIdentVal.trim()) return
-                      await mutations.bindIdentifier.mutateAsync({
-                        assetId: asset.id,
-                        body: { kind: newIdentKind, value: newIdentVal.trim() },
-                      })
-                      setNewIdentVal('')
-                      message.success('标签已绑定')
-                    }}
-                  >
-                    绑定
-                  </Button>
+              {canManage ? (
+                <div className="soha-asset-inspector-section">
+                  <Text strong>绑定新标识</Text>
+                  <div className="soha-asset-inline-form">
+                    <Select
+                      value={newIdentKind}
+                      onChange={setNewIdentKind}
+                      style={{ width: 132 }}
+                      options={Object.entries(IDENTIFIER_KIND_LABELS).map(([value, label]) => ({
+                        value,
+                        label,
+                      }))}
+                    />
+                    <Input
+                      className="soha-asset-inline-form__grow"
+                      placeholder="输入标识编码"
+                      value={newIdentVal}
+                      onChange={(e) => setNewIdentVal(e.target.value)}
+                    />
+                    <Button
+                      type="primary"
+                      loading={mutations.bindIdentifier.isPending}
+                      onClick={async () => {
+                        if (!newIdentVal.trim()) return
+                        try {
+                          await mutations.bindIdentifier.mutateAsync({
+                            assetId: asset.id,
+                            body: { kind: newIdentKind, value: newIdentVal.trim() },
+                          })
+                          setNewIdentVal('')
+                          void message.success('标签已绑定')
+                        } catch (err) {
+                          void message.error(err instanceof Error ? err.message : '标签绑定失败')
+                        }
+                      }}
+                    >
+                      绑定
+                    </Button>
+                  </div>
                 </div>
-              </div>
+              ) : null}
             </div>
           ),
         },
@@ -287,11 +299,27 @@ function AssetDetailPane({
 
 export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
   const meta = LEDGER_META[mode]
+  const { message, modal } = App.useApp()
+  const permissionSnapshot = usePermissionSnapshot().data?.data
+  const canManageAssets = hasPermission(permissionSnapshot, 'asset.assets.manage')
   const search = useResourceSearch()
-  const [selectedAsset, setSelectedAsset] = useState<AssetItem | null>(null)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(50)
+  const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null)
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<AssetItem | null>(null)
   const [form] = Form.useForm()
+
+  useEffect(() => {
+    setPage(1)
+    setSelectedAssetId(null)
+    setEditing(null)
+    setFormOpen(false)
+  }, [mode])
+
+  useEffect(() => {
+    setPage(1)
+  }, [search.compiled.query, search.regexMode])
 
   const mutations = useAssetMutations()
   const categoriesQuery = useQuery(assetQueries.categories())
@@ -301,48 +329,60 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
 
   const assetFilter = useMemo(() => {
     const base: Record<string, unknown> = {
-      pageSize: 200,
+      page: search.regexMode ? 1 : page,
+      pageSize: search.regexMode ? 200 : pageSize,
     }
     if (mode === 'leased') base.ownershipType = 'leased'
     if (mode === 'it') base.trackingMode = 'serialized'
+    if (!search.regexMode && search.compiled.query) {
+      base.search = search.compiled.query
+    }
     return base
-  }, [mode])
+  }, [mode, page, pageSize, search.compiled.query, search.regexMode])
 
   const assetsQuery = useQuery(assetQueries.items(assetFilter))
   const rawItems = useMemo(() => assetsQuery.data?.items ?? [], [assetsQuery.data?.items])
+  const serverTotal = assetsQuery.data?.total ?? rawItems.length
   const items = useMemo(
     () =>
-      rawItems.filter((item) =>
-        matchesCompiledSearch(
-          [
-            item.assetCode,
-            item.name,
-            item.brand,
-            item.model,
-            [item.brand, item.model].filter(Boolean).join(' '),
-            item.specSummary,
-            item.ownershipType,
-            labelOf(OWNERSHIP_LABELS, item.ownershipType),
-            item.usageStatus,
-            labelOf(USAGE_LABELS, item.usageStatus),
-            item.healthStatus,
-            labelOf(HEALTH_LABELS, item.healthStatus),
-            item.lifecycleStatus,
-            labelOf(LIFECYCLE_LABELS, item.lifecycleStatus),
-            item.holderUserId,
-            item.locationPath,
-            item.warrantyExpiresAt,
-            item.financialRedacted
-              ? ''
-              : formatMoneyCents(item.purchasePriceCents, false, item.currency),
-            item.financialRedacted
-              ? ''
-              : formatMoneyCents(item.leaseMonthlyCents, false, item.currency),
-          ],
-          search.compiled,
-        ),
-      ),
-    [rawItems, search.compiled],
+      search.regexMode
+        ? rawItems.filter((item) =>
+            matchesCompiledSearch(
+              [
+                item.assetCode,
+                item.name,
+                item.brand,
+                item.model,
+                [item.brand, item.model].filter(Boolean).join(' '),
+                item.specSummary,
+                item.ownershipType,
+                labelOf(OWNERSHIP_LABELS, item.ownershipType),
+                item.usageStatus,
+                labelOf(USAGE_LABELS, item.usageStatus),
+                item.healthStatus,
+                labelOf(HEALTH_LABELS, item.healthStatus),
+                item.lifecycleStatus,
+                labelOf(LIFECYCLE_LABELS, item.lifecycleStatus),
+                item.holderUserId,
+                item.locationPath,
+                item.warrantyExpiresAt,
+                item.financialRedacted
+                  ? ''
+                  : formatMoneyCents(item.purchasePriceCents, false, item.currency),
+                item.financialRedacted
+                  ? ''
+                  : formatMoneyCents(item.leaseMonthlyCents, false, item.currency),
+              ],
+              search.compiled,
+            ),
+          )
+        : rawItems,
+    [rawItems, search.compiled, search.regexMode],
+  )
+
+  const selectedAsset = useMemo(
+    () => (selectedAssetId ? items.find((it) => it.id === selectedAssetId) ?? null : null),
+    [items, selectedAssetId],
   )
 
   const openCreate = () => {
@@ -360,52 +400,84 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
 
   const openEdit = (item: AssetItem) => {
     setEditing(item)
+    form.resetFields()
     form.setFieldsValue(item)
     setFormOpen(true)
   }
 
   const confirmArchive = (asset: AssetItem) => {
-    Modal.confirm({
+    modal.confirm({
       title: `确认归档/报废资产 ${asset.assetCode}？`,
       content: '该操作会将生命周期变更为已处置，请确认关联业务已迁移。',
       okButtonProps: { danger: true },
       onOk: async () => {
-        await mutations.archiveAsset.mutateAsync(asset.id)
-        message.success('资产已归档')
-        if (selectedAsset?.id === asset.id) setSelectedAsset(null)
+        try {
+          await mutations.archiveAsset.mutateAsync(asset.id)
+          void message.success('资产已归档')
+          if (selectedAssetId === asset.id) setSelectedAssetId(null)
+        } catch (err) {
+          void message.error(err instanceof Error ? err.message : '资产归档失败')
+        }
       },
     })
   }
 
   const confirmIsolate = (asset: AssetItem) => {
-    Modal.confirm({
+    modal.confirm({
       title: `确认隔离资产 ${asset.assetCode} 的关联终端？`,
       content: '此操作会立即将关联 Soha Connect 终端置为隔离状态。',
       okButtonProps: { danger: true },
       onOk: async () => {
-        await mutations.isolateEndpoint.mutateAsync({
-          assetId: asset.id,
-          reason: 'asset_workbench_manual_isolate',
-        })
-        message.success('已下发终端隔离指令')
+        try {
+          await mutations.isolateEndpoint.mutateAsync({
+            assetId: asset.id,
+            reason: 'asset_workbench_manual_isolate',
+          })
+          void message.success('已下发终端隔离指令')
+        } catch (err) {
+          void message.error(err instanceof Error ? err.message : '终端隔离失败')
+        }
       },
     })
   }
 
   const handleSaveAsset = async () => {
-    const values = await form.validateFields()
-    if (editing) {
-      await mutations.updateAsset.mutateAsync({
-        id: editing.id,
-        body: { ...values, version: editing.version },
-      })
-      message.success('资产已更新')
-    } else {
-      await mutations.createAsset.mutateAsync(values)
-      message.success('资产已创建')
+    try {
+      const values = await form.validateFields()
+      if (editing) {
+        const payload = {
+          name: values.name,
+          categoryId: values.categoryId,
+          ownershipType: values.ownershipType,
+          trackingMode: values.trackingMode,
+          locationId: values.locationId,
+          brand: values.brand,
+          model: values.model,
+          warrantyExpiresAt: values.warrantyExpiresAt,
+          usageStatus: editing.usageStatus,
+          healthStatus: editing.healthStatus,
+          lifecycleStatus: editing.lifecycleStatus,
+          holderUserId: editing.holderUserId,
+          custodianUserId: editing.custodianUserId,
+          departmentTeamId: editing.departmentTeamId,
+          specSummary: editing.specSummary,
+          currency: editing.currency,
+          notes: editing.notes,
+          attributes: editing.attributes,
+          version: editing.version,
+        }
+        await mutations.updateAsset.mutateAsync({ id: editing.id, body: payload })
+        void message.success('资产已更新')
+      } else {
+        await mutations.createAsset.mutateAsync(values)
+        void message.success('资产已创建')
+      }
+      setFormOpen(false)
+      setEditing(null)
+    } catch (err) {
+      if (err && typeof err === 'object' && 'errorFields' in err) return
+      void message.error(err instanceof Error ? err.message : '保存资产失败')
     }
-    setFormOpen(false)
-    setEditing(null)
   }
 
   const commonLeadingColumns = [
@@ -420,7 +492,7 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
         <Button
           type="link"
           className="soha-asset-table-link"
-          onClick={() => setSelectedAsset(record)}
+          onClick={() => setSelectedAssetId(record.id)}
         >
           <TableCellText value={value} />
         </Button>
@@ -669,29 +741,33 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
               key: 'view',
               icon: <AnimatedIcon name="eye" />,
               label: '查看详情',
-              onClick: () => setSelectedAsset(record),
+              onClick: () => setSelectedAssetId(record.id),
             },
-            {
-              key: 'edit',
-              icon: <AnimatedIcon name="pencil" />,
-              label: '编辑资产',
-              onClick: () => openEdit(record),
-            },
-            { type: 'divider' },
-            {
-              key: 'isolate',
-              icon: <AnimatedIcon name="shield-alert" />,
-              label: '隔离关联终端',
-              danger: true,
-              onClick: () => confirmIsolate(record),
-            },
-            {
-              key: 'archive',
-              icon: <AnimatedIcon name="trash-2" />,
-              label: '归档/报废',
-              danger: true,
-              onClick: () => confirmArchive(record),
-            },
+            ...(canManageAssets
+              ? [
+                  {
+                    key: 'edit',
+                    icon: <AnimatedIcon name="pencil" />,
+                    label: '编辑资产',
+                    onClick: () => openEdit(record),
+                  },
+                  { type: 'divider' as const },
+                  {
+                    key: 'isolate',
+                    icon: <AnimatedIcon name="shield-alert" />,
+                    label: '隔离关联终端',
+                    danger: true,
+                    onClick: () => confirmIsolate(record),
+                  },
+                  {
+                    key: 'archive',
+                    icon: <AnimatedIcon name="trash-2" />,
+                    label: '归档/报废',
+                    danger: true,
+                    onClick: () => confirmArchive(record),
+                  },
+                ]
+              : []),
           ]}
         />
       ),
@@ -726,16 +802,32 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
             }}
           />
         }
-        toolbarSummary={formatMatchSummary(items.length, rawItems.length)}
+        toolbarSummary={formatMatchSummary(items.length, search.regexMode ? rawItems.length : serverTotal)}
+        pagination={
+          search.regexMode
+            ? undefined
+            : {
+                current: page,
+                pageSize,
+                total: serverTotal,
+                showSizeChanger: true,
+                onChange: (nextPage: number, nextSize: number) => {
+                  setPage(nextPage)
+                  setPageSize(nextSize)
+                },
+              }
+        }
         onRefresh={() => void assetsQuery.refetch()}
         refreshing={assetsQuery.isFetching}
         primaryActions={
-          <Button type="primary" icon={<AnimatedIcon name="plus" />} onClick={openCreate}>
-            新建资产
-          </Button>
+          canManageAssets ? (
+            <Button type="primary" icon={<AnimatedIcon name="plus" />} onClick={openCreate}>
+              新建资产
+            </Button>
+          ) : null
         }
         rowClassName={(record: AssetItem) =>
-          selectedAsset?.id === record.id || (formOpen && editing?.id === record.id)
+          selectedAssetId === record.id || (formOpen && editing?.id === record.id)
             ? 'soha-table-row-inspected'
             : ''
         }
@@ -745,10 +837,10 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
         open={Boolean(selectedAsset) && !formOpen}
         width={520}
         title={selectedAsset ? `${selectedAsset.assetCode} · ${selectedAsset.name}` : '资产详情'}
-        onClose={() => setSelectedAsset(null)}
+        onClose={() => setSelectedAssetId(null)}
         dataTestId="asset-detail-inspector"
         extra={
-          selectedAsset ? (
+          selectedAsset && canManageAssets ? (
             <Button
               size="small"
               icon={<AnimatedIcon name="pencil" />}
@@ -762,6 +854,7 @@ export function AssetLedgerView({ mode }: { mode: AssetLedgerMode }) {
         {selectedAsset ? (
           <AssetDetailPane
             asset={selectedAsset}
+            canManage={canManageAssets}
             onIsolate={confirmIsolate}
             onArchive={confirmArchive}
           />

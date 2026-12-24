@@ -168,8 +168,12 @@ function SessionAnnouncementBell({ compact = false }: { compact?: boolean }) {
   })
 
   const handleMarkRead = async (announcementID: string) => {
-    await markReadMutation.mutateAsync(announcementID)
-    setModalID((current) => (current === announcementID ? null : current))
+    try {
+      await markReadMutation.mutateAsync(announcementID)
+      setModalID((current) => (current === announcementID ? null : current))
+    } catch {
+      // onError already reports the failure via message.error
+    }
   }
 
   const triggerLabel =
