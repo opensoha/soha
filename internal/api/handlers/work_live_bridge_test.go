@@ -53,7 +53,10 @@ func (liveTokenParser) ParseAccessToken(_ context.Context, token string) (domain
 		Teams:    []string{"fde"},
 		PermissionKeys: []string{
 			appaccess.PermObserveAIChatUse,
-			appaccess.PermAIGatewayView,
+			appaccess.PermAIOperationsView,
+			appaccess.ManagedActionPermission(appaccess.PermAIGatewayPoliciesManage, "create"),
+			appaccess.ManagedActionPermission(appaccess.PermAIGatewayPoliciesManage, "update"),
+			appaccess.ManagedActionPermission(appaccess.PermAIGatewayPoliciesManage, "delete"),
 			appaccess.ManagedActionPermission(appaccess.PermAIGatewaySkillsManage, "create"),
 			appaccess.ManagedActionPermission(appaccess.PermAIEvaluationsManage, "create"),
 		},
@@ -89,7 +92,10 @@ func TestWorkLiveEngineBridge(t *testing.T) {
 		"member": {appaccess.PermObserveAIChatUse},
 		"work-admin": {
 			appaccess.PermObserveAIChatUse,
-			appaccess.PermAIGatewayView,
+			appaccess.PermAIOperationsView,
+			appaccess.ManagedActionPermission(appaccess.PermAIGatewayPoliciesManage, "create"),
+			appaccess.ManagedActionPermission(appaccess.PermAIGatewayPoliciesManage, "update"),
+			appaccess.ManagedActionPermission(appaccess.PermAIGatewayPoliciesManage, "delete"),
 			appaccess.ManagedActionPermission(appaccess.PermAIGatewaySkillsManage, "create"),
 			appaccess.ManagedActionPermission(appaccess.PermAIEvaluationsManage, "create"),
 		},

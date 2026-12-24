@@ -32,10 +32,6 @@ type AuditRecorder interface {
 	Record(context.Context, domainaudit.Entry) error
 }
 
-type PolicyCatalogPort interface {
-	AllowedWorkAssets(ctx context.Context, principal domainidentity.Principal) (models, skills, mcpServers []string)
-}
-
 type Options struct {
 	MinClientVersion string
 	UpgradeURL       string
@@ -46,7 +42,6 @@ type Service struct {
 	repo        domainwork.Repository
 	permissions *appaccess.PermissionResolver
 	audit       AuditRecorder
-	catalog     PolicyCatalogPort
 	evalPort    EvaluationDatasetPort
 	meshPort    SkillMeshPort
 	options     Options
@@ -72,16 +67,9 @@ func New(repo domainwork.Repository, permissions *appaccess.PermissionResolver, 
 	}, nil
 }
 
-func (s *Service) SetPolicyCatalog(catalog PolicyCatalogPort) {
-	s.catalog = catalog
-}
-
 func (s *Service) RegisterDevice(ctx context.Context, principal domainidentity.Principal, req domainwork.DeviceRegisterRequest) (domainwork.Device, bool, error) {
 	userID, err := s.authorize(ctx, principal)
 	if err != nil {
-		return domainwork.Device{}, false, err
-	}
-	if err := s.requireSeatIfEnforced(ctx, principal); err != nil {
 		return domainwork.Device{}, false, err
 	}
 	req.DeviceID = strings.TrimSpace(req.DeviceID)
@@ -101,23 +89,11 @@ func (s *Service) RegisterDevice(ctx context.Context, principal domainidentity.P
 }
 
 func (s *Service) GetPolicy(ctx context.Context, principal domainidentity.Principal, deviceID, appVersion string) (domainwork.Policy, error) {
-	if _, err := s.authorize(ctx, principal); err != nil {
+	if _, err := s.authorizeSessionOnly(ctx, principal); err != nil {
 		return domainwork.Policy{}, err
 	}
 	upgradeRequired := isVersionOlder(strings.TrimSpace(appVersion), s.options.MinClientVersion)
 	models, skills, mcp := []string{}, []string{}, []string{}
-	if s.catalog != nil {
-		models, skills, mcp = s.catalog.AllowedWorkAssets(ctx, principal)
-		if models == nil {
-			models = []string{}
-		}
-		if skills == nil {
-			skills = []string{}
-		}
-		if mcp == nil {
-			mcp = []string{}
-		}
-	}
 	_ = deviceID
 	seat, _ := s.evaluateSeat(ctx, principal)
 	return domainwork.Policy{
@@ -150,9 +126,6 @@ func (s *Service) IngestOutbox(ctx context.Context, principal domainidentity.Pri
 	if err != nil {
 		return domainwork.OutboxIngestResult{}, err
 	}
-	if err := s.requireSeatIfEnforced(ctx, principal); err != nil {
-		return domainwork.OutboxIngestResult{}, err
-	}
 	deviceID := strings.TrimSpace(req.DeviceID)
 	if deviceID == "" {
 		return domainwork.OutboxIngestResult{}, fmt.Errorf("%w: deviceId is required", apperrors.ErrInvalidArgument)
@@ -167,6 +140,7 @@ func (s *Service) IngestOutbox(ctx context.Context, principal domainidentity.Pri
 	}
 	now := s.now()
 	dlpPolicy := defaultWorkDLPPolicy()
+	records := make([]domainwork.SyncEventRecord, 0, len(req.Items))
 	for _, item := range req.Items {
 		if reason := validateOutboxItem(item); reason != "" {
 			res.RejectedItems = append(res.RejectedItems, domainwork.RejectedItem{LocalSeq: item.LocalSeq, Reason: reason})
@@ -176,7 +150,7 @@ func (s *Service) IngestOutbox(ctx context.Context, principal domainidentity.Pri
 		if decision.Status == "matched" {
 			res.DLPMatchesCount++
 		}
-		record := domainwork.SyncEventRecord{
+		records = append(records, domainwork.SyncEventRecord{
 			ID:              uuid.NewString(),
 			UserID:          userID,
 			DeviceID:        deviceID,
@@ -194,22 +168,16 @@ func (s *Service) IngestOutbox(ctx context.Context, principal domainidentity.Pri
 			DLPMatchedRules: decision.MatchedRuleIDs,
 			OccurredAt:      item.OccurredAt.UTC(),
 			IngestedAt:      now,
-		}
-		dup, err := s.repo.RecordOutboxEvent(ctx, record)
+		})
+	}
+	if len(records) > 0 {
+		accepted, duplicates, ackedSeq, err := s.repo.RecordOutboxBatch(ctx, records)
 		if err != nil {
 			return domainwork.OutboxIngestResult{}, err
 		}
-		if dup {
-			res.DuplicateCount++
-		} else {
-			res.AcceptedCount++
-		}
-		if item.LocalSeq > res.AckedSeq {
-			res.AckedSeq = item.LocalSeq
-		}
-	}
-	if stats, err := s.repo.GetSyncStats(ctx, userID, deviceID, nil); err == nil && stats.AckedSeq > res.AckedSeq {
-		res.AckedSeq = stats.AckedSeq
+		res.AcceptedCount = accepted
+		res.DuplicateCount = duplicates
+		res.AckedSeq = ackedSeq
 	}
 	return res, nil
 }
@@ -342,13 +310,24 @@ func (s *Service) SubmitFeedback(ctx context.Context, principal domainidentity.P
 	}, nil
 }
 
-func (s *Service) authorize(ctx context.Context, principal domainidentity.Principal) (string, error) {
+func (s *Service) authorizeSessionOnly(ctx context.Context, principal domainidentity.Principal) (string, error) {
 	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermObserveAIChatUse); err != nil {
 		return "", err
 	}
 	userID := strings.TrimSpace(principal.UserID)
 	if userID == "" {
 		return "", fmt.Errorf("%w: authenticated userId is required", apperrors.ErrUnauthorized)
+	}
+	return userID, nil
+}
+
+func (s *Service) authorize(ctx context.Context, principal domainidentity.Principal) (string, error) {
+	userID, err := s.authorizeSessionOnly(ctx, principal)
+	if err != nil {
+		return "", err
+	}
+	if err := s.requireSeatIfEnforced(ctx, principal); err != nil {
+		return "", err
 	}
 	return userID, nil
 }

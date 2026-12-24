@@ -114,9 +114,38 @@ func (r *MemoryRepository) GetDevice(_ context.Context, userID, deviceID string)
 func (r *MemoryRepository) RecordOutboxEvent(_ context.Context, record domainwork.SyncEventRecord) (bool, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	return r.recordOutboxEventLocked(record), nil
+}
+
+func (r *MemoryRepository) RecordOutboxBatch(_ context.Context, records []domainwork.SyncEventRecord) (int, int, int64, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	accepted, duplicates := 0, 0
+	var maxSeq int64
+	var userID, deviceID string
+	for _, record := range records {
+		userID, deviceID = record.UserID, record.DeviceID
+		if r.recordOutboxEventLocked(record) {
+			duplicates++
+		} else {
+			accepted++
+		}
+		if record.LocalSeq > maxSeq {
+			maxSeq = record.LocalSeq
+		}
+	}
+	if userID != "" && deviceID != "" {
+		if cur := r.cursors[deviceKey(userID, deviceID)]; cur > maxSeq {
+			maxSeq = cur
+		}
+	}
+	return accepted, duplicates, maxSeq, nil
+}
+
+func (r *MemoryRepository) recordOutboxEventLocked(record domainwork.SyncEventRecord) bool {
 	ek := eventKey(record.UserID, record.DeviceID, record.LocalSeq)
 	if _, exists := r.events[ek]; exists {
-		return true, nil
+		return true
 	}
 	r.events[ek] = record
 	dk := deviceKey(record.UserID, record.DeviceID)
@@ -136,7 +165,7 @@ func (r *MemoryRepository) RecordOutboxEvent(_ context.Context, record domainwor
 		r.traces[record.UserID+"\x00"+record.EntityID] = struct{}{}
 	}
 	r.projectMemoryEntityLocked(record)
-	return false, nil
+	return false
 }
 
 func (r *MemoryRepository) GetSyncStats(_ context.Context, userID, deviceID string, _ *time.Time) (domainwork.SyncStats, error) {
@@ -369,38 +398,81 @@ func (r *GORMRepository) GetDevice(ctx context.Context, userID, deviceID string)
 func (r *GORMRepository) RecordOutboxEvent(ctx context.Context, record domainwork.SyncEventRecord) (bool, error) {
 	duplicate := false
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		rulesJSON, _ := json.Marshal(record.DLPMatchedRules)
-		ev := syncEventRow{
-			ID: record.ID, UserID: record.UserID, DeviceID: record.DeviceID, LocalSeq: record.LocalSeq,
-			EntityType: record.EntityType, EntityID: record.EntityID, SessionID: record.SessionID,
-			PayloadJSON: record.PayloadJSON, ContentSHA256: record.ContentSHA256,
-			DLPStatus: record.DLPStatus, DLPDataLevel: record.DLPDataLevel, DLPMatchedRules: string(rulesJSON),
-			OccurredAt: record.OccurredAt, IngestedAt: record.IngestedAt,
-		}
-		res := tx.Clauses(clause.OnConflict{
-			Columns:   []clause.Column{{Name: "user_id"}, {Name: "device_id"}, {Name: "local_seq"}},
-			DoNothing: true,
-		}).Create(&ev)
-		if res.Error != nil {
-			return res.Error
-		}
-		if res.RowsAffected == 0 {
-			duplicate = true
-			return nil
-		}
-		if err := tx.Exec(`
-			INSERT INTO public.work_sync_cursors (user_id, device_id, acked_seq, updated_at)
-			VALUES (?, ?, ?, ?)
-			ON CONFLICT (user_id, device_id) DO UPDATE
-			SET acked_seq = GREATEST(work_sync_cursors.acked_seq, EXCLUDED.acked_seq),
-			    updated_at = EXCLUDED.updated_at`,
-			record.UserID, record.DeviceID, record.LocalSeq, record.IngestedAt,
-		).Error; err != nil {
-			return err
-		}
-		return projectEntity(tx, record)
+		dup, err := recordOutboxEventTx(tx, record)
+		duplicate = dup
+		return err
 	})
 	return duplicate, err
+}
+
+func (r *GORMRepository) RecordOutboxBatch(ctx context.Context, records []domainwork.SyncEventRecord) (int, int, int64, error) {
+	if len(records) == 0 {
+		return 0, 0, 0, nil
+	}
+	accepted, duplicates := 0, 0
+	var ackedSeq int64
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		for _, record := range records {
+			dup, err := recordOutboxEventTx(tx, record)
+			if err != nil {
+				return err
+			}
+			if dup {
+				duplicates++
+			} else {
+				accepted++
+			}
+			if record.LocalSeq > ackedSeq {
+				ackedSeq = record.LocalSeq
+			}
+		}
+		last := records[len(records)-1]
+		var cursor syncCursorRow
+		err := tx.Where("user_id = ? AND device_id = ?", last.UserID, last.DeviceID).First(&cursor).Error
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+			return err
+		}
+		if cursor.AckedSeq > ackedSeq {
+			ackedSeq = cursor.AckedSeq
+		}
+		return nil
+	})
+	return accepted, duplicates, ackedSeq, err
+}
+
+func recordOutboxEventTx(tx *gorm.DB, record domainwork.SyncEventRecord) (bool, error) {
+	rulesJSON, _ := json.Marshal(record.DLPMatchedRules)
+	ev := syncEventRow{
+		ID: record.ID, UserID: record.UserID, DeviceID: record.DeviceID, LocalSeq: record.LocalSeq,
+		EntityType: record.EntityType, EntityID: record.EntityID, SessionID: record.SessionID,
+		PayloadJSON: record.PayloadJSON, ContentSHA256: record.ContentSHA256,
+		DLPStatus: record.DLPStatus, DLPDataLevel: record.DLPDataLevel, DLPMatchedRules: string(rulesJSON),
+		OccurredAt: record.OccurredAt, IngestedAt: record.IngestedAt,
+	}
+	res := tx.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "user_id"}, {Name: "device_id"}, {Name: "local_seq"}},
+		DoNothing: true,
+	}).Create(&ev)
+	if res.Error != nil {
+		return false, res.Error
+	}
+	if res.RowsAffected == 0 {
+		return true, nil
+	}
+	if err := tx.Exec(`
+		INSERT INTO public.work_sync_cursors (user_id, device_id, acked_seq, updated_at)
+		VALUES (?, ?, ?, ?)
+		ON CONFLICT (user_id, device_id) DO UPDATE
+		SET acked_seq = GREATEST(work_sync_cursors.acked_seq, EXCLUDED.acked_seq),
+		    updated_at = EXCLUDED.updated_at`,
+		record.UserID, record.DeviceID, record.LocalSeq, record.IngestedAt,
+	).Error; err != nil {
+		return false, err
+	}
+	if err := projectEntity(tx, record); err != nil {
+		return false, err
+	}
+	return false, nil
 }
 
 func projectEntity(tx *gorm.DB, record domainwork.SyncEventRecord) error {
@@ -412,10 +484,10 @@ func projectEntity(tx *gorm.DB, record domainwork.SyncEventRecord) error {
 		}
 		return ""
 	}
+	tagsJSON, _ := json.Marshal(nonNilStrings(record.Tags))
+	teamIDsJSON, _ := json.Marshal(nonNilStrings(record.TeamIDs))
 	switch record.EntityType {
 	case domainwork.EntitySession:
-		tagsJSON, _ := json.Marshal(nonNilStrings(record.Tags))
-		teamIDsJSON, _ := json.Marshal(nonNilStrings(record.TeamIDs))
 		return tx.Exec(`
 			INSERT INTO public.work_sessions (id, user_id, device_id, external_session_id, title, workspace_path, tags_json, team_ids_json, dlp_status, dlp_data_level, status, last_activity_at, created_at, updated_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)
@@ -424,6 +496,7 @@ func projectEntity(tx *gorm.DB, record domainwork.SyncEventRecord) error {
 			    workspace_path = CASE WHEN EXCLUDED.workspace_path <> '' THEN EXCLUDED.workspace_path ELSE work_sessions.workspace_path END,
 			    team_ids_json = CASE WHEN EXCLUDED.team_ids_json <> '[]' THEN EXCLUDED.team_ids_json ELSE work_sessions.team_ids_json END,
 			    dlp_status = CASE WHEN EXCLUDED.dlp_status = 'matched' THEN 'matched' ELSE work_sessions.dlp_status END,
+			    dlp_data_level = CASE WHEN EXCLUDED.dlp_status = 'matched' AND EXCLUDED.dlp_data_level <> '' THEN EXCLUDED.dlp_data_level ELSE work_sessions.dlp_data_level END,
 			    last_activity_at = GREATEST(work_sessions.last_activity_at, EXCLUDED.last_activity_at),
 			    updated_at = EXCLUDED.updated_at`,
 			uuid.NewString(), record.UserID, record.DeviceID, record.EntityID,
@@ -431,40 +504,66 @@ func projectEntity(tx *gorm.DB, record domainwork.SyncEventRecord) error {
 			record.OccurredAt, record.IngestedAt, record.IngestedAt,
 		).Error
 	case domainwork.EntityMessage:
-		if err := tx.Exec(`
+		res := tx.Exec(`
 			INSERT INTO public.work_messages (id, user_id, device_id, external_session_id, external_message_id, role, content_preview, model_id, feedback_kind, dlp_status, dlp_data_level, occurred_at, created_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT (user_id, external_message_id) DO NOTHING`,
 			uuid.NewString(), record.UserID, record.DeviceID, record.SessionID, record.EntityID,
 			str("role"), truncateRunes(str("content"), 500), str("modelId"), str("feedbackKind"),
 			record.DLPStatus, record.DLPDataLevel, record.OccurredAt, record.IngestedAt,
-		).Error; err != nil {
-			return err
+		)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return nil
 		}
 		return tx.Exec(`
-			UPDATE public.work_sessions SET message_count = message_count + 1, last_activity_at = GREATEST(last_activity_at, ?), updated_at = ?
-			WHERE user_id = ? AND external_session_id = ?`,
-			record.OccurredAt, record.IngestedAt, record.UserID, record.SessionID,
+			INSERT INTO public.work_sessions (id, user_id, device_id, external_session_id, title, workspace_path, tags_json, team_ids_json, dlp_status, dlp_data_level, status, message_count, tool_trace_count, last_activity_at, created_at, updated_at)
+			VALUES (?, ?, ?, ?, '', '', '[]', ?, ?, ?, 'active', 1, 0, ?, ?, ?)
+			ON CONFLICT (user_id, external_session_id) DO UPDATE
+			SET message_count = work_sessions.message_count + 1,
+			    team_ids_json = CASE WHEN work_sessions.team_ids_json = '[]' AND EXCLUDED.team_ids_json <> '[]' THEN EXCLUDED.team_ids_json ELSE work_sessions.team_ids_json END,
+			    dlp_status = CASE WHEN EXCLUDED.dlp_status = 'matched' THEN 'matched' ELSE work_sessions.dlp_status END,
+			    dlp_data_level = CASE WHEN EXCLUDED.dlp_status = 'matched' AND EXCLUDED.dlp_data_level <> '' THEN EXCLUDED.dlp_data_level ELSE work_sessions.dlp_data_level END,
+			    last_activity_at = GREATEST(work_sessions.last_activity_at, EXCLUDED.last_activity_at),
+			    updated_at = EXCLUDED.updated_at`,
+			uuid.NewString(), record.UserID, record.DeviceID, record.SessionID,
+			string(teamIDsJSON), record.DLPStatus, record.DLPDataLevel,
+			record.OccurredAt, record.IngestedAt, record.IngestedAt,
 		).Error
 	case domainwork.EntityToolTrace:
 		dur := int64(0)
 		if v, ok := payload["durationMs"].(float64); ok {
 			dur = int64(v)
 		}
-		if err := tx.Exec(`
+		res := tx.Exec(`
 			INSERT INTO public.work_tool_traces (id, user_id, device_id, external_session_id, external_trace_id, tool_name, permission_mode, status, duration_ms, dlp_status, occurred_at, created_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT (user_id, external_trace_id) DO NOTHING`,
 			uuid.NewString(), record.UserID, record.DeviceID, record.SessionID, record.EntityID,
 			str("toolName"), str("permissionMode"), str("status"), dur,
 			record.DLPStatus, record.OccurredAt, record.IngestedAt,
-		).Error; err != nil {
-			return err
+		)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return nil
 		}
 		return tx.Exec(`
-			UPDATE public.work_sessions SET tool_trace_count = tool_trace_count + 1, last_activity_at = GREATEST(last_activity_at, ?), updated_at = ?
-			WHERE user_id = ? AND external_session_id = ?`,
-			record.OccurredAt, record.IngestedAt, record.UserID, record.SessionID,
+			INSERT INTO public.work_sessions (id, user_id, device_id, external_session_id, title, workspace_path, tags_json, team_ids_json, dlp_status, dlp_data_level, status, message_count, tool_trace_count, last_activity_at, created_at, updated_at)
+			VALUES (?, ?, ?, ?, '', '', '[]', ?, ?, ?, 'active', 0, 1, ?, ?, ?)
+			ON CONFLICT (user_id, external_session_id) DO UPDATE
+			SET tool_trace_count = work_sessions.tool_trace_count + 1,
+			    team_ids_json = CASE WHEN work_sessions.team_ids_json = '[]' AND EXCLUDED.team_ids_json <> '[]' THEN EXCLUDED.team_ids_json ELSE work_sessions.team_ids_json END,
+			    dlp_status = CASE WHEN EXCLUDED.dlp_status = 'matched' THEN 'matched' ELSE work_sessions.dlp_status END,
+			    dlp_data_level = CASE WHEN EXCLUDED.dlp_status = 'matched' AND EXCLUDED.dlp_data_level <> '' THEN EXCLUDED.dlp_data_level ELSE work_sessions.dlp_data_level END,
+			    last_activity_at = GREATEST(work_sessions.last_activity_at, EXCLUDED.last_activity_at),
+			    updated_at = EXCLUDED.updated_at`,
+			uuid.NewString(), record.UserID, record.DeviceID, record.SessionID,
+			string(teamIDsJSON), record.DLPStatus, record.DLPDataLevel,
+			record.OccurredAt, record.IngestedAt, record.IngestedAt,
 		).Error
 	default:
 		return nil
@@ -485,10 +584,14 @@ func (r *GORMRepository) GetSyncStats(ctx context.Context, userID, deviceID stri
 	if err := r.db.WithContext(ctx).Where("user_id = ? AND device_id = ?", userID, deviceID).First(&cursor).Error; err == nil {
 		stats.AckedSeq = cursor.AckedSeq
 		if reconciledAt != nil {
-			_ = r.db.WithContext(ctx).Model(&syncCursorRow{}).
+			if updErr := r.db.WithContext(ctx).Model(&syncCursorRow{}).
 				Where("user_id = ? AND device_id = ?", userID, deviceID).
-				Update("last_reconciled_at", *reconciledAt).Error
+				Update("last_reconciled_at", *reconciledAt).Error; updErr != nil {
+				return stats, updErr
+			}
 		}
+	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return stats, err
 	}
 	var seqs []int64
 	if err := r.db.WithContext(ctx).Model(&syncEventRow{}).
@@ -498,8 +601,12 @@ func (r *GORMRepository) GetSyncStats(ctx context.Context, userID, deviceID stri
 	}
 	stats.PresentSeqs = seqs
 	var sessionCount, messageCount int64
-	_ = r.db.WithContext(ctx).Table("work_sessions").Where("user_id = ?", userID).Count(&sessionCount).Error
-	_ = r.db.WithContext(ctx).Table("work_messages").Where("user_id = ?", userID).Count(&messageCount).Error
+	if err := r.db.WithContext(ctx).Table("work_sessions").Where("user_id = ?", userID).Count(&sessionCount).Error; err != nil {
+		return stats, err
+	}
+	if err := r.db.WithContext(ctx).Table("work_messages").Where("user_id = ?", userID).Count(&messageCount).Error; err != nil {
+		return stats, err
+	}
 	stats.SessionCount = int(sessionCount)
 	stats.MessageCount = int(messageCount)
 	return stats, nil
@@ -508,12 +615,24 @@ func (r *GORMRepository) GetSyncStats(ctx context.Context, userID, deviceID stri
 func (r *GORMRepository) GetUsageStats(ctx context.Context, userID string) (domainwork.SyncStats, error) {
 	var stats domainwork.SyncStats
 	var sc, mc, tc, ac, dc, dlp int64
-	_ = r.db.WithContext(ctx).Table("work_sessions").Where("user_id = ?", userID).Count(&sc).Error
-	_ = r.db.WithContext(ctx).Table("work_messages").Where("user_id = ?", userID).Count(&mc).Error
-	_ = r.db.WithContext(ctx).Table("work_tool_traces").Where("user_id = ?", userID).Count(&tc).Error
-	_ = r.db.WithContext(ctx).Table("work_artifacts").Where("user_id = ?", userID).Count(&ac).Error
-	_ = r.db.WithContext(ctx).Table("work_devices").Where("user_id = ?", userID).Count(&dc).Error
-	_ = r.db.WithContext(ctx).Table("work_sync_events").Where("user_id = ? AND dlp_status = ?", userID, "matched").Count(&dlp).Error
+	if err := r.db.WithContext(ctx).Table("work_sessions").Where("user_id = ?", userID).Count(&sc).Error; err != nil {
+		return stats, err
+	}
+	if err := r.db.WithContext(ctx).Table("work_messages").Where("user_id = ?", userID).Count(&mc).Error; err != nil {
+		return stats, err
+	}
+	if err := r.db.WithContext(ctx).Table("work_tool_traces").Where("user_id = ?", userID).Count(&tc).Error; err != nil {
+		return stats, err
+	}
+	if err := r.db.WithContext(ctx).Table("work_artifacts").Where("user_id = ?", userID).Count(&ac).Error; err != nil {
+		return stats, err
+	}
+	if err := r.db.WithContext(ctx).Table("work_devices").Where("user_id = ?", userID).Count(&dc).Error; err != nil {
+		return stats, err
+	}
+	if err := r.db.WithContext(ctx).Table("work_sync_events").Where("user_id = ? AND dlp_status = ?", userID, "matched").Count(&dlp).Error; err != nil {
+		return stats, err
+	}
 	stats.SessionCount = int(sc)
 	stats.MessageCount = int(mc)
 	stats.ToolTraceCount = int(tc)

@@ -115,6 +115,34 @@ func (r *MemoryRepository) UpsertSeat(_ context.Context, seat domainwork.Seat) (
 	return seat, nil
 }
 
+func (r *MemoryRepository) UpsertSeatWithLimit(_ context.Context, seat domainwork.Seat, now time.Time) (domainwork.Seat, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	limit := 0
+	if r.seatSettings != nil {
+		limit = r.seatSettings.SeatLimit
+	}
+	existing, hasExisting := r.seats[seat.UserID]
+	alreadyActive := hasExisting && isSeatActiveAt(existing, now)
+	if !alreadyActive && isSeatActiveAt(seat, now) && limit > 0 {
+		active := 0
+		for _, s := range r.seats {
+			if isSeatActiveAt(s, now) {
+				active++
+			}
+		}
+		if active >= limit {
+			return domainwork.Seat{}, fmt.Errorf("%w: work seat limit (%d) reached", apperrors.ErrConflict, limit)
+		}
+	}
+	if hasExisting {
+		seat.ID = existing.ID
+		seat.CreatedAt = existing.CreatedAt
+	}
+	r.seats[seat.UserID] = seat
+	return seat, nil
+}
+
 func (r *MemoryRepository) RevokeSeat(_ context.Context, userID string, now time.Time) (domainwork.Seat, bool, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -191,15 +219,21 @@ func (r *MemoryRepository) RedeemInviteAndGrantSeat(_ context.Context, code stri
 		r.invites[foundID] = inv
 		return domainwork.Seat{}, domainwork.Invite{}, fmt.Errorf("%w: invite has expired", apperrors.ErrConflict)
 	}
+
+	existing, hasExisting := r.seats[seat.UserID]
+	if hasExisting && (existing.Status == domainwork.SeatStatusRevoked || existing.Status == domainwork.SeatStatusSuspended) {
+		return domainwork.Seat{}, domainwork.Invite{}, fmt.Errorf("%w: seat is %s and cannot self-reinstate via invite", apperrors.ErrAccessDenied, existing.Status)
+	}
+	if hasExisting && isSeatActiveAt(existing, now) {
+		inv.DeepLink = inviteDeepLink(inv.Code)
+		return existing, inv, nil
+	}
 	if inv.UsedCount >= inv.MaxUses {
 		inv.Status = domainwork.InviteStatusExhausted
 		r.invites[foundID] = inv
 		return domainwork.Seat{}, domainwork.Invite{}, fmt.Errorf("%w: invite has reached max uses", apperrors.ErrConflict)
 	}
-
-	existing, hasExisting := r.seats[seat.UserID]
-	alreadyActive := hasExisting && isSeatActiveAt(existing, now)
-	if !alreadyActive && seatLimit > 0 {
+	if seatLimit > 0 {
 		active := 0
 		for _, s := range r.seats {
 			if isSeatActiveAt(s, now) {
@@ -456,13 +490,89 @@ func (r *GORMRepository) RevokeInvite(ctx context.Context, inviteID string, now 
 	return row.toDomain(time.Time{}), true, nil
 }
 
-func (r *GORMRepository) RedeemInviteAndGrantSeat(ctx context.Context, code string, seat domainwork.Seat, seatLimit int, now time.Time) (domainwork.Seat, domainwork.Invite, error) {
+func (r *GORMRepository) UpsertSeatWithLimit(ctx context.Context, seat domainwork.Seat, now time.Time) (domainwork.Seat, error) {
+	var out domainwork.Seat
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		settings, err := lockSeatSettingsTx(tx, now)
+		if err != nil {
+			return err
+		}
+		var existing workSeatRow
+		hasExisting := false
+		if e := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("user_id = ?", seat.UserID).First(&existing).Error; e == nil {
+			hasExisting = true
+		} else if !errors.Is(e, gorm.ErrRecordNotFound) {
+			return e
+		}
+		alreadyActive := hasExisting && isSeatActiveAt(existing.toDomain(), now)
+		if !alreadyActive && isSeatActiveAt(seat, now) && settings.SeatLimit > 0 {
+			var active int64
+			if e := tx.Model(&workSeatRow{}).
+				Where("status = ? AND (expires_at IS NULL OR expires_at > ?)", domainwork.SeatStatusActive, now).
+				Count(&active).Error; e != nil {
+				return e
+			}
+			if int(active) >= settings.SeatLimit {
+				return fmt.Errorf("%w: work seat limit (%d) reached", apperrors.ErrConflict, settings.SeatLimit)
+			}
+		}
+		row := workSeatRow{
+			ID: seat.ID, UserID: seat.UserID, DisplayName: seat.DisplayName, Email: seat.Email,
+			OrgID: seat.OrgID, Role: seat.Role, Status: seat.Status, Source: seat.Source,
+			InviteID: seat.InviteID, GrantedBy: seat.GrantedBy, ExpiresAt: seat.ExpiresAt,
+			CreatedAt: seat.CreatedAt, UpdatedAt: seat.UpdatedAt,
+		}
+		if hasExisting {
+			row.ID = existing.ID
+			row.CreatedAt = existing.CreatedAt
+		}
+		if e := tx.Clauses(clause.OnConflict{
+			Columns: []clause.Column{{Name: "user_id"}},
+			DoUpdates: clause.AssignmentColumns([]string{
+				"display_name", "email", "org_id", "role", "status", "source", "invite_id", "granted_by", "expires_at", "updated_at",
+			}),
+		}).Create(&row).Error; e != nil {
+			return e
+		}
+		out = row.toDomain()
+		return nil
+	})
+	return out, err
+}
+
+func lockSeatSettingsTx(tx *gorm.DB, now time.Time) (workSeatSettingsRow, error) {
+	def := workSeatSettingsRow{
+		ID:               defaultSeatSettingsID,
+		EnforceSeatCheck: false,
+		SeatLimit:        0,
+		AutoProvisionSSO: true,
+		UpdatedBy:        "",
+		UpdatedAt:        now,
+	}
+	if err := tx.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "id"}},
+		DoNothing: true,
+	}).Create(&def).Error; err != nil {
+		return workSeatSettingsRow{}, err
+	}
+	var locked workSeatSettingsRow
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", defaultSeatSettingsID).First(&locked).Error; err != nil {
+		return workSeatSettingsRow{}, err
+	}
+	return locked, nil
+}
+
+func (r *GORMRepository) RedeemInviteAndGrantSeat(ctx context.Context, code string, seat domainwork.Seat, _ int, now time.Time) (domainwork.Seat, domainwork.Invite, error) {
 	normalized := strings.ToUpper(strings.TrimSpace(code))
 	var outSeat domainwork.Seat
 	var outInvite domainwork.Invite
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		settings, err := lockSeatSettingsTx(tx, now)
+		if err != nil {
+			return err
+		}
 		var inv workInviteRow
-		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("UPPER(code) = ?", normalized).First(&inv).Error
+		err = tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("UPPER(code) = ?", normalized).First(&inv).Error
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return apperrors.ErrNotFound
 		}
@@ -473,12 +583,10 @@ func (r *GORMRepository) RedeemInviteAndGrantSeat(ctx context.Context, code stri
 			return fmt.Errorf("%w: invite has been revoked", apperrors.ErrConflict)
 		}
 		if now.After(inv.ExpiresAt) {
-			_ = tx.Model(&workInviteRow{}).Where("id = ?", inv.ID).Updates(map[string]any{"status": domainwork.InviteStatusExpired, "updated_at": now}).Error
+			if e := tx.Model(&workInviteRow{}).Where("id = ?", inv.ID).Updates(map[string]any{"status": domainwork.InviteStatusExpired, "updated_at": now}).Error; e != nil {
+				return e
+			}
 			return fmt.Errorf("%w: invite has expired", apperrors.ErrConflict)
-		}
-		if inv.UsedCount >= inv.MaxUses {
-			_ = tx.Model(&workInviteRow{}).Where("id = ?", inv.ID).Updates(map[string]any{"status": domainwork.InviteStatusExhausted, "updated_at": now}).Error
-			return fmt.Errorf("%w: invite has reached max uses", apperrors.ErrConflict)
 		}
 
 		var existing workSeatRow
@@ -488,16 +596,29 @@ func (r *GORMRepository) RedeemInviteAndGrantSeat(ctx context.Context, code stri
 		} else if !errors.Is(e, gorm.ErrRecordNotFound) {
 			return e
 		}
-		alreadyActive := hasExisting && isSeatActiveAt(existing.toDomain(), now)
-		if !alreadyActive && seatLimit > 0 {
+		if hasExisting && (existing.Status == domainwork.SeatStatusRevoked || existing.Status == domainwork.SeatStatusSuspended) {
+			return fmt.Errorf("%w: seat is %s and cannot self-reinstate via invite", apperrors.ErrAccessDenied, existing.Status)
+		}
+		if hasExisting && isSeatActiveAt(existing.toDomain(), now) {
+			outSeat = existing.toDomain()
+			outInvite = inv.toDomain(now)
+			return nil
+		}
+		if inv.UsedCount >= inv.MaxUses {
+			if e := tx.Model(&workInviteRow{}).Where("id = ?", inv.ID).Updates(map[string]any{"status": domainwork.InviteStatusExhausted, "updated_at": now}).Error; e != nil {
+				return e
+			}
+			return fmt.Errorf("%w: invite has reached max uses", apperrors.ErrConflict)
+		}
+		if settings.SeatLimit > 0 {
 			var active int64
 			if e := tx.Model(&workSeatRow{}).
 				Where("status = ? AND (expires_at IS NULL OR expires_at > ?)", domainwork.SeatStatusActive, now).
 				Count(&active).Error; e != nil {
 				return e
 			}
-			if int(active) >= seatLimit {
-				return fmt.Errorf("%w: work seat limit (%d) reached", apperrors.ErrConflict, seatLimit)
+			if int(active) >= settings.SeatLimit {
+				return fmt.Errorf("%w: work seat limit (%d) reached", apperrors.ErrConflict, settings.SeatLimit)
 			}
 		}
 

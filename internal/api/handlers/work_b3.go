@@ -29,8 +29,7 @@ func (h *WorkHandler) ListCatalogAssets(c *gin.Context) {
 
 func (h *WorkHandler) PublishCatalogAsset(c *gin.Context) {
 	var req domainwork.CatalogAssetPublishRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid work catalog asset payload")
+	if !bindWorkJSON(c, maxWorkJSONBytes, &req, "invalid work catalog asset payload") {
 		return
 	}
 	item, err := h.service.PublishCatalogAsset(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), req)
@@ -61,8 +60,7 @@ func (h *WorkHandler) ListProjectThreads(c *gin.Context) {
 
 func (h *WorkHandler) CreateProjectThread(c *gin.Context) {
 	var req domainwork.ProjectThreadCreateRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid work project thread payload")
+	if !bindWorkJSON(c, maxWorkJSONBytes, &req, "invalid work project thread payload") {
 		return
 	}
 	item, err := h.service.CreateProjectThread(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("projectID"), req)
@@ -75,8 +73,7 @@ func (h *WorkHandler) CreateProjectThread(c *gin.Context) {
 
 func (h *WorkHandler) ResolveProjectThread(c *gin.Context) {
 	var req domainwork.ProjectThreadResolveRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid work thread resolve payload")
+	if !bindWorkJSON(c, maxWorkJSONBytes, &req, "invalid work thread resolve payload") {
 		return
 	}
 	item, err := h.service.ResolveProjectThread(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("projectID"), c.Param("threadID"), req)
@@ -98,8 +95,7 @@ func (h *WorkHandler) ListMemories(c *gin.Context) {
 
 func (h *WorkHandler) UpsertMemory(c *gin.Context) {
 	var req domainwork.MemoryUpsertRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid work memory payload")
+	if !bindWorkJSON(c, maxWorkJSONBytes, &req, "invalid work memory payload") {
 		return
 	}
 	item, err := h.service.UpsertMemory(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), req)
@@ -140,8 +136,7 @@ func (h *WorkHandler) ListMaterials(c *gin.Context) {
 
 func (h *WorkHandler) SetMaterialFavorite(c *gin.Context) {
 	var req domainwork.MaterialFavoriteRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid work material favorite payload")
+	if !bindWorkJSON(c, maxWorkJSONBytes, &req, "invalid work material favorite payload") {
 		return
 	}
 	item, err := h.service.SetMaterialFavorite(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("artifactID"), req)
@@ -200,8 +195,7 @@ func (h *WorkHandler) GetAdminSessionDetail(c *gin.Context) {
 
 func (h *WorkHandler) UpdateSessionTags(c *gin.Context) {
 	var req domainwork.SessionTagsUpdateRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid work session tags payload")
+	if !bindWorkJSON(c, maxWorkJSONBytes, &req, "invalid work session tags payload") {
 		return
 	}
 	summary, err := h.service.UpdateSessionTags(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("sessionID"), req)
@@ -214,8 +208,7 @@ func (h *WorkHandler) UpdateSessionTags(c *gin.Context) {
 
 func (h *WorkHandler) ExtractSessionSkill(c *gin.Context) {
 	var req domainwork.SessionExtractSkillRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid work skill extraction payload")
+	if !bindWorkJSON(c, maxWorkJSONBytes, &req, "invalid work skill extraction payload") {
 		return
 	}
 	rec, err := h.service.ExtractSessionSkill(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("sessionID"), req)
@@ -228,8 +221,7 @@ func (h *WorkHandler) ExtractSessionSkill(c *gin.Context) {
 
 func (h *WorkHandler) PromoteSessionDataset(c *gin.Context) {
 	var req domainwork.SessionPromoteDatasetRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid work dataset promotion payload")
+	if !bindWorkJSON(c, maxWorkJSONBytes, &req, "invalid work dataset promotion payload") {
 		return
 	}
 	rec, err := h.service.PromoteSessionDataset(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), c.Param("sessionID"), req)

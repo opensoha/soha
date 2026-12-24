@@ -243,6 +243,7 @@ type Repository interface {
 	UpsertDevice(ctx context.Context, userID string, req DeviceRegisterRequest, now time.Time) (Device, bool, error)
 	GetDevice(ctx context.Context, userID, deviceID string) (Device, bool, error)
 	RecordOutboxEvent(ctx context.Context, record SyncEventRecord) (bool, error)
+	RecordOutboxBatch(ctx context.Context, records []SyncEventRecord) (accepted int, duplicates int, ackedSeq int64, err error)
 	GetSyncStats(ctx context.Context, userID, deviceID string, reconciledAt *time.Time) (SyncStats, error)
 	GetUsageStats(ctx context.Context, userID string) (SyncStats, error)
 	CreateArtifact(ctx context.Context, record ArtifactRecord) error
@@ -270,6 +271,7 @@ type Repository interface {
 	ListSeats(ctx context.Context) ([]Seat, error)
 	CountActiveSeats(ctx context.Context, now time.Time) (int, error)
 	UpsertSeat(ctx context.Context, seat Seat) (Seat, error)
+	UpsertSeatWithLimit(ctx context.Context, seat Seat, now time.Time) (Seat, error)
 	RevokeSeat(ctx context.Context, userID string, now time.Time) (Seat, bool, error)
 	ListInvites(ctx context.Context) ([]Invite, error)
 	CreateInvite(ctx context.Context, invite Invite) (Invite, error)

@@ -1,10 +1,21 @@
 package routes
 
-import "github.com/gin-gonic/gin"
+import (
+	"net/http"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	apiMiddleware "github.com/opensoha/soha/internal/api/middleware"
+	apiresponse "github.com/opensoha/soha/internal/api/response"
+)
 
 func registerWorkRoutes(protected gin.IRoutes, deps Dependencies) {
 	if deps.Work == nil {
 		return
+	}
+	limits := apiMiddleware.NewBoundedRateLimiter(10_000)
+	inviteRateLimited := func(c *gin.Context) {
+		apiresponse.Error(c, http.StatusTooManyRequests, "rate_limited", "too many invite redemption attempts")
 	}
 	protected.POST("/work/devices/register", deps.Work.RegisterDevice)
 	protected.GET("/work/policy", deps.Work.GetPolicy)
@@ -31,7 +42,7 @@ func registerWorkRoutes(protected gin.IRoutes, deps Dependencies) {
 	protected.POST("/work/admin/sessions/:sessionID/extract-skill", deps.Work.ExtractSessionSkill)
 	protected.POST("/work/admin/sessions/:sessionID/promote-dataset", deps.Work.PromoteSessionDataset)
 	protected.GET("/work/seats/me", deps.Work.GetMySeatStatus)
-	protected.POST("/work/invites/:code/accept", deps.Work.AcceptInvite)
+	protected.POST("/work/invites/:code/accept", limits.Middleware("work-invite-accept", 10, time.Minute, nil, inviteRateLimited), deps.Work.AcceptInvite)
 	protected.GET("/work/admin/seats", deps.Work.ListAdminSeats)
 	protected.POST("/work/admin/seats", deps.Work.UpsertAdminSeat)
 	protected.DELETE("/work/admin/seats/:userID", deps.Work.RevokeAdminSeat)

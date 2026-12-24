@@ -17,8 +17,15 @@ func newSeatTestService(t *testing.T) *Service {
 	t.Helper()
 	repo := workrepo.NewMemoryRepository()
 	resolver := appaccess.NewPermissionResolver(testRolePermissions{
-		"member": {appaccess.PermObserveAIChatUse},
-		"admin":  {appaccess.PermObserveAIChatUse, appaccess.PermAIGatewayView},
+		"member":    {appaccess.PermObserveAIChatUse},
+		"developer": {appaccess.PermObserveAIChatUse, appaccess.PermAIGatewayView},
+		"admin": {
+			appaccess.PermObserveAIChatUse,
+			appaccess.PermAIOperationsView,
+			appaccess.ManagedActionPermission(appaccess.PermAIGatewayPoliciesManage, "create"),
+			appaccess.ManagedActionPermission(appaccess.PermAIGatewayPoliciesManage, "update"),
+			appaccess.ManagedActionPermission(appaccess.PermAIGatewayPoliciesManage, "delete"),
+		},
 	})
 	svc, err := New(repo, resolver, nil, Options{MinClientVersion: "2.2.2", PolicyVersion: "seat-test"})
 	if err != nil {
@@ -29,11 +36,17 @@ func newSeatTestService(t *testing.T) *Service {
 
 func adminPrincipal() domainidentity.Principal {
 	return domainidentity.Principal{
-		UserID:         "admin-1",
-		UserName:       "ops-admin",
-		Email:          "admin@example.com",
-		Roles:          []string{"admin"},
-		PermissionKeys: []string{appaccess.PermObserveAIChatUse, appaccess.PermAIGatewayView},
+		UserID:   "admin-1",
+		UserName: "ops-admin",
+		Email:    "admin@example.com",
+		Roles:    []string{"admin"},
+		PermissionKeys: []string{
+			appaccess.PermObserveAIChatUse,
+			appaccess.PermAIOperationsView,
+			appaccess.ManagedActionPermission(appaccess.PermAIGatewayPoliciesManage, "create"),
+			appaccess.ManagedActionPermission(appaccess.PermAIGatewayPoliciesManage, "update"),
+			appaccess.ManagedActionPermission(appaccess.PermAIGatewayPoliciesManage, "delete"),
+		},
 	}
 }
 
@@ -200,5 +213,92 @@ func TestWorkInvitesRedemptionQuotaAndRevoke(t *testing.T) {
 	}
 	if _, err := svc.AcceptInvite(ctx, memberPrincipal("u-m3"), single.Code); !errors.Is(err, apperrors.ErrConflict) {
 		t.Fatalf("expected conflict on exhausted invite, got %v", err)
+	}
+}
+
+func TestWorkSeatsNegativeRBACRevokedSelfReinstateAndIdempotency(t *testing.T) {
+	svc := newSeatTestService(t)
+	ctx := context.Background()
+	admin := adminPrincipal()
+	dev := domainidentity.Principal{
+		UserID:         "dev-readonly",
+		UserName:       "dev-readonly",
+		Roles:          []string{"developer"},
+		PermissionKeys: []string{appaccess.PermObserveAIChatUse, appaccess.PermAIGatewayView},
+	}
+
+	enforce := true
+	limit := 5
+	if _, err := svc.UpdateSeatSettings(ctx, admin, domainwork.SeatSettingsUpdateRequest{
+		EnforceSeatCheck: &enforce,
+		SeatLimit:        &limit,
+	}); err != nil {
+		t.Fatalf("UpdateSeatSettings: %v", err)
+	}
+
+	// Developer with ai.gateway.view must NOT bypass seat enforcement or call admin seat/invite APIs.
+	devStatus, err := svc.GetMySeatStatus(ctx, dev)
+	if err != nil || devStatus.HasSeat || devStatus.Status != domainwork.SeatStatusUnassigned {
+		t.Fatalf("expected developer to be unassigned under seat enforcement, got %+v err=%v", devStatus, err)
+	}
+	if _, err := svc.ListAdminSeats(ctx, dev); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("expected developer denied ListAdminSeats, got %v", err)
+	}
+	if _, err := svc.UpdateSeatSettings(ctx, dev, domainwork.SeatSettingsUpdateRequest{EnforceSeatCheck: new(bool)}); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("expected developer denied UpdateSeatSettings, got %v", err)
+	}
+	if _, err := svc.UpsertAdminSeat(ctx, dev, domainwork.SeatGrantRequest{UserID: "dev-readonly"}); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("expected developer denied UpsertAdminSeat, got %v", err)
+	}
+	if _, err := svc.CreateAdminInvite(ctx, dev, domainwork.InviteCreateRequest{MaxUses: 10}); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("expected developer denied CreateAdminInvite, got %v", err)
+	}
+
+	// Operational endpoints must be blocked when enforced without seat.
+	if _, err := svc.ReconcileSync(ctx, dev, domainwork.SyncReconcileRequest{DeviceID: "d1", LastLocalSeq: 0}); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("expected ReconcileSync blocked without seat, got %v", err)
+	}
+	if _, err := svc.ListCatalogAssets(ctx, dev, domainwork.CatalogFilter{}); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("expected ListCatalogAssets blocked without seat, got %v", err)
+	}
+	if _, err := svc.UpsertMemory(ctx, dev, domainwork.MemoryUpsertRequest{Scope: domainwork.MemoryScopeGlobal, Title: "t", Content: "c"}); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("expected UpsertMemory blocked without seat, got %v", err)
+	}
+	if _, err := svc.ListMaterials(ctx, dev, domainwork.MaterialFilter{}); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("expected ListMaterials blocked without seat, got %v", err)
+	}
+
+	// Create invite; redeeming twice by same active user must be idempotent without burning usedCount.
+	inv, err := svc.CreateAdminInvite(ctx, admin, domainwork.InviteCreateRequest{OrgID: "eng", Role: "member", MaxUses: 1, ExpiresInDays: 7})
+	if err != nil {
+		t.Fatalf("CreateAdminInvite: %v", err)
+	}
+	if _, err := svc.AcceptInvite(ctx, dev, inv.Code); err != nil {
+		t.Fatalf("first AcceptInvite: %v", err)
+	}
+	if _, err := svc.AcceptInvite(ctx, dev, inv.Code); err != nil {
+		t.Fatalf("idempotent second AcceptInvite failed: %v", err)
+	}
+	invites, err := svc.ListAdminInvites(ctx, admin)
+	if err != nil || len(invites) != 1 || invites[0].UsedCount != 1 {
+		t.Fatalf("expected usedCount=1 after idempotent accept, got %+v err=%v", invites, err)
+	}
+
+	// Revoked user cannot self-reinstate via a fresh invite.
+	if _, err := svc.RevokeAdminSeat(ctx, admin, dev.UserID); err != nil {
+		t.Fatalf("RevokeAdminSeat: %v", err)
+	}
+	inv2, err := svc.CreateAdminInvite(ctx, admin, domainwork.InviteCreateRequest{OrgID: "eng", Role: "member", MaxUses: 5, ExpiresInDays: 7})
+	if err != nil {
+		t.Fatalf("CreateAdminInvite 2: %v", err)
+	}
+	if _, err := svc.AcceptInvite(ctx, dev, inv2.Code); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("expected revoked seat denied self-reinstate, got %v", err)
+	}
+	invites, _ = svc.ListAdminInvites(ctx, admin)
+	for _, item := range invites {
+		if item.ID == inv2.ID && item.UsedCount != 0 {
+			t.Fatalf("expected inv2 usedCount=0 after rejected self-reinstate, got %d", item.UsedCount)
+		}
 	}
 }

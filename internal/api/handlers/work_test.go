@@ -121,6 +121,20 @@ func TestWorkHandlerEndpoints(t *testing.T) {
 		t.Fatalf("expected 403 on forbidden service error, got %d", wf.Code)
 	}
 
+	wBig := httptest.NewRecorder()
+	bigReg := `{"deviceId":"` + strings.Repeat("a", int(maxWorkJSONBytes)+16) + `"}`
+	r.ServeHTTP(wBig, httptest.NewRequest(http.MethodPost, "/work/devices/register", strings.NewReader(bigReg)))
+	if wBig.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("expected 413 on oversized register payload, got %d", wBig.Code)
+	}
+
+	wBigOutbox := httptest.NewRecorder()
+	bigOutbox := `{"deviceId":"` + strings.Repeat("a", int(maxWorkOutboxBytes)+16) + `"}`
+	r.ServeHTTP(wBigOutbox, httptest.NewRequest(http.MethodPost, "/work/sync/outbox", strings.NewReader(bigOutbox)))
+	if wBigOutbox.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("expected 413 on oversized outbox payload, got %d", wBigOutbox.Code)
+	}
+
 	wo := httptest.NewRecorder()
 	r.ServeHTTP(wo, httptest.NewRequest(http.MethodGet, "/work/admin/overview", nil))
 	if wo.Code != http.StatusOK {

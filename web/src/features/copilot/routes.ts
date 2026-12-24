@@ -169,7 +169,7 @@ export const copilotGatewayRoutes = defineRoutes([
       navVisible: true,
       parentId: 'ai-workbench',
       menuId: 'ai-workbench-work-governance',
-      permissionKeysAny: ['ai.gateway.view', 'ai.operations.view'],
+      permissionKeysAny: ['ai.operations.view', 'ai.gateway.policies.view', 'ai.gateway.policies.update'],
       scopeMode: 'passive',
     },
     shell: 'app',

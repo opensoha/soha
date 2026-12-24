@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -10,6 +11,25 @@ import (
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainwork "github.com/opensoha/soha/internal/domain/work"
 )
+
+const (
+	maxWorkJSONBytes   int64 = 256 << 10
+	maxWorkOutboxBytes int64 = 4 << 20
+)
+
+func bindWorkJSON(c *gin.Context, limit int64, dst any, errMsg string) bool {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, limit)
+	if err := c.ShouldBindJSON(dst); err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			apiresponse.Error(c, http.StatusRequestEntityTooLarge, "payload_too_large", "request body exceeds size limit")
+			return false
+		}
+		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", errMsg)
+		return false
+	}
+	return true
+}
 
 type WorkService interface {
 	RegisterDevice(context.Context, domainidentity.Principal, domainwork.DeviceRegisterRequest) (domainwork.Device, bool, error)
@@ -57,8 +77,7 @@ func NewWorkHandler(service WorkService) *WorkHandler {
 
 func (h *WorkHandler) RegisterDevice(c *gin.Context) {
 	var req domainwork.DeviceRegisterRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid work device registration payload")
+	if !bindWorkJSON(c, maxWorkJSONBytes, &req, "invalid work device registration payload") {
 		return
 	}
 	dev, created, err := h.service.RegisterDevice(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), req)
@@ -89,8 +108,7 @@ func (h *WorkHandler) GetPolicy(c *gin.Context) {
 
 func (h *WorkHandler) IngestOutbox(c *gin.Context) {
 	var req domainwork.OutboxIngestRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid work outbox payload")
+	if !bindWorkJSON(c, maxWorkOutboxBytes, &req, "invalid work outbox payload") {
 		return
 	}
 	res, err := h.service.IngestOutbox(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), req)
@@ -103,8 +121,7 @@ func (h *WorkHandler) IngestOutbox(c *gin.Context) {
 
 func (h *WorkHandler) ReconcileSync(c *gin.Context) {
 	var req domainwork.SyncReconcileRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid work reconcile payload")
+	if !bindWorkJSON(c, maxWorkJSONBytes, &req, "invalid work reconcile payload") {
 		return
 	}
 	res, err := h.service.ReconcileSync(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), req)
@@ -117,8 +134,7 @@ func (h *WorkHandler) ReconcileSync(c *gin.Context) {
 
 func (h *WorkHandler) CreateArtifactUploadTicket(c *gin.Context) {
 	var req domainwork.ArtifactUploadTicketRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid work artifact upload ticket payload")
+	if !bindWorkJSON(c, maxWorkJSONBytes, &req, "invalid work artifact upload ticket payload") {
 		return
 	}
 	ticket, err := h.service.CreateArtifactUploadTicket(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), req)
@@ -140,8 +156,7 @@ func (h *WorkHandler) GetUsageSummary(c *gin.Context) {
 
 func (h *WorkHandler) SubmitFeedback(c *gin.Context) {
 	var req domainwork.FeedbackRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid work feedback payload")
+	if !bindWorkJSON(c, maxWorkJSONBytes, &req, "invalid work feedback payload") {
 		return
 	}
 	receipt, err := h.service.SubmitFeedback(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), req)

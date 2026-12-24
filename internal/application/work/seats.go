@@ -42,7 +42,7 @@ func generateInviteCode() (string, error) {
 }
 
 func (s *Service) isWorkAdmin(ctx context.Context, principal domainidentity.Principal) bool {
-	return s.authorizeAdminRead(ctx, principal) == nil
+	return s.authorizeAdminManage(ctx, principal, "update") == nil
 }
 
 func (s *Service) requireSeatIfEnforced(ctx context.Context, principal domainidentity.Principal) error {
@@ -138,14 +138,14 @@ func (s *Service) evaluateSeat(ctx context.Context, principal domainidentity.Pri
 }
 
 func (s *Service) GetMySeatStatus(ctx context.Context, principal domainidentity.Principal) (domainwork.SeatMeStatus, error) {
-	if _, err := s.authorize(ctx, principal); err != nil {
+	if _, err := s.authorizeSessionOnly(ctx, principal); err != nil {
 		return domainwork.SeatMeStatus{}, err
 	}
 	return s.evaluateSeat(ctx, principal)
 }
 
 func (s *Service) AcceptInvite(ctx context.Context, principal domainidentity.Principal, code string) (domainwork.SeatMeStatus, error) {
-	userID, err := s.authorize(ctx, principal)
+	userID, err := s.authorizeSessionOnly(ctx, principal)
 	if err != nil {
 		return domainwork.SeatMeStatus{}, err
 	}
@@ -212,7 +212,7 @@ func (s *Service) ListAdminSeats(ctx context.Context, principal domainidentity.P
 }
 
 func (s *Service) UpsertAdminSeat(ctx context.Context, principal domainidentity.Principal, req domainwork.SeatGrantRequest) (domainwork.Seat, error) {
-	if err := s.authorizeAdminRead(ctx, principal); err != nil {
+	if err := s.authorizeAdminManage(ctx, principal, "update"); err != nil {
 		return domainwork.Seat{}, err
 	}
 	userID := strings.TrimSpace(req.UserID)
@@ -231,36 +231,20 @@ func (s *Service) UpsertAdminSeat(ctx context.Context, principal domainidentity.
 		return domainwork.Seat{}, fmt.Errorf("%w: role must be member or admin", apperrors.ErrInvalidArgument)
 	}
 	now := s.now()
-	settings, err := s.repo.GetSeatSettings(ctx)
-	if err != nil {
-		return domainwork.Seat{}, err
-	}
-	existing, hasExisting, err := s.repo.GetSeatByUserID(ctx, userID)
-	if err != nil {
-		return domainwork.Seat{}, err
-	}
-	alreadyActive := hasExisting && existing.Status == domainwork.SeatStatusActive && (existing.ExpiresAt == nil || !now.After(*existing.ExpiresAt))
-	if !alreadyActive && settings.SeatLimit > 0 {
-		active, err := s.repo.CountActiveSeats(ctx, now)
-		if err != nil {
-			return domainwork.Seat{}, err
-		}
-		if active >= settings.SeatLimit {
-			return domainwork.Seat{}, fmt.Errorf("%w: work seat limit (%d) reached", apperrors.ErrConflict, settings.SeatLimit)
-		}
-	}
 	displayName := strings.TrimSpace(req.DisplayName)
-	if displayName == "" && hasExisting {
-		displayName = existing.DisplayName
+	email := strings.TrimSpace(req.Email)
+	if existing, hasExisting, err := s.repo.GetSeatByUserID(ctx, userID); err == nil && hasExisting {
+		if displayName == "" {
+			displayName = existing.DisplayName
+		}
+		if email == "" {
+			email = existing.Email
+		}
 	}
 	if displayName == "" {
 		displayName = userID
 	}
-	email := strings.TrimSpace(req.Email)
-	if email == "" && hasExisting {
-		email = existing.Email
-	}
-	seat, err := s.repo.UpsertSeat(ctx, domainwork.Seat{
+	seat, err := s.repo.UpsertSeatWithLimit(ctx, domainwork.Seat{
 		ID:          uuid.NewString(),
 		UserID:      userID,
 		DisplayName: displayName,
@@ -273,7 +257,7 @@ func (s *Service) UpsertAdminSeat(ctx context.Context, principal domainidentity.
 		ExpiresAt:   req.ExpiresAt,
 		CreatedAt:   now,
 		UpdatedAt:   now,
-	})
+	}, now)
 	if err != nil {
 		return domainwork.Seat{}, err
 	}
@@ -282,7 +266,7 @@ func (s *Service) UpsertAdminSeat(ctx context.Context, principal domainidentity.
 }
 
 func (s *Service) RevokeAdminSeat(ctx context.Context, principal domainidentity.Principal, userID string) (domainwork.Seat, error) {
-	if err := s.authorizeAdminRead(ctx, principal); err != nil {
+	if err := s.authorizeAdminManage(ctx, principal, "delete"); err != nil {
 		return domainwork.Seat{}, err
 	}
 	seat, found, err := s.repo.RevokeSeat(ctx, strings.TrimSpace(userID), s.now())
@@ -297,7 +281,7 @@ func (s *Service) RevokeAdminSeat(ctx context.Context, principal domainidentity.
 }
 
 func (s *Service) UpdateSeatSettings(ctx context.Context, principal domainidentity.Principal, req domainwork.SeatSettingsUpdateRequest) (domainwork.SeatSettings, error) {
-	if err := s.authorizeAdminRead(ctx, principal); err != nil {
+	if err := s.authorizeAdminManage(ctx, principal, "update"); err != nil {
 		return domainwork.SeatSettings{}, err
 	}
 	current, err := s.repo.GetSeatSettings(ctx)
@@ -344,7 +328,7 @@ func (s *Service) ListAdminInvites(ctx context.Context, principal domainidentity
 }
 
 func (s *Service) CreateAdminInvite(ctx context.Context, principal domainidentity.Principal, req domainwork.InviteCreateRequest) (domainwork.Invite, error) {
-	if err := s.authorizeAdminRead(ctx, principal); err != nil {
+	if err := s.authorizeAdminManage(ctx, principal, "create"); err != nil {
 		return domainwork.Invite{}, err
 	}
 	orgID := strings.TrimSpace(req.OrgID)
@@ -400,7 +384,7 @@ func (s *Service) CreateAdminInvite(ctx context.Context, principal domainidentit
 }
 
 func (s *Service) RevokeAdminInvite(ctx context.Context, principal domainidentity.Principal, inviteID string) (domainwork.Invite, error) {
-	if err := s.authorizeAdminRead(ctx, principal); err != nil {
+	if err := s.authorizeAdminManage(ctx, principal, "delete"); err != nil {
 		return domainwork.Invite{}, err
 	}
 	inv, found, err := s.repo.RevokeInvite(ctx, strings.TrimSpace(inviteID), s.now())

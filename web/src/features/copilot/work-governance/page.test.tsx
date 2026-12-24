@@ -36,7 +36,8 @@ vi.mock('@/features/auth', () => ({
     data: {
       data: {
         permissionKeys: [
-          'ai.gateway.view',
+          'ai.operations.view',
+          'ai.gateway.policies.update',
           'ai.gateway.skills.create',
           'ai.evaluations.create',
           'observe.ai.chat',

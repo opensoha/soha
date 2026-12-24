@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	domainwork "github.com/opensoha/soha/internal/domain/work"
+	"github.com/opensoha/soha/internal/platform/apperrors"
 	"gorm.io/gorm"
 )
 
@@ -249,7 +250,10 @@ func (r *MemoryRepository) UpsertMemory(_ context.Context, item domainwork.Memor
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	item.Tags = nonNilStrings(item.Tags)
-	if existing, ok := r.memories[item.ID]; ok && existing.UserID == item.UserID {
+	if existing, ok := r.memories[item.ID]; ok {
+		if existing.UserID != item.UserID {
+			return domainwork.MemoryItem{}, apperrors.ErrNotFound
+		}
 		item.CreatedAt = existing.CreatedAt
 	}
 	r.memories[item.ID] = item
@@ -742,7 +746,7 @@ func (r *GORMRepository) ListMemories(ctx context.Context, userID, scope, projec
 func (r *GORMRepository) UpsertMemory(ctx context.Context, item domainwork.MemoryItem) (domainwork.MemoryItem, error) {
 	tagsJSON, _ := json.Marshal(nonNilStrings(item.Tags))
 	var existing memoryRow
-	err := r.db.WithContext(ctx).Where("id = ? AND user_id = ?", item.ID, item.UserID).First(&existing).Error
+	err := r.db.WithContext(ctx).Where("id = ?", item.ID).First(&existing).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		row := memoryRow{
 			ID: item.ID, UserID: item.UserID, Scope: item.Scope, ProjectID: item.ProjectID,
@@ -756,6 +760,9 @@ func (r *GORMRepository) UpsertMemory(ctx context.Context, item domainwork.Memor
 	}
 	if err != nil {
 		return domainwork.MemoryItem{}, err
+	}
+	if existing.UserID != item.UserID {
+		return domainwork.MemoryItem{}, apperrors.ErrNotFound
 	}
 	existing.Scope = item.Scope
 	existing.ProjectID = item.ProjectID
@@ -842,55 +849,85 @@ func (r *GORMRepository) GetAdminOverview(ctx context.Context) (domainwork.Admin
 		TopAssets:    []domainwork.TopAssetItem{},
 	}
 	var devices, assets, skills, datasets int64
-	_ = r.db.WithContext(ctx).Table("work_devices").Where("status = ?", domainwork.DeviceStatusActive).Count(&devices).Error
-	_ = r.db.WithContext(ctx).Table("work_catalog_assets").Count(&assets).Error
-	_ = r.db.WithContext(ctx).Table("work_extraction_records").Where("target_kind = ?", domainwork.ExtractionKindSkill).Count(&skills).Error
-	_ = r.db.WithContext(ctx).Table("work_extraction_records").Where("target_kind = ?", domainwork.ExtractionKindDataset).Count(&datasets).Error
+	if err := r.db.WithContext(ctx).Table("work_devices").Where("status = ?", domainwork.DeviceStatusActive).Count(&devices).Error; err != nil {
+		return ov, err
+	}
+	if err := r.db.WithContext(ctx).Table("work_catalog_assets").Count(&assets).Error; err != nil {
+		return ov, err
+	}
+	if err := r.db.WithContext(ctx).Table("work_extraction_records").Where("target_kind = ?", domainwork.ExtractionKindSkill).Count(&skills).Error; err != nil {
+		return ov, err
+	}
+	if err := r.db.WithContext(ctx).Table("work_extraction_records").Where("target_kind = ?", domainwork.ExtractionKindDataset).Count(&datasets).Error; err != nil {
+		return ov, err
+	}
 	ov.ActiveDevices = int(devices)
 	ov.SharedAssets = int(assets)
 	ov.ExtractedSkills = int(skills)
 	ov.PromotedDatasets = int(datasets)
 
-	var sessions []sessionRow
-	if err := r.db.WithContext(ctx).Find(&sessions).Error; err != nil {
+	var totals struct {
+		TotalSessions   int `gorm:"column:total_sessions"`
+		TotalMessages   int `gorm:"column:total_messages"`
+		TotalToolTraces int `gorm:"column:total_tool_traces"`
+		DLPAlerts       int `gorm:"column:dlp_alerts"`
+	}
+	if err := r.db.WithContext(ctx).Raw(`
+		SELECT
+			COUNT(*)::int AS total_sessions,
+			COALESCE(SUM(message_count), 0)::int AS total_messages,
+			COALESCE(SUM(tool_trace_count), 0)::int AS total_tool_traces,
+			COUNT(*) FILTER (WHERE dlp_status = 'matched')::int AS dlp_alerts
+		FROM public.work_sessions`).Scan(&totals).Error; err != nil {
 		return ov, err
 	}
-	teamUsers := map[string]map[string]struct{}{}
-	teamStats := map[string]*domainwork.TeamAdoptionItem{}
-	for _, s := range sessions {
-		ds := s.toDomain()
-		ov.TotalSessions++
-		ov.TotalMessages += ds.MessageCount
-		ov.TotalToolTraces += ds.ToolTraceCount
-		if ds.DLPStatus == "matched" {
-			ov.DLPAlerts++
-		}
-		teams := ds.TeamIDs
-		if len(teams) == 0 {
-			teams = []string{"unassigned"}
-		}
-		for _, tid := range teams {
-			item, ok := teamStats[tid]
-			if !ok {
-				item = &domainwork.TeamAdoptionItem{TeamID: tid}
-				teamStats[tid] = item
-				teamUsers[tid] = map[string]struct{}{}
-			}
-			teamUsers[tid][ds.UserID] = struct{}{}
-			item.SessionsCount++
-			item.MessagesCount += ds.MessageCount
-			if ds.DLPStatus == "matched" {
-				item.DLPAlerts++
-			}
-		}
+	ov.TotalSessions = totals.TotalSessions
+	ov.TotalMessages = totals.TotalMessages
+	ov.TotalToolTraces = totals.TotalToolTraces
+	ov.DLPAlerts = totals.DLPAlerts
+
+	var teamRows []struct {
+		TeamID        string `gorm:"column:team_id"`
+		ActiveUsers   int    `gorm:"column:active_users"`
+		SessionsCount int    `gorm:"column:sessions_count"`
+		MessagesCount int    `gorm:"column:messages_count"`
+		DLPAlerts     int    `gorm:"column:dlp_alerts"`
 	}
-	for tid, item := range teamStats {
-		item.ActiveUsers = len(teamUsers[tid])
-		ov.TeamAdoption = append(ov.TeamAdoption, *item)
+	if err := r.db.WithContext(ctx).Raw(`
+		SELECT
+			tid AS team_id,
+			COUNT(DISTINCT user_id)::int AS active_users,
+			COUNT(*)::int AS sessions_count,
+			COALESCE(SUM(message_count), 0)::int AS messages_count,
+			COUNT(*) FILTER (WHERE dlp_status = 'matched')::int AS dlp_alerts
+		FROM public.work_sessions,
+		LATERAL jsonb_array_elements_text(
+			CASE
+				WHEN team_ids_json IS NOT NULL
+					AND team_ids_json <> ''
+					AND jsonb_typeof(team_ids_json::jsonb) = 'array'
+					AND jsonb_array_length(team_ids_json::jsonb) > 0
+				THEN team_ids_json::jsonb
+				ELSE '["unassigned"]'::jsonb
+			END
+		) AS tid
+		GROUP BY tid
+		ORDER BY sessions_count DESC`).Scan(&teamRows).Error; err != nil {
+		return ov, err
 	}
-	sort.Slice(ov.TeamAdoption, func(i, j int) bool { return ov.TeamAdoption[i].SessionsCount > ov.TeamAdoption[j].SessionsCount })
+	for _, tr := range teamRows {
+		ov.TeamAdoption = append(ov.TeamAdoption, domainwork.TeamAdoptionItem{
+			TeamID:        tr.TeamID,
+			ActiveUsers:   tr.ActiveUsers,
+			SessionsCount: tr.SessionsCount,
+			MessagesCount: tr.MessagesCount,
+			DLPAlerts:     tr.DLPAlerts,
+		})
+	}
 	var topRows []catalogAssetRow
-	_ = r.db.WithContext(ctx).Order("clone_count DESC").Limit(10).Find(&topRows).Error
+	if err := r.db.WithContext(ctx).Order("clone_count DESC").Limit(10).Find(&topRows).Error; err != nil {
+		return ov, err
+	}
 	for _, row := range topRows {
 		ov.TopAssets = append(ov.TopAssets, domainwork.TopAssetItem{
 			AssetID: row.ID, Name: row.Name, Kind: row.Kind, Visibility: row.Visibility, CloneCount: row.CloneCount,
@@ -907,6 +944,9 @@ func (r *GORMRepository) ListAdminSessions(ctx context.Context, filter domainwor
 	if filter.DLPStatus != "" {
 		tx = tx.Where("dlp_status = ?", filter.DLPStatus)
 	}
+	if filter.Tag != "" {
+		tx = tx.Where("jsonb_typeof(tags_json::jsonb) = 'array' AND jsonb_exists(tags_json::jsonb, ?)", filter.Tag)
+	}
 	if q := strings.TrimSpace(filter.Search); q != "" {
 		like := "%" + strings.ToLower(q) + "%"
 		tx = tx.Where("LOWER(title) LIKE ? OR LOWER(external_session_id) LIKE ? OR LOWER(tags_json) LIKE ?", like, like, like)
@@ -921,11 +961,7 @@ func (r *GORMRepository) ListAdminSessions(ctx context.Context, filter domainwor
 	}
 	out := make([]domainwork.AdminSessionSummary, 0, len(rows))
 	for _, row := range rows {
-		s := row.toDomain()
-		if filter.Tag != "" && !slices.Contains(s.Tags, filter.Tag) {
-			continue
-		}
-		out = append(out, s)
+		out = append(out, row.toDomain())
 	}
 	return out, nil
 }
@@ -950,9 +986,11 @@ func (r *GORMRepository) GetAdminSessionRaw(ctx context.Context, sessionID strin
 		OccurredAt        time.Time `gorm:"column:occurred_at"`
 	}
 	var mrows []msgRow
-	_ = r.db.WithContext(ctx).Table("work_messages").
+	if err := r.db.WithContext(ctx).Table("work_messages").
 		Where("user_id = ? AND external_session_id = ?", row.UserID, row.ExternalSessionID).
-		Order("occurred_at ASC").Find(&mrows).Error
+		Order("occurred_at ASC").Find(&mrows).Error; err != nil {
+		return domainwork.RawSessionDetail{}, false, err
+	}
 	msgs := make([]domainwork.RawSessionMessage, 0, len(mrows))
 	for _, m := range mrows {
 		msgs = append(msgs, domainwork.RawSessionMessage{
@@ -971,9 +1009,11 @@ func (r *GORMRepository) GetAdminSessionRaw(ctx context.Context, sessionID strin
 		OccurredAt      time.Time `gorm:"column:occurred_at"`
 	}
 	var trows []traceRow
-	_ = r.db.WithContext(ctx).Table("work_tool_traces").
+	if err := r.db.WithContext(ctx).Table("work_tool_traces").
 		Where("user_id = ? AND external_session_id = ?", row.UserID, row.ExternalSessionID).
-		Order("occurred_at ASC").Find(&trows).Error
+		Order("occurred_at ASC").Find(&trows).Error; err != nil {
+		return domainwork.RawSessionDetail{}, false, err
+	}
 	traces := make([]domainwork.AdminSessionToolTrace, 0, len(trows))
 	for _, t := range trows {
 		traces = append(traces, domainwork.AdminSessionToolTrace{
@@ -982,7 +1022,9 @@ func (r *GORMRepository) GetAdminSessionRaw(ctx context.Context, sessionID strin
 		})
 	}
 	var erows []extractionRow
-	_ = r.db.WithContext(ctx).Where("session_id = ?", row.ID).Order("created_at DESC").Find(&erows).Error
+	if err := r.db.WithContext(ctx).Where("session_id = ?", row.ID).Order("created_at DESC").Find(&erows).Error; err != nil {
+		return domainwork.RawSessionDetail{}, false, err
+	}
 	exts := make([]domainwork.ExtractionRecord, 0, len(erows))
 	for _, e := range erows {
 		exts = append(exts, domainwork.ExtractionRecord{

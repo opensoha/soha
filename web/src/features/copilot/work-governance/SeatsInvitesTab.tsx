@@ -25,6 +25,7 @@ import type {
 import { AdminTable } from '@/components/admin-table'
 import { ManagementState } from '@/components/management-list'
 import { StatusTag } from '@/components/status-tag'
+import { TableRowActionMenu } from '@/components/table-row-action-menu'
 import {
   useCreateWorkInvite,
   useRevokeWorkInvite,
@@ -112,9 +113,11 @@ export function SeatsInvitesTab() {
       title: '成员',
       key: 'user',
       render: (_, row) => (
-        <Space orientation="vertical" size={0}>
-          <Typography.Text strong>{row.displayName || row.userId}</Typography.Text>
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+        <Space orientation="vertical" size={0} style={{ maxWidth: '100%' }}>
+          <Typography.Text strong ellipsis={{ tooltip: true }}>
+            {row.displayName || row.userId}
+          </Typography.Text>
+          <Typography.Text type="secondary" ellipsis={{ tooltip: true }} style={{ fontSize: 12 }}>
             {row.userId}
             {row.email ? ` · ${row.email}` : ''}
           </Typography.Text>
@@ -150,25 +153,30 @@ export function SeatsInvitesTab() {
     {
       title: '操作',
       key: 'actions',
-      width: 90,
+      width: 64,
       render: (_, row) =>
         row.status === 'active' ? (
-          <Button
-            size="small"
-            danger
-            type="link"
+          <TableRowActionMenu
+            targetLabel={row.displayName || row.userId}
             loading={revokeSeat.isPending}
-            onClick={() =>
-              void revokeSeat
-                .mutateAsync(row.userId)
-                .then(() => message.success('席位已吊销'))
-                .catch((err: unknown) =>
-                  message.error(err instanceof Error ? err.message : '吊销失败'),
-                )
-            }
-          >
-            吊销
-          </Button>
+            items={[
+              {
+                key: 'revoke',
+                label: '吊销',
+                danger: true,
+              },
+            ]}
+            onSelect={(key) => {
+              if (key === 'revoke') {
+                void revokeSeat
+                  .mutateAsync(row.userId)
+                  .then(() => message.success('席位已吊销'))
+                  .catch((err: unknown) =>
+                    message.error(err instanceof Error ? err.message : '吊销失败'),
+                  )
+              }
+            }}
+          />
         ) : null,
     },
   ]
@@ -204,31 +212,39 @@ export function SeatsInvitesTab() {
     {
       title: '操作',
       key: 'actions',
-      width: 160,
+      width: 64,
       render: (_, row) => (
-        <Space size={4}>
-          <Button size="small" type="link" onClick={() => void copyInviteLink(row)}>
-            复制链接
-          </Button>
-          {row.status === 'active' ? (
-            <Button
-              size="small"
-              danger
-              type="link"
-              loading={revokeInvite.isPending}
-              onClick={() =>
-                void revokeInvite
-                  .mutateAsync(row.id)
-                  .then(() => message.success('邀请码已吊销'))
-                  .catch((err: unknown) =>
-                    message.error(err instanceof Error ? err.message : '吊销失败'),
-                  )
-              }
-            >
-              吊销
-            </Button>
-          ) : null}
-        </Space>
+        <TableRowActionMenu
+          targetLabel={row.code}
+          loading={revokeInvite.isPending}
+          items={[
+            {
+              key: 'copy',
+              label: '复制链接',
+            },
+            ...(row.status === 'active'
+              ? [
+                  {
+                    key: 'revoke',
+                    label: '吊销',
+                    danger: true,
+                  },
+                ]
+              : []),
+          ]}
+          onSelect={(key) => {
+            if (key === 'copy') {
+              void copyInviteLink(row)
+            } else if (key === 'revoke') {
+              void revokeInvite
+                .mutateAsync(row.id)
+                .then(() => message.success('邀请码已吊销'))
+                .catch((err: unknown) =>
+                  message.error(err instanceof Error ? err.message : '吊销失败'),
+                )
+            }
+          }}
+        />
       ),
     },
   ]

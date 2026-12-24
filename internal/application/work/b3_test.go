@@ -16,10 +16,14 @@ type fakeRoleReader struct{}
 
 func (fakeRoleReader) ListRolePermissions(context.Context) (map[string][]string, error) {
 	return map[string][]string{
-		"employee": {appaccess.PermObserveAIChatUse},
+		"employee":  {appaccess.PermObserveAIChatUse},
+		"developer": {appaccess.PermObserveAIChatUse, appaccess.PermAIGatewayView},
 		"admin": {
 			appaccess.PermObserveAIChatUse,
-			appaccess.PermAIGatewayView,
+			appaccess.PermAIOperationsView,
+			appaccess.ManagedActionPermission(appaccess.PermAIGatewayPoliciesManage, "create"),
+			appaccess.ManagedActionPermission(appaccess.PermAIGatewayPoliciesManage, "update"),
+			appaccess.ManagedActionPermission(appaccess.PermAIGatewayPoliciesManage, "delete"),
 			appaccess.ManagedActionPermission(appaccess.PermAIGatewaySkillsManage, "create"),
 			appaccess.ManagedActionPermission(appaccess.PermAIEvaluationsManage, "create"),
 		},
@@ -248,5 +252,40 @@ func TestB3GovernanceRedactionSkillExtractAndDatasetPromote(t *testing.T) {
 	ov, err := svc.GetAdminOverview(ctx, admin)
 	if err != nil || ov.TotalSessions != 1 || ov.ExtractedSkills != 1 || ov.PromotedDatasets != 1 {
 		t.Fatalf("unexpected overview: %+v err=%v", ov, err)
+	}
+
+	// Developer holding read-only ai.gateway.view must NOT access Work governance endpoints.
+	dev := domainidentity.Principal{UserID: "dev-1", Roles: []string{"developer"}, Teams: []string{"fde"}}
+	if _, err := svc.GetAdminOverview(ctx, dev); err == nil {
+		t.Fatalf("expected developer with ai.gateway.view to be denied admin overview")
+	}
+	if _, err := svc.ListAdminSessions(ctx, dev, domainwork.AdminSessionFilter{}); err == nil {
+		t.Fatalf("expected developer with ai.gateway.view to be denied admin sessions")
+	}
+	if _, err := svc.UpdateSessionTags(ctx, dev, detail.Session.ID, domainwork.SessionTagsUpdateRequest{Tags: []string{"x"}}); err == nil {
+		t.Fatalf("expected developer with ai.gateway.view to be denied session tag update")
+	}
+}
+
+func TestB3UpsertMemoryRejectsCrossUserCollision(t *testing.T) {
+	ctx := context.Background()
+	svc, _, _ := newTestB3Service(t)
+	alice := domainidentity.Principal{UserID: "alice", Roles: []string{"employee"}}
+	bob := domainidentity.Principal{UserID: "bob", Roles: []string{"employee"}}
+
+	created, err := svc.UpsertMemory(ctx, alice, domainwork.MemoryUpsertRequest{
+		ID: "shared-mem-id", Scope: domainwork.MemoryScopeGlobal, Title: "Alice secret", Content: "private note",
+	})
+	if err != nil {
+		t.Fatalf("alice upsert memory: %v", err)
+	}
+	if _, err := svc.UpsertMemory(ctx, bob, domainwork.MemoryUpsertRequest{
+		ID: created.ID, Scope: domainwork.MemoryScopeGlobal, Title: "Overwrite", Content: "pwned",
+	}); err == nil {
+		t.Fatalf("expected cross-user UpsertMemory collision to fail")
+	}
+	aliceMems, err := svc.ListMemories(ctx, alice, domainwork.MemoryScopeGlobal, "")
+	if err != nil || len(aliceMems) != 1 || aliceMems[0].Content != "private note" {
+		t.Fatalf("alice memory corrupted: %+v err=%v", aliceMems, err)
 	}
 }

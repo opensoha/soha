@@ -38,8 +38,7 @@ func (h *WorkHandler) ListAdminSeats(c *gin.Context) {
 
 func (h *WorkHandler) UpsertAdminSeat(c *gin.Context) {
 	var req domainwork.SeatGrantRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid work seat grant payload")
+	if !bindWorkJSON(c, maxWorkJSONBytes, &req, "invalid work seat grant payload") {
 		return
 	}
 	seat, err := h.service.UpsertAdminSeat(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), req)
@@ -61,8 +60,7 @@ func (h *WorkHandler) RevokeAdminSeat(c *gin.Context) {
 
 func (h *WorkHandler) UpdateSeatSettings(c *gin.Context) {
 	var req domainwork.SeatSettingsUpdateRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid work seat settings payload")
+	if !bindWorkJSON(c, maxWorkJSONBytes, &req, "invalid work seat settings payload") {
 		return
 	}
 	settings, err := h.service.UpdateSeatSettings(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), req)
@@ -84,8 +82,7 @@ func (h *WorkHandler) ListAdminInvites(c *gin.Context) {
 
 func (h *WorkHandler) CreateAdminInvite(c *gin.Context) {
 	var req domainwork.InviteCreateRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid work invite payload")
+	if !bindWorkJSON(c, maxWorkJSONBytes, &req, "invalid work invite payload") {
 		return
 	}
 	invite, err := h.service.CreateAdminInvite(c.Request.Context(), apiMiddleware.PrincipalFromContext(c), req)

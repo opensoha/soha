@@ -77,10 +77,17 @@ func redactSensitiveText(input string) string {
 }
 
 func (s *Service) authorizeAdminRead(ctx context.Context, principal domainidentity.Principal) error {
-	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermAIGatewayView); err == nil {
+	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermAIOperationsView); err == nil {
 		return nil
 	}
-	return appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermAIOperationsView)
+	if err := appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.PermAIGatewayPoliciesView); err == nil {
+		return nil
+	}
+	return appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.ManagedActionPermission(appaccess.PermAIGatewayPoliciesManage, "update"))
+}
+
+func (s *Service) authorizeAdminManage(ctx context.Context, principal domainidentity.Principal, action string) error {
+	return appaccess.AuthorizeRuntimePermission(ctx, s.permissions, principal, appaccess.ManagedActionPermission(appaccess.PermAIGatewayPoliciesManage, action))
 }
 
 func (s *Service) GetAdminOverview(ctx context.Context, principal domainidentity.Principal) (domainwork.AdminOverview, error) {
@@ -133,7 +140,7 @@ func (s *Service) GetAdminSessionDetail(ctx context.Context, principal domainide
 }
 
 func (s *Service) UpdateSessionTags(ctx context.Context, principal domainidentity.Principal, sessionID string, req domainwork.SessionTagsUpdateRequest) (domainwork.AdminSessionSummary, error) {
-	if err := s.authorizeAdminRead(ctx, principal); err != nil {
+	if err := s.authorizeAdminManage(ctx, principal, "update"); err != nil {
 		return domainwork.AdminSessionSummary{}, err
 	}
 	tags := dedupeTrim(req.Tags)
