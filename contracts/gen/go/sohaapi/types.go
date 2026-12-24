@@ -25663,7 +25663,6 @@ type AuditLogListEnvelope struct {
 
 // AuthBootstrap defines model for AuthBootstrap.
 type AuthBootstrap struct {
-	Branding           BrandingSettings   `json:"branding"`
 	CurrentUser        Principal          `json:"currentUser"`
 	PermissionSnapshot PermissionSnapshot `json:"permissionSnapshot"`
 	User               Principal          `json:"user"`
@@ -25742,38 +25741,6 @@ type BlueprintBootstrapResult struct {
 // BlueprintBootstrapResultEnvelope defines model for BlueprintBootstrapResultEnvelope.
 type BlueprintBootstrapResultEnvelope struct {
 	Data BlueprintBootstrapResult `json:"data"`
-}
-
-// BrandingAssetUpload defines model for BrandingAssetUpload.
-type BrandingAssetUpload struct {
-	URL string `json:"url"`
-}
-
-// BrandingAssetUploadEnvelope defines model for BrandingAssetUploadEnvelope.
-type BrandingAssetUploadEnvelope struct {
-	Data BrandingAssetUpload `json:"data"`
-}
-
-// BrandingSettings defines model for BrandingSettings.
-type BrandingSettings struct {
-	AppTitle         string `json:"appTitle"`
-	CollapsedLogoURL string `json:"collapsedLogoUrl"`
-
-	// DarkCollapsedLogoURL Optional dark-theme compact logo. Empty or absent uses collapsedLogoUrl.
-	DarkCollapsedLogoURL string `json:"darkCollapsedLogoUrl,omitempty"`
-
-	// DarkExpandedLogoURL Optional dark-theme expanded logo. Empty or absent uses expandedLogoUrl.
-	DarkExpandedLogoURL string `json:"darkExpandedLogoUrl,omitempty"`
-	ExpandedLogoURL     string `json:"expandedLogoUrl"`
-	FaviconURL          string `json:"faviconUrl"`
-	LoginLogoURL        string `json:"loginLogoUrl"`
-	SidebarTitle        string `json:"sidebarTitle"`
-	Slogan              string `json:"slogan,omitempty"`
-}
-
-// BrandingSettingsEnvelope defines model for BrandingSettingsEnvelope.
-type BrandingSettingsEnvelope struct {
-	Data BrandingSettings `json:"data"`
 }
 
 // BrowserHandoff defines model for BrowserHandoff.
@@ -39092,9 +39059,8 @@ type LogWarning struct {
 
 // LoginOptions defines model for LoginOptions.
 type LoginOptions struct {
-	AutoRedirectSingleProvider bool              `json:"autoRedirectSingleProvider,omitempty"`
-	Branding                   *BrandingSettings `json:"branding,omitempty"`
-	LocalPasswordLoginEnabled  bool              `json:"localPasswordLoginEnabled,omitempty"`
+	AutoRedirectSingleProvider bool `json:"autoRedirectSingleProvider,omitempty"`
+	LocalPasswordLoginEnabled  bool `json:"localPasswordLoginEnabled,omitempty"`
 	Verification               struct {
 		SliderEnabled bool `json:"sliderEnabled"`
 	} `json:"verification"`
@@ -48856,23 +48822,6 @@ type UpdateAIWorkbenchModelRequest struct {
 // UpdateAppHostingSettingsRequest defines model for UpdateAppHostingSettingsRequest.
 type UpdateAppHostingSettingsRequest = AppHostingSettingsUpdateRequest
 
-// UpdateBrandingSettingsRequest defines model for UpdateBrandingSettingsRequest.
-type UpdateBrandingSettingsRequest struct {
-	AppTitle         string `json:"appTitle"`
-	CollapsedLogoURL string `json:"collapsedLogoUrl"`
-
-	// DarkCollapsedLogoURL Optional dark-theme compact logo. Empty or absent clears the override.
-	DarkCollapsedLogoURL string `json:"darkCollapsedLogoUrl,omitempty"`
-
-	// DarkExpandedLogoURL Optional dark-theme expanded logo. Empty or absent clears the override.
-	DarkExpandedLogoURL string `json:"darkExpandedLogoUrl,omitempty"`
-	ExpandedLogoURL     string `json:"expandedLogoUrl"`
-	FaviconURL          string `json:"faviconUrl"`
-	LoginLogoURL        string `json:"loginLogoUrl"`
-	SidebarTitle        string `json:"sidebarTitle"`
-	Slogan              string `json:"slogan,omitempty"`
-}
-
 // UpdateHostedAppMaintainersRequest defines model for UpdateHostedAppMaintainersRequest.
 type UpdateHostedAppMaintainersRequest struct {
 	MaintainerUserIDs []string `json:"maintainerUserIds"`
@@ -48921,11 +48870,6 @@ type UpdateProfileRequest struct {
 
 // UpdateProfileRequestAvatarFit defines model for UpdateProfileRequest.AvatarFit.
 type UpdateProfileRequestAvatarFit string
-
-// UploadBrandingAssetRequest defines model for UploadBrandingAssetRequest.
-type UploadBrandingAssetRequest struct {
-	File openapi_types.File `json:"file"`
-}
 
 // UserProfile defines model for UserProfile.
 type UserProfile struct {
@@ -57929,12 +57873,6 @@ type TestControlPlaneBackupConfigJSONRequestBody = ControlPlaneBackupConfigTestI
 
 // RestoreControlPlaneBackupJSONRequestBody defines body for RestoreControlPlaneBackup for application/json ContentType.
 type RestoreControlPlaneBackupJSONRequestBody = ControlPlaneBackupRestoreInput
-
-// UpdateBrandingSettingsJSONRequestBody defines body for UpdateBrandingSettings for application/json ContentType.
-type UpdateBrandingSettingsJSONRequestBody = UpdateBrandingSettingsRequest
-
-// UploadBrandingAssetMultipartRequestBody defines body for UploadBrandingAsset for multipart/form-data ContentType.
-type UploadBrandingAssetMultipartRequestBody = UploadBrandingAssetRequest
 
 // UpdateLoginProvidersSettingsJSONRequestBody defines body for UpdateLoginProvidersSettings for application/json ContentType.
 type UpdateLoginProvidersSettingsJSONRequestBody = UpdateLoginProvidersSettingsRequest

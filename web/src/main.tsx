@@ -7,7 +7,6 @@ import enUS from 'antd/locale/en_US'
 import App from './App'
 import { GlobalApiErrorHandler } from './components/global-api-error-handler'
 import { SessionQueryProvider } from './components/session-query-provider'
-import { useBrandingSettings } from '@/features/settings/use-branding-settings'
 import { I18nProvider } from './i18n'
 import { usePreferencesStore } from './stores/preferences-store'
 import {
@@ -20,11 +19,6 @@ import {
   watchSystemThemeMode,
   watchSystemMotion,
 } from './theme/app-theme'
-import {
-  applyBrandingSettings,
-  persistBrandingSettings,
-  readStoredBrandingSettings,
-} from './utils/branding'
 import { installBrowserPopGuard } from './utils/browser-pop-guard'
 import { getDefaultNotificationPlacement } from './utils/notification-placement'
 import './styles/globals.css'
@@ -48,7 +42,6 @@ applyAppTheme(
         : storedThemePreference.themeColors.light,
   },
 )
-applyBrandingSettings(readStoredBrandingSettings())
 
 function AppProviders() {
   const localeCode = usePreferencesStore((state) => state.localeCode)
@@ -60,7 +53,6 @@ function AppProviders() {
     (state) => state.themeColors ?? DEFAULT_THEME_COLOR_OVERRIDES,
   )
   const cornerRadius = usePreferencesStore((state) => state.cornerRadius)
-  const brandingQuery = useBrandingSettings()
   const [systemThemeVersion, setSystemThemeVersion] = React.useState(0)
 
   React.useEffect(() => setSystemThemeVersion((current) => current + 1), [])
@@ -74,13 +66,6 @@ function AppProviders() {
     }),
     [],
   )
-
-  React.useEffect(() => {
-    if (!brandingQuery.isSuccess || !brandingQuery.data?.data) return
-    const branding = brandingQuery.data.data
-    applyBrandingSettings(branding)
-    persistBrandingSettings(branding)
-  }, [brandingQuery.data, brandingQuery.isSuccess])
 
   React.useEffect(() => {
     if (themeMode !== 'system') return undefined

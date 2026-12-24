@@ -50,7 +50,6 @@ import {
   resolveRouteMenuId,
   type WorkbenchId,
 } from '@/routes/meta'
-import { getNormalizedBranding, useBrandingSettings } from '@/features/settings'
 import { createTargets } from '@/features/platform/resource-creation/catalog'
 import { usePlatformScopeStore } from '@/stores/platform-scope-store'
 import { useAuthStore } from '@/stores/auth-store'
@@ -83,7 +82,7 @@ import {
   type ModeColorKey,
   type ThemeMode,
 } from '@/theme/app-theme'
-import { resolveBrandingLogos } from '@/utils/branding'
+import { appBrowserPath } from '@/utils/app-base'
 import type { BusinessWorkspaceType, RuntimeMenuNode } from '@/types'
 
 const { Sider, Content } = Layout
@@ -240,7 +239,7 @@ function buildWorkbenchOptions(localeCode: 'zh_CN' | 'en_US'): WorkbenchOption[]
       {
         key: 'settings',
         label: 'Settings Center',
-        description: 'Login, branding, monitoring, and AI settings',
+        description: 'Login, monitoring, and AI settings',
         icon: resolveWorkbenchIcon('settings'),
       },
     ]
@@ -637,7 +636,6 @@ export function AppLayout({ splitDetailOverlay }: { splitDetailOverlay?: ReactNo
   const user = useAuthStore((state) => state.user)
   useSpaceMapActivityBeacon()
   const permissionSnapshotQuery = usePermissionSnapshot()
-  const brandingQuery = useBrandingSettings()
   const moduleStatusesQuery = useModuleStatuses()
   const localeCode = usePreferencesStore((state) => state.localeCode)
   const setLocaleCode = usePreferencesStore((state) => state.setLocaleCode)
@@ -942,10 +940,6 @@ export function AppLayout({ splitDetailOverlay }: { splitDetailOverlay?: ReactNo
   const userAvatarFit =
     user?.avatarFit === 'contain' || user?.avatarFit === 'fill' ? user.avatarFit : 'cover'
   const userAvatarStyle = { '--soha-avatar-fit': userAvatarFit } as CSSProperties
-  const branding = getNormalizedBranding(brandingQuery.data?.data)
-  const logos = resolveBrandingLogos(branding, resolvedThemeMode)
-  const collapsedLogo = logos.collapsedLogoUrl || logos.expandedLogoUrl
-  const activeLogo = collapsedLogo
   const businessSelectedKeys = selectedKeys.filter((key) => businessNodeIDs.has(key))
   const systemSelectedKeys = selectedKeys.filter((key) => systemNodeIDs.has(key))
   const aiSelectedKeys = selectedKeys.filter((key) => primaryItemKeyToPath[key])
@@ -1877,8 +1871,8 @@ export function AppLayout({ splitDetailOverlay }: { splitDetailOverlay?: ReactNo
               aiSearchSuffix={buildAIWorkbenchSearch(location.search)}
               localeCode={localeCode}
               snapshot={snapshot}
-              logoUrl={activeLogo}
-              brandTitle={branding.sidebarTitle || 'Soha'}
+              logoUrl={appBrowserPath('/logo.svg')}
+              brandTitle="Soha"
               homePath={homePath ?? '/'}
               onOpenCommand={() => setCommandOpen(true)}
               onNavigate={(path) => navigate(path)}

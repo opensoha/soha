@@ -4,10 +4,6 @@ import { permissionSnapshotQueryKey } from '@/features/auth'
 import { settingsApi } from './api'
 import { settingsKeys, settingsMutationKeys } from './keys'
 
-export function invalidateBrandingSettings(queryClient: QueryClient) {
-  return queryClient.invalidateQueries({ queryKey: settingsKeys.branding.all })
-}
-
 export function invalidateIdentitySettings(queryClient: QueryClient) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: settingsKeys.identity.all }),
@@ -20,19 +16,6 @@ export function invalidateAISettings(queryClient: QueryClient) {
 }
 
 export const settingsMutations = {
-  branding: {
-    save: (queryClient: QueryClient) =>
-      mutationOptions({
-        mutationKey: settingsMutationKeys.branding('save'),
-        mutationFn: settingsApi.branding.save,
-        onSuccess: () => invalidateBrandingSettings(queryClient),
-      }),
-    upload: () =>
-      mutationOptions({
-        mutationKey: settingsMutationKeys.branding('upload'),
-        mutationFn: settingsApi.branding.upload,
-      }),
-  },
   identity: {
     save: (queryClient: QueryClient) =>
       mutationOptions({

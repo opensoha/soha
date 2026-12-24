@@ -284,9 +284,6 @@ func registerSettingsRoutes(protected gin.IRoutes, deps Dependencies) {
 	}
 	protected.GET("/settings/ai/skills", deps.Settings.GetAISkills)
 	protected.PUT("/settings/ai/skills", deps.Settings.UpdateAISkills)
-	protected.GET("/settings/branding", deps.Settings.GetBrandingSettings)
-	protected.PUT("/settings/branding", deps.Settings.UpdateBrandingSettings)
-	protected.POST("/settings/branding/upload", deps.Settings.UploadBrandingAsset)
 	if deps.RuntimeConfig != nil {
 		protected.GET("/settings/runtime-config", deps.RuntimeConfig.Get)
 		protected.GET("/settings/runtime-config/resources", deps.RuntimeConfig.Resources)

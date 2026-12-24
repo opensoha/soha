@@ -23,7 +23,6 @@ func TestHandlerCapabilityInterfacesStayFocused(t *testing.T) {
 		"PluginExtensionService":          reflect.TypeOf((*PluginExtensionService)(nil)).Elem(),
 		"IdentitySettingsService":         reflect.TypeOf((*IdentitySettingsService)(nil)).Elem(),
 		"AISettingsService":               reflect.TypeOf((*AISettingsService)(nil)).Elem(),
-		"BrandingSettingsService":         reflect.TypeOf((*BrandingSettingsService)(nil)).Elem(),
 		"IdentityAuthService":             reflect.TypeOf((*IdentityAuthService)(nil)).Elem(),
 		"IdentityProfileService":          reflect.TypeOf((*IdentityProfileService)(nil)).Elem(),
 		"IdentityFederationService":       reflect.TypeOf((*IdentityFederationService)(nil)).Elem(),

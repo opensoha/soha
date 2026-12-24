@@ -28,31 +28,24 @@ type AISettingsService interface {
 	UpdateAISkillsRegistry(context.Context, domainidentity.Principal, []domainsettings.AISkillSettings) (domainsettings.AISettings, error)
 }
 
-type BrandingSettingsService interface {
-	GetBrandingSettings(context.Context, domainidentity.Principal) (domainsettings.BrandingSettings, error)
-	UpdateBrandingSettings(context.Context, domainidentity.Principal, domainsettings.BrandingSettings) (domainsettings.BrandingSettings, error)
-}
-
 type SettingsService interface {
 	IdentitySettingsService
 	AISettingsService
-	BrandingSettingsService
 }
 
 type SettingsHandler struct {
 	identity    IdentitySettingsService
 	ai          AISettingsService
-	branding    BrandingSettingsService
 	permissions *appaccess.PermissionResolver
 	saml        SAMLLoginSourceService
 }
 
 func NewSettingsHandler(service SettingsService, permissions *appaccess.PermissionResolver) *SettingsHandler {
-	return NewSettingsHandlerWithServices(service, service, service, permissions)
+	return NewSettingsHandlerWithServices(service, service, permissions)
 }
 
-func NewSettingsHandlerWithServices(identity IdentitySettingsService, ai AISettingsService, branding BrandingSettingsService, permissions *appaccess.PermissionResolver) *SettingsHandler {
-	handler := &SettingsHandler{identity: identity, ai: ai, branding: branding, permissions: permissions}
+func NewSettingsHandlerWithServices(identity IdentitySettingsService, ai AISettingsService, permissions *appaccess.PermissionResolver) *SettingsHandler {
+	handler := &SettingsHandler{identity: identity, ai: ai, permissions: permissions}
 	handler.saml, _ = identity.(SAMLLoginSourceService)
 	return handler
 }
@@ -151,16 +144,6 @@ func (h *SettingsHandler) UpdateAISkills(c *gin.Context) {
 	apiresponse.Item(c, http.StatusOK, mapAISettingsResponse(item))
 }
 
-func (h *SettingsHandler) GetBrandingSettings(c *gin.Context) {
-	principal := apiMiddleware.PrincipalFromContext(c)
-	item, err := h.branding.GetBrandingSettings(c.Request.Context(), principal)
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.Item(c, http.StatusOK, item)
-}
-
 func mapAISettingsResponse(item domainsettings.AISettings) map[string]any {
 	return map[string]any{
 		"workbenchModel": map[string]any{
@@ -245,29 +228,4 @@ func mapLoginProviders(items []dto.LoginProviderSettings) []domainsettings.Login
 		})
 	}
 	return out
-}
-
-func (h *SettingsHandler) UpdateBrandingSettings(c *gin.Context) {
-	var req dto.UpdateBrandingSettingsRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid branding settings payload")
-		return
-	}
-	principal := apiMiddleware.PrincipalFromContext(c)
-	item, err := h.branding.UpdateBrandingSettings(c.Request.Context(), principal, domainsettings.BrandingSettings{
-		AppTitle:             req.AppTitle,
-		SidebarTitle:         req.SidebarTitle,
-		Slogan:               req.Slogan,
-		LoginLogoURL:         req.LoginLogoURL,
-		ExpandedLogoURL:      req.ExpandedLogoURL,
-		CollapsedLogoURL:     req.CollapsedLogoURL,
-		DarkExpandedLogoURL:  req.DarkExpandedLogoURL,
-		DarkCollapsedLogoURL: req.DarkCollapsedLogoURL,
-		FaviconURL:           req.FaviconURL,
-	})
-	if err != nil {
-		writeError(c, err)
-		return
-	}
-	apiresponse.Item(c, http.StatusOK, item)
 }

@@ -217,7 +217,6 @@ var builtinMenuSeeds = []menuSeed{
 	{ID: "settings-personal-tokens", ParentID: "settings", Path: "/settings/personal-tokens", LabelZH: "个人密钥管理", LabelEN: "Personal Tokens", IconKey: "key", Section: "operations", SortOrder: 70, Enabled: true},
 	{ID: "settings-source-control", ParentID: "settings", Path: "/settings/source-control", LabelZH: "代码源", LabelEN: "Source Control", IconKey: "code", Section: "integrations", SortOrder: 10, Enabled: true},
 	{ID: "settings-secrets", ParentID: "settings", Path: "/settings/secrets", LabelZH: "Secret Store", LabelEN: "Secret Store", IconKey: "key", Section: "integrations", SortOrder: 20, Enabled: true},
-	{ID: "settings-branding", ParentID: "settings", Path: "/settings/branding", LabelZH: "品牌设置", LabelEN: "Branding Settings", IconKey: "palette", Section: "extensions", SortOrder: 10, Enabled: true},
 	{ID: "settings-backup", ParentID: "settings", Path: "/settings/backup", LabelZH: "数据备份", LabelEN: "Data Backup", IconKey: "settings", Section: "operations", SortOrder: 90, Enabled: true},
 	{ID: "settings-runtime-configuration", ParentID: "settings", Path: "/settings/runtime-configuration", LabelZH: "运行时配置", LabelEN: "Runtime Configuration", IconKey: "settings", Section: "operations", SortOrder: 80, Enabled: true},
 }
@@ -265,6 +264,9 @@ func seedMenus(ctx context.Context, db *gorm.DB, modules cfgpkg.ModulesConfig) e
 		return err
 	}
 	if err := reconcileConsolidatedAssetMenus(ctx, db, items, now); err != nil {
+		return err
+	}
+	if err := reconcileRetiredSettingsMenus(ctx, db); err != nil {
 		return err
 	}
 	menuIDs := make([]string, 0, len(items))
@@ -320,6 +322,22 @@ var canonicalDeliveryWorkbenchMenuIDs = map[string]struct{}{
 
 var retiredAssetWorkbenchMenuIDs = []string{
 	"asset-items",
+}
+
+var retiredSettingsMenuIDs = []string{
+	"settings-branding",
+}
+
+const retiredBrandingSettingKey = "branding.console"
+
+func reconcileRetiredSettingsMenus(ctx context.Context, db *gorm.DB) error {
+	if err := db.WithContext(ctx).Exec(`DELETE FROM menu_role_bindings WHERE menu_id IN ?`, retiredSettingsMenuIDs).Error; err != nil {
+		return err
+	}
+	if err := db.WithContext(ctx).Exec(`DELETE FROM menus WHERE id IN ?`, retiredSettingsMenuIDs).Error; err != nil {
+		return err
+	}
+	return db.WithContext(ctx).Exec(`DELETE FROM app_settings WHERE setting_key = ?`, retiredBrandingSettingKey).Error
 }
 
 var canonicalAssetWorkbenchMenuIDs = map[string]struct{}{

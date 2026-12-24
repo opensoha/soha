@@ -9,7 +9,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
-	domainsettings "github.com/opensoha/soha/internal/domain/settings"
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
 )
 
@@ -80,7 +79,6 @@ func TestAuthHandlerWithRuntimeAuthConfig(t *testing.T) {
 	handler := NewAuthHandler(
 		stubIdentityService{},
 		nil,
-		stubAuthBootstrapSettingsService{branding: domainsettings.BrandingSettings{Slogan: "test"}},
 		cfgpkg.AuthConfig{LoginVerification: cfgpkg.LoginVerificationConfig{SliderEnabled: true}},
 	).WithRuntimeAuthConfig(func() cfgpkg.AuthConfig {
 		return cfgpkg.AuthConfig{

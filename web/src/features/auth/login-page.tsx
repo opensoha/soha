@@ -16,18 +16,12 @@ import {
 } from '@/features/auth/auth-session-channel'
 import { authKeys } from '@/features/auth/keys'
 import { normalizeLocalReturnTo, shouldUseDocumentNavigation } from '@/features/auth/return-to'
-import { appBrowserPath, appRouterPath } from '@/utils/app-base'
+import { localeText } from '@/i18n'
+import { appBrowserPath } from '@/utils/app-base'
 import { findLandingPath } from '@/routes/meta'
 import { useAuthStore } from '@/stores/auth-store'
 import { usePreferencesStore } from '@/stores/preferences-store'
 import { resolveThemeMode } from '@/theme/app-theme'
-import {
-  applyBrandingSettings,
-  defaultBrandingSettings,
-  persistBrandingSettings,
-  readStoredBrandingSettings,
-  resolveBrandingLogos,
-} from '@/utils/branding'
 import { readableQueryData } from '@/utils/query-feedback'
 import {
   CheckOutlined,
@@ -55,7 +49,6 @@ import './login-page.css'
 
 const { Title, Text } = Typography
 
-const LOGIN_COPYRIGHT_TEXT = '© 2026 Soha 版权所有，由项目贡献者设计与开发。'
 const LOGIN_SESSION_RESTORE_RETRY_MS = 2_000
 const LOGIN_BRANDED_PROVIDER_TYPES = ['feishu', 'dingtalk', 'wecom'] as const
 
@@ -180,10 +173,10 @@ export function LoginPage() {
   const [sessionRestoreUnavailable, setSessionRestoreUnavailable] = useState(false)
   const [sliderValue, setSliderValue] = useState(0)
   const [sliderVerified, setSliderVerified] = useState(false)
+  const localeCode = usePreferencesStore((state) => state.localeCode)
   const themeMode = usePreferencesStore((state) => state.themeMode)
   const setThemeMode = usePreferencesStore((state) => state.setThemeMode)
 
-  const storedBranding = readStoredBrandingSettings()
   const stateReturnTo = normalizeLocalReturnTo(routeLocationPath(navigation?.from))
   const queryReturnTo = normalizeLocalReturnTo(searchParams.get('return_to'))
   const returnTo = queryReturnTo ?? stateReturnTo
@@ -201,13 +194,6 @@ export function LoginPage() {
     retry: false,
     staleTime: 60_000,
   })
-  const loadedBranding = readableQueryData(loginOptionsQuery)?.branding
-  const branding = loadedBranding ?? storedBranding
-  useEffect(() => {
-    if (!loadedBranding) return
-    applyBrandingSettings(loadedBranding)
-    persistBrandingSettings(loadedBranding)
-  }, [loadedBranding])
   const thirdPartyProviders = (readableQueryData(providersQuery) ?? []).filter(
     (item) => item.enabled !== false && item.type !== 'password',
   )
@@ -217,14 +203,17 @@ export function LoginPage() {
           (type) => !thirdPartyProviders.some((provider) => provider.type === type),
         )
       : []
-  const brandName = branding.sidebarTitle || defaultBrandingSettings.sidebarTitle
   const resolvedThemeMode = resolveThemeMode(themeMode)
-  const logos = resolveBrandingLogos(branding, resolvedThemeMode)
-  const customLogoUrl =
-    appRouterPath(logos.collapsedLogoUrl) === appRouterPath(defaultBrandingSettings.collapsedLogoUrl)
-      ? ''
-      : logos.collapsedLogoUrl
-  const showOfficialWordmark = !customLogoUrl && brandName === defaultBrandingSettings.sidebarTitle
+  const defaultSlogan = localeText(
+    localeCode,
+    '让人手有限的团队，更轻松地管理、维护和保障业务运行。',
+    'Helping lean teams manage, maintain, and operate their systems with ease.',
+  )
+  const copyrightText = localeText(
+    localeCode,
+    '© 2026 OpenSoha 版权所有，由项目贡献者设计与开发。',
+    '© 2026 OpenSoha. Designed and built by project contributors.',
+  )
   const sliderVerificationEnabled =
     readableQueryData(loginOptionsQuery)?.verification?.sliderEnabled === true
   const localPasswordLoginEnabled =
@@ -485,23 +474,15 @@ export function LoginPage() {
         <Card className="soha-auth-panel" variant="borderless" aria-label="登录">
           <div className="soha-auth-panel-inner">
             <header className="soha-auth-panel-header">
-              {showOfficialWordmark ? (
-                <Title level={1} className="soha-auth-brand-name soha-auth-brand-wordmark">
-                  <img src={appBrowserPath('/opensoha-wordmark-blue.svg')} alt="OpenSoha" />
-                </Title>
-              ) : (
-                <>
-                  <img
-                    src={customLogoUrl || appBrowserPath('/opensoha-mark-blue.svg')}
-                    alt=""
-                    className="soha-auth-brand-logo-img"
-                  />
-                  <Title level={1} className="soha-auth-brand-name">
-                    {brandName}
-                  </Title>
-                </>
-              )}
-              <p className="soha-auth-slogan">{branding.slogan || defaultBrandingSettings.slogan}</p>
+              <img
+                src={appBrowserPath('/logo.svg')}
+                alt=""
+                className="soha-auth-brand-logo-img"
+              />
+              <Title level={1} className="soha-auth-brand-name">
+                Soha
+              </Title>
+              <p className="soha-auth-slogan">{defaultSlogan}</p>
             </header>
 
             {showSessionRestore ? (
@@ -734,7 +715,7 @@ export function LoginPage() {
           </div>
         </Card>
       </main>
-      <div className="soha-auth-copyright">{LOGIN_COPYRIGHT_TEXT}</div>
+      <div className="soha-auth-copyright">{copyrightText}</div>
     </div>
   )
 }

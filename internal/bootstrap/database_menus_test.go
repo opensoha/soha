@@ -223,6 +223,27 @@ func TestReconcileConsolidatedDeliveryMenusUpdatesUpgradeRows(t *testing.T) {
 	}
 }
 
+func TestReconcileRetiredSettingsMenusDeletesBrandingArtifacts(t *testing.T) {
+	db, mock := newMockBootstrapDB(t)
+
+	mock.ExpectExec(`DELETE FROM menu_role_bindings WHERE menu_id IN .*`).
+		WithArgs("settings-branding").
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`DELETE FROM menus WHERE id IN .*`).
+		WithArgs("settings-branding").
+		WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec(`DELETE FROM app_settings WHERE setting_key = \$1`).
+		WithArgs("branding.console").
+		WillReturnResult(sqlmock.NewResult(0, 1))
+
+	if err := reconcileRetiredSettingsMenus(t.Context(), db); err != nil {
+		t.Fatal(err)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestInternalWorkbenchOverviewSeedUsesCanonicalPath(t *testing.T) {
 	paths := map[string]string{}
 	for _, item := range builtinMenuSeeds {

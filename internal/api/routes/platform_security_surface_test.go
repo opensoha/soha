@@ -962,8 +962,6 @@ func settingsMutationSecuritySurface(method, path string) (nonPlatformMutationSe
 		return nonPlatformMutationEntry("WorkbenchRuntimeAsset", "probe", appaccess.ManagedActionPermission(appaccess.PermSettingsAIManage, "update"), false), true
 	case strings.HasPrefix(path, "/api/v1/settings/ai"):
 		return nonPlatformMutationEntry("AISettings", nonPlatformMutationAction(method, path), appaccess.PermSettingsAIManage, false), true
-	case strings.HasPrefix(path, "/api/v1/settings/branding"):
-		return nonPlatformMutationEntry("BrandingSettings", nonPlatformMutationAction(method, path), appaccess.PermSettingsBrandingManage, false), true
 	}
 	return nonPlatformMutationSecuritySurfaceEntry{}, false
 }

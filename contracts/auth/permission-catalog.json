@@ -1,7 +1,7 @@
 {
   "schemaVersion": "authorization.opensoha.io/v1",
   "catalogVersion": "2.0.0",
-  "contentHash": "sha256:8ff867228e131189631deecce60eefe5e671723ffbd170cfc70a91c0135ac603",
+  "contentHash": "sha256:3ded943dfa7fb59ce0b3bb2a7b4bb15fbea7769385835a764913292d34de7383",
   "permissions": [
     {
       "key": "access.directory.create",
@@ -9042,54 +9042,6 @@
       "scopeKinds": [
         "tenant",
         "workspace"
-      ],
-      "approvalPolicy": "never",
-      "status": "active",
-      "assignable": true
-    },
-    {
-      "key": "settings.branding.create",
-      "domain": "settings",
-      "resource": "branding",
-      "action": "create",
-      "displayName": "创建品牌设置",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "active",
-      "assignable": true
-    },
-    {
-      "key": "settings.branding.update",
-      "domain": "settings",
-      "resource": "branding",
-      "action": "update",
-      "displayName": "修改品牌设置",
-      "riskLevel": "mutate",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
-      ],
-      "approvalPolicy": "never",
-      "status": "active",
-      "assignable": true
-    },
-    {
-      "key": "settings.branding.view",
-      "domain": "settings",
-      "resource": "branding",
-      "action": "view",
-      "displayName": "查看品牌设置",
-      "riskLevel": "read",
-      "scopeKinds": [
-        "tenant",
-        "workspace",
-        "resource"
       ],
       "approvalPolicy": "never",
       "status": "active",

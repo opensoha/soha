@@ -1537,7 +1537,7 @@ paths:
         mode: authenticated
       responses:
         "200":
-          description: Principal, permission snapshot, and branding bootstrap data.
+          description: Principal and permission snapshot bootstrap data.
           content:
             application/json:
               schema:
@@ -1646,78 +1646,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/IdentitySettingsEnvelope"
-        "400":
-          $ref: "#/components/responses/Error"
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-  /settings/branding:
-    get:
-      tags: [ Settings ]
-      operationId: getBrandingSettings
-      x-soha-permissions:
-        mode: all
-        keys: [ settings.branding.view ]
-      x-soha-implementation-status: implemented
-      responses:
-        "200":
-          description: Console branding settings.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/BrandingSettingsEnvelope"
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-    put:
-      tags: [ Settings ]
-      operationId: updateBrandingSettings
-      x-soha-permissions:
-        mode: all
-        keys: [ settings.branding.update ]
-      x-soha-implementation-status: implemented
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/UpdateBrandingSettingsRequest"
-      responses:
-        "200":
-          description: Updated console branding settings.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/BrandingSettingsEnvelope"
-        "400":
-          $ref: "#/components/responses/Error"
-        "401":
-          $ref: "#/components/responses/Error"
-        "403":
-          $ref: "#/components/responses/Error"
-  /settings/branding/upload:
-    post:
-      tags: [ Settings ]
-      operationId: uploadBrandingAsset
-      x-soha-permissions:
-        mode: all
-        keys: [ settings.branding.update ]
-      x-soha-implementation-status: implemented
-      requestBody:
-        required: true
-        content:
-          multipart/form-data:
-            schema:
-              $ref: "#/components/schemas/UploadBrandingAssetRequest"
-      responses:
-        "200":
-          description: Validated branding asset encoded as a data URL for a subsequent branding update.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/BrandingAssetUploadEnvelope"
         "400":
           $ref: "#/components/responses/Error"
         "401":
@@ -52701,72 +52629,6 @@ components:
         defaultProviderId: { type: string }
         localPasswordLoginEnabled: { type: boolean }
       additionalProperties: false
-    BrandingSettings:
-      type: object
-      required: [ appTitle, sidebarTitle, loginLogoUrl, expandedLogoUrl, collapsedLogoUrl, faviconUrl ]
-      properties:
-        appTitle: { type: string }
-        sidebarTitle: { type: string }
-        slogan: { type: string }
-        loginLogoUrl: { type: string }
-        expandedLogoUrl: { type: string }
-        collapsedLogoUrl: { type: string }
-        darkExpandedLogoUrl:
-          type: string
-          description: Optional dark-theme expanded logo. Empty or absent uses expandedLogoUrl.
-        darkCollapsedLogoUrl:
-          type: string
-          description: Optional dark-theme compact logo. Empty or absent uses collapsedLogoUrl.
-        faviconUrl: { type: string }
-      additionalProperties: false
-    BrandingSettingsEnvelope:
-      type: object
-      required: [ data ]
-      properties:
-        data:
-          $ref: "#/components/schemas/BrandingSettings"
-      additionalProperties: false
-    UpdateBrandingSettingsRequest:
-      type: object
-      required: [ appTitle, sidebarTitle, loginLogoUrl, expandedLogoUrl, collapsedLogoUrl, faviconUrl ]
-      properties:
-        appTitle: { type: string }
-        sidebarTitle: { type: string }
-        slogan: { type: string }
-        loginLogoUrl: { type: string }
-        expandedLogoUrl: { type: string }
-        collapsedLogoUrl: { type: string }
-        darkExpandedLogoUrl:
-          type: string
-          description: Optional dark-theme expanded logo. Empty or absent clears the override.
-        darkCollapsedLogoUrl:
-          type: string
-          description: Optional dark-theme compact logo. Empty or absent clears the override.
-        faviconUrl: { type: string }
-      additionalProperties: false
-    BrandingAssetUpload:
-      type: object
-      required: [ url ]
-      properties:
-        url:
-          type: string
-          pattern: "^data:image/(jpeg|png|svg\\+xml|x-icon|webp);base64,"
-      additionalProperties: false
-    BrandingAssetUploadEnvelope:
-      type: object
-      required: [ data ]
-      properties:
-        data:
-          $ref: "#/components/schemas/BrandingAssetUpload"
-      additionalProperties: false
-    UploadBrandingAssetRequest:
-      type: object
-      required: [ file ]
-      properties:
-        file:
-          type: string
-          format: binary
-      additionalProperties: false
     UpdateAIWorkbenchModelRequest:
       type: object
       required: [ workbenchModel ]
@@ -55526,8 +55388,6 @@ components:
       type: object
       required: [ verification ]
       properties:
-        branding:
-          $ref: "#/components/schemas/BrandingSettings"
         localPasswordLoginEnabled:
           type: boolean
         autoRedirectSingleProvider:
@@ -55874,7 +55734,7 @@ components:
       additionalProperties: false
     AuthBootstrap:
       type: object
-      required: [ user, currentUser, permissionSnapshot, branding ]
+      required: [ user, currentUser, permissionSnapshot ]
       properties:
         user:
           $ref: "#/components/schemas/Principal"
@@ -55882,8 +55742,6 @@ components:
           $ref: "#/components/schemas/Principal"
         permissionSnapshot:
           $ref: "#/components/schemas/PermissionSnapshot"
-        branding:
-          $ref: "#/components/schemas/BrandingSettings"
       additionalProperties: false
     AuthBootstrapEnvelope:
       type: object

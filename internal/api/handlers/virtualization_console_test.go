@@ -262,7 +262,7 @@ func newVMConsoleTestServer(t *testing.T, service VirtualizationRuntimeService, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	auth := NewAuthHandlerWithServices(nil, nil, nil, nil, identity, nil, nil, cfgpkg.AuthConfig{})
+	auth := NewAuthHandlerWithServices(nil, nil, nil, nil, identity, nil, cfgpkg.AuthConfig{})
 	handler := NewVirtualizationHandlerWithServices(VirtualizationServices{Runtime: service, ConsoleDialer: dialer})
 	router := gin.New()
 	protected := router.Group("/api/v1", apiMiddleware.BuildPrincipalMiddleware(cfgpkg.AuthConfig{}, vmConsoleBrowserAuth{identity}), apiMiddleware.RequireAuth())

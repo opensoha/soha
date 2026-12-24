@@ -55,6 +55,20 @@ func TestPermissionCatalogDropsGlobalMonitoringSettingsPermissions(t *testing.T)
 	}
 }
 
+func TestPermissionCatalogDropsBrandingSettingsPermissions(t *testing.T) {
+	permissions := allPermissionKeys()
+	for _, stale := range []string{
+		"settings.branding.view",
+		"settings.branding.create",
+		"settings.branding.update",
+		"settings.branding.manage",
+	} {
+		if slices.Contains(permissions, stale) {
+			t.Fatalf("permission catalog still contains removed branding permission %q", stale)
+		}
+	}
+}
+
 func TestNodeMetricsPermissionReplacesResourceMonitoring(t *testing.T) {
 	keys := allPermissionKeys()
 	if !slices.Contains(keys, PermPlatformNodesMetricsView) ||

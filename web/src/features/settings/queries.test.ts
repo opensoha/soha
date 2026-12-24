@@ -25,20 +25,8 @@ describe('settingsQueries', () => {
     })
   })
 
-  it('keeps branding values unwrapped for page consumers', async () => {
-    const branding = vi
-      .spyOn(settingsApi.branding, 'get')
-      .mockResolvedValue({ appTitle: 'OpenSoha' } as never)
-
-    await expect(executeQuery(settingsQueries.branding())).resolves.toEqual({
-      appTitle: 'OpenSoha',
-    })
-    expect(branding).toHaveBeenCalledOnce()
-  })
-
   it('disables protected settings queries when access is denied', () => {
     expect(settingsQueries.identity(false).enabled).toBe(false)
-    expect(settingsQueries.branding(false).enabled).toBe(false)
     expect(settingsQueries.ai.detail(false).enabled).toBe(false)
     expect(settingsQueries.ai.skills(false).enabled).toBe(false)
     expect(settingsQueries.ai.dataSources(false).enabled).toBe(false)

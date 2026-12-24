@@ -111,33 +111,6 @@ vi.mock('@/features/auth/permission-snapshot', async () => {
   }
 })
 
-vi.mock('@/features/settings', () => ({
-  useBrandingSettings: () => ({
-    data: {
-      data: {
-        appTitle: 'Soha',
-        sidebarTitle: 'Soha',
-        loginLogoUrl: '',
-        expandedLogoUrl: '',
-        collapsedLogoUrl: '',
-        darkExpandedLogoUrl: '/dark-expanded.svg',
-        darkCollapsedLogoUrl: '/dark-compact.svg',
-        faviconUrl: '',
-      },
-    },
-  }),
-  getNormalizedBranding: (value: any) => ({
-    appTitle: value?.appTitle || 'Soha',
-    sidebarTitle: value?.sidebarTitle || 'Soha',
-    loginLogoUrl: value?.loginLogoUrl || '',
-    expandedLogoUrl: value?.expandedLogoUrl || '',
-    collapsedLogoUrl: value?.collapsedLogoUrl || '',
-    darkExpandedLogoUrl: value?.darkExpandedLogoUrl || '',
-    darkCollapsedLogoUrl: value?.darkCollapsedLogoUrl || '',
-    faviconUrl: value?.faviconUrl || '',
-  }),
-}))
-
 vi.mock('@/features/announcements/announcement-center', () => ({
   AnnouncementBell: () => <div data-testid="announcement-bell">bell</div>,
 }))
@@ -803,7 +776,7 @@ describe('app layout workspace navigation', () => {
     const container = await renderWithProviders('/')
 
     expect(container.querySelector('.soha-footer')).toBeNull()
-    expect(container.textContent).not.toContain('© 2026 Soha 版权所有，由项目贡献者设计与开发。')
+    expect(container.textContent).not.toContain('© 2026 OpenSoha 版权所有，由项目贡献者设计与开发。')
   })
 
   it('uses namespace scope in the k8s workbench header for namespaced routes', async () => {
@@ -1296,7 +1269,6 @@ describe('app layout workspace navigation', () => {
         'system.operations.view',
         'system.audit.view',
         'settings.identity.view',
-        'settings.branding.view',
       ],
       visibleMenuIds: [
         'access-users',
@@ -1320,7 +1292,6 @@ describe('app layout workspace navigation', () => {
         'account-profile',
         'settings-about',
         'settings-login',
-        'settings-branding',
       ],
       visibleMenus: [
         {
@@ -1546,17 +1517,6 @@ describe('app layout workspace navigation', () => {
           sortOrder: 60,
           enabled: true,
         },
-        {
-          id: 'settings-branding',
-          parentId: 'settings',
-          path: '/settings/branding',
-          labelZh: '品牌设置',
-          labelEn: 'Branding Settings',
-          iconKey: 'palette',
-          section: 'operations',
-          sortOrder: 70,
-          enabled: true,
-        },
       ],
     })
 
@@ -1586,23 +1546,21 @@ describe('app layout workspace navigation', () => {
     expect(combinedLabels).toContain('在线用户')
     expect(combinedLabels).toContain('操作日志')
     expect(combinedLabels).toContain('审计日志')
-    expect(combinedLabels).toContain('品牌设置')
+    expect(combinedLabels).not.toContain('品牌设置')
     expect(combinedLabels).not.toContain('访问控制')
     expect(menu?.querySelector('.ant-menu-submenu')).toBeNull()
   })
 
-  it('uses the dark compact brand while desktop dual-rail stays permanently collapsed', async () => {
+  it('uses the fixed Soha mark while desktop dual-rail stays permanently collapsed', async () => {
     testState.prefs.themeMode = 'dark'
     testState.prefs.dualRailStage = 'rail-only'
     const container = await renderWithProviders('/')
-    expect(container.querySelector('.soha-dual-rail__logo')?.getAttribute('src')).toBe(
-      '/dark-compact.svg',
-    )
+    expect(container.querySelector('.soha-dual-rail__logo')?.getAttribute('src')).toBe('/logo.svg')
     const appContainer = await renderWithProviders(
       '/applications/app-1?tab=services&applicationEnvironmentId=env-1',
     )
     expect(appContainer.querySelector('.soha-dual-rail__logo')?.getAttribute('src')).toBe(
-      '/dark-compact.svg',
+      '/logo.svg',
     )
   })
 

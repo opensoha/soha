@@ -5,7 +5,6 @@ import "context"
 const (
 	IdentityLoginProvidersSettingKey = "identity.login_providers"
 	AISettingsKey                    = "ai.workbench"
-	BrandingSettingKey               = "branding.console"
 	LogCollectionSettingKeyPrefix    = "observability.log_collection."
 
 	UserMatchingModeIdentifierOnly    = "identifier_only"
@@ -97,18 +96,6 @@ type AISkillSettings = SkillDefinition
 type AISettings struct {
 	WorkbenchModel AIWorkbenchModelSettings `json:"workbenchModel,omitempty"`
 	SkillsRegistry []SkillDefinition        `json:"skillsRegistry,omitempty"`
-}
-
-type BrandingSettings struct {
-	AppTitle             string `json:"appTitle"`
-	SidebarTitle         string `json:"sidebarTitle"`
-	Slogan               string `json:"slogan"`
-	LoginLogoURL         string `json:"loginLogoUrl"`
-	ExpandedLogoURL      string `json:"expandedLogoUrl"`
-	CollapsedLogoURL     string `json:"collapsedLogoUrl"`
-	DarkExpandedLogoURL  string `json:"darkExpandedLogoUrl,omitempty"`
-	DarkCollapsedLogoURL string `json:"darkCollapsedLogoUrl,omitempty"`
-	FaviconURL           string `json:"faviconUrl"`
 }
 
 type Store interface {

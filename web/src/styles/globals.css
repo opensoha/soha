@@ -2069,16 +2069,6 @@ body.soha-is-resizing-k8s-nav {
   color: #f5f2eb;
 }
 
-.soha-brand-logo {
-  display: block;
-  width: auto;
-  max-width: 100%;
-  height: 26px;
-  object-fit: contain;
-  object-position: left center;
-  border-radius: var(--soha-radius);
-}
-
 .soha-main {
   flex: 1 1 auto !important;
   width: 0;
@@ -2844,10 +2834,6 @@ body.soha-is-resizing-k8s-nav {
   flex-direction: column;
   gap: 24px;
 }
-
-/* ─── Login Page Hero Logo ─── */
-
-/* ─── Branding Upload Zones ─── */
 
 /* ─── Global Theme & Accent Palette Popover ─── */
 .soha-header-palette-trigger {

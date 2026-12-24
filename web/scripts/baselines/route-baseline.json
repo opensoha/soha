@@ -295,6 +295,7 @@
       "/network/services/:serviceName",
       "/network/tls-certificates",
       "/network/topology",
+      "/oauth2/consent",
       "/platform-access-control",
       "/platform-access-control/clusterrolebindings",
       "/platform-access-control/clusterrolebindings/:name",
@@ -322,7 +323,6 @@
       "/resource-creation",
       "/settings",
       "/settings/backup",
-      "/settings/branding",
       "/settings/extensions",
       "/settings/login",
       "/settings/overview",
@@ -597,6 +597,7 @@
       "/network/services/:serviceName",
       "/network/tls-certificates",
       "/network/topology",
+      "/oauth2/consent",
       "/platform-access-control",
       "/platform-access-control/clusterrolebindings",
       "/platform-access-control/clusterrolebindings/:name",
@@ -624,7 +625,6 @@
       "/resource-creation",
       "/settings",
       "/settings/backup",
-      "/settings/branding",
       "/settings/extensions",
       "/settings/login",
       "/settings/overview",
@@ -899,6 +899,7 @@
       "/network/services/:serviceName",
       "/network/tls-certificates",
       "/network/topology",
+      "/oauth2/consent",
       "/platform-access-control",
       "/platform-access-control/clusterrolebindings",
       "/platform-access-control/clusterrolebindings/:name",
@@ -926,7 +927,6 @@
       "/resource-creation",
       "/settings",
       "/settings/backup",
-      "/settings/branding",
       "/settings/extensions",
       "/settings/login",
       "/settings/overview",
@@ -1158,11 +1158,6 @@
         "exportName": "BackendTLSPolicyDetailPage",
         "moduleExport": "BackendTLSPolicyDetailPage",
         "source": "@/features/platform/network/gateway-api/backend-tls-policy-detail-page"
-      },
-      {
-        "exportName": "BrandingSettingsPage",
-        "moduleExport": "BrandingSettingsPage",
-        "source": "@/features/settings/branding/page"
       },
       {
         "exportName": "BrowserHandoffPage",
@@ -1860,6 +1855,11 @@
         "source": "@/features/auth/oidc-callback-page"
       },
       {
+        "exportName": "OIDCConsentPage",
+        "moduleExport": "OIDCConsentPage",
+        "source": "@/features/auth/oidc-consent-page"
+      },
+      {
         "exportName": "OnCallBoardPage",
         "moduleExport": "OnCallBoardPage",
         "source": "@/features/observability/oncall/board-page"
@@ -2264,6 +2264,7 @@
       "@/features/auth/cli-device-page",
       "@/features/auth/login-page",
       "@/features/auth/oidc-callback-page",
+      "@/features/auth/oidc-consent-page",
       "@/features/auth/step-up-page",
       "@/features/auth/user-profile-page",
       "@/features/companion/settings-page",
@@ -2462,7 +2463,6 @@
       "@/features/provider-portal/my-apps/page",
       "@/features/secrets/page",
       "@/features/settings/backup/page",
-      "@/features/settings/branding/page",
       "@/features/settings/identity/page",
       "@/features/settings/overview/page",
       "@/features/settings/personal-tokens/page",
@@ -2507,6 +2507,7 @@
       "@/features/auth/cli-device-page": ["CLIDevicePage"],
       "@/features/auth/login-page": ["LoginPage"],
       "@/features/auth/oidc-callback-page": ["OIDCCallbackPage", "OIDCCallbackPage"],
+      "@/features/auth/oidc-consent-page": ["OIDCConsentPage"],
       "@/features/auth/step-up-page": ["StepUpPage"],
       "@/features/auth/user-profile-page": ["UserProfilePage"],
       "@/features/companion/settings-page": ["CompanionSettingsPage"],
@@ -2803,7 +2804,6 @@
       "@/features/provider-portal/my-apps/page": ["PortalMyHostedAppsPage"],
       "@/features/secrets/page": ["SecretsPage"],
       "@/features/settings/backup/page": ["ControlPlaneBackupSettingsPage"],
-      "@/features/settings/branding/page": ["BrandingSettingsPage"],
       "@/features/settings/identity/page": ["LoginSettingsPage"],
       "@/features/settings/overview/page": ["SettingsOverviewPage"],
       "@/features/settings/personal-tokens/page": ["SettingsPersonalTokensPage"],
@@ -2832,5 +2832,5 @@
       "@/features/virtualization/virtual-machines/list-page": ["VirtualizationVmsPage"]
     }
   },
-  "generatedAt": "2026-12-22T08:50:59.632Z"
+  "generatedAt": "2026-12-24T11:25:11.937Z"
 }

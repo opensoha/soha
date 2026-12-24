@@ -90,7 +90,6 @@ vi.mock('@/features/system/audit/page', mockRoutePage('AuditLogsPage'))
 vi.mock('@/features/system/operation-logs/page', mockRoutePage('OperationLogsPage'))
 vi.mock('@/features/settings/overview/page', mockRoutePage('SettingsOverviewPage'))
 vi.mock('@/features/settings/identity/page', mockRoutePage('LoginSettingsPage'))
-vi.mock('@/features/settings/branding/page', mockRoutePage('BrandingSettingsPage'))
 vi.mock('@/features/settings/backup/page', mockRoutePage('ControlPlaneBackupSettingsPage'))
 vi.mock('@/features/auth/about-page', mockRoutePage('AboutPage'))
 vi.mock('@/features/copilot/workbench/pages/chat-page', mockRoutePage('AIWorkbenchChatPage'))
@@ -316,7 +315,6 @@ describe('router deep-link baseline', () => {
     ['/settings', 'SettingsOverviewPage'],
     ['/settings/overview', 'SettingsOverviewPage'],
     ['/settings/login', 'LoginSettingsPage'],
-    ['/settings/branding', 'BrandingSettingsPage'],
     ['/settings/backup', 'ControlPlaneBackupSettingsPage'],
     ['/about', 'AboutPage'],
     ['/clusters', 'ClustersPage'],

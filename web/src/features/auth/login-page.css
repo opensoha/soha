@@ -120,16 +120,6 @@
   overflow-wrap: anywhere;
 }
 
-.soha-auth-brand-wordmark.ant-typography {
-  grid-column: 1 / -1;
-}
-
-.soha-auth-brand-wordmark img {
-  display: block;
-  width: min(168px, 100%);
-  height: auto;
-}
-
 .soha-auth-slogan {
   grid-column: 2;
   margin: 0;
@@ -137,10 +127,6 @@
   line-height: 1.65;
   overflow-wrap: anywhere;
   white-space: pre-line;
-}
-
-.soha-auth-brand-wordmark + .soha-auth-slogan {
-  grid-column: 1 / -1;
 }
 
 .soha-auth-panel .ant-form-item {

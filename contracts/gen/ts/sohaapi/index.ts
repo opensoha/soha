@@ -723,38 +723,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/branding": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["getBrandingSettings"];
-        put: operations["updateBrandingSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/branding/upload": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["uploadBrandingAsset"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/settings/ai": {
         parameters: {
             query?: never;
@@ -25534,45 +25502,6 @@ export interface components {
             defaultProviderId?: string;
             localPasswordLoginEnabled?: boolean;
         };
-        BrandingSettings: {
-            appTitle: string;
-            sidebarTitle: string;
-            slogan?: string;
-            loginLogoUrl: string;
-            expandedLogoUrl: string;
-            collapsedLogoUrl: string;
-            /** @description Optional dark-theme expanded logo. Empty or absent uses expandedLogoUrl. */
-            darkExpandedLogoUrl?: string;
-            /** @description Optional dark-theme compact logo. Empty or absent uses collapsedLogoUrl. */
-            darkCollapsedLogoUrl?: string;
-            faviconUrl: string;
-        };
-        BrandingSettingsEnvelope: {
-            data: components["schemas"]["BrandingSettings"];
-        };
-        UpdateBrandingSettingsRequest: {
-            appTitle: string;
-            sidebarTitle: string;
-            slogan?: string;
-            loginLogoUrl: string;
-            expandedLogoUrl: string;
-            collapsedLogoUrl: string;
-            /** @description Optional dark-theme expanded logo. Empty or absent clears the override. */
-            darkExpandedLogoUrl?: string;
-            /** @description Optional dark-theme compact logo. Empty or absent clears the override. */
-            darkCollapsedLogoUrl?: string;
-            faviconUrl: string;
-        };
-        BrandingAssetUpload: {
-            url: string;
-        };
-        BrandingAssetUploadEnvelope: {
-            data: components["schemas"]["BrandingAssetUpload"];
-        };
-        UploadBrandingAssetRequest: {
-            /** Format: binary */
-            file: string;
-        };
         UpdateAIWorkbenchModelRequest: {
             workbenchModel: components["schemas"]["AIWorkbenchModelSettings"];
         };
@@ -27281,7 +27210,6 @@ export interface components {
             iconUrl?: string;
         };
         LoginOptions: {
-            branding?: components["schemas"]["BrandingSettings"];
             localPasswordLoginEnabled?: boolean;
             autoRedirectSingleProvider?: boolean;
             verification: {
@@ -27450,7 +27378,6 @@ export interface components {
             user: components["schemas"]["Principal"];
             currentUser: components["schemas"]["Principal"];
             permissionSnapshot: components["schemas"]["PermissionSnapshot"];
-            branding: components["schemas"]["BrandingSettings"];
         };
         AuthBootstrapEnvelope: {
             data: components["schemas"]["AuthBootstrap"];
@@ -47783,12 +47710,6 @@ export type LoginProviderSettingsInput = components['schemas']['LoginProviderSet
 export type IdentitySettings = components['schemas']['IdentitySettings'];
 export type IdentitySettingsEnvelope = components['schemas']['IdentitySettingsEnvelope'];
 export type UpdateLoginProvidersSettingsRequest = components['schemas']['UpdateLoginProvidersSettingsRequest'];
-export type BrandingSettings = components['schemas']['BrandingSettings'];
-export type BrandingSettingsEnvelope = components['schemas']['BrandingSettingsEnvelope'];
-export type UpdateBrandingSettingsRequest = components['schemas']['UpdateBrandingSettingsRequest'];
-export type BrandingAssetUpload = components['schemas']['BrandingAssetUpload'];
-export type BrandingAssetUploadEnvelope = components['schemas']['BrandingAssetUploadEnvelope'];
-export type UploadBrandingAssetRequest = components['schemas']['UploadBrandingAssetRequest'];
 export type UpdateAIWorkbenchModelRequest = components['schemas']['UpdateAIWorkbenchModelRequest'];
 export type UpdateAISkillsRequest = components['schemas']['UpdateAISkillsRequest'];
 export type WorkbenchSessionScope = components['schemas']['WorkbenchSessionScope'];
@@ -51763,7 +51684,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Principal, permission snapshot, and branding bootstrap data. */
+            /** @description Principal and permission snapshot bootstrap data. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -51892,82 +51813,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IdentitySettingsEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-        };
-    };
-    getBrandingSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Console branding settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BrandingSettingsEnvelope"];
-                };
-            };
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-        };
-    };
-    updateBrandingSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateBrandingSettingsRequest"];
-            };
-        };
-        responses: {
-            /** @description Updated console branding settings. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BrandingSettingsEnvelope"];
-                };
-            };
-            400: components["responses"]["Error"];
-            401: components["responses"]["Error"];
-            403: components["responses"]["Error"];
-        };
-    };
-    uploadBrandingAsset: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": components["schemas"]["UploadBrandingAssetRequest"];
-            };
-        };
-        responses: {
-            /** @description Validated branding asset encoded as a data URL for a subsequent branding update. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BrandingAssetUploadEnvelope"];
                 };
             };
             400: components["responses"]["Error"];

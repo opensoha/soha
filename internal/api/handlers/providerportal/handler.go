@@ -1677,9 +1677,9 @@ func (h *oidcHandler) confirmOIDCLogout(c *gin.Context, principal domainidentity
 				isEn = false
 			}
 		}
-		langAttr, title, heading, desc, submitLabel, footer, copyright := "zh-CN", "确认退出登录", "确认退出 Soha 登录？", "确认后将退出当前浏览器中的 Soha 登录会话。", "确认退出登录", "Soha 统一身份认证 · OAuth 2.0 / OIDC", "© 2026 Soha 版权所有，由项目贡献者设计与开发。"
+		langAttr, title, heading, desc, submitLabel, footer, copyright := "zh-CN", "确认退出登录", "确认退出 Soha 登录？", "确认后将退出当前浏览器中的 Soha 登录会话。", "确认退出登录", "Soha 统一身份认证 · OAuth 2.0 / OIDC", "© 2026 OpenSoha 版权所有，由项目贡献者设计与开发。"
 		if isEn {
-			langAttr, title, heading, desc, submitLabel, footer, copyright = "en-US", "Confirm sign out", "Sign out of Soha?", "Confirming will end your current Soha session in this browser.", "Sign out", "Soha Identity · OAuth 2.0 / OIDC", "© 2026 Soha. Designed and built by project contributors."
+			langAttr, title, heading, desc, submitLabel, footer, copyright = "en-US", "Confirm sign out", "Sign out of Soha?", "Confirming will end your current Soha session in this browser.", "Sign out", "Soha Identity · OAuth 2.0 / OIDC", "© 2026 OpenSoha. Designed and built by project contributors."
 		}
 		c.Header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
 		body := `<!doctype html><html lang="` + langAttr + `"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>` +

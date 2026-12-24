@@ -345,7 +345,6 @@ export const enUS: Dictionary = {
   'route.settings-login.title': 'Login Settings',
   'route.settings-service-accounts.title': 'Service Accounts',
   'route.settings-personal-tokens.title': 'Personal Tokens',
-  'route.settings-branding.title': 'Branding Settings',
   'route.settings-source-control.title': 'Source Control',
   'route.settings-source-control-create.title': 'Create Source Connection',
   'route.settings-source-control-detail.title': 'Source Connection',

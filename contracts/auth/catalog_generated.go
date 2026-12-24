@@ -6,8 +6,8 @@ import _ "embed"
 
 const (
 	PermissionCatalogVersion       = "2.0.0"
-	PermissionCatalogContentSHA256 = "8ff867228e131189631deecce60eefe5e671723ffbd170cfc70a91c0135ac603"
-	PermissionCatalogSHA256        = "e379b81c6f1a75d7b3ad332720e6122af5d7a36a61f3e975762dc0e5209f9c0d"
+	PermissionCatalogContentSHA256 = "3ded943dfa7fb59ce0b3bb2a7b4bb15fbea7769385835a764913292d34de7383"
+	PermissionCatalogSHA256        = "3f9d2918f0f219bb429ecb5d817b888de85b6b90e0cb4fef021079e596e2f84a"
 )
 
 //go:embed permission-catalog.json

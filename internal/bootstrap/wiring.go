@@ -1858,7 +1858,7 @@ func wirePlatformRouteHandlers(dependencies *apiRoutes.Dependencies, cfg cfgpkg.
 	)
 	dependencies.SystemIntegrations = apiHandlers.NewSystemIntegrationHandler(core.systemIntegrationService)
 	dependencies.Secrets = apiHandlers.NewSecretHandlerWithRunnerKeys(core.secretService, cfg.Runtime.ExecutionRunnerKeys)
-	dependencies.Auth = newAuthHandler(core.identityService, core.accessConsoleService, core.settingsService, cfg.Auth).
+	dependencies.Auth = newAuthHandler(core.identityService, core.accessConsoleService, cfg.Auth).
 		WithRuntimeAuthConfig(core.identityService.RuntimeAuthConfig).
 		WithApplicationWorkbench(apiHandlers.AuthApplicationWorkbenchServices{
 			Tokens: core.identityService, Applications: core.applicationService,
@@ -1951,12 +1951,12 @@ func newDockerHandler(service *appdocker.Service, terminals *appdocker.NativeTer
 }
 
 func newSettingsHandler(service *appsettings.Service, permissions *appaccess.PermissionResolver) *apiHandlers.SettingsHandler {
-	return apiHandlers.NewSettingsHandlerWithServices(service, service, service, permissions)
+	return apiHandlers.NewSettingsHandlerWithServices(service, service, permissions)
 }
 
-func newAuthHandler(identity *appidentity.Service, access *appaccess.ConsoleService, settings *appsettings.Service, cfg cfgpkg.AuthConfig) *apiHandlers.AuthHandler {
+func newAuthHandler(identity *appidentity.Service, access *appaccess.ConsoleService, cfg cfgpkg.AuthConfig) *apiHandlers.AuthHandler {
 	return apiHandlers.NewAuthHandlerWithServices(
-		identity, identity, identity, identity, identity, access, settings, cfg,
+		identity, identity, identity, identity, identity, access, cfg,
 	)
 }
 

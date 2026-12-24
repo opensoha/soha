@@ -849,9 +849,6 @@ func TestCurrentAuthMethodsBuildBearerRequestsAndDecodeData(t *testing.T) {
 				if got := bootstrap.CurrentUser.UserID; got != "user-1" {
 					t.Fatalf("auth bootstrap current user ID = %q, want user-1", got)
 				}
-				if got := bootstrap.Branding.AppTitle; got != "OpenSoha" {
-					t.Fatalf("auth bootstrap branding appTitle = %q, want OpenSoha", got)
-				}
 				if len(bootstrap.PermissionSnapshot.PermissionKeys) != 1 || bootstrap.PermissionSnapshot.PermissionKeys[0] != "platform.clusters.view" {
 					t.Fatalf("auth bootstrap permission keys = %v", bootstrap.PermissionSnapshot.PermissionKeys)
 				}
@@ -859,14 +856,6 @@ func TestCurrentAuthMethodsBuildBearerRequestsAndDecodeData(t *testing.T) {
 			},
 			body: map[string]any{
 				"data": map[string]any{
-					"branding": map[string]any{
-						"appTitle":         "OpenSoha",
-						"sidebarTitle":     "OpenSoha",
-						"loginLogoUrl":     "/logo.svg",
-						"expandedLogoUrl":  "/logo.svg",
-						"collapsedLogoUrl": "/logo-mark.svg",
-						"faviconUrl":       "/favicon.ico",
-					},
 					"currentUser": principalJSON("user-1"),
 					"permissionSnapshot": map[string]any{
 						"permissionKeys": []string{"platform.clusters.view"},

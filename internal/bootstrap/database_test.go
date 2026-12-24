@@ -601,7 +601,6 @@ func TestDefaultMenuSeedsGroupSettingsCenterMenus(t *testing.T) {
 		"system-online-users":            {section: "operations", sortOrder: 40},
 		"operations":                     {section: "operations", sortOrder: 50},
 		"audit":                          {section: "operations", sortOrder: 60},
-		"settings-branding":              {section: "extensions", sortOrder: 10},
 		"settings-runtime-configuration": {section: "operations", sortOrder: 80},
 		"settings-backup":                {section: "operations", sortOrder: 90},
 	}

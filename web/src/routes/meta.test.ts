@@ -141,16 +141,11 @@ describe('access route authorization', () => {
 
   it('keeps account utilities independent from admin settings menu bindings', () => {
     const snapshot = buildSnapshot({
-      permissionKeys: ['settings.identity.view', 'settings.branding.view'],
-      visibleMenuIds: ['settings', 'settings-login', 'settings-branding'],
+      permissionKeys: ['settings.identity.view'],
+      visibleMenuIds: ['settings', 'settings-login'],
       visibleMenus: [
         { id: 'settings', path: '/settings' },
         { id: 'settings-login', parentId: 'settings', path: '/settings/login' },
-        {
-          id: 'settings-branding',
-          parentId: 'settings',
-          path: '/settings/branding',
-        },
       ],
     })
 
@@ -158,7 +153,6 @@ describe('access route authorization', () => {
     expect(canAccessRoute(getRoute('provider-portal-profile'), snapshot)).toBe(true)
     expect(canAccessRoute(getRoute('about'), snapshot)).toBe(true)
     expect(canAccessRoute(getRoute('settings-login'), snapshot)).toBe(true)
-    expect(canAccessRoute(getRoute('settings-branding'), snapshot)).toBe(true)
   })
 
   it('treats settings center as a workbench with access-control, system, and setting menus', () => {
@@ -179,7 +173,6 @@ describe('access route authorization', () => {
         'system.audit.view',
         'system.operations.view',
         'settings.identity.view',
-        'settings.branding.view',
       ],
       visibleMenuIds: [
         'access-users',
@@ -202,7 +195,6 @@ describe('access route authorization', () => {
         'account-profile',
         'settings-about',
         'settings-login',
-        'settings-branding',
       ],
       visibleMenus: [
         { id: 'access-users', path: '/access/users', section: 'users', sortOrder: 10 },
@@ -297,13 +289,6 @@ describe('access route authorization', () => {
           section: 'users',
           sortOrder: 60,
         },
-        {
-          id: 'settings-branding',
-          parentId: 'settings',
-          path: '/settings/branding',
-          section: 'operations',
-          sortOrder: 70,
-        },
       ],
     })
 
@@ -333,7 +318,6 @@ describe('access route authorization', () => {
       'system-online-users',
       'operations',
       'audit',
-      'settings-branding',
     ])
     expect(settingsNav.find((item) => item.id === 'access')).toBeUndefined()
     expect(settingsNav.find((item) => item.id === 'access-users')?.children).toBeUndefined()

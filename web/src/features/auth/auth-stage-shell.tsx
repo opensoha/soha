@@ -2,13 +2,7 @@ import { AmbientSkyCanvas } from '@/components/ambient-sky-canvas'
 import { AnimatedIcon } from '@/components/animated-icon'
 import { localeText } from '@/i18n'
 import { usePreferencesStore } from '@/stores/preferences-store'
-import { resolveThemeMode } from '@/theme/app-theme'
-import { appBrowserPath, appRouterPath } from '@/utils/app-base'
-import {
-  defaultBrandingSettings,
-  readStoredBrandingSettings,
-  resolveBrandingLogos,
-} from '@/utils/branding'
+import { appBrowserPath } from '@/utils/app-base'
 import { SwapOutlined } from '@ant-design/icons'
 import { Card } from 'antd'
 import type { ReactNode } from 'react'
@@ -25,8 +19,8 @@ export function AuthStageShell({ ariaLabelledBy, cardClassName, children }: Auth
   const localeCode = usePreferencesStore((state) => state.localeCode)
   const copyrightText = localeText(
     localeCode,
-    '© 2026 Soha 版权所有，由项目贡献者设计与开发。',
-    '© 2026 Soha. Designed and built by project contributors.',
+    '© 2026 OpenSoha 版权所有，由项目贡献者设计与开发。',
+    '© 2026 OpenSoha. Designed and built by project contributors.',
   )
 
   return (
@@ -51,22 +45,13 @@ export function AuthStageShell({ ariaLabelledBy, cardClassName, children }: Auth
   )
 }
 
-function useBrandMarkUrl() {
-  const themeMode = usePreferencesStore((state) => state.themeMode)
-  const resolvedTheme = resolveThemeMode(themeMode)
-  const branding = readStoredBrandingSettings()
-  const logos = resolveBrandingLogos(branding, resolvedTheme)
-  const isDefault =
-    appRouterPath(logos.collapsedLogoUrl) === appRouterPath(defaultBrandingSettings.collapsedLogoUrl)
-  return isDefault ? appBrowserPath('/opensoha-mark-blue.svg') : logos.collapsedLogoUrl
-}
+const SOHA_MARK_URL = appBrowserPath('/logo.svg')
 
 export function AuthStageBrandMark({ alt = 'Soha' }: { alt?: string }) {
-  const markUrl = useBrandMarkUrl()
   return (
     <div className="soha-auth-stage-brand">
       <span className="soha-auth-stage-brand-badge">
-        <img src={markUrl} alt={alt} />
+        <img src={SOHA_MARK_URL} alt={alt} />
       </span>
     </div>
   )
@@ -79,11 +64,10 @@ export function AuthStageDualBrandMark({
   appIconUrl?: string
   appName: string
 }) {
-  const markUrl = useBrandMarkUrl()
   return (
     <div className="soha-auth-stage-dual-brand" aria-hidden="true">
       <span className="soha-auth-stage-brand-badge">
-        <img src={markUrl} alt="" />
+        <img src={SOHA_MARK_URL} alt="" />
       </span>
       <span className="soha-auth-stage-connector">
         <SwapOutlined />

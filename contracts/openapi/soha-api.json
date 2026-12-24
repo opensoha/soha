@@ -14623,9 +14623,6 @@
       "AuthBootstrap": {
         "additionalProperties": false,
         "properties": {
-          "branding": {
-            "$ref": "#/components/schemas/BrandingSettings"
-          },
           "currentUser": {
             "$ref": "#/components/schemas/Principal"
           },
@@ -14639,8 +14636,7 @@
         "required": [
           "user",
           "currentUser",
-          "permissionSnapshot",
-          "branding"
+          "permissionSnapshot"
         ],
         "type": "object"
       },
@@ -14999,86 +14995,6 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/BlueprintBootstrapResult"
-          }
-        },
-        "required": [
-          "data"
-        ],
-        "type": "object"
-      },
-      "BrandingAssetUpload": {
-        "additionalProperties": false,
-        "properties": {
-          "url": {
-            "pattern": "^data:image/(jpeg|png|svg\\+xml|x-icon|webp);base64,",
-            "type": "string"
-          }
-        },
-        "required": [
-          "url"
-        ],
-        "type": "object"
-      },
-      "BrandingAssetUploadEnvelope": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/BrandingAssetUpload"
-          }
-        },
-        "required": [
-          "data"
-        ],
-        "type": "object"
-      },
-      "BrandingSettings": {
-        "additionalProperties": false,
-        "properties": {
-          "appTitle": {
-            "type": "string"
-          },
-          "collapsedLogoUrl": {
-            "type": "string"
-          },
-          "darkCollapsedLogoUrl": {
-            "description": "Optional dark-theme compact logo. Empty or absent uses collapsedLogoUrl.",
-            "type": "string"
-          },
-          "darkExpandedLogoUrl": {
-            "description": "Optional dark-theme expanded logo. Empty or absent uses expandedLogoUrl.",
-            "type": "string"
-          },
-          "expandedLogoUrl": {
-            "type": "string"
-          },
-          "faviconUrl": {
-            "type": "string"
-          },
-          "loginLogoUrl": {
-            "type": "string"
-          },
-          "sidebarTitle": {
-            "type": "string"
-          },
-          "slogan": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "appTitle",
-          "sidebarTitle",
-          "loginLogoUrl",
-          "expandedLogoUrl",
-          "collapsedLogoUrl",
-          "faviconUrl"
-        ],
-        "type": "object"
-      },
-      "BrandingSettingsEnvelope": {
-        "additionalProperties": false,
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/BrandingSettings"
           }
         },
         "required": [
@@ -59375,9 +59291,6 @@
           "autoRedirectSingleProvider": {
             "type": "boolean"
           },
-          "branding": {
-            "$ref": "#/components/schemas/BrandingSettings"
-          },
           "localPasswordLoginEnabled": {
             "type": "boolean"
           },
@@ -95226,49 +95139,6 @@
       "UpdateAppHostingSettingsRequest": {
         "$ref": "#/components/schemas/AppHostingSettingsUpdateRequest"
       },
-      "UpdateBrandingSettingsRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "appTitle": {
-            "type": "string"
-          },
-          "collapsedLogoUrl": {
-            "type": "string"
-          },
-          "darkCollapsedLogoUrl": {
-            "description": "Optional dark-theme compact logo. Empty or absent clears the override.",
-            "type": "string"
-          },
-          "darkExpandedLogoUrl": {
-            "description": "Optional dark-theme expanded logo. Empty or absent clears the override.",
-            "type": "string"
-          },
-          "expandedLogoUrl": {
-            "type": "string"
-          },
-          "faviconUrl": {
-            "type": "string"
-          },
-          "loginLogoUrl": {
-            "type": "string"
-          },
-          "sidebarTitle": {
-            "type": "string"
-          },
-          "slogan": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "appTitle",
-          "sidebarTitle",
-          "loginLogoUrl",
-          "expandedLogoUrl",
-          "collapsedLogoUrl",
-          "faviconUrl"
-        ],
-        "type": "object"
-      },
       "UpdateHostedAppMaintainersRequest": {
         "additionalProperties": false,
         "properties": {
@@ -95416,19 +95286,6 @@
         "required": [
           "displayName",
           "email"
-        ],
-        "type": "object"
-      },
-      "UploadBrandingAssetRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "file": {
-            "format": "binary",
-            "type": "string"
-          }
-        },
-        "required": [
-          "file"
         ],
         "type": "object"
       },
@@ -126905,7 +126762,7 @@
                 }
               }
             },
-            "description": "Principal, permission snapshot, and branding bootstrap data."
+            "description": "Principal and permission snapshot bootstrap data."
           }
         },
         "tags": [
@@ -182517,129 +182374,6 @@
         "x-soha-permissions": {
           "keys": [
             "settings.backup.manage"
-          ],
-          "mode": "all"
-        }
-      }
-    },
-    "/settings/branding": {
-      "get": {
-        "operationId": "getBrandingSettings",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrandingSettingsEnvelope"
-                }
-              }
-            },
-            "description": "Console branding settings."
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Settings"
-        ],
-        "x-soha-implementation-status": "implemented",
-        "x-soha-permissions": {
-          "keys": [
-            "settings.branding.view"
-          ],
-          "mode": "all"
-        }
-      },
-      "put": {
-        "operationId": "updateBrandingSettings",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateBrandingSettingsRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrandingSettingsEnvelope"
-                }
-              }
-            },
-            "description": "Updated console branding settings."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Settings"
-        ],
-        "x-soha-implementation-status": "implemented",
-        "x-soha-permissions": {
-          "keys": [
-            "settings.branding.update"
-          ],
-          "mode": "all"
-        }
-      }
-    },
-    "/settings/branding/upload": {
-      "post": {
-        "operationId": "uploadBrandingAsset",
-        "requestBody": {
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/UploadBrandingAssetRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BrandingAssetUploadEnvelope"
-                }
-              }
-            },
-            "description": "Validated branding asset encoded as a data URL for a subsequent branding update."
-          },
-          "400": {
-            "$ref": "#/components/responses/Error"
-          },
-          "401": {
-            "$ref": "#/components/responses/Error"
-          },
-          "403": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "tags": [
-          "Settings"
-        ],
-        "x-soha-implementation-status": "implemented",
-        "x-soha-permissions": {
-          "keys": [
-            "settings.branding.update"
           ],
           "mode": "all"
         }

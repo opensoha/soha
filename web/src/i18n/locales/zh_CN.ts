@@ -336,7 +336,6 @@ export const zhCN: Dictionary = {
   'route.settings-login.title': '登录设置',
   'route.settings-service-accounts.title': '服务账号',
   'route.settings-personal-tokens.title': '个人密钥管理',
-  'route.settings-branding.title': '品牌设置',
   'route.settings-source-control.title': '代码源',
   'route.settings-source-control-create.title': '新增代码源连接',
   'route.settings-source-control-detail.title': '代码源连接',

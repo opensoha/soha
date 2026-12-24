@@ -9037,6 +9037,24 @@
         }
       }
     },
+    "GET /auth/profile/authorized-apps": {
+      "operationId": "listAuthProfileAuthorizedApps",
+      "parameters": [],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OIDCAuthorizedAppListEnvelope"
+              }
+            }
+          }
+        },
+        "401": {
+          "$ref": "#/components/responses/Error"
+        }
+      }
+    },
     "GET /auth/providers": {
       "operationId": "listAuthProviders",
       "parameters": [],
@@ -28211,27 +28229,6 @@
         }
       }
     },
-    "GET /settings/branding": {
-      "operationId": "getBrandingSettings",
-      "parameters": [],
-      "responses": {
-        "200": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BrandingSettingsEnvelope"
-              }
-            }
-          }
-        },
-        "401": {
-          "$ref": "#/components/responses/Error"
-        },
-        "403": {
-          "$ref": "#/components/responses/Error"
-        }
-      }
-    },
     "GET /settings/identity": {
       "operationId": "getIdentitySettings",
       "parameters": [],
@@ -39297,6 +39294,77 @@
         }
       }
     },
+    "POST /auth/oidc/consent/decision": {
+      "operationId": "decideAuthOIDCConsent",
+      "parameters": [],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/OIDCConsentDecisionRequest"
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OIDCConsentDecisionResultEnvelope"
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "#/components/responses/Error"
+        },
+        "401": {
+          "$ref": "#/components/responses/Error"
+        },
+        "403": {
+          "$ref": "#/components/responses/Error"
+        },
+        "409": {
+          "$ref": "#/components/responses/Error"
+        }
+      }
+    },
+    "POST /auth/oidc/consent/inspect": {
+      "operationId": "inspectAuthOIDCConsent",
+      "parameters": [],
+      "requestBody": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/OIDCConsentInspectRequest"
+            }
+          }
+        }
+      },
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OIDCConsentViewEnvelope"
+              }
+            }
+          }
+        },
+        "400": {
+          "$ref": "#/components/responses/Error"
+        },
+        "401": {
+          "$ref": "#/components/responses/Error"
+        },
+        "403": {
+          "$ref": "#/components/responses/Error"
+        }
+      }
+    },
     "POST /auth/oidc/exchange": {
       "operationId": "exchangeOIDCCode",
       "parameters": [],
@@ -39319,6 +39387,46 @@
               }
             }
           }
+        }
+      }
+    },
+    "POST /auth/profile/authorized-apps/{clientID}/revoke": {
+      "operationId": "revokeAuthProfileAuthorizedApp",
+      "parameters": [
+        {
+          "in": "path",
+          "name": "clientID",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "data": {
+                    "properties": {
+                      "revoked": {
+                        "type": "boolean"
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "401": {
+          "$ref": "#/components/responses/Error"
+        },
+        "404": {
+          "$ref": "#/components/responses/Error"
         }
       }
     },
@@ -53664,40 +53772,6 @@
         }
       }
     },
-    "POST /settings/branding/upload": {
-      "operationId": "uploadBrandingAsset",
-      "parameters": [],
-      "requestBody": {
-        "required": true,
-        "content": {
-          "multipart/form-data": {
-            "schema": {
-              "$ref": "#/components/schemas/UploadBrandingAssetRequest"
-            }
-          }
-        }
-      },
-      "responses": {
-        "200": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BrandingAssetUploadEnvelope"
-              }
-            }
-          }
-        },
-        "400": {
-          "$ref": "#/components/responses/Error"
-        },
-        "401": {
-          "$ref": "#/components/responses/Error"
-        },
-        "403": {
-          "$ref": "#/components/responses/Error"
-        }
-      }
-    },
     "POST /settings/runtime-config/apply": {
       "operationId": "applyRuntimeConfig",
       "parameters": [],
@@ -61293,40 +61367,6 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ControlPlaneBackupConfigEnvelope"
-              }
-            }
-          }
-        },
-        "400": {
-          "$ref": "#/components/responses/Error"
-        },
-        "401": {
-          "$ref": "#/components/responses/Error"
-        },
-        "403": {
-          "$ref": "#/components/responses/Error"
-        }
-      }
-    },
-    "PUT /settings/branding": {
-      "operationId": "updateBrandingSettings",
-      "parameters": [],
-      "requestBody": {
-        "required": true,
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/UpdateBrandingSettingsRequest"
-            }
-          }
-        }
-      },
-      "responses": {
-        "200": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BrandingSettingsEnvelope"
               }
             }
           }
@@ -74033,9 +74073,6 @@
     "AuthBootstrap": {
       "additionalProperties": false,
       "properties": {
-        "branding": {
-          "$ref": "#/components/schemas/BrandingSettings"
-        },
         "currentUser": {
           "$ref": "#/components/schemas/Principal"
         },
@@ -74047,7 +74084,6 @@
         }
       },
       "required": [
-        "branding",
         "currentUser",
         "permissionSnapshot",
         "user"
@@ -74391,83 +74427,6 @@
       "properties": {
         "data": {
           "$ref": "#/components/schemas/BlueprintBootstrapResult"
-        }
-      },
-      "required": [
-        "data"
-      ],
-      "type": "object"
-    },
-    "BrandingAssetUpload": {
-      "additionalProperties": false,
-      "properties": {
-        "url": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "url"
-      ],
-      "type": "object"
-    },
-    "BrandingAssetUploadEnvelope": {
-      "additionalProperties": false,
-      "properties": {
-        "data": {
-          "$ref": "#/components/schemas/BrandingAssetUpload"
-        }
-      },
-      "required": [
-        "data"
-      ],
-      "type": "object"
-    },
-    "BrandingSettings": {
-      "additionalProperties": false,
-      "properties": {
-        "appTitle": {
-          "type": "string"
-        },
-        "collapsedLogoUrl": {
-          "type": "string"
-        },
-        "darkCollapsedLogoUrl": {
-          "type": "string"
-        },
-        "darkExpandedLogoUrl": {
-          "type": "string"
-        },
-        "expandedLogoUrl": {
-          "type": "string"
-        },
-        "faviconUrl": {
-          "type": "string"
-        },
-        "loginLogoUrl": {
-          "type": "string"
-        },
-        "sidebarTitle": {
-          "type": "string"
-        },
-        "slogan": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "appTitle",
-        "collapsedLogoUrl",
-        "expandedLogoUrl",
-        "faviconUrl",
-        "loginLogoUrl",
-        "sidebarTitle"
-      ],
-      "type": "object"
-    },
-    "BrandingSettingsEnvelope": {
-      "additionalProperties": false,
-      "properties": {
-        "data": {
-          "$ref": "#/components/schemas/BrandingSettings"
         }
       },
       "required": [
@@ -114218,8 +114177,8 @@
     "LoginOptions": {
       "additionalProperties": false,
       "properties": {
-        "branding": {
-          "$ref": "#/components/schemas/BrandingSettings"
+        "autoRedirectSingleProvider": {
+          "type": "boolean"
         },
         "localPasswordLoginEnabled": {
           "type": "boolean"
@@ -129989,6 +129948,75 @@
       ],
       "type": "object"
     },
+    "OIDCAuthorizedApp": {
+      "additionalProperties": false,
+      "properties": {
+        "activeSessionCount": {
+          "type": "integer"
+        },
+        "applicationDescription": {
+          "type": "string"
+        },
+        "applicationIconUrl": {
+          "type": "string"
+        },
+        "applicationId": {
+          "type": "string"
+        },
+        "applicationName": {
+          "type": "string"
+        },
+        "clientId": {
+          "type": "string"
+        },
+        "grantedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "grantedScopes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "providerId": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "activeSessionCount",
+        "applicationId",
+        "applicationName",
+        "clientId",
+        "grantedAt",
+        "grantedScopes",
+        "id",
+        "providerId",
+        "updatedAt"
+      ],
+      "type": "object"
+    },
+    "OIDCAuthorizedAppListEnvelope": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/components/schemas/OIDCAuthorizedApp"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "type": "object"
+    },
     "OIDCClient": {
       "additionalProperties": false,
       "properties": {
@@ -130011,6 +130039,13 @@
           },
           "type": "array"
         },
+        "backchannelLogoutSessionRequired": {
+          "type": "boolean"
+        },
+        "backchannelLogoutUri": {
+          "format": "uri",
+          "type": "string"
+        },
         "clientId": {
           "type": "string"
         },
@@ -130021,6 +130056,14 @@
           "enum": [
             "confidential",
             "public"
+          ],
+          "type": "string"
+        },
+        "consentPolicy": {
+          "enum": [
+            "always",
+            "first_time",
+            "skip"
           ],
           "type": "string"
         },
@@ -130146,6 +130189,12 @@
               },
               "type": "array"
             },
+            "backchannelLogoutSessionRequired": {
+              "type": "boolean"
+            },
+            "backchannelLogoutUri": {
+              "type": "string"
+            },
             "clientId": {
               "type": "string"
             },
@@ -130156,6 +130205,14 @@
               "enum": [
                 "confidential",
                 "public"
+              ],
+              "type": "string"
+            },
+            "consentPolicy": {
+              "enum": [
+                "always",
+                "first_time",
+                "skip"
               ],
               "type": "string"
             },
@@ -130273,6 +130330,176 @@
       "properties": {
         "data": {
           "$ref": "#/components/schemas/OIDCClientSecretReveal"
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "type": "object"
+    },
+    "OIDCConsentDecisionRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "consentToken": {
+          "type": "string"
+        },
+        "decision": {
+          "enum": [
+            "approve",
+            "deny"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "consentToken",
+        "decision"
+      ],
+      "type": "object"
+    },
+    "OIDCConsentDecisionResult": {
+      "additionalProperties": false,
+      "properties": {
+        "actionUri": {
+          "type": "string"
+        },
+        "formFields": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "redirectUrl": {
+          "type": "string"
+        },
+        "responseMode": {
+          "enum": [
+            "form_post",
+            "query"
+          ],
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "approved",
+            "denied"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "responseMode",
+        "status"
+      ],
+      "type": "object"
+    },
+    "OIDCConsentDecisionResultEnvelope": {
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/OIDCConsentDecisionResult"
+        }
+      },
+      "required": [
+        "data"
+      ],
+      "type": "object"
+    },
+    "OIDCConsentInspectRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "consentToken": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "consentToken"
+      ],
+      "type": "object"
+    },
+    "OIDCConsentUserView": {
+      "additionalProperties": false,
+      "properties": {
+        "displayName": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "userId": {
+          "type": "string"
+        },
+        "userName": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "userId",
+        "userName"
+      ],
+      "type": "object"
+    },
+    "OIDCConsentView": {
+      "additionalProperties": false,
+      "properties": {
+        "applicationDescription": {
+          "type": "string"
+        },
+        "applicationIconUrl": {
+          "type": "string"
+        },
+        "applicationName": {
+          "type": "string"
+        },
+        "clientId": {
+          "type": "string"
+        },
+        "consentPolicy": {
+          "enum": [
+            "always",
+            "first_time",
+            "skip"
+          ],
+          "type": "string"
+        },
+        "expiresAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "previouslyGrantedScopes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "redirectHost": {
+          "type": "string"
+        },
+        "requestedScopes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "user": {
+          "$ref": "#/components/schemas/OIDCConsentUserView"
+        }
+      },
+      "required": [
+        "applicationName",
+        "clientId",
+        "consentPolicy",
+        "expiresAt",
+        "previouslyGrantedScopes",
+        "redirectHost",
+        "requestedScopes",
+        "user"
+      ],
+      "type": "object"
+    },
+    "OIDCConsentViewEnvelope": {
+      "properties": {
+        "data": {
+          "$ref": "#/components/schemas/OIDCConsentView"
         }
       },
       "required": [
@@ -143645,47 +143872,6 @@
     "UpdateAppHostingSettingsRequest": {
       "$ref": "#/components/schemas/AppHostingSettingsUpdateRequest"
     },
-    "UpdateBrandingSettingsRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "appTitle": {
-          "type": "string"
-        },
-        "collapsedLogoUrl": {
-          "type": "string"
-        },
-        "darkCollapsedLogoUrl": {
-          "type": "string"
-        },
-        "darkExpandedLogoUrl": {
-          "type": "string"
-        },
-        "expandedLogoUrl": {
-          "type": "string"
-        },
-        "faviconUrl": {
-          "type": "string"
-        },
-        "loginLogoUrl": {
-          "type": "string"
-        },
-        "sidebarTitle": {
-          "type": "string"
-        },
-        "slogan": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "appTitle",
-        "collapsedLogoUrl",
-        "expandedLogoUrl",
-        "faviconUrl",
-        "loginLogoUrl",
-        "sidebarTitle"
-      ],
-      "type": "object"
-    },
     "UpdateHostedAppMaintainersRequest": {
       "additionalProperties": false,
       "properties": {
@@ -143811,19 +143997,6 @@
       "required": [
         "displayName",
         "email"
-      ],
-      "type": "object"
-    },
-    "UploadBrandingAssetRequest": {
-      "additionalProperties": false,
-      "properties": {
-        "file": {
-          "format": "binary",
-          "type": "string"
-        }
-      },
-      "required": [
-        "file"
       ],
       "type": "object"
     },

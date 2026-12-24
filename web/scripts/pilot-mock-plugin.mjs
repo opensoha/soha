@@ -200,15 +200,6 @@ export function createPilotMockPlugin() {
             data: {
               localPasswordLoginEnabled: true,
               verification: { sliderEnabled: false },
-              branding: {
-                appTitle: 'Soha',
-                sidebarTitle: 'Soha',
-                slogan: '面向现代基础设施与 AI 工作流的精密统一控制面。',
-                loginLogoUrl: '',
-                expandedLogoUrl: '',
-                collapsedLogoUrl: '',
-                faviconUrl: '',
-              },
             },
           })
         }
@@ -256,20 +247,6 @@ export function createPilotMockPlugin() {
                 expiresAt: '2099-01-01T00:00:00Z',
               },
               user: DEMO_USER,
-            },
-          })
-        }
-
-        if (pathname === '/api/v1/settings/branding') {
-          return sendJson({
-            data: {
-              appTitle: 'Soha',
-              sidebarTitle: 'Soha',
-              slogan: '面向现代基础设施与 AI 工作流的精密统一控制面。',
-              loginLogoUrl: '',
-              expandedLogoUrl: '',
-              collapsedLogoUrl: '',
-              faviconUrl: '',
             },
           })
         }

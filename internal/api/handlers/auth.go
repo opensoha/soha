@@ -24,7 +24,6 @@ import (
 	domainaccess "github.com/opensoha/soha/internal/domain/access"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainportal "github.com/opensoha/soha/internal/domain/providerportal"
-	domainsettings "github.com/opensoha/soha/internal/domain/settings"
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
@@ -110,15 +109,10 @@ type AuthBootstrapAccessService interface {
 	PermissionSnapshot(context.Context, domainidentity.Principal) (domainaccess.PermissionSnapshot, error)
 }
 
-type AuthBootstrapSettingsService interface {
-	ResolveBrandingSettings(context.Context) (domainsettings.BrandingSettings, error)
-}
-
 type authBootstrapResponse struct {
 	User               domainidentity.Principal        `json:"user"`
 	CurrentUser        domainidentity.Principal        `json:"currentUser"`
 	PermissionSnapshot domainaccess.PermissionSnapshot `json:"permissionSnapshot"`
-	Branding           domainsettings.BrandingSettings `json:"branding"`
 	UIPreferences      *domainidentity.UIPreferences   `json:"uiPreferences,omitempty"`
 }
 
@@ -141,7 +135,6 @@ type AuthHandler struct {
 	streamTickets       IdentityStreamTicketService
 	access              AuthBootstrapAccessService
 	workbench           AuthApplicationWorkbenchServices
-	settings            AuthBootstrapSettingsService
 	loginOptions        dto.LoginOptionsResponse
 	refreshCookieMaxAge int
 	authCfgReader       func() cfgpkg.AuthConfig
@@ -152,11 +145,11 @@ func (h *AuthHandler) WithRuntimeAuthConfig(reader func() cfgpkg.AuthConfig) *Au
 	return h
 }
 
-func NewAuthHandler(identity IdentityService, access AuthBootstrapAccessService, settings AuthBootstrapSettingsService, authCfg cfgpkg.AuthConfig) *AuthHandler {
-	return NewAuthHandlerWithServices(identity, identity, identity, identity, identity, access, settings, authCfg)
+func NewAuthHandler(identity IdentityService, access AuthBootstrapAccessService, authCfg cfgpkg.AuthConfig) *AuthHandler {
+	return NewAuthHandlerWithServices(identity, identity, identity, identity, identity, access, authCfg)
 }
 
-func NewAuthHandlerWithServices(auth IdentityAuthService, profile IdentityProfileService, federation IdentityFederationService, sessions IdentitySessionService, streamTickets IdentityStreamTicketService, access AuthBootstrapAccessService, settings AuthBootstrapSettingsService, authCfg cfgpkg.AuthConfig) *AuthHandler {
+func NewAuthHandlerWithServices(auth IdentityAuthService, profile IdentityProfileService, federation IdentityFederationService, sessions IdentitySessionService, streamTickets IdentityStreamTicketService, access AuthBootstrapAccessService, authCfg cfgpkg.AuthConfig) *AuthHandler {
 	refreshCookieMaxAge := int(authCfg.JWT.RefreshTTL / time.Second)
 	if refreshCookieMaxAge <= 0 {
 		refreshCookieMaxAge = int((7 * 24 * time.Hour) / time.Second)
@@ -171,7 +164,6 @@ func NewAuthHandlerWithServices(auth IdentityAuthService, profile IdentityProfil
 		sessions:            sessions,
 		streamTickets:       streamTickets,
 		access:              access,
-		settings:            settings,
 		refreshCookieMaxAge: refreshCookieMaxAge,
 		loginOptions: dto.LoginOptionsResponse{
 			Verification: dto.LoginVerificationOptions{
@@ -253,11 +245,6 @@ func (h *AuthHandler) LoginOptions(c *gin.Context) {
 	options.LocalPasswordLoginEnabled = slices.ContainsFunc(h.auth.ListProviders(c.Request.Context()), func(provider domainidentity.Provider) bool {
 		return provider.Type == "password" && provider.Enabled
 	})
-	if h.settings != nil {
-		if branding, err := h.settings.ResolveBrandingSettings(c.Request.Context()); err == nil {
-			options.Branding = &branding
-		}
-	}
 	apiresponse.Item(c, http.StatusOK, options)
 }
 
@@ -442,15 +429,6 @@ func (h *AuthHandler) Bootstrap(c *gin.Context) {
 		}
 	}
 
-	branding := domainsettings.BrandingSettings{}
-	if h.settings != nil {
-		branding, err = h.settings.ResolveBrandingSettings(c.Request.Context())
-		if err != nil {
-			writeError(c, err)
-			return
-		}
-	}
-
 	var uiPrefs *domainidentity.UIPreferences
 	if svc, ok := h.profile.(identityUIPreferencesService); ok {
 		uiPrefs, _ = svc.CurrentUIPreferences(c.Request.Context(), current)
@@ -460,7 +438,6 @@ func (h *AuthHandler) Bootstrap(c *gin.Context) {
 		User:               current,
 		CurrentUser:        current,
 		PermissionSnapshot: snapshot,
-		Branding:           branding,
 		UIPreferences:      uiPrefs,
 	})
 }

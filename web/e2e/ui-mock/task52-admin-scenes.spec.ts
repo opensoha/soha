@@ -181,8 +181,6 @@ async function mocks(context: BrowserContext, page: Page, detail = plugin) {
               'plugin.upgrade',
               'identity.portal.view',
               'identity.applications.view',
-              'settings.branding.view',
-              'settings.branding.update',
               'settings.identity.view',
               'settings.identity.update',
               'settings.system-integrations.view',
@@ -216,7 +214,6 @@ async function mocks(context: BrowserContext, page: Page, detail = plugin) {
               'menus',
               'settings-overview',
               'settings-login',
-              'settings-branding',
               'settings-source-control',
               'settings-runtime-configuration',
               'system-online-users',
@@ -441,10 +438,6 @@ async function mocks(context: BrowserContext, page: Page, detail = plugin) {
       return { body: { data: { items: [], total: 0, readCount: 0, unreadCount: 0 } } }
     if (path === '/menus') return { body: { data: [menu] } }
     if (path === '/access/roles') return { body: { data: [] } }
-    if (path === '/settings/branding')
-      return {
-        body: { data: { appTitle: 'Soha QA', sidebarTitle: 'Soha QA', slogan: '研发资源控制台' } },
-      }
   })
   page.on('console', (message) => {
     if (message.type() === 'error' && /Maximum update depth exceeded/.test(message.text()))
@@ -1070,26 +1063,6 @@ test('returned configuration application polls its actual ID and pauses failed r
   const completedReads = state.applicationReads
   await page.clock.fastForward(6000)
   expect(state.applicationReads).toBe(completedReads)
-  verifyBrowserEvidence(evidence)
-})
-
-test('branding preserves its changed form and shows unknown save feedback', async ({
-  context,
-  page,
-}, info) => {
-  const { state, evidence } = await mocks(context, page)
-  await page.goto('/settings/branding')
-  await page.getByLabel('网页标题', { exact: true }).fill('研发控制台')
-  await page.getByRole('button', { name: /保\s*存/ }).click()
-  await expect(page.locator('.soha-operation-feedback')).toContainText('请求结果不明')
-  await expect(page.getByLabel('网页标题', { exact: true })).toHaveValue('研发控制台')
-  await expect(page.getByRole('button', { name: /保\s*存/ })).toBeDisabled()
-  expect(state.writes).toHaveLength(1)
-  await page.screenshot({
-    path: info.outputPath('branding-feedback.png'),
-    fullPage: true,
-    animations: 'disabled',
-  })
   verifyBrowserEvidence(evidence)
 })
 

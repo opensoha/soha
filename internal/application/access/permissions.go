@@ -297,8 +297,6 @@ const (
 	PermSettingsIdentityManage                         = "settings.identity.manage"
 	PermSettingsAIView                                 = "settings.ai.view"
 	PermSettingsAIManage                               = "settings.ai.manage"
-	PermSettingsBrandingView                           = "settings.branding.view"
-	PermSettingsBrandingManage                         = "settings.branding.manage"
 	PermSettingsRuntimeConfigView                      = "settings.runtime-config.view"
 	PermSettingsRuntimeConfigManage                    = "settings.runtime-config.manage"
 	PermSettingsBackupView                             = "settings.backup.view"
@@ -756,9 +754,6 @@ var opsRolePermissionKeys = []string{
 	"access.identity.link.unlink",
 	PermSettingsAIView,
 	"settings.ai.update",
-	PermSettingsBrandingView,
-	"settings.branding.create",
-	"settings.branding.update",
 	PermSettingsRuntimeConfigView,
 	PermSettingsBackupView,
 	PermSettingsBackupManage,

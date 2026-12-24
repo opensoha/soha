@@ -19,7 +19,6 @@ import { authKeys } from '@/features/auth/keys'
 import { useAuthStore } from '@/stores/auth-store'
 import { usePreferencesStore } from '@/stores/preferences-store'
 import type { User } from '@/types'
-import { defaultBrandingSettings } from '@/utils/branding'
 
 vi.mock('@/features/auth/auth-api', async () => {
   const actual = await vi.importActual<typeof import('@/features/auth/auth-api')>(
@@ -53,21 +52,6 @@ vi.mock('@/stores/preferences-store', () => {
     ),
   }
 })
-
-vi.mock('@/utils/branding', async () => ({
-  ...(await vi.importActual<typeof import('@/utils/branding')>('@/utils/branding')),
-  applyBrandingSettings: vi.fn(),
-  persistBrandingSettings: vi.fn(),
-  readStoredBrandingSettings: () => ({
-    appTitle: 'Soha',
-    collapsedLogoUrl: '',
-    expandedLogoUrl: '',
-    faviconUrl: '',
-    loginLogoUrl: '',
-    sidebarTitle: 'Soha',
-    slogan: '让平台协作更简单',
-  }),
-}))
 
 let containers: HTMLDivElement[] = []
 let roots: Array<ReturnType<typeof createRoot>> = []
@@ -216,19 +200,22 @@ describe('login page', () => {
     const container = await renderLoginPage()
 
     expect(container.querySelector('.soha-auth-copyright')?.textContent).toBe(
-      '© 2026 Soha 版权所有，由项目贡献者设计与开发。',
+      '© 2026 OpenSoha 版权所有，由项目贡献者设计与开发。',
     )
   })
 
-  it('shows the official wordmark above the single login form with ambient sky canvas', async () => {
+  it('shows the fixed Soha mark and title above the single login form with ambient sky canvas', async () => {
     const container = await renderLoginPage()
 
-    expect(container.querySelector('main header h1 img')).toMatchObject({
-      alt: 'OpenSoha',
-      src: expect.stringMatching(/\/opensoha-wordmark-blue\.svg$/),
+    expect(container.querySelector<HTMLImageElement>('main header .soha-auth-brand-logo-img')).toMatchObject({
+      alt: '',
+      src: expect.stringMatching(/\/logo\.svg$/),
     })
+    expect(container.querySelector('main header h1')?.textContent).toBe('Soha')
     expect(container.querySelectorAll('h1')).toHaveLength(1)
-    expect(container.querySelector('main header p')?.textContent).toBe('让平台协作更简单')
+    expect(container.querySelector('main header p')?.textContent).toBe(
+      '让人手有限的团队，更轻松地管理、维护和保障业务运行。',
+    )
     expect(container.querySelectorAll('form')).toHaveLength(1)
     const skyCanvas = container.querySelector('canvas[data-testid="ambient-sky-login"]')
     expect(skyCanvas).not.toBeNull()
@@ -294,91 +281,6 @@ describe('login page', () => {
     }
     expect(providerButtons[0]?.querySelector('img')?.getAttribute('src')).toBe(iconUrl)
     expect(providerButtons[5]?.querySelector('img')?.getAttribute('src')).toBe(dingTalkIconUrl)
-  })
-
-  it('uses the default positioning when the server slogan is empty', async () => {
-    vi.mocked(fetchLoginOptions).mockResolvedValue({
-      branding: {
-        ...defaultBrandingSettings,
-        slogan: '',
-      },
-      verification: { sliderEnabled: false },
-    })
-
-    const container = await renderLoginPage({ prefetchLoginOptions: true })
-
-    expect(container.querySelector('h1 img')?.getAttribute('alt')).toBe('OpenSoha')
-    expect(container.querySelector('.soha-auth-slogan')?.textContent).toBe(
-      '让人手有限的团队，更轻松地管理、维护和保障业务运行。',
-    )
-  })
-
-  it.each(['light', 'dark'] as const)(
-    'uses public server branding in %s mode before login',
-    async (mode) => {
-      usePreferencesStore.getState().themeMode = mode
-      vi.mocked(fetchLoginOptions).mockResolvedValue({
-        branding: {
-          appTitle: 'shanchui console',
-          collapsedLogoUrl: 'https://cdn.example.com/icon.svg',
-          expandedLogoUrl: 'https://cdn.example.com/sidebar-logo.svg',
-          darkExpandedLogoUrl: 'https://cdn.example.com/sidebar-dark.svg',
-          darkCollapsedLogoUrl: 'https://cdn.example.com/icon-dark.svg',
-          faviconUrl: '',
-          loginLogoUrl: 'https://cdn.example.com/login-logo.svg',
-          sidebarTitle: 'shanchui',
-          slogan: 'shanshui',
-        },
-        verification: { sliderEnabled: false },
-      })
-
-      const container = await renderLoginPage({ prefetchLoginOptions: true })
-
-      expect(fetchLoginOptions).toHaveBeenCalledOnce()
-      expect(container.querySelector('h1')?.textContent).toBe('shanchui')
-      expect(container.querySelector('.soha-auth-brand-name')?.textContent).toBe('shanchui')
-      expect(container.querySelector('.soha-auth-slogan')?.textContent).toBe('shanshui')
-      expect(container.textContent).not.toContain('shanchui console')
-      expect(container.querySelectorAll('h1')).toHaveLength(1)
-      expect(container.querySelector<HTMLImageElement>('.soha-auth-brand-logo-img')).toMatchObject({
-        alt: '',
-        src:
-          mode === 'dark'
-            ? 'https://cdn.example.com/icon-dark.svg'
-            : 'https://cdn.example.com/icon.svg',
-      })
-      expect(container.querySelectorAll('img')).toHaveLength(1)
-      expect(
-        container.querySelector('img[src="https://cdn.example.com/login-logo.svg"]'),
-      ).toBeNull()
-    },
-  )
-
-  it('keeps long custom branding and labelled password-manager inputs available together', async () => {
-    const name = '企业研发与业务支持团队运维协作平台'
-    const slogan = '从日常维护到跨团队协作\n让有限的人手从容应对不断发展的业务需要。'
-    vi.mocked(fetchLoginOptions).mockResolvedValue({
-      branding: { ...defaultBrandingSettings, sidebarTitle: name, slogan },
-      verification: { sliderEnabled: false },
-    })
-
-    const container = await renderLoginPage({ prefetchLoginOptions: true })
-    const username = container.querySelector<HTMLInputElement>('input[autocomplete="username"]')
-    const password = container.querySelector<HTMLInputElement>(
-      'input[autocomplete="current-password"]',
-    )
-
-    expect(container.querySelector('h1')?.textContent).toBe(name)
-    expect(container.querySelector('.soha-auth-slogan')?.textContent).toBe(slogan)
-    expect(container.querySelector('h1 span')).toBeNull()
-    expect(container.querySelector('.soha-auth-brand-name')?.textContent).toBe(name)
-    expect(container.querySelector('.soha-auth-brand-logo-img')).toMatchObject({
-      src: expect.stringMatching(/\/opensoha-mark-blue\.svg$/),
-    })
-    expect(username).not.toBeNull()
-    expect(password?.type).toBe('password')
-    expect(container.querySelector(`label[for="${username?.id}"]`)?.textContent).toBe('用户名')
-    expect(container.querySelector(`label[for="${password?.id}"]`)?.textContent).toBe('密码')
   })
 
   it('retains required slider verification and supports 20% arrow-key stepping', async () => {

@@ -2,7 +2,6 @@ package dto
 
 import (
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
-	domainsettings "github.com/opensoha/soha/internal/domain/settings"
 )
 
 type PasswordLoginRequest struct {
@@ -15,10 +14,9 @@ type LoginVerificationOptions struct {
 }
 
 type LoginOptionsResponse struct {
-	Branding                   *domainsettings.BrandingSettings `json:"branding,omitempty"`
-	Verification               LoginVerificationOptions         `json:"verification"`
-	LocalPasswordLoginEnabled  bool                             `json:"localPasswordLoginEnabled"`
-	AutoRedirectSingleProvider bool                             `json:"autoRedirectSingleProvider"`
+	Verification               LoginVerificationOptions `json:"verification"`
+	LocalPasswordLoginEnabled  bool                     `json:"localPasswordLoginEnabled"`
+	AutoRedirectSingleProvider bool                     `json:"autoRedirectSingleProvider"`
 }
 
 type RefreshRequest struct {
