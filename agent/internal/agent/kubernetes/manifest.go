@@ -35,9 +35,28 @@ func (c *Client) ExecuteManifestTask(ctx context.Context, payload sohaapi.Manife
 	if err := validateRootManifestPayload(payload); err != nil {
 		return sohaapi.ManifestExecutionTaskResult{}, err
 	}
-	resources, err := restmapper.GetAPIGroupResources(c.discovery)
-	if err != nil {
-		return sohaapi.ManifestExecutionTaskResult{}, fmt.Errorf("discover Kubernetes resources: %w", err)
+	type discoveryResult struct {
+		resources []*restmapper.APIGroupResources
+		err       error
+	}
+	discCh := make(chan discoveryResult, 1)
+	go func() {
+		res, dErr := restmapper.GetAPIGroupResources(c.discovery)
+		discCh <- discoveryResult{resources: res, err: dErr}
+	}()
+	discTimer := time.NewTimer(manifestTaskTimeout)
+	defer discTimer.Stop()
+	var resources []*restmapper.APIGroupResources
+	select {
+	case out := <-discCh:
+		if out.err != nil {
+			return sohaapi.ManifestExecutionTaskResult{}, fmt.Errorf("discover Kubernetes resources: %w", out.err)
+		}
+		resources = out.resources
+	case <-discTimer.C:
+		return sohaapi.ManifestExecutionTaskResult{}, fmt.Errorf("discover Kubernetes resources: timed out after %s", manifestTaskTimeout)
+	case <-ctx.Done():
+		return sohaapi.ManifestExecutionTaskResult{}, fmt.Errorf("discover Kubernetes resources: %w", ctx.Err())
 	}
 	mapper := restmapper.NewDiscoveryRESTMapper(resources)
 	if resourceruntime.IsRolloutTask(payload) {
@@ -204,7 +223,7 @@ func (c *Client) deleteManifestTargets(ctx context.Context, mapper manifestRESTM
 			diagnostics = append(diagnostics, sohaapi.ManifestDiagnostic{Stage: "delete", Severity: "warning", Code: "uid_mismatch", Message: "skipped pruning because live resource UID changed", APIVersion: item.APIVersion, Kind: item.Kind, Namespace: item.Namespace, Name: item.Name})
 			continue
 		}
-		if item.UID == "" && !managedByManifestFieldManager(live, fieldManager) && len(live.GetManagedFields()) > 0 {
+		if item.UID == "" && !managedByManifestFieldManager(live, fieldManager) {
 			pruned = append(pruned, sohaapi.ManifestPrunedResource{APIVersion: item.APIVersion, Kind: item.Kind, Namespace: item.Namespace, Name: item.Name, UID: string(live.GetUID()), Status: sohaapi.ManifestPrunedResourceStatusSkipped, Message: "live resource is not managed by this deployment field manager"})
 			continue
 		}

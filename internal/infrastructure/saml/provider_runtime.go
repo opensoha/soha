@@ -140,7 +140,9 @@ func checkAuthnRequestSizeBounds(httpRequest *http.Request, encoded string) erro
 	if err != nil {
 		return fmt.Errorf("%w: invalid base64 AuthnRequest", ErrInvalidXML)
 	}
-	inflated, err := io.ReadAll(io.LimitReader(flate.NewReader(bytes.NewReader(compressed)), maxXMLBytes+1))
+	fr := flate.NewReader(bytes.NewReader(compressed))
+	defer func() { _ = fr.Close() }()
+	inflated, err := io.ReadAll(io.LimitReader(fr, maxXMLBytes+1))
 	if err != nil {
 		return fmt.Errorf("%w: deflate AuthnRequest failed", ErrInvalidXML)
 	}
@@ -165,13 +167,39 @@ func validateAuthnRequestProtocolRules(request *crewjam.IdpAuthnRequest, validat
 		return errors.New("AuthnRequest Destination does not match IdP SSO URL")
 	}
 	if len(validatedDoc) > 0 {
-		// Ensure validated signed XML root matches parsed AuthnRequest ID & Issuer.
+		// Ensure validated signed XML root matches parsed AuthnRequest attributes and Issuer.
 		doc := etree.NewDocument()
 		if err := doc.ReadFromBytes(validatedDoc); err != nil || doc.Root() == nil {
 			return errors.New("validated AuthnRequest XML is malformed")
 		}
-		if doc.Root().SelectAttrValue("ID", "") != request.Request.ID {
+		root := doc.Root()
+		if root.SelectAttrValue("ID", "") != request.Request.ID {
 			return errors.New("signed AuthnRequest ID mismatch")
+		}
+		if root.SelectAttrValue("Destination", "") != request.Request.Destination {
+			return errors.New("signed AuthnRequest Destination mismatch")
+		}
+		if root.SelectAttrValue("AssertionConsumerServiceURL", "") != request.Request.AssertionConsumerServiceURL {
+			return errors.New("signed AuthnRequest ACS URL mismatch")
+		}
+		expectedForce := ""
+		if request.Request.ForceAuthn != nil {
+			expectedForce = fmt.Sprintf("%t", *request.Request.ForceAuthn)
+		}
+		if signedForce := strings.ToLower(strings.TrimSpace(root.SelectAttrValue("ForceAuthn", ""))); signedForce != "" && signedForce != expectedForce {
+			return errors.New("signed AuthnRequest ForceAuthn mismatch")
+		}
+		expectedPassive := ""
+		if request.Request.IsPassive != nil {
+			expectedPassive = fmt.Sprintf("%t", *request.Request.IsPassive)
+		}
+		if signedPassive := strings.ToLower(strings.TrimSpace(root.SelectAttrValue("IsPassive", ""))); signedPassive != "" && signedPassive != expectedPassive {
+			return errors.New("signed AuthnRequest IsPassive mismatch")
+		}
+		if issuerEl := root.FindElement("./Issuer"); issuerEl != nil && request.Request.Issuer != nil {
+			if strings.TrimSpace(issuerEl.Text()) != strings.TrimSpace(request.Request.Issuer.Value) {
+				return errors.New("signed AuthnRequest Issuer mismatch")
+			}
 		}
 	}
 	return nil

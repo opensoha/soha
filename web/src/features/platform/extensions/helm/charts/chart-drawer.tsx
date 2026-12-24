@@ -410,10 +410,12 @@ export function HelmChartDrawer({ chart, initialTab, onClose }: HelmChartDrawerP
               ))}
             </Space>
             <Text type="secondary">{activeChart.description || '-'}</Text>
-            {activeChart.artifactHubUrl ? (
+            {activeChart.artifactHubUrl && /^https?:\/\//i.test(activeChart.artifactHubUrl.trim()) ? (
               <Button
-                href={activeChart.artifactHubUrl}
+                href={activeChart.artifactHubUrl.trim()}
                 icon={<AnimatedIcon name="link" />}
+                rel="noopener noreferrer"
+                referrerPolicy="no-referrer"
                 size="small"
                 target="_blank"
                 type="link"

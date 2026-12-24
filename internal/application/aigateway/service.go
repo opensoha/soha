@@ -238,6 +238,7 @@ type Service struct {
 	relayHealthMu       sync.Mutex
 	relayHealthCtx      context.Context
 	relayHealthCancel   context.CancelFunc
+	relayHealthGen      uint64
 	apps                ApplicationService
 	delivery            DeliveryService
 	catalog             CatalogService
@@ -472,11 +473,18 @@ func (s *Service) ReconfigureRelay(cfg LLMRelayConfig, transport relayport.Trans
 	cache := newRelayResponseCache(s.llmRelayRepository(), credentials, nextCfg)
 
 	s.relayMu.Lock()
+	prevTransport := s.relayTransport
 	s.relayConfig = nextCfg
 	s.relayTransport = transport
 	s.relayCredentials = credentials
 	s.relayCache = cache
 	s.relayMu.Unlock()
+
+	if prevTransport != nil && prevTransport != transport {
+		if closer, ok := prevTransport.(interface{ CloseIdleConnections() }); ok {
+			closer.CloseIdleConnections()
+		}
+	}
 
 	s.restartRelayHealthChecks()
 	return nil

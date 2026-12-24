@@ -98,9 +98,9 @@ func (s *Service) proxyTickets() proxyTicketRepository {
 	if repo, ok := s.repo.(proxyTicketRepository); ok {
 		return repo
 	}
-	if s.proxyMem == nil {
+	s.proxyMemOnce.Do(func() {
 		s.proxyMem = newProxyMemoryStore()
-	}
+	})
 	return s.proxyMem
 }
 

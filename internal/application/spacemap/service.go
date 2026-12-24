@@ -151,17 +151,18 @@ func (s *Service) SaveFloor(ctx context.Context, principal domainidentity.Princi
 	if err := s.validateAssignedPeople(ctx, normalized); err != nil {
 		return Floor{}, err
 	}
-	if err := s.validateResourceBindings(ctx, principal, normalized); err != nil {
+	statusCache := newResourceStatusCache()
+	if err := s.validateResourceBindings(ctx, principal, normalized, statusCache); err != nil {
 		return Floor{}, err
 	}
-	s.preserveHiddenBindings(ctx, principal, existing.Placements, normalized.Placements)
+	s.preserveHiddenBindings(ctx, principal, existing.Placements, normalized.Placements, statusCache)
 	expectedVersion := normalized.Version
 	saved, err := s.repo.SaveFloor(ctx, normalized, create, expectedVersion)
 	if err != nil {
 		return Floor{}, err
 	}
 	s.recordAudit(ctx, principal, floorID, saved, create)
-	return s.viewFloor(ctx, principal, saved), nil
+	return s.viewFloorWithCache(ctx, principal, saved, statusCache), nil
 }
 
 func (s *Service) floorForWrite(ctx context.Context, input Floor, canViewMachineRoom bool) (Floor, error) {
@@ -382,7 +383,41 @@ func (s *Service) loadVisibleFloor(ctx context.Context, principal domainidentity
 	return floor, nil
 }
 
+type resourceStatusKey struct {
+	kind ResourceKind
+	id   string
+}
+
+type resourceStatusEntry struct {
+	status  string
+	visible bool
+	err     error
+}
+
+type resourceStatusCache map[resourceStatusKey]resourceStatusEntry
+
+func newResourceStatusCache() resourceStatusCache {
+	return make(resourceStatusCache)
+}
+
+func (s *Service) cachedResourceStatus(ctx context.Context, principal domainidentity.Principal, cache resourceStatusCache, kind ResourceKind, id string) (string, bool, error) {
+	if cache == nil {
+		return s.resourceStatus(ctx, principal, kind, id)
+	}
+	key := resourceStatusKey{kind: kind, id: id}
+	if entry, ok := cache[key]; ok {
+		return entry.status, entry.visible, entry.err
+	}
+	status, visible, err := s.resourceStatus(ctx, principal, kind, id)
+	cache[key] = resourceStatusEntry{status: status, visible: visible, err: err}
+	return status, visible, err
+}
+
 func (s *Service) viewFloor(ctx context.Context, principal domainidentity.Principal, floor Floor) Floor {
+	return s.viewFloorWithCache(ctx, principal, floor, newResourceStatusCache())
+}
+
+func (s *Service) viewFloorWithCache(ctx context.Context, principal domainidentity.Principal, floor Floor, statusCache resourceStatusCache) Floor {
 	view := floor
 	view.Placements = append([]Placement(nil), floor.Placements...)
 	if view.Placements == nil {
@@ -417,7 +452,7 @@ func (s *Service) viewFloor(ctx context.Context, principal domainidentity.Princi
 		if placement.ResourceKind == "" || placement.ResourceID == "" {
 			continue
 		}
-		status, visible, lookupErr := s.resourceStatus(ctx, principal, placement.ResourceKind, placement.ResourceID)
+		status, visible, lookupErr := s.cachedResourceStatus(ctx, principal, statusCache, placement.ResourceKind, placement.ResourceID)
 		if lookupErr != nil || !visible {
 			view.Placements[index].ResourceKind = ""
 			view.Placements[index].ResourceID = ""
@@ -483,7 +518,7 @@ func (s *Service) authorizeOccupant(ctx context.Context, userID string) (Person,
 	return person, nil
 }
 
-func (s *Service) preserveHiddenBindings(ctx context.Context, principal domainidentity.Principal, existing, input []Placement) {
+func (s *Service) preserveHiddenBindings(ctx context.Context, principal domainidentity.Principal, existing, input []Placement, statusCache resourceStatusCache) {
 	if len(existing) == 0 || len(input) == 0 {
 		return
 	}
@@ -512,7 +547,7 @@ func (s *Service) preserveHiddenBindings(ctx context.Context, principal domainid
 			continue
 		}
 		// Reads also redact bindings when status resolution fails.
-		if _, visible, err := s.resourceStatus(ctx, principal, stored.ResourceKind, stored.ResourceID); err != nil || !visible {
+		if _, visible, err := s.cachedResourceStatus(ctx, principal, statusCache, stored.ResourceKind, stored.ResourceID); err != nil || !visible {
 			next.ResourceKind = stored.ResourceKind
 			next.ResourceID = stored.ResourceID
 		}
@@ -541,12 +576,12 @@ func (s *Service) validateAssignedPeople(ctx context.Context, floor Floor) error
 	return nil
 }
 
-func (s *Service) validateResourceBindings(ctx context.Context, principal domainidentity.Principal, floor Floor) error {
+func (s *Service) validateResourceBindings(ctx context.Context, principal domainidentity.Principal, floor Floor, statusCache resourceStatusCache) error {
 	for _, placement := range floor.Placements {
 		if placement.ResourceKind == "" || placement.ResourceID == "" {
 			continue
 		}
-		_, visible, err := s.resourceStatus(ctx, principal, placement.ResourceKind, placement.ResourceID)
+		_, visible, err := s.cachedResourceStatus(ctx, principal, statusCache, placement.ResourceKind, placement.ResourceID)
 		if err != nil {
 			return err
 		}

@@ -84,6 +84,8 @@ func (n *Network) tlsSourceQueries(ctx context.Context, p di.Principal, q TLSCer
 			if n.tlsAuthorized(ctx, p, q.ClusterID, ns, pair.Kind, q.SourceName, da.ActionView) {
 				allowed = true
 				request.Queries = append(request.Queries, cr.NetworkTopologySourceQuery{SourceID: pair.ID, Namespace: ns, Name: q.SourceName})
+			} else {
+				partial = true
 			}
 			continue
 		}
@@ -109,7 +111,7 @@ func (n *Network) appendTLSSourceQueriesForNamespace(
 		return false, true
 	}
 	if !decision.Allowed || (ns != "" && !graphNamedReferenceScopeAllowed(ns, decision)) {
-		return false, false
+		return false, true
 	}
 	partial := false
 	for _, namespace := range topologyQueryNamespaces(ns, true, decision) {

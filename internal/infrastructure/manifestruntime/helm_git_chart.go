@@ -36,7 +36,11 @@ func (f *HelmGitChartFetcher) FetchChartArchive(ctx context.Context, repositoryI
 		return nil, fmt.Errorf("helm Git chartPath must be a clean relative path")
 	}
 	var repo domainapp.SourceRepository
-	if id := strings.TrimSpace(repositoryID); id != "" && f.repositories != nil {
+	if f.repositories != nil {
+		id := strings.TrimSpace(repositoryID)
+		if id == "" {
+			return nil, fmt.Errorf("helm Git repositoryId is required")
+		}
 		loaded, err := f.repositories.GetRepository(ctx, id)
 		if err != nil {
 			return nil, fmt.Errorf("resolve Helm Git repository: %w", err)

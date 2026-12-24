@@ -147,15 +147,30 @@ export function useKubernetesResourceStream({
           resyncRevision += 1
           if (!stopped) setStatus('degraded')
         }
-        socket.onclose = () => {
+        socket.onclose = (event) => {
           if (stopped) return
+          if (event.code === 4401 || event.code === 4403) {
+            stopped = true
+            setStatus('degraded')
+            return
+          }
           resyncRevision += 1
           attempt += 1
           setStatus(attempt > 3 ? 'polling' : 'reconnecting')
           reconnectTimer = setTimeout(connect, Math.min(15_000, 1000 * 2 ** Math.min(attempt, 4)))
         }
-      } catch {
+      } catch (err) {
         if (stopped) return
+        const httpStatus =
+          err && typeof err === 'object'
+            ? ((err as { status?: number; response?: { status?: number } }).status ??
+              (err as { response?: { status?: number } }).response?.status)
+            : undefined
+        if (httpStatus === 401 || httpStatus === 403) {
+          stopped = true
+          setStatus('degraded')
+          return
+        }
         attempt += 1
         setStatus(attempt > 3 ? 'polling' : 'reconnecting')
         reconnectTimer = setTimeout(connect, Math.min(15_000, 1000 * 2 ** Math.min(attempt, 4)))

@@ -94,9 +94,12 @@ export function HelmChartsPage() {
       width: 320,
       render: (value: string, record) => (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-          {record.logoImageUrl ? (
+          {record.logoImageUrl &&
+          ((record.logoImageUrl.trim().startsWith('/') &&
+            !record.logoImageUrl.trim().startsWith('//')) ||
+            /^https?:\/\//i.test(record.logoImageUrl.trim())) ? (
             <img
-              src={record.logoImageUrl}
+              src={record.logoImageUrl.trim()}
               alt=""
               loading="lazy"
               referrerPolicy="no-referrer"
@@ -220,12 +223,17 @@ export function HelmChartsPage() {
               label: localeCode === 'zh_CN' ? '查看详情' : 'View details',
               icon: <AnimatedIcon name="rocket" />,
             },
-            ...(record.artifactHubUrl
+            ...(record.artifactHubUrl && /^https?:\/\//i.test(record.artifactHubUrl.trim())
               ? [
                   {
                     key: 'hub',
                     label: (
-                      <a href={record.artifactHubUrl} target="_blank" rel="noreferrer">
+                      <a
+                        href={record.artifactHubUrl.trim()}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        referrerPolicy="no-referrer"
+                      >
                         Artifact Hub
                       </a>
                     ),

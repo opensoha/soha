@@ -121,6 +121,7 @@ func proxyHostSessionTokenFromRequest(c *gin.Context, providerID string) string 
 		if val, found, err := apiMiddleware.SingleCookieValue(c.Request, appidentityprovider.ProxyHostCookieName(providerID, true)); err == nil && found && val != "" {
 			return val
 		}
+		return ""
 	}
 	if val, found, err := apiMiddleware.SingleCookieValue(c.Request, appidentityprovider.ProxyHostCookieName(providerID, false)); err == nil && found && val != "" {
 		return val
@@ -324,7 +325,7 @@ func (h *proxyHandler) handleProxyLogout(c *gin.Context, appOrigin bool) {
 
 func proxyLogoutCSRFOK(c *gin.Context) bool {
 	secFetch := strings.ToLower(strings.TrimSpace(c.GetHeader("Sec-Fetch-Site")))
-	if secFetch != "" && secFetch != "same-origin" && secFetch != "same-site" && secFetch != "none" {
+	if secFetch != "" && secFetch != "same-origin" && secFetch != "none" {
 		return false
 	}
 	origin := strings.TrimSpace(c.GetHeader("Origin"))
@@ -333,8 +334,7 @@ func proxyLogoutCSRFOK(c *gin.Context) bool {
 		if err != nil || parsed.Host == "" {
 			return false
 		}
-		expectedHost := firstNonEmpty(c.GetHeader("X-Forwarded-Host"), c.Request.Host)
-		if !strings.EqualFold(parsed.Host, expectedHost) {
+		if !strings.EqualFold(parsed.Host, c.Request.Host) {
 			return false
 		}
 	}

@@ -84,6 +84,7 @@ type Service struct {
 	publicAccessURL       func() string
 	outpostRuntimeControl OutpostRuntimeControl
 	jwksCache             *jwksCacheState
+	proxyMemOnce              sync.Once
 	proxyMem                  *proxyMemoryStore
 	backchannelClient         *http.Client
 	defaultBackchannelClient  *http.Client
@@ -1683,6 +1684,9 @@ func (s *Service) resolveProxyProvider(ctx context.Context, input domainprovider
 		if !providerEnabled(provider) || provider.Type != domainprovider.ProviderTypeProxy {
 			continue
 		}
+		if len(configStringSlice(provider.Config, "externalHosts", "external_hosts")) > 0 && !proxyHostMatches(provider, domainportal.Application{}, host) {
+			continue
+		}
 		application, err := s.repo.GetProviderApplication(ctx, provider.ID)
 		if err != nil {
 			continue
@@ -2577,8 +2581,8 @@ func proxyOriginalURL(input domainprovider.ProxyAuthInput) string {
 	if value := strings.TrimSpace(input.OriginalURL); value != "" {
 		return value
 	}
-	proto := strings.TrimSpace(input.ForwardedProto)
-	if proto == "" {
+	proto := strings.ToLower(strings.TrimSpace(input.ForwardedProto))
+	if proto != "http" && proto != "https" {
 		proto = "https"
 	}
 	host := proxyRequestHost(input)
@@ -2763,9 +2767,18 @@ func proxyHostsEqual(left, right string) bool {
 	if left == "" || right == "" {
 		return false
 	}
-	leftHost, _ := contractauth.SplitProxyHostPort(left)
-	rightHost, _ := contractauth.SplitProxyHostPort(right)
-	return left == right || (leftHost != "" && leftHost == rightHost)
+	leftHost, leftPort := contractauth.SplitProxyHostPort(left)
+	rightHost, rightPort := contractauth.SplitProxyHostPort(right)
+	if leftHost == "" || leftHost != rightHost {
+		return false
+	}
+	normPort := func(p string) string {
+		if p == "443" || p == "80" {
+			return ""
+		}
+		return p
+	}
+	return normPort(leftPort) == normPort(rightPort)
 }
 
 func normalizeProxyHost(value string) string {

@@ -38,14 +38,15 @@ func (s *Service) restartRelayHealthChecks() {
 		return
 	}
 	s.relayHealthMu.Lock()
+	s.relayHealthGen++
+	gen := s.relayHealthGen
 	parentCtx := s.relayHealthCtx
 	prevCancel := s.relayHealthCancel
 	s.relayHealthCancel = nil
-	s.relayHealthMu.Unlock()
-
 	if prevCancel != nil {
 		prevCancel()
 	}
+	s.relayHealthMu.Unlock()
 
 	cfg := s.currentRelayConfig()
 	if parentCtx == nil || parentCtx.Err() != nil || !cfg.Enabled || !cfg.HealthCheckEnabled || s.llmRelayRepository() == nil {
@@ -57,7 +58,7 @@ func (s *Service) restartRelayHealthChecks() {
 	}
 	runCtx, cancel := context.WithCancel(parentCtx)
 	s.relayHealthMu.Lock()
-	if s.relayHealthCtx != parentCtx {
+	if s.relayHealthGen != gen || s.relayHealthCtx != parentCtx {
 		s.relayHealthMu.Unlock()
 		cancel()
 		return
@@ -66,6 +67,13 @@ func (s *Service) restartRelayHealthChecks() {
 	s.relayHealthMu.Unlock()
 
 	go func() {
+		defer func() {
+			s.relayHealthMu.Lock()
+			if s.relayHealthGen == gen {
+				s.relayHealthCancel = nil
+			}
+			s.relayHealthMu.Unlock()
+		}()
 		s.runScheduledRelayHealthChecks(runCtx)
 		ticker := time.NewTicker(interval)
 		defer ticker.Stop()

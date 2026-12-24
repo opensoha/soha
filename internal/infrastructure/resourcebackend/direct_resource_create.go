@@ -74,9 +74,6 @@ func resolveCreateManifest(mapper meta.RESTMapper, index int, object map[string]
 	if strings.EqualFold(strings.TrimSpace(gvk.Kind), "List") {
 		return domainresource.ResolvedCreateManifest{}, fmt.Errorf("%w: document %d kind List is not supported; submit each resource as a separate YAML document", apperrors.ErrInvalidArgument, index)
 	}
-	if strings.EqualFold(gvk.Kind, "List") {
-		return domainresource.ResolvedCreateManifest{}, fmt.Errorf("%w: kind List is not accepted; submit individual YAML documents", apperrors.ErrInvalidArgument)
-	}
 	if strings.TrimSpace(item.GetName()) == "" && strings.TrimSpace(item.GetGenerateName()) == "" {
 		return domainresource.ResolvedCreateManifest{}, fmt.Errorf("%w: document %d metadata.name or metadata.generateName is required", apperrors.ErrInvalidArgument, index)
 	}

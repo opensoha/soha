@@ -3,6 +3,7 @@ package multiagent
 import (
 	"context"
 	"fmt"
+	"math"
 	"slices"
 	"sort"
 	"strings"
@@ -98,12 +99,17 @@ func (s *Service) Create(ctx context.Context, plan Plan, grantedPermissions []st
 		}
 		task.Status = "pending"
 	}
+	depsByID := make(map[string][]string, len(plan.Subtasks))
 	for _, task := range plan.Subtasks {
 		for _, dependency := range task.DependsOn {
 			if _, ok := ids[dependency]; !ok || dependency == task.ID {
 				return Plan{}, fmt.Errorf("%w: invalid multi-agent dependency", apperrors.ErrInvalidArgument)
 			}
 		}
+		depsByID[task.ID] = task.DependsOn
+	}
+	if hasDependencyCycle(depsByID) {
+		return Plan{}, fmt.Errorf("%w: multi-agent subtask dependencies contain a cycle", apperrors.ErrInvalidArgument)
 	}
 	plan.Status = "running"
 	plan.CreatedAt = s.now().UTC()
@@ -150,11 +156,12 @@ func (s *Service) CompleteSubtask(ctx context.Context, planID, subtaskID, output
 			}
 		}
 		plan.Subtasks[i].Status = "completed"
-		plan.Subtasks[i].OutputRef = strings.TrimSpace(outputRef)
+		outputRef = strings.TrimSpace(outputRef)
+		plan.Subtasks[i].OutputRef = outputRef
 		found = true
 		break
 	}
-	if !found || outputRef == "" {
+	if !found || strings.TrimSpace(outputRef) == "" {
 		return Plan{}, fmt.Errorf("%w: multi-agent subtask or output is invalid", apperrors.ErrInvalidArgument)
 	}
 	allCompleted := true
@@ -234,10 +241,40 @@ func (s *MemoryStore) List(context.Context) ([]Plan, error) {
 }
 
 func validateBudget(budget Budget) error {
-	if budget.MaxSteps <= 0 || budget.MaxSteps > 100 || budget.MaxTokens <= 0 || budget.MaxTokens > 2_000_000 || budget.MaxCost < 0 || budget.DeadlineSecs <= 0 || budget.DeadlineSecs > 86_400 {
+	if budget.MaxSteps <= 0 || budget.MaxSteps > 100 || budget.MaxTokens <= 0 || budget.MaxTokens > 2_000_000 ||
+		math.IsNaN(budget.MaxCost) || math.IsInf(budget.MaxCost, 0) || budget.MaxCost < 0 ||
+		budget.DeadlineSecs <= 0 || budget.DeadlineSecs > 86_400 {
 		return fmt.Errorf("%w: invalid multi-agent budget", apperrors.ErrInvalidArgument)
 	}
 	return nil
+}
+
+func hasDependencyCycle(deps map[string][]string) bool {
+	// 0 = unvisited, 1 = visiting, 2 = visited
+	state := make(map[string]uint8, len(deps))
+	var visit func(string) bool
+	visit = func(id string) bool {
+		switch state[id] {
+		case 1:
+			return true
+		case 2:
+			return false
+		}
+		state[id] = 1
+		for _, dep := range deps[id] {
+			if visit(dep) {
+				return true
+			}
+		}
+		state[id] = 2
+		return false
+	}
+	for id := range deps {
+		if state[id] == 0 && visit(id) {
+			return true
+		}
+	}
+	return false
 }
 func subtaskStatus(tasks []Subtask, id string) string {
 	for _, task := range tasks {

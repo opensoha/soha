@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -74,6 +76,20 @@ func FrozenChartArchiveWithOptions(original []byte, manifest string, hooks []str
 	return buffer.Bytes(), nil
 }
 
+// ExtractChartCRDs returns normalized, deterministically sorted CRD manifest
+// entries from a Helm chart archive under cumulative size limits.
+func ExtractChartCRDs(content []byte) ([]struct{ Name, Content string }, error) {
+	items, err := extractChartCRDs(content)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]struct{ Name, Content string }, len(items))
+	for i, item := range items {
+		out[i] = struct{ Name, Content string }{Name: item.name, Content: item.content}
+	}
+	return out, nil
+}
+
 func extractChartCRDs(content []byte) ([]struct{ name, content string }, error) {
 	zip, err := gzip.NewReader(bytes.NewReader(content))
 	if err != nil {
@@ -82,6 +98,8 @@ func extractChartCRDs(content []byte) ([]struct{ name, content string }, error) 
 	defer func() { _ = zip.Close() }()
 	reader := tar.NewReader(zip)
 	var out []struct{ name, content string }
+	seen := make(map[string]struct{})
+	var totalBytes int64
 	for {
 		header, err := reader.Next()
 		if errors.Is(err, io.EOF) {
@@ -94,13 +112,31 @@ func extractChartCRDs(content []byte) ([]struct{ name, content string }, error) 
 			continue
 		}
 		if _, rel, ok := strings.Cut(header.Name, "/crds/"); ok && rel != "" {
-			data, err := io.ReadAll(io.LimitReader(reader, MaxChartExpandedBytes))
+			cleaned := path.Clean(rel)
+			if cleaned == "." || cleaned == ".." || path.IsAbs(cleaned) || strings.HasPrefix(cleaned, "../") || strings.Contains(cleaned, "/../") {
+				return nil, errors.New("helm CRD path is invalid")
+			}
+			normName := "crds/" + cleaned
+			if _, dup := seen[normName]; dup {
+				return nil, errors.New("helm chart contains duplicate CRD manifest paths")
+			}
+			seen[normName] = struct{}{}
+			remaining := MaxChartExpandedBytes - totalBytes
+			if remaining < 0 {
+				return nil, errors.New("helm CRD manifests exceed expanded size limit")
+			}
+			data, err := io.ReadAll(io.LimitReader(reader, remaining+1))
 			if err != nil {
 				return nil, err
 			}
-			out = append(out, struct{ name, content string }{"crds/" + rel, string(data)})
+			totalBytes += int64(len(data))
+			if totalBytes > MaxChartExpandedBytes {
+				return nil, errors.New("helm CRD manifests exceed expanded size limit")
+			}
+			out = append(out, struct{ name, content string }{normName, string(data)})
 		}
 	}
+	sort.Slice(out, func(i, j int) bool { return out[i].name < out[j].name })
 	return out, nil
 }
 

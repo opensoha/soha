@@ -41,6 +41,7 @@ func (h *namespacedRBACResourceHandler) ListServiceAccounts(c *gin.Context) {
 }
 
 func (h *namespacedRBACResourceHandler) ReviewSubjectAccess(c *gin.Context) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 256<<10)
 	var input domainresource.SubjectAccessReviewInput
 	if err := c.ShouldBindJSON(&input); err != nil {
 		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid subject access review payload")

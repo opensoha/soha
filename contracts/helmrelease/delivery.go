@@ -15,7 +15,7 @@ import (
 	"strings"
 
 	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
-	"sigs.k8s.io/yaml"
+	yamlv3 "go.yaml.in/yaml/v3"
 )
 
 const (
@@ -83,7 +83,8 @@ func ValidateSource(source sohaapi.DeploymentTemplateHelmSource) error {
 func validateGitHelmSource(source sohaapi.DeploymentTemplateHelmSource) error {
 	rawURL := strings.TrimSpace(source.RepositoryURL)
 	if strings.HasPrefix(rawURL, "git@") {
-		if strings.ContainsAny(rawURL, "?# \t\r\n") || !strings.Contains(rawURL, ":") {
+		host, repoPath, ok := strings.Cut(strings.TrimPrefix(rawURL, "git@"), ":")
+		if !ok || host == "" || repoPath == "" || strings.ContainsAny(rawURL, "?# \t\r\n") || strings.ContainsAny(host, "/\\") || strings.Contains(repoPath, "..") {
 			return errors.New("helm git repository SSH URL is invalid")
 		}
 	} else {
@@ -92,8 +93,9 @@ func validateGitHelmSource(source sohaapi.DeploymentTemplateHelmSource) error {
 			return errors.New("helm git repository must be an HTTPS or SSH URL without embedded credentials, query or fragment")
 		}
 	}
-	if strings.TrimSpace(source.GitRef) == "" {
-		return errors.New("helm git source requires gitRef")
+	trimmedRef := strings.TrimSpace(source.GitRef)
+	if trimmedRef == "" || strings.HasPrefix(trimmedRef, "-") {
+		return errors.New("helm git source requires a valid gitRef")
 	}
 	refType := source.GitRefType
 	if refType == "" {
@@ -243,22 +245,23 @@ func validateChartArchiveWithOptions(content []byte, budget *int64, files *int, 
 }
 
 func validateCRDManifestBytes(content []byte) error {
-	chunks := bytes.Split(content, []byte("\n---"))
+	decoder := yamlv3.NewDecoder(bytes.NewReader(content))
 	found := false
-	for _, chunk := range chunks {
-		trimmed := bytes.TrimSpace(chunk)
-		if len(trimmed) == 0 {
-			continue
-		}
+	for {
 		var doc map[string]any
-		if err := yaml.Unmarshal(trimmed, &doc); err != nil {
+		err := decoder.Decode(&doc)
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
 			return errors.New("helm CRD manifest must be valid YAML")
 		}
 		if len(doc) == 0 {
 			continue
 		}
+		apiVersion, _ := doc["apiVersion"].(string)
 		kind, _ := doc["kind"].(string)
-		if kind != "CustomResourceDefinition" {
+		if !strings.HasPrefix(strings.TrimSpace(apiVersion), "apiextensions.k8s.io/") || kind != "CustomResourceDefinition" {
 			return errors.New("helm crds directory may contain only CustomResourceDefinition objects")
 		}
 		found = true

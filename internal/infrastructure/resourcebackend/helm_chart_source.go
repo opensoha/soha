@@ -57,7 +57,7 @@ func (l HelmChartLoader) LoadChartWithOptions(ctx context.Context, source sohaap
 		}
 		content, err = l.GitCharts.FetchChartArchive(ctx, source.GitRepositoryID, source.RepositoryURL, string(source.GitRefType), source.GitRef, source.ChartPath)
 		if err != nil {
-			return result, nil, fmt.Errorf("%w: Helm Git chart fetch failed: %v", apperrors.ErrClusterUnready, err)
+			return result, nil, fmt.Errorf("%w: Helm Git chart fetch failed; verify repository, ref, chartPath and credentials", apperrors.ErrClusterUnready)
 		}
 	} else {
 		client, transport, clientErr := helmChartHTTPClient(ctx, credentials["CHART_CA_CERT"])

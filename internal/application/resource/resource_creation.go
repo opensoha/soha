@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	appaccess "github.com/opensoha/soha/internal/application/access"
@@ -217,6 +218,9 @@ func (s *ResourceCreation) ExecuteCreate(ctx context.Context, principal domainid
 			result.Documents[index].Error = publicCreateResourceError(manifest.Ref.Kind, createErr)
 			_ = s.recordAudit(ctx, principal, clusterID, manifest.Ref.Namespace, manifest.Ref.Kind, manifest.Ref.Name, string(domainaccess.ActionCreate), "failure", publicCreateResourceError(manifest.Ref.Kind, createErr))
 			if persistErr := s.updateCreateBatchDocument(ctx, result.OperationID, result.Documents[index]); persistErr != nil {
+				closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+				_ = s.completeCreateBatch(closeCtx, result.OperationID, result.Status)
+				cancel()
 				return result, fmt.Errorf("persist failed resource creation result: %w", persistErr)
 			}
 			break
@@ -228,6 +232,9 @@ func (s *ResourceCreation) ExecuteCreate(ctx context.Context, principal domainid
 		_ = s.recordAudit(ctx, principal, clusterID, created.Namespace, created.Kind, created.Name, string(domainaccess.ActionCreate), "success", "created resource from manifest")
 		s.recordCreateChild(ctx, principal, clusterID, request.RequestID, operationID, result.Documents[index])
 		if persistErr := s.updateCreateBatchDocument(ctx, result.OperationID, result.Documents[index]); persistErr != nil {
+			closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			_ = s.completeCreateBatch(closeCtx, result.OperationID, "partial")
+			cancel()
 			return result, fmt.Errorf("persist resource creation result: %w", persistErr)
 		}
 	}
