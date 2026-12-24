@@ -27,6 +27,37 @@ func (s *Service) ListDiscoveryPool(ctx context.Context, p domainidentity.Princi
 	if err != nil {
 		return nil, err
 	}
+	return s.buildDiscoveryPool(ctx, devices), nil
+}
+
+func (s *Service) buildDiscoveryPool(ctx context.Context, devices []domainnetwork.Device) []domainasset.DiscoveryItem {
+	// Batch-load active identifiers and assets once to eliminate per-device N+1 queries.
+	idents, _ := s.repo.ListIdentifiers(ctx, "", "", "", "")
+	assets, _, _ := s.repo.ListAssets(ctx, domainasset.AssetFilter{Page: 1, PageSize: 5000})
+	assetByID := make(map[string]domainasset.Asset, len(assets))
+	for _, a := range assets {
+		assetByID[a.ID] = a
+	}
+	assetIDByKindVal := make(map[string]string, len(idents))
+	for _, id := range idents {
+		if id.Status == domainasset.IdentifierStatusVoided || id.AssetID == "" {
+			continue
+		}
+		assetIDByKindVal[id.Kind+"\x00"+strings.ToLower(id.Value)] = id.AssetID
+	}
+	lookup := func(kind, val string) (domainasset.Asset, bool) {
+		val = strings.ToLower(strings.TrimSpace(val))
+		if val == "" {
+			return domainasset.Asset{}, false
+		}
+		aid, ok := assetIDByKindVal[kind+"\x00"+val]
+		if !ok {
+			return domainasset.Asset{}, false
+		}
+		a, ok := assetByID[aid]
+		return a, ok
+	}
+
 	out := make([]domainasset.DiscoveryItem, 0, len(devices))
 	for _, d := range devices {
 		item := domainasset.DiscoveryItem{
@@ -49,44 +80,23 @@ func (s *Service) ListDiscoveryPool(ctx context.Context, p domainidentity.Princi
 				item.DisplayCount = len(d.ReportedFacts.HardwareProfile.Displays)
 			}
 		}
-		if assetRec, status, reason := s.matchDeviceToAsset(ctx, d, item); assetRec != nil {
-			item.MatchStatus = status
-			item.MatchedAssetID = assetRec.ID
-			item.MatchedAssetCode = assetRec.AssetCode
-			item.MatchReason = reason
-		}
-		out = append(out, item)
-	}
-	return out, nil
-}
-
-func (s *Service) matchDeviceToAsset(ctx context.Context, d domainnetwork.Device, item domainasset.DiscoveryItem) (*domainasset.Asset, string, string) {
-	if item.SerialNumber != "" {
-		if ident, err := s.repo.FindActiveIdentifier(ctx, domainasset.IdentifierSerial, item.SerialNumber); err == nil && ident.AssetID != "" {
-			if a, aerr := s.repo.GetAsset(ctx, ident.AssetID); aerr == nil {
-				return &a, "matched", "serial"
-			}
-		}
-	}
-	if item.HardwareUUID != "" {
-		if ident, err := s.repo.FindActiveIdentifier(ctx, domainasset.IdentifierHardwareUUID, item.HardwareUUID); err == nil && ident.AssetID != "" {
-			if a, aerr := s.repo.GetAsset(ctx, ident.AssetID); aerr == nil {
-				return &a, "matched", "hardware_uuid"
-			}
-		}
-	}
-	if d.ReportedFacts != nil {
-		for _, iface := range d.ReportedFacts.NetworkInterfaces {
-			if iface.Kind == domainnetwork.NetworkInterfaceKindPhysical && strings.TrimSpace(iface.MACAddress) != "" {
-				if ident, err := s.repo.FindActiveIdentifier(ctx, domainasset.IdentifierMAC, iface.MACAddress); err == nil && ident.AssetID != "" {
-					if a, aerr := s.repo.GetAsset(ctx, ident.AssetID); aerr == nil {
-						return &a, "suggested", "mac"
+		if a, ok := lookup(domainasset.IdentifierSerial, item.SerialNumber); ok {
+			item.MatchStatus, item.MatchedAssetID, item.MatchedAssetCode, item.MatchReason = "matched", a.ID, a.AssetCode, "serial"
+		} else if a, ok := lookup(domainasset.IdentifierHardwareUUID, item.HardwareUUID); ok {
+			item.MatchStatus, item.MatchedAssetID, item.MatchedAssetCode, item.MatchReason = "matched", a.ID, a.AssetCode, "hardware_uuid"
+		} else if d.ReportedFacts != nil {
+			for _, iface := range d.ReportedFacts.NetworkInterfaces {
+				if iface.Kind == domainnetwork.NetworkInterfaceKindPhysical && strings.TrimSpace(iface.MACAddress) != "" {
+					if a, ok := lookup(domainasset.IdentifierMAC, iface.MACAddress); ok {
+						item.MatchStatus, item.MatchedAssetID, item.MatchedAssetCode, item.MatchReason = "suggested", a.ID, a.AssetCode, "mac"
+						break
 					}
 				}
 			}
 		}
+		out = append(out, item)
 	}
-	return nil, "unmanaged", ""
+	return out
 }
 
 func (s *Service) AdoptDiscoveryDevice(ctx context.Context, p domainidentity.Principal, deviceID string, input domainasset.Asset) (domainasset.Asset, error) {
@@ -109,6 +119,11 @@ func (s *Service) AdoptDiscoveryDevice(ctx context.Context, p domainidentity.Pri
 	}
 	if target == nil {
 		return domainasset.Asset{}, apperrors.ErrNotFound
+	}
+	// Idempotent dedupe: reject re-adopting a device already matched by serial/UUID.
+	pool := s.buildDiscoveryPool(ctx, []domainnetwork.Device{*target})
+	if len(pool) > 0 && pool[0].MatchStatus == "matched" && pool[0].MatchedAssetID != "" {
+		return domainasset.Asset{}, fmt.Errorf("%w: device is already adopted as asset %s", apperrors.ErrConflict, pool[0].MatchedAssetCode)
 	}
 	sn := ""
 	var hwUUID string
@@ -158,6 +173,11 @@ func (s *Service) ListAnomalies(ctx context.Context, p domainidentity.Principal)
 	if err != nil {
 		return nil, err
 	}
+	assets, _, _ := s.repo.ListAssets(ctx, domainasset.AssetFilter{Page: 1, PageSize: 5000})
+	assetByID := make(map[string]domainasset.Asset, len(assets))
+	for _, a := range assets {
+		assetByID[a.ID] = a
+	}
 	now := s.now()
 	anomalies := []domainasset.Anomaly{}
 	for _, item := range pool {
@@ -172,8 +192,8 @@ func (s *Service) ListAnomalies(ctx context.Context, p domainidentity.Principal)
 		if item.MatchedAssetID == "" {
 			continue
 		}
-		a, aerr := s.repo.GetAsset(ctx, item.MatchedAssetID)
-		if aerr != nil {
+		a, ok := assetByID[item.MatchedAssetID]
+		if !ok {
 			continue
 		}
 		if a.LifecycleStatus == domainasset.LifecycleDisposed {
@@ -213,6 +233,12 @@ func (s *Service) UpsertRuntimeLink(ctx context.Context, p domainidentity.Princi
 	if err := s.requirePermission(ctx, p, appaccess.PermAssetAssetsManage); err != nil {
 		return domainasset.RuntimeLink{}, err
 	}
+	link.AssetID = strings.TrimSpace(link.AssetID)
+	link.TargetDomain = strings.TrimSpace(link.TargetDomain)
+	link.TargetID = strings.TrimSpace(link.TargetID)
+	if link.AssetID == "" || link.TargetDomain == "" || link.TargetID == "" {
+		return domainasset.RuntimeLink{}, fmt.Errorf("%w: assetId, targetDomain and targetId are required", apperrors.ErrInvalidArgument)
+	}
 	if link.ID == "" {
 		link.ID = uuid.NewString()
 	}
@@ -249,11 +275,6 @@ func (s *Service) GetImpactAnalysis(ctx context.Context, p domainidentity.Princi
 		nodes = append(nodes, domainasset.ImpactNode{
 			Domain: l.TargetDomain, ID: l.TargetID, Name: l.TargetID, Relation: "anchored",
 		})
-		if s.compute != nil && (l.TargetDomain == domainasset.LinkDomainVirtNode || l.TargetDomain == domainasset.LinkDomainDockerHost) {
-			if downstream, derr := s.compute.ListImpactNodesForTarget(ctx, l.TargetDomain, l.TargetID); derr == nil {
-				nodes = append(nodes, downstream...)
-			}
-		}
 	}
 	hasProd := len(nodes) > 0
 	summary := "无关联运行态基础设施"

@@ -36,7 +36,7 @@ func wirePortalInbox(deps *apiroutes.Dependencies, modules cfgpkg.ModulesConfig,
 		appinbox.WithAppHostingSource(portalAppHostingSource{core.appHostingService, core.permissionResolver}),
 		appinbox.WithNetworkAccessSource(portalNetworkSource{core.networkEndpointResponseService}),
 		appinbox.WithAIGatewaySource(portalGatewaySource{gateway.aiGatewayService}),
-		appinbox.WithModuleEnabledChecker(portalInboxModules(modules)),
+		appinbox.WithModuleEnabledChecker(portalInboxModules(modules, core.runtimeConfigService)),
 		appinbox.WithAuditRecorder(core.auditService),
 	}
 	if assetSource != nil {
@@ -54,20 +54,35 @@ func wirePortalInbox(deps *apiroutes.Dependencies, modules cfgpkg.ModulesConfig,
 	deps.PortalInbox = portalinboxhandler.New(inboxService)
 }
 
-func portalInboxModules(modules cfgpkg.ModulesConfig) appinbox.ModuleEnabledChecker {
+func portalInboxModules(modules cfgpkg.ModulesConfig, runtimeCfg interface{ ModuleEnabled(string) bool }) appinbox.ModuleEnabledChecker {
 	return func(key string) (bool, string) {
 		switch key {
 		case appinbox.ModuleKeyDelivery:
+			if runtimeCfg != nil {
+				return runtimeCfg.ModuleEnabled("delivery"), ""
+			}
 			return modules.Delivery.Enabled, ""
 		case appinbox.ModuleKeyAppHosting:
 			return true, "" // App hosting routes have no module toggle.
 		case appinbox.ModuleKeyNetworkAccess:
+			if runtimeCfg != nil {
+				return runtimeCfg.ModuleEnabled("security"), ""
+			}
 			return modules.Security.Enabled, ""
 		case appinbox.ModuleKeyHeya:
+			if runtimeCfg != nil {
+				return runtimeCfg.ModuleEnabled("ai"), ""
+			}
 			return modules.AI.Enabled, ""
 		case appinbox.ModuleKeyAIGateway:
+			if runtimeCfg != nil {
+				return runtimeCfg.ModuleEnabled("ai_gateway") || runtimeCfg.ModuleEnabled("aiGateway"), ""
+			}
 			return modules.AIGateway.Enabled, ""
 		case appinbox.ModuleKeyAsset:
+			if runtimeCfg != nil {
+				return runtimeCfg.ModuleEnabled("asset") || runtimeCfg.ModuleEnabled("cmdb"), ""
+			}
 			return modules.Asset.Enabled || modules.CMDB.Enabled, ""
 		default:
 			return false, ""

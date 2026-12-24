@@ -1,6 +1,7 @@
 package asset
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -52,11 +53,25 @@ type SignoffSubmitInput struct {
 	SignedUserAgent    string
 }
 
+func (s *Service) redactRequestFinancials(req *domainasset.Request, canFinance bool) {
+	if !canFinance {
+		req.RepairCostCents = nil
+	}
+}
+
 func (s *Service) ListRequests(ctx context.Context, p domainidentity.Principal, status, requestKind string) ([]domainasset.Request, error) {
 	if err := s.requirePermission(ctx, p, appaccess.PermAssetAssetsView); err != nil {
 		return nil, err
 	}
-	return s.repo.ListRequests(ctx, strings.TrimSpace(status), strings.TrimSpace(requestKind), "", "")
+	items, err := s.repo.ListRequests(ctx, strings.TrimSpace(status), strings.TrimSpace(requestKind), "", "")
+	if err != nil {
+		return nil, err
+	}
+	canFinance := s.canViewFinancials(ctx, p)
+	for i := range items {
+		s.redactRequestFinancials(&items[i], canFinance)
+	}
+	return items, nil
 }
 
 func (s *Service) GetRequest(ctx context.Context, p domainidentity.Principal, id string) (domainasset.Request, error) {
@@ -73,6 +88,7 @@ func (s *Service) GetRequest(ctx context.Context, p domainidentity.Principal, id
 		}
 	}
 	req.Signoffs, _ = s.repo.ListSignoffsByRequest(ctx, req.ID)
+	s.redactRequestFinancials(&req, s.canViewFinancials(ctx, p))
 	return req, nil
 }
 
@@ -83,7 +99,29 @@ func (s *Service) CreateRequest(ctx context.Context, p domainidentity.Principal,
 	if !domainasset.ValidRequestKind(input.RequestKind) {
 		return domainasset.Request{}, fmt.Errorf("%w: invalid requestKind %q", apperrors.ErrInvalidArgument, input.RequestKind)
 	}
+	isManager := s.requirePermission(ctx, p, appaccess.PermAssetAssetsManage) == nil
 	targetUser := firstNonEmpty(input.TargetUserID, p.UserID)
+	oldAssetID := strings.TrimSpace(input.OldAssetID)
+	newAssetID := strings.TrimSpace(input.NewAssetID)
+	repairCost := input.RepairCostCents
+	if !isManager {
+		if input.RequestKind == domainasset.RequestOffboardingReturn || input.RequestKind == domainasset.RequestScrap {
+			return domainasset.Request{}, fmt.Errorf("%w: %s request requires asset manager permission", apperrors.ErrAccessDenied, input.RequestKind)
+		}
+		targetUser = p.UserID
+		newAssetID = ""
+		repairCost = nil
+		if oldAssetID != "" {
+			oldAsset, aerr := s.repo.GetAsset(ctx, oldAssetID)
+			if aerr != nil {
+				return domainasset.Request{}, aerr
+			}
+			allowSharedRepair := input.RequestKind == domainasset.RequestRepair && oldAsset.HolderUserID == ""
+			if oldAsset.HolderUserID != p.UserID && !allowSharedRepair {
+				return domainasset.Request{}, fmt.Errorf("%w: cannot initiate request for another user's asset", apperrors.ErrAccessDenied)
+			}
+		}
+	}
 	id := uuid.NewString()
 	req := domainasset.Request{
 		ID:                  id,
@@ -93,8 +131,8 @@ func (s *Service) CreateRequest(ctx context.Context, p domainidentity.Principal,
 		RequesterUserID:     p.UserID,
 		TargetUserID:        targetUser,
 		TargetLocationID:    strings.TrimSpace(input.TargetLocationID),
-		OldAssetID:          strings.TrimSpace(input.OldAssetID),
-		NewAssetID:          strings.TrimSpace(input.NewAssetID),
+		OldAssetID:          oldAssetID,
+		NewAssetID:          newAssetID,
 		RequestedCategoryID: strings.TrimSpace(input.RequestedCategoryID),
 		ExpectedReturnAt:    input.ExpectedReturnAt,
 		Reason:              strings.TrimSpace(input.Reason),
@@ -102,7 +140,7 @@ func (s *Service) CreateRequest(ctx context.Context, p domainidentity.Principal,
 		ApprovalMode:        domainasset.ApprovalModeSohaNative,
 		ApprovalStatus:      domainasset.ApprovalStatusPending,
 		VendorName:          strings.TrimSpace(input.VendorName),
-		RepairCostCents:     input.RepairCostCents,
+		RepairCostCents:     repairCost,
 		Version:             1,
 	}
 	created, err := s.repo.CreateRequest(ctx, req)
@@ -183,6 +221,12 @@ func (s *Service) ApproveRequest(ctx context.Context, p domainidentity.Principal
 	if req.Status != domainasset.RequestStatusPendingApproval {
 		return domainasset.Request{}, fmt.Errorf("%w: request is not pending approval", apperrors.ErrConflict)
 	}
+	if req.RequesterUserID == p.UserID {
+		return domainasset.Request{}, fmt.Errorf("%w: cannot approve your own asset request", apperrors.ErrAccessDenied)
+	}
+	if req.ApprovalMode == domainasset.ApprovalModeExternal {
+		return domainasset.Request{}, fmt.Errorf("%w: external approval must be decided in the external collaboration provider", apperrors.ErrConflict)
+	}
 	now := s.now()
 	req.ApproverUserID = p.UserID
 	req.ApprovalComment = strings.TrimSpace(comment)
@@ -227,6 +271,8 @@ func (s *Service) OnApprovalStatusChanged(ctx context.Context, bindingID string,
 	case domaincollab.ApprovalCanceled:
 		req.ApprovalStatus = domainasset.ApprovalStatusCanceled
 		req.Status = domainasset.RequestStatusCanceled
+	case domaincollab.ApprovalPending:
+		// Rotate approval_synced_at so pending approvals do not starve behind older rows in reconciler polls.
 	default:
 		return nil
 	}
@@ -302,6 +348,88 @@ func (s *Service) FulfillRequest(ctx context.Context, p domainidentity.Principal
 		}
 		req.Metadata["oldAssetNextStatus"] = input.OldAssetNextStatus
 	}
+	var reservedAsset *domainasset.Asset
+	prevUsage := ""
+	revertReserved := func() {
+		if reservedAsset == nil {
+			return
+		}
+		if cur, rerr := s.repo.GetAsset(ctx, reservedAsset.ID); rerr == nil && cur.UsageStatus == domainasset.UsageInTransit {
+			cur.UsageStatus = prevUsage
+			_, _ = s.repo.UpdateAsset(ctx, cur, cur.Version)
+		}
+	}
+	switch req.RequestKind {
+	case domainasset.RequestClaim, domainasset.RequestBorrow, domainasset.RequestReplace:
+		if req.NewAssetID == "" {
+			return domainasset.Request{}, fmt.Errorf("%w: newAssetId is required to fulfill %s request", apperrors.ErrInvalidArgument, req.RequestKind)
+		}
+		newAsset, aerr := s.repo.GetAsset(ctx, req.NewAssetID)
+		if aerr != nil {
+			return domainasset.Request{}, aerr
+		}
+		if newAsset.LifecycleStatus != domainasset.LifecycleActive || newAsset.TrackingMode == domainasset.TrackingBulk ||
+			(newAsset.UsageStatus != domainasset.UsageInStock && newAsset.UsageStatus != domainasset.UsageIdle) {
+			return domainasset.Request{}, fmt.Errorf("%w: asset %s is not available for checkout (status=%s)", apperrors.ErrConflict, newAsset.AssetCode, newAsset.UsageStatus)
+		}
+		prevUsage = newAsset.UsageStatus
+		newAsset.UsageStatus = domainasset.UsageInTransit
+		if _, uerr := s.repo.UpdateAsset(ctx, newAsset, newAsset.Version); uerr != nil {
+			return domainasset.Request{}, uerr
+		}
+		reservedAsset = &newAsset
+	case domainasset.RequestReturn, domainasset.RequestOffboardingReturn, domainasset.RequestTransfer, domainasset.RequestRepair, domainasset.RequestScrap:
+		if req.OldAssetID == "" {
+			return domainasset.Request{}, fmt.Errorf("%w: oldAssetId is required to fulfill %s request", apperrors.ErrInvalidArgument, req.RequestKind)
+		}
+	}
+
+	rule := s.lookupApprovalRule(ctx, req.RequestKind)
+	if !rule.RequireSignoff {
+		oldNext := domainasset.UsageInStock
+		if req.Metadata != nil {
+			if v, ok := req.Metadata["oldAssetNextStatus"].(string); ok && v != "" {
+				oldNext = v
+			}
+		}
+		targetAssetID := firstNonEmpty(req.NewAssetID, req.OldAssetID)
+		// Mark pending_signoff inside the same expected version so CompleteSignoffTx finishes atomically.
+		req.Status = domainasset.RequestStatusPendingSignoff
+		req.SignoffTokenHash = ""
+		updated, uerr := s.repo.UpdateRequest(ctx, req, req.Version)
+		if uerr != nil {
+			revertReserved()
+			return domainasset.Request{}, uerr
+		}
+		now := s.now()
+		done, derr := s.repo.CompleteSignoffTx(ctx, SignoffTxInput{
+			RequestID:          updated.ID,
+			ExpectedVersion:    updated.Version,
+			NewAssetID:         updated.NewAssetID,
+			OldAssetID:         updated.OldAssetID,
+			OldAssetNextStatus: oldNext,
+			TargetUserID:       updated.TargetUserID,
+			TargetLocationID:   updated.TargetLocationID,
+			RequestKind:        updated.RequestKind,
+			ActorUserID:        p.UserID,
+			Signoff: domainasset.Signoff{
+				ID:                 uuid.NewString(),
+				RequestID:          updated.ID,
+				AssetID:            targetAssetID,
+				SignoffKind:        "auto_complete",
+				SignerUserID:       p.UserID,
+				ExternalProviderID: "no_signoff_required",
+				ConditionNote:      "approval rule does not require handwritten signoff",
+				SignedAt:           now,
+			},
+		})
+		if derr != nil {
+			revertReserved()
+			return domainasset.Request{}, derr
+		}
+		return done, nil
+	}
+
 	rawToken := generateSignoffToken()
 	expires := s.now().Add(signoffTokenTTL)
 	req.SignoffTokenHash = domainasset.HashSignoffToken(rawToken)
@@ -310,6 +438,7 @@ func (s *Service) FulfillRequest(ctx context.Context, p domainidentity.Principal
 
 	updated, err := s.repo.UpdateRequest(ctx, req, req.Version)
 	if err != nil {
+		revertReserved()
 		return domainasset.Request{}, err
 	}
 	// Preview returned once to the fulfilling operator for fallback copy/QR testing.
@@ -368,8 +497,8 @@ func (s *Service) SignoffRequest(ctx context.Context, p domainidentity.Principal
 		return domainasset.Request{}, fmt.Errorf("%w: invalid signoff token", apperrors.ErrAccessDenied)
 	}
 	rawPNG, err := decodeBase64Data(input.SignaturePNGBase64)
-	if err != nil || len(rawPNG) == 0 {
-		return domainasset.Request{}, fmt.Errorf("%w: invalid signature PNG", apperrors.ErrInvalidArgument)
+	if err != nil || len(rawPNG) == 0 || !isValidImageMagic(rawPNG) {
+		return domainasset.Request{}, fmt.Errorf("%w: invalid signature PNG/JPEG image", apperrors.ErrInvalidArgument)
 	}
 
 	targetAssetID := firstNonEmpty(req.NewAssetID, req.OldAssetID)
@@ -397,8 +526,12 @@ func (s *Service) SignoffRequest(ctx context.Context, p domainidentity.Principal
 		SignedAt:           now,
 	})
 	if s.blobs != nil {
-		_ = s.blobs.PutObject(ctx, sigKey, "image/png", rawPNG)
-		_ = s.blobs.PutObject(ctx, pdfKey, "application/pdf", pdfBytes)
+		if err := s.blobs.PutObject(ctx, sigKey, "image/png", rawPNG); err != nil {
+			return domainasset.Request{}, fmt.Errorf("persist signoff signature: %w", err)
+		}
+		if err := s.blobs.PutObject(ctx, pdfKey, "application/pdf", pdfBytes); err != nil {
+			return domainasset.Request{}, fmt.Errorf("persist signoff receipt PDF: %w", err)
+		}
 	}
 	signoffKind := "receive"
 	switch req.RequestKind {
@@ -465,6 +598,12 @@ func (s *Service) CancelRequest(ctx context.Context, p domainidentity.Principal,
 	if req.ApprovalMode == domainasset.ApprovalModeExternal && req.ApprovalBindingID != "" && req.ExternalApprovalID != "" && s.collab != nil {
 		_ = s.collab.CancelApproval(ctx, req.ApprovalBindingID, req.ExternalApprovalID, reason)
 	}
+	if req.Status == domainasset.RequestStatusPendingSignoff && req.NewAssetID != "" {
+		if newAsset, aerr := s.repo.GetAsset(ctx, req.NewAssetID); aerr == nil && newAsset.UsageStatus == domainasset.UsageInTransit {
+			newAsset.UsageStatus = domainasset.UsageInStock
+			_, _ = s.repo.UpdateAsset(ctx, newAsset, newAsset.Version)
+		}
+	}
 	req.Status = domainasset.RequestStatusCanceled
 	req.ApprovalStatus = domainasset.ApprovalStatusCanceled
 	req.ApprovalComment = reason
@@ -510,12 +649,13 @@ func (s *Service) GetRequestReceiptPDF(ctx context.Context, p domainidentity.Pri
 
 func (s *Service) ListAssetItems(ctx context.Context, p domainidentity.Principal) ([]domainportalinbox.Item, error) {
 	items := []domainportalinbox.Item{}
-	if appaccess.HasPermission(p.Roles, appaccess.PermAssetRequestsApprove) || (s.permissions != nil && appaccess.AuthorizeRuntimePermission(ctx, s.permissions, p, appaccess.PermAssetRequestsApprove) == nil) {
+	if s.requirePermission(ctx, p, appaccess.PermAssetRequestsApprove) == nil {
 		if pending, err := s.repo.ListRequests(ctx, domainasset.RequestStatusPendingApproval, "", "", ""); err == nil {
 			for _, r := range pending {
 				if r.ApprovalMode != domainasset.ApprovalModeSohaNative {
 					continue
 				}
+				canDecide := r.RequesterUserID != p.UserID
 				items = append(items, domainportalinbox.Item{
 					ID:              domainportalinbox.FormatID(domainportalinbox.SubKindAssetRequestApproval, r.ID),
 					Category:        domainportalinbox.CategoryAsset,
@@ -528,8 +668,8 @@ func (s *Service) ListAssetItems(ctx context.Context, p domainidentity.Principal
 					Summary:         r.Reason,
 					RequesterUserID: r.RequesterUserID,
 					TargetPath:      "/assets/requests",
-					CanApprove:      true,
-					CanReject:       true,
+					CanApprove:      canDecide,
+					CanReject:       canDecide,
 				})
 			}
 		}
@@ -627,7 +767,7 @@ func (s *Service) notifySignoffCard(ctx context.Context, req domainasset.Request
 	if s.collab == nil || req.TargetUserID == "" {
 		return
 	}
-	signoffURL := s.detailURL(fmt.Sprintf("/m/assets/signoff/%s?t=%s", req.ID, rawToken))
+	signoffURL := s.detailURL(fmt.Sprintf("/m/assets/signoff/%s?token=%s", req.ID, rawToken))
 	_, _ = s.collab.SendToLocalUser(ctx, req.TargetUserID, domaincollab.UserMessage{
 		Title:    fmt.Sprintf("待签收确认：%s", requestKindLabel(req.RequestKind)),
 		Subtitle: fmt.Sprintf("单号 %s · 请在 7 天内本人核对并手写签收", req.RequestNo),
@@ -683,4 +823,13 @@ func decodeBase64Data(raw string) ([]byte, error) {
 		trimmed = trimmed[idx+1:]
 	}
 	return base64.StdEncoding.DecodeString(trimmed)
+}
+
+var (
+	pngMagic  = []byte{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}
+	jpegMagic = []byte{0xFF, 0xD8, 0xFF}
+)
+
+func isValidImageMagic(data []byte) bool {
+	return bytes.HasPrefix(data, pngMagic) || bytes.HasPrefix(data, jpegMagic)
 }

@@ -23,8 +23,8 @@ func (s *Service) ListAudits(ctx context.Context, p domainidentity.Principal) ([
 }
 
 func (s *Service) GetAudit(ctx context.Context, p domainidentity.Principal, id string) (domainasset.Audit, error) {
-	if p.UserID == "" {
-		return domainasset.Audit{}, apperrors.ErrUnauthorized
+	if err := s.requirePermission(ctx, p, appaccess.PermAssetAssetsView); err != nil {
+		return domainasset.Audit{}, err
 	}
 	return s.repo.GetAudit(ctx, strings.TrimSpace(id))
 }
@@ -96,19 +96,39 @@ func (s *Service) StartAudit(ctx context.Context, p domainidentity.Principal, au
 				}
 			}
 		}
-		if s.collab != nil {
-			for userID, userItems := range selfItemsByUser {
-				_, _ = s.collab.SendToLocalUser(ctx, userID, domaincollab.UserMessage{
-					Title:    fmt.Sprintf("资产自助盘点：%s", audit.Title),
-					Subtitle: fmt.Sprintf("您有 %d 项个人持有资产待确认（聚合为 1 条通知）", len(userItems)),
-					Fields: []domaincollab.KeyValue{
-						{Label: "盘点单号", Value: audit.AuditNo},
-						{Label: "待确认数量", Value: fmt.Sprintf("%d 项", len(userItems))},
-					},
-					PrimaryAction: &domaincollab.ActionLink{Label: "一键自助确认", URL: s.detailURL("/m/assets/audit/" + audit.ID), Style: "primary"},
-					DedupeKey:     fmt.Sprintf("audit-self:%s:%s", audit.ID, userID),
-				})
+		if s.collab != nil && len(selfItemsByUser) > 0 {
+			// Dispatch IM self-audit notifications asynchronously with bounded concurrency.
+			notifCtx := context.WithoutCancel(ctx)
+			type userBatch struct {
+				userID string
+				count  int
 			}
+			batches := make([]userBatch, 0, len(selfItemsByUser))
+			for userID, userItems := range selfItemsByUser {
+				batches = append(batches, userBatch{userID: userID, count: len(userItems)})
+			}
+			auditID, auditNo, auditTitle := audit.ID, audit.AuditNo, audit.Title
+			go func() {
+				sem := make(chan struct{}, 8)
+				for _, b := range batches {
+					sem <- struct{}{}
+					go func(ub userBatch) {
+						defer func() { <-sem }()
+						sendCtx, cancel := context.WithTimeout(notifCtx, 10*time.Second)
+						defer cancel()
+						_, _ = s.collab.SendToLocalUser(sendCtx, ub.userID, domaincollab.UserMessage{
+							Title:    fmt.Sprintf("资产自助盘点：%s", auditTitle),
+							Subtitle: fmt.Sprintf("您有 %d 项个人持有资产待确认（聚合为 1 条通知）", ub.count),
+							Fields: []domaincollab.KeyValue{
+								{Label: "盘点单号", Value: auditNo},
+								{Label: "待确认数量", Value: fmt.Sprintf("%d 项", ub.count)},
+							},
+							PrimaryAction: &domaincollab.ActionLink{Label: "一键自助确认", URL: s.detailURL("/m/assets/audit/" + auditID), Style: "primary"},
+							DedupeKey:     fmt.Sprintf("audit-self:%s:%s", auditID, ub.userID),
+						})
+					}(b)
+				}
+			}()
 		}
 	}
 	audit.SummaryStats = s.computeAuditStats(ctx, audit.ID)
@@ -140,6 +160,9 @@ func (s *Service) SelfConfirmAuditItem(ctx context.Context, p domainidentity.Pri
 		return domainasset.AuditItem{}, err
 	}
 	for _, au := range audits {
+		if au.Status != domainasset.AuditStatusRunning {
+			continue
+		}
 		items, lerr := s.repo.ListAuditItems(ctx, au.ID, "", "", p.UserID)
 		if lerr != nil {
 			continue
@@ -150,9 +173,11 @@ func (s *Service) SelfConfirmAuditItem(ctx context.Context, p domainidentity.Pri
 			}
 			now := s.now()
 			if photoBase64 != "" && s.blobs != nil {
-				if data, derr := decodeBase64Data(photoBase64); derr == nil && len(data) > 0 {
+				if data, derr := decodeBase64Data(photoBase64); derr == nil && len(data) > 0 && isValidImageMagic(data) {
 					key := fmt.Sprintf("assets/audits/%s/%s.jpg", au.ID, item.ID)
-					_ = s.blobs.PutObject(ctx, key, "image/jpeg", data)
+					if err := s.blobs.PutObject(ctx, key, "image/jpeg", data); err != nil {
+						return domainasset.AuditItem{}, err
+					}
 					item.PhotoBlobKeys = append(item.PhotoBlobKeys, key)
 				}
 			}
@@ -170,6 +195,13 @@ func (s *Service) SelfConfirmAuditItem(ctx context.Context, p domainidentity.Pri
 func (s *Service) VerifyAuditQR(ctx context.Context, p domainidentity.Principal, auditID, code, locationID, method string) (domainasset.AuditItem, error) {
 	if err := s.requirePermission(ctx, p, appaccess.PermAssetAuditsManage); err != nil {
 		return domainasset.AuditItem{}, err
+	}
+	audit, err := s.repo.GetAudit(ctx, strings.TrimSpace(auditID))
+	if err != nil {
+		return domainasset.AuditItem{}, err
+	}
+	if audit.Status != domainasset.AuditStatusRunning {
+		return domainasset.AuditItem{}, fmt.Errorf("%w: audit is not running", apperrors.ErrConflict)
 	}
 	if method == "" {
 		method = domainasset.VerifyQRScan
@@ -207,10 +239,13 @@ func (s *Service) VerifyAuditQR(ctx context.Context, p domainidentity.Principal,
 		item.ObservedIdentifier = code
 		item.VerifiedByUserID = p.UserID
 		item.VerifiedAt = &now
-		if locationID != "" && item.ExpectedLocationID != "" && locationID != item.ExpectedLocationID {
-			item.ResultStatus = domainasset.AuditResultLocationMismatch
-		} else {
-			item.ResultStatus = domainasset.AuditResultMatched
+		// Preserve surplus status on re-scan instead of silently turning it into matched.
+		if item.ResultStatus != domainasset.AuditResultSurplus {
+			if locationID != "" && item.ExpectedLocationID != "" && locationID != item.ExpectedLocationID {
+				item.ResultStatus = domainasset.AuditResultLocationMismatch
+			} else {
+				item.ResultStatus = domainasset.AuditResultMatched
+			}
 		}
 		return s.repo.UpdateAuditItem(ctx, item)
 	}
@@ -226,15 +261,24 @@ func (s *Service) VerifyAuditRoom(ctx context.Context, p domainidentity.Principa
 	if err := s.requirePermission(ctx, p, appaccess.PermAssetAuditsManage); err != nil {
 		return nil, err
 	}
+	audit, err := s.repo.GetAudit(ctx, strings.TrimSpace(auditID))
+	if err != nil {
+		return nil, err
+	}
+	if audit.Status != domainasset.AuditStatusRunning {
+		return nil, fmt.Errorf("%w: audit is not running", apperrors.ErrConflict)
+	}
 	loc, err := s.repo.GetLocationByQR(ctx, strings.TrimSpace(locationQRCode))
 	if err != nil {
 		return nil, err
 	}
 	photoKey := ""
 	if panoramaBase64 != "" && s.blobs != nil {
-		if data, derr := decodeBase64Data(panoramaBase64); derr == nil && len(data) > 0 {
+		if data, derr := decodeBase64Data(panoramaBase64); derr == nil && len(data) > 0 && isValidImageMagic(data) {
 			photoKey = fmt.Sprintf("assets/audits/%s/room-%s.jpg", auditID, loc.ID)
-			_ = s.blobs.PutObject(ctx, photoKey, "image/jpeg", data)
+			if err := s.blobs.PutObject(ctx, photoKey, "image/jpeg", data); err != nil {
+				return nil, err
+			}
 		}
 	}
 	items, err := s.repo.ListAuditItems(ctx, auditID, "", "", "")
@@ -249,10 +293,16 @@ func (s *Service) VerifyAuditRoom(ctx context.Context, p domainidentity.Principa
 	for _, id := range missingIDs {
 		missingSet[id] = true
 	}
+	defaultRoom := len(confirmedSet) == 0 && len(missingSet) == 0
 	now := s.now()
 	updated := []domainasset.AuditItem{}
 	for _, item := range items {
-		if !confirmedSet[item.AssetID] && !missingSet[item.AssetID] {
+		isConfirmed := confirmedSet[item.AssetID]
+		isMissing := missingSet[item.AssetID]
+		if defaultRoom && item.ExpectedLocationID == loc.ID && item.ResultStatus == domainasset.AuditResultPending {
+			isConfirmed = true
+		}
+		if !isConfirmed && !isMissing {
 			continue
 		}
 		item.VerifyMethod = domainasset.VerifyRoomCheck
@@ -262,7 +312,7 @@ func (s *Service) VerifyAuditRoom(ctx context.Context, p domainidentity.Principa
 		if photoKey != "" {
 			item.PhotoBlobKeys = append(item.PhotoBlobKeys, photoKey)
 		}
-		if confirmedSet[item.AssetID] {
+		if isConfirmed {
 			item.ResultStatus = domainasset.AuditResultMatched
 		} else {
 			item.ResultStatus = domainasset.AuditResultMissing
@@ -274,10 +324,19 @@ func (s *Service) VerifyAuditRoom(ctx context.Context, p domainidentity.Principa
 	return updated, nil
 }
 
-// ImportAuditRFID deduplicates EPC batches from Bluetooth HID or handheld CSV exports.
+// ImportAuditRFID deduplicates EPC batches from Bluetooth HID or handheld CSV exports
+// using single-pass pre-loaded identifiers and audit items to avoid N+1 queries.
 func (s *Service) ImportAuditRFID(ctx context.Context, p domainidentity.Principal, auditID string, epcs []string, locationID string) (domainasset.RFIDImportResult, error) {
 	if err := s.requirePermission(ctx, p, appaccess.PermAssetAuditsManage); err != nil {
 		return domainasset.RFIDImportResult{}, err
+	}
+	auditID = strings.TrimSpace(auditID)
+	audit, err := s.repo.GetAudit(ctx, auditID)
+	if err != nil {
+		return domainasset.RFIDImportResult{}, err
+	}
+	if audit.Status != domainasset.AuditStatusRunning {
+		return domainasset.RFIDImportResult{}, fmt.Errorf("%w: audit is not running", apperrors.ErrConflict)
 	}
 	seen := map[string]bool{}
 	unique := make([]string, 0, len(epcs))
@@ -289,14 +348,75 @@ func (s *Service) ImportAuditRFID(ctx context.Context, p domainidentity.Principa
 		seen[epc] = true
 		unique = append(unique, epc)
 	}
+	items, err := s.repo.ListAuditItems(ctx, auditID, "", "", "")
+	if err != nil {
+		return domainasset.RFIDImportResult{}, err
+	}
+	itemByAsset := make(map[string]domainasset.AuditItem, len(items))
+	for _, it := range items {
+		if it.AssetID != "" {
+			itemByAsset[it.AssetID] = it
+		}
+	}
+	idents, _ := s.repo.ListIdentifiers(ctx, "", "", "", "")
+	assetByCode := map[string]string{}
+	for _, id := range idents {
+		if id.Status == domainasset.IdentifierStatusVoided || id.AssetID == "" {
+			continue
+		}
+		assetByCode[strings.ToUpper(strings.TrimSpace(id.Value))] = id.AssetID
+	}
+	assets, _, _ := s.repo.ListAssets(ctx, domainasset.AssetFilter{Page: 1, PageSize: 5000})
+	for _, a := range assets {
+		if a.AssetCode != "" {
+			assetByCode[strings.ToUpper(strings.TrimSpace(a.AssetCode))] = a.ID
+		}
+	}
+
+	now := s.now()
 	res := domainasset.RFIDImportResult{TotalUniqueEPCs: len(unique), SurplusEPCs: []string{}}
 	for _, epc := range unique {
-		item, err := s.VerifyAuditQR(ctx, p, auditID, epc, locationID, domainasset.VerifyRFIDBatch)
-		if err != nil {
+		assetID := assetByCode[epc]
+		if assetID == "" {
+			_, _ = s.repo.CreateSurplusAuditItem(ctx, domainasset.AuditItem{
+				ID: uuid.NewString(), AuditID: auditID, AuditTrack: domainasset.TrackRoomChecklist,
+				VerifyMethod: domainasset.VerifyRFIDBatch, ResultStatus: domainasset.AuditResultSurplus,
+				ObservedLocationID: locationID, ObservedIdentifier: epc,
+				VerifiedByUserID: p.UserID, VerifiedAt: &now,
+			})
 			res.SurplusEPCs = append(res.SurplusEPCs, epc)
 			continue
 		}
-		switch item.ResultStatus {
+		item, ok := itemByAsset[assetID]
+		if !ok {
+			_, _ = s.repo.CreateSurplusAuditItem(ctx, domainasset.AuditItem{
+				ID: uuid.NewString(), AuditID: auditID, AssetID: assetID, AuditTrack: domainasset.TrackRoomChecklist,
+				VerifyMethod: domainasset.VerifyRFIDBatch, ResultStatus: domainasset.AuditResultSurplus,
+				ObservedLocationID: locationID, ObservedIdentifier: epc,
+				VerifiedByUserID: p.UserID, VerifiedAt: &now,
+			})
+			res.SurplusEPCs = append(res.SurplusEPCs, epc)
+			continue
+		}
+		item.VerifyMethod = domainasset.VerifyRFIDBatch
+		item.ObservedLocationID = locationID
+		item.ObservedIdentifier = epc
+		item.VerifiedByUserID = p.UserID
+		item.VerifiedAt = &now
+		if item.ResultStatus != domainasset.AuditResultSurplus {
+			if locationID != "" && item.ExpectedLocationID != "" && locationID != item.ExpectedLocationID {
+				item.ResultStatus = domainasset.AuditResultLocationMismatch
+			} else {
+				item.ResultStatus = domainasset.AuditResultMatched
+			}
+		}
+		saved, uerr := s.repo.UpdateAuditItem(ctx, item)
+		if uerr != nil {
+			res.SurplusEPCs = append(res.SurplusEPCs, epc)
+			continue
+		}
+		itemByAsset[assetID] = saved
+		switch saved.ResultStatus {
 		case domainasset.AuditResultMatched:
 			res.MatchedCount++
 		case domainasset.AuditResultLocationMismatch:
@@ -305,8 +425,10 @@ func (s *Service) ImportAuditRFID(ctx context.Context, p domainidentity.Principa
 			res.SurplusEPCs = append(res.SurplusEPCs, epc)
 		}
 	}
-	if items, err := s.repo.ListAuditItems(ctx, auditID, "", domainasset.AuditResultPending, ""); err == nil {
-		res.MissingAssetCount = len(items)
+	for _, it := range itemByAsset {
+		if it.ResultStatus == domainasset.AuditResultPending {
+			res.MissingAssetCount++
+		}
 	}
 	return res, nil
 }
@@ -340,10 +462,24 @@ func (s *Service) CompleteAudit(ctx context.Context, p domainidentity.Principal,
 	if err != nil {
 		return domainasset.Audit{}, err
 	}
+	if audit.Status != domainasset.AuditStatusRunning && audit.Status != domainasset.AuditStatusReconciling {
+		return domainasset.Audit{}, fmt.Errorf("%w: audit is not running", apperrors.ErrConflict)
+	}
 	now := s.now()
 	audit.Status = domainasset.AuditStatusCompleted
 	audit.CompletedAt = &now
 	audit.SummaryStats = s.computeAuditStats(ctx, audit.ID)
+	if items, ierr := s.repo.ListAuditItems(ctx, audit.ID, "", domainasset.AuditResultMatched, ""); ierr == nil {
+		for _, it := range items {
+			if it.AssetID == "" {
+				continue
+			}
+			if a, aerr := s.repo.GetAsset(ctx, it.AssetID); aerr == nil {
+				a.LastAuditedAt = &now
+				_, _ = s.repo.UpdateAsset(ctx, a, a.Version)
+			}
+		}
+	}
 	return s.repo.UpdateAudit(ctx, audit)
 }
 

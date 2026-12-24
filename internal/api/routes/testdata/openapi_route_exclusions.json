@@ -165,6 +165,13 @@
         "POST /api/v1/ai-gateway/approval-requests/:param/cancel",
         "POST /api/v1/ai-gateway/approval-requests/:param/reject"
       ]
+    },
+    {
+      "category": "asset_mobile_scan",
+      "reason": "Employee-accessible non-financial asset scan endpoint added during Batch 3 security remediation (mobile scanner previously hit admin-only /assets/:id).",
+      "routes": [
+        "GET /api/v1/portal/my-assets/scan"
+      ]
     }
   ]
 }

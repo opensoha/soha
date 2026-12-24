@@ -106,14 +106,6 @@ func seedInitialDefaults(ctx context.Context, tx *gorm.DB, modules cfgpkg.Module
 	return writeSeedVersion(ctx, tx, bootstrapSeedVersionKey, bootstrapSeedVersion)
 }
 
-func syncDisabledModuleMenus(ctx context.Context, db *gorm.DB, modules cfgpkg.ModulesConfig) error {
-	items := defaultMenuSeeds()
-	if err := validateMenuSeeds(items); err != nil {
-		return err
-	}
-	return deleteDisabledModuleMenus(ctx, db, items, modules)
-}
-
 func syncBootstrapRuntime(ctx context.Context, store *dbinfra.Store, cfg cfgpkg.Config) error {
 	return store.DB().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := seedUser(ctx, tx, cfg); err != nil {

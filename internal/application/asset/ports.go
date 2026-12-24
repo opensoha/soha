@@ -124,11 +124,6 @@ type TerminalDevicesPort interface {
 	RevokeOrIsolateDevice(ctx context.Context, deviceID, reason string) error
 }
 
-// ComputeTopologyPort queries Task152 compute relations for federated CMDB impact analysis.
-type ComputeTopologyPort interface {
-	ListImpactNodesForTarget(ctx context.Context, targetDomain, targetID string) ([]domainasset.ImpactNode, error)
-}
-
 // AuditRecorder persists security audit logs.
 type AuditRecorder interface {
 	Record(ctx context.Context, entry domainaudit.Entry) error

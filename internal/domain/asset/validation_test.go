@@ -107,7 +107,7 @@ func TestGenerateSignoffReceiptPDF(t *testing.T) {
 	if !bytes.Contains(pdf, []byte("%%EOF")) {
 		t.Fatal("PDF missing EOF trailer")
 	}
-	if !bytes.Contains(pdf, []byte("SOHA-IT-000128")) {
-		t.Fatal("PDF missing asset code")
+	if !bytes.Contains(pdf, []byte("STSong-Light")) || !bytes.Contains(pdf, []byte(encodePDFUTF16BEHex("SOHA-IT-000128")[4:])) {
+		t.Fatal("PDF missing CJK font or UTF-16BE encoded asset code")
 	}
 }

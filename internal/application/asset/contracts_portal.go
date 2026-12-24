@@ -137,8 +137,18 @@ func (s *Service) LeaseWasteReport(ctx context.Context, p domainidentity.Princip
 					deviceLastSeen[dev.ID] = *dev.LastSeenAt
 				}
 			}
+			for _, d := range s.buildDiscoveryPool(ctx, devices) {
+				if d.MatchedAssetID != "" && d.LastSeenAt != nil {
+					if prev, exists := lastSeenByAsset[d.MatchedAssetID]; !exists || d.LastSeenAt.After(prev) {
+						lastSeenByAsset[d.MatchedAssetID] = *d.LastSeenAt
+					}
+				}
+			}
 		}
 		for _, a := range items {
+			if _, exists := lastSeenByAsset[a.ID]; exists {
+				continue
+			}
 			if links, lerr := s.repo.ListRuntimeLinks(ctx, a.ID); lerr == nil {
 				for _, lnk := range links {
 					if lnk.TargetDomain == domainasset.LinkDomainNetworkDevice && lnk.LinkStatus == domainasset.LinkStatusConfirmed {
@@ -146,15 +156,6 @@ func (s *Service) LeaseWasteReport(ctx context.Context, p domainidentity.Princip
 							lastSeenByAsset[a.ID] = seen
 							break
 						}
-					}
-				}
-			}
-		}
-		if pool, perr := s.ListDiscoveryPool(ctx, p); perr == nil {
-			for _, d := range pool {
-				if d.MatchedAssetID != "" && d.LastSeenAt != nil {
-					if _, exists := lastSeenByAsset[d.MatchedAssetID]; !exists {
-						lastSeenByAsset[d.MatchedAssetID] = *d.LastSeenAt
 					}
 				}
 			}
@@ -205,43 +206,6 @@ func (s *Service) LeaseWasteReport(ctx context.Context, p domainidentity.Princip
 		report.AnnualizedWasteCents = &annual
 	}
 	return report, nil
-}
-
-// HandleDirectoryDeparture creates offboarding_return requests decoupled from
-// immediate account/network revocation (triggered by directorysync).
-func (s *Service) HandleDirectoryDeparture(ctx context.Context, departedUserID string) (int, error) {
-	departedUserID = strings.TrimSpace(departedUserID)
-	if departedUserID == "" {
-		return 0, nil
-	}
-	held, _, err := s.repo.ListAssets(ctx, domainasset.AssetFilter{HolderUserID: departedUserID, Page: 1, PageSize: 200})
-	if err != nil {
-		return 0, err
-	}
-	created := 0
-	for _, a := range held {
-		if a.LifecycleStatus == domainasset.LifecycleDisposed {
-			continue
-		}
-		id := uuid.NewString()
-		req := domainasset.Request{
-			ID:              id,
-			RequestNo:       fmt.Sprintf("OFF-%s-%s", s.now().Format("20060102"), strings.ToUpper(id[:6])),
-			RequestKind:     domainasset.RequestOffboardingReturn,
-			Status:          domainasset.RequestStatusPendingFulfillment,
-			RequesterUserID: "system:directorysync",
-			TargetUserID:    departedUserID,
-			OldAssetID:      a.ID,
-			Reason:          fmt.Sprintf("员工 %s 离职/停用，待回收资产 %s（账号权限已独立撤销）", departedUserID, a.AssetCode),
-			ApprovalMode:    domainasset.ApprovalModeNone,
-			ApprovalStatus:  domainasset.ApprovalStatusNotRequired,
-			Version:         1,
-		}
-		if _, cerr := s.repo.CreateRequest(ctx, req); cerr == nil {
-			created++
-		}
-	}
-	return created, nil
 }
 
 // --- Personal Portal "My Assets" ---

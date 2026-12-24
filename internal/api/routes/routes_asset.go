@@ -101,6 +101,7 @@ func registerAssetRoutes(protected *gin.RouterGroup, deps Dependencies) {
 
 		// Portal "My Assets"
 		group.GET("/portal/my-assets", h.GetMyPortalAssets)
+		group.GET("/portal/my-assets/scan", h.ScanMyPortalAsset)
 		group.POST("/portal/my-assets/self-confirm", h.SelfConfirmPortalAuditItem)
 		group.POST("/portal/my-assets/requests", h.CreateMyPortalAssetRequest)
 	}

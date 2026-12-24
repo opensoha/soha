@@ -155,18 +155,48 @@ func (r *Repository) CreateLocation(ctx context.Context, l domain.Location) (dom
 
 func (r *Repository) UpdateLocation(ctx context.Context, l domain.Location) (domain.Location, error) {
 	l.UpdatedAt = time.Now().UTC()
-	res := r.db.WithContext(ctx).Exec(`
-		UPDATE asset_locations
-		SET name = ?, kind = ?, location_qr_code = NULLIF(?, ''), network_site_id = NULLIF(?, ''),
-		    spacemap_floor_id = NULLIF(?, ''), spacemap_placement_id = NULLIF(?, ''),
-		    custodian_user_id = NULLIF(?, ''), enabled = ?, updated_at = ?
-		WHERE id = ?
-	`, l.Name, l.Kind, l.LocationQRCode, l.NetworkSiteID, l.SpacemapFloorID, l.SpacemapPlacementID, l.CustodianUserID, l.Enabled, l.UpdatedAt, l.ID)
-	if res.Error != nil {
-		return domain.Location{}, mapPGErr(res.Error)
-	}
-	if res.RowsAffected == 0 {
-		return domain.Location{}, apperrors.ErrNotFound
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var oldPath, parentPath string
+		var parentID string
+		if err := tx.Raw(`SELECT full_path, COALESCE(parent_id::text, '') FROM asset_locations WHERE id = ? FOR UPDATE`, l.ID).
+			Row().Scan(&oldPath, &parentID); err != nil {
+			return mapNoRows(err)
+		}
+		if parentID != "" {
+			_ = tx.Raw(`SELECT full_path FROM asset_locations WHERE id = ?::uuid`, parentID).Row().Scan(&parentPath)
+		}
+		newPath := l.Name
+		if parentPath != "" {
+			newPath = parentPath + " / " + l.Name
+		}
+		l.FullPath = newPath
+		res := tx.Exec(`
+			UPDATE asset_locations
+			SET name = ?, kind = ?, full_path = ?, location_qr_code = NULLIF(?, ''), network_site_id = NULLIF(?, ''),
+			    spacemap_floor_id = NULLIF(?, ''), spacemap_placement_id = NULLIF(?, ''),
+			    custodian_user_id = NULLIF(?, ''), enabled = ?, updated_at = ?
+			WHERE id = ?
+		`, l.Name, l.Kind, l.FullPath, l.LocationQRCode, l.NetworkSiteID, l.SpacemapFloorID, l.SpacemapPlacementID, l.CustodianUserID, l.Enabled, l.UpdatedAt, l.ID)
+		if res.Error != nil {
+			return mapPGErr(res.Error)
+		}
+		if res.RowsAffected == 0 {
+			return apperrors.ErrNotFound
+		}
+		if oldPath != "" && oldPath != newPath {
+			prefix := oldPath + " / "
+			if err := tx.Exec(`
+				UPDATE asset_locations
+				SET full_path = ? || substring(full_path from ?), updated_at = ?
+				WHERE full_path LIKE ?
+			`, newPath+" / ", len(prefix)+1, l.UpdatedAt, prefix+"%").Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return domain.Location{}, err
 	}
 	return l, nil
 }
@@ -313,11 +343,14 @@ func (r *Repository) UpdateAsset(ctx context.Context, a domain.Asset, expectedVe
 		SET name = ?, category_id = ?::uuid, ownership_type = ?, usage_status = ?, health_status = ?, lifecycle_status = ?,
 		    holder_user_id = NULLIF(?, ''), custodian_user_id = NULLIF(?, ''), department_team_id = NULLIF(?, ''),
 		    location_id = NULLIF(?, '')::uuid, brand = ?, model = ?, spec_summary = ?,
-		    purchase_price_cents = ?, lease_monthly_cents = ?, notes = ?, version = version + 1, updated_at = ?
+		    purchase_price_cents = ?, salvage_value_cents = ?, useful_life_months = ?, lease_monthly_cents = ?,
+		    purchase_date = NULLIF(?, '')::date, warranty_expires_at = NULLIF(?, '')::date,
+		    last_audited_at = ?, notes = ?, version = version + 1, updated_at = ?
 		WHERE id = ? AND version = ? AND archived_at IS NULL
 	`, a.Name, a.CategoryID, a.OwnershipType, a.UsageStatus, a.HealthStatus, a.LifecycleStatus,
 		a.HolderUserID, a.CustodianUserID, a.DepartmentTeamID, a.LocationID, a.Brand, a.Model, a.SpecSummary,
-		a.PurchasePriceCents, a.LeaseMonthlyCents, a.Notes, a.UpdatedAt, a.ID, expectedVersion)
+		a.PurchasePriceCents, a.SalvageValueCents, a.UsefulLifeMonths, a.LeaseMonthlyCents,
+		a.PurchaseDate, a.WarrantyExpiresAt, a.LastAuditedAt, a.Notes, a.UpdatedAt, a.ID, expectedVersion)
 	if res.Error != nil {
 		return domain.Asset{}, mapPGErr(res.Error)
 	}
@@ -448,27 +481,46 @@ func (r *Repository) ImportIdentifierStock(ctx context.Context, batchID string, 
 
 func (r *Repository) BindIdentifier(ctx context.Context, assetID, kind, value, printedCode string) (domain.Identifier, error) {
 	now := time.Now().UTC()
-	existing, err := r.FindActiveIdentifier(ctx, kind, value)
-	if err == nil {
-		if existing.Status == domain.IdentifierStatusBound && existing.AssetID != assetID {
-			return domain.Identifier{}, apperrors.ErrConflict
+	var out domain.Identifier
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var existing domain.Identifier
+		err := tx.Raw(`
+			SELECT id, COALESCE(asset_id::text, ''), kind, value, status, batch_id, printed_code, bound_at, voided_at, void_reason, created_at
+			FROM asset_identifiers WHERE kind = ? AND lower(value) = lower(?) AND status <> 'voided' FOR UPDATE
+		`, kind, value).Row().Scan(&existing.ID, &existing.AssetID, &existing.Kind, &existing.Value, &existing.Status, &existing.BatchID, &existing.PrintedCode, &existing.BoundAt, &existing.VoidedAt, &existing.VoidReason, &existing.CreatedAt)
+		if err == nil {
+			if existing.Status == domain.IdentifierStatusBound && existing.AssetID != assetID {
+				return apperrors.ErrConflict
+			}
+			if uerr := tx.Exec(`
+				UPDATE asset_identifiers SET asset_id = ?::uuid, status = 'bound', bound_at = ?, printed_code = COALESCE(NULLIF(?, ''), printed_code)
+				WHERE id = ?
+			`, assetID, now, printedCode, existing.ID).Error; uerr != nil {
+				return mapPGErr(uerr)
+			}
+			existing.AssetID = assetID
+			existing.Status = domain.IdentifierStatusBound
+			existing.BoundAt = &now
+			if printedCode != "" {
+				existing.PrintedCode = printedCode
+			}
+			out = existing
+			return nil
 		}
-		if err := r.db.WithContext(ctx).Exec(`
-			UPDATE asset_identifiers SET asset_id = ?::uuid, status = 'bound', bound_at = ?, printed_code = COALESCE(NULLIF(?, ''), printed_code)
-			WHERE id = ?
-		`, assetID, now, printedCode, existing.ID).Error; err != nil {
-			return domain.Identifier{}, mapPGErr(err)
+		if !errors.Is(err, gorm.ErrRecordNotFound) && !strings.Contains(err.Error(), "no rows") {
+			return err
 		}
-		return r.FindActiveIdentifier(ctx, kind, value)
-	}
-	id := uuid.NewString()
-	if err := r.db.WithContext(ctx).Exec(`
-		INSERT INTO asset_identifiers (id, asset_id, kind, value, status, printed_code, bound_at, created_at)
-		VALUES (?, ?::uuid, ?, ?, 'bound', ?, ?, ?)
-	`, id, assetID, kind, value, printedCode, now, now).Error; err != nil {
-		return domain.Identifier{}, mapPGErr(err)
-	}
-	return domain.Identifier{ID: id, AssetID: assetID, Kind: kind, Value: value, Status: domain.IdentifierStatusBound, PrintedCode: printedCode, BoundAt: &now, CreatedAt: now}, nil
+		id := uuid.NewString()
+		if ierr := tx.Exec(`
+			INSERT INTO asset_identifiers (id, asset_id, kind, value, status, printed_code, bound_at, created_at)
+			VALUES (?, ?::uuid, ?, ?, 'bound', ?, ?, ?)
+		`, id, assetID, kind, value, printedCode, now, now).Error; ierr != nil {
+			return mapPGErr(ierr)
+		}
+		out = domain.Identifier{ID: id, AssetID: assetID, Kind: kind, Value: value, Status: domain.IdentifierStatusBound, PrintedCode: printedCode, BoundAt: &now, CreatedAt: now}
+		return nil
+	})
+	return out, err
 }
 
 func (r *Repository) VoidIdentifier(ctx context.Context, id, reason string) (domain.Identifier, error) {
@@ -592,11 +644,11 @@ func (r *Repository) ListRequests(ctx context.Context, status, kind, requester, 
 			args = append(args, val)
 		}
 	}
-	add("status", status)
-	add("request_kind", kind)
-	add("requester_user_id", requester)
-	add("target_user_id", target)
-	rows, err := r.db.WithContext(ctx).Raw(requestSelectSQL+` WHERE `+strings.Join(clauses, " AND ")+` ORDER BY created_at DESC`, args...).Rows()
+	add("r.status", status)
+	add("r.request_kind", kind)
+	add("r.requester_user_id", requester)
+	add("r.target_user_id", target)
+	rows, err := r.db.WithContext(ctx).Raw(requestSelectSQL+` WHERE `+strings.Join(clauses, " AND ")+` ORDER BY r.created_at DESC`, args...).Rows()
 	if err != nil {
 		return nil, err
 	}
@@ -613,18 +665,19 @@ func (r *Repository) ListRequests(ctx context.Context, status, kind, requester, 
 }
 
 func (r *Repository) GetRequest(ctx context.Context, id string) (domain.Request, error) {
-	return scanRequest(r.db.WithContext(ctx).Raw(requestSelectSQL+` WHERE id = ?::uuid`, id).Row())
+	return scanRequest(r.db.WithContext(ctx).Raw(requestSelectSQL+` WHERE r.id = ?::uuid`, id).Row())
 }
 
 func (r *Repository) GetRequestByExternalApproval(ctx context.Context, bindingID, externalInstanceID string) (domain.Request, error) {
-	return scanRequest(r.db.WithContext(ctx).Raw(requestSelectSQL+` WHERE approval_binding_id = ?::uuid AND external_approval_id = ?`, bindingID, externalInstanceID).Row())
+	return scanRequest(r.db.WithContext(ctx).Raw(requestSelectSQL+` WHERE r.approval_binding_id = ?::uuid AND r.external_approval_id = ?`, bindingID, externalInstanceID).Row())
 }
 
 func (r *Repository) ListPendingExternalApprovals(ctx context.Context, olderThan time.Duration) ([]domain.Request, error) {
 	cutoff := time.Now().UTC().Add(-olderThan)
 	rows, err := r.db.WithContext(ctx).Raw(requestSelectSQL+`
-		WHERE approval_mode = 'external' AND status = 'pending_approval' AND external_approval_id <> '' AND updated_at < ?
-		ORDER BY updated_at ASC LIMIT 100
+		WHERE r.approval_mode = 'external' AND r.status = 'pending_approval' AND r.external_approval_id <> ''
+		  AND COALESCE(r.approval_synced_at, r.updated_at) < ?
+		ORDER BY COALESCE(r.approval_synced_at, r.updated_at) ASC LIMIT 100
 	`, cutoff).Rows()
 	if err != nil {
 		return nil, err
@@ -718,47 +771,104 @@ func (r *Repository) CompleteSignoffTx(ctx context.Context, in appasset.SignoffT
 		}
 		// Atomically transfer new asset to recipient
 		if in.NewAssetID != "" {
+			var curUsage, curLifecycle string
+			if err := tx.Raw(`SELECT usage_status, lifecycle_status FROM assets WHERE id = ?::uuid AND archived_at IS NULL FOR UPDATE`, in.NewAssetID).
+				Row().Scan(&curUsage, &curLifecycle); err != nil {
+				return mapNoRows(err)
+			}
+			if curLifecycle != domain.LifecycleActive || (curUsage != domain.UsageInTransit && curUsage != domain.UsageInStock && curUsage != domain.UsageIdle) {
+				return fmt.Errorf("%w: asset is not available for handover (lifecycle=%s usage=%s)", apperrors.ErrConflict, curLifecycle, curUsage)
+			}
 			nextUsage := domain.UsageAssigned
 			if in.RequestKind == domain.RequestBorrow {
 				nextUsage = domain.UsageBorrowed
 			}
-			if err := tx.Exec(`
+			res := tx.Exec(`
 				UPDATE assets SET usage_status = ?, holder_user_id = NULLIF(?, ''), location_id = COALESCE(NULLIF(?, '')::uuid, location_id), version = version + 1, updated_at = ?
-				WHERE id = ?::uuid
-			`, nextUsage, in.TargetUserID, in.TargetLocationID, now, in.NewAssetID).Error; err != nil {
-				return err
+				WHERE id = ?::uuid AND archived_at IS NULL AND lifecycle_status = 'active'
+			`, nextUsage, in.TargetUserID, in.TargetLocationID, now, in.NewAssetID)
+			if res.Error != nil {
+				return res.Error
 			}
-			_ = tx.Exec(`
+			if res.RowsAffected == 0 {
+				return apperrors.ErrConflict
+			}
+			if err := tx.Exec(`
 				INSERT INTO asset_events (id, asset_id, event_type, actor_user_id, source, request_id, summary, created_at)
 				VALUES (?, ?::uuid, 'handover_signed', ?, 'request', ?::uuid, '完成电子签收交付', ?)
-			`, uuid.NewString(), in.NewAssetID, in.ActorUserID, in.RequestID, now).Error
-			// Prevent mid-audit false-missing flags
-			_ = tx.Exec(`
-				UPDATE asset_audit_items SET result_status = 'moved_during_audit'
-				WHERE asset_id = ?::uuid AND result_status = 'pending' AND audit_id IN (SELECT id FROM asset_audits WHERE status = 'running')
-			`, in.NewAssetID).Error
-		}
-		// Atomically reclaim old asset (for replace / return / offboarding_return)
-		if in.OldAssetID != "" && (in.RequestKind == domain.RequestReplace || in.RequestKind == domain.RequestReturn || in.RequestKind == domain.RequestOffboardingReturn) {
-			nextUsage := domain.UsageInStock
-			nextHealth := domain.HealthHealthy
-			if in.OldAssetNextStatus == "in_repair" {
-				nextHealth = domain.HealthInRepair
-			}
-			if err := tx.Exec(`
-				UPDATE assets SET usage_status = ?, health_status = ?, holder_user_id = NULL, version = version + 1, updated_at = ?
-				WHERE id = ?::uuid
-			`, nextUsage, nextHealth, now, in.OldAssetID).Error; err != nil {
+			`, uuid.NewString(), in.NewAssetID, in.ActorUserID, in.RequestID, now).Error; err != nil {
 				return err
 			}
-			_ = tx.Exec(`
-				INSERT INTO asset_events (id, asset_id, event_type, actor_user_id, source, request_id, summary, created_at)
-				VALUES (?, ?::uuid, 'reclaimed_signed', ?, 'request', ?::uuid, '完成旧设备收回签收', ?)
-			`, uuid.NewString(), in.OldAssetID, in.ActorUserID, in.RequestID, now).Error
-			_ = tx.Exec(`
+			if err := tx.Exec(`
 				UPDATE asset_audit_items SET result_status = 'moved_during_audit'
 				WHERE asset_id = ?::uuid AND result_status = 'pending' AND audit_id IN (SELECT id FROM asset_audits WHERE status = 'running')
-			`, in.OldAssetID).Error
+			`, in.NewAssetID).Error; err != nil {
+				return err
+			}
+		}
+		// Atomically apply old asset lifecycle transition (replace / return / offboarding_return / transfer / repair / scrap)
+		if in.OldAssetID != "" {
+			var curLifecycle string
+			if err := tx.Raw(`SELECT lifecycle_status FROM assets WHERE id = ?::uuid AND archived_at IS NULL FOR UPDATE`, in.OldAssetID).
+				Row().Scan(&curLifecycle); err != nil {
+				return mapNoRows(err)
+			}
+			if curLifecycle == domain.LifecycleDisposed {
+				return fmt.Errorf("%w: asset is already disposed", apperrors.ErrConflict)
+			}
+			switch in.RequestKind {
+			case domain.RequestReplace, domain.RequestReturn, domain.RequestOffboardingReturn:
+				nextUsage := domain.UsageInStock
+				nextHealth := domain.HealthHealthy
+				nextLifecycle := domain.LifecycleActive
+				if in.OldAssetNextStatus == "in_repair" {
+					nextHealth = domain.HealthInRepair
+				} else if in.OldAssetNextStatus == "disposed" {
+					nextLifecycle = domain.LifecycleDisposed
+					nextUsage = domain.UsageIdle
+				}
+				if err := tx.Exec(`
+					UPDATE assets SET usage_status = ?, health_status = ?, lifecycle_status = ?, holder_user_id = NULL, version = version + 1, updated_at = ?
+					WHERE id = ?::uuid AND archived_at IS NULL
+				`, nextUsage, nextHealth, nextLifecycle, now, in.OldAssetID).Error; err != nil {
+					return err
+				}
+			case domain.RequestTransfer:
+				if err := tx.Exec(`
+					UPDATE assets SET usage_status = 'assigned', holder_user_id = NULLIF(?, ''), location_id = COALESCE(NULLIF(?, '')::uuid, location_id), version = version + 1, updated_at = ?
+					WHERE id = ?::uuid AND archived_at IS NULL
+				`, in.TargetUserID, in.TargetLocationID, now, in.OldAssetID).Error; err != nil {
+					return err
+				}
+			case domain.RequestRepair:
+				if err := tx.Exec(`
+					UPDATE assets SET health_status = 'in_repair', version = version + 1, updated_at = ?
+					WHERE id = ?::uuid AND archived_at IS NULL
+				`, now, in.OldAssetID).Error; err != nil {
+					return err
+				}
+			case domain.RequestScrap:
+				if err := tx.Exec(`
+					UPDATE assets SET lifecycle_status = 'disposed', usage_status = 'idle', holder_user_id = NULL, version = version + 1, updated_at = ?
+					WHERE id = ?::uuid AND archived_at IS NULL
+				`, now, in.OldAssetID).Error; err != nil {
+					return err
+				}
+			}
+			if in.RequestKind != domain.RequestClaim && in.RequestKind != domain.RequestBorrow {
+				if err := tx.Exec(`
+					INSERT INTO asset_events (id, asset_id, event_type, actor_user_id, source, request_id, summary, created_at)
+					VALUES (?, ?::uuid, 'reclaimed_signed', ?, 'request', ?::uuid, '完成旧设备流转/签收', ?)
+				`, uuid.NewString(), in.OldAssetID, in.ActorUserID, in.RequestID, now).Error; err != nil {
+					return err
+				}
+				if err := tx.Exec(`
+					UPDATE asset_audit_items SET result_status = 'moved_during_audit'
+					WHERE asset_id = ?::uuid AND result_status = 'pending' AND audit_id IN (SELECT id FROM asset_audits WHERE status = 'running')
+				`, in.OldAssetID).Error; err != nil {
+					return err
+				}
+			}
 		}
 		return nil
 	})
@@ -873,7 +983,9 @@ func (r *Repository) CreateContract(ctx context.Context, c domain.Contract) (dom
 			return mapPGErr(err)
 		}
 		for _, aid := range c.AssetIDs {
-			_ = tx.Exec(`INSERT INTO asset_contract_assets (contract_id, asset_id) VALUES (?::uuid, ?::uuid) ON CONFLICT DO NOTHING`, c.ID, aid).Error
+			if err := tx.Exec(`INSERT INTO asset_contract_assets (contract_id, asset_id) VALUES (?::uuid, ?::uuid) ON CONFLICT DO NOTHING`, c.ID, aid).Error; err != nil {
+				return mapPGErr(err)
+			}
 		}
 		return nil
 	})
@@ -901,9 +1013,13 @@ func (r *Repository) UpdateContract(ctx context.Context, c domain.Contract) (dom
 			return apperrors.ErrNotFound
 		}
 		if c.AssetIDs != nil {
-			_ = tx.Exec(`DELETE FROM asset_contract_assets WHERE contract_id = ?::uuid`, c.ID).Error
+			if err := tx.Exec(`DELETE FROM asset_contract_assets WHERE contract_id = ?::uuid`, c.ID).Error; err != nil {
+				return err
+			}
 			for _, aid := range c.AssetIDs {
-				_ = tx.Exec(`INSERT INTO asset_contract_assets (contract_id, asset_id) VALUES (?::uuid, ?::uuid) ON CONFLICT DO NOTHING`, c.ID, aid).Error
+				if err := tx.Exec(`INSERT INTO asset_contract_assets (contract_id, asset_id) VALUES (?::uuid, ?::uuid) ON CONFLICT DO NOTHING`, c.ID, aid).Error; err != nil {
+					return mapPGErr(err)
+				}
 			}
 		}
 		return nil
@@ -1019,18 +1135,47 @@ func (r *Repository) UpdateAudit(ctx context.Context, a domain.Audit) (domain.Au
 	return a, nil
 }
 
-func (r *Repository) FreezeAuditBaselineTx(ctx context.Context, auditID string, _ map[string]any, _ []string, _ time.Time) (int, error) {
+func (r *Repository) FreezeAuditBaselineTx(ctx context.Context, auditID string, scope map[string]any, enabledTracks []string, now time.Time) (int, error) {
 	var inserted int64
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// Strictly exclude tracking_mode='bulk' (consumables) from per-item audits!
+		lockRes := tx.Exec(`
+			UPDATE asset_audits SET status = 'running', baseline_frozen_at = ?, updated_at = ?
+			WHERE id = ?::uuid AND status = 'draft'
+		`, now, now, auditID)
+		if lockRes.Error != nil {
+			return lockRes.Error
+		}
+		if lockRes.RowsAffected == 0 {
+			return fmt.Errorf("%w: audit is not in draft status", apperrors.ErrConflict)
+		}
+		clauses := []string{"archived_at IS NULL", "lifecycle_status <> 'disposed'", "tracking_mode <> 'bulk'"}
+		args := []any{auditID}
+		if len(enabledTracks) > 0 {
+			clauses = append(clauses, "audit_track IN ?")
+			args = append(args, enabledTracks)
+		}
+		if scope != nil {
+			if locID, ok := scope["locationId"].(string); ok && strings.TrimSpace(locID) != "" {
+				clauses = append(clauses, "location_id = ?::uuid")
+				args = append(args, strings.TrimSpace(locID))
+			}
+			if deptID, ok := scope["departmentTeamId"].(string); ok && strings.TrimSpace(deptID) != "" {
+				clauses = append(clauses, "department_team_id = ?")
+				args = append(args, strings.TrimSpace(deptID))
+			}
+			if catID, ok := scope["categoryId"].(string); ok && strings.TrimSpace(catID) != "" {
+				clauses = append(clauses, "category_id = ?::uuid")
+				args = append(args, strings.TrimSpace(catID))
+			}
+		}
 		res := tx.Exec(`
 			INSERT INTO asset_audit_items (id, audit_id, asset_id, audit_track, expected_holder_user_id, expected_location_id, expected_snapshot, result_status)
 			SELECT gen_random_uuid(), ?::uuid, id, audit_track, holder_user_id, location_id,
 			       jsonb_build_object('assetCode', asset_code, 'name', name, 'usageStatus', usage_status), 'pending'
 			FROM assets
-			WHERE archived_at IS NULL AND lifecycle_status <> 'disposed' AND tracking_mode <> 'bulk'
+			WHERE `+strings.Join(clauses, " AND ")+`
 			ON CONFLICT (audit_id, asset_id) DO NOTHING
-		`, auditID)
+		`, args...)
 		inserted = res.RowsAffected
 		return res.Error
 	})
@@ -1115,15 +1260,16 @@ func (r *Repository) CreateSurplusAuditItem(ctx context.Context, it domain.Audit
 // --- Helpers ---
 
 const requestSelectSQL = `
-	SELECT id, request_no, request_kind, status, requester_user_id,
-	       COALESCE(target_user_id, ''), COALESCE(target_location_id::text, ''),
-	       COALESCE(old_asset_id::text, ''), COALESCE(new_asset_id::text, ''),
-	       COALESCE(requested_category_id::text, ''), expected_return_at, reason, accessories_spec,
-	       approval_mode, COALESCE(approval_binding_id::text, ''), external_approval_id, approval_status,
-	       COALESCE(approver_user_id, ''), approval_comment, approved_at, approval_synced_at,
-	       signoff_token_hash, signoff_expires_at, repair_cost_cents, vendor_name, metadata,
-	       version, created_at, updated_at
-	FROM asset_requests`
+	SELECT r.id, r.request_no, r.request_kind, r.status, r.requester_user_id,
+	       COALESCE(r.target_user_id, ''), COALESCE(r.target_location_id::text, ''),
+	       COALESCE(r.old_asset_id::text, ''), COALESCE(r.new_asset_id::text, ''),
+	       COALESCE(r.requested_category_id::text, ''), COALESCE(c.name, ''), r.expected_return_at, r.reason, r.accessories_spec,
+	       r.approval_mode, COALESCE(r.approval_binding_id::text, ''), r.external_approval_id, r.approval_status,
+	       COALESCE(r.approver_user_id, ''), r.approval_comment, r.approved_at, r.approval_synced_at,
+	       r.signoff_token_hash, r.signoff_expires_at, r.repair_cost_cents, r.vendor_name, r.metadata,
+	       r.version, r.created_at, r.updated_at
+	FROM asset_requests r
+	LEFT JOIN asset_categories c ON c.id = r.requested_category_id`
 
 type sc interface{ Scan(dest ...any) error }
 
@@ -1165,7 +1311,7 @@ func scanRequest(row sc) (domain.Request, error) {
 	var accRaw, metaRaw []byte
 	if err := row.Scan(&r.ID, &r.RequestNo, &r.RequestKind, &r.Status, &r.RequesterUserID,
 		&r.TargetUserID, &r.TargetLocationID, &r.OldAssetID, &r.NewAssetID,
-		&r.RequestedCategoryID, &r.ExpectedReturnAt, &r.Reason, &accRaw,
+		&r.RequestedCategoryID, &r.RequestedCategoryName, &r.ExpectedReturnAt, &r.Reason, &accRaw,
 		&r.ApprovalMode, &r.ApprovalBindingID, &r.ExternalApprovalID, &r.ApprovalStatus,
 		&r.ApproverUserID, &r.ApprovalComment, &r.ApprovedAt, &r.ApprovalSyncedAt,
 		&r.SignoffTokenHash, &r.SignoffExpiresAt, &r.RepairCostCents, &r.VendorName, &metaRaw,

@@ -132,14 +132,23 @@ func (r *Repository) UpdateBindingHealth(ctx context.Context, id, status string,
 }
 
 func (r *Repository) DeleteBinding(ctx context.Context, id string) error {
-	res := r.db.WithContext(ctx).Exec(`DELETE FROM collaboration_bindings WHERE id = ?`, id)
-	if res.Error != nil {
-		return fmt.Errorf("delete collaboration binding: %w", res.Error)
-	}
-	if res.RowsAffected == 0 {
-		return apperrors.ErrNotFound
-	}
-	return nil
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec(`
+			UPDATE asset_approval_rules
+			SET approval_mode = 'soha_native', binding_id = NULL, external_template_code = '', updated_at = now()
+			WHERE binding_id = ?::uuid
+		`, id).Error; err != nil {
+			return fmt.Errorf("reset asset approval rules for deleted binding: %w", err)
+		}
+		res := tx.Exec(`DELETE FROM collaboration_bindings WHERE id = ?`, id)
+		if res.Error != nil {
+			return fmt.Errorf("delete collaboration binding: %w", res.Error)
+		}
+		if res.RowsAffected == 0 {
+			return apperrors.ErrNotFound
+		}
+		return nil
+	})
 }
 
 func (r *Repository) RecordWebhookEvent(ctx context.Context, providerID, bindingID, eventID, kind string, payload []byte) (alreadyProcessed bool, err error) {
@@ -158,6 +167,13 @@ func (r *Repository) RecordWebhookEvent(ctx context.Context, providerID, binding
 		return false, fmt.Errorf("record webhook event: %w", err)
 	}
 	return false, nil
+}
+
+func (r *Repository) DeleteWebhookEvent(ctx context.Context, providerID, bindingID, eventID string) error {
+	return r.db.WithContext(ctx).Exec(`
+		DELETE FROM collaboration_webhook_events
+		WHERE provider_id = ? AND binding_id = ? AND event_id = ?
+	`, providerID, bindingID, eventID).Error
 }
 
 func (r *Repository) ListApprovalRules(ctx context.Context) ([]domain.ApprovalRule, error) {

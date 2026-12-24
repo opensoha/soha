@@ -60,6 +60,10 @@ func (r *fakeCollabRepo) RecordWebhookEvent(_ context.Context, providerID, bindi
 	r.seen[k] = true
 	return false, nil
 }
+func (r *fakeCollabRepo) DeleteWebhookEvent(_ context.Context, providerID, bindingID, eventID string) error {
+	delete(r.seen, providerID+":"+bindingID+":"+eventID)
+	return nil
+}
 func (r *fakeCollabRepo) ListApprovalRules(context.Context) ([]domain.ApprovalRule, error) {
 	return r.rules, nil
 }
@@ -124,8 +128,7 @@ func TestRegistryHotSwapAndWebhookDedupeAndReconciler(t *testing.T) {
 			},
 		},
 	}
-	managed := reg.Managed()
-	if err := managed.Switch("1.0.0", ext, nil); err != nil {
+	if err := reg.RegisterPlugin(ext); err != nil {
 		t.Fatal(err)
 	}
 	if len(reg.List()) != 2 {
@@ -159,11 +162,5 @@ func TestRegistryHotSwapAndWebhookDedupeAndReconciler(t *testing.T) {
 	updated, err := svc.ReconcilePendingApprovals(context.Background(), 2*time.Minute)
 	if err != nil || updated != 1 || len(sink.events) != 2 {
 		t.Fatalf("expected reconciler to update 1 record (total 2 events), got updated=%d total=%d err=%v", updated, len(sink.events), err)
-	}
-
-	// Hot unregister removes plugin provider
-	managed.Remove("plugin:wecom")
-	if len(reg.List()) != 1 {
-		t.Fatalf("expected 1 provider after unregister, got %d", len(reg.List()))
 	}
 }

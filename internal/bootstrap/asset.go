@@ -3,8 +3,6 @@ package bootstrap
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -26,7 +24,7 @@ func wireAsset(deps *apiroutes.Dependencies, cfg cfgpkg.Config, db *gorm.DB, rep
 	opts := []appasset.Option{
 		appasset.WithAuditRecorder(core.auditService),
 		appasset.WithPublicBaseURL(core.runtimeConfigService.AccessURL()),
-		appasset.WithBlobStore(newLocalAssetBlobStore(filepath.Join(os.TempDir(), "soha-asset-evidence"))),
+		appasset.WithBlobStore(newPGAssetBlobStore(db)),
 	}
 	if collab != nil {
 		opts = append(opts, appasset.WithCollaboration(collab))
@@ -104,45 +102,47 @@ func (a assetTerminalAdapter) RevokeOrIsolateDevice(ctx context.Context, deviceI
 	return err
 }
 
-type localAssetBlobStore struct {
-	root string
+type pgAssetBlobStore struct {
+	db *gorm.DB
 }
 
-func newLocalAssetBlobStore(root string) localAssetBlobStore {
-	return localAssetBlobStore{root: filepath.Clean(root)}
+func newPGAssetBlobStore(db *gorm.DB) pgAssetBlobStore {
+	return pgAssetBlobStore{db: db}
 }
 
-func (s localAssetBlobStore) resolve(key string) (string, error) {
-	cleaned := filepath.Clean("/" + strings.TrimSpace(key))
-	target := filepath.Join(s.root, strings.TrimPrefix(cleaned, "/"))
-	if !strings.HasPrefix(target, s.root+string(filepath.Separator)) && target != s.root {
-		return "", fmt.Errorf("%w: invalid blob key", apperrors.ErrInvalidArgument)
+func (s pgAssetBlobStore) PutObject(ctx context.Context, key, contentType string, data []byte) error {
+	cleanKey := strings.TrimPrefix(strings.TrimSpace(key), "/")
+	if cleanKey == "" || strings.Contains(cleanKey, "..") {
+		return fmt.Errorf("%w: invalid blob key", apperrors.ErrInvalidArgument)
 	}
-	return target, nil
+	if s.db == nil {
+		return fmt.Errorf("%w: evidence store unavailable", apperrors.ErrServiceUnavailable)
+	}
+	return s.db.WithContext(ctx).Exec(`
+		INSERT INTO public.asset_evidence_blobs (object_key, content_type, data, created_at)
+		VALUES (?, ?, ?, now())
+		ON CONFLICT (object_key) DO UPDATE SET
+			content_type = EXCLUDED.content_type,
+			data = EXCLUDED.data,
+			created_at = now()
+	`, cleanKey, contentType, data).Error
 }
 
-func (s localAssetBlobStore) PutObject(_ context.Context, key, _ string, data []byte) error {
-	target, err := s.resolve(key)
-	if err != nil {
-		return err
+func (s pgAssetBlobStore) GetObject(ctx context.Context, key string) ([]byte, error) {
+	cleanKey := strings.TrimPrefix(strings.TrimSpace(key), "/")
+	if cleanKey == "" || strings.Contains(cleanKey, "..") {
+		return nil, fmt.Errorf("%w: invalid blob key", apperrors.ErrInvalidArgument)
 	}
-	if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
-		return err
+	if s.db == nil {
+		return nil, fmt.Errorf("%w: evidence store unavailable", apperrors.ErrServiceUnavailable)
 	}
-	return os.WriteFile(target, data, 0o600)
-}
-
-func (s localAssetBlobStore) GetObject(_ context.Context, key string) ([]byte, error) {
-	target, err := s.resolve(key)
-	if err != nil {
-		return nil, err
+	var data []byte
+	res := s.db.WithContext(ctx).Raw(`SELECT data FROM public.asset_evidence_blobs WHERE object_key = ?`, cleanKey).Scan(&data)
+	if res.Error != nil {
+		return nil, res.Error
 	}
-	data, err := os.ReadFile(target)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, fmt.Errorf("%w: evidence object %q", apperrors.ErrNotFound, key)
-		}
-		return nil, err
+	if res.RowsAffected == 0 {
+		return nil, fmt.Errorf("%w: evidence object %q", apperrors.ErrNotFound, key)
 	}
 	return data, nil
 }

@@ -59,3 +59,11 @@ BEGIN
             FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
     END IF;
 END $$;
+
+-- Batch 3 audit hardening: durable PostgreSQL storage for asset signoff signatures, receipts, and audit photos.
+CREATE TABLE IF NOT EXISTS public.asset_evidence_blobs (
+    object_key   text PRIMARY KEY,
+    content_type text NOT NULL,
+    data         bytea NOT NULL,
+    created_at   timestamptz NOT NULL DEFAULT now()
+);

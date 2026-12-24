@@ -11,8 +11,10 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	domain "github.com/opensoha/soha/internal/domain/collaboration"
 )
@@ -96,8 +98,12 @@ func TestFeishuWebhookChallengeDecryptAndRejectBadSig(t *testing.T) {
 		Secrets: map[string]string{"primary": "enc-secret-key"},
 	}
 
-	// 1. URL verification challenge (plaintext)
-	chal, err := provider.VerifyAndParseWebhook(t.Context(), binding, domain.WebhookRawRequest{
+	// 1. URL verification challenge (plaintext on token-only binding)
+	tokenOnlyBinding := domain.BindingContext{
+		BindingID: "b1-tok", ProviderID: "feishu",
+		Config: map[string]string{"verificationToken": "tok-ok"},
+	}
+	chal, err := provider.VerifyAndParseWebhook(t.Context(), tokenOnlyBinding, domain.WebhookRawRequest{
 		Method: http.MethodPost,
 		Body:   []byte(`{"type":"url_verification","challenge":"hello-123","token":"tok-ok"}`),
 	})
@@ -109,7 +115,7 @@ func TestFeishuWebhookChallengeDecryptAndRejectBadSig(t *testing.T) {
 	plain := []byte(`{"header":{"event_id":"ev-99","event_type":"approval_instance","token":"tok-ok"},"event":{"instance_code":"inst_99","status":"APPROVED","open_id":"ou_mgr"}}`)
 	enc := encryptForTest(t, plain, "enc-secret-key")
 	rawBody, _ := json.Marshal(map[string]string{"encrypt": enc})
-	ts, nonce := "1700000000", "nonce-1"
+	ts, nonce := strconv.FormatInt(time.Now().UTC().Unix(), 10), "nonce-1"
 	sum := sha256.Sum256([]byte(ts + nonce + "enc-secret-key" + string(rawBody)))
 	sig := hex.EncodeToString(sum[:])
 
@@ -124,6 +130,30 @@ func TestFeishuWebhookChallengeDecryptAndRejectBadSig(t *testing.T) {
 	})
 	if err != nil || len(res.Events) != 1 || res.Events[0].ApprovalState != domain.ApprovalApproved || res.Events[0].EventID != "ev-99" {
 		t.Fatalf("encrypted webhook = %+v, err=%v", res, err)
+	}
+
+	// 2b. Reject plaintext event when encryptKey is configured
+	if _, err := provider.VerifyAndParseWebhook(t.Context(), binding, domain.WebhookRawRequest{
+		Method: http.MethodPost,
+		Body:   plain,
+	}); err == nil {
+		t.Fatal("expected plaintext event rejection when encryptKey configured")
+	}
+
+	// 2c. Reject encrypted event with missing signature headers
+	if _, err := provider.VerifyAndParseWebhook(t.Context(), binding, domain.WebhookRawRequest{
+		Method: http.MethodPost,
+		Body:   rawBody,
+	}); err == nil {
+		t.Fatal("expected missing signature headers rejection")
+	}
+
+	// 2d. Reject webhook when neither verificationToken nor encryptKey is configured
+	if _, err := provider.VerifyAndParseWebhook(t.Context(), domain.BindingContext{BindingID: "b2", ProviderID: "feishu"}, domain.WebhookRawRequest{
+		Method: http.MethodPost,
+		Body:   plain,
+	}); err == nil {
+		t.Fatal("expected unauthenticated webhook rejection")
 	}
 
 	// 3. Reject invalid signature

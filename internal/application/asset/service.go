@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/csv"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -23,7 +22,6 @@ type Service struct {
 	collab      CollaborationPort
 	blobs       EvidenceBlobStore
 	terminals   TerminalDevicesPort
-	compute     ComputeTopologyPort
 	audit       AuditRecorder
 	publicBase  string
 	now         func() time.Time
@@ -34,10 +32,7 @@ type Option func(*Service)
 func WithCollaboration(c CollaborationPort) Option { return func(s *Service) { s.collab = c } }
 func WithBlobStore(b EvidenceBlobStore) Option     { return func(s *Service) { s.blobs = b } }
 func WithTerminals(t TerminalDevicesPort) Option   { return func(s *Service) { s.terminals = t } }
-func WithComputeTopology(c ComputeTopologyPort) Option {
-	return func(s *Service) { s.compute = c }
-}
-func WithAuditRecorder(a AuditRecorder) Option { return func(s *Service) { s.audit = a } }
+func WithAuditRecorder(a AuditRecorder) Option     { return func(s *Service) { s.audit = a } }
 func WithPublicBaseURL(u string) Option {
 	return func(s *Service) { s.publicBase = strings.TrimRight(strings.TrimSpace(u), "/") }
 }
@@ -230,8 +225,41 @@ func (s *Service) UpdateCategory(ctx context.Context, p domainidentity.Principal
 	if err := s.requirePermission(ctx, p, appaccess.PermAssetAssetsManage); err != nil {
 		return domainasset.Category{}, err
 	}
-	input.ID = strings.TrimSpace(id)
-	return s.repo.UpdateCategory(ctx, input)
+	targetID := strings.TrimSpace(id)
+	cats, err := s.repo.ListCategories(ctx)
+	if err != nil {
+		return domainasset.Category{}, err
+	}
+	var current *domainasset.Category
+	for i := range cats {
+		if cats[i].ID == targetID {
+			current = &cats[i]
+			break
+		}
+	}
+	if current == nil {
+		return domainasset.Category{}, apperrors.ErrNotFound
+	}
+	current.Name = firstNonEmpty(input.Name, current.Name)
+	if strings.TrimSpace(input.DefaultTrackingMode) != "" {
+		if !domainasset.ValidTrackingMode(input.DefaultTrackingMode) {
+			return domainasset.Category{}, fmt.Errorf("%w: invalid tracking mode", apperrors.ErrInvalidArgument)
+		}
+		current.DefaultTrackingMode = input.DefaultTrackingMode
+	}
+	if strings.TrimSpace(input.DefaultAuditTrack) != "" {
+		if !domainasset.ValidAuditTrack(input.DefaultAuditTrack) {
+			return domainasset.Category{}, fmt.Errorf("%w: invalid audit track", apperrors.ErrInvalidArgument)
+		}
+		current.DefaultAuditTrack = input.DefaultAuditTrack
+	}
+	if input.AttributeSchema != nil {
+		current.AttributeSchema = input.AttributeSchema
+	}
+	if input.SortOrder != 0 {
+		current.SortOrder = input.SortOrder
+	}
+	return s.repo.UpdateCategory(ctx, *current)
 }
 
 func (s *Service) DeleteCategory(ctx context.Context, p domainidentity.Principal, id string) error {
@@ -251,8 +279,8 @@ func (s *Service) ListLocations(ctx context.Context, p domainidentity.Principal)
 }
 
 func (s *Service) GetLocationByQR(ctx context.Context, p domainidentity.Principal, qrCode string) (domainasset.Location, []domainasset.Asset, error) {
-	if p.UserID == "" {
-		return domainasset.Location{}, nil, apperrors.ErrUnauthorized
+	if err := s.requirePermission(ctx, p, appaccess.PermAssetAssetsView); err != nil {
+		return domainasset.Location{}, nil, err
 	}
 	loc, err := s.repo.GetLocationByQR(ctx, strings.TrimSpace(qrCode))
 	if err != nil {
@@ -301,10 +329,18 @@ func (s *Service) UpdateLocation(ctx context.Context, p domainidentity.Principal
 	current.Name = firstNonEmpty(input.Name, current.Name)
 	current.Kind = firstNonEmpty(input.Kind, current.Kind)
 	current.LocationQRCode = firstNonEmpty(input.LocationQRCode, current.LocationQRCode)
-	current.NetworkSiteID = input.NetworkSiteID
-	current.SpacemapFloorID = input.SpacemapFloorID
-	current.SpacemapPlacementID = input.SpacemapPlacementID
-	current.CustodianUserID = input.CustodianUserID
+	if input.NetworkSiteID != "" {
+		current.NetworkSiteID = input.NetworkSiteID
+	}
+	if input.SpacemapFloorID != "" {
+		current.SpacemapFloorID = input.SpacemapFloorID
+	}
+	if input.SpacemapPlacementID != "" {
+		current.SpacemapPlacementID = input.SpacemapPlacementID
+	}
+	if input.CustodianUserID != "" {
+		current.CustodianUserID = input.CustodianUserID
+	}
 	return s.repo.UpdateLocation(ctx, current)
 }
 
@@ -427,6 +463,10 @@ func (s *Service) UpdateAsset(ctx context.Context, p domainidentity.Principal, i
 	current.UsageStatus = firstNonEmpty(input.UsageStatus, current.UsageStatus)
 	current.HealthStatus = firstNonEmpty(input.HealthStatus, current.HealthStatus)
 	current.LifecycleStatus = firstNonEmpty(input.LifecycleStatus, current.LifecycleStatus)
+	if !domainasset.ValidOwnership(current.OwnershipType) || !domainasset.ValidUsageStatus(current.UsageStatus) ||
+		!domainasset.ValidHealthStatus(current.HealthStatus) || !domainasset.ValidLifecycleStatus(current.LifecycleStatus) {
+		return domainasset.Asset{}, fmt.Errorf("%w: invalid asset status", apperrors.ErrInvalidArgument)
+	}
 	current.HolderUserID = input.HolderUserID
 	current.CustodianUserID = input.CustodianUserID
 	current.DepartmentTeamID = input.DepartmentTeamID
@@ -434,10 +474,22 @@ func (s *Service) UpdateAsset(ctx context.Context, p domainidentity.Principal, i
 	current.Brand = firstNonEmpty(input.Brand, current.Brand)
 	current.Model = firstNonEmpty(input.Model, current.Model)
 	current.SpecSummary = firstNonEmpty(input.SpecSummary, current.SpecSummary)
+	if input.PurchaseDate != "" {
+		current.PurchaseDate = input.PurchaseDate
+	}
+	if input.WarrantyExpiresAt != "" {
+		current.WarrantyExpiresAt = input.WarrantyExpiresAt
+	}
 	current.Notes = input.Notes
 	if s.canViewFinancials(ctx, p) {
 		if input.PurchasePriceCents != nil {
 			current.PurchasePriceCents = input.PurchasePriceCents
+		}
+		if input.SalvageValueCents != nil {
+			current.SalvageValueCents = input.SalvageValueCents
+		}
+		if input.UsefulLifeMonths != nil {
+			current.UsefulLifeMonths = input.UsefulLifeMonths
 		}
 		if input.LeaseMonthlyCents != nil {
 			current.LeaseMonthlyCents = input.LeaseMonthlyCents
@@ -490,33 +542,93 @@ func (s *Service) ExportAssetsCSV(ctx context.Context, p domainidentity.Principa
 		return nil, err
 	}
 	canFinance := s.canViewFinancials(ctx, p)
-	items, _, err := s.repo.ListAssets(ctx, domainasset.AssetFilter{Page: 1, PageSize: 5000})
-	if err != nil {
-		return nil, err
-	}
 	var buf bytes.Buffer
 	w := csv.NewWriter(&buf)
 	header := []string{"assetCode", "name", "categoryId", "trackingMode", "ownershipType", "usageStatus", "healthStatus", "lifecycleStatus", "holderUserId", "locationId", "brand", "model"}
 	if canFinance {
 		header = append(header, "purchasePriceCents", "leaseMonthlyCents", "currency")
 	}
-	_ = w.Write(header)
-	for _, a := range items {
-		row := []string{a.AssetCode, a.Name, a.CategoryID, a.TrackingMode, a.OwnershipType, a.UsageStatus, a.HealthStatus, a.LifecycleStatus, a.HolderUserID, a.LocationID, a.Brand, a.Model}
-		if canFinance {
-			pp, lm := "", ""
-			if a.PurchasePriceCents != nil {
-				pp = fmt.Sprintf("%d", *a.PurchasePriceCents)
-			}
-			if a.LeaseMonthlyCents != nil {
-				lm = fmt.Sprintf("%d", *a.LeaseMonthlyCents)
-			}
-			row = append(row, pp, lm, a.Currency)
+	if err := w.Write(header); err != nil {
+		return nil, err
+	}
+	const batchSize = 500
+	for page := 1; ; page++ {
+		items, total, err := s.repo.ListAssets(ctx, domainasset.AssetFilter{Page: page, PageSize: batchSize})
+		if err != nil {
+			return nil, err
 		}
-		_ = w.Write(row)
+		for _, a := range items {
+			row := []string{
+				escapeCSVCell(a.AssetCode), escapeCSVCell(a.Name), escapeCSVCell(a.CategoryID),
+				escapeCSVCell(a.TrackingMode), escapeCSVCell(a.OwnershipType), escapeCSVCell(a.UsageStatus),
+				escapeCSVCell(a.HealthStatus), escapeCSVCell(a.LifecycleStatus), escapeCSVCell(a.HolderUserID),
+				escapeCSVCell(a.LocationID), escapeCSVCell(a.Brand), escapeCSVCell(a.Model),
+			}
+			if canFinance {
+				pp, lm := "", ""
+				if a.PurchasePriceCents != nil {
+					pp = fmt.Sprintf("%d", *a.PurchasePriceCents)
+				}
+				if a.LeaseMonthlyCents != nil {
+					lm = fmt.Sprintf("%d", *a.LeaseMonthlyCents)
+				}
+				row = append(row, pp, lm, escapeCSVCell(a.Currency))
+			}
+			if err := w.Write(row); err != nil {
+				return nil, err
+			}
+		}
+		if len(items) < batchSize || page*batchSize >= total {
+			break
+		}
 	}
 	w.Flush()
 	return buf.Bytes(), w.Error()
+}
+
+func escapeCSVCell(v string) string {
+	if v == "" {
+		return ""
+	}
+	switch v[0] {
+	case '=', '+', '-', '@', '\t', '\r':
+		return "'" + v
+	default:
+		return v
+	}
+}
+
+// ScanAssetForEmployee resolves an asset by code or active identifier and returns
+// a non-financial view safe for authenticated employee mobile scanning.
+func (s *Service) ScanAssetForEmployee(ctx context.Context, p domainidentity.Principal, code string) (domainasset.Asset, error) {
+	if p.UserID == "" {
+		return domainasset.Asset{}, apperrors.ErrUnauthorized
+	}
+	trimmed := strings.TrimSpace(code)
+	if trimmed == "" {
+		return domainasset.Asset{}, fmt.Errorf("%w: scan code is required", apperrors.ErrInvalidArgument)
+	}
+	assetID := ""
+	var item domainasset.Asset
+	if a, err := s.repo.GetAssetByCode(ctx, trimmed); err == nil {
+		item = a
+		assetID = a.ID
+	} else {
+		for _, kind := range []string{domainasset.IdentifierQRCode, domainasset.IdentifierBarcode, domainasset.IdentifierRFIDEPC, domainasset.IdentifierNFCUID, domainasset.IdentifierSerial} {
+			if ident, ierr := s.repo.FindActiveIdentifier(ctx, kind, trimmed); ierr == nil && ident.AssetID != "" {
+				if a, aerr := s.repo.GetAsset(ctx, ident.AssetID); aerr == nil {
+					item = a
+					assetID = a.ID
+					break
+				}
+			}
+		}
+	}
+	if assetID == "" {
+		return domainasset.Asset{}, apperrors.ErrNotFound
+	}
+	domainasset.RedactAssetFinancials(&item)
+	return item, nil
 }
 
 func (s *Service) ListAssetEvents(ctx context.Context, p domainidentity.Principal, assetID string) ([]domainasset.Event, error) {
@@ -609,7 +721,17 @@ func (s *Service) MoveConsumableStock(ctx context.Context, p domainidentity.Prin
 	if input.Delta == 0 {
 		return domainasset.ConsumableStock{}, fmt.Errorf("%w: delta must be non-zero", apperrors.ErrInvalidArgument)
 	}
-	if !slices.Contains([]string{"in", "out", "adjust", "transfer_in", "transfer_out"}, input.MovementType) {
+	switch input.MovementType {
+	case "in", "transfer_in":
+		if input.Delta < 0 {
+			return domainasset.ConsumableStock{}, fmt.Errorf("%w: %s movement requires positive delta", apperrors.ErrInvalidArgument, input.MovementType)
+		}
+	case "out", "transfer_out":
+		if input.Delta > 0 {
+			return domainasset.ConsumableStock{}, fmt.Errorf("%w: %s movement requires negative delta", apperrors.ErrInvalidArgument, input.MovementType)
+		}
+	case "adjust":
+	default:
 		return domainasset.ConsumableStock{}, fmt.Errorf("%w: invalid movement type", apperrors.ErrInvalidArgument)
 	}
 	input.OperatorUserID = p.UserID

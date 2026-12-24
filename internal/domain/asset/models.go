@@ -284,8 +284,9 @@ type Request struct {
 	TargetLocationID    string         `json:"targetLocationId,omitempty"`
 	OldAssetID          string         `json:"oldAssetId,omitempty"`
 	NewAssetID          string         `json:"newAssetId,omitempty"`
-	RequestedCategoryID string         `json:"requestedCategoryId,omitempty"`
-	ExpectedReturnAt    *time.Time     `json:"expectedReturnAt,omitempty"`
+	RequestedCategoryID   string         `json:"requestedCategoryId,omitempty"`
+	RequestedCategoryName string         `json:"requestedCategoryName,omitempty"`
+	ExpectedReturnAt      *time.Time     `json:"expectedReturnAt,omitempty"`
 	Reason              string         `json:"reason,omitempty"`
 	AccessoriesSpec     []string       `json:"accessoriesSpec,omitempty"`
 	ApprovalMode        string         `json:"approvalMode"`

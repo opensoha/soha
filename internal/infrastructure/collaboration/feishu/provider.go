@@ -6,8 +6,8 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -18,10 +18,14 @@ import (
 	"time"
 
 	domain "github.com/opensoha/soha/internal/domain/collaboration"
+	feishudir "github.com/opensoha/soha/internal/infrastructure/directoryconnector/feishu"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
-const defaultBaseURL = "https://open.feishu.cn"
+const (
+	defaultBaseURL           = "https://open.feishu.cn"
+	feishuWebhookReplayLimit = 5 * time.Minute
+)
 
 // TokenProvider resolves a Feishu tenant_access_token by reusing the existing
 // directorysync/login-provider credentials (zero duplicate AppID/Secret setup).
@@ -54,8 +58,13 @@ func WithHTTPClient(c *http.Client) Option {
 
 func NewProvider(tokenProvider TokenProvider, opts ...Option) *Provider {
 	p := &Provider{
-		baseURL:       defaultBaseURL,
-		client:        &http.Client{Timeout: 15 * time.Second},
+		baseURL: defaultBaseURL,
+		client: &http.Client{
+			Timeout: 15 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		},
 		tokenProvider: tokenProvider,
 		now:           func() time.Time { return time.Now().UTC() },
 	}
@@ -84,10 +93,29 @@ func (p *Provider) token(ctx context.Context, binding domain.BindingContext) (st
 	return p.tokenProvider(ctx, binding.DirectoryConnectionID)
 }
 
+// ValidateBaseURL enforces an HTTPS allowlist of official Feishu/Lark hosts to prevent SSRF and token exfiltration.
+func ValidateBaseURL(raw string) (string, error) {
+	trimmed := strings.TrimRight(strings.TrimSpace(raw), "/")
+	if trimmed == "" {
+		return "", nil
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return "", fmt.Errorf("%w: baseUrl must be an https URL without credentials, query, or fragment", apperrors.ErrInvalidArgument)
+	}
+	host := strings.ToLower(parsed.Hostname())
+	if host != "open.feishu.cn" && host != "open.larksuite.com" {
+		return "", fmt.Errorf("%w: baseUrl host %q is not in Feishu/Lark allowlist", apperrors.ErrInvalidArgument, host)
+	}
+	return "https://" + parsed.Host + strings.TrimRight(parsed.Path, "/"), nil
+}
+
 func (p *Provider) endpoint(binding domain.BindingContext, path string) string {
 	base := p.baseURL
 	if override := strings.TrimRight(strings.TrimSpace(binding.Config["baseUrl"]), "/"); override != "" {
-		base = override
+		if valid, err := ValidateBaseURL(override); err == nil && valid != "" {
+			base = valid
+		}
 	}
 	return base + path
 }
@@ -295,19 +323,30 @@ func (p *Provider) VerifyTemplate(ctx context.Context, binding domain.BindingCon
 }
 
 func (p *Provider) VerifyAndParseWebhook(_ context.Context, binding domain.BindingContext, raw domain.WebhookRawRequest) (domain.WebhookResult, error) {
+	encKey := strings.TrimSpace(binding.Secrets["primary"])
+	if encKey == "" {
+		encKey = strings.TrimSpace(binding.Config["encryptKey"])
+	}
+	expectedToken := firstNonEmpty(binding.Secrets["webhookVerifyKey"], binding.Config["verificationToken"])
+	if expectedToken == "" && encKey == "" {
+		return domain.WebhookResult{}, fmt.Errorf("%w: Feishu webhook requires verificationToken or encryptKey", apperrors.ErrUnauthorized)
+	}
+
 	body := raw.Body
 	var envelope struct {
 		Encrypt string `json:"encrypt"`
 	}
-	if err := json.Unmarshal(body, &envelope); err == nil && envelope.Encrypt != "" {
-		encKey := strings.TrimSpace(binding.Secrets["primary"])
-		if encKey == "" {
-			encKey = strings.TrimSpace(binding.Config["encryptKey"])
-		}
+	if err := json.Unmarshal(body, &envelope); err != nil {
+		return domain.WebhookResult{}, fmt.Errorf("%w: invalid Feishu webhook JSON", apperrors.ErrInvalidArgument)
+	}
+	if encKey != "" && envelope.Encrypt == "" {
+		return domain.WebhookResult{}, fmt.Errorf("%w: encrypted Feishu event required when encryptKey is configured", apperrors.ErrUnauthorized)
+	}
+	if envelope.Encrypt != "" {
 		if encKey == "" {
 			return domain.WebhookResult{}, fmt.Errorf("%w: encrypted Feishu event requires encrypt key", apperrors.ErrUnauthorized)
 		}
-		if err := verifyFeishuSignature(raw.Headers, raw.Body, encKey); err != nil {
+		if err := p.verifyFeishuSignature(raw.Headers, raw.Body, encKey); err != nil {
 			return domain.WebhookResult{}, err
 		}
 		decrypted, derr := decryptFeishuPayload(envelope.Encrypt, encKey)
@@ -337,10 +376,9 @@ func (p *Provider) VerifyAndParseWebhook(_ context.Context, binding domain.Bindi
 		return domain.WebhookResult{}, fmt.Errorf("%w: invalid Feishu webhook JSON", apperrors.ErrInvalidArgument)
 	}
 
-	expectedToken := firstNonEmpty(binding.Secrets["webhookVerifyKey"], binding.Config["verificationToken"])
 	if expectedToken != "" {
 		gotToken := firstNonEmpty(parsed.Header.Token, parsed.Token)
-		if gotToken != expectedToken {
+		if subtle.ConstantTimeCompare([]byte(gotToken), []byte(expectedToken)) != 1 {
 			return domain.WebhookResult{}, fmt.Errorf("%w: invalid Feishu verification token", apperrors.ErrUnauthorized)
 		}
 	}
@@ -397,7 +435,7 @@ func (p *Provider) doJSON(ctx context.Context, tok, method, endpoint string, bod
 		return err
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("feishu HTTP %d: %s", resp.StatusCode, truncate(string(data), 256))
+		return fmt.Errorf("feishu HTTP %d", resp.StatusCode)
 	}
 	if out != nil {
 		if err := json.Unmarshal(data, out); err != nil {
@@ -474,16 +512,15 @@ func mapFeishuStatus(status string) domain.ApprovalState {
 	}
 }
 
-func verifyFeishuSignature(headers map[string][]string, rawBody []byte, encryptKey string) error {
+func (p *Provider) verifyFeishuSignature(headers map[string][]string, rawBody []byte, encryptKey string) error {
 	ts := headerValue(headers, "X-Lark-Request-Timestamp")
 	nonce := headerValue(headers, "X-Lark-Request-Nonce")
 	sig := headerValue(headers, "X-Lark-Signature")
-	if ts == "" && nonce == "" && sig == "" {
-		return nil // unsigned local/test encrypted payload
+	if ts == "" || nonce == "" || sig == "" {
+		return fmt.Errorf("%w: missing Feishu signature headers", apperrors.ErrUnauthorized)
 	}
-	sum := sha256.Sum256([]byte(ts + nonce + encryptKey + string(rawBody)))
-	if !strings.EqualFold(hex.EncodeToString(sum[:]), sig) {
-		return fmt.Errorf("%w: invalid Feishu signature", apperrors.ErrUnauthorized)
+	if err := feishudir.VerifySignature(ts, nonce, encryptKey, rawBody, strings.ToLower(sig), p.now(), feishuWebhookReplayLimit); err != nil {
+		return fmt.Errorf("%w: %v", apperrors.ErrUnauthorized, err)
 	}
 	return nil
 }
@@ -511,6 +548,11 @@ func decryptFeishuPayload(encryptedBase64, encryptKey string) ([]byte, error) {
 	pad := int(plain[len(plain)-1])
 	if pad <= 0 || pad > aes.BlockSize || pad > len(plain) {
 		return nil, fmt.Errorf("invalid PKCS7 padding")
+	}
+	for i := len(plain) - pad; i < len(plain); i++ {
+		if plain[i] != byte(pad) {
+			return nil, fmt.Errorf("invalid PKCS7 padding")
+		}
 	}
 	return plain[:len(plain)-pad], nil
 }

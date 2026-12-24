@@ -2,6 +2,7 @@ package collaboration
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	domain "github.com/opensoha/soha/internal/domain/collaboration"
+	feishucollab "github.com/opensoha/soha/internal/infrastructure/collaboration/feishu"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
@@ -22,6 +24,7 @@ type Repository interface {
 	UpdateBindingHealth(context.Context, string, string, time.Time) error
 	DeleteBinding(context.Context, string) error
 	RecordWebhookEvent(ctx context.Context, providerID, bindingID, eventID, kind string, payload []byte) (alreadyProcessed bool, err error)
+	DeleteWebhookEvent(ctx context.Context, providerID, bindingID, eventID string) error
 	ListApprovalRules(context.Context) ([]domain.ApprovalRule, error)
 	UpsertApprovalRule(context.Context, domain.ApprovalRule) (domain.ApprovalRule, error)
 }
@@ -101,6 +104,19 @@ func (s *Service) GetBinding(ctx context.Context, id string) (domain.Binding, er
 	return s.repo.GetBinding(ctx, strings.TrimSpace(id))
 }
 
+func validateBindingConfig(providerID string, cfg map[string]string) error {
+	if providerID == domain.ProviderFeishu && cfg != nil {
+		if raw := strings.TrimSpace(cfg["baseUrl"]); raw != "" {
+			normalized, err := feishucollab.ValidateBaseURL(raw)
+			if err != nil {
+				return err
+			}
+			cfg["baseUrl"] = normalized
+		}
+	}
+	return nil
+}
+
 func (s *Service) CreateBinding(ctx context.Context, input domain.BindingInput) (domain.Binding, error) {
 	providerID := strings.TrimSpace(input.ProviderID)
 	provider, ok := s.registry.Get(providerID)
@@ -110,6 +126,9 @@ func (s *Service) CreateBinding(ctx context.Context, input domain.BindingInput) 
 	name := strings.TrimSpace(input.DisplayName)
 	if name == "" {
 		return domain.Binding{}, fmt.Errorf("%w: display name is required", apperrors.ErrInvalidArgument)
+	}
+	if err := validateBindingConfig(providerID, input.Config); err != nil {
+		return domain.Binding{}, err
 	}
 	enabled := true
 	if input.Enabled != nil {
@@ -142,6 +161,9 @@ func (s *Service) UpdateBinding(ctx context.Context, id string, input domain.Bin
 		current.DirectoryConnectionID = strings.TrimSpace(input.DirectoryConnectionID)
 	}
 	if input.Config != nil {
+		if err := validateBindingConfig(current.ProviderID, input.Config); err != nil {
+			return domain.Binding{}, err
+		}
 		current.Config = input.Config
 	}
 	if input.SecretRefID != "" {
@@ -278,7 +300,7 @@ func (s *Service) HandleWebhook(ctx context.Context, providerID, bindingID strin
 	if err != nil {
 		return domain.WebhookResult{}, err
 	}
-	if binding.ProviderID != strings.TrimSpace(providerID) {
+	if binding.ProviderID != strings.TrimSpace(providerID) || !binding.Enabled {
 		return domain.WebhookResult{}, apperrors.ErrNotFound
 	}
 	result, err := provider.VerifyAndParseWebhook(ctx, bctx, raw)
@@ -298,7 +320,8 @@ func (s *Service) HandleWebhook(ctx context.Context, providerID, bindingID strin
 		if ev.Kind != domain.EventKindApprovalStatusChanged && ev.Kind != domain.EventKindCardAction {
 			continue
 		}
-		dup, recErr := s.repo.RecordWebhookEvent(ctx, binding.ProviderID, binding.ID, ev.EventID, ev.Kind, raw.Body)
+		normalizedPayload, _ := json.Marshal(ev)
+		dup, recErr := s.repo.RecordWebhookEvent(ctx, binding.ProviderID, binding.ID, ev.EventID, ev.Kind, normalizedPayload)
 		if recErr != nil {
 			return domain.WebhookResult{}, recErr
 		}
@@ -307,6 +330,7 @@ func (s *Service) HandleWebhook(ctx context.Context, providerID, bindingID strin
 		}
 		if ev.Kind == domain.EventKindApprovalStatusChanged && sink != nil {
 			if err := sink.OnApprovalStatusChanged(ctx, binding.ID, ev); err != nil {
+				_ = s.repo.DeleteWebhookEvent(ctx, binding.ProviderID, binding.ID, ev.EventID)
 				return domain.WebhookResult{}, err
 			}
 		}
@@ -334,7 +358,17 @@ func (s *Service) ReconcilePendingApprovals(ctx context.Context, olderThan time.
 			slog.Warn("collaboration approval reconcile query failed", "bindingId", rec.BindingID, "instanceId", rec.ExternalInstanceID, "err", err)
 			continue
 		}
-		if snap.State == domain.ApprovalPending || snap.State == "" {
+		if snap.State == "" {
+			continue
+		}
+		if snap.State == domain.ApprovalPending {
+			_ = sink.OnApprovalStatusChanged(ctx, rec.BindingID, domain.NormalizedWebhookEvent{
+				EventID:            fmt.Sprintf("reconcile-poll:%s:%d", snap.ExternalInstanceID, s.now().Unix()),
+				Kind:               domain.EventKindApprovalStatusChanged,
+				ExternalInstanceID: snap.ExternalInstanceID,
+				ApprovalState:      domain.ApprovalPending,
+				OccurredAt:         s.now(),
+			})
 			continue
 		}
 		decidedAt := s.now()
@@ -394,14 +428,18 @@ func (s *Service) resolveBinding(ctx context.Context, id string) (domain.Binding
 	}
 	if s.secrets != nil {
 		if binding.SecretRefID != "" {
-			if val, serr := s.secrets.ResolveSecretValue(ctx, binding.SecretRefID); serr == nil {
-				bctx.Secrets["primary"] = val
+			val, serr := s.secrets.ResolveSecretValue(ctx, binding.SecretRefID)
+			if serr != nil {
+				return domain.Binding{}, nil, domain.BindingContext{}, fmt.Errorf("resolve binding secret: %w", serr)
 			}
+			bctx.Secrets["primary"] = val
 		}
 		if binding.WebhookVerifyKeyRef != "" {
-			if val, serr := s.secrets.ResolveSecretValue(ctx, binding.WebhookVerifyKeyRef); serr == nil {
-				bctx.Secrets["webhookVerifyKey"] = val
+			val, serr := s.secrets.ResolveSecretValue(ctx, binding.WebhookVerifyKeyRef)
+			if serr != nil {
+				return domain.Binding{}, nil, domain.BindingContext{}, fmt.Errorf("resolve binding webhook verify key: %w", serr)
 			}
+			bctx.Secrets["webhookVerifyKey"] = val
 		}
 	}
 	return binding, provider, bctx, nil

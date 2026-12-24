@@ -160,6 +160,7 @@ type Counts struct {
 	NetworkAccess    int
 	Heya             int
 	AIGateway        int
+	Asset            int
 }
 
 type DegradedSource struct {

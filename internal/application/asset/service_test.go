@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -439,6 +440,7 @@ func (f *fakeRepo) CreateSurplusAuditItem(_ context.Context, it domainasset.Audi
 }
 
 type fakeCollab struct {
+	mu   sync.Mutex
 	sent map[string]int
 }
 
@@ -446,11 +448,18 @@ func (c *fakeCollab) ListApprovalRules(context.Context) ([]domaincollab.Approval
 	return nil, nil
 }
 func (c *fakeCollab) SendToLocalUser(_ context.Context, userID string, _ domaincollab.UserMessage) (domaincollab.MessageReceipt, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	if c.sent == nil {
 		c.sent = map[string]int{}
 	}
 	c.sent[userID]++
 	return domaincollab.MessageReceipt{ExternalMessageID: "msg-1"}, nil
+}
+func (c *fakeCollab) SentCount(userID string) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.sent[userID]
 }
 func (c *fakeCollab) CreateApproval(context.Context, string, string, domaincollab.CreateApprovalInput) (domaincollab.ExternalApprovalRef, error) {
 	return domaincollab.ExternalApprovalRef{ExternalInstanceID: "ext-1"}, nil
@@ -641,8 +650,12 @@ func TestAuditBulkExclusionAndOneCardPerUser(t *testing.T) {
 	if len(items) != 2 {
 		t.Fatalf("expected 2 serialized items (bulk excluded), got %d", len(items))
 	}
-	if collab.sent["u1"] != 1 {
-		t.Fatalf("expected EXACTLY 1 aggregated DM card for u1, got %d", collab.sent["u1"])
+	deadline := time.Now().Add(time.Second)
+	for collab.SentCount("u1") == 0 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if got := collab.SentCount("u1"); got != 1 {
+		t.Fatalf("expected EXACTLY 1 aggregated DM card for u1, got %d", got)
 	}
 }
 
@@ -700,9 +713,63 @@ func TestDiscoveryDummySNAndEndpointIsolationAndLeaseWasteAndOffboarding(t *test
 	if err != nil || repAud.MonthlyWasteCents == nil || *repAud.MonthlyWasteCents != 30000 {
 		t.Fatalf("unexpected auditor waste report: %+v err=%v", repAud, err)
 	}
-	// Offboarding return request
-	created, err := svc.HandleDirectoryDeparture(context.Background(), "alice")
-	if err != nil || created != 1 {
-		t.Fatalf("expected 1 offboarding return request, got %d err=%v", created, err)
+}
+
+func TestAssetSecurityIDORSelfApprovalAndQRAuth(t *testing.T) {
+	repo := newFakeRepo()
+	svc, err := NewService(repo, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	employee := domainidentity.Principal{UserID: "emp-1", Roles: []string{}}
+	manager := domainidentity.Principal{UserID: "mgr-1", Roles: []string{"admin"}}
+
+	// Seed victim asset held by emp-2 and a location with QR code
+	_, _ = repo.CreateAsset(ctx, domainasset.Asset{
+		ID: "victim-laptop", AssetCode: "SOHA-V1", Name: "Victim Mac", CategoryID: "cat-1",
+		TrackingMode: domainasset.TrackingSerialized, AuditTrack: domainasset.TrackIMSelf,
+		OwnershipType: domainasset.OwnershipOwned, UsageStatus: domainasset.UsageAssigned,
+		HealthStatus: domainasset.HealthHealthy, LifecycleStatus: domainasset.LifecycleActive,
+		HolderUserID: "emp-2", Version: 1,
+	})
+	_, _ = repo.CreateLocation(ctx, domainasset.Location{ID: "loc-1", Code: "3F", Name: "3F", LocationQRCode: "LOC-3F"})
+
+	// 1. Employee cannot create offboarding_return or target another user's asset.
+	if _, err := svc.CreateRequest(ctx, employee, CreateRequestInput{
+		RequestKind: domainasset.RequestOffboardingReturn, TargetUserID: "emp-2", OldAssetID: "victim-laptop",
+	}); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("expected ErrAccessDenied on forged offboarding_return, got %v", err)
+	}
+	if _, err := svc.CreateRequest(ctx, employee, CreateRequestInput{
+		RequestKind: domainasset.RequestReturn, OldAssetID: "victim-laptop",
+	}); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("expected ErrAccessDenied on other user's asset return, got %v", err)
+	}
+
+	// 2. Manager cannot approve their own request.
+	ownReq, err := svc.CreateRequest(ctx, manager, CreateRequestInput{
+		RequestKind: domainasset.RequestClaim, Reason: "need laptop", SubmitImmediately: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.ApproveRequest(ctx, manager, ownReq.ID, "approve", "self"); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("expected ErrAccessDenied on self-approval, got %v", err)
+	}
+
+	// 3. Employee without asset.assets.view cannot enumerate GetLocationByQR or GetAudit.
+	if _, _, err := svc.GetLocationByQR(ctx, employee, "LOC-3F"); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("expected ErrAccessDenied on GetLocationByQR, got %v", err)
+	}
+	_, _ = repo.CreateAudit(ctx, domainasset.Audit{ID: "au-1", Title: "Q4", Status: domainasset.AuditStatusRunning})
+	if _, err := svc.GetAudit(ctx, employee, "au-1"); !errors.Is(err, apperrors.ErrAccessDenied) {
+		t.Fatalf("expected ErrAccessDenied on GetAudit, got %v", err)
+	}
+
+	// 4. Employee scan returns redacted asset view.
+	scanned, err := svc.ScanAssetForEmployee(ctx, employee, "SOHA-V1")
+	if err != nil || !scanned.FinancialRedacted || scanned.PurchasePriceCents != nil {
+		t.Fatalf("expected redacted employee scan, got %+v err=%v", scanned, err)
 	}
 }

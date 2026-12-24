@@ -505,6 +505,7 @@ func (h *AssetHandler) FulfillRequest(c *gin.Context) {
 }
 
 func (h *AssetHandler) SignoffRequest(c *gin.Context) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 2<<20)
 	var body appasset.SignoffSubmitInput
 	if err := c.ShouldBindJSON(&body); err != nil {
 		apiresponse.Error(c, http.StatusBadRequest, "invalid_argument", "invalid asset payload")
@@ -633,6 +634,7 @@ func (h *AssetHandler) VerifyAuditQR(c *gin.Context) {
 }
 
 func (h *AssetHandler) VerifyAuditRoom(c *gin.Context) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 4<<20)
 	var body struct {
 		LocationQRCode      string   `json:"locationQrCode"`
 		ConfirmedAssetIDs   []string `json:"confirmedAssetIds"`
@@ -755,6 +757,15 @@ func (h *AssetHandler) LeaseWasteReport(c *gin.Context) {
 
 // --- Portal "My Assets" ---
 
+func (h *AssetHandler) ScanMyPortalAsset(c *gin.Context) {
+	item, err := h.service.ScanAssetForEmployee(c.Request.Context(), principal(c), c.Query("code"))
+	if err != nil {
+		writeError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": item})
+}
+
 func (h *AssetHandler) GetMyPortalAssets(c *gin.Context) {
 	res, err := h.service.GetMyPortalAssets(c.Request.Context(), principal(c))
 	if err != nil {
@@ -765,6 +776,7 @@ func (h *AssetHandler) GetMyPortalAssets(c *gin.Context) {
 }
 
 func (h *AssetHandler) SelfConfirmPortalAuditItem(c *gin.Context) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 4<<20)
 	var body struct {
 		AuditItemID  string `json:"auditItemId"`
 		ResultStatus string `json:"resultStatus"`
