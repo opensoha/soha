@@ -197,7 +197,7 @@ func TestPostgresMigrationsAndAssetCollaborationFlows(t *testing.T) {
 		ActorUserID:     "alice",
 		Signoff: domain.Signoff{
 			ID: uuid.NewString(), RequestID: req.ID, AssetID: assetA.ID,
-			SignoffKind: "handover", SignerUserID: "alice",
+			SignoffKind: "receive", SignerUserID: "alice",
 			SignatureBlobKey: "sig/1.png", ReceiptPDFBlobKey: "pdf/1.pdf",
 			PayloadSHA256: "deadbeef", SignedAt: time.Now().UTC(),
 		},
@@ -240,7 +240,7 @@ func TestPostgresMigrationsAndAssetCollaborationFlows(t *testing.T) {
 	require.NoError(t, err)
 	_, err = collabRepo.UpsertApprovalRule(ctx, domaincollab.ApprovalRule{
 		RequestKind: domain.RequestBorrow, ApprovalMode: domain.ApprovalModeExternal,
-		BindingID: binding.ID, RequireSignoff: true,
+		BindingID: binding.ID, ExternalTemplateCode: "tpl-borrow", RequireSignoff: true,
 	})
 	require.NoError(t, err)
 	dup, err := collabRepo.RecordWebhookEvent(ctx, "feishu", binding.ID, "evt-1", "approval", []byte(`{"ok":true}`))

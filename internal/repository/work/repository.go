@@ -494,6 +494,7 @@ func projectEntity(tx *gorm.DB, record domainwork.SyncEventRecord) error {
 			ON CONFLICT (user_id, external_session_id) DO UPDATE
 			SET title = CASE WHEN EXCLUDED.title <> '' THEN EXCLUDED.title ELSE work_sessions.title END,
 			    workspace_path = CASE WHEN EXCLUDED.workspace_path <> '' THEN EXCLUDED.workspace_path ELSE work_sessions.workspace_path END,
+			    tags_json = CASE WHEN EXCLUDED.tags_json <> '[]' THEN EXCLUDED.tags_json ELSE work_sessions.tags_json END,
 			    team_ids_json = CASE WHEN EXCLUDED.team_ids_json <> '[]' THEN EXCLUDED.team_ids_json ELSE work_sessions.team_ids_json END,
 			    dlp_status = CASE WHEN EXCLUDED.dlp_status = 'matched' THEN 'matched' ELSE work_sessions.dlp_status END,
 			    dlp_data_level = CASE WHEN EXCLUDED.dlp_status = 'matched' AND EXCLUDED.dlp_data_level <> '' THEN EXCLUDED.dlp_data_level ELSE work_sessions.dlp_data_level END,
@@ -520,16 +521,17 @@ func projectEntity(tx *gorm.DB, record domainwork.SyncEventRecord) error {
 		}
 		return tx.Exec(`
 			INSERT INTO public.work_sessions (id, user_id, device_id, external_session_id, title, workspace_path, tags_json, team_ids_json, dlp_status, dlp_data_level, status, message_count, tool_trace_count, last_activity_at, created_at, updated_at)
-			VALUES (?, ?, ?, ?, '', '', '[]', ?, ?, ?, 'active', 1, 0, ?, ?, ?)
+			VALUES (?, ?, ?, ?, '', '', ?, ?, ?, ?, 'active', 1, 0, ?, ?, ?)
 			ON CONFLICT (user_id, external_session_id) DO UPDATE
 			SET message_count = work_sessions.message_count + 1,
+			    tags_json = CASE WHEN work_sessions.tags_json = '[]' AND EXCLUDED.tags_json <> '[]' THEN EXCLUDED.tags_json ELSE work_sessions.tags_json END,
 			    team_ids_json = CASE WHEN work_sessions.team_ids_json = '[]' AND EXCLUDED.team_ids_json <> '[]' THEN EXCLUDED.team_ids_json ELSE work_sessions.team_ids_json END,
 			    dlp_status = CASE WHEN EXCLUDED.dlp_status = 'matched' THEN 'matched' ELSE work_sessions.dlp_status END,
 			    dlp_data_level = CASE WHEN EXCLUDED.dlp_status = 'matched' AND EXCLUDED.dlp_data_level <> '' THEN EXCLUDED.dlp_data_level ELSE work_sessions.dlp_data_level END,
 			    last_activity_at = GREATEST(work_sessions.last_activity_at, EXCLUDED.last_activity_at),
 			    updated_at = EXCLUDED.updated_at`,
 			uuid.NewString(), record.UserID, record.DeviceID, record.SessionID,
-			string(teamIDsJSON), record.DLPStatus, record.DLPDataLevel,
+			string(tagsJSON), string(teamIDsJSON), record.DLPStatus, record.DLPDataLevel,
 			record.OccurredAt, record.IngestedAt, record.IngestedAt,
 		).Error
 	case domainwork.EntityToolTrace:
@@ -553,16 +555,17 @@ func projectEntity(tx *gorm.DB, record domainwork.SyncEventRecord) error {
 		}
 		return tx.Exec(`
 			INSERT INTO public.work_sessions (id, user_id, device_id, external_session_id, title, workspace_path, tags_json, team_ids_json, dlp_status, dlp_data_level, status, message_count, tool_trace_count, last_activity_at, created_at, updated_at)
-			VALUES (?, ?, ?, ?, '', '', '[]', ?, ?, ?, 'active', 0, 1, ?, ?, ?)
+			VALUES (?, ?, ?, ?, '', '', ?, ?, ?, ?, 'active', 0, 1, ?, ?, ?)
 			ON CONFLICT (user_id, external_session_id) DO UPDATE
 			SET tool_trace_count = work_sessions.tool_trace_count + 1,
+			    tags_json = CASE WHEN work_sessions.tags_json = '[]' AND EXCLUDED.tags_json <> '[]' THEN EXCLUDED.tags_json ELSE work_sessions.tags_json END,
 			    team_ids_json = CASE WHEN work_sessions.team_ids_json = '[]' AND EXCLUDED.team_ids_json <> '[]' THEN EXCLUDED.team_ids_json ELSE work_sessions.team_ids_json END,
 			    dlp_status = CASE WHEN EXCLUDED.dlp_status = 'matched' THEN 'matched' ELSE work_sessions.dlp_status END,
 			    dlp_data_level = CASE WHEN EXCLUDED.dlp_status = 'matched' AND EXCLUDED.dlp_data_level <> '' THEN EXCLUDED.dlp_data_level ELSE work_sessions.dlp_data_level END,
 			    last_activity_at = GREATEST(work_sessions.last_activity_at, EXCLUDED.last_activity_at),
 			    updated_at = EXCLUDED.updated_at`,
 			uuid.NewString(), record.UserID, record.DeviceID, record.SessionID,
-			string(teamIDsJSON), record.DLPStatus, record.DLPDataLevel,
+			string(tagsJSON), string(teamIDsJSON), record.DLPStatus, record.DLPDataLevel,
 			record.OccurredAt, record.IngestedAt, record.IngestedAt,
 		).Error
 	default:

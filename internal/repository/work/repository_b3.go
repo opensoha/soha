@@ -91,6 +91,12 @@ func (r *MemoryRepository) projectMemoryEntityLocked(record domainwork.SyncEvent
 		sk := record.UserID + "\x00" + record.SessionID
 		s := r.ensureMemorySessionLocked(record.UserID, record.DeviceID, record.SessionID, record.OccurredAt)
 		s.MessageCount++
+		if len(s.Tags) == 0 && len(record.Tags) > 0 {
+			s.Tags = nonNilStrings(record.Tags)
+		}
+		if len(s.TeamIDs) == 0 && len(record.TeamIDs) > 0 {
+			s.TeamIDs = nonNilStrings(record.TeamIDs)
+		}
 		if record.DLPStatus == "matched" {
 			s.DLPStatus = "matched"
 			s.DLPDataLevel = record.DLPDataLevel
@@ -118,6 +124,12 @@ func (r *MemoryRepository) projectMemoryEntityLocked(record domainwork.SyncEvent
 		sk := record.UserID + "\x00" + record.SessionID
 		s := r.ensureMemorySessionLocked(record.UserID, record.DeviceID, record.SessionID, record.OccurredAt)
 		s.ToolTraceCount++
+		if len(s.Tags) == 0 && len(record.Tags) > 0 {
+			s.Tags = nonNilStrings(record.Tags)
+		}
+		if len(s.TeamIDs) == 0 && len(record.TeamIDs) > 0 {
+			s.TeamIDs = nonNilStrings(record.TeamIDs)
+		}
 		if record.OccurredAt.After(s.LastActivityAt) {
 			s.LastActivityAt = record.OccurredAt
 		}

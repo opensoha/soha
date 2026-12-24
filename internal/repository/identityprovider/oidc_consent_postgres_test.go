@@ -62,17 +62,25 @@ func TestPostgresOIDCConsentAndBackchannelRevocation(t *testing.T) {
 	platformSessionID := "plat-" + uuid.NewString()[:8]
 
 	require.NoError(t, store.DB().Exec(`
-		INSERT INTO public.users (id, username, display_name, email, password_hash, role, enabled, created_at, updated_at)
-		VALUES (?::uuid, ?, 'OIDC User', ?, 'hash', 'user', true, ?, ?)
+		INSERT INTO public.users (id, username, email, display_name, status, created_at, updated_at)
+		VALUES (?::uuid, ?, ?, 'OIDC User', 'active', ?, ?)
 	`, userID, "oidc-"+uuid.NewString()[:6], "oidc-"+uuid.NewString()[:6]+"@example.com", now, now).Error)
 	require.NoError(t, store.DB().Exec(`
-		INSERT INTO identity_applications (id, key, name, description, enabled, created_at, updated_at)
-		VALUES (?, ?, 'OIDC Demo App', 'desc', true, ?, ?)
+		INSERT INTO identity_applications (id, slug, name, description, status, created_at, updated_at)
+		VALUES (?, ?, 'OIDC Demo App', 'desc', 'enabled', ?, ?)
 	`, appID, appID, now, now).Error)
 	require.NoError(t, store.DB().Exec(`
 		INSERT INTO identity_providers (id, application_id, name, type, enabled, config, secret_refs, status, created_by, updated_by, created_at, updated_at)
-		VALUES (?, ?, 'OIDC Provider', 'oidc', true, '{}'::jsonb, '{}'::jsonb, 'active', 'test', 'test', ?, ?)
+		VALUES (?, ?, 'OIDC Provider', 'oidc', true, '{}'::jsonb, '{}'::jsonb, 'enabled', 'test', 'test', ?, ?)
 	`, providerID, appID, now, now).Error)
+	require.NoError(t, store.DB().Exec(`
+		INSERT INTO identity_oidc_clients (id, provider_id, client_id, status, created_at, updated_at)
+		VALUES (?, ?, ?, 'enabled', ?, ?)
+	`, "oc-"+uuid.NewString()[:8], providerID, clientID, now, now).Error)
+	require.NoError(t, store.DB().Exec(`
+		INSERT INTO public.sessions (id, user_id, refresh_token_id, provider_type, status, expires_at, created_at, updated_at)
+		VALUES (?, ?::uuid, ?, 'password', 'active', ?, ?, ?)
+	`, platformSessionID, userID, "prt-"+uuid.NewString()[:8], now.Add(time.Hour), now, now).Error)
 
 	repo := New(store.DB())
 
@@ -100,9 +108,9 @@ func TestPostgresOIDCConsentAndBackchannelRevocation(t *testing.T) {
 		`, s.id, providerID, clientID, userID, platformSessionID, "code-"+s.id, s.offline, now, now.Add(time.Hour), now, now).Error)
 		require.NoError(t, store.DB().Exec(`
 			INSERT INTO identity_oidc_refresh_tokens (
-				id, token_hash, provider_id, client_id, user_id, session_id, scopes, expires_at, created_at
-			) VALUES (?, ?, ?, ?, ?, ?, '["openid"]'::jsonb, ?, ?)
-		`, "rt-"+s.id, "hash-"+s.id, providerID, clientID, userID, s.id, now.Add(time.Hour), now).Error)
+				id, session_id, family_id, token_hash, expires_at, created_at
+			) VALUES (?, ?, ?, ?, ?, ?)
+		`, "rt-"+s.id, s.id, "fam-"+s.id, "hash-"+s.id, now.Add(time.Hour), now).Error)
 	}
 
 	apps, err := repo.ListActiveOIDCUserGrants(ctx, userID, now)

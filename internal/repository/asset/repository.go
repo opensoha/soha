@@ -185,11 +185,12 @@ func (r *Repository) UpdateLocation(ctx context.Context, l domain.Location) (dom
 		}
 		if oldPath != "" && oldPath != newPath {
 			prefix := oldPath + " / "
+			likePrefix := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(prefix) + "%"
 			if err := tx.Exec(`
 				UPDATE asset_locations
-				SET full_path = ? || substring(full_path from ?), updated_at = ?
-				WHERE full_path LIKE ?
-			`, newPath+" / ", len(prefix)+1, l.UpdatedAt, prefix+"%").Error; err != nil {
+				SET full_path = ? || substring(full_path from char_length(?) + 1), updated_at = ?
+				WHERE full_path LIKE ? ESCAPE '\'
+			`, newPath+" / ", prefix, l.UpdatedAt, likePrefix).Error; err != nil {
 				return err
 			}
 		}

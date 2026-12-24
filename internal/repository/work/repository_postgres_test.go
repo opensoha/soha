@@ -120,14 +120,14 @@ func TestPostgresWorkOutboxProjectionOverviewAndSeats(t *testing.T) {
 	// 4. Cross-user UpsertMemory collision returns ErrNotFound without overwriting userA's memory.
 	memID := uuid.NewString()
 	_, err = repo.UpsertMemory(ctx, domainwork.MemoryItem{
-		ID: memID, UserID: userA, Scope: "personal", Title: "A secret", Content: "keep", CreatedAt: now, UpdatedAt: now,
+		ID: memID, UserID: userA, Scope: "global", Title: "A secret", Content: "keep", CreatedAt: now, UpdatedAt: now,
 	})
 	require.NoError(t, err)
 	_, err = repo.UpsertMemory(ctx, domainwork.MemoryItem{
-		ID: memID, UserID: userB, Scope: "personal", Title: "B overwrite", Content: "evil", CreatedAt: now, UpdatedAt: now,
+		ID: memID, UserID: userB, Scope: "global", Title: "B overwrite", Content: "evil", CreatedAt: now, UpdatedAt: now,
 	})
 	require.ErrorIs(t, err, apperrors.ErrNotFound)
-	memsA, err := repo.ListMemories(ctx, userA, "personal", "")
+	memsA, err := repo.ListMemories(ctx, userA, "global", "")
 	require.NoError(t, err)
 	require.Len(t, memsA, 1)
 	require.Equal(t, "A secret", memsA[0].Title)
