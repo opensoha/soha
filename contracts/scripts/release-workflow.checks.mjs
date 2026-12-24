@@ -303,3 +303,61 @@ test("recovery accepts only a successful original Root publisher run for the sam
     assert.throws(() => validateStageRun({ ...run, ...change }, workflow, identity));
   }
 });
+
+test("merge-release-reports accepts both single-artifact flat and nested consumer report layouts and fails closed on mismatch", () => {
+  const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
+  const ciWorkflow = YAML.parse(readFileSync(join(root, "../.github/workflows/contracts-ci.yml"), "utf8"));
+  const consumers = ciWorkflow.jobs.consumers.strategy.matrix.consumer;
+  assert.equal(consumers.length, 1, "fixture covers single-consumer flat extraction from download-artifact@v7");
+  const consumer = consumers[0];
+  const sha = "c".repeat(40);
+  const makeReport = (dependencyMode, items) => ({
+    contractsVersion: version,
+    contractsRevision: { head: sha },
+    dependencyMode,
+    status: "passed",
+    requireAll: true,
+    dryRun: false,
+    checked: items.length,
+    skipped: 0,
+    failed: 0,
+    results: items.map((name) => ({ consumer: name, status: "passed" })),
+  });
+  for (const layout of ["flat", "nested"]) {
+    const directory = mkdtempSync(join(tmpdir(), `contracts-merge-${layout}-`));
+    try {
+      const input = join(directory, "consumer-reports");
+      const consumerDir = layout === "nested" ? join(input, `consumer-${consumer}-reports`) : input;
+      const internalDir = join(input, "internal-source-report");
+      mkdirSync(consumerDir, { recursive: true });
+      mkdirSync(internalDir, { recursive: true });
+      writeFileSync(join(consumerDir, "declared.json"), JSON.stringify(makeReport("declared", [consumer])));
+      writeFileSync(join(consumerDir, "candidate.json"), JSON.stringify(makeReport("candidate-source", [consumer])));
+      writeFileSync(join(internalDir, "internal-source-report.json"), JSON.stringify(makeReport("internal-source", ["soha", "soha-cli"])));
+      const output = join(directory, "consumer-matrix.json");
+      const result = spawnSync(process.execPath, ["scripts/merge-release-reports.mjs", input, output], {
+        cwd: root, encoding: "utf8", env: { ...process.env, RELEASE_SHA: sha },
+      });
+      assert.equal(result.status, 0, result.stderr);
+      const merged = JSON.parse(readFileSync(output, "utf8"));
+      assert.equal(merged.contractsVersion, version);
+      assert.equal(merged.contractsRevision, sha);
+      assert.equal(merged.checked, 4);
+      assert.equal(merged.skipped, 0);
+      assert.deepEqual(merged.results.map((item) => [item.consumer, item.dependencyMode]), [
+        [consumer, "declared"],
+        [consumer, "candidate-source"],
+        ["soha", "internal-source"],
+        ["soha-cli", "internal-source"],
+      ]);
+      // Wrong consumer in flat layout must fail closed.
+      if (layout === "flat") {
+        writeFileSync(join(consumerDir, "declared.json"), JSON.stringify(makeReport("declared", ["other-consumer"])));
+        const bad = spawnSync(process.execPath, ["scripts/merge-release-reports.mjs", input, output], {
+          cwd: root, encoding: "utf8", env: { ...process.env, RELEASE_SHA: sha },
+        });
+        assert.notEqual(bad.status, 0);
+      }
+    } finally { rmSync(directory, { recursive: true, force: true }); }
+  }
+});
