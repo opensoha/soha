@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Vault">
+  <rect width="64" height="64" fill="#fefce8"/>
+  <path d="M12 14h40L32 52 12 14Z" fill="#111827"/>
+  <g fill="#fde047">
+    <circle cx="27.5" cy="23.5" r="2.2"/>
+    <circle cx="36.5" cy="23.5" r="2.2"/>
+    <circle cx="32" cy="23.5" r="2.2"/>
+    <circle cx="27.5" cy="30" r="2.2"/>
+    <circle cx="36.5" cy="30" r="2.2"/>
+    <circle cx="32" cy="30" r="2.2"/>
+    <circle cx="32" cy="36.5" r="2.2"/>
+  </g>
+</svg>
