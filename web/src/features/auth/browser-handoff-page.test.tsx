@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '@/services/api-error'
 import { usePreferencesStore } from '@/stores/preferences-store'
 import { BrowserHandoffPage } from './browser-handoff-page'
 import { completeBrowserHandoff, inspectBrowserHandoff } from './browser-handoff-api'
@@ -129,12 +130,12 @@ describe('browser handoff page', () => {
 
   it('renders inspection failures without completing', async () => {
     vi.mocked(inspectBrowserHandoff).mockRejectedValueOnce(new Error('handoff expired'))
-    await renderPage()
-    await waitForText(document.body, 'handoff expired')
-    expect(document.querySelector('.soha-read-feedback-notification')?.textContent).toContain(
+    const { container } = await renderPage()
+    await waitForText(container, 'handoff expired')
+    expect(container.querySelector('[role="alert"].soha-context-feedback')?.textContent).toContain(
       'handoff expired',
     )
-    expect(document.body.querySelector('[role="status"]')?.textContent).toContain('handoff expired')
+    expect(document.querySelector('.ant-notification-notice')).toBeNull()
     expect(completeBrowserHandoff).not.toHaveBeenCalled()
   })
 
@@ -147,16 +148,45 @@ describe('browser handoff page', () => {
     )
 
     await act(async () => continueButton?.click())
-    await waitForText(document.body, 'browser account conflict')
+    await waitForText(container, 'browser account conflict')
 
-    expect(document.querySelector('.soha-operation-feedback')?.textContent).toContain(
+    expect(container.querySelector('[role="alert"].soha-context-feedback')?.textContent).toContain(
       'browser account conflict',
     )
-    expect(document.body.querySelector('[role="alert"]')?.textContent).toContain(
-      'browser account conflict',
-    )
+    expect(document.querySelector('.ant-notification-notice')).toBeNull()
     expect(container.textContent).toContain('继续登录')
     expect(continueButton?.isConnected).toBe(true)
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it('renders 410 expired completion inline without unknown-outcome warning and disables continue', async () => {
+    vi.mocked(completeBrowserHandoff).mockRejectedValueOnce(
+      new ApiError(410, '浏览器授权已失效或已使用', {
+        method: 'POST',
+        path: '/auth/browser-handoff/handoff-1/complete',
+        requestId: 'req-410',
+      }),
+    )
+    const { container, navigate } = await renderPage()
+    await waitForText(container, 'OpenSoha')
+    const continueButton = [...container.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('继续'),
+    )
+
+    await act(async () => continueButton?.click())
+    await waitForText(container, '登录交接已失效')
+
+    const alert = container.querySelector('[role="alert"].soha-context-feedback')
+    expect(alert?.textContent).toContain('登录交接已失效')
+    expect(alert?.textContent).toContain('浏览器授权已失效或已使用')
+    expect(alert?.textContent).not.toContain('请求结果不明')
+    expect(alert?.textContent).not.toContain('请求结果尚未确认')
+    const details = alert?.querySelector('details')
+    expect(details).not.toBeNull()
+    expect(details?.open).toBe(false)
+    expect(details?.textContent).toContain('req-410')
+    expect(continueButton?.disabled).toBe(true)
+    expect(document.querySelector('.ant-notification-notice')).toBeNull()
     expect(navigate).not.toHaveBeenCalled()
   })
 

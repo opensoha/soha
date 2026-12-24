@@ -11,6 +11,7 @@ import {
   apiErrorNotificationKey,
 } from '@/services/api-error'
 import { useAuthStore } from '@/stores/auth-store'
+import { usePreferencesStore } from '@/stores/preferences-store'
 import { GlobalApiErrorHandler } from './global-api-error-handler'
 
 const notifications = vi.hoisted(() => ({ warning: vi.fn(), error: vi.fn(), destroy: vi.fn() }))
@@ -43,6 +44,7 @@ async function flushNotifications() {
 beforeEach(() => {
   vi.useFakeTimers()
   vi.setSystemTime(new Date('2026-09-20T00:00:00Z'))
+  usePreferencesStore.setState({ localeCode: 'zh_CN' })
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) =>
     window.setTimeout(() => callback(performance.now()), 16),
@@ -72,6 +74,9 @@ it('deduplicates infrastructure feedback while retaining the request ID', async 
   })
   await flushNotifications()
   expect(notifications.error).toHaveBeenCalledTimes(1)
+  expect(notifications.error).toHaveBeenCalledWith(
+    expect.objectContaining({ placement: 'topRight' }),
+  )
   expect(descriptionText(notifications.error.mock.calls[0]?.[0]?.description)).toContain('req-503')
   await act(async () => {
     vi.advanceTimersByTime(8000)
@@ -322,4 +327,34 @@ it('discards write diagnostics when the authenticated session changes', async ()
 
   expect(notifications.destroy).toHaveBeenCalledWith(apiErrorNotificationKey(displayed))
   expect(notifications.error).toHaveBeenCalledOnce()
+})
+
+it('localizes global error notifications when localeCode is en_US', async () => {
+  const prevLocale = usePreferencesStore.getState().localeCode
+  usePreferencesStore.setState({ localeCode: 'en_US' })
+  try {
+    await mount()
+    await act(async () => {
+      emitApiError(
+        new ApiError(500, 'Boom', {
+          path: '/access/roles',
+          method: 'POST',
+          requestId: 'req-en-500',
+        }),
+      )
+    })
+    await flushNotifications()
+    expect(notifications.error).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        placement: 'topRight',
+        title: 'Server request failed',
+      }),
+    )
+    const desc = descriptionText(notifications.error.mock.lastCall?.[0]?.description)
+    expect(desc).toContain('Boom (500)')
+    expect(desc).toContain('View details')
+    expect(desc).toContain('Request ID: req-en-500')
+  } finally {
+    usePreferencesStore.setState({ localeCode: prevLocale })
+  }
 })

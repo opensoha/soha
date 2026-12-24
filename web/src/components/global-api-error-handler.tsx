@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { App } from 'antd'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { localeText } from '@/i18n'
 import { useAuthStore } from '@/stores/auth-store'
 import { usePreferencesStore } from '@/stores/preferences-store'
 import type { ApiErrorEventDetail } from '@/services/api-error'
@@ -31,9 +32,14 @@ function requestLabel(error: ApiErrorEventDetail) {
   return error.path ? `${method} ${error.path}` : method
 }
 
-function formatErrorDetailLine(error: ApiErrorEventDetail) {
+function formatErrorDetailLine(
+  error: ApiErrorEventDetail,
+  localeCode: 'zh_CN' | 'en_US',
+) {
   const statusSuffix = error.status > 0 ? ` (${error.status})` : ''
-  const requestIdSuffix = error.requestId ? ` · 请求 ID: ${error.requestId}` : ''
+  const requestIdSuffix = error.requestId
+    ? ` · ${localeText(localeCode, `请求 ID: ${error.requestId}`, `Request ID: ${error.requestId}`)}`
+    : ''
   return `${requestLabel(error)}${statusSuffix}${requestIdSuffix}`
 }
 
@@ -48,13 +54,17 @@ function extractClusterId(path?: string): string | null {
   }
 }
 
-function renderCompactDescription(summary: string, details: string[]) {
+function renderCompactDescription(
+  summary: string,
+  details: string[],
+  localeCode: 'zh_CN' | 'en_US',
+) {
   if (details.length === 0) return summary
   return (
     <div>
       <div>{summary}</div>
       <details className="soha-operation-feedback-details">
-        <summary>查看详情</summary>
+        <summary>{localeText(localeCode, '查看详情', 'View details')}</summary>
         {details.map((line, index) => (
           <div key={index}>{line}</div>
         ))}
@@ -109,21 +119,30 @@ export function GlobalApiErrorHandler() {
     const keyToClusterKey = keyToClusterKeyRef.current
 
     const showClusterError = (clusterKey: string, group: ClusterFailureGroup) => {
+      const localeCode = usePreferencesStore.getState().localeCode
       const count = group.items.size
       const placement = getDefaultNotificationPlacement()
       const summary =
         count > 1
-          ? `已合并 ${count} 项集群读取失败`
+          ? localeText(
+              localeCode,
+              `已合并 ${count} 项集群读取失败`,
+              `Combined ${count} cluster read failures`,
+            )
           : group.status === 0
-            ? '未能获取服务响应'
+            ? localeText(localeCode, '未能获取服务响应', 'Unable to reach the service')
             : group.message
       notification.error({
         key: clusterKey,
         className: 'soha-api-error-notification',
         placement,
-        title: `集群 ${group.clusterId} 暂不可达`,
+        title: localeText(
+          localeCode,
+          `集群 ${group.clusterId} 暂不可达`,
+          `Cluster ${group.clusterId} is unreachable`,
+        ),
         duration: READ_FALLBACK_DURATION_SEC,
-        description: renderCompactDescription(summary, [...group.items.values()]),
+        description: renderCompactDescription(summary, [...group.items.values()], localeCode),
       })
     }
 
@@ -139,8 +158,9 @@ export function GlobalApiErrorHandler() {
       const read = error.kind !== 'auth' && isReadMethod(error.method)
       lastShownAt.current.set(key, { at: now, read })
 
+      const localeCode = usePreferencesStore.getState().localeCode
       const placement = getDefaultNotificationPlacement()
-      const detailLine = formatErrorDetailLine(error)
+      const detailLine = formatErrorDetailLine(error, localeCode)
 
       if (error.kind === 'auth') {
         const currentLocation = locationRef.current
@@ -148,8 +168,12 @@ export function GlobalApiErrorHandler() {
           key: 'api-auth-expired',
           className: 'soha-api-error-notification',
           placement,
-          title: '登录状态已失效',
-          description: renderCompactDescription('请重新登录后继续操作。', [detailLine]),
+          title: localeText(localeCode, '登录状态已失效', 'Sign-in session expired'),
+          description: renderCompactDescription(
+            localeText(localeCode, '请重新登录后继续操作。', 'Sign in again to continue.'),
+            [detailLine],
+            localeCode,
+          ),
         })
         if (!currentLocation.pathname.startsWith('/login')) {
           navigateRef.current('/login', { replace: true, state: { from: currentLocation } })
@@ -163,11 +187,12 @@ export function GlobalApiErrorHandler() {
           key,
           className: 'soha-api-error-notification',
           placement,
-          title:
-            usePreferencesStore.getState().localeCode === 'en_US'
-              ? 'Sign-in recovery is temporarily unavailable'
-              : '登录状态暂时无法恢复',
-          description: renderCompactDescription(error.message, [detailLine]),
+          title: localeText(
+            localeCode,
+            '登录状态暂时无法恢复',
+            'Sign-in recovery is temporarily unavailable',
+          ),
+          description: renderCompactDescription(error.message, [detailLine], localeCode),
           duration: 0,
           onClose: () => activeNotices.delete(key),
         })
@@ -206,10 +231,14 @@ export function GlobalApiErrorHandler() {
           key,
           className: 'soha-api-error-notification',
           placement,
-          title: '没有权限访问该资源',
+          title: localeText(localeCode, '没有权限访问该资源', 'Access denied'),
           duration,
           onClose: () => activeNotices.delete(key),
-          description: renderCompactDescription('该请求被服务端拒绝。', [detailLine]),
+          description: renderCompactDescription(
+            localeText(localeCode, '该请求被服务端拒绝。', 'The server rejected this request.'),
+            [detailLine],
+            localeCode,
+          ),
         })
         return
       }
@@ -220,12 +249,18 @@ export function GlobalApiErrorHandler() {
           key,
           className: 'soha-api-error-notification',
           placement,
-          title: '服务端处理失败',
+          title: localeText(localeCode, '服务端处理失败', 'Server request failed'),
           duration,
           onClose: () => activeNotices.delete(key),
-          description: renderCompactDescription(`${error.message}（${error.status}）`, [
-            detailLine,
-          ]),
+          description: renderCompactDescription(
+            localeText(
+              localeCode,
+              `${error.message}（${error.status}）`,
+              `${error.message} (${error.status})`,
+            ),
+            [detailLine],
+            localeCode,
+          ),
         })
         return
       }
@@ -236,10 +271,18 @@ export function GlobalApiErrorHandler() {
           key,
           className: 'soha-api-error-notification',
           placement,
-          title: '无法连接 API 服务',
+          title: localeText(localeCode, '无法连接 API 服务', 'Unable to connect to API'),
           duration,
           onClose: () => activeNotices.delete(key),
-          description: renderCompactDescription('未能获取服务响应，请检查连接。', [detailLine]),
+          description: renderCompactDescription(
+            localeText(
+              localeCode,
+              '未能获取服务响应，请检查连接。',
+              'No response received. Check your connection and try again.',
+            ),
+            [detailLine],
+            localeCode,
+          ),
         })
       }
     }

@@ -42,6 +42,7 @@ vi.mock('@/features/auth/auth-api', async () => {
 vi.mock('@/stores/preferences-store', () => {
   const state = {
     currentWorkspace: 'resource',
+    localeCode: 'zh_CN',
     setThemeMode: vi.fn(),
     themeMode: 'light',
   }

@@ -353,10 +353,6 @@ function publishReadNotice() {
     type: 'warning',
     role: 'status',
     placement: getDefaultNotificationPlacement(),
-    style: {
-      width: 'min(320px, calc(100vw - 32px))',
-      background: 'var(--soha-panel-surface, var(--soha-paper))',
-    },
     duration: 0,
     onClose: () => {
       entries.forEach((entry) => {
@@ -648,10 +644,6 @@ export function OperationFeedback({
       notification.open?.({
         key: owner.activeKey,
         className: 'soha-operation-feedback',
-        style: {
-          width: 'min(320px, calc(100vw - 32px))',
-          background: 'var(--soha-panel-surface, var(--soha-paper))',
-        },
         placement: getDefaultNotificationPlacement(),
         role: error ? 'alert' : 'status',
         type: error

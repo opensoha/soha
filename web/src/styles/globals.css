@@ -3622,32 +3622,76 @@ body.soha-is-resizing-k8s-nav {
   }
 }
 
-/* ─── Compact Top-Center Notifications ─── */
+/* ─── Compact Top-Right Notifications ─── */
 .ant-notification.ant-notification-list {
-  --notification-margin-edge: 12px;
+  --notification-margin-edge: 16px;
 }
 
 .ant-notification .ant-notification-list-content {
-  gap: 8px;
+  gap: 10px;
 }
 
 .ant-notification .ant-notification-notice {
-  --ant-notification-icon-font-size: 15px;
-  --ant-notification-title-font-size: 13px;
-  --ant-notification-title-line-height: 1.4;
-  width: min(320px, calc(100vw - 32px));
-  padding: 10px 12px;
+  --ant-notification-icon-font-size: 16px;
+  --ant-notification-title-font-size: 13.5px;
+  --ant-notification-title-line-height: 1.45;
+  width: min(360px, calc(100vw - 32px));
+  padding: 12px 14px;
   border: 1px solid var(--soha-border);
-  border-radius: var(--soha-radius, 8px);
+  border-radius: var(--soha-radius, 10px);
   background: var(--soha-panel-surface, var(--soha-paper));
-  box-shadow: var(--soha-shadow-soft);
-  font-size: 12px;
-  line-height: 1.45;
+  box-shadow: var(--soha-shadow-float, var(--soha-shadow-soft));
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.ant-notification .ant-notification-notice-error {
+  border-color: color-mix(in srgb, var(--soha-danger) 30%, var(--soha-border));
+  box-shadow:
+    inset 3px 0 0 var(--soha-danger),
+    var(--soha-shadow-float, var(--soha-shadow-soft));
+}
+
+.ant-notification .ant-notification-notice-warning {
+  border-color: color-mix(in srgb, var(--soha-warning) 32%, var(--soha-border));
+  box-shadow:
+    inset 3px 0 0 var(--soha-warning),
+    var(--soha-shadow-float, var(--soha-shadow-soft));
+}
+
+.ant-notification .ant-notification-notice-success {
+  border-color: color-mix(in srgb, var(--soha-success) 28%, var(--soha-border));
+  box-shadow:
+    inset 3px 0 0 var(--soha-success),
+    var(--soha-shadow-float, var(--soha-shadow-soft));
+}
+
+.ant-notification .ant-notification-notice-info {
+  border-color: color-mix(in srgb, var(--soha-primary) 26%, var(--soha-border));
+  box-shadow:
+    inset 3px 0 0 var(--soha-primary),
+    var(--soha-shadow-float, var(--soha-shadow-soft));
+}
+
+.ant-notification .ant-notification-notice-icon-error {
+  color: var(--soha-danger);
+}
+
+.ant-notification .ant-notification-notice-icon-warning {
+  color: var(--soha-warning);
+}
+
+.ant-notification .ant-notification-notice-icon-success {
+  color: var(--soha-success);
+}
+
+.ant-notification .ant-notification-notice-icon-info {
+  color: var(--soha-primary);
 }
 
 .ant-notification .ant-notification-notice-wrapper {
   align-items: flex-start;
-  gap: 8px;
+  gap: 10px;
 }
 
 .ant-notification .ant-notification-notice-icon {
@@ -3655,68 +3699,70 @@ body.soha-is-resizing-k8s-nav {
 }
 
 .ant-notification .ant-notification-notice-section {
-  gap: 3px;
+  gap: 4px;
 }
 
 .ant-notification .ant-notification-notice-title {
-  font-weight: 500;
+  font-weight: 600;
+  color: var(--soha-text-primary);
 }
 
 .ant-notification .ant-notification-notice-description {
-  font-size: 12px;
-  line-height: 1.45;
+  font-size: 12.5px;
+  line-height: 1.5;
   color: var(--soha-text-secondary);
 }
 
 .ant-notification .ant-notification-notice-closable .ant-notification-notice-title {
-  padding-inline-end: 20px;
+  padding-inline-end: 24px;
 }
 
 .ant-notification .ant-notification-notice-close {
-  top: 8px;
-  inset-inline-end: 8px;
+  top: 10px;
+  inset-inline-end: 10px;
   width: 22px;
   height: 22px;
   font-size: 12px;
 }
 
-.ant-notification.ant-notification-top:not(.ant-notification-stack) .ant-notification-list-content {
+.ant-notification.ant-notification-topRight:not(.ant-notification-stack)
+  .ant-notification-list-content {
   flex-direction: column-reverse;
-  align-items: center;
+  align-items: flex-end;
   height: auto !important;
 }
 
-.ant-notification.ant-notification-top:not(.ant-notification-stack) .ant-notification-notice {
+.ant-notification.ant-notification-topRight:not(.ant-notification-stack) .ant-notification-notice {
   position: relative;
   flex-shrink: 0;
   inset: auto;
   transform: none;
 }
 
-.ant-notification.ant-notification-top:not(.ant-notification-stack)
+.ant-notification.ant-notification-topRight:not(.ant-notification-stack)
   .ant-notification-notice::after {
-  top: -8px;
-  height: 8px;
+  top: -10px;
+  height: 10px;
 }
 
-.ant-notification.ant-notification-top:not(.ant-notification-stack)
+.ant-notification.ant-notification-topRight:not(.ant-notification-stack)
   .ant-notification-notice.ant-notification-fade-appear-prepare,
-.ant-notification.ant-notification-top:not(.ant-notification-stack)
+.ant-notification.ant-notification-topRight:not(.ant-notification-stack)
   .ant-notification-notice.ant-notification-fade-enter-prepare,
-.ant-notification.ant-notification-top:not(.ant-notification-stack)
+.ant-notification.ant-notification-topRight:not(.ant-notification-stack)
   .ant-notification-notice.ant-notification-fade-appear-start,
-.ant-notification.ant-notification-top:not(.ant-notification-stack)
+.ant-notification.ant-notification-topRight:not(.ant-notification-stack)
   .ant-notification-notice.ant-notification-fade-enter-start,
-.ant-notification.ant-notification-top:not(.ant-notification-stack)
+.ant-notification.ant-notification-topRight:not(.ant-notification-stack)
   .ant-notification-notice.ant-notification-fade-leave-active {
-  transform: translate3d(0, -12px, 0);
+  transform: translate3d(16px, 0, 0);
 }
 
-.ant-notification.ant-notification-top:not(.ant-notification-stack)
+.ant-notification.ant-notification-topRight:not(.ant-notification-stack)
   .ant-notification-notice.ant-notification-fade-appear-active,
-.ant-notification.ant-notification-top:not(.ant-notification-stack)
+.ant-notification.ant-notification-topRight:not(.ant-notification-stack)
   .ant-notification-notice.ant-notification-fade-enter-active,
-.ant-notification.ant-notification-top:not(.ant-notification-stack)
+.ant-notification.ant-notification-topRight:not(.ant-notification-stack)
   .ant-notification-notice.ant-notification-fade-leave-start {
   transform: translate3d(0, 0, 0);
 }

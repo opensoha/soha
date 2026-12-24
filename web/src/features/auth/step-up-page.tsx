@@ -1,5 +1,6 @@
 import { AnimatedIcon } from '@/components/animated-icon'
 import { ContextFeedback } from '@/components/context-feedback'
+import { useInlineApiError } from '@/components/request-feedback'
 import { providerPortalMFA, requestPasskeyAssertion } from '@/features/provider-portal'
 import { localeText } from '@/i18n'
 import { isApiError } from '@/services/api-error'
@@ -26,10 +27,14 @@ export function StepUpPage() {
   const [credentials, setCredentials] = useState<MFACredential[] | null>(null)
   const [mode, setMode] = useState<'totp' | 'recovery_code'>('totp')
   const [pending, setPending] = useState(false)
+  const [errorObj, setErrorObj] = useState<Error | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [loadFailedObj, setLoadFailedObj] = useState<Error | null>(null)
   const [loadFailed, setLoadFailed] = useState<string | null>(null)
   const [loadAttempt, setLoadAttempt] = useState(0)
   const controller = useRef(new AbortController())
+  useInlineApiError(errorObj)
+  useInlineApiError(loadFailedObj)
 
   useEffect(() => {
     const current = new AbortController()
@@ -37,6 +42,7 @@ export function StepUpPage() {
     void providerPortalMFA.credentials().then(
       (items) => {
         if (current.signal.aborted) return
+        setLoadFailedObj(null)
         setLoadFailed(null)
         setCredentials(items)
         if (!items.some((item) => item.type === 'totp') && items.length > 0) {
@@ -50,15 +56,16 @@ export function StepUpPage() {
           navigate(`/login?return_to=${encodeURIComponent(currentPath)}`, { replace: true })
           return
         }
-        setLoadFailed(
+        const message =
           cause instanceof Error
             ? cause.message
             : localeText(
                 usePreferencesStore.getState().localeCode,
                 '无法加载安全验证方式，请重试',
                 'Unable to load verification methods, please try again',
-              ),
-        )
+              )
+        setLoadFailedObj(cause instanceof Error ? cause : new Error(message))
+        setLoadFailed(message)
       },
     )
     return () => current.abort()
@@ -74,6 +81,7 @@ export function StepUpPage() {
 
   const handleCodeSubmit = async ({ code }: { code: string }) => {
     setPending(true)
+    setErrorObj(null)
     setError(null)
     try {
       const result = await providerPortalMFA.stepUp({ method: mode, code: code.trim() })
@@ -82,11 +90,12 @@ export function StepUpPage() {
       }
       completeNavigation()
     } catch (cause) {
-      setError(
+      const message =
         cause instanceof Error
           ? cause.message
-          : tr('验证码错误或已失效，请重试', 'Invalid or expired code, please try again'),
-      )
+          : tr('验证码错误或已失效，请重试', 'Invalid or expired code, please try again')
+      setErrorObj(cause instanceof Error ? cause : new Error(message))
+      setError(message)
     } finally {
       setPending(false)
     }
@@ -94,10 +103,12 @@ export function StepUpPage() {
 
   const handlePasskeyStepUp = async () => {
     if (!window.PublicKeyCredential || !navigator.credentials) {
+      setErrorObj(null)
       setError(tr('当前浏览器不支持 Passkey 验证', 'Passkey is not supported in this browser'))
       return
     }
     setPending(true)
+    setErrorObj(null)
     setError(null)
     try {
       const options = await providerPortalMFA.beginPasskey()
@@ -112,11 +123,12 @@ export function StepUpPage() {
       if (!result.verified) throw new Error(tr('Passkey 验证未通过', 'Passkey verification failed'))
       completeNavigation()
     } catch (cause) {
-      setError(
+      const message =
         cause instanceof Error
           ? cause.message
-          : tr('Passkey 验证未完成，请重试', 'Passkey verification incomplete, please try again'),
-      )
+          : tr('Passkey 验证未完成，请重试', 'Passkey verification incomplete, please try again')
+      setErrorObj(cause instanceof Error ? cause : new Error(message))
+      setError(message)
     } finally {
       setPending(false)
     }
@@ -166,6 +178,7 @@ export function StepUpPage() {
             icon={<AnimatedIcon name="refresh-cw" />}
             onClick={() => {
               setCredentials(null)
+              setLoadFailedObj(null)
               setLoadFailed(null)
               setLoadAttempt((attempt) => attempt + 1)
             }}

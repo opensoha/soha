@@ -68,8 +68,8 @@ function AppProviders() {
   const notificationConfig = React.useMemo(
     () => ({
       placement: getDefaultNotificationPlacement(),
-      top: 12,
-      maxCount: 2,
+      top: 16,
+      maxCount: 3,
       stack: false as const,
     }),
     [],

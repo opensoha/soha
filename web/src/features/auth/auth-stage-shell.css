@@ -100,3 +100,60 @@
     gap: 14px;
   }
 }
+
+.soha-auth-stage-inner .soha-context-feedback.ant-alert {
+  padding: 11px 14px;
+  border-radius: var(--soha-radius-panel, 10px);
+  border: 1px solid var(--soha-border);
+  background: color-mix(in srgb, var(--soha-bg-surface-muted) 68%, var(--soha-paper));
+  gap: 10px;
+}
+
+.soha-auth-stage-inner .soha-context-feedback.ant-alert .ant-alert-title,
+.soha-auth-stage-inner .soha-context-feedback.ant-alert .ant-alert-message {
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.soha-auth-stage-inner .soha-context-feedback.ant-alert .ant-alert-description {
+  font-size: 12.5px;
+  line-height: 1.55;
+  margin-top: 2px;
+}
+
+.soha-auth-stage-inner .soha-context-feedback.ant-alert.ant-alert-error {
+  border-color: color-mix(in srgb, var(--soha-danger) 30%, var(--soha-border));
+  background: color-mix(in srgb, var(--soha-danger) 8%, var(--soha-paper));
+}
+
+.soha-auth-stage-inner .soha-context-feedback.ant-alert.ant-alert-error .ant-alert-icon {
+  color: var(--soha-danger);
+}
+
+.soha-auth-stage-inner .soha-context-feedback.ant-alert.ant-alert-warning {
+  border-color: color-mix(in srgb, var(--soha-warning) 32%, var(--soha-border));
+  background: color-mix(in srgb, var(--soha-warning) 9%, var(--soha-paper));
+}
+
+.soha-auth-stage-inner .soha-context-feedback.ant-alert.ant-alert-warning .ant-alert-icon {
+  color: var(--soha-warning);
+}
+
+.soha-auth-stage-inner .soha-context-feedback.ant-alert.ant-alert-info {
+  border-color: color-mix(in srgb, var(--soha-primary) 26%, var(--soha-border));
+  background: color-mix(in srgb, var(--soha-primary) 7%, var(--soha-paper));
+}
+
+.soha-auth-stage-inner .soha-context-feedback.ant-alert.ant-alert-info .ant-alert-icon {
+  color: var(--soha-primary);
+}
+
+.soha-auth-stage-inner .soha-context-feedback.ant-alert.ant-alert-success {
+  border-color: color-mix(in srgb, var(--soha-success) 28%, var(--soha-border));
+  background: color-mix(in srgb, var(--soha-success) 8%, var(--soha-paper));
+}
+
+.soha-auth-stage-inner .soha-context-feedback.ant-alert.ant-alert-success .ant-alert-icon {
+  color: var(--soha-success);
+}

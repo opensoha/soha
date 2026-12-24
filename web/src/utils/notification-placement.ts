@@ -1,5 +1,5 @@
-export type DefaultNotificationPlacement = 'top'
+export type DefaultNotificationPlacement = 'topRight'
 
 export function getDefaultNotificationPlacement(): DefaultNotificationPlacement {
-  return 'top'
+  return 'topRight'
 }
