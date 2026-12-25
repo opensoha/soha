@@ -546,7 +546,10 @@ for (const dark of [false, true]) {
     }
     await inspector(page).getByRole('button', { name: '关闭资源信息', exact: true }).click()
     await expect(inspector(page)).toHaveCount(0)
-    expect(fixture.writes).toEqual([])
+    const unexpectedWrites = fixture.writes.filter(
+      (write) => !dark || write !== 'PUT /api/v1/auth/profile/ui-preferences',
+    )
+    expect(unexpectedWrites).toEqual([])
     verifyBrowserEvidence(fixture.evidence)
   })
 }

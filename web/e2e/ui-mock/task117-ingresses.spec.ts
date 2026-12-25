@@ -679,13 +679,13 @@ test('Ingress relationships share graph and list, retain zoom and respect dark n
   await expect(active(page).getByRole('button', { name: 'api-worker', exact: true })).toBeVisible()
   await active(page).getByText('关系图', { exact: true }).click()
   await expect(viewport).toHaveAttribute('style', style || '')
+  await switchThemeMode(page, 'dark')
   for (const width of [1440, 900, 375]) {
     await page.setViewportSize({ width, height: 900 })
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
       .toBe(true)
   }
-  await switchThemeMode(page, 'dark')
   await expect(
     active(page).locator('.soha-resource-graph-kind').filter({ hasText: 'Ingress' }),
   ).toBeVisible()
