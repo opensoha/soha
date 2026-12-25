@@ -25,7 +25,7 @@ import {
   Tag,
   Typography,
 } from 'antd'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { SettingsAdminTable } from '../shared/components'
 import {
   AI_WORKBENCH_CONFIG_KEY,
@@ -59,6 +59,7 @@ import type {
   RuntimeConfigChange,
   RuntimeConfigChangeRequest,
   RuntimeConfigRevision,
+  RuntimeConfigSnapshot,
   RuntimeConfigSource,
   RuntimeConfigValue,
 } from './types'
@@ -103,8 +104,9 @@ function normalizeStringList(value: RuntimeConfigValue | undefined): string[] {
 
 export function RuntimeConfigurationPage() {
   const queryClient = useQueryClient()
-  const { data: permissionResponse, isLoading: permissionsLoading } = usePermissionSnapshot()
-  const permissionSnapshot = permissionResponse?.data
+  const permissionQuery = usePermissionSnapshot()
+  const permissionSnapshot = readableQueryData(permissionQuery)?.data
+  const permissionsLoading = permissionQuery.isLoading
   const canView = hasPermission(permissionSnapshot, 'settings.runtime-config.view')
   const canApply = hasPermission(permissionSnapshot, 'settings.runtime-config.apply')
   const canValidate = hasPermission(permissionSnapshot, 'settings.runtime-config.validate')
@@ -115,6 +117,7 @@ export function RuntimeConfigurationPage() {
   const historyQuery = useQuery(runtimeConfigurationQueries.history(canView))
 
   const observedSnapshot = readableQueryData(snapshotQuery)
+  const denied = !permissionsLoading && (!canView || queryAccessDenied(snapshotQuery))
   const historyRevisions = useMemo(() => readableQueryData(historyQuery) ?? [], [historyQuery])
 
   const [viewMode, setViewMode] = useState<ViewMode>('config')
@@ -126,17 +129,8 @@ export function RuntimeConfigurationPage() {
 
   const [draft, setDraft] = useState<Record<string, RuntimeConfigValue>>({})
   const [resetKeys, setResetKeys] = useState<Set<string>>(() => new Set())
-  const lastVersionRef = useRef<number | undefined>(undefined)
-
-  useEffect(() => {
-    const version = observedSnapshot?.version
-    if (version === undefined) return
-    if (lastVersionRef.current !== undefined && lastVersionRef.current !== version) {
-      setDraft({})
-      setResetKeys(new Set())
-    }
-    lastVersionRef.current = version
-  }, [observedSnapshot?.version])
+  const [editingSnapshot, setEditingSnapshot] = useState<RuntimeConfigSnapshot>()
+  const runtimeSnapshot = denied ? undefined : (editingSnapshot ?? observedSnapshot)
 
   const reportConflict = (error: Error) => {
     if (isApiError(error) && error.status === 409) void snapshotQuery.refetch()
@@ -186,8 +180,28 @@ export function RuntimeConfigurationPage() {
   } | null>(null)
   const [rollbackReason, setRollbackReason] = useState('')
   const [activeRevision, setActiveRevision] = useState<RuntimeConfigRevision | null>(null)
+  const [checkingHistory, setCheckingHistory] = useState(false)
 
-  const allItems = useMemo(() => observedSnapshot?.items ?? [], [observedSnapshot?.items])
+  useEffect(() => {
+    if (!denied) return
+    setDraft((current) => (Object.keys(current).length ? {} : current))
+    setResetKeys((current) => (current.size ? new Set<string>() : current))
+    setEditingSnapshot(undefined)
+    setApplyReason('')
+    setRollbackReason('')
+    setApplyReview(null)
+    setRollbackReview(null)
+    setActiveRevision(null)
+    setCheckingHistory(false)
+  }, [denied])
+
+  useEffect(() => {
+    if (!Object.keys(draft).length && !resetKeys.size && !applyReview && !rollbackReview) {
+      setEditingSnapshot(undefined)
+    }
+  }, [draft, resetKeys, applyReview, rollbackReview])
+
+  const allItems = useMemo(() => runtimeSnapshot?.items ?? [], [runtimeSnapshot?.items])
   const itemByKey = useMemo(() => new Map(allItems.map((item) => [item.key, item])), [allItems])
   const pendingRestartKeys = useMemo(
     () => new Set(allItems.filter((item) => item.pendingRestart).map((item) => item.key)),
@@ -223,9 +237,9 @@ export function RuntimeConfigurationPage() {
   )
   const computeGroupState = computeModuleState(computeItems, draft)
 
-  const denied = !permissionsLoading && (!canView || queryAccessDenied(snapshotQuery))
-  const editingBlocked =
-    denied || snapshotQuery.isError || !observedSnapshot || applyMutation.isPending
+  const writeBlocked = validateMutation.blocked || applyMutation.blocked || rollbackMutation.blocked
+  const blocked = denied || snapshotQuery.isError || !runtimeSnapshot || writeBlocked
+  const editingBlocked = blocked || Boolean(applyReview || rollbackReview)
 
   useEffect(() => {
     if (changes.length === 0) return
@@ -255,6 +269,7 @@ export function RuntimeConfigurationPage() {
   }, [allItems, selectedCategory, applyModeFilter, quickFilter, changedKeySet, keyword])
 
   const updateDraftValue = (key: string, value: RuntimeConfigValue | undefined) => {
+    setEditingSnapshot((current) => current ?? observedSnapshot)
     setResetKeys((prev) => {
       if (!prev.has(key)) return prev
       const next = new Set(prev)
@@ -273,6 +288,7 @@ export function RuntimeConfigurationPage() {
   }
 
   const updateDraftValues = (patch: Record<string, RuntimeConfigValue>) => {
+    setEditingSnapshot((current) => current ?? observedSnapshot)
     setResetKeys((prev) => {
       const next = new Set(prev)
       Object.keys(patch).forEach((key) => next.delete(key))
@@ -297,6 +313,7 @@ export function RuntimeConfigurationPage() {
   }
 
   const markReset = (key: string) => {
+    setEditingSnapshot((current) => current ?? observedSnapshot)
     setDraft((prev) => {
       if (!(key in prev)) return prev
       const next = { ...prev }
@@ -309,18 +326,19 @@ export function RuntimeConfigurationPage() {
   const discardAllDrafts = () => {
     setDraft({})
     setResetKeys(new Set())
+    setEditingSnapshot(undefined)
     validateMutation.reset()
   }
 
   const buildRequest = (reason?: string): RuntimeConfigChangeRequest => ({
-    expectedVersion: observedSnapshot?.version ?? 0,
+    expectedVersion: runtimeSnapshot?.version ?? 0,
     changes,
     reason: reason?.trim() || undefined,
   })
 
   const handleValidate = () => {
     if (!canValidate || editingBlocked || changes.length === 0) return
-    void validateMutation.mutateAsync(buildRequest())
+    validateMutation.mutate(buildRequest())
   }
 
   const handleOpenApplyReview = () => {
@@ -338,35 +356,56 @@ export function RuntimeConfigurationPage() {
     setRollbackReview({ revision, expectedVersion: observedSnapshot?.version ?? 0 })
   }
 
+  const checkHistory = () => {
+    setCheckingHistory(true)
+    setViewMode('history')
+    void snapshotQuery.refetch()
+    void historyQuery.refetch()
+  }
+
   const submitApply = async () => {
-    if (!applyReview || editingBlocked || !canApply) return
+    if (
+      !applyReview ||
+      blocked ||
+      !canApply ||
+      (applyMutation.data && resultError(applyMutation.data))
+    )
+      return
     const payload = { ...applyReview, reason: applyReason.trim() || undefined }
     try {
       const checked = await validateMutation.mutateAsync(payload)
       if (!checked.valid) return
-      await applyMutation.mutateAsync(payload)
+      const result = await applyMutation.mutateAsync(payload)
+      if (resultError(result)) return
       setApplyReview(null)
       setApplyReason('')
       setDraft({})
       setResetKeys(new Set())
-      lastVersionRef.current = undefined
+      setEditingSnapshot(undefined)
+      setActiveRevision(result.revision)
     } catch {
       // Errors surfaced via mutation alerts and operation feedback.
     }
   }
 
   const submitRollback = async () => {
-    if (!rollbackReview || editingBlocked || !canRollback) return
+    if (
+      !rollbackReview ||
+      blocked ||
+      !canRollback ||
+      (rollbackMutation.data && resultError(rollbackMutation.data))
+    )
+      return
     try {
-      await rollbackMutation.mutateAsync({
+      const result = await rollbackMutation.mutateAsync({
         expectedVersion: rollbackReview.expectedVersion,
         targetVersion: rollbackReview.revision.version,
         reason: rollbackReason.trim() || undefined,
       })
+      if (resultError(result)) return
       setRollbackReview(null)
       setRollbackReason('')
-      setActiveRevision(null)
-      lastVersionRef.current = undefined
+      setActiveRevision(result.revision)
     } catch {
       // Errors surfaced via mutation alerts.
     }
@@ -546,10 +585,32 @@ export function RuntimeConfigurationPage() {
       ) : null}
 
       <ReadFeedback query={snapshotQuery} label="运行时配置" canRead={canView} />
+      {runtimeSnapshot &&
+      observedSnapshot &&
+      runtimeSnapshot.version !== observedSnapshot.version ? (
+        <ContextFeedback
+          type="warning"
+          title={`服务端已更新为 v${observedSnapshot.version}，保留草稿及原始版本 v${runtimeSnapshot.version}。保存将检查版本冲突；放弃草稿后读取新版。`}
+        />
+      ) : null}
+      {!denied && !applyReview && !rollbackReview ? (
+        <>
+          {validateMutation.feedback}
+          {applyMutation.feedback}
+          {rollbackMutation.feedback}
+        </>
+      ) : null}
+      {!denied && checkingHistory ? (
+        <ContextFeedback
+          type="warning"
+          title="请求结果待核对"
+          action={<Button onClick={() => setCheckingHistory(false)}>返回原确认</Button>}
+        />
+      ) : null}
 
       {denied ? null : (
         <>
-          {applyMutation.error ? (
+          {applyMutation.error && !applyMutation.outcomeUnknown ? (
             <ContextFeedback
               showIcon
               className="soha-runtime-config-alert"
@@ -558,7 +619,7 @@ export function RuntimeConfigurationPage() {
               description={applyMutation.error.message}
             />
           ) : null}
-          {rollbackMutation.error ? (
+          {rollbackMutation.error && !rollbackMutation.outcomeUnknown ? (
             <ContextFeedback
               showIcon
               className="soha-runtime-config-alert"
@@ -1033,7 +1094,7 @@ export function RuntimeConfigurationPage() {
                 ) : null}
               </div>
               <div className="soha-runtime-action-dock__buttons">
-                <Button onClick={discardAllDrafts} disabled={applyMutation.isPending}>
+                <Button onClick={discardAllDrafts} disabled={editingBlocked}>
                   放弃全部草稿
                 </Button>
                 <Button
@@ -1059,15 +1120,25 @@ export function RuntimeConfigurationPage() {
 
       <Modal
         title="确认应用运行时配置变更"
-        open={Boolean(applyReview)}
+        open={!denied && !checkingHistory && Boolean(applyReview)}
         width={680}
         destroyOnHidden
         style={viewportModalStyle}
         styles={operationModalStyles}
         okText="校验并应用"
         cancelText="取消"
+        closable={!writeBlocked}
+        keyboard={!writeBlocked}
+        mask={{ closable: false }}
+        cancelButtonProps={{ disabled: writeBlocked }}
+        okButtonProps={{
+          disabled:
+            blocked || !canApply || Boolean(applyMutation.data && resultError(applyMutation.data)),
+        }}
         confirmLoading={validateMutation.isPending || applyMutation.isPending}
-        onCancel={() => setApplyReview(null)}
+        onCancel={() => {
+          if (!writeBlocked) setApplyReview(null)
+        }}
         onOk={() => void submitApply()}
       >
         {applyReview ? (
@@ -1124,6 +1195,7 @@ export function RuntimeConfigurationPage() {
             <div>
               <Typography.Text strong>变更原因（可选，写入审计记录）</Typography.Text>
               <Input.TextArea
+                disabled={writeBlocked}
                 rows={2}
                 placeholder="例如：开启 AI Gateway Fake-IP 上游访问以联调本地代理"
                 value={applyReason}
@@ -1133,20 +1205,45 @@ export function RuntimeConfigurationPage() {
             </div>
           </div>
         ) : null}
+        {validateMutation.feedback}
+        {applyMutation.feedback}
+        {applyMutation.outcomeUnknown ? <Button onClick={checkHistory}>查看变更历史</Button> : null}
+        {applyMutation.data ? (
+          <Button
+            onClick={() => {
+              setActiveRevision(applyMutation.data.revision)
+              setApplyReview(null)
+            }}
+          >
+            查看返回版本
+          </Button>
+        ) : null}
       </Modal>
 
       <Modal
         title={`确认回滚至版本 v${rollbackReview?.revision.version ?? ''}`}
-        open={Boolean(rollbackReview)}
+        open={!denied && !checkingHistory && Boolean(rollbackReview)}
         width={520}
         destroyOnHidden
         style={viewportModalStyle}
         styles={operationModalStyles}
         okText="确认回滚"
-        okButtonProps={{ danger: true }}
+        closable={!writeBlocked}
+        keyboard={!writeBlocked}
+        mask={{ closable: false }}
+        cancelButtonProps={{ disabled: writeBlocked }}
+        okButtonProps={{
+          danger: true,
+          disabled:
+            blocked ||
+            !canRollback ||
+            Boolean(rollbackMutation.data && resultError(rollbackMutation.data)),
+        }}
         cancelText="取消"
         confirmLoading={rollbackMutation.isPending}
-        onCancel={() => setRollbackReview(null)}
+        onCancel={() => {
+          if (!writeBlocked) setRollbackReview(null)
+        }}
         onOk={() => void submitRollback()}
       >
         <div className="soha-runtime-config-confirm">
@@ -1159,6 +1256,7 @@ export function RuntimeConfigurationPage() {
           <div>
             <Typography.Text strong>回滚说明（可选）</Typography.Text>
             <Input.TextArea
+              disabled={writeBlocked}
               rows={2}
               placeholder="输入回滚原因，便于后续审计排查"
               value={rollbackReason}
@@ -1167,6 +1265,20 @@ export function RuntimeConfigurationPage() {
             />
           </div>
         </div>
+        {rollbackMutation.feedback}
+        {rollbackMutation.outcomeUnknown ? (
+          <Button onClick={checkHistory}>查看变更历史</Button>
+        ) : null}
+        {rollbackMutation.data ? (
+          <Button
+            onClick={() => {
+              setActiveRevision(rollbackMutation.data.revision)
+              setRollbackReview(null)
+            }}
+          >
+            查看返回版本
+          </Button>
+        ) : null}
       </Modal>
 
       <RuntimeConfigurationHistoryDrawer

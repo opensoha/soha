@@ -239,6 +239,9 @@ describe('RuntimeConfigurationPage', () => {
     ]
     mockState.apiGetImpl = async (path) => {
       if (path.includes('resources')) return { data: { uptimeSeconds: 10 } }
+      if (path.endsWith('/applications/app-4')) {
+        return { data: { id: 'app-4', status: 'applied' } }
+      }
       return { data: SAMPLE_SNAPSHOT }
     }
     const postCalls: string[] = []
@@ -247,7 +250,7 @@ describe('RuntimeConfigurationPage', () => {
       if (path.includes('validate')) return { data: { valid: true, issues: [], changes: [] } }
       return {
         data: {
-          revision: { id: 'rev-4', version: 4 },
+          revision: { id: 'rev-4', version: 4, status: 'applied', changes: [] },
           application: { id: 'app-4', status: 'applied' },
         },
       }
@@ -287,5 +290,54 @@ describe('RuntimeConfigurationPage', () => {
 
     expect(postCalls.some((path) => path.includes('validate'))).toBe(true)
     expect(postCalls.some((path) => path.includes('apply'))).toBe(true)
+  })
+
+  it('retains a pending draft and submits the reviewed version after a snapshot refresh', async () => {
+    mockState.permissionKeys = [
+      'settings.runtime-config.view',
+      'settings.runtime-config.apply',
+      'settings.runtime-config.validate',
+    ]
+    let version = SAMPLE_SNAPSHOT.version
+    mockState.apiGetImpl = async (path) => {
+      if (path.includes('resources')) return { data: { uptimeSeconds: 10 } }
+      return { data: { ...SAMPLE_SNAPSHOT, version } }
+    }
+    const postCalls: Array<{ path: string; body: unknown }> = []
+    mockState.apiPostImpl = async (path, body) => {
+      postCalls.push({ path, body })
+      throw new ApiError(409, 'Version conflict', { method: 'POST' })
+    }
+
+    const container = await renderPage()
+    const option = '[aria-label="允许私有/Fake-IP 上游主机"]'
+    await vi.waitFor(() => expect(container.querySelector(option)).not.toBeNull())
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>(option)?.click()
+    })
+    version = 4
+    await act(async () => {
+      await client?.refetchQueries()
+    })
+    await vi.waitFor(() => expect(container.textContent).toContain('服务端已更新为 v4'))
+    expect(container.querySelector(option)?.getAttribute('aria-checked')).toBe('true')
+    const preview = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('.soha-runtime-action-dock button'),
+    ).find((button) => button.textContent === '预览并应用变更')
+    await act(async () => preview?.click())
+    const confirm = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.ant-modal-footer button'),
+    ).find((button) => button.textContent === '校验并应用')
+    await act(async () => confirm?.click())
+    await vi.waitFor(() =>
+      expect(postCalls).toEqual([
+        {
+          path: '/settings/runtime-config/validate',
+          body: expect.objectContaining({ expectedVersion: 3 }),
+        },
+      ]),
+    )
+    expect(container.querySelector(option)?.getAttribute('aria-checked')).toBe('true')
+    expect(document.body.textContent).toContain('确认应用运行时配置变更')
   })
 })
