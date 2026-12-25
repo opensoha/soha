@@ -1989,19 +1989,24 @@ func (s *Service) validatePortMapping(ctx context.Context, input domaindocker.Po
 			return fmt.Errorf("%w: host port %d/%s is already reserved", apperrors.ErrInvalidArgument, input.HostPort, protocol)
 		}
 	}
-	if domain := strings.TrimSpace(input.DomainName); domain != "" {
-		matches, err := s.repo.ListPortMappings(ctx, domaindocker.PortMappingFilter{
-			DomainName: strings.ToLower(domain),
-			ExcludeID:  excludeID,
-			Limit:      20,
-		})
-		if err != nil {
-			return err
-		}
-		for _, item := range matches {
-			if item.Status != "released" {
-				return fmt.Errorf("%w: domain %s is already reserved", apperrors.ErrInvalidArgument, domain)
-			}
+	return s.validatePortMappingDomainAvailability(ctx, strings.TrimSpace(input.DomainName), excludeID)
+}
+
+func (s *Service) validatePortMappingDomainAvailability(ctx context.Context, domain, excludeID string) error {
+	if domain == "" {
+		return nil
+	}
+	matches, err := s.repo.ListPortMappings(ctx, domaindocker.PortMappingFilter{
+		DomainName: strings.ToLower(domain),
+		ExcludeID:  excludeID,
+		Limit:      20,
+	})
+	if err != nil {
+		return err
+	}
+	for _, item := range matches {
+		if item.Status != "released" {
+			return fmt.Errorf("%w: domain %s is already reserved", apperrors.ErrInvalidArgument, domain)
 		}
 	}
 	return nil

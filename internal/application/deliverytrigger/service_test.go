@@ -473,7 +473,11 @@ func TestMultiGitWebhookProvidersVerificationAndEvents(t *testing.T) {
 			t.Fatalf("standard_webhook failed: %+v %v", ev, err)
 		}
 	})
+}
 
+func TestGitWebhookProvidersVerifyLiteralSecrets(t *testing.T) {
+	commit := strings.Repeat("c", 40)
+	whsec := "whsec_" + base64.StdEncoding.EncodeToString([]byte(strings.Repeat("w", 32)))
 	t.Run("github and gitea verify whsec_ prefixed secrets as literal UTF-8 bytes", func(t *testing.T) {
 		for _, provider := range []struct {
 			name, repoID, repoProvider, extID string

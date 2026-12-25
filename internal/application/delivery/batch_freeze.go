@@ -198,11 +198,15 @@ func (s *Service) freezeDeliveryDeployment(ctx context.Context, principal domain
 	if target.ExecutorKind != "manifest_ssa" {
 		return apperrors.NewBusiness(apperrors.ErrInvalidArgument, "delivery_executor_unsupported", "This deployment target does not support delivery batches yet. Select a supported deployment method.", "此部署目标尚未支持交付批次，请选择已支持的部署方式。")
 	}
+	return s.freezeManifestDeployment(ctx, principal, service, binding.ID, target, snapshot)
+}
+
+func (s *Service) freezeManifestDeployment(ctx context.Context, principal domainidentity.Principal, service domainapp.Service, environmentID string, target domaincatalog.ReleaseTarget, snapshot *domainworkflow.DeliveryTargetSnapshot) error {
 	runtime, ok := s.manifestDelivery.(manifestConfigurationRuntime)
 	if !ok {
 		return fmt.Errorf("%w: Manifest delivery intent runtime is unavailable", apperrors.ErrInvalidArgument)
 	}
-	intent, err := runtime.FreezeDeliveryConfiguration(ctx, principal, service.ApplicationID, service.ID, binding.ID, target, 0)
+	intent, err := runtime.FreezeDeliveryConfiguration(ctx, principal, service.ApplicationID, service.ID, environmentID, target, 0)
 	if err != nil {
 		return err
 	}
@@ -217,7 +221,7 @@ func (s *Service) freezeDeliveryDeployment(ctx context.Context, principal domain
 		return nil
 	}
 	if snapshot.Target.Action == "config_update" {
-		deployment, err := s.manifestDelivery.DeliveryDeployment(ctx, principal, service.ApplicationID, binding.ID, target)
+		deployment, err := s.manifestDelivery.DeliveryDeployment(ctx, principal, service.ApplicationID, environmentID, target)
 		if err != nil {
 			return err
 		}

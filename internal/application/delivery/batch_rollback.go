@@ -298,38 +298,9 @@ func (s *Service) executeBatchDockerRollback(ctx context.Context, principal doma
 		node.Status, node.Summary = "skipped", "delivery plan history unavailable for Docker rollback"
 		return node, nil
 	}
-	bundles, err := s.repository.ListReleaseBundles(ctx, domaindelivery.ReleaseBundleFilter{
-		ApplicationID: snapshot.Target.ApplicationID,
-		Limit:         50,
-	})
+	bestPlan, bestSnap, err := s.findBatchDockerRollbackPlan(ctx, reader, snapshot.Target, deployNode.DeliveryPlanID)
 	if err != nil {
 		return node, err
-	}
-	var bestPlan domaindelivery.DeliveryPlan
-	var bestSnap sohaapi.DockerDeliverySnapshot
-	var bestTime time.Time
-	for _, bundle := range bundles {
-		plans, pErr := reader.ListDeliveryPlansByBundle(ctx, bundle.ID)
-		if pErr != nil {
-			return node, pErr
-		}
-		for _, plan := range plans {
-			if plan.ID == deployNode.DeliveryPlanID || plan.Status != domaindelivery.DeliveryPlanStatusConfirmed || plan.ApplicationEnvironmentID != snapshot.Target.ApplicationEnvironmentID {
-				continue
-			}
-			for _, candidate := range plan.DockerSnapshots {
-				if candidate.TargetID != snapshot.Target.ReleaseTargetID || plan.DockerPrepared[candidate.TargetID] == "" {
-					continue
-				}
-				at := plan.UpdatedAt
-				if plan.ConfirmedAt != nil {
-					at = *plan.ConfirmedAt
-				}
-				if bestPlan.ID == "" || at.After(bestTime) {
-					bestPlan, bestSnap, bestTime = plan, candidate, at
-				}
-			}
-		}
 	}
 	if bestPlan.ID == "" {
 		node.Status, node.Summary = "skipped", "no prior confirmed Docker deployment available for rollback"
@@ -361,4 +332,41 @@ func (s *Service) executeBatchDockerRollback(ctx context.Context, principal doma
 	}
 	node.DeliveryPlanID = bestPlan.ID
 	return projectDockerOperation(node, operation), nil
+}
+
+func (s *Service) findBatchDockerRollbackPlan(ctx context.Context, reader channelDeliveryPlanReader, target domainworkflow.DeliveryTargetInput, excludePlanID string) (domaindelivery.DeliveryPlan, sohaapi.DockerDeliverySnapshot, error) {
+	bundles, err := s.repository.ListReleaseBundles(ctx, domaindelivery.ReleaseBundleFilter{
+		ApplicationID: target.ApplicationID,
+		Limit:         50,
+	})
+	if err != nil {
+		return domaindelivery.DeliveryPlan{}, sohaapi.DockerDeliverySnapshot{}, err
+	}
+	var bestPlan domaindelivery.DeliveryPlan
+	var bestSnap sohaapi.DockerDeliverySnapshot
+	var bestTime time.Time
+	for _, bundle := range bundles {
+		plans, pErr := reader.ListDeliveryPlansByBundle(ctx, bundle.ID)
+		if pErr != nil {
+			return domaindelivery.DeliveryPlan{}, sohaapi.DockerDeliverySnapshot{}, pErr
+		}
+		for _, plan := range plans {
+			if plan.ID == excludePlanID || plan.Status != domaindelivery.DeliveryPlanStatusConfirmed || plan.ApplicationEnvironmentID != target.ApplicationEnvironmentID {
+				continue
+			}
+			for _, candidate := range plan.DockerSnapshots {
+				if candidate.TargetID != target.ReleaseTargetID || plan.DockerPrepared[candidate.TargetID] == "" {
+					continue
+				}
+				at := plan.UpdatedAt
+				if plan.ConfirmedAt != nil {
+					at = *plan.ConfirmedAt
+				}
+				if bestPlan.ID == "" || at.After(bestTime) {
+					bestPlan, bestSnap, bestTime = plan, candidate, at
+				}
+			}
+		}
+	}
+	return bestPlan, bestSnap, nil
 }

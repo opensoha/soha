@@ -28,10 +28,10 @@ import (
 )
 
 type frozenDeliveryProject struct {
-	Project           domaindocker.Project                `json:"project"`
-	ProjectDigest     string                              `json:"projectDigest"`
-	RuntimeBinding    *dockerruntime.ProjectBinding       `json:"runtimeBinding,omitempty"`
-	ConfigFileDigests map[string]string                   `json:"configFileDigests,omitempty"`
+	Project           domaindocker.Project                  `json:"project"`
+	ProjectDigest     string                                `json:"projectDigest"`
+	RuntimeBinding    *dockerruntime.ProjectBinding         `json:"runtimeBinding,omitempty"`
+	ConfigFileDigests map[string]string                     `json:"configFileDigests,omitempty"`
 	ConfigFiles       []domaindocker.MaterializedConfigFile `json:"configFiles,omitempty"`
 }
 
@@ -168,23 +168,9 @@ func validateMaterializedConfigFiles(digests map[string]string, files []domaindo
 	validated := make([]domaindocker.MaterializedConfigFile, 0, len(files))
 	total := 0
 	for _, file := range files {
-		rel := strings.TrimSpace(file.TargetRelativePath)
-		if rel == "" || strings.HasPrefix(rel, "/") || strings.ContainsAny(rel, "\\\x00:") {
-			return nil, fmt.Errorf("%w: invalid config file path %q", apperrors.ErrInvalidArgument, file.TargetRelativePath)
-		}
-		rel = path.Clean(rel)
-		if rel == "." || rel == ".." || strings.HasPrefix(rel, "../") || strings.Contains(rel, "/../") {
-			return nil, fmt.Errorf("%w: config file path %q escapes project directory", apperrors.ErrInvalidArgument, file.TargetRelativePath)
-		}
-		relLower := strings.ToLower(rel)
-		baseLower := path.Base(relLower)
-		switch relLower {
-		case "compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml",
-			"compose.override.yaml", "compose.override.yml", "docker-compose.override.yaml", "docker-compose.override.yml", ".env":
-			return nil, fmt.Errorf("%w: config file path %q cannot overwrite protected compose files", apperrors.ErrInvalidArgument, rel)
-		}
-		if strings.HasPrefix(relLower, ".soha") || baseLower == ".env" {
-			return nil, fmt.Errorf("%w: config file path %q cannot overwrite protected compose files", apperrors.ErrInvalidArgument, rel)
+		rel, err := validateMaterializedConfigPath(file.TargetRelativePath)
+		if err != nil {
+			return nil, err
 		}
 		if _, dup := seen[rel]; dup {
 			return nil, fmt.Errorf("%w: duplicate config file path %q", apperrors.ErrInvalidArgument, rel)
@@ -233,6 +219,27 @@ func validateMaterializedConfigFiles(digests map[string]string, files []domaindo
 	return validated, nil
 }
 
+func validateMaterializedConfigPath(targetPath string) (string, error) {
+	rel := strings.TrimSpace(targetPath)
+	if rel == "" || strings.HasPrefix(rel, "/") || strings.ContainsAny(rel, "\\\x00:") {
+		return "", fmt.Errorf("%w: invalid config file path %q", apperrors.ErrInvalidArgument, targetPath)
+	}
+	rel = path.Clean(rel)
+	if rel == "." || rel == ".." || strings.HasPrefix(rel, "../") || strings.Contains(rel, "/../") {
+		return "", fmt.Errorf("%w: config file path %q escapes project directory", apperrors.ErrInvalidArgument, targetPath)
+	}
+	relLower := strings.ToLower(rel)
+	switch relLower {
+	case "compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml",
+		"compose.override.yaml", "compose.override.yml", "docker-compose.override.yaml", "docker-compose.override.yml", ".env":
+		return "", fmt.Errorf("%w: config file path %q cannot overwrite protected compose files", apperrors.ErrInvalidArgument, rel)
+	}
+	if strings.HasPrefix(relLower, ".soha") || path.Base(relLower) == ".env" {
+		return "", fmt.Errorf("%w: config file path %q cannot overwrite protected compose files", apperrors.ErrInvalidArgument, rel)
+	}
+	return rel, nil
+}
+
 func (s *Service) validateDeliveryProject(ctx context.Context, principal domainidentity.Principal, frozen frozenDeliveryProject) error {
 	if err := s.authorize(ctx, principal, appaccess.PermDockerProjectsDeploy); err != nil {
 		return err
@@ -255,6 +262,10 @@ func (s *Service) validateDeliveryProject(ctx context.Context, principal domaini
 	if err := validateFrozenRuntimeIdentity(current, host, frozen.RuntimeBinding); err != nil {
 		return err
 	}
+	return validateDeliveryAgentHeartbeat(host)
+}
+
+func validateDeliveryAgentHeartbeat(host domaindocker.Host) error {
 	if host.AgentID == "" || host.DockerVersion == "" || host.ComposeVersion == "" || host.LastHeartbeatAt == nil || time.Since(*host.LastHeartbeatAt) > 2*time.Minute || host.LastHeartbeatAt.After(time.Now().Add(5*time.Second)) || !slices.Contains([]string{"online", "docker_ready"}, host.Status) {
 		return fmt.Errorf("%w: Docker host requires a fresh ready Agent heartbeat", apperrors.ErrClusterUnready)
 	}
@@ -309,15 +320,8 @@ func (s *Service) QueueDeliveryProject(ctx context.Context, principal domainiden
 	if err := s.validateDeliveryProjectSnapshot(ctx, principal, snapshot, frozen); err != nil {
 		return domaindocker.Operation{}, err
 	}
-	if len(snapshot.ConfigFileDigests) > 0 {
-		if !maps.Equal(frozen.ConfigFileDigests, snapshot.ConfigFileDigests) || len(frozen.ConfigFiles) != len(snapshot.ConfigFileDigests) {
-			return domaindocker.Operation{}, fmt.Errorf("%w: Docker config file contents were not materialized for dispatch", apperrors.ErrConflict)
-		}
-		if _, err := validateMaterializedConfigFiles(snapshot.ConfigFileDigests, frozen.ConfigFiles); err != nil {
-			return domaindocker.Operation{}, err
-		}
-	} else if len(frozen.ConfigFileDigests) > 0 || len(frozen.ConfigFiles) > 0 {
-		return domaindocker.Operation{}, apperrors.ErrConflict
+	if err := validateDeliveryDispatchConfigFiles(snapshot.ConfigFileDigests, frozen); err != nil {
+		return domaindocker.Operation{}, err
 	}
 	claim, err := deliveryProjectClaim(principal, snapshot, action)
 	if err != nil {
@@ -340,6 +344,20 @@ func (s *Service) QueueDeliveryProject(ctx context.Context, principal domainiden
 	return s.enqueueClaimedOperation(ctx, principal, OperationKindProjectDeploy, snapshot.HostID, snapshot.ProjectID, "", payload, claim)
 }
 
+func validateDeliveryDispatchConfigFiles(digests map[string]string, frozen frozenDeliveryProject) error {
+	if len(digests) > 0 {
+		if !maps.Equal(frozen.ConfigFileDigests, digests) || len(frozen.ConfigFiles) != len(digests) {
+			return fmt.Errorf("%w: Docker config file contents were not materialized for dispatch", apperrors.ErrConflict)
+		}
+		_, err := validateMaterializedConfigFiles(digests, frozen.ConfigFiles)
+		return err
+	}
+	if len(frozen.ConfigFileDigests) > 0 || len(frozen.ConfigFiles) > 0 {
+		return apperrors.ErrConflict
+	}
+	return nil
+}
+
 func (s *Service) QueueDeliveryRollback(ctx context.Context, principal domainidentity.Principal, snapshot sohaapi.DockerDeliverySnapshot, ciphertext, reason, idempotencyKey string) (domaindocker.Operation, error) {
 	if err := s.authorize(ctx, principal, appaccess.PermDockerProjectsDeploy); err != nil {
 		return domaindocker.Operation{}, err
@@ -348,32 +366,8 @@ func (s *Service) QueueDeliveryRollback(ctx context.Context, principal domainide
 	if err != nil {
 		return domaindocker.Operation{}, err
 	}
-	rendered, err := dockerDeliveryDigest(struct{ Compose, Env string }{frozen.Project.ComposeContent, frozen.Project.EnvContent})
-	if err != nil {
+	if err := s.validateDeliveryRollbackTarget(ctx, principal, snapshot, frozen); err != nil {
 		return domaindocker.Operation{}, err
-	}
-	if frozen.Project.ID != snapshot.ProjectID || frozen.Project.HostID != snapshot.HostID || rendered != snapshot.RenderedDigest {
-		return domaindocker.Operation{}, apperrors.ErrConflict
-	}
-	if strings.TrimSpace(snapshot.ProjectDigest) != "" && frozen.ProjectDigest != snapshot.ProjectDigest {
-		return domaindocker.Operation{}, apperrors.ErrConflict
-	}
-	current, err := s.GetProject(ctx, principal, frozen.Project.ID)
-	if err != nil {
-		return domaindocker.Operation{}, err
-	}
-	if current.HostID != frozen.Project.HostID {
-		return domaindocker.Operation{}, apperrors.ErrConflict
-	}
-	host, err := s.GetHost(ctx, principal, current.HostID)
-	if err != nil {
-		return domaindocker.Operation{}, err
-	}
-	if err := validateFrozenRuntimeIdentity(current, host, frozen.RuntimeBinding); err != nil {
-		return domaindocker.Operation{}, err
-	}
-	if host.AgentID == "" || host.DockerVersion == "" || host.ComposeVersion == "" || host.LastHeartbeatAt == nil || time.Since(*host.LastHeartbeatAt) > 2*time.Minute || host.LastHeartbeatAt.After(time.Now().Add(5*time.Second)) || !slices.Contains([]string{"online", "docker_ready"}, host.Status) {
-		return domaindocker.Operation{}, fmt.Errorf("%w: Docker host requires a fresh ready Agent heartbeat", apperrors.ErrClusterUnready)
 	}
 	if len(snapshot.ConfigFileDigests) > 0 {
 		if !maps.Equal(frozen.ConfigFileDigests, snapshot.ConfigFileDigests) || len(frozen.ConfigFiles) != len(snapshot.ConfigFileDigests) {
@@ -422,6 +416,34 @@ func (s *Service) QueueDeliveryRollback(ctx context.Context, principal domainide
 		payload = node.Metadata(payload)
 	}
 	return s.enqueueClaimedOperation(ctx, principal, OperationKindProjectDeploy, snapshot.HostID, snapshot.ProjectID, "", payload, claim)
+}
+
+func (s *Service) validateDeliveryRollbackTarget(ctx context.Context, principal domainidentity.Principal, snapshot sohaapi.DockerDeliverySnapshot, frozen frozenDeliveryProject) error {
+	rendered, err := dockerDeliveryDigest(struct{ Compose, Env string }{frozen.Project.ComposeContent, frozen.Project.EnvContent})
+	if err != nil {
+		return err
+	}
+	if frozen.Project.ID != snapshot.ProjectID || frozen.Project.HostID != snapshot.HostID || rendered != snapshot.RenderedDigest {
+		return apperrors.ErrConflict
+	}
+	if strings.TrimSpace(snapshot.ProjectDigest) != "" && frozen.ProjectDigest != snapshot.ProjectDigest {
+		return apperrors.ErrConflict
+	}
+	current, err := s.GetProject(ctx, principal, frozen.Project.ID)
+	if err != nil {
+		return err
+	}
+	if current.HostID != frozen.Project.HostID {
+		return apperrors.ErrConflict
+	}
+	host, err := s.GetHost(ctx, principal, current.HostID)
+	if err != nil {
+		return err
+	}
+	if err := validateFrozenRuntimeIdentity(current, host, frozen.RuntimeBinding); err != nil {
+		return err
+	}
+	return validateDeliveryAgentHeartbeat(host)
 }
 
 func (s *Service) CancelDeliveryProject(ctx context.Context, operationID, planID, reason string) (domaindocker.Operation, error) {

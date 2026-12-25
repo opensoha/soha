@@ -241,24 +241,7 @@ func activeDeliveryNodes(state *dagRunState) []dagWorkflowNode {
 func deliveryRunStatus(batch domainworkflow.DeliveryBatch, state *dagRunState) string {
 	active := activeDeliveryNodes(state)
 	if state.run.StopReason != "" {
-		if len(active) > 0 {
-			for _, node := range active {
-				if state.run.StopReason != "failure" || !isRecoveryDeliveryStage(node.Stage) {
-					return "canceling"
-				}
-			}
-			return workflowStatusWaitingExecution
-		}
-		if state.run.StopReason == "failure" {
-			for _, node := range state.definition.Nodes {
-				status := state.nodeRuns[node.ID].Status
-				if isRecoveryDeliveryStage(node.Stage) && (status == "" || status == "pending") {
-					return "running"
-				}
-			}
-			return "failed"
-		}
-		return "canceled"
+		return deliveryStoppedRunStatus(state, active)
 	}
 	if len(active) > 0 {
 		if hasWaitingApproval(state.nodeRuns) {
@@ -294,4 +277,25 @@ func deliveryRunStatus(batch domainworkflow.DeliveryBatch, state *dagRunState) s
 		return "partially_completed"
 	}
 	return "failed"
+}
+
+func deliveryStoppedRunStatus(state *dagRunState, active []dagWorkflowNode) string {
+	if len(active) > 0 {
+		for _, node := range active {
+			if state.run.StopReason != "failure" || !isRecoveryDeliveryStage(node.Stage) {
+				return "canceling"
+			}
+		}
+		return workflowStatusWaitingExecution
+	}
+	if state.run.StopReason == "failure" {
+		for _, node := range state.definition.Nodes {
+			status := state.nodeRuns[node.ID].Status
+			if isRecoveryDeliveryStage(node.Stage) && (status == "" || status == "pending") {
+				return "running"
+			}
+		}
+		return "failed"
+	}
+	return "canceled"
 }

@@ -335,14 +335,8 @@ func (s *Service) validateHelmTaskAdmission(ctx context.Context, task domaindeli
 	if err != nil {
 		return task, plan, err
 	}
-	selected := slices.ContainsFunc(plan.HelmSnapshots, func(snapshot sohaapi.HelmDeliverySnapshot) bool {
-		return reflect.DeepEqual(snapshot, payload.Snapshot)
-	})
-	if !selected || plan.ApplicationID != task.ApplicationID || plan.ApplicationEnvironmentID != task.ApplicationEnvironmentID {
-		return task, plan, fmt.Errorf("%w: Helm task is not part of this plan", apperrors.ErrConflict)
-	}
-	if payload.Action == sohaapi.Apply && (plan.Status != domaindelivery.DeliveryPlanStatusConfirming && plan.Status != domaindelivery.DeliveryPlanStatusConfirmed || plan.RequiresApproval && !deliveryPlanApprovalGranted(plan)) {
-		return task, plan, fmt.Errorf("%w: Helm deployment requires a confirmed approved plan", apperrors.ErrConflict)
+	if err := validateHelmTaskPlan(task, payload, plan); err != nil {
+		return task, plan, err
 	}
 	principal, err := s.currentImpactExecutionPrincipal(ctx, task)
 	if err != nil {
@@ -353,7 +347,7 @@ func (s *Service) validateHelmTaskAdmission(ctx context.Context, task domaindeli
 		return task, plan, err
 	}
 	requirePreflight := payload.Action != sohaapi.Preflight &&
-		!(plan.Source == "delivery_batch_rollback" && payload.Snapshot.RollbackRevision > 0 && payload.Snapshot.Operation == sohaapi.HelmDeliverySnapshotOperationRollback)
+		(plan.Source != "delivery_batch_rollback" || payload.Snapshot.RollbackRevision <= 0 || payload.Snapshot.Operation != sohaapi.HelmDeliverySnapshotOperationRollback)
 	if err := s.validateHelmSnapshot(ctx, task.SecretPrincipal, payload.Snapshot, requirePreflight); err != nil {
 		return task, plan, err
 	}
@@ -363,4 +357,17 @@ func (s *Service) validateHelmTaskAdmission(ctx context.Context, task domaindeli
 	}
 
 	return task, plan, nil
+}
+
+func validateHelmTaskPlan(task domaindelivery.ExecutionTask, payload sohaapi.HelmExecutionTaskPayload, plan domaindelivery.DeliveryPlan) error {
+	selected := slices.ContainsFunc(plan.HelmSnapshots, func(snapshot sohaapi.HelmDeliverySnapshot) bool {
+		return reflect.DeepEqual(snapshot, payload.Snapshot)
+	})
+	if !selected || plan.ApplicationID != task.ApplicationID || plan.ApplicationEnvironmentID != task.ApplicationEnvironmentID {
+		return fmt.Errorf("%w: Helm task is not part of this plan", apperrors.ErrConflict)
+	}
+	if payload.Action == sohaapi.Apply && (plan.Status != domaindelivery.DeliveryPlanStatusConfirming && plan.Status != domaindelivery.DeliveryPlanStatusConfirmed || plan.RequiresApproval && !deliveryPlanApprovalGranted(plan)) {
+		return fmt.Errorf("%w: Helm deployment requires a confirmed approved plan", apperrors.ErrConflict)
+	}
+	return nil
 }

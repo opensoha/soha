@@ -9,6 +9,7 @@ import (
 
 	appaccess "github.com/opensoha/soha/internal/application/access"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
+	domainregistry "github.com/opensoha/soha/internal/domain/registry"
 	"github.com/opensoha/soha/internal/platform/apperrors"
 )
 
@@ -63,6 +64,10 @@ func (s *Service) ResolveHelmCredentials(ctx context.Context, principal domainid
 	if !strings.EqualFold(endpoint.Hostname(), repoURL.Hostname()) || effectiveRegistryPort(endpoint) != effectiveRegistryPort(repoURL) {
 		return nil, fmt.Errorf("%w: Helm repository origin does not match registry connection", apperrors.ErrAccessDenied)
 	}
+	return s.helmConnectionCredentials(item)
+}
+
+func (s *Service) helmConnectionCredentials(item domainregistry.Connection) (map[string]string, error) {
 	credentials := map[string]string{}
 	if strings.TrimSpace(item.Username) != "" {
 		credentials["CHART_USERNAME"] = strings.TrimSpace(item.Username)

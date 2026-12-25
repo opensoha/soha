@@ -901,8 +901,8 @@ func TestContainerStartFailureMarksRuntimeRecordsFailed(t *testing.T) {
 		WorkerID:      "worker-1",
 		CallbackToken: claimed.CallbackToken,
 		Status:        OperationStatusFailed,
-		Payload:     map[string]any{"agentId": "agent-1", "error": "compose failed"},
-		Logs:        []string{"compose failed"},
+		Payload:       map[string]any{"agentId": "agent-1", "error": "compose failed"},
+		Logs:          []string{"compose failed"},
 	})
 	if err != nil {
 		t.Fatalf("RecordOperationCallback() error = %v", err)
@@ -1256,8 +1256,8 @@ func TestHostProvisionRunnerClaimAndCallbackTracksAgentStages(t *testing.T) {
 		WorkerID:      "worker-1",
 		CallbackToken: claimed.CallbackToken,
 		Status:        OperationStatusRunning,
-		Payload:     map[string]any{"agentId": "agent-1", "agentVersion": "0.1.0", "endpoint": "http://10.0.0.21:2375", "ipAddress": "10.0.0.21"},
-		Logs:        []string{"installing docker runtime"},
+		Payload:       map[string]any{"agentId": "agent-1", "agentVersion": "0.1.0", "endpoint": "http://10.0.0.21:2375", "ipAddress": "10.0.0.21"},
+		Logs:          []string{"installing docker runtime"},
 	})
 	if err != nil {
 		t.Fatalf("RecordOperationCallback(running) error = %v", err)
@@ -1275,8 +1275,8 @@ func TestHostProvisionRunnerClaimAndCallbackTracksAgentStages(t *testing.T) {
 		WorkerID:      "worker-1",
 		CallbackToken: claimed.CallbackToken,
 		Status:        OperationStatusCompleted,
-		Payload:     map[string]any{"agentId": "agent-1", "dockerVersion": "26.1.0", "composeVersion": "v2.27.0", "architecture": "arm64"},
-		Logs:        []string{"docker runtime ready"},
+		Payload:       map[string]any{"agentId": "agent-1", "dockerVersion": "26.1.0", "composeVersion": "v2.27.0", "architecture": "arm64"},
+		Logs:          []string{"docker runtime ready"},
 	})
 	if err != nil {
 		t.Fatalf("RecordOperationCallback(completed) error = %v", err)
@@ -2327,7 +2327,12 @@ func TestRecordOperationCallbackEmitsTerminalAuditAndHardwareFingerprint(t *test
 		t.Fatalf("duplicate callback emitted extra terminal entry: count=%d", terminalCountAfter)
 	}
 
-	hostAfter, err := repo.GetHost(context.Background(), host.ID)
+	assertCallbackHardwareFingerprint(t, repo, host.ID)
+}
+
+func assertCallbackHardwareFingerprint(t *testing.T, repo *memoryDockerRepo, hostID string) {
+	t.Helper()
+	hostAfter, err := repo.GetHost(context.Background(), hostID)
 	if err != nil {
 		t.Fatal(err)
 	}

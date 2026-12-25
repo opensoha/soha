@@ -141,23 +141,8 @@ func extractWebhookHeaders(c *gin.Context, expectedProvider string) (domain.Webh
 		return domain.WebhookHeaders{}, "", false
 	}
 
-	if expectedProvider != "" {
-		switch expectedProvider {
-		case "gitlab_standard", "standard_webhook":
-			if family != "standard" {
-				return domain.WebhookHeaders{}, "", false
-			}
-		case "github":
-			if family != "github" {
-				return domain.WebhookHeaders{}, "", false
-			}
-		case "gitea":
-			if family != "gitea" {
-				return domain.WebhookHeaders{}, "", false
-			}
-		default:
-			return domain.WebhookHeaders{}, "", false
-		}
+	if !webhookFamilyMatchesProvider(family, expectedProvider) {
+		return domain.WebhookHeaders{}, "", false
 	}
 
 	switch family {
@@ -193,6 +178,19 @@ func extractWebhookHeaders(c *gin.Context, expectedProvider string) (domain.Webh
 		}, family, true
 	default:
 		return domain.WebhookHeaders{}, "", false
+	}
+}
+
+func webhookFamilyMatchesProvider(family, provider string) bool {
+	switch provider {
+	case "":
+		return true
+	case "gitlab_standard", "standard_webhook":
+		return family == "standard"
+	case "github", "gitea":
+		return family == provider
+	default:
+		return false
 	}
 }
 

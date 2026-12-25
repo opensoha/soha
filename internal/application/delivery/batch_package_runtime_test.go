@@ -329,12 +329,17 @@ func TestFreezeAndExecuteMixedVMAndChannelBatchTargets(t *testing.T) {
 	// After rollback withdrawal, publication is withdrawn so verdict is unsatisfied.
 	require.Equal(t, sohaapi.DeliveryBatchAssessmentVerdict("unsatisfied"), assess.Verdict)
 
-	// 4. Test executeBatchNotify honors onSuccess/onFailure and calls notifier.
+	assertBatchRollbackNotification(t, service, principal, run, batch)
+	assertBatchVMLifecycle(t, service, repo, principal, run, batch)
+}
+
+func assertBatchRollbackNotification(t *testing.T, service *Service, principal domainidentity.Principal, run domainworkflow.Run, batch domainworkflow.DeliveryBatch) {
+	t.Helper()
 	notifier := &fakeDeliveryNotifier{result: domainalert.WorkflowNotificationResult{DeliveredCount: 1, Summary: "delivered"}}
 	service.SetDeliveryNotifier(notifier)
 	notifyNode := domainworkflow.NodeRun{NodeID: "ch1:notify", TargetID: "ch1", Stage: "notify", Status: "running"}
 	notifyCtx := domainworkflow.WithNodeExecution(t.Context(), run, notifyNode)
-	notifyNode, err = service.ExecuteDeliveryStage(notifyCtx, principal, run, batch, notifyNode)
+	notifyNode, err := service.ExecuteDeliveryStage(notifyCtx, principal, run, batch, notifyNode)
 	require.NoError(t, err)
 	require.Equal(t, "completed", notifyNode.Status)
 	require.Len(t, notifier.calls, 1)
@@ -353,10 +358,13 @@ func TestFreezeAndExecuteMixedVMAndChannelBatchTargets(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "failed", notifyNode.Status)
 
-	// 5. VM plan + deploy + health observation check.
+}
+
+func assertBatchVMLifecycle(t *testing.T, service *Service, repo *batchPackageRepo, principal domainidentity.Principal, run domainworkflow.Run, batch domainworkflow.DeliveryBatch) {
+	t.Helper()
 	vmPlanNode := domainworkflow.NodeRun{NodeID: "vm1:plan", TargetID: "vm1", Stage: "plan", Status: "running"}
 	vmPlanCtx := domainworkflow.WithNodeExecution(t.Context(), run, vmPlanNode)
-	vmPlanNode, err = service.ExecuteDeliveryStage(vmPlanCtx, principal, run, batch, vmPlanNode)
+	vmPlanNode, err := service.ExecuteDeliveryStage(vmPlanCtx, principal, run, batch, vmPlanNode)
 	require.NoError(t, err)
 	require.Equal(t, "completed", vmPlanNode.Status, vmPlanNode.Summary)
 	run.NodeRuns = append(run.NodeRuns, vmPlanNode)

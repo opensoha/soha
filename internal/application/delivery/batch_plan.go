@@ -572,13 +572,9 @@ func (s *Service) freezePackagePreflights(ctx context.Context, plan *domaindeliv
 	}
 	var bundle domaindelivery.ReleaseBundle
 	if (floor.RequirePreflight || isBatch) && plan.ReleaseBundleID != "" {
-		bundle, err = s.repository.GetReleaseBundle(ctx, plan.ReleaseBundleID)
+		bundle, err = s.loadPackagePreflightBundle(ctx, plan)
 		if err != nil {
 			return err
-		}
-		if bundle.ID != plan.ReleaseBundleID || bundle.ApplicationID != plan.ApplicationID ||
-			(bundle.ApplicationEnvironmentID != "" && bundle.ApplicationEnvironmentID != plan.ApplicationEnvironmentID) || bundle.Status != "ready" {
-			return fmt.Errorf("%w: package preflight requires a ready bundle in the delivery plan scope", apperrors.ErrInvalidArgument)
 		}
 	}
 	var snapshots []packagePreflightSnapshot
@@ -599,6 +595,18 @@ func (s *Service) freezePackagePreflights(ctx context.Context, plan *domaindeliv
 	}
 	plan.Impact["preflightSnapshots"] = snapshots
 	return nil
+}
+
+func (s *Service) loadPackagePreflightBundle(ctx context.Context, plan *domaindelivery.DeliveryPlanInput) (domaindelivery.ReleaseBundle, error) {
+	bundle, err := s.repository.GetReleaseBundle(ctx, plan.ReleaseBundleID)
+	if err != nil {
+		return domaindelivery.ReleaseBundle{}, err
+	}
+	if bundle.ID != plan.ReleaseBundleID || bundle.ApplicationID != plan.ApplicationID ||
+		(bundle.ApplicationEnvironmentID != "" && bundle.ApplicationEnvironmentID != plan.ApplicationEnvironmentID) || bundle.Status != "ready" {
+		return domaindelivery.ReleaseBundle{}, fmt.Errorf("%w: package preflight requires a ready bundle in the delivery plan scope", apperrors.ErrInvalidArgument)
+	}
+	return bundle, nil
 }
 
 func validatePackagePreflightBundle(bundle domaindelivery.ReleaseBundle, target domaincatalog.ReleaseTarget, snapshot *packagePreflightSnapshot) error {

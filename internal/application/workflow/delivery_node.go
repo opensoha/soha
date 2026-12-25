@@ -53,7 +53,7 @@ func (s *Service) reconcileDeliveryNode(ctx context.Context, node dagWorkflowNod
 	if s.deliveryRuntime == nil || s.deliveryPrincipals == nil {
 		return entry, fmt.Errorf("%w: delivery runtime is unavailable", apperrors.ErrConflict)
 	}
-	if (run.StopReason != "" && !(run.StopReason == "failure" && isRecoveryDeliveryStage(node.Stage))) || entry.Status == "canceling" {
+	if (run.StopReason != "" && (run.StopReason != "failure" || !isRecoveryDeliveryStage(node.Stage))) || entry.Status == "canceling" {
 		return s.cancelDeliveryNode(ctx, run, batch, entry)
 	}
 	tokenID, _ := run.Metadata["executionTokenId"].(string)

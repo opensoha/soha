@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/opensoha/soha/contracts/gen/go/sohaapi"
 	domaincatalog "github.com/opensoha/soha/internal/domain/catalog"
 	domainworkflow "github.com/opensoha/soha/internal/domain/workflow"
 	"github.com/opensoha/soha/internal/platform/apperrors"
@@ -34,15 +35,8 @@ func normalizeDeliveryDefinition(input domainworkflow.DeliveryWorkflowDefinition
 			return input, fmt.Errorf("%w: %v", apperrors.ErrInvalidArgument, err)
 		}
 	}
-	if input.Notification != nil {
-		if len(input.Notification.ChannelIDs) > 20 || len(strings.TrimSpace(input.Notification.PolicyID)) > 128 {
-			return input, fmt.Errorf("%w: invalid delivery notification configuration", apperrors.ErrInvalidArgument)
-		}
-		for _, ch := range input.Notification.ChannelIDs {
-			if strings.TrimSpace(ch) == "" || len(ch) > 128 {
-				return input, fmt.Errorf("%w: notification channel id cannot be empty or exceed 128 chars", apperrors.ErrInvalidArgument)
-			}
-		}
+	if err := validateDeliveryNotification(input.Notification); err != nil {
+		return input, err
 	}
 	stop := input.StopsOnFailure()
 	input.StopOnFailure = &stop
@@ -53,6 +47,21 @@ func normalizeDeliveryDefinition(input domainworkflow.DeliveryWorkflowDefinition
 		return input, err
 	}
 	return input, nil
+}
+
+func validateDeliveryNotification(notification *sohaapi.DeliveryNotificationConfig) error {
+	if notification == nil {
+		return nil
+	}
+	if len(notification.ChannelIDs) > 20 || len(strings.TrimSpace(notification.PolicyID)) > 128 {
+		return fmt.Errorf("%w: invalid delivery notification configuration", apperrors.ErrInvalidArgument)
+	}
+	for _, ch := range notification.ChannelIDs {
+		if strings.TrimSpace(ch) == "" || len(ch) > 128 {
+			return fmt.Errorf("%w: notification channel id cannot be empty or exceed 128 chars", apperrors.ErrInvalidArgument)
+		}
+	}
+	return nil
 }
 
 func validateDeliveryTargets(targets []domainworkflow.DeliveryTargetInput) error {

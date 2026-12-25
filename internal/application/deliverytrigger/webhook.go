@@ -192,11 +192,12 @@ func (s *Service) ReceiveProviderWebhook(ctx context.Context, id string, headers
 	executor, err := s.identity.CurrentExecutionPrincipal(ctx, "service_account:"+item.ServiceAccountID, item.ExecutionTokenID)
 	if err != nil {
 		// Verify signature first when unauthenticated callers send invalid payloads.
-		if provider == "github" {
+		switch provider {
+		case "github":
 			_ = verifyHMACSHA256Hex("github", item.SigningSecret, headers.GitHubDelivery, headers.GitHubSignature, body, true)
-		} else if provider == "gitea" {
+		case "gitea":
 			_ = verifyHMACSHA256Hex("gitea", item.SigningSecret, headers.GiteaDelivery, headers.GiteaSignature, body, false)
-		} else {
+		default:
 			_, _ = verifyWebhook(item.SigningSecret, headers.WebhookID, headers.WebhookTimestamp, headers.WebhookSignature, body, now)
 		}
 		return domain.Event{}, err
@@ -206,10 +207,8 @@ func (s *Service) ReceiveProviderWebhook(ctx context.Context, id string, headers
 	switch provider {
 	case "gitlab_standard":
 		parsed, err = s.handleGitLabStandardWebhook(ctx, item, executor, headers, body, now)
-	case "github":
-		parsed, err = s.handleGitHubWebhook(ctx, item, executor, headers, body, now)
-	case "gitea":
-		parsed, err = s.handleGiteaWebhook(ctx, item, executor, headers, body, now)
+	case "github", "gitea":
+		parsed, err = s.handleGitProviderWebhook(ctx, item, executor, headers, body, now)
 	case "standard_webhook":
 		parsed, err = s.handleStandardWebhook(ctx, item, executor, headers, body, now)
 	default:
@@ -273,11 +272,16 @@ func (s *Service) handleGitLabStandardWebhook(ctx context.Context, item domain.S
 	return result, nil
 }
 
-func (s *Service) handleGitHubWebhook(ctx context.Context, item domain.StoredTrigger, executor domainidentity.Principal, headers domain.WebhookHeaders, body []byte, now time.Time) (parsedWebhook, error) {
-	if err := verifyHMACSHA256Hex("github", item.SigningSecret, headers.GitHubDelivery, headers.GitHubSignature, body, true); err != nil {
+func (s *Service) handleGitProviderWebhook(ctx context.Context, item domain.StoredTrigger, executor domainidentity.Principal, headers domain.WebhookHeaders, body []byte, now time.Time) (parsedWebhook, error) {
+	provider := string(item.Webhook.Provider)
+	event, eventID, signature := headers.GitHubEvent, headers.GitHubDelivery, headers.GitHubSignature
+	if provider == "gitea" {
+		event, eventID, signature = headers.GiteaEvent, headers.GiteaDelivery, headers.GiteaSignature
+	}
+	if err := verifyHMACSHA256Hex(provider, item.SigningSecret, eventID, signature, body, provider == "github"); err != nil {
 		return parsedWebhook{}, err
 	}
-	eventName := strings.ToLower(strings.TrimSpace(headers.GitHubEvent))
+	eventName := strings.ToLower(strings.TrimSpace(event))
 	var payload gitHubOrGiteaPayload
 	if err := json.Unmarshal(body, &payload); err != nil {
 		return parsedWebhook{}, apperrors.ErrInvalidArgument
@@ -286,29 +290,10 @@ func (s *Service) handleGitHubWebhook(ctx context.Context, item domain.StoredTri
 	if err != nil {
 		return parsedWebhook{}, err
 	}
-	if repository.Provider != "github" || !repoMatchesPayload(repository, payload.Repository.ID, payload.Repository.FullName) {
+	if repository.Provider != provider || !repoMatchesPayload(repository, payload.Repository.ID, payload.Repository.FullName) {
 		return parsedWebhook{}, apperrors.ErrAccessDenied
 	}
-	return s.parseGitEventPayload(ctx, item, repository, eventName, headers.GitHubDelivery, payload, now, true)
-}
-
-func (s *Service) handleGiteaWebhook(ctx context.Context, item domain.StoredTrigger, executor domainidentity.Principal, headers domain.WebhookHeaders, body []byte, now time.Time) (parsedWebhook, error) {
-	if err := verifyHMACSHA256Hex("gitea", item.SigningSecret, headers.GiteaDelivery, headers.GiteaSignature, body, false); err != nil {
-		return parsedWebhook{}, err
-	}
-	eventName := strings.ToLower(strings.TrimSpace(headers.GiteaEvent))
-	var payload gitHubOrGiteaPayload
-	if err := json.Unmarshal(body, &payload); err != nil {
-		return parsedWebhook{}, apperrors.ErrInvalidArgument
-	}
-	repository, err := s.repositories.GetRepository(ctx, executor, item.Webhook.RepositoryID)
-	if err != nil {
-		return parsedWebhook{}, err
-	}
-	if repository.Provider != "gitea" || !repoMatchesPayload(repository, payload.Repository.ID, payload.Repository.FullName) {
-		return parsedWebhook{}, apperrors.ErrAccessDenied
-	}
-	return s.parseGitEventPayload(ctx, item, repository, eventName, headers.GiteaDelivery, payload, now, false)
+	return s.parseGitEventPayload(ctx, item, repository, eventName, eventID, payload, now, provider == "github")
 }
 
 func (s *Service) parseGitEventPayload(ctx context.Context, item domain.StoredTrigger, repository domainapp.SourceRepository, eventName, eventID string, payload gitHubOrGiteaPayload, now time.Time, allowReleased bool) (parsedWebhook, error) {
@@ -319,35 +304,14 @@ func (s *Service) parseGitEventPayload(ctx context.Context, item domain.StoredTr
 	}
 	switch eventName {
 	case "push":
-		if payload.Ref != refPrefix+item.Webhook.RefValue {
-			return parsedWebhook{}, fmt.Errorf("%w: webhook repository ref does not match", apperrors.ErrInvalidArgument)
-		}
-		if payload.Deleted || strings.Trim(payload.After, "0") == "" {
-			if payload.After != "" && !eventCommitPattern.MatchString(payload.After) {
-				return parsedWebhook{}, apperrors.ErrInvalidArgument
-			}
-			result.commit, result.status, result.reason = payload.After, "skipped", "ref_deleted"
-			return result, nil
-		}
-		if !eventCommitPattern.MatchString(payload.After) {
-			return parsedWebhook{}, apperrors.ErrInvalidArgument
-		}
-		result.commit = payload.After
-		return result, nil
+		return parseGitPushEvent(refPrefix+item.Webhook.RefValue, payload, result)
 	case "create":
 		if payload.RefType != string(item.Webhook.RefType) || payload.Ref != item.Webhook.RefValue {
 			return parsedWebhook{}, fmt.Errorf("%w: webhook repository ref does not match", apperrors.ErrInvalidArgument)
 		}
-		if eventCommitPattern.MatchString(payload.SHA) {
-			result.commit = payload.SHA
-			return result, nil
-		}
-		if s.git == nil {
-			return parsedWebhook{}, apperrors.ErrClusterUnready
-		}
-		commit, err := s.git.ResolveDeliveryCommit(ctx, repository, string(item.Webhook.RefType), item.Webhook.RefValue)
-		if err != nil || !eventCommitPattern.MatchString(commit) {
-			return parsedWebhook{}, apperrors.ErrInvalidArgument
+		commit, err := s.resolveGitEventCommit(ctx, repository, string(item.Webhook.RefType), item.Webhook.RefValue, payload.SHA)
+		if err != nil {
+			return parsedWebhook{}, err
 		}
 		result.commit = commit
 		return result, nil
@@ -357,22 +321,47 @@ func (s *Service) parseGitEventPayload(ctx context.Context, item domain.StoredTr
 		if item.Webhook.RefType != "tag" || !validAction || payload.Release.TagName != item.Webhook.RefValue {
 			return parsedWebhook{}, fmt.Errorf("%w: webhook release does not match trigger", apperrors.ErrInvalidArgument)
 		}
-		if eventCommitPattern.MatchString(payload.Release.TargetCommitish) {
-			result.commit = payload.Release.TargetCommitish
-			return result, nil
-		}
-		if s.git == nil {
-			return parsedWebhook{}, apperrors.ErrClusterUnready
-		}
-		commit, err := s.git.ResolveDeliveryCommit(ctx, repository, "tag", item.Webhook.RefValue)
-		if err != nil || !eventCommitPattern.MatchString(commit) {
-			return parsedWebhook{}, apperrors.ErrInvalidArgument
+		commit, err := s.resolveGitEventCommit(ctx, repository, "tag", item.Webhook.RefValue, payload.Release.TargetCommitish)
+		if err != nil {
+			return parsedWebhook{}, err
 		}
 		result.commit = commit
 		return result, nil
 	default:
 		return parsedWebhook{}, apperrors.ErrInvalidArgument
 	}
+}
+
+func parseGitPushEvent(expectedRef string, payload gitHubOrGiteaPayload, result parsedWebhook) (parsedWebhook, error) {
+	if payload.Ref != expectedRef {
+		return parsedWebhook{}, fmt.Errorf("%w: webhook repository ref does not match", apperrors.ErrInvalidArgument)
+	}
+	if payload.Deleted || strings.Trim(payload.After, "0") == "" {
+		if payload.After != "" && !eventCommitPattern.MatchString(payload.After) {
+			return parsedWebhook{}, apperrors.ErrInvalidArgument
+		}
+		result.commit, result.status, result.reason = payload.After, "skipped", "ref_deleted"
+		return result, nil
+	}
+	if !eventCommitPattern.MatchString(payload.After) {
+		return parsedWebhook{}, apperrors.ErrInvalidArgument
+	}
+	result.commit = payload.After
+	return result, nil
+}
+
+func (s *Service) resolveGitEventCommit(ctx context.Context, repository domainapp.SourceRepository, refType, refValue, candidate string) (string, error) {
+	if eventCommitPattern.MatchString(candidate) {
+		return candidate, nil
+	}
+	if s.git == nil {
+		return "", apperrors.ErrClusterUnready
+	}
+	commit, err := s.git.ResolveDeliveryCommit(ctx, repository, refType, refValue)
+	if err != nil || !eventCommitPattern.MatchString(commit) {
+		return "", apperrors.ErrInvalidArgument
+	}
+	return commit, nil
 }
 
 func (s *Service) handleStandardWebhook(ctx context.Context, item domain.StoredTrigger, executor domainidentity.Principal, headers domain.WebhookHeaders, body []byte, now time.Time) (parsedWebhook, error) {
