@@ -211,6 +211,34 @@ describe('@opensoha/chat-ui policy & components', () => {
     expect(onExecuteSlash).toHaveBeenCalledWith(expect.objectContaining({ id: 'tools' }))
   })
 
+  it.each(['模型与思考强度', '上下文用量与背景来源'])(
+    'returns focus to the draft after dismissing %s with Escape',
+    async (label) => {
+      const el = mountUi(
+        <ChatComposer
+          draft="待发送"
+          mode="chat"
+          onDraftChange={vi.fn()}
+          onPreferencesChange={vi.fn()}
+          onSubmit={vi.fn()}
+        />,
+      )
+      const trigger = el.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!
+      await act(async () => {
+        trigger.focus()
+        trigger.click()
+      })
+      expect(trigger.getAttribute('aria-expanded')).toBe('true')
+      await act(async () => {
+        trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      })
+      expect(trigger.getAttribute('aria-expanded')).toBe('false')
+      const draft = el.querySelector('textarea')!
+      expect(document.activeElement).toBe(draft)
+      expect(draft.value).toBe('待发送')
+    },
+  )
+
   it('requires AlertDialog confirmation before approving in ApprovalCard', () => {
     const onDecide = vi.fn()
     const el = mountUi(

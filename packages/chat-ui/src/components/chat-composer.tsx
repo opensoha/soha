@@ -644,6 +644,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
             <ContextUsagePopover
               contextSource={contextSource}
               contextSummary={contextSummary}
+              escapeFocusRef={textareaRef}
               metadata={contextMetadata}
               onOpenChange={onContextOpenChange}
               open={contextOpen}
@@ -655,6 +656,7 @@ export const ChatComposer = forwardRef<ChatComposerHandle, ChatComposerProps>(fu
                 catalogLoading={catalogLoading}
                 defaultPublicModel={defaultPublicModel}
                 disabled={disabled || busyPreparing}
+                escapeFocusRef={textareaRef}
                 modelAriaLabel={modelAriaLabel}
                 modelError={modelError}
                 modelOptions={modelOptions}

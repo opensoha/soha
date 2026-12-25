@@ -47,6 +47,7 @@
 
 .soha-ai-workbench-page.soha-ai-assistant {
   flex-direction: row;
+  height: 100dvh;
 }
 .soha-ai-workbench-page.soha-ai-assistant.is-embedded {
   flex-direction: column;
@@ -399,6 +400,58 @@
 .soha-ai-assistant .soha-ai-workbench__hero-composer .soha-chat-composer-dock {
   width: 100%;
   margin: 0;
+}
+.soha-ai-assistant .soha-ai-workbench__composer .soha-chat-composer {
+  display: grid;
+  grid-template-columns: minmax(64px, 1fr) minmax(0, max-content);
+  align-items: end;
+  gap: 6px 8px;
+  padding: 8px;
+}
+.soha-ai-assistant
+  .soha-chat-composer
+  > :where(.soha-chat-context-chips, .soha-chat-chip-strip, .soha-chat-task-banner) {
+  grid-column: 1 / -1;
+}
+.soha-ai-assistant .soha-chat-composer-input-wrap,
+.soha-ai-assistant .soha-chat-composer-right {
+  min-inline-size: 0;
+}
+.soha-ai-assistant .soha-chat-textarea {
+  box-sizing: border-box;
+}
+.soha-ai-assistant .soha-chat-composer-row {
+  min-inline-size: 0;
+  gap: 4px;
+}
+.soha-ai-assistant .soha-chat-composer-row :where(button) {
+  min-block-size: 32px;
+}
+.soha-ai-assistant .soha-chat-icon-circle-btn,
+.soha-ai-assistant .soha-chat-context-trigger,
+.soha-ai-assistant .soha-chat-send-btn,
+.soha-ai-assistant .soha-chat-stop-btn {
+  flex: none;
+  inline-size: 32px;
+}
+@media (max-width: 640px) {
+  .soha-ai-assistant .soha-ai-workbench__composer .soha-chat-composer {
+    gap: 4px;
+    padding: 6px;
+  }
+  .soha-ai-assistant .soha-chat-composer-right {
+    gap: 4px;
+  }
+  .soha-ai-assistant .soha-chat-context-trigger,
+  .soha-ai-assistant .soha-chat-send-btn,
+  .soha-ai-assistant .soha-chat-stop-btn {
+    inline-size: 44px;
+    min-block-size: 44px;
+  }
+  .soha-ai-assistant .soha-chat-model-trigger {
+    min-inline-size: 44px;
+    padding-inline: 4px;
+  }
 }
 .soha-ai-assistant .soha-ai-workbench__hero-composer .soha-chat-composer {
   background: var(--soha-paper);

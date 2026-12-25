@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode, type RefObject } from 'react'
 import { Popover } from '@base-ui/react/popover'
 import { Radio } from '@base-ui/react/radio'
 import { RadioGroup } from '@base-ui/react/radio-group'
@@ -21,6 +21,7 @@ export function ModelPickerPopover({
   modelAriaLabel = '模型',
   disabled = false,
   providerSlot,
+  escapeFocusRef,
   onOpen,
   onChange,
 }: {
@@ -35,12 +36,14 @@ export function ModelPickerPopover({
   modelAriaLabel?: string
   disabled?: boolean
   providerSlot?: ReactNode
+  escapeFocusRef?: RefObject<HTMLTextAreaElement>
   onOpen?: () => void
   onChange: (next: ChatModelPreferences) => void
 }) {
   const strings = useChatStrings()
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
+  const [closedByEscape, setClosedByEscape] = useState(false)
 
   const { effectiveModel, fallbackModel, effectiveEffort } = resolveEffectiveModelPreferences(
     preferences,
@@ -103,8 +106,9 @@ export function ModelPickerPopover({
   return (
     <Popover.Root
       modal={false}
-      onOpenChange={(next) => {
+      onOpenChange={(next, details) => {
         if (disabled && next) return
+        setClosedByEscape(!next && details.reason === 'escape-key')
         setOpen(next)
         if (next) {
           setSearch('')
@@ -132,7 +136,10 @@ export function ModelPickerPopover({
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner align="end" side="top" sideOffset={10}>
-          <Popover.Popup className="soha-chat-model-menu app-assistant-model-menu soha-chat-popover soha-chat-glass">
+          <Popover.Popup
+            className="soha-chat-model-menu app-assistant-model-menu soha-chat-popover soha-chat-glass"
+            finalFocus={closedByEscape ? escapeFocusRef : undefined}
+          >
             {providerSlot}
 
             {selectionEnabled ? (

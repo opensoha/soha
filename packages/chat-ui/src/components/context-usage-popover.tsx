@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState, type ReactNode, type RefObject } from 'react'
 import { Popover } from '@base-ui/react/popover'
 import { Tabs } from '@base-ui/react/tabs'
 import { useChatHost, useChatStrings } from '../host-context'
@@ -116,6 +116,7 @@ export function ContextUsagePopover({
   contextSummary,
   usedContextSummary,
   contextSource,
+  escapeFocusRef,
   open: controlledOpen,
   onOpenChange,
 }: {
@@ -124,11 +125,13 @@ export function ContextUsagePopover({
   contextSummary?: readonly ChatContextSummaryRow[]
   usedContextSummary?: readonly ChatContextSummaryRow[]
   contextSource?: ReactNode
+  escapeFocusRef?: RefObject<HTMLTextAreaElement>
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }) {
   const strings = useChatStrings()
   const [internalOpen, setInternalOpen] = useState(false)
+  const [closedByEscape, setClosedByEscape] = useState(false)
   const open = controlledOpen ?? internalOpen
   const setOpen = (next: boolean) => {
     setInternalOpen(next)
@@ -147,7 +150,14 @@ export function ContextUsagePopover({
   const hasTabs = Boolean(contextSummary || usedContextSummary)
 
   return (
-    <Popover.Root modal={false} onOpenChange={setOpen} open={open}>
+    <Popover.Root
+      modal={false}
+      onOpenChange={(next, details) => {
+        setClosedByEscape(!next && details.reason === 'escape-key')
+        setOpen(next)
+      }}
+      open={open}
+    >
       <Popover.Trigger
         aria-expanded={open}
         aria-label="上下文用量与背景来源"
@@ -183,7 +193,10 @@ export function ContextUsagePopover({
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner align="end" side="top" sideOffset={10}>
-          <Popover.Popup className="soha-chat-context-usage soha-ai-workbench__context-popover soha-chat-popover soha-chat-glass">
+          <Popover.Popup
+            className="soha-chat-context-usage soha-ai-workbench__context-popover soha-chat-popover soha-chat-glass"
+            finalFocus={closedByEscape ? escapeFocusRef : undefined}
+          >
             <div className="soha-chat-popover-title">{strings.contextUsageTitle}</div>
             <strong className="tabular-nums">{summary.label}</strong>
             {summary.input !== undefined && summary.capacity ? (

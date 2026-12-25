@@ -451,8 +451,9 @@ for (const theme of ['light', 'dark'])
       await expect(page).toHaveURL(/session=main-chat/)
       const composer = page.getByPlaceholder('消息')
       await expect(composer).toBeVisible()
-      const historicalReply = page.locator('.ant-bubble').filter({ hasText: '周报已经准备好了 📄' })
-      const currentReply = page.locator('.ant-bubble').filter({ hasText: currentDSHReply.content })
+      const reply = page.locator('.soha-chat-message.is-assistant')
+      const historicalReply = reply.filter({ hasText: '周报已经准备好了 📄' })
+      const currentReply = reply.filter({ hasText: currentDSHReply.content })
       await expect(historicalReply).toHaveCount(1)
       await expect(page.locator('.soha-ai-main-chat-hint')).toHaveCount(0)
       if (width >= 992) {
@@ -474,12 +475,12 @@ for (const theme of ['light', 'dark'])
         await verifyGeometry(page, page.locator('.soha-ai-rail-actions'))
       }
       await verifyGeometry(page, composer)
-      const contextTools = page.locator('.ant-sender .soha-ai-workbench__composer-context')
-      await expect(
-        contextTools.getByRole('combobox', { name: '运行配置', exact: true }),
-      ).toBeVisible()
+      const sender = page.locator('.soha-chat-composer')
+      const contextTools = sender.locator('.soha-chat-context-chips')
+      const runtimeProfile = contextTools.getByRole('combobox', { name: '运行配置', exact: true })
+      await expect(runtimeProfile).toBeVisible()
       await expect(contextTools).toContainText('Heya 默认配置')
-      const initialHeight = (await page.locator('.ant-sender').boundingBox())!.height
+      const initialHeight = (await sender.boundingBox())!.height
       const contextGeometry = await contextTools.evaluate((row) => {
         const box = row.getBoundingClientRect()
         const style = getComputedStyle(row)
@@ -511,16 +512,16 @@ for (const theme of ['light', 'dark'])
       expect(contextGeometry.contentHeight).toBeLessThanOrEqual(
         contextGeometry.maxControlHeight + 1,
       )
-      await verifyGeometry(page, contextTools.locator('.ant-select'))
+      await verifyGeometry(page, runtimeProfile)
       await info.attach('initial-composer-geometry', {
         body: JSON.stringify({ initialHeight, ...contextGeometry }),
         contentType: 'application/json',
       })
       await composer.fill('菜单测试草稿')
       const modelTrigger = page.getByRole('button', { name: '模型与思考强度', exact: true })
-      await expect(modelTrigger.locator('.soha-ai-workbench__model-effort')).toHaveText('自动')
+      await expect(modelTrigger.locator('.soha-chat-model-effort')).toHaveText('自动')
       await modelTrigger.press('Enter')
-      const modelMenu = page.locator('.soha-ai-workbench__model-menu')
+      const modelMenu = page.locator('.soha-chat-model-menu')
       await expect(modelMenu).toBeVisible()
       await verifyMenuGeometry(page, modelMenu)
       await expect(
@@ -533,7 +534,7 @@ for (const theme of ['light', 'dark'])
       expect(requests.filter((item) => item.path.includes('/messages/stream'))).toHaveLength(0)
       await composer.fill('第一行\n第二行\n第三行')
       await expect
-        .poll(async () => (await page.locator('.ant-sender').boundingBox())!.height)
+        .poll(async () => (await sender.boundingBox())!.height)
         .toBeGreaterThan(initialHeight)
       const contextEntry = page.getByRole('button', { name: '上下文用量与背景来源', exact: true })
       await expect(contextEntry).toHaveAttribute('title', '上下文 8K / 128K')
@@ -541,7 +542,7 @@ for (const theme of ['light', 'dark'])
       await verifyGeometry(page, contextEntry)
       const ringBox = (await contextEntry.boundingBox())!
       const modelBox = (await modelTrigger.boundingBox())!
-      const senderBox = (await page.locator('.ant-sender').boundingBox())!
+      const senderBox = (await sender.boundingBox())!
       expect(ringBox.x + ringBox.width).toBeLessThanOrEqual(modelBox.x)
       expect(ringBox.y + ringBox.height).toBeLessThanOrEqual(senderBox.y + senderBox.height)
       if (width <= 390) expect(ringBox.width).toBeGreaterThanOrEqual(44)
@@ -576,32 +577,36 @@ for (const theme of ['light', 'dark'])
       await contextPopover.getByRole('tab', { name: '最近实际使用' }).press('Escape')
       await expect(contextPopover).toBeHidden()
       await expect(composer).toBeFocused()
-      await page.getByRole('button', { name: '添加内容', exact: true }).press('Enter')
-      const addMenu = page.locator('.soha-ai-workbench__add-menu')
-      await verifyMenuGeometry(page, addMenu)
-      await expect(addMenu.getByRole('button', { name: '个人记忆', exact: true })).toBeVisible()
-      await expect(addMenu.getByRole('button', { name: '查看上下文', exact: true })).toHaveCount(0)
       await composer.fill('背景选择不改变草稿')
-      await addMenu.getByRole('button', { name: '添加背景', exact: true }).click()
+      await page.getByRole('button', { name: '添加内容', exact: true }).press('Enter')
+      const addMenu = page.getByRole('menu').filter({
+        has: page.getByRole('menuitem', { name: '上传文件', exact: true }),
+      })
+      await verifyMenuGeometry(page, addMenu)
+      await expect(addMenu.getByRole('menuitem', { name: '个人记忆', exact: true })).toBeVisible()
+      await expect(addMenu.getByRole('menuitem', { name: '查看上下文', exact: true })).toHaveCount(
+        0,
+      )
       const attachmentName = '发布计划及资源说明-用于检查窄屏下超长附件名称的换行与移除.txt'
-      await page.getByLabel('添加文本附件', { exact: true }).setInputFiles({
+      const fileChooser = page.waitForEvent('filechooser')
+      await addMenu.getByRole('menuitem', { name: '上传文件', exact: true }).click()
+      await (
+        await fileChooser
+      ).setFiles({
         name: attachmentName,
         mimeType: 'text/plain',
         buffer: Buffer.from('这是本次对话引用的发布背景。'),
       })
       const attachment = contextTools.locator('.ant-tag').filter({ hasText: attachmentName })
       await expect(attachment).toContainText('已解析')
-      await addMenu.getByRole('button', { name: '添加背景', exact: true }).click()
-      await expect(page.getByLabel('添加文本附件', { exact: true })).toBeHidden()
+      await expect(addMenu).toBeHidden()
+      await page.getByRole('button', { name: '添加内容', exact: true }).click()
       await expect(addMenu).toBeVisible()
       await page.getByRole('button', { name: '添加内容', exact: true }).click()
       await expect(addMenu).toBeHidden()
       await page.getByRole('button', { name: '添加内容', exact: true }).click()
       await expect(addMenu).toBeVisible()
-      await addMenu.getByRole('button', { name: '添加背景', exact: true }).click()
-      await expect(page.getByLabel('添加文本附件', { exact: true })).toBeVisible()
       await composer.click()
-      await expect(page.getByLabel('添加文本附件', { exact: true })).toBeHidden()
       await expect(addMenu).toBeHidden()
       await verifyGeometry(page, contextTools)
       await verifyGeometry(page, attachment)
@@ -619,7 +624,7 @@ for (const theme of ['light', 'dark'])
       expect((await page.locator('.soha-ai-workbench__workspace').boundingBox())?.y).toBeLessThan(8)
       await expect(page.locator('html')).toHaveAttribute('data-theme-mode', theme)
       await composer.fill('/analysis')
-      await page.getByRole('menuitemcheckbox', { name: /专业分析任务 \/analysis/ }).click()
+      await page.getByRole('option', { name: /专业分析任务.*\/analysis/ }).click()
       const analysis = page.getByRole('dialog', { name: '专业分析任务', exact: true })
       await expect(analysis).toBeVisible()
       await verifyGeometry(page, analysis)
@@ -966,7 +971,11 @@ for (const theme of ['light', 'dark'])
       await expect(search.getByRole('textbox', { name: '搜索消息' })).toBeVisible()
       await search.getByRole('textbox', { name: '搜索消息' }).press('Escape')
       await expect(search).toBeHidden()
-      await expect(page.locator('.ant-conversations-item')).toHaveCount(1)
+      await expect(
+        page
+          .getByRole('list', { name: '会话列表', exact: true })
+          .locator(':scope > [role="button"]'),
+      ).toHaveCount(1)
       await page.getByRole('button', { name: `重命名 ${side.title}`, exact: true }).click()
       const rename = page.getByRole('dialog', { name: '重命名会话', exact: true })
       await expect(rename.getByRole('textbox', { name: '会话名称', exact: true })).toBeVisible()
