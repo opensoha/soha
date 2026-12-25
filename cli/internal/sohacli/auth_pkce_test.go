@@ -132,7 +132,7 @@ func TestAutoLoginUsesBrowserPKCEAndBrandedCallbackPage(t *testing.T) {
 					t.Errorf("callback GET failed: %v", err)
 					return
 				}
-				defer resp.Body.Close()
+				defer func() { _ = resp.Body.Close() }()
 				body, _ := io.ReadAll(resp.Body)
 				callbackStatus = resp.StatusCode
 				callbackCSP = resp.Header.Get("Content-Security-Policy")
@@ -359,8 +359,9 @@ func TestAutoLoginFallbacksToDeviceCode(t *testing.T) {
 			}))
 			defer server.Close()
 
+			var diagnostics bytes.Buffer
 			rt := Runtime{
-				In: strings.NewReader(""), Out: &bytes.Buffer{}, Err: &bytes.Buffer{},
+				In: strings.NewReader(""), Out: &bytes.Buffer{}, Err: &diagnostics,
 				ConfigPath:      authV2ConfigPath(t),
 				isTerminalInput: func() bool { return true },
 				goos:            tc.goos,
@@ -372,7 +373,7 @@ func TestAutoLoginFallbacksToDeviceCode(t *testing.T) {
 				rt.listenLoopback = func() (net.Listener, error) { return nil, tc.listenErr }
 			}
 			code := Run(t.Context(), []string{"login", "--server", server.URL, "--credential-store", "file"}, rt)
-			diag := rt.Err.(*bytes.Buffer).String()
+			diag := diagnostics.String()
 			if code != 0 || deviceCreated.Load() != 1 {
 				t.Fatalf("expected fallback to device code: code=%d deviceCreated=%d stderr=%q", code, deviceCreated.Load(), diag)
 			}

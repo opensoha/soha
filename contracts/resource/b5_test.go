@@ -1,6 +1,9 @@
 package resource
 
-import "testing"
+import (
+	"net/url"
+	"testing"
+)
 
 func TestGenericCRDHealthAndSensitiveRedaction(t *testing.T) {
 	if got := ManifestHealth(map[string]any{
@@ -41,17 +44,22 @@ func TestGenericCRDHealthAndSensitiveRedaction(t *testing.T) {
 	if IsSensitiveFieldPath("data.example.com/v1", "Database", "/spec/replicas") {
 		t.Fatal("unexpected sensitive classification for replicas")
 	}
+	fixtureDSN := url.URL{Scheme: "postgres", Host: "db.example.test", Path: "/db", User: url.UserPassword("fixture", t.Name())}
 	redacted := RedactSensitiveMap("data.example.com/v1", "Database", map[string]any{
 		"apiVersion": "data.example.com/v1",
 		"kind":       "Database",
 		"spec": map[string]any{
 			"replicas":   3,
 			"apiToken":   "super-secret",
-			"connection": map[string]any{"dsn": "postgres://user:pass@host/db"},
+			"connection": map[string]any{"dsn": fixtureDSN.String()},
 		},
 	})
-	spec := redacted["spec"].(map[string]any)
-	if spec["replicas"] != 3 || spec["apiToken"] != "[redacted]" || spec["connection"].(map[string]any)["dsn"] != "[redacted]" {
+	spec, ok := redacted["spec"].(map[string]any)
+	if !ok {
+		t.Fatal("redacted result is missing the spec object")
+	}
+	connection, ok := spec["connection"].(map[string]any)
+	if !ok || spec["replicas"] != 3 || spec["apiToken"] != "[redacted]" || connection["dsn"] != "[redacted]" {
 		t.Fatalf("unexpected redaction result: %#v", redacted)
 	}
 }
