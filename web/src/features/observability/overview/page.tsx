@@ -22,7 +22,8 @@ const { Text } = Typography
 export function MonitoringPage() {
   const navigate = useNavigate()
   const summaryQuery = useQuery(observabilityOverviewQueries.summary())
-  const alertsQuery = useQuery(observabilityAlertQueries.recent(8))
+  // ReadFeedback owns retries so a denied response clears the stale region immediately.
+  const alertsQuery = useQuery({ ...observabilityAlertQueries.recent(8), retry: false })
   const providersQuery = useQuery(observabilityProviderQueries.providers())
   const eventsQuery = useQuery(observabilityEventQueries.list())
 

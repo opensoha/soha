@@ -287,6 +287,8 @@ test('overview retains independent stale evidence and hides a refused region', a
   const event = recentGrid.getByText('Checkout event QA', { exact: true })
   await expect(alert).toBeVisible()
   await expect(event).toBeVisible()
+  const alertReads = () => state.reads.filter((read) => read.path === '/alert-events').length
+  const initialAlertReads = alertReads()
   state.failedPath = '/alert-events'
   state.status = 503
   const [failedRead] = await Promise.all([
@@ -296,6 +298,7 @@ test('overview retains independent stale evidence and hides a refused region', a
   expect(failedRead.status()).toBe(503)
   const notice = page.locator('.soha-read-feedback-notification')
   await expect(notice.getByText('最近告警未更新，正在展示上次读取结果')).toBeVisible()
+  expect(alertReads()).toBe(initialAlertReads + 1)
   await expect(alert).toBeVisible()
   await expect(event).toBeVisible()
   await page.screenshot({
@@ -310,6 +313,7 @@ test('overview retains independent stale evidence and hides a refused region', a
   expect(deniedRead.status()).toBe(403)
   await expect(page.getByText('最近告警无访问权限')).toBeVisible()
   await expect(alert).toBeHidden()
+  expect(alertReads()).toBe(initialAlertReads + 2)
   await expect(event).toBeVisible()
   expect(state.writes).toEqual([])
   verifyBrowserEvidence(evidence)

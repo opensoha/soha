@@ -43,11 +43,13 @@ for (const width of [1440, 390]) {
     await expect(page).toHaveURL(/applicationEnvironmentId=retail-prod/)
     await expect(cards).toContainText('尚未部署')
     await expect(cards).not.toContainText('2 / 2')
-    const size = await page.evaluate(() => ({
-      width: document.documentElement.clientWidth,
-      scroll: document.documentElement.scrollWidth,
-    }))
-    expect(size.scroll).toBe(size.width)
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+      )
+      .toBe(0)
     verifyBrowserEvidence(evidence)
   })
 }

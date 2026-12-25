@@ -304,6 +304,7 @@ test('Namespace read and write errors preserve metadata, drafts and destructive 
   context,
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   const { state, evidence } = await setup(context, page, { count: 2 })
   await page.goto(path)
   await expect(page.getByRole('button', { name: 'team-000', exact: true })).toBeVisible()
@@ -326,7 +327,10 @@ test('Namespace read and write errors preserve metadata, drafts and destructive 
   await labels.fill('{"owner":"updated"}')
   state.failWrite = 409
   await save.click()
-  await expect(page.locator('.soha-operation-feedback')).toContainText('Namespace write failed')
+  const updateFailure = page
+    .locator('.soha-operation-feedback')
+    .filter({ hasText: '更新命名空间：操作请求失败' })
+  await expect(updateFailure).toContainText('Namespace write failed')
   await expect(labels).toHaveValue('{"owner":"updated"}')
   expect(updates()).toHaveLength(1)
   state.failWrite = 0
@@ -343,12 +347,13 @@ test('Namespace read and write errors preserve metadata, drafts and destructive 
   await page.getByRole('menuitem', { name: '删除', exact: true }).click()
   state.failWrite = 500
   await page.getByRole('dialog').getByRole('button', { name: '删除', exact: true }).click()
-  await expect(page.locator('.soha-operation-feedback')).toContainText('Namespace write failed')
+  const deleteNotice = page
+    .locator('.soha-operation-feedback')
+    .filter({ hasText: '删除命名空间：请求结果不明' })
+  await expect(deleteNotice).toContainText('Namespace write failed')
   await expect(
     page.getByRole('dialog').getByRole('button', { name: '删除', exact: true }),
   ).toBeDisabled()
-  const deleteNotice = page.locator('.soha-operation-feedback')
-  await expect(deleteNotice).toContainText('请求结果不明')
   await expect(deleteNotice).toContainText('关闭提示不会解除此操作的防重复提交保护。')
   await deleteNotice.getByRole('button', { name: '关闭', exact: true }).click()
   await expect(deleteNotice).toHaveCount(0)

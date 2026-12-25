@@ -448,6 +448,7 @@ test('power request tracks task and record, preserves evidence and stops termina
   context,
   page,
 }, info) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   const { state, evidence } = await vmMocks(context, page)
   await page.goto(pagePath)
   await page.getByRole('button', { name: '启动', exact: true }).click()
@@ -472,8 +473,10 @@ test('power request tracks task and record, preserves evidence and stops termina
   })
   await expect(readWarning).toBeVisible()
   await expect(page.locator('.soha-vm-task-log')).toBeVisible()
+  const readsAtFailure = state.detailReads
   await readWarning.getByRole('button', { name: '关闭', exact: true }).click()
   await expect(readWarning).toHaveCount(0)
+  expect(state.detailReads).toBe(readsAtFailure)
   state.detailFails = false
   state.operation = 'completed'
   state.completedAt = new Date(Date.now() + 1000).toISOString()
@@ -1102,7 +1105,9 @@ test('VM design narrow list forms preserve geometry and reduced motion', async (
   await page.getByRole('button', { name: `更多操作：${state.name}`, exact: true }).click()
   await page.getByRole('menuitem', { name: '调整虚拟机规格', exact: true }).click()
   const resizeInspector = activeInspector(page, 'virtualization-vm-resize-inspector')
-  await resizeInspector.getByRole('button', { name: '提交调整', exact: true }).click({ trial: true })
+  await resizeInspector
+    .getByRole('button', { name: '提交调整', exact: true })
+    .click({ trial: true })
   await verifyGeometry(page, resizeInspector.getByRole('button', { name: '提交调整', exact: true }))
   await page.screenshot({
     path: info.outputPath('vm-design-resize-390.png'),
