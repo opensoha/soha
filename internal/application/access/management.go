@@ -48,11 +48,11 @@ type OperationRecorder interface {
 }
 
 type ManagementService struct {
-	users                   UserManager
-	policies                PolicyManager
-	permissions             *PermissionResolver
-	audit                   AuditRecorder
-	operations              OperationRecorder
+	users                          UserManager
+	policies                       PolicyManager
+	permissions                    *PermissionResolver
+	audit                          AuditRecorder
+	operations                     OperationRecorder
 	userSessionsRevokedHook        func(context.Context, string)
 	prepareUserDeletionBackchannel func(context.Context, string) func(context.Context)
 }

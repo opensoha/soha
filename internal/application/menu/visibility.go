@@ -82,12 +82,12 @@ func HasPermissionRule(menuID string) bool {
 }
 
 var coreDeliveryMenuRules = map[string]visibilityRule{
-	"home-workbench":                 {permissions: []string{appaccess.PermIdentityPortalView}},
-	"dashboard":                      {permissions: []string{appaccess.PermOverviewView}},
-	"cluster-resources-nodes":        {permissions: []string{appaccess.PermPlatformNodesView}},
-	"cluster-resources-namespaces":   {permissions: []string{appaccess.PermPlatformNamespacesView}},
-	"extensions":                     {permissions: []string{appaccess.PermPlatformExtensionsView}},
-	"clusters":                       {permissions: []string{appaccess.PermPlatformClustersView}},
+	"home-workbench":                {permissions: []string{appaccess.PermIdentityPortalView}},
+	"dashboard":                     {permissions: []string{appaccess.PermOverviewView}},
+	"cluster-resources-nodes":       {permissions: []string{appaccess.PermPlatformNodesView}},
+	"cluster-resources-namespaces":  {permissions: []string{appaccess.PermPlatformNamespacesView}},
+	"extensions":                    {permissions: []string{appaccess.PermPlatformExtensionsView}},
+	"clusters":                      {permissions: []string{appaccess.PermPlatformClustersView}},
 	"platform-manifests":            {permissions: []string{appaccess.PermDeliveryApplicationsView}},
 	"delivery-overview":             {permissions: []string{appaccess.PermDeliveryApplicationsView, appaccess.PermDeliveryApplicationEnvView, appaccess.PermDeliveryReleaseBoardView, appaccess.PermDeliveryReleaseBundlesView, appaccess.PermDeliveryExecutionTasksView}},
 	"delivery-applications":         {permissions: []string{appaccess.PermDeliveryApplicationsView}},

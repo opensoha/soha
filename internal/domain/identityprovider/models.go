@@ -80,22 +80,22 @@ type ProviderFilter struct {
 }
 
 type OIDCClient struct {
-	ID                           string    `json:"id"`
-	ProviderID                   string    `json:"providerId"`
-	ClientID                     string    `json:"clientId"`
-	ClientType                   string    `json:"clientType"`
-	ClientSecretHash             string    `json:"-"`
-	ClientSecretCiphertext       string    `json:"-"`
-	ClientSecretHashAtEncryption string    `json:"-"`
-	ClientSecretAvailable        bool      `json:"clientSecretAvailable"`
-	RedirectURIs                 []string  `json:"redirectUris"`
-	RedirectURIRegexes           []string  `json:"redirectUriRegexes"`
-	PostLogoutRedirectURIs       []string  `json:"postLogoutRedirectUris"`
-	AllowedScopes                []string  `json:"allowedScopes"`
-	AllowedGrantTypes            []string  `json:"allowedGrantTypes"`
-	RequirePKCE                  bool      `json:"requirePkce"`
-	AccessTokenTTLSeconds        int       `json:"accessTokenTtlSeconds"`
-	IDTokenTTLSeconds            int       `json:"idTokenTtlSeconds"`
+	ID                               string    `json:"id"`
+	ProviderID                       string    `json:"providerId"`
+	ClientID                         string    `json:"clientId"`
+	ClientType                       string    `json:"clientType"`
+	ClientSecretHash                 string    `json:"-"`
+	ClientSecretCiphertext           string    `json:"-"`
+	ClientSecretHashAtEncryption     string    `json:"-"`
+	ClientSecretAvailable            bool      `json:"clientSecretAvailable"`
+	RedirectURIs                     []string  `json:"redirectUris"`
+	RedirectURIRegexes               []string  `json:"redirectUriRegexes"`
+	PostLogoutRedirectURIs           []string  `json:"postLogoutRedirectUris"`
+	AllowedScopes                    []string  `json:"allowedScopes"`
+	AllowedGrantTypes                []string  `json:"allowedGrantTypes"`
+	RequirePKCE                      bool      `json:"requirePkce"`
+	AccessTokenTTLSeconds            int       `json:"accessTokenTtlSeconds"`
+	IDTokenTTLSeconds                int       `json:"idTokenTtlSeconds"`
 	RefreshTokenTTLSeconds           int       `json:"refreshTokenTtlSeconds"`
 	ConsentPolicy                    string    `json:"consentPolicy,omitempty"`
 	BackchannelLogoutURI             string    `json:"backchannelLogoutUri,omitempty"`
@@ -106,18 +106,18 @@ type OIDCClient struct {
 }
 
 type OIDCClientInput struct {
-	ProviderID             string   `json:"providerId"`
-	ClientID               string   `json:"clientId"`
-	ClientType             string   `json:"clientType"`
-	ClientSecret           string   `json:"clientSecret"`
-	RedirectURIs           []string `json:"redirectUris"`
-	RedirectURIRegexes     []string `json:"redirectUriRegexes"`
-	PostLogoutRedirectURIs []string `json:"postLogoutRedirectUris"`
-	AllowedScopes          []string `json:"allowedScopes"`
-	AllowedGrantTypes      []string `json:"allowedGrantTypes"`
-	RequirePKCE            *bool    `json:"requirePkce,omitempty"`
-	AccessTokenTTLSeconds  int      `json:"accessTokenTtlSeconds"`
-	IDTokenTTLSeconds      int      `json:"idTokenTtlSeconds"`
+	ProviderID                       string   `json:"providerId"`
+	ClientID                         string   `json:"clientId"`
+	ClientType                       string   `json:"clientType"`
+	ClientSecret                     string   `json:"clientSecret"`
+	RedirectURIs                     []string `json:"redirectUris"`
+	RedirectURIRegexes               []string `json:"redirectUriRegexes"`
+	PostLogoutRedirectURIs           []string `json:"postLogoutRedirectUris"`
+	AllowedScopes                    []string `json:"allowedScopes"`
+	AllowedGrantTypes                []string `json:"allowedGrantTypes"`
+	RequirePKCE                      *bool    `json:"requirePkce,omitempty"`
+	AccessTokenTTLSeconds            int      `json:"accessTokenTtlSeconds"`
+	IDTokenTTLSeconds                int      `json:"idTokenTtlSeconds"`
 	RefreshTokenTTLSeconds           int      `json:"refreshTokenTtlSeconds"`
 	ConsentPolicy                    string   `json:"consentPolicy,omitempty"`
 	BackchannelLogoutURI             string   `json:"backchannelLogoutUri,omitempty"`

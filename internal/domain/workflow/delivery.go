@@ -38,11 +38,11 @@ type DeliveryTargetInput struct {
 }
 
 type DeliveryWorkflowDefinition struct {
-	Stages                  []string              `json:"stages,omitempty"`
-	Name                    string                `json:"name"`
-	Mode                    string                `json:"mode,omitempty"`
-	StopOnFailure           *bool                 `json:"stopOnFailure,omitempty"`
-	MaxConcurrency          int                   `json:"maxConcurrency,omitempty"`
+	Stages                  []string                            `json:"stages,omitempty"`
+	Name                    string                              `json:"name"`
+	Mode                    string                              `json:"mode,omitempty"`
+	StopOnFailure           *bool                               `json:"stopOnFailure,omitempty"`
+	MaxConcurrency          int                                 `json:"maxConcurrency,omitempty"`
 	WorkflowTemplateID      string                              `json:"workflowTemplateId,omitempty"`
 	WorkflowTemplateVersion int                                 `json:"workflowTemplateVersion,omitempty"`
 	Notification            *sohaapi.DeliveryNotificationConfig `json:"notification,omitempty"`

@@ -58,14 +58,14 @@ type PendingApprovalLister interface {
 }
 
 type Service struct {
-	repo           Repository
-	registry       *Registry
-	users          ExternalUserResolver
-	secrets        SecretResolver
-	mu             sync.RWMutex
-	sink           WebhookEventSink
-	pendingLister  PendingApprovalLister
-	now            func() time.Time
+	repo          Repository
+	registry      *Registry
+	users         ExternalUserResolver
+	secrets       SecretResolver
+	mu            sync.RWMutex
+	sink          WebhookEventSink
+	pendingLister PendingApprovalLister
+	now           func() time.Time
 }
 
 func NewService(repo Repository, registry *Registry, users ExternalUserResolver, secrets SecretResolver) *Service {

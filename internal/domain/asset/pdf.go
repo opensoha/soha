@@ -2,6 +2,7 @@ package asset
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/hex"
 	"fmt"
 	"strings"
@@ -91,8 +92,7 @@ func encodePDFUTF16BEHex(s string) string {
 	raw := make([]byte, 2+len(units)*2)
 	raw[0], raw[1] = 0xFE, 0xFF
 	for i, u := range units {
-		raw[2+i*2] = byte(u >> 8)
-		raw[2+i*2+1] = byte(u)
+		binary.BigEndian.PutUint16(raw[2+i*2:], u)
 	}
 	return strings.ToUpper(hex.EncodeToString(raw))
 }

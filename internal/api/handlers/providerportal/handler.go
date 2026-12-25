@@ -1575,7 +1575,7 @@ func strictHexColor(raw, fallback string) string {
 	}
 	for i := 1; i < 7; i++ {
 		c := value[i]
-		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
 			return fallback
 		}
 	}
@@ -1696,9 +1696,10 @@ func (h *oidcHandler) confirmOIDCLogout(c *gin.Context, principal domainidentity
 		}
 		isEn := strings.HasPrefix(strings.ToLower(strings.TrimSpace(strings.Split(c.GetHeader("Accept-Language"), ",")[0])), "en")
 		if uiPrefs != nil {
-			if uiPrefs.LocaleCode == "en_US" {
+			switch uiPrefs.LocaleCode {
+			case "en_US":
 				isEn = true
-			} else if uiPrefs.LocaleCode == "zh_CN" {
+			case "zh_CN":
 				isEn = false
 			}
 		}

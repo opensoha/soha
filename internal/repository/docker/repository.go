@@ -1631,19 +1631,19 @@ func operationClauses(filter domaindocker.OperationFilter) ([]string, []any) {
 }
 
 var dockerSearchSynonyms = map[string][]string{
-	"在线":     {"online"},
-	"离线":     {"offline"},
-	"就绪":     {"ready"},
-	"运行中":    {"running"},
-	"运行":     {"running"},
-	"已停止":    {"stopped"},
-	"停止":     {"stopped"},
-	"异常":     {"failed", "unavailable", "agent_failed", "degraded"},
-	"失败":     {"failed", "agent_failed"},
-	"降级":     {"degraded"},
-	"单容器":    {"single_container"},
-	"x86":    {"amd64"},
-	"x86_64": {"amd64"},
+	"在线":      {"online"},
+	"离线":      {"offline"},
+	"就绪":      {"ready"},
+	"运行中":     {"running"},
+	"运行":      {"running"},
+	"已停止":     {"stopped"},
+	"停止":      {"stopped"},
+	"异常":      {"failed", "unavailable", "agent_failed", "degraded"},
+	"失败":      {"failed", "agent_failed"},
+	"降级":      {"degraded"},
+	"单容器":     {"single_container"},
+	"x86":     {"amd64"},
+	"x86_64":  {"amd64"},
 	"aarch64": {"arm64"},
 }
 

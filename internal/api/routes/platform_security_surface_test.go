@@ -1491,11 +1491,7 @@ func assetMutationSecuritySurface(method, path string) (nonPlatformMutationSecur
 	switch {
 	case strings.HasPrefix(path, "/api/v1/assets/") && strings.HasSuffix(path, "/isolate"):
 		return nonPlatformMutationEntry("AssetEndpoint", "isolate", appaccess.PermAssetEndpointIsolate, false), true
-	case path == "/api/v1/assets" || strings.HasPrefix(path, "/api/v1/assets/") ||
-		path == "/api/v1/asset-categories" || strings.HasPrefix(path, "/api/v1/asset-categories/") ||
-		path == "/api/v1/asset-locations" || strings.HasPrefix(path, "/api/v1/asset-locations/") ||
-		strings.HasPrefix(path, "/api/v1/asset-identifiers/") ||
-		path == "/api/v1/asset-consumables/stocks" || strings.HasPrefix(path, "/api/v1/asset-consumables/stocks/"):
+	case isAssetLedgerMutationPath(path):
 		return nonPlatformMutationEntry("Asset", action, appaccess.PermAssetAssetsManage, false), true
 	case path == "/api/v1/asset-requests" || strings.HasPrefix(path, "/api/v1/asset-requests/"):
 		switch {
@@ -1517,4 +1513,12 @@ func assetMutationSecuritySurface(method, path string) (nonPlatformMutationSecur
 	default:
 		return nonPlatformMutationSecuritySurfaceEntry{}, false
 	}
+}
+
+func isAssetLedgerMutationPath(path string) bool {
+	return path == "/api/v1/assets" || strings.HasPrefix(path, "/api/v1/assets/") ||
+		path == "/api/v1/asset-categories" || strings.HasPrefix(path, "/api/v1/asset-categories/") ||
+		path == "/api/v1/asset-locations" || strings.HasPrefix(path, "/api/v1/asset-locations/") ||
+		strings.HasPrefix(path, "/api/v1/asset-identifiers/") ||
+		path == "/api/v1/asset-consumables/stocks" || strings.HasPrefix(path, "/api/v1/asset-consumables/stocks/")
 }

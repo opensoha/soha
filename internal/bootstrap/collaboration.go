@@ -11,9 +11,9 @@ import (
 	domaindirectory "github.com/opensoha/soha/internal/domain/directorysync"
 	feishucollab "github.com/opensoha/soha/internal/infrastructure/collaboration/feishu"
 	feishudirectory "github.com/opensoha/soha/internal/infrastructure/directoryconnector/feishu"
+	"github.com/opensoha/soha/internal/platform/apperrors"
 	collabrepo "github.com/opensoha/soha/internal/repository/collaboration"
 	directorysyncrepo "github.com/opensoha/soha/internal/repository/directorysync"
-	"github.com/opensoha/soha/internal/platform/apperrors"
 	"gorm.io/gorm"
 )
 

@@ -93,7 +93,7 @@ func TestGenerateSignoffReceiptPDF(t *testing.T) {
 		RequestNo:          "AR-20261219-001",
 		RequestKind:        RequestClaim,
 		AssetCode:          "SOHA-IT-000128",
-		AssetName:          "MacBook Pro 14",
+		AssetName:          "设备",
 		SignerUserID:       "user-alice",
 		AccessoriesChecked: []string{"charger", "cable"},
 		ConditionNote:      "Good",
@@ -109,5 +109,8 @@ func TestGenerateSignoffReceiptPDF(t *testing.T) {
 	}
 	if !bytes.Contains(pdf, []byte("STSong-Light")) || !bytes.Contains(pdf, []byte(encodePDFUTF16BEHex("SOHA-IT-000128")[4:])) {
 		t.Fatal("PDF missing CJK font or UTF-16BE encoded asset code")
+	}
+	if !bytes.Contains(pdf, []byte("8BBE5907")) {
+		t.Fatal("PDF missing UTF-16BE encoded asset name")
 	}
 }

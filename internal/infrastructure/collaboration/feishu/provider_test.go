@@ -21,13 +21,13 @@ import (
 
 func TestFeishuProviderLifecycle(t *testing.T) {
 	t.Parallel()
-	var lastAuth, lastPath string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		lastAuth = r.Header.Get("Authorization")
-		lastPath = r.URL.Path
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case r.Method == http.MethodPost && r.URL.Path == "/open-apis/im/v1/messages":
+			if auth := r.Header.Get("Authorization"); auth != "Bearer tenant-tok-1" {
+				t.Errorf("SendUserMessage authorization = %q", auth)
+			}
 			_, _ = w.Write([]byte(`{"code":0,"msg":"ok","data":{"message_id":"om_123"}}`))
 		case r.Method == http.MethodPost && r.URL.Path == "/open-apis/approval/v4/instances":
 			_, _ = w.Write([]byte(`{"code":0,"msg":"ok","data":{"instance_code":"inst_456"}}`))
@@ -59,9 +59,19 @@ func TestFeishuProviderLifecycle(t *testing.T) {
 		PrimaryAction:       &domain.ActionLink{Label: "去签收", URL: "https://soha/m/assets/signoff/1?t=abc"},
 		DedupeKey:           "msg-1",
 	})
-	if err != nil || receipt.ExternalMessageID != "om_123" || lastAuth != "Bearer tenant-tok-1" {
-		t.Fatalf("SendUserMessage = %+v, err=%v, auth=%q, path=%q", receipt, err, lastAuth, lastPath)
+	if err != nil || receipt.ExternalMessageID != "om_123" {
+		t.Fatalf("SendUserMessage = %+v, err=%v", receipt, err)
 	}
+	t.Run("approval lifecycle", func(t *testing.T) {
+		verifyFeishuApprovalLifecycle(t, provider, binding)
+	})
+	t.Run("template widgets", func(t *testing.T) {
+		verifyFeishuTemplateWidgets(t, provider, binding)
+	})
+}
+
+func verifyFeishuApprovalLifecycle(t *testing.T, provider *Provider, binding domain.BindingContext) {
+	t.Helper()
 	ref, err := provider.CreateApproval(t.Context(), binding, domain.CreateApprovalInput{
 		TemplateCode:        "TPL_CLAIM",
 		RequesterExternalID: "ou_abc",
@@ -79,6 +89,10 @@ func TestFeishuProviderLifecycle(t *testing.T) {
 	if err := provider.CancelApproval(t.Context(), binding, "inst_456", "user canceled"); err != nil {
 		t.Fatalf("CancelApproval err=%v", err)
 	}
+}
+
+func verifyFeishuTemplateWidgets(t *testing.T, provider *Provider, binding domain.BindingContext) {
+	t.Helper()
 	verified, err := provider.VerifyTemplate(t.Context(), binding, "TPL_CLAIM", map[string]string{"request_no": "request_no", "reason": "reason"})
 	if err != nil || !verified.Valid || len(verified.MissingWidgets) != 0 {
 		t.Fatalf("VerifyTemplate valid = %+v, err=%v", verified, err)

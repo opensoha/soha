@@ -10,18 +10,18 @@ import (
 )
 
 var dummySerialValues = map[string]struct{}{
-	"":                     {},
-	"0":                    {},
-	"00000000":             {},
+	"":                       {},
+	"0":                      {},
+	"00000000":               {},
 	"to be filled by o.e.m.": {},
-	"default string":       {},
-	"system serial number": {},
-	"not specified":        {},
-	"none":                 {},
-	"n/a":                  {},
-	"na":                   {},
-	"123456789":            {},
-	"chassis serial number": {},
+	"default string":         {},
+	"system serial number":   {},
+	"not specified":          {},
+	"none":                   {},
+	"n/a":                    {},
+	"na":                     {},
+	"123456789":              {},
+	"chassis serial number":  {},
 }
 
 // IsDummySerial rejects OEM placeholders, all-zero, and all-F serial strings.

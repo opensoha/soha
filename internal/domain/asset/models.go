@@ -275,38 +275,38 @@ type Contract struct {
 }
 
 type Request struct {
-	ID                  string         `json:"id"`
-	RequestNo           string         `json:"requestNo"`
-	RequestKind         string         `json:"requestKind"`
-	Status              string         `json:"status"`
-	RequesterUserID     string         `json:"requesterUserId"`
-	TargetUserID        string         `json:"targetUserId,omitempty"`
-	TargetLocationID    string         `json:"targetLocationId,omitempty"`
-	OldAssetID          string         `json:"oldAssetId,omitempty"`
-	NewAssetID          string         `json:"newAssetId,omitempty"`
+	ID                    string         `json:"id"`
+	RequestNo             string         `json:"requestNo"`
+	RequestKind           string         `json:"requestKind"`
+	Status                string         `json:"status"`
+	RequesterUserID       string         `json:"requesterUserId"`
+	TargetUserID          string         `json:"targetUserId,omitempty"`
+	TargetLocationID      string         `json:"targetLocationId,omitempty"`
+	OldAssetID            string         `json:"oldAssetId,omitempty"`
+	NewAssetID            string         `json:"newAssetId,omitempty"`
 	RequestedCategoryID   string         `json:"requestedCategoryId,omitempty"`
 	RequestedCategoryName string         `json:"requestedCategoryName,omitempty"`
 	ExpectedReturnAt      *time.Time     `json:"expectedReturnAt,omitempty"`
-	Reason              string         `json:"reason,omitempty"`
-	AccessoriesSpec     []string       `json:"accessoriesSpec,omitempty"`
-	ApprovalMode        string         `json:"approvalMode"`
-	ApprovalBindingID   string         `json:"approvalBindingId,omitempty"`
-	ExternalApprovalID  string         `json:"externalApprovalId,omitempty"`
-	ApprovalStatus      string         `json:"approvalStatus"`
-	ApproverUserID      string         `json:"approverUserId,omitempty"`
-	ApprovalComment     string         `json:"approvalComment,omitempty"`
-	ApprovedAt          *time.Time     `json:"approvedAt,omitempty"`
-	ApprovalSyncedAt    *time.Time     `json:"approvalSyncedAt,omitempty"`
-	SignoffTokenHash    string         `json:"-"`
-	SignoffTokenPreview string         `json:"signoffTokenPreview,omitempty"`
-	SignoffExpiresAt    *time.Time     `json:"signoffExpiresAt,omitempty"`
-	RepairCostCents     *int64         `json:"repairCostCents,omitempty"`
-	VendorName          string         `json:"vendorName,omitempty"`
-	Metadata            map[string]any `json:"metadata,omitempty"`
-	Signoffs            []Signoff      `json:"signoffs,omitempty"`
-	Version             int            `json:"version"`
-	CreatedAt           time.Time      `json:"createdAt"`
-	UpdatedAt           time.Time      `json:"updatedAt"`
+	Reason                string         `json:"reason,omitempty"`
+	AccessoriesSpec       []string       `json:"accessoriesSpec,omitempty"`
+	ApprovalMode          string         `json:"approvalMode"`
+	ApprovalBindingID     string         `json:"approvalBindingId,omitempty"`
+	ExternalApprovalID    string         `json:"externalApprovalId,omitempty"`
+	ApprovalStatus        string         `json:"approvalStatus"`
+	ApproverUserID        string         `json:"approverUserId,omitempty"`
+	ApprovalComment       string         `json:"approvalComment,omitempty"`
+	ApprovedAt            *time.Time     `json:"approvedAt,omitempty"`
+	ApprovalSyncedAt      *time.Time     `json:"approvalSyncedAt,omitempty"`
+	SignoffTokenHash      string         `json:"-"`
+	SignoffTokenPreview   string         `json:"signoffTokenPreview,omitempty"`
+	SignoffExpiresAt      *time.Time     `json:"signoffExpiresAt,omitempty"`
+	RepairCostCents       *int64         `json:"repairCostCents,omitempty"`
+	VendorName            string         `json:"vendorName,omitempty"`
+	Metadata              map[string]any `json:"metadata,omitempty"`
+	Signoffs              []Signoff      `json:"signoffs,omitempty"`
+	Version               int            `json:"version"`
+	CreatedAt             time.Time      `json:"createdAt"`
+	UpdatedAt             time.Time      `json:"updatedAt"`
 }
 
 type Signoff struct {

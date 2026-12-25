@@ -31,8 +31,8 @@ import (
 	appaudit "github.com/opensoha/soha/internal/application/audit"
 	appbuild "github.com/opensoha/soha/internal/application/build"
 	appcatalog "github.com/opensoha/soha/internal/application/catalog"
-	appcollab "github.com/opensoha/soha/internal/application/collaboration"
 	appcluster "github.com/opensoha/soha/internal/application/cluster"
+	appcollab "github.com/opensoha/soha/internal/application/collaboration"
 	appcompanion "github.com/opensoha/soha/internal/application/companion"
 	appcompute "github.com/opensoha/soha/internal/application/compute"
 	appcontentdlp "github.com/opensoha/soha/internal/application/contentdlp"
@@ -76,8 +76,8 @@ import (
 	appsystemintegration "github.com/opensoha/soha/internal/application/systemintegration"
 	apptemplateupdate "github.com/opensoha/soha/internal/application/templateupdate"
 	appvirtualization "github.com/opensoha/soha/internal/application/virtualization"
-	appworkflow "github.com/opensoha/soha/internal/application/workflow"
 	appwork "github.com/opensoha/soha/internal/application/work"
+	appworkflow "github.com/opensoha/soha/internal/application/workflow"
 	domaincatalog "github.com/opensoha/soha/internal/domain/catalog"
 	domaincluster "github.com/opensoha/soha/internal/domain/cluster"
 	domaincopilot "github.com/opensoha/soha/internal/domain/copilot"
@@ -173,8 +173,8 @@ import (
 	templateupdaterepo "github.com/opensoha/soha/internal/repository/templateupdate"
 	userrepo "github.com/opensoha/soha/internal/repository/user"
 	virtualizationrepo "github.com/opensoha/soha/internal/repository/virtualization"
-	workflowrepo "github.com/opensoha/soha/internal/repository/workflow"
 	workrepo "github.com/opensoha/soha/internal/repository/work"
+	workflowrepo "github.com/opensoha/soha/internal/repository/workflow"
 	skillscatalog "github.com/opensoha/soha/skills"
 	"go.uber.org/zap"
 )
@@ -1400,7 +1400,7 @@ func newDeliveryServices(lifecycleCtx context.Context, cfg cfgpkg.Config, infra 
 		return nil
 	}
 	core.runtimeConfigService.RegisterApplier(runtimeValueApplier{handlers: map[string]func(context.Context, appruntimeconfig.Snapshot) error{
-		appruntimeconfig.KeyModuleAI:                       syncCopilotMemoryReader,
+		appruntimeconfig.KeyModuleAI:                      syncCopilotMemoryReader,
 		appruntimeconfig.AIFeatureKey("memory.long_term"): syncCopilotMemoryReader,
 		appruntimeconfig.KeyWorkflowNodeParallelism: func(_ context.Context, next appruntimeconfig.Snapshot) error {
 			workflowService.SetRuntimeOptions(0, 0, next.Int(appruntimeconfig.KeyWorkflowNodeParallelism, 4))
@@ -1683,11 +1683,11 @@ func newDeliveryRouteServices(cfg cfgpkg.Config, infra *infrastructure, repos *r
 		Agents: func(connection domaincluster.Connection) (appmanifest.ManifestRuntime, error) {
 			return manifestruntimeinfra.NewAgent(infra.agentRegistry, connection)
 		},
-		DeliveryGit: deliveryGit,
-		Renderer:    manifestRenderer,
-		GitOps:      manifestRenderer,
-		Direct:      manifestruntimeinfra.NewDirect(infra.clusterManager),
-		Git:         manifestGit,
+		DeliveryGit:   deliveryGit,
+		Renderer:      manifestRenderer,
+		GitOps:        manifestRenderer,
+		Direct:        manifestruntimeinfra.NewDirect(infra.clusterManager),
+		Git:           manifestGit,
 		Tasks:         core.executionService,
 		Sources:       repos.applicationRepository,
 		FloorPolicies: manifestFloorPolicyAdapter{catalog: repos.catalogRepository},

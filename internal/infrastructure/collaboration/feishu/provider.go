@@ -429,7 +429,7 @@ func (p *Provider) doJSON(ctx context.Context, tok, method, endpoint string, bod
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
 	if err != nil {
 		return err
@@ -449,8 +449,8 @@ func buildInteractiveCard(msg domain.UserMessage) map[string]any {
 	elements := []map[string]any{}
 	if msg.Subtitle != "" {
 		elements = append(elements, map[string]any{
-			"tag":     "div",
-			"text":    map[string]any{"tag": "lark_md", "content": msg.Subtitle},
+			"tag":  "div",
+			"text": map[string]any{"tag": "lark_md", "content": msg.Subtitle},
 		})
 	}
 	if len(msg.Fields) > 0 {

@@ -54,8 +54,8 @@ func TestHelmGitSourceConnectionAndCRDOptions(t *testing.T) {
 	nonCRDYAML := "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: sneak\n"
 	chartYAML := "apiVersion: v2\nname: app\nversion: 1.0.0\n"
 	archiveWithCRD := buildTestChart(t, map[string]string{
-		"app/Chart.yaml":          chartYAML,
-		"app/crds/widgets.yaml":   crdYAML,
+		"app/Chart.yaml":        chartYAML,
+		"app/crds/widgets.yaml": crdYAML,
 	})
 	if err := ValidateChartArchive(archiveWithCRD); err == nil {
 		t.Fatal("expected default ValidateChartArchive to reject CRDs")
@@ -64,8 +64,8 @@ func TestHelmGitSourceConnectionAndCRDOptions(t *testing.T) {
 		t.Fatalf("expected AllowCRDs to accept valid CRD: %v", err)
 	}
 	smuggled := buildTestChart(t, map[string]string{
-		"app/Chart.yaml":        chartYAML,
-		"app/crds/sneak.yaml":   nonCRDYAML,
+		"app/Chart.yaml":      chartYAML,
+		"app/crds/sneak.yaml": nonCRDYAML,
 	})
 	if err := ValidateChartArchiveWithOptions(smuggled, ChartValidationOptions{AllowCRDs: true}); err == nil {
 		t.Fatal("expected AllowCRDs to reject non-CRD in crds/")

@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	apiHandlers "github.com/opensoha/soha/internal/api/handlers"
 	apiMiddleware "github.com/opensoha/soha/internal/api/middleware"
 )
 
@@ -27,45 +28,7 @@ func registerAssetRoutes(protected *gin.RouterGroup, deps Dependencies) {
 	}
 	group := protected.Group("", apiMiddleware.RequireModule(deps.ModuleState, "asset"))
 	if h := deps.Asset; h != nil {
-		// Overview & ledger
-		group.GET("/assets/overview", h.Overview)
-		group.GET("/assets", h.ListAssets)
-		group.POST("/assets", h.CreateAsset)
-		group.POST("/assets/import", h.ImportAssets)
-		group.GET("/assets/export", h.ExportAssets)
-		group.GET("/assets/discovery-pool", h.ListDiscoveryPool)
-		group.POST("/assets/discovery-pool/:deviceId/adopt", h.AdoptDiscoveryDevice)
-		group.GET("/assets/anomalies", h.ListAnomalies)
-		group.GET("/assets/:assetId", h.GetAsset)
-		group.PATCH("/assets/:assetId", h.UpdateAsset)
-		group.DELETE("/assets/:assetId", h.ArchiveAsset)
-		group.GET("/assets/:assetId/events", h.ListEvents)
-		group.GET("/assets/:assetId/impact", h.GetImpact)
-		group.GET("/assets/:assetId/identifiers", h.ListIdentifiers)
-		group.POST("/assets/:assetId/identifiers", h.BindIdentifier)
-		group.GET("/assets/:assetId/runtime-links", h.ListRuntimeLinks)
-		group.POST("/assets/:assetId/runtime-links", h.UpsertRuntimeLink)
-		group.POST("/assets/:assetId/isolate", h.IsolateEndpoint)
-
-		// Categories & locations
-		group.GET("/asset-categories", h.ListCategories)
-		group.POST("/asset-categories", h.CreateCategory)
-		group.PATCH("/asset-categories/:categoryId", h.UpdateCategory)
-		group.DELETE("/asset-categories/:categoryId", h.DeleteCategory)
-		group.GET("/asset-locations", h.ListLocations)
-		group.POST("/asset-locations", h.CreateLocation)
-		group.GET("/asset-locations/by-qr/:qrCode", h.GetLocationByQR)
-		group.PATCH("/asset-locations/:locationId", h.UpdateLocation)
-		group.DELETE("/asset-locations/:locationId", h.DeleteLocation)
-
-		// Identifiers & consumables
-		group.GET("/asset-identifiers/stock", h.ListIdentifierStock)
-		group.POST("/asset-identifiers/import-stock", h.ImportIdentifierStock)
-		group.POST("/asset-identifiers/:identifierId/void", h.VoidIdentifier)
-		group.GET("/asset-consumables/stocks", h.ListConsumableStocks)
-		group.POST("/asset-consumables/stocks", h.CreateConsumableStock)
-		group.POST("/asset-consumables/stocks/:stockId/move", h.MoveConsumableStock)
-		group.GET("/asset-consumables/stocks/:stockId/ledger", h.ListConsumableLedger)
+		registerAssetLedgerRoutes(group, h)
 
 		// Requests & signoffs
 		group.GET("/asset-requests", h.ListRequests)
@@ -118,4 +81,43 @@ func registerAssetRoutes(protected *gin.RouterGroup, deps Dependencies) {
 		group.GET("/collaboration/asset-approval-rules", h.ListApprovalRules)
 		group.PUT("/collaboration/asset-approval-rules", h.UpsertApprovalRule)
 	}
+}
+
+func registerAssetLedgerRoutes(group gin.IRoutes, h *apiHandlers.AssetHandler) {
+	group.GET("/assets/overview", h.Overview)
+	group.GET("/assets", h.ListAssets)
+	group.POST("/assets", h.CreateAsset)
+	group.POST("/assets/import", h.ImportAssets)
+	group.GET("/assets/export", h.ExportAssets)
+	group.GET("/assets/discovery-pool", h.ListDiscoveryPool)
+	group.POST("/assets/discovery-pool/:deviceId/adopt", h.AdoptDiscoveryDevice)
+	group.GET("/assets/anomalies", h.ListAnomalies)
+	group.GET("/assets/:assetId", h.GetAsset)
+	group.PATCH("/assets/:assetId", h.UpdateAsset)
+	group.DELETE("/assets/:assetId", h.ArchiveAsset)
+	group.GET("/assets/:assetId/events", h.ListEvents)
+	group.GET("/assets/:assetId/impact", h.GetImpact)
+	group.GET("/assets/:assetId/identifiers", h.ListIdentifiers)
+	group.POST("/assets/:assetId/identifiers", h.BindIdentifier)
+	group.GET("/assets/:assetId/runtime-links", h.ListRuntimeLinks)
+	group.POST("/assets/:assetId/runtime-links", h.UpsertRuntimeLink)
+	group.POST("/assets/:assetId/isolate", h.IsolateEndpoint)
+
+	group.GET("/asset-categories", h.ListCategories)
+	group.POST("/asset-categories", h.CreateCategory)
+	group.PATCH("/asset-categories/:categoryId", h.UpdateCategory)
+	group.DELETE("/asset-categories/:categoryId", h.DeleteCategory)
+	group.GET("/asset-locations", h.ListLocations)
+	group.POST("/asset-locations", h.CreateLocation)
+	group.GET("/asset-locations/by-qr/:qrCode", h.GetLocationByQR)
+	group.PATCH("/asset-locations/:locationId", h.UpdateLocation)
+	group.DELETE("/asset-locations/:locationId", h.DeleteLocation)
+
+	group.GET("/asset-identifiers/stock", h.ListIdentifierStock)
+	group.POST("/asset-identifiers/import-stock", h.ImportIdentifierStock)
+	group.POST("/asset-identifiers/:identifierId/void", h.VoidIdentifier)
+	group.GET("/asset-consumables/stocks", h.ListConsumableStocks)
+	group.POST("/asset-consumables/stocks", h.CreateConsumableStock)
+	group.POST("/asset-consumables/stocks/:stockId/move", h.MoveConsumableStock)
+	group.GET("/asset-consumables/stocks/:stockId/ledger", h.ListConsumableLedger)
 }

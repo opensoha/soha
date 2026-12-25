@@ -38,7 +38,7 @@ func (r *Repository) ListBindings(ctx context.Context) ([]domain.Binding, error)
 	if err != nil {
 		return nil, fmt.Errorf("list collaboration bindings: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]domain.Binding, 0)
 	for rows.Next() {
 		item, err := scanBinding(rows)
@@ -187,7 +187,7 @@ func (r *Repository) ListApprovalRules(ctx context.Context) ([]domain.ApprovalRu
 	if err != nil {
 		return nil, fmt.Errorf("list asset approval rules: %w", err)
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := make([]domain.ApprovalRule, 0)
 	for rows.Next() {
 		var item domain.ApprovalRule

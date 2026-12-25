@@ -100,7 +100,9 @@ func (p *fakeProvider) VerifyTemplate(context.Context, domain.BindingContext, st
 	return domain.TemplateVerificationResult{Valid: true}, nil
 }
 
-type fakeSink struct{ events []domain.NormalizedWebhookEvent }
+type fakeSink struct {
+	events []domain.NormalizedWebhookEvent
+}
 
 func (s *fakeSink) OnApprovalStatusChanged(_ context.Context, _ string, ev domain.NormalizedWebhookEvent) error {
 	s.events = append(s.events, ev)
