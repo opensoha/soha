@@ -534,8 +534,8 @@ func TestHomeModuleUsesHotRuntimeGate(t *testing.T) {
 
 func TestP0AndP1DefinitionsAndCrossFieldValidation(t *testing.T) {
 	registry := NewRegistry(RegistryOptions{
-		ModuleAI:                  true,
-		CompanionHasTrustedKeys:   false,
+		ModuleAI:                     true,
+		CompanionHasTrustedKeys:      false,
 		PluginRepositoryAllowedHosts: []string{"GIT.Internal:3000"},
 	})
 	service, err := New(context.Background(), &memoryStore{state: domainruntimeconfig.State{Overrides: map[string]any{}}}, registry, appaccess.NewPermissionResolver(runtimePermissions{}), nil)

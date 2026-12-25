@@ -125,8 +125,9 @@ func New(ctx context.Context) (*App, error) {
 	hostingDone := startHostedDynamicWorker(infra.lifecycleCtx, core.appHostingService, core.monitoringService, infra.logger)
 	authCleanupDone := startAuthStateCleanup(infra.lifecycleCtx, infra.databaseStore.DB(), infra.logger)
 	initialized = true
-	app := &App{
+	return &App{
 		OptionalRuntimes:      optionalRuntimes,
+		StorageDrivers:        storageDrivers,
 		CopilotService:        delivery.copilotService,
 		PodTerminals:          core.resourceService.PodTerminals(),
 		DockerTerminals:       delivery.dockerTerminals,
@@ -143,11 +144,7 @@ func New(ctx context.Context) (*App, error) {
 		appHostingDone:        hostingDone,
 		backupDone:            backupDone,
 		authCleanupDone:       authCleanupDone,
-	}
-	if storageDrivers != nil {
-		app.StorageDrivers = storageDrivers
-	}
-	return app, nil
+	}, nil
 }
 
 func registerBackupGatewayCapability(gateway *gatewayServices, backupService appaigateway.BackupCapabilityService) error {

@@ -99,17 +99,8 @@ func (s *Service) Create(ctx context.Context, plan Plan, grantedPermissions []st
 		}
 		task.Status = "pending"
 	}
-	depsByID := make(map[string][]string, len(plan.Subtasks))
-	for _, task := range plan.Subtasks {
-		for _, dependency := range task.DependsOn {
-			if _, ok := ids[dependency]; !ok || dependency == task.ID {
-				return Plan{}, fmt.Errorf("%w: invalid multi-agent dependency", apperrors.ErrInvalidArgument)
-			}
-		}
-		depsByID[task.ID] = task.DependsOn
-	}
-	if hasDependencyCycle(depsByID) {
-		return Plan{}, fmt.Errorf("%w: multi-agent subtask dependencies contain a cycle", apperrors.ErrInvalidArgument)
+	if err := validateSubtaskDependencies(plan.Subtasks, ids); err != nil {
+		return Plan{}, err
 	}
 	plan.Status = "running"
 	plan.CreatedAt = s.now().UTC()
@@ -117,6 +108,22 @@ func (s *Service) Create(ctx context.Context, plan Plan, grantedPermissions []st
 		return Plan{}, err
 	}
 	return clonePlan(plan), nil
+}
+
+func validateSubtaskDependencies(subtasks []Subtask, ids map[string]struct{}) error {
+	depsByID := make(map[string][]string, len(subtasks))
+	for _, task := range subtasks {
+		for _, dependency := range task.DependsOn {
+			if _, ok := ids[dependency]; !ok || dependency == task.ID {
+				return fmt.Errorf("%w: invalid multi-agent dependency", apperrors.ErrInvalidArgument)
+			}
+		}
+		depsByID[task.ID] = task.DependsOn
+	}
+	if hasDependencyCycle(depsByID) {
+		return fmt.Errorf("%w: multi-agent subtask dependencies contain a cycle", apperrors.ErrInvalidArgument)
+	}
+	return nil
 }
 
 func normalizePermissionKeys(values []string) []string {

@@ -180,12 +180,8 @@ func deleteManagedTargets(ctx context.Context, client dynamic.Interface, mapper 
 	fieldManager := firstString(payload.FieldManager, "opensoha-delivery/v1")
 	bg := metav1.DeletePropagationBackground
 	for _, item := range targets {
-		if item.Kind == "Namespace" || item.Kind == "CustomResourceDefinition" || item.Kind == "PersistentVolume" {
-			pruned = append(pruned, domainmanifest.PrunedResource{APIVersion: item.APIVersion, Kind: item.Kind, Namespace: item.Namespace, Name: item.Name, UID: item.UID, Status: "skipped", Message: "protected kind cannot be pruned automatically"})
-			continue
-		}
-		if item.Namespace == "" || item.Namespace != payload.Namespace {
-			pruned = append(pruned, domainmanifest.PrunedResource{APIVersion: item.APIVersion, Kind: item.Kind, Namespace: item.Namespace, Name: item.Name, UID: item.UID, Status: "skipped", Message: "resource is outside the deployment namespace"})
+		if restriction := managedTargetPruneRestriction(item, payload.Namespace); restriction != "" {
+			pruned = append(pruned, domainmanifest.PrunedResource{APIVersion: item.APIVersion, Kind: item.Kind, Namespace: item.Namespace, Name: item.Name, UID: item.UID, Status: "skipped", Message: restriction})
 			continue
 		}
 		gv, err := schema.ParseGroupVersion(item.APIVersion)
@@ -246,6 +242,17 @@ func deleteManagedTargets(ctx context.Context, client dynamic.Interface, mapper 
 		pruned = append(pruned, domainmanifest.PrunedResource{APIVersion: item.APIVersion, Kind: item.Kind, Namespace: item.Namespace, Name: item.Name, UID: string(liveUID), Status: "deleted"})
 	}
 	return pruned, diagnostics
+}
+
+func managedTargetPruneRestriction(item domainmanifest.ResourceInventory, deploymentNamespace string) string {
+	switch item.Kind {
+	case "Namespace", "CustomResourceDefinition", "PersistentVolume":
+		return "protected kind cannot be pruned automatically"
+	}
+	if item.Namespace == "" || item.Namespace != deploymentNamespace {
+		return "resource is outside the deployment namespace"
+	}
+	return ""
 }
 
 func managedByFieldManager(obj *unstructured.Unstructured, manager string) bool {
@@ -322,16 +329,7 @@ func observeDocuments(ctx context.Context, client dynamic.Interface, mapper rest
 		inventory = append(inventory, item)
 		fields := diffDesiredFields(desired.Object, live.Object, "")
 		if len(fields) > 0 {
-			if payload.RootResource != nil {
-				fields = []domainmanifest.DriftField{{Path: "/spec", DesiredValue: "[restricted]", ObservedValue: "[restricted]"}}
-			} else {
-				for i := range fields {
-					if contractresource.IsSensitiveFieldPath(document.APIVersion, document.Kind, fields[i].Path) {
-						fields[i].DesiredValue = "[redacted]"
-						fields[i].ObservedValue = "[redacted]"
-					}
-				}
-			}
+			fields = redactObservedDriftFields(document, fields, payload.RootResource != nil)
 			driftResources = append(driftResources, domainmanifest.DriftResource{APIVersion: document.APIVersion, Kind: document.Kind, Namespace: document.Namespace, Name: document.Name, Fields: fields})
 		}
 		if payload.Action == domainmanifest.TaskActionAdopt && payload.RootResource == nil {
@@ -363,6 +361,19 @@ func observeDocuments(ctx context.Context, client dynamic.Interface, mapper rest
 		return result, fmt.Errorf("manifest observe failed for %d resource(s)", len(diagnostics))
 	}
 	return result, nil
+}
+
+func redactObservedDriftFields(document domainmanifest.RenderedDocument, fields []domainmanifest.DriftField, restricted bool) []domainmanifest.DriftField {
+	if restricted {
+		return []domainmanifest.DriftField{{Path: "/spec", DesiredValue: "[restricted]", ObservedValue: "[restricted]"}}
+	}
+	for i := range fields {
+		if contractresource.IsSensitiveFieldPath(document.APIVersion, document.Kind, fields[i].Path) {
+			fields[i].DesiredValue = "[redacted]"
+			fields[i].ObservedValue = "[redacted]"
+		}
+	}
+	return fields
 }
 
 func patchDocument(ctx context.Context, client dynamic.Interface, mapper restMapper, payload domainmanifest.TaskPayload, document domainmanifest.RenderedDocument, dryRun bool) (*unstructured.Unstructured, *unstructured.Unstructured, error) {

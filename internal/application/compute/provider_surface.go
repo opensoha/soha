@@ -458,18 +458,7 @@ func (s *Service) virtualizationResource(ctx context.Context, keys []string, kin
 		}
 		return connectionRef(item), nil
 	case sohaapi.ComputeResourceKindNode:
-		if !s.virtualizationAvailable() || !hasAny(keys, appaccess.PermVirtualizationClustersView, appaccess.PermVirtualizationVMsView) {
-			return sohaapi.ComputeResourceRef{}, fmt.Errorf("%w: compute resource is not visible", apperrors.ErrAccessDenied)
-		}
-		connectionID, nodeName, err := parseVirtualizationNodeID(id)
-		if err != nil {
-			return sohaapi.ComputeResourceRef{}, err
-		}
-		connection, err := s.virtualization.GetConnection(ctx, connectionID)
-		if err != nil {
-			return sohaapi.ComputeResourceRef{}, err
-		}
-		return virtualizationNodeRef(connection.ID, nodeName, connection.Provider), nil
+		return s.virtualizationNodeResource(ctx, keys, id)
 	case sohaapi.ComputeResourceKindVM:
 		if !s.virtualizationAvailable() || !has(keys, appaccess.PermVirtualizationVMsView) {
 			return sohaapi.ComputeResourceRef{}, fmt.Errorf("%w: compute resource is not visible", apperrors.ErrAccessDenied)
@@ -500,6 +489,21 @@ func (s *Service) virtualizationResource(ctx context.Context, keys []string, kin
 	default:
 		return sohaapi.ComputeResourceRef{}, fmt.Errorf("%w: unsupported virtualization resource kind %q", apperrors.ErrUnsupportedOperation, kind)
 	}
+}
+
+func (s *Service) virtualizationNodeResource(ctx context.Context, keys []string, id string) (sohaapi.ComputeResourceRef, error) {
+	if !s.virtualizationAvailable() || !hasAny(keys, appaccess.PermVirtualizationClustersView, appaccess.PermVirtualizationVMsView) {
+		return sohaapi.ComputeResourceRef{}, fmt.Errorf("%w: compute resource is not visible", apperrors.ErrAccessDenied)
+	}
+	connectionID, nodeName, err := parseVirtualizationNodeID(id)
+	if err != nil {
+		return sohaapi.ComputeResourceRef{}, err
+	}
+	connection, err := s.virtualization.GetConnection(ctx, connectionID)
+	if err != nil {
+		return sohaapi.ComputeResourceRef{}, err
+	}
+	return virtualizationNodeRef(connection.ID, nodeName, connection.Provider), nil
 }
 
 func (s *Service) runtimeResource(ctx context.Context, keys []string, kind sohaapi.ComputeResourceKind, id string) (sohaapi.ComputeResourceRef, error) {
@@ -588,26 +592,7 @@ func (s *Service) appendVirtualizationRelations(ctx context.Context, keys []stri
 			add(resource, sohaapi.ComputeRelationTypeContains, virtualizationResourceRef(sohaapi.ComputeResourceKindVM, item.ID, item.Name, item.Provider, item.ConnectionID))
 		}
 	case sohaapi.ComputeResourceKindNode:
-		connectionID, nodeName, err := parseVirtualizationNodeID(resource.ID)
-		if err != nil {
-			return err
-		}
-		if has(keys, appaccess.PermVirtualizationClustersView) {
-			if connection, err := s.virtualization.GetConnection(ctx, connectionID); err == nil {
-				add(resource, sohaapi.ComputeRelationTypeConnectedBy, connectionRef(connection))
-			}
-		}
-		if has(keys, appaccess.PermVirtualizationVMsView) {
-			items, err := s.virtualization.ListVMs(ctx, domainvirtualization.VMFilter{ConnectionID: connectionID, Limit: maxReadLimit})
-			if err != nil {
-				return err
-			}
-			for _, item := range items {
-				if strings.TrimSpace(item.NodeName) == nodeName {
-					add(resource, sohaapi.ComputeRelationTypeContains, virtualizationResourceRef(sohaapi.ComputeResourceKindVM, item.ID, item.Name, item.Provider, item.ConnectionID))
-				}
-			}
-		}
+		return s.appendVirtualizationNodeRelations(ctx, keys, resource, add)
 	case sohaapi.ComputeResourceKindVM:
 		if !has(keys, appaccess.PermVirtualizationClustersView) {
 			return nil
@@ -629,6 +614,31 @@ func (s *Service) appendVirtualizationRelations(ctx context.Context, keys []stri
 			}
 		} else if connErr == nil {
 			add(resource, sohaapi.ComputeRelationTypeRunsOn, connectionRef(connection))
+		}
+	}
+	return nil
+}
+
+func (s *Service) appendVirtualizationNodeRelations(ctx context.Context, keys []string, resource sohaapi.ComputeResourceRef, add func(sohaapi.ComputeResourceRef, sohaapi.ComputeRelationType, sohaapi.ComputeResourceRef)) error {
+	connectionID, nodeName, err := parseVirtualizationNodeID(resource.ID)
+	if err != nil {
+		return err
+	}
+	if has(keys, appaccess.PermVirtualizationClustersView) {
+		if connection, err := s.virtualization.GetConnection(ctx, connectionID); err == nil {
+			add(resource, sohaapi.ComputeRelationTypeConnectedBy, connectionRef(connection))
+		}
+	}
+	if !has(keys, appaccess.PermVirtualizationVMsView) {
+		return nil
+	}
+	items, err := s.virtualization.ListVMs(ctx, domainvirtualization.VMFilter{ConnectionID: connectionID, Limit: maxReadLimit})
+	if err != nil {
+		return err
+	}
+	for _, item := range items {
+		if strings.TrimSpace(item.NodeName) == nodeName {
+			add(resource, sohaapi.ComputeRelationTypeContains, virtualizationResourceRef(sohaapi.ComputeResourceKindVM, item.ID, item.Name, item.Provider, item.ConnectionID))
 		}
 	}
 	return nil

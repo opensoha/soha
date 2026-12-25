@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/opensoha/soha/contracts/helmrelease"
 	domainmanifest "github.com/opensoha/soha/internal/domain/manifest"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -16,12 +15,6 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	dynamicfake "k8s.io/client-go/dynamic/fake"
 )
-
-type noMatchMapper struct{}
-
-func (noMatchMapper) RESTMapping(gk schema.GroupKind, versions ...string) (*meta.RESTMapping, error) {
-	return nil, &meta.NoResourceMatchError{PartialResource: schema.GroupVersionResource{Group: gk.Group, Resource: gk.Kind}}
-}
 
 func sha256Hex(s string) string {
 	sum := sha256.Sum256([]byte(s))
@@ -109,13 +102,16 @@ func TestB5PruneDeleteAdoptAndRedaction(t *testing.T) {
 		t.Fatalf("expected redacted drift field, got %#v", adoptRes.Drift)
 	}
 
-	// Missing CRD diagnostic reports crd_not_installed.
+}
+
+func TestB5MissingCRDDiagnostic(t *testing.T) {
 	diag := runtimeDiagnostic("dry_run", domainmanifest.RenderedDocument{APIVersion: "foo.example/v1", Kind: "Widget"}, &meta.NoResourceMatchError{})
 	if diag.Code != "crd_not_installed" {
 		t.Fatalf("expected crd_not_installed, got %q", diag.Code)
 	}
+}
 
-	// HelmGitChartFetcher rejects nil fetcher and path traversal chartPath.
+func TestB5HelmGitChartFetcherRejectsInvalidInputs(t *testing.T) {
 	var nilFetcher *HelmGitChartFetcher
 	if _, err := nilFetcher.FetchChartArchive(context.Background(), "", "https://git.example.test/repo.git", "branch", "main", "charts/app"); err == nil {
 		t.Fatal("expected nil HelmGitChartFetcher to fail")
@@ -124,5 +120,4 @@ func TestB5PruneDeleteAdoptAndRedaction(t *testing.T) {
 	if _, err := fetcher.FetchChartArchive(context.Background(), "", "https://git.example.test/repo.git", "branch", "main", "../escape"); err == nil {
 		t.Fatal("expected path traversal chartPath to fail")
 	}
-	_ = helmrelease.MaxChartFiles
 }

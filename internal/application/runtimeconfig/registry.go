@@ -22,134 +22,134 @@ const (
 )
 
 type RegistryOptions struct {
-	AccessURL                       string
-	LoggerLevel                     string
-	KubernetesReadCacheMode         string
-	SwaggerEnabled                  bool
-	DocsExternalURL                 string
-	AssistantGlobal                 bool
-	AIFeatures                      map[string]bool
-	ModuleHome                      bool
-	ModuleAI                        bool
-	ModuleMonitoring                bool
-	ModuleVirtualization            bool
-	ModuleDocker                    bool
-	ModuleAIGateway                 bool
-	ModuleDelivery                  bool
-	ModuleSecurity                  bool
-	ModuleAsset                     bool
-	ModuleCMDB                      bool
-	MarketplaceURL                  string
-	MarketplaceSourceID             string
-	MarketplaceSources              []appplugin.MarketplaceSource
-	WorkflowWorkers                 int
-	WorkflowQueueSize               int
-	WorkflowNodeParallelism         int
-	ClusterSyncParallelism          int
-	CopilotInspectionParallelism    int
-	AlertUpsertBatchSize            int
-	VirtualizationStartupSync       bool
-	VirtualizationWorkerInterval    time.Duration
-	VirtualizationSyncConcurrency   int
-	ExecutionJobClusterID           string
-	ExecutionJobNamespace           string
-	ExecutionJobImage               string
-	ExecutionJobGitImage            string
-	ExecutionJobTTLSeconds          int
-	BuildpacksRunnerEndpoint        string
-	MCPDefaultTimeout               time.Duration
-	AIGatewayRelayEnabled           *bool
-	AIGatewayDefaultTimeout         time.Duration
-	AIGatewayStreamTimeout          time.Duration
-	AIGatewayFirstByteTimeout       time.Duration
-	AIGatewayStreamIdleTimeout      time.Duration
-	AIGatewayHealthCheckEnabled     bool
-	AIGatewayHealthCheckInterval    time.Duration
-	AIGatewayMaxRequestBodyMB       int
-	AIGatewayAllowPrivateUpstream   bool
-	AIGatewayAllowInsecureHTTP      bool
-	AIGatewayIncludeStreamUsage     bool
-	AuthLoginSliderEnabled               *bool
-	AuthLoginAutoRedirectSingleProvider  *bool
-	AuthJWTAccessTTL                     time.Duration
-	AuthJWTRefreshTTL               time.Duration
-	AuthCLI                         appconfig.CLIAuth
-	CompanionMaxPackageBytes        int64
-	CompanionAllowLive2D            bool
-	CompanionRequireSignature       bool
-	CompanionHasTrustedKeys         bool
-	PluginRepositoryAllowedHosts    []string
+	AccessURL                           string
+	LoggerLevel                         string
+	KubernetesReadCacheMode             string
+	SwaggerEnabled                      bool
+	DocsExternalURL                     string
+	AssistantGlobal                     bool
+	AIFeatures                          map[string]bool
+	ModuleHome                          bool
+	ModuleAI                            bool
+	ModuleMonitoring                    bool
+	ModuleVirtualization                bool
+	ModuleDocker                        bool
+	ModuleAIGateway                     bool
+	ModuleDelivery                      bool
+	ModuleSecurity                      bool
+	ModuleAsset                         bool
+	ModuleCMDB                          bool
+	MarketplaceURL                      string
+	MarketplaceSourceID                 string
+	MarketplaceSources                  []appplugin.MarketplaceSource
+	WorkflowWorkers                     int
+	WorkflowQueueSize                   int
+	WorkflowNodeParallelism             int
+	ClusterSyncParallelism              int
+	CopilotInspectionParallelism        int
+	AlertUpsertBatchSize                int
+	VirtualizationStartupSync           bool
+	VirtualizationWorkerInterval        time.Duration
+	VirtualizationSyncConcurrency       int
+	ExecutionJobClusterID               string
+	ExecutionJobNamespace               string
+	ExecutionJobImage                   string
+	ExecutionJobGitImage                string
+	ExecutionJobTTLSeconds              int
+	BuildpacksRunnerEndpoint            string
+	MCPDefaultTimeout                   time.Duration
+	AIGatewayRelayEnabled               *bool
+	AIGatewayDefaultTimeout             time.Duration
+	AIGatewayStreamTimeout              time.Duration
+	AIGatewayFirstByteTimeout           time.Duration
+	AIGatewayStreamIdleTimeout          time.Duration
+	AIGatewayHealthCheckEnabled         bool
+	AIGatewayHealthCheckInterval        time.Duration
+	AIGatewayMaxRequestBodyMB           int
+	AIGatewayAllowPrivateUpstream       bool
+	AIGatewayAllowInsecureHTTP          bool
+	AIGatewayIncludeStreamUsage         bool
+	AuthLoginSliderEnabled              *bool
+	AuthLoginAutoRedirectSingleProvider *bool
+	AuthJWTAccessTTL                    time.Duration
+	AuthJWTRefreshTTL                   time.Duration
+	AuthCLI                             appconfig.CLIAuth
+	CompanionMaxPackageBytes            int64
+	CompanionAllowLive2D                bool
+	CompanionRequireSignature           bool
+	CompanionHasTrustedKeys             bool
+	PluginRepositoryAllowedHosts        []string
 }
 
 const (
-	KeyAccessURL                       = "system.access_url"
-	KeyLoggerLevel                     = "logger.level"
-	KeyKubernetesReadCacheMode         = "kubernetes.read_cache_mode"
-	KeySwaggerEnabled                  = "swagger.enabled"
-	KeyDocsExternalURL                 = "assets.docs.external_url"
-	KeyAssistantGlobal                 = "modules.ai.features.assistant.global"
-	KeyModuleHome                      = "modules.home.enabled"
-	KeyModuleAI                        = "modules.ai.enabled"
-	KeyModuleMonitoring                = "modules.monitoring.enabled"
-	KeyModuleVirtualization            = "modules.virtualization.enabled"
-	KeyModuleDocker                    = "modules.docker.enabled"
-	KeyModuleAIGateway                 = "modules.ai_gateway.enabled"
-	KeyModuleDelivery                  = "modules.delivery.enabled"
-	KeyModuleSecurity                  = "modules.security.enabled"
-	KeyModuleAsset                     = "modules.asset.enabled"
-	KeyModuleCMDB                      = "modules.cmdb.enabled"
-	KeyMarketplaceURL                  = "plugins.marketplace.url"
-	KeyMarketplaceSourceID             = "plugins.marketplace.source_id"
-	KeyMarketplaceThirdPartyURLs       = "plugins.marketplace.third_party_urls"
-	KeyCompanionMaxPackageBytes        = "plugins.companion.max_package_bytes"
-	KeyCompanionAllowLive2D            = "plugins.companion.allow_live2d"
-	KeyCompanionRequireSignature       = "plugins.companion.require_signature"
-	KeyPluginRepositoryAllowedHosts    = "plugins.repository.allowed_hosts"
-	KeyWorkflowWorkers                 = "runtime.workflow_workers"
-	KeyWorkflowQueueSize               = "runtime.workflow_queue_size"
-	KeyWorkflowNodeParallelism         = "runtime.workflow_node_parallelism"
-	KeyClusterSyncParallelism          = "runtime.cluster_sync_parallelism"
-	KeyCopilotInspectionParallelism    = "runtime.copilot_inspection_parallelism"
-	KeyAlertUpsertBatchSize            = "runtime.alert_upsert_batch_size"
-	KeyVirtualizationStartupSync       = "runtime.virtualization_startup_sync_enabled"
-	KeyVirtualizationWorkerInterval    = "runtime.virtualization_worker_interval"
-	KeyVirtualizationSyncConcurrency   = "runtime.virtualization_sync_concurrency"
-	KeyExecutionJobClusterID           = "runtime.execution_job_cluster_id"
-	KeyExecutionJobNamespace           = "runtime.execution_job_namespace"
-	KeyExecutionJobImage               = "runtime.execution_job_image"
-	KeyExecutionJobGitImage            = "runtime.execution_job_git_image"
-	KeyExecutionJobTTLSeconds          = "runtime.execution_job_ttl_seconds"
-	KeyBuildpacksRunnerEndpoint        = "runtime.buildpacks_runner_endpoint"
-	KeyMCPDefaultTimeout               = "mcp.default_timeout"
-	KeyAIGatewayRelayEnabled           = "ai_gateway.relay.enabled"
-	KeyAIGatewayDefaultTimeout         = "ai_gateway.relay.default_timeout"
-	KeyAIGatewayStreamTimeout          = "ai_gateway.relay.stream_timeout"
-	KeyAIGatewayFirstByteTimeout       = "ai_gateway.relay.first_byte_timeout"
-	KeyAIGatewayStreamIdleTimeout      = "ai_gateway.relay.stream_idle_timeout"
-	KeyAIGatewayHealthCheckEnabled     = "ai_gateway.relay.health_check_enabled"
-	KeyAIGatewayHealthCheckInterval    = "ai_gateway.relay.health_check_interval"
-	KeyAIGatewayMaxRequestBodyMB       = "ai_gateway.relay.max_request_body_mb"
-	KeyAIGatewayAllowPrivateUpstream   = "ai_gateway.relay.allow_private_upstream_hosts"
-	KeyAIGatewayAllowInsecureHTTP      = "ai_gateway.relay.allow_insecure_upstream_http"
-	KeyAIGatewayIncludeStreamUsage     = "ai_gateway.relay.include_usage_for_openai_stream"
-	KeyAuthLoginSliderEnabled             = "auth.login_verification.slider_enabled"
+	KeyAccessURL                           = "system.access_url"
+	KeyLoggerLevel                         = "logger.level"
+	KeyKubernetesReadCacheMode             = "kubernetes.read_cache_mode"
+	KeySwaggerEnabled                      = "swagger.enabled"
+	KeyDocsExternalURL                     = "assets.docs.external_url"
+	KeyAssistantGlobal                     = "modules.ai.features.assistant.global"
+	KeyModuleHome                          = "modules.home.enabled"
+	KeyModuleAI                            = "modules.ai.enabled"
+	KeyModuleMonitoring                    = "modules.monitoring.enabled"
+	KeyModuleVirtualization                = "modules.virtualization.enabled"
+	KeyModuleDocker                        = "modules.docker.enabled"
+	KeyModuleAIGateway                     = "modules.ai_gateway.enabled"
+	KeyModuleDelivery                      = "modules.delivery.enabled"
+	KeyModuleSecurity                      = "modules.security.enabled"
+	KeyModuleAsset                         = "modules.asset.enabled"
+	KeyModuleCMDB                          = "modules.cmdb.enabled"
+	KeyMarketplaceURL                      = "plugins.marketplace.url"
+	KeyMarketplaceSourceID                 = "plugins.marketplace.source_id"
+	KeyMarketplaceThirdPartyURLs           = "plugins.marketplace.third_party_urls"
+	KeyCompanionMaxPackageBytes            = "plugins.companion.max_package_bytes"
+	KeyCompanionAllowLive2D                = "plugins.companion.allow_live2d"
+	KeyCompanionRequireSignature           = "plugins.companion.require_signature"
+	KeyPluginRepositoryAllowedHosts        = "plugins.repository.allowed_hosts"
+	KeyWorkflowWorkers                     = "runtime.workflow_workers"
+	KeyWorkflowQueueSize                   = "runtime.workflow_queue_size"
+	KeyWorkflowNodeParallelism             = "runtime.workflow_node_parallelism"
+	KeyClusterSyncParallelism              = "runtime.cluster_sync_parallelism"
+	KeyCopilotInspectionParallelism        = "runtime.copilot_inspection_parallelism"
+	KeyAlertUpsertBatchSize                = "runtime.alert_upsert_batch_size"
+	KeyVirtualizationStartupSync           = "runtime.virtualization_startup_sync_enabled"
+	KeyVirtualizationWorkerInterval        = "runtime.virtualization_worker_interval"
+	KeyVirtualizationSyncConcurrency       = "runtime.virtualization_sync_concurrency"
+	KeyExecutionJobClusterID               = "runtime.execution_job_cluster_id"
+	KeyExecutionJobNamespace               = "runtime.execution_job_namespace"
+	KeyExecutionJobImage                   = "runtime.execution_job_image"
+	KeyExecutionJobGitImage                = "runtime.execution_job_git_image"
+	KeyExecutionJobTTLSeconds              = "runtime.execution_job_ttl_seconds"
+	KeyBuildpacksRunnerEndpoint            = "runtime.buildpacks_runner_endpoint"
+	KeyMCPDefaultTimeout                   = "mcp.default_timeout"
+	KeyAIGatewayRelayEnabled               = "ai_gateway.relay.enabled"
+	KeyAIGatewayDefaultTimeout             = "ai_gateway.relay.default_timeout"
+	KeyAIGatewayStreamTimeout              = "ai_gateway.relay.stream_timeout"
+	KeyAIGatewayFirstByteTimeout           = "ai_gateway.relay.first_byte_timeout"
+	KeyAIGatewayStreamIdleTimeout          = "ai_gateway.relay.stream_idle_timeout"
+	KeyAIGatewayHealthCheckEnabled         = "ai_gateway.relay.health_check_enabled"
+	KeyAIGatewayHealthCheckInterval        = "ai_gateway.relay.health_check_interval"
+	KeyAIGatewayMaxRequestBodyMB           = "ai_gateway.relay.max_request_body_mb"
+	KeyAIGatewayAllowPrivateUpstream       = "ai_gateway.relay.allow_private_upstream_hosts"
+	KeyAIGatewayAllowInsecureHTTP          = "ai_gateway.relay.allow_insecure_upstream_http"
+	KeyAIGatewayIncludeStreamUsage         = "ai_gateway.relay.include_usage_for_openai_stream"
+	KeyAuthLoginSliderEnabled              = "auth.login_verification.slider_enabled"
 	KeyAuthLoginAutoRedirectSingleProvider = "auth.login.auto_redirect_single_provider"
-	KeyAuthJWTAccessTTL                   = "auth.jwt.access_ttl"
-	KeyAuthJWTRefreshTTL               = "auth.jwt.refresh_ttl"
-	KeyAuthCLIEnabled                  = "auth.cli.enabled"
-	KeyAuthCLIPublicURL                = "auth.cli.public_url"
-	KeyAuthCLIDeviceTTL                = "auth.cli.device_ttl"
-	KeyAuthCLIPollInterval             = "auth.cli.poll_interval"
-	KeyAuthCLIAccessTTL                = "auth.cli.access_ttl"
-	KeyAuthCLIIdleTTL                  = "auth.cli.idle_ttl"
-	KeyAuthCLIAbsoluteTTL              = "auth.cli.absolute_ttl"
-	KeyAuthCLICreateLimit              = "auth.cli.create_limit"
-	KeyAuthCLISourcePendingLimit       = "auth.cli.source_pending_limit"
-	KeyAuthCLIActiveGrantLimit         = "auth.cli.active_grant_limit"
-	KeyAuthCLISourceAttemptLimit       = "auth.cli.source_attempt_limit"
-	KeyAuthCLIUserAttemptLimit         = "auth.cli.user_attempt_limit"
-	KeyNetworkHeartbeatInterval        = "network.runtime.heartbeat_interval_seconds"
-	KeyNetworkConfigPollInterval       = "network.runtime.configuration_poll_interval_seconds"
+	KeyAuthJWTAccessTTL                    = "auth.jwt.access_ttl"
+	KeyAuthJWTRefreshTTL                   = "auth.jwt.refresh_ttl"
+	KeyAuthCLIEnabled                      = "auth.cli.enabled"
+	KeyAuthCLIPublicURL                    = "auth.cli.public_url"
+	KeyAuthCLIDeviceTTL                    = "auth.cli.device_ttl"
+	KeyAuthCLIPollInterval                 = "auth.cli.poll_interval"
+	KeyAuthCLIAccessTTL                    = "auth.cli.access_ttl"
+	KeyAuthCLIIdleTTL                      = "auth.cli.idle_ttl"
+	KeyAuthCLIAbsoluteTTL                  = "auth.cli.absolute_ttl"
+	KeyAuthCLICreateLimit                  = "auth.cli.create_limit"
+	KeyAuthCLISourcePendingLimit           = "auth.cli.source_pending_limit"
+	KeyAuthCLIActiveGrantLimit             = "auth.cli.active_grant_limit"
+	KeyAuthCLISourceAttemptLimit           = "auth.cli.source_attempt_limit"
+	KeyAuthCLIUserAttemptLimit             = "auth.cli.user_attempt_limit"
+	KeyNetworkHeartbeatInterval            = "network.runtime.heartbeat_interval_seconds"
+	KeyNetworkConfigPollInterval           = "network.runtime.configuration_poll_interval_seconds"
 )
 
 type Definition struct {
@@ -349,23 +349,23 @@ func aiFeatureDefinitions(options RegistryOptions) []Definition {
 		label       string
 		description string
 	}{
-		"assistant.global":                 {"全局 AI 助手", "全站右下角悬浮助手与快捷对话入口"},
-		"memory.long_term":                 {"长期记忆", "跨对话个人偏好与记忆策略（默认关闭）"},
-		"knowledge.external_connectors":    {"知识库外部连接器", "支持从 Git 等外部数据源同步知识库"},
-		"knowledge.async_ingestion":        {"知识库异步入库", "开启大文档异步切分、向量化与索引流水线"},
-		"knowledge.gateway_embedding":      {"网关向量化 Embedding", "通过 AI Gateway 模型路由执行知识库向量化"},
-		"knowledge.gateway_rerank":         {"网关检索重排 Rerank", "通过 AI Gateway 模型路由执行检索结果重排"},
-		"retrieval.agentic":                {"Agentic 自主检索", "启用多步推理与自主迭代式知识检索（默认关闭）"},
-		"retrieval.graphrag":               {"GraphRAG 图谱检索", "启用知识图谱版本构建、发布与图检索接口（默认关闭）"},
-		"agent.fleet_rollout":              {"Agent 机群发布", "启用外部 Agent 提供商灰度发布与回滚管理"},
-		"agent.environment_management":     {"Agent 执行环境管理", "管理 Agent/个人执行环境模板与租约调度"},
-		"agent.conformance_suite":          {"Agent 一致性校验", "启用外部 Agent 提供商协议一致性验证任务"},
-		"agent.multi_agent":                {"多 Agent 协作编排", "启用多智能体计划拆解与协同执行接口（默认关闭）"},
-		"evaluation.candidate_executor":    {"评测候选执行器", "支持在评测集上配置候选执行器并并发运行"},
-		"evaluation.isolated_replay":       {"评测隔离回放", "允许对历史会话执行隔离回归回放评测"},
-		"evaluation.feedback_sampling":     {"评测反馈采样", "启用对话反馈收集与评测数据集抽样"},
-		"evaluation.release_gate":          {"评测发布门禁", "基于评测得分自动评估并控制发布放行"},
-		"ai.production_operations":         {"AI 生产运维", "启用知识库全量重建与 AI 生产运维 Runbook 操作"},
+		"assistant.global":              {"全局 AI 助手", "全站右下角悬浮助手与快捷对话入口"},
+		"memory.long_term":              {"长期记忆", "跨对话个人偏好与记忆策略（默认关闭）"},
+		"knowledge.external_connectors": {"知识库外部连接器", "支持从 Git 等外部数据源同步知识库"},
+		"knowledge.async_ingestion":     {"知识库异步入库", "开启大文档异步切分、向量化与索引流水线"},
+		"knowledge.gateway_embedding":   {"网关向量化 Embedding", "通过 AI Gateway 模型路由执行知识库向量化"},
+		"knowledge.gateway_rerank":      {"网关检索重排 Rerank", "通过 AI Gateway 模型路由执行检索结果重排"},
+		"retrieval.agentic":             {"Agentic 自主检索", "启用多步推理与自主迭代式知识检索（默认关闭）"},
+		"retrieval.graphrag":            {"GraphRAG 图谱检索", "启用知识图谱版本构建、发布与图检索接口（默认关闭）"},
+		"agent.fleet_rollout":           {"Agent 机群发布", "启用外部 Agent 提供商灰度发布与回滚管理"},
+		"agent.environment_management":  {"Agent 执行环境管理", "管理 Agent/个人执行环境模板与租约调度"},
+		"agent.conformance_suite":       {"Agent 一致性校验", "启用外部 Agent 提供商协议一致性验证任务"},
+		"agent.multi_agent":             {"多 Agent 协作编排", "启用多智能体计划拆解与协同执行接口（默认关闭）"},
+		"evaluation.candidate_executor": {"评测候选执行器", "支持在评测集上配置候选执行器并并发运行"},
+		"evaluation.isolated_replay":    {"评测隔离回放", "允许对历史会话执行隔离回归回放评测"},
+		"evaluation.feedback_sampling":  {"评测反馈采样", "启用对话反馈收集与评测数据集抽样"},
+		"evaluation.release_gate":       {"评测发布门禁", "基于评测得分自动评估并控制发布放行"},
+		"ai.production_operations":      {"AI 生产运维", "启用知识库全量重建与 AI 生产运维 Runbook 操作"},
 	}
 	items := make([]Definition, 0, len(appconfig.AIFeatureNames))
 	for _, name := range appconfig.AIFeatureNames {

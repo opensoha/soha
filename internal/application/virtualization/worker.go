@@ -122,26 +122,10 @@ func (s *Service) executeAssetSync(ctx context.Context, task domainvirtualizatio
 	vmCount := 0
 	imageCount := 0
 	flavorCount := 0
-	existingVMs := make(map[string]domainvirtualization.VM)
-	const existingVMPageSize = 500
-	for page := 1; page <= 1000; page++ {
-		currentVMs, listErr := s.vms.ListVMs(ctx, domainvirtualization.VMFilter{
-			ConnectionID: connection.ID,
-			Page:         page,
-			PageSize:     existingVMPageSize,
-		})
-		if listErr != nil {
-			s.failTask(ctx, task, fmt.Errorf("list existing VMs before sync: %w", listErr))
-			return runtimeobs.OutcomeFailed, listErr
-		}
-		for _, existing := range currentVMs {
-			if key := strings.TrimSpace(existing.ExternalID); key != "" {
-				existingVMs[key] = existing
-			}
-		}
-		if len(currentVMs) < existingVMPageSize {
-			break
-		}
+	existingVMs, err := s.assetSyncVMsByExternalID(ctx, connection.ID)
+	if err != nil {
+		s.failTask(ctx, task, fmt.Errorf("list existing VMs before sync: %w", err))
+		return runtimeobs.OutcomeFailed, err
 	}
 	for _, asset := range result.Assets {
 		if s.taskCanceled(ctx, task.ID) {
@@ -206,6 +190,30 @@ func (s *Service) executeAssetSync(ctx context.Context, task domainvirtualizatio
 	_ = s.taskLogs.CreateTaskLog(ctx, domainvirtualization.TaskLog{TaskID: task.ID, LogLevel: "info", Message: fmt.Sprintf("asset sync completed: %d assets", len(result.Assets))})
 	s.recordOperation(ctx, s.workerPrincipal, "virtualization.worker.asset_sync", connection.ID, connection.Name, TaskStatusSucceeded, "virtualization asset sync completed", map[string]any{"taskId": task.ID, "assetCount": len(result.Assets)})
 	return runtimeobs.OutcomeSucceeded, nil
+}
+
+func (s *Service) assetSyncVMsByExternalID(ctx context.Context, connectionID string) (map[string]domainvirtualization.VM, error) {
+	existingVMs := make(map[string]domainvirtualization.VM)
+	const pageSize = 500
+	for page := 1; page <= 1000; page++ {
+		currentVMs, err := s.vms.ListVMs(ctx, domainvirtualization.VMFilter{
+			ConnectionID: connectionID,
+			Page:         page,
+			PageSize:     pageSize,
+		})
+		if err != nil {
+			return nil, err
+		}
+		for _, existing := range currentVMs {
+			if key := strings.TrimSpace(existing.ExternalID); key != "" {
+				existingVMs[key] = existing
+			}
+		}
+		if len(currentVMs) < pageSize {
+			break
+		}
+	}
+	return existingVMs, nil
 }
 
 func (s *Service) executeVMCreate(ctx context.Context, task domainvirtualization.Task) (string, error) {

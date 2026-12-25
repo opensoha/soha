@@ -590,24 +590,7 @@ func (s *DeclarativeService) recordDeploymentTaskResult(ctx context.Context, tas
 			status.Conditions = upsertCondition(status.Conditions, domainmanifest.Condition{Type: "Healthy", Status: "false", Reason: "AwaitingHealth", Message: "managed resources were applied and are awaiting a healthy observation", ObservedGeneration: payload.Generation, LastTransitionAt: now, EvidenceRefs: []string{task.ID}})
 		}
 	case domainmanifest.TaskActionObserve:
-		if result.Drift != nil && result.Drift.Drifted {
-			status = applyObservedDriftState(status, deployment.Spec.DriftPolicy, payload.Generation, task.ID, now)
-			if s.maybeQueueAutoRepair(ctx, deployment, payload, &status, task.ID, now) {
-				return nil
-			}
-		} else if !inventoryHealthy(result.Inventory, payload.Documents, payload.GitOpsDocuments) {
-			status.Phase = domainmanifest.DeploymentPhaseReconciling
-			status.Conditions = upsertCondition(status.Conditions, domainmanifest.Condition{Type: "Healthy", Status: "false", Reason: "AwaitingHealth", Message: "managed resources match the desired fields but are not healthy yet", ObservedGeneration: payload.Generation, LastTransitionAt: now, EvidenceRefs: []string{task.ID}})
-		} else {
-			status.LastKnownGoodRevision = payload.Revision
-			status.Phase = domainmanifest.DeploymentPhaseConverged
-			status.Conditions = upsertCondition(status.Conditions, domainmanifest.Condition{Type: "Healthy", Status: "true", Reason: "ObservedHealthy", Message: "managed resources are healthy", ObservedGeneration: payload.Generation, LastTransitionAt: now, EvidenceRefs: []string{task.ID}})
-			if payload.InitializationPlanID != "" && status.AppliedDigest == payload.RenderedDigest && deployment.Spec.DeliverySnapshot != nil && deployment.Spec.DeliverySnapshot.TemplateInputs != nil {
-				ref := deployment.Spec.DeliverySnapshot.TemplateInputs
-				status.AppliedTemplate = &sohaapi.TemplateVersionReference{TemplateID: ref.TemplateID, TemplateVersion: ref.TemplateVersion, TemplateDigest: ref.TemplateDigest}
-			}
-			status.Conditions = upsertCondition(status.Conditions, domainmanifest.Condition{Type: "Drifted", Status: "false", Reason: "DesiredStateMatched", Message: "managed resource fields match the desired revision", ObservedGeneration: payload.Generation, LastTransitionAt: now, EvidenceRefs: []string{task.ID}})
-		}
+		return s.recordDeploymentObservation(ctx, deployment, payload, result, status, task.ID, now)
 	case domainmanifest.TaskActionAdopt:
 		if len(result.AdoptedFiles) > 0 {
 			if err := s.repository.ApplyAdoptedFiles(ctx, deployment.ID, payload.Generation, result.AdoptedFiles, payload.RequestedBy); err != nil {
@@ -621,6 +604,28 @@ func (s *DeclarativeService) recordDeploymentTaskResult(ctx context.Context, tas
 		status.Drift = nil
 		status.Phase = domainmanifest.DeploymentPhaseDeleting
 		status.Conditions = upsertCondition(status.Conditions, domainmanifest.Condition{Type: "Deleted", Status: "true", Reason: "ResourcesDeleted", Message: "managed resources deletion completed", ObservedGeneration: payload.Generation, LastTransitionAt: now, EvidenceRefs: []string{task.ID}})
+	}
+	return s.updateStatusIgnoringStale(ctx, deployment.ID, payload.Generation, status)
+}
+
+func (s *DeclarativeService) recordDeploymentObservation(ctx context.Context, deployment domainmanifest.Deployment, payload domainmanifest.TaskPayload, result domainmanifest.TaskResult, status domainmanifest.DeploymentStatus, taskID string, now time.Time) error {
+	if result.Drift != nil && result.Drift.Drifted {
+		status = applyObservedDriftState(status, deployment.Spec.DriftPolicy, payload.Generation, taskID, now)
+		if s.maybeQueueAutoRepair(ctx, deployment, payload, &status, taskID, now) {
+			return nil
+		}
+	} else if !inventoryHealthy(result.Inventory, payload.Documents, payload.GitOpsDocuments) {
+		status.Phase = domainmanifest.DeploymentPhaseReconciling
+		status.Conditions = upsertCondition(status.Conditions, domainmanifest.Condition{Type: "Healthy", Status: "false", Reason: "AwaitingHealth", Message: "managed resources match the desired fields but are not healthy yet", ObservedGeneration: payload.Generation, LastTransitionAt: now, EvidenceRefs: []string{taskID}})
+	} else {
+		status.LastKnownGoodRevision = payload.Revision
+		status.Phase = domainmanifest.DeploymentPhaseConverged
+		status.Conditions = upsertCondition(status.Conditions, domainmanifest.Condition{Type: "Healthy", Status: "true", Reason: "ObservedHealthy", Message: "managed resources are healthy", ObservedGeneration: payload.Generation, LastTransitionAt: now, EvidenceRefs: []string{taskID}})
+		if payload.InitializationPlanID != "" && status.AppliedDigest == payload.RenderedDigest && deployment.Spec.DeliverySnapshot != nil && deployment.Spec.DeliverySnapshot.TemplateInputs != nil {
+			ref := deployment.Spec.DeliverySnapshot.TemplateInputs
+			status.AppliedTemplate = &sohaapi.TemplateVersionReference{TemplateID: ref.TemplateID, TemplateVersion: ref.TemplateVersion, TemplateDigest: ref.TemplateDigest}
+		}
+		status.Conditions = upsertCondition(status.Conditions, domainmanifest.Condition{Type: "Drifted", Status: "false", Reason: "DesiredStateMatched", Message: "managed resource fields match the desired revision", ObservedGeneration: payload.Generation, LastTransitionAt: now, EvidenceRefs: []string{taskID}})
 	}
 	return s.updateStatusIgnoringStale(ctx, deployment.ID, payload.Generation, status)
 }
@@ -728,7 +733,7 @@ func (s *DeclarativeService) maybeQueueAutoRepair(ctx context.Context, deploymen
 	status.Phase = domainmanifest.DeploymentPhaseReconciling
 	status.Conditions = upsertCondition(status.Conditions, domainmanifest.Condition{
 		Type: "Drifted", Status: "true", Reason: "AutoRepairQueued",
-		Message: "managed resource fields drifted; policy-gated auto-repair task queued",
+		Message:            "managed resource fields drifted; policy-gated auto-repair task queued",
 		ObservedGeneration: payload.Generation, LastTransitionAt: now, EvidenceRefs: []string{taskID},
 	})
 	if err := s.updateStatusIgnoringStale(ctx, deployment.ID, payload.Generation, *status); err != nil {

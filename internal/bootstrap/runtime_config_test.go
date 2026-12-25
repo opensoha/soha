@@ -196,25 +196,25 @@ func TestRuntimeEffectiveConfigAppliesP0P1AndClonesAIFeatures(t *testing.T) {
 
 	permissions := appaccess.NewPermissionResolver(marketplaceViewerPermissions{})
 	state := map[string]any{
-		appruntimeconfig.KeyLoggerLevel:                   "debug",
-		appruntimeconfig.KeyKubernetesReadCacheMode:       "live",
-		appruntimeconfig.KeySwaggerEnabled:                false,
-		appruntimeconfig.KeyDocsExternalURL:               "https://docs.example.com/",
-		appruntimeconfig.KeyCompanionMaxPackageBytes:      int64(16 << 20),
-		appruntimeconfig.KeyCompanionAllowLive2D:          true,
-		appruntimeconfig.KeyCompanionRequireSignature:     false,
-		appruntimeconfig.KeyPluginRepositoryAllowedHosts:  []any{"git.internal.local"},
-		appruntimeconfig.KeyVirtualizationStartupSync:     false,
-		appruntimeconfig.KeyBuildpacksRunnerEndpoint:      "https://runner.internal.local",
-		appruntimeconfig.KeyAIGatewayRelayEnabled:         false,
-		appruntimeconfig.KeyAIGatewayAllowPrivateUpstream: true,
-		appruntimeconfig.KeyAIGatewayAllowInsecureHTTP:    true,
-		appruntimeconfig.KeyAuthLoginSliderEnabled:             false,
+		appruntimeconfig.KeyLoggerLevel:                         "debug",
+		appruntimeconfig.KeyKubernetesReadCacheMode:             "live",
+		appruntimeconfig.KeySwaggerEnabled:                      false,
+		appruntimeconfig.KeyDocsExternalURL:                     "https://docs.example.com/",
+		appruntimeconfig.KeyCompanionMaxPackageBytes:            int64(16 << 20),
+		appruntimeconfig.KeyCompanionAllowLive2D:                true,
+		appruntimeconfig.KeyCompanionRequireSignature:           false,
+		appruntimeconfig.KeyPluginRepositoryAllowedHosts:        []any{"git.internal.local"},
+		appruntimeconfig.KeyVirtualizationStartupSync:           false,
+		appruntimeconfig.KeyBuildpacksRunnerEndpoint:            "https://runner.internal.local",
+		appruntimeconfig.KeyAIGatewayRelayEnabled:               false,
+		appruntimeconfig.KeyAIGatewayAllowPrivateUpstream:       true,
+		appruntimeconfig.KeyAIGatewayAllowInsecureHTTP:          true,
+		appruntimeconfig.KeyAuthLoginSliderEnabled:              false,
 		appruntimeconfig.KeyAuthLoginAutoRedirectSingleProvider: true,
-		appruntimeconfig.KeyAuthJWTAccessTTL:                   "30m",
-		appruntimeconfig.KeyAuthJWTRefreshTTL:             "240h",
-		appruntimeconfig.KeyAuthCLIEnabled:                true,
-		appruntimeconfig.AIFeatureKey("memory.long_term"):  true,
+		appruntimeconfig.KeyAuthJWTAccessTTL:                    "30m",
+		appruntimeconfig.KeyAuthJWTRefreshTTL:                   "240h",
+		appruntimeconfig.KeyAuthCLIEnabled:                      true,
+		appruntimeconfig.AIFeatureKey("memory.long_term"):       true,
 	}
 	snapshotRegistry := appruntimeconfig.NewRegistry(runtimeRegistryOptions(base))
 	nextSvc, nextErr := appruntimeconfig.New(context.Background(), marketplaceSnapshotStore{overrides: state}, snapshotRegistry, permissions, nil)
@@ -245,17 +245,22 @@ func TestRuntimeEffectiveConfigAppliesP0P1AndClonesAIFeatures(t *testing.T) {
 	if effective.Runtime.VirtualizationStartupSync || effective.Runtime.BuildpacksRunnerEndpoint != "https://runner.internal.local" {
 		t.Fatalf("Runtime = %+v", effective.Runtime)
 	}
-	if effective.AIGateway.Relay.Enabled || !effective.AIGateway.Relay.AllowPrivateUpstreamHosts || !effective.AIGateway.Relay.AllowInsecureUpstreamHTTP {
-		t.Fatalf("Relay = %+v", effective.AIGateway.Relay)
-	}
-	if effective.Auth.LoginVerification.SliderEnabled || !effective.Auth.Login.AutoRedirectSingleProvider || effective.Auth.JWT.AccessTTL != 30*time.Minute || effective.Auth.JWT.RefreshTTL != 240*time.Hour || !effective.Auth.CLI.Enabled {
-		t.Fatalf("Auth = %+v", effective.Auth)
-	}
+	assertEffectiveAuthAndRelayConfig(t, effective)
 	if !effective.Modules.AI.FeatureFlags()["memory.long_term"] {
 		t.Fatal("memory.long_term override did not apply")
 	}
 	if enabled, _ := originalFeatures["memory.long_term"].(bool); enabled {
 		t.Fatal("base AI features map was mutated in place")
+	}
+}
+
+func assertEffectiveAuthAndRelayConfig(t *testing.T, effective cfgpkg.Config) {
+	t.Helper()
+	if effective.AIGateway.Relay.Enabled || !effective.AIGateway.Relay.AllowPrivateUpstreamHosts || !effective.AIGateway.Relay.AllowInsecureUpstreamHTTP {
+		t.Fatalf("Relay = %+v", effective.AIGateway.Relay)
+	}
+	if effective.Auth.LoginVerification.SliderEnabled || !effective.Auth.Login.AutoRedirectSingleProvider || effective.Auth.JWT.AccessTTL != 30*time.Minute || effective.Auth.JWT.RefreshTTL != 240*time.Hour || !effective.Auth.CLI.Enabled {
+		t.Fatalf("Auth = %+v", effective.Auth)
 	}
 }
 
