@@ -62,7 +62,7 @@ command for installed binaries.
 
 ## Build
 
-Internal source builds use Go1.27.4 and the committed Root workspace containing
+Internal source builds use Go1.27.5 and the committed Root workspace containing
 Core, Contracts, CLI and Agent. From Root:
 
 ```sh

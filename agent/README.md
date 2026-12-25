@@ -11,7 +11,7 @@ make -C agent test
 make -C agent build
 ```
 
-Run the commands above from Root with Go1.27.4 and the committed four-module
+Run the commands above from Root with Go1.27.5 and the committed four-module
 `go.work`. Source mode uses the same `contracts/`; Root `go test ./...` alone does
 not include the nested Agent module. `make -C agent test-declared` separately
 checks the declared external SDK with `GOWORK=off`, without claiming publication.

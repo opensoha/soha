@@ -336,7 +336,7 @@ class WorkflowWiringTests(unittest.TestCase):
         self.assertEqual(set(jobs), {"verify", "binaries", "test", "race", "native-proxy", "images"})
         self.assertIn("\nenv:\n  GOWORK: ${{ github.workspace }}/go.work\n", workflow)
         self.assertIn("&setup-go\n        uses: actions/setup-go@v6", jobs["verify"])
-        self.assertIn('go-version: "1.27.4"', jobs["verify"])
+        self.assertIn('go-version: "1.27.5"', jobs["verify"])
         for name in ("binaries", "test", "race", "native-proxy"):
             self.assertIn("- *setup-go", jobs[name])
         for path in ("go.sum", "contracts/go.sum", "cli/go.sum", "agent/go.sum"):
@@ -466,7 +466,7 @@ class WorkflowWiringTests(unittest.TestCase):
     def test_source_go_jobs_preserve_full_gates_and_complete_root_build_context(self):
         for component in ("cli", "agent"):
             workflow = self.workflow(component)
-            self.assertIn("go-version: '1.27.4'", workflow)
+            self.assertIn("go-version: '1.27.5'", workflow)
             self.assertIn("GOWORK: ${{ github.workspace }}/go.work", workflow)
             self.assertNotIn("GOWORK=off", workflow)
             for path in ("go.sum", "contracts/go.sum", "cli/go.sum", "agent/go.sum"):

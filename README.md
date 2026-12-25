@@ -50,7 +50,7 @@ Open [localhost:8080](http://localhost:8080/) and sign in with the local bootstr
 
 ### Develop from source
 
-You need Go 1.27.4+, Node.js 22.23.4, and either Docker or PostgreSQL 18.4 with pgvector 0.8.5. Start from the repository root.
+You need Go 1.27.5+, Node.js 22.23.4, and either Docker or PostgreSQL 18.4 with pgvector 0.8.5. Start from the repository root.
 
 ```bash
 corepack enable

@@ -191,7 +191,7 @@ jobs:
         run: npm install --global npm@12.2.2
       - uses: actions/setup-go@v6
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache-dependency-path: contracts/go.sum
       - uses: actions/download-artifact@v7
         with:

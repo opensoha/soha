@@ -7,7 +7,7 @@ import re
 import subprocess
 import tarfile
 
-IMAGE = 'golang:1.27.4'
+IMAGE = 'golang:1.27.5'
 CONTRACT_EMBEDS = {
     'auth/permission-catalog.json',
     'network/network-runtime-protocol.schema.json',
@@ -127,7 +127,7 @@ def run(docker, run_id, repository, contracts, test_command, environment, stdout
                              '--pids-limit', '256', '--workdir', '/src/core', image['Id'], 'sleep', '2400'], text=True).strip()
         report['containerId'] = container
         version = command(['exec', container, 'go', 'version'], text=True).strip()
-        if version != 'go version go1.27.3 linux/amd64':
+        if version != 'go version go1.27.5 linux/amd64':
             raise ValueError('Native Go toolchain differs from the owner version')
         report['toolchain'] = version
         command(['exec', container, 'mkdir', '-p', '/src/core', '/src/contracts'])

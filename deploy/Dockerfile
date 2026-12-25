@@ -1,4 +1,4 @@
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine AS go-toolchain
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS go-toolchain
 
 FROM --platform=$BUILDPLATFORM node:22.23.4-alpine AS web-build
 COPY --from=go-toolchain /usr/local/go /usr/local/go

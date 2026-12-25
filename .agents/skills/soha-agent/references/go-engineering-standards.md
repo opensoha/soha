@@ -52,7 +52,7 @@ Apply this reference to production Go changes in `soha-agent`. Repository contra
 
 ## Module and Build Rules
 
-- Use Root Go1.27.4 and the explicit committed four-module `go.work` for source builds; execute every module separately. Do not create another local workspace or fall back to a registry SDK when Root source is missing.
+- Use Root Go1.27.5 and the explicit committed four-module `go.work` for source builds; execute every module separately. Do not create another local workspace or fall back to a registry SDK when Root source is missing.
 - Review every direct dependency and `go mod tidy` change. Prefer the standard library or existing dependencies when they clearly satisfy the requirement.
 - Build generic/Hermes/runtime images from the same Root context and contracts source, with all four module manifests available. Do not bake runtime tokens, kubeconfigs, provider credentials, or test files into images.
 - Source binaries use Root `GOWORK`, `CGO_ENABLED=0`, `-trimpath`, the current module-qualified ldflags symbols, true Root commit metadata and independent component versions. External release qualification remains explicit `GOWORK=off`; activity and publisher ownership come from Root `.github/release-components.json`.

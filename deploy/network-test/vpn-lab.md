@@ -9,7 +9,7 @@
 先构建当前工作区代码。这里用缓存运行时镜像挂载新二进制，属于本地联调，不代替发行镜像构建验收。需要已有 `soha-vpn-implementation:test`、`soha-vpn-gateway:test` 镜像；也可把脚本中的镜像名改为按 `deploy/Dockerfile` 构建的对应 runtime target。
 
 ```sh
-# 在 Root soha 仓库执行，使用 Go1.27.4 和同提交 contracts/。
+# 在 Root soha 仓库执行，使用 Go1.27.5 和同提交 contracts/。
 export GOWORK="$PWD/go.work"
 opensoha-verify run -- python3 scripts/source-workspace.py check-go
 mkdir -p /private/tmp/soha-vpn-build
