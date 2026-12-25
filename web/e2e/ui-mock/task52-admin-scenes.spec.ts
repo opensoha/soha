@@ -2,7 +2,7 @@ import { test, expect, type BrowserContext, type Page } from '@playwright/test'
 import { chooseRowAction } from '../fixtures/row-actions'
 import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { verifyGeometry } from '../fixtures/geometry'
-import { switchThemeMode } from '../fixtures/shell'
+import { activeInspector, switchThemeMode } from '../fixtures/shell'
 
 const plugin = {
   id: 'qa-plugin',
@@ -807,13 +807,16 @@ test('runtime snapshot refresh preserves draft, original version and frozen appl
   await page.getByRole('button', { name: /刷\s*新$/ }).click()
   await expect(editor).toHaveValue('after')
   await expect(page.getByText(/服务端已更新为 v5/)).toBeVisible()
-  await page.getByRole('button', { name: /应用 1 项/ }).click()
+  await page
+    .getByRole('region', { name: '未保存变更操作栏' })
+    .getByRole('button', { name: '预览并应用变更' })
+    .click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByRole('button', { name: '应用配置' }).click()
+  await dialog.getByRole('button', { name: '校验并应用', exact: true }).click()
   await expect(page.locator('.soha-operation-feedback').getByText(/操作请求失败/)).toBeVisible()
   expect(state.writes.map((w) => w.path)).toEqual(['/settings/runtime-config/validate'])
   expect(state.writes.every((w) => w.body.expectedVersion === 4)).toBe(true)
-  await expect(dialog.getByRole('button', { name: '应用配置' })).toBeEnabled()
+  await expect(dialog.getByRole('button').filter({ hasText: /^校验并应用$/ })).toBeEnabled()
   await page.screenshot({
     path: info.outputPath('runtime-version-feedback.png'),
     fullPage: true,
@@ -933,13 +936,26 @@ test('runtime unknown apply retains a frozen confirmation and prevents duplicate
   const { state, evidence } = await mocks(context, page)
   await page.goto('/settings/runtime-configuration')
   await page.getByRole('textbox', { name: runtimeItem.label, exact: true }).fill('after')
-  await page.getByRole('button', { name: /应用 1 项/ }).click()
+  await page
+    .getByRole('region', { name: '未保存变更操作栏' })
+    .getByRole('button', { name: '预览并应用变更' })
+    .click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByRole('button', { name: '应用配置' }).click()
+  await dialog.getByRole('button', { name: '校验并应用', exact: true }).click()
   await expect(page.locator('.soha-operation-feedback').getByText(/请求结果不明/)).toBeVisible()
-  await expect(dialog.getByRole('button', { name: '应用配置' })).toBeDisabled()
+  await expect(dialog.getByRole('button').filter({ hasText: /^校验并应用$/ })).toBeDisabled()
   await page.keyboard.press('Escape')
   await expect(dialog).toBeVisible()
+  const historyReads = () =>
+    evidence.requests.filter((path) => path === '/api/v1/settings/runtime-config/history').length
+  const before = historyReads()
+  await dialog.getByRole('button', { name: '查看变更历史', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.getByText('请求结果待核对', { exact: true })).toBeVisible()
+  await expect.poll(historyReads).toBeGreaterThan(before)
+  await page.getByRole('button', { name: '返回原确认', exact: true }).click()
+  await expect(dialog).toContainText('after')
+  await expect(dialog.getByRole('button').filter({ hasText: /^校验并应用$/ })).toBeDisabled()
   expect(state.writes.map((w) => w.path)).toEqual([
     '/settings/runtime-config/validate',
     '/settings/runtime-config/apply',
@@ -958,16 +974,21 @@ for (const status of ['failed', 'partially_applied']) {
     await page.goto('/settings/runtime-configuration')
     const editor = page.getByRole('textbox', { name: runtimeItem.label, exact: true })
     await editor.fill('failed-runtime-draft')
-    await page.getByRole('button', { name: /应用 1 项/ }).click()
+    await page
+      .getByRole('region', { name: '未保存变更操作栏' })
+      .getByRole('button', { name: '预览并应用变更' })
+      .click()
     const dialog = page.getByRole('dialog')
-    await dialog.getByRole('button', { name: '应用配置' }).click()
+    await dialog.getByRole('button', { name: '校验并应用', exact: true }).click()
     await expect(
       page.locator('.soha-operation-feedback').filter({ hasText: '应用运行时配置' }),
     ).toContainText(`配置应用状态：${status}`)
-    await expect(dialog.getByRole('button', { name: '应用配置' })).toBeDisabled()
+    await expect(dialog.getByRole('button').filter({ hasText: /^校验并应用$/ })).toBeDisabled()
     await expect(editor).toHaveValue('failed-runtime-draft')
     await dialog.getByRole('button', { name: '查看返回版本' }).click()
-    await expect(page.locator('.ant-drawer-open')).toContainText('配置版本 v5')
+    await expect(activeInspector(page, 'settings-runtime-config-history-inspector')).toContainText(
+      '配置版本 v5',
+    )
     expect(state.writes.map((w) => w.path)).toEqual([
       '/settings/runtime-config/validate',
       '/settings/runtime-config/apply',
@@ -983,10 +1004,10 @@ test('rollback failure keeps its reviewed version and the returned application r
   const { state, evidence } = await mocks(context, page)
   state.applicationStatus = 'failed'
   await page.goto('/settings/runtime-configuration')
-  await page.getByRole('tab', { name: '变更历史', exact: true }).click()
-  await chooseRowAction(page, 'v3', '查看变更')
+  await page.getByText('变更历史 (1)', { exact: true }).click()
+  await chooseRowAction(page, '版本 v3', '详情')
   await page.getByRole('button', { name: /回滚到此版本/ }).click()
-  const dialog = page.getByRole('dialog', { name: '回滚到版本 v3？', exact: true })
+  const dialog = page.getByRole('dialog', { name: '确认回滚至版本 v3', exact: true })
   await dialog.getByRole('button', { name: '确认回滚', exact: true }).click()
   await expect(page.locator('.soha-operation-feedback')).toContainText('配置应用状态：failed')
   try {
@@ -1029,9 +1050,11 @@ test('rollback failure keeps its reviewed version and the returned application r
   expect(state.writes).toHaveLength(1)
   expect(state.writes[0].body).toMatchObject({ expectedVersion: 4, targetVersion: 3 })
   await dialog.getByRole('button', { name: '查看返回版本' }).click()
-  await expect(page.locator('.ant-drawer-open .soha-runtime-config-application')).toContainText(
-    'application-5',
-  )
+  await expect(
+    activeInspector(page, 'settings-runtime-config-history-inspector').locator(
+      '.soha-runtime-config-application',
+    ),
+  ).toContainText('application-5')
   verifyBrowserEvidence(evidence)
 })
 
@@ -1044,9 +1067,14 @@ test('returned configuration application polls its actual ID and pauses failed r
   await page.clock.install()
   await page.goto('/settings/runtime-configuration')
   await page.getByRole('textbox', { name: runtimeItem.label, exact: true }).fill('after')
-  await page.getByRole('button', { name: /应用 1 项/ }).click()
-  await page.getByRole('dialog').getByRole('button', { name: '应用配置', exact: true }).click()
-  const record = page.locator('.ant-drawer-open .soha-runtime-config-application')
+  await page
+    .getByRole('region', { name: '未保存变更操作栏' })
+    .getByRole('button', { name: '预览并应用变更' })
+    .click()
+  await page.getByRole('dialog').getByRole('button', { name: '校验并应用', exact: true }).click()
+  const record = activeInspector(page, 'settings-runtime-config-history-inspector').locator(
+    '.soha-runtime-config-application',
+  )
   await expect(record).toContainText('pending')
   state.failedPath = '/settings/runtime-config/applications/application-5'
   state.status = 503

@@ -87,10 +87,28 @@ async function chainMocks(context: BrowserContext, page: Page) {
               'system.audit.view',
               'system.operations.view',
             ],
-            visibleMenuIds: ['workflow-templates', 'execution-history', 'audit'],
+            visibleMenuIds: [
+              'delivery-workflow-templates',
+              'delivery-build-templates',
+              'delivery-execution-tasks',
+              'audit',
+            ],
             visibleMenus: [
-              { id: 'workflow-templates', path: '/workflow-templates', labelZh: '流程模板' },
-              { id: 'execution-history', path: '/execution-history', labelZh: '执行历史' },
+              {
+                id: 'delivery-workflow-templates',
+                path: '/delivery/workflow-templates',
+                labelZh: '流程模板',
+              },
+              {
+                id: 'delivery-build-templates',
+                path: '/delivery/build-templates',
+                labelZh: '构建模板',
+              },
+              {
+                id: 'delivery-execution-tasks',
+                path: '/delivery/execution-tasks',
+                labelZh: '执行队列',
+              },
               { id: 'audit', path: '/system/audit', labelZh: '审计日志' },
             ],
           },
@@ -144,7 +162,10 @@ async function chainMocks(context: BrowserContext, page: Page) {
     )
       return { body: { data: template } }
     if (path.startsWith('/api/v1/delivery/documents/')) return { body: { data: {} } }
-    if (path.startsWith('/api/v1/delivery/runtime/')) {
+    if (
+      path === '/api/v1/delivery/runtime/execution-tasks/task-b3' ||
+      path === '/api/v1/delivery/runtime/release-bundles/bundle-b3'
+    ) {
       if (state.readStatus !== 200)
         return {
           status: state.readStatus,
@@ -160,17 +181,20 @@ async function chainMocks(context: BrowserContext, page: Page) {
       return {
         body: {
           data: {
-            kind: bundle ? 'release_bundle' : path.includes('/releases/') ? 'release' : 'build',
+            kind: bundle ? 'release_bundle' : 'execution_task',
             object: {
-              id: bundle ? 'bundle-b3' : 'build-b3',
+              id: bundle ? 'bundle-b3' : 'task-b3',
               applicationId: 'orders',
+              ...(bundle
+                ? { executionTaskId: 'task-b3' }
+                : { releaseBundleId: 'bundle-b3', taskKind: 'build' }),
               version: 'v1.8.0',
               sourceType: 'build',
               sourceSystem: 'manual',
               artifactRef: artifact.ref,
               artifactDigest: artifact.digest,
               metadata: {},
-              status: bundle ? 'available' : 'completed',
+              status: bundle ? 'available' : 'succeeded',
               createdAt: '2026-10-16T04:00:00Z',
             },
             application: { id: 'orders', key: 'orders', name: '订单服务', enabled: true },
@@ -271,7 +295,7 @@ for (const mode of ['light', 'dark', 'narrow'] as const)
     if (mode === 'narrow') await page.setViewportSize({ width: 390, height: 1000 })
     await page.emulateMedia({ reducedMotion: mode === 'narrow' ? 'reduce' : 'no-preference' })
     const { evidence } = await chainMocks(context, page)
-    await page.goto('/builds/build-b3')
+    await page.goto('/delivery/execution-tasks/task-b3')
     if (mode === 'dark')
       await expect(page.locator('html')).toHaveAttribute('data-theme-mode', 'dark')
     await expect(page.getByRole('region', { name: '运行记录状态' })).toBeVisible()
@@ -305,7 +329,7 @@ for (const mode of ['light', 'dark', 'narrow'] as const)
 
 test('B3 retains runtime evidence on 503 and clears it on 403', async ({ context, page }) => {
   const { state, evidence } = await chainMocks(context, page)
-  await page.goto('/builds/build-b3')
+  await page.goto('/delivery/execution-tasks/task-b3')
   await expect(page.locator('body')).toContainText('registry.example.test/orders:v1.8.0')
   state.readStatus = 503
   await page.getByRole('button', { name: /刷新证据/ }).click()
@@ -323,7 +347,7 @@ test('B3 keeps a workflow draft after an uncertain save and allows an explicit r
   page,
 }) => {
   const { state, evidence } = await chainMocks(context, page)
-  await page.goto('/workflow-templates?templateId=b3-template')
+  await page.goto('/delivery/workflow-templates?templateId=b3-template')
   await page.getByRole('button', { name: /编辑草稿/ }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('textbox', { name: /模板名称/ }).fill('保留中的交付草稿')
@@ -366,7 +390,7 @@ for (const added of [false, true])
     page,
   }) => {
     const { state, evidence } = await chainMocks(context, page)
-    await page.goto('/build-templates')
+    await page.goto('/delivery/build-templates')
     await expect(page.locator('body')).toContainText('已有构建模板')
     await page.getByRole('button', { name: '新建模板', exact: true }).click()
     await page.getByRole('textbox', { name: /模板 Key/ }).fill(added ? 'new-docker' : 'docker-node')

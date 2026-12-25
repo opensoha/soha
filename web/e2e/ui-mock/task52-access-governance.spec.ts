@@ -338,7 +338,7 @@ for (const mode of ['light', 'dark', 'narrow'] as const) {
     await expect(readNotice).toHaveCount(1)
     await expect(readNotice.getByText('部分数据读取失败', { exact: true })).toBeVisible()
     for (const label of ['列表', '角色目录', '组织目录'])
-      await expect(readNotice.getByText(`${label}读取失败`, { exact: true })).toBeVisible()
+      await expect(readNotice).toContainText(`${label}读取失败`)
     await expect(readNotice.getByText('已保留可展示的上次结果。', { exact: true })).toBeVisible()
     await expect(keyword).toHaveValue('operations')
     await expect(page.getByText('平台值班员', { exact: true })).toBeVisible()
@@ -420,11 +420,21 @@ test('B4 MFA reset keeps confirmation and locks an unknown original target', asy
   await expect(page.getByText('确认重置 operations 的 MFA？')).toBeVisible()
   expect(state.writes).toBe(0)
   await page.getByRole('button', { name: '确认重置 MFA', exact: true }).click()
-  await expect(page.getByText('重置 MFA：请求结果不明')).toBeVisible()
+  const notice = page.locator('.soha-operation-feedback').filter({
+    hasText: '重置 MFA：请求结果不明',
+  })
+  await expect(notice).toBeVisible()
+  await notice.getByRole('button', { name: '关闭', exact: true }).click()
+  await expect(notice).toBeHidden()
   await expectRowActionDisabled(page, 'operations', '重置 MFA')
   await page.getByRole('button', { name: '刷新用户', exact: true }).click()
+  const userRow = page.getByRole('row').filter({
+    has: page.getByRole('button', { name: 'operations', exact: true }),
+  })
+  await expect(userRow).toBeVisible()
+  await expect(userRow).toHaveAttribute('data-row-key', 'user-ops')
+  await expectRowActionDisabled(page, 'operations', '重置 MFA')
   expect(state.writes).toBe(1)
-  await expect(page.getByText('user-ops', { exact: true })).toBeVisible()
   verifyBrowserEvidence(evidence)
 })
 

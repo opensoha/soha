@@ -590,9 +590,9 @@ test('Task52 handoff reads and retries without consuming the one-time login', as
   state.failedPath = '/auth/browser-handoffs/qa-handoff'
   state.status = 503
   await page.goto('/auth/browser-handoff/qa-handoff')
-  await expect(page.locator('.soha-read-feedback-notification')).toBeVisible()
+  await expect(page.getByRole('alert')).toContainText('本次验证请求失败')
   state.status = 200
-  await page.getByRole('button', { name: /重试读取登录交接/ }).click()
+  await page.getByRole('button', { name: /^重\s*试$/ }).click()
   await expect(page.getByText('交接样板', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '继续登录', exact: true })).toBeEnabled()
   expect(state.writes).toEqual([])

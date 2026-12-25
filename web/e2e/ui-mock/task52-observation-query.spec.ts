@@ -483,7 +483,12 @@ test('refused data source save clears private draft while preserving the write r
     .getByRole('button', { name: /保\s*存/, exact: true })
     .click()
   await expect(page.getByRole('dialog')).toBeHidden()
-  await expect(page.getByText(/更新日志数据源：操作请求失败/)).toBeVisible()
+  const notice = page.locator('.soha-operation-feedback').filter({
+    hasText: '更新日志数据源：操作请求失败',
+  })
+  await expect(notice).toBeVisible()
+  await notice.getByRole('button', { name: '关闭', exact: true }).click()
+  await expect(notice).toBeHidden()
   await chooseRowAction(page, '生产日志 QA', '编辑日志数据源')
   await page.getByRole('button', { name: '下一步' }).click()
   await page.getByRole('button', { name: '下一步' }).click()
@@ -522,7 +527,10 @@ test('validation returned unhealthy is an observed failure and can be retried', 
   await page.goto('/monitoring-workbench/log-data-sources')
   state.validationStatus = 'failed'
   await chooseRowAction(page, '生产日志 QA', '验证日志数据源')
-  await expect(page.getByText('验证目标未就绪')).toBeVisible()
+  const notice = page.locator('.soha-operation-feedback').filter({ hasText: '验证目标未就绪' })
+  await expect(notice).toBeVisible()
+  await notice.getByRole('button', { name: '关闭', exact: true }).click()
+  await expect(notice).toBeHidden()
   state.validationStatus = 'healthy'
   await chooseRowAction(page, '生产日志 QA', '验证日志数据源')
   await expect(page.getByText('连接验证记录已返回')).toBeVisible()

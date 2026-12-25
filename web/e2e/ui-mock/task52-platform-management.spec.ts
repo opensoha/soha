@@ -184,7 +184,22 @@ async function platformMocks(context: BrowserContext, page: Page) {
   await context.addInitScript(() =>
     localStorage.setItem(
       'soha-scope',
-      JSON.stringify({ state: { clusterId: 'cluster-a', namespace: 'monitoring' }, version: 0 }),
+      JSON.stringify({
+        state: {
+          clusterId: 'cluster-a',
+          namespace: 'monitoring',
+          resourceNamespaces: {
+            'cluster-a::configuration:configmaps': ['monitoring'],
+            'cluster-a::configuration:hpas': ['monitoring'],
+            'cluster-a::network:services': ['monitoring'],
+            'cluster-a::storage:PersistentVolumeClaim': ['monitoring'],
+            'cluster-a::access-control:roles': ['monitoring'],
+            'cluster-a::workloads:deployments': ['monitoring'],
+            'cluster-a::helm:releases': ['monitoring'],
+          },
+        },
+        version: 2,
+      }),
     ),
   )
   const permissions = [
@@ -395,10 +410,15 @@ for (const theme of ['light', 'dark']) {
       .locator(':scope > .ant-table-cell')
       .first()
     const handle = header.getByRole('separator', { name: '调整名称列宽', exact: true })
-    const declared = Number(await handle.getAttribute('aria-valuenow'))
+    await expect(handle).toBeVisible()
     await expect
-      .poll(() => header.evaluate((node) => node.getBoundingClientRect().width))
-      .toBeCloseTo(declared, 0)
+      .poll(() =>
+        header.evaluate((node) => {
+          const declared = node.querySelector('[role="separator"]')?.getAttribute('aria-valuenow')
+          return declared ? node.getBoundingClientRect().width - Number(declared) : Infinity
+        }),
+      )
+      .toBeCloseTo(0, 0)
     await page.getByRole('button', { name: '列设置', exact: true }).click()
     await page.getByRole('spinbutton', { name: '列宽像素', exact: true }).fill('280')
     await page.getByRole('spinbutton', { name: '列宽像素', exact: true }).press('Tab')

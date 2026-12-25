@@ -42,14 +42,18 @@ test('expired browser handoff explains the failed read and offers no completion'
 }) => {
   const evidence = await installMocks(context, page, (url, method) => {
     if (method === 'GET' && url.pathname === handoffAPI) {
-      return { status: 410, body: { error: { message: '测试交接已过期' } } }
+      return {
+        status: 410,
+        body: { error: { message: '测试交接已过期', request_id: 'expired-handoff-read' } },
+      }
     }
   })
 
   await page.goto(handoffURL)
-  const notice = page.getByRole('status').filter({ hasText: '测试交接已过期' })
-  await notice.getByText('查看详情').click()
-  await expect(notice.getByText('测试交接已过期', { exact: false })).toBeVisible()
+  const notice = page.getByRole('alert').filter({ hasText: '测试交接已过期' })
+  await expect(notice.getByText('测试交接已过期', { exact: true })).toBeVisible()
+  await notice.getByText('查看详情', { exact: true }).click()
+  await expect(notice.getByText('请求 ID: expired-handoff-read', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '继续登录' })).toHaveCount(0)
   expect(evidence.requests).not.toContain(`${handoffAPI}/complete`)
   verifyBrowserEvidence(evidence)

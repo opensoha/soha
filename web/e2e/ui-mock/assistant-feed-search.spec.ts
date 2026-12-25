@@ -182,7 +182,7 @@ for (const theme of ['light', 'dark'])
         return undefined
       })
       await page.goto('/heya?session=main-chat')
-      const composer = page.getByRole('textbox', { name: '消息', exact: true })
+      const composer = page.getByRole('textbox', { name: '给助手发消息', exact: true })
       await composer.fill('已有草稿')
       if (width < 1024) await page.getByRole('button', { name: '展开话题', exact: true }).click()
       await page.getByRole('button', { name: '搜索对话', exact: true }).last().click()
