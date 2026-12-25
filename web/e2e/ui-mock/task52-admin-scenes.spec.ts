@@ -4,6 +4,8 @@ import { installMocks, verifyBrowserEvidence } from '../fixtures/mock-app'
 import { verifyGeometry } from '../fixtures/geometry'
 import { activeInspector, switchThemeMode } from '../fixtures/shell'
 
+const uiPreferencesPath = '/auth/profile/ui-preferences'
+
 const plugin = {
   id: 'qa-plugin',
   name: '交付助手扩展',
@@ -243,7 +245,13 @@ async function mocks(context: BrowserContext, page: Page, detail = plugin) {
       }
     if (path === '/auth/refresh' || path === '/space-map/activity') return undefined
     if (method !== 'GET') {
-      state.writes.push({ method, path, body: request.postDataJSON() ?? {} })
+      state.writes.push({
+        method,
+        path: path === uiPreferencesPath ? path + url.search : path,
+        body: request.postDataJSON() ?? {},
+      })
+      if (method === 'PUT' && url.pathname === '/api/v1' + uiPreferencesPath && !url.search)
+        return undefined
       if (state.batch && path === '/auth/sessions/session-a/revoke') return { body: {} }
       if (state.batch && path === '/auth/sessions/session-b/revoke')
         return failure(state.writeStatus)
@@ -511,6 +519,23 @@ for (const item of cases) {
   })
 }
 
+async function verifyThemeOnlyWrites(
+  writes: Awaited<ReturnType<typeof mocks>>['state']['writes'],
+  dark: boolean,
+) {
+  if (!dark) {
+    expect(writes).toEqual([])
+    return
+  }
+  const themeWrite = {
+    method: 'PUT',
+    path: uiPreferencesPath,
+    body: expect.objectContaining({ themeMode: 'dark' }),
+  }
+  await expect.poll(() => writes).toContainEqual(themeWrite)
+  for (const write of writes) expect(write).toEqual(themeWrite)
+}
+
 for (const view of [
   { width: 1440, dark: false },
   { width: 1166, dark: true },
@@ -563,7 +588,7 @@ for (const view of [
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/plugins\/marketplace\/qa-plugin\?/)
     await expect(page.getByRole('heading', { name: item.name, level: 1 })).toBeVisible()
-    expect(state.writes).toEqual([])
+    await verifyThemeOnlyWrites(state.writes, view.dark)
     verifyBrowserEvidence(evidence)
   })
 
@@ -611,7 +636,7 @@ for (const view of [
     await expect(page.getByRole('heading', { name: plugin.name, level: 1 })).toBeVisible()
     await verifyGeometry(page, page.getByRole('button', { name: /移\s*除$/ }))
     await expect(page.getByRole('button', { name: '原始 Manifest', exact: true })).toHaveCount(1)
-    expect(state.writes).toEqual([])
+    await verifyThemeOnlyWrites(state.writes, view.dark)
     verifyBrowserEvidence(evidence)
   })
 }
@@ -628,7 +653,7 @@ for (const dark of [false, true]) {
     await expect(page.getByText(menu.labelZh, { exact: true })).toBeVisible()
     await expect(page.locator('.soha-status-tag.ant-tag-success').first()).toBeVisible()
     await verifyTagContrast(page)
-    expect(state.writes).toEqual([])
+    await verifyThemeOnlyWrites(state.writes, dark)
     verifyBrowserEvidence(evidence)
   })
 }
