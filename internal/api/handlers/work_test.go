@@ -92,65 +92,29 @@ func TestWorkHandlerEndpoints(t *testing.T) {
 	r.POST("/work/admin/invites", h.CreateAdminInvite)
 	r.POST("/work/admin/invites/:inviteID/revoke", h.RevokeAdminInvite)
 
-	w := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/work/devices/register", strings.NewReader(`{invalid`))
-	r.ServeHTTP(w, req)
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400 on invalid JSON, got %d", w.Code)
-	}
+	t.Run("forbidden", func(t *testing.T) {
+		router := gin.New()
+		router.GET("/work/policy", NewWorkHandler(stubWorkService{err: apperrors.ErrAccessDenied}).GetPolicy)
+		result := httptest.NewRecorder()
+		router.ServeHTTP(result, httptest.NewRequest(http.MethodGet, "/work/policy", nil))
+		if result.Code != http.StatusForbidden {
+			t.Fatalf("expected 403 on forbidden service error, got %d", result.Code)
+		}
+	})
 
-	w = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodPost, "/work/devices/register", strings.NewReader(`{"deviceId":"dev-1"}`))
-	r.ServeHTTP(w, req)
-	if w.Code != http.StatusCreated {
-		t.Fatalf("expected 201 on register, got %d", w.Code)
-	}
-
-	w = httptest.NewRecorder()
-	req = httptest.NewRequest(http.MethodGet, "/work/policy?appVersion=2.2.2", nil)
-	r.ServeHTTP(w, req)
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200 on policy, got %d", w.Code)
-	}
-
-	rf := gin.New()
-	rf.GET("/work/policy", NewWorkHandler(stubWorkService{err: apperrors.ErrAccessDenied}).GetPolicy)
-	wf := httptest.NewRecorder()
-	rf.ServeHTTP(wf, httptest.NewRequest(http.MethodGet, "/work/policy", nil))
-	if wf.Code != http.StatusForbidden {
-		t.Fatalf("expected 403 on forbidden service error, got %d", wf.Code)
-	}
-
-	wBig := httptest.NewRecorder()
-	bigReg := `{"deviceId":"` + strings.Repeat("a", int(maxWorkJSONBytes)+16) + `"}`
-	r.ServeHTTP(wBig, httptest.NewRequest(http.MethodPost, "/work/devices/register", strings.NewReader(bigReg)))
-	if wBig.Code != http.StatusRequestEntityTooLarge {
-		t.Fatalf("expected 413 on oversized register payload, got %d", wBig.Code)
-	}
-
-	wBigOutbox := httptest.NewRecorder()
-	bigOutbox := `{"deviceId":"` + strings.Repeat("a", int(maxWorkOutboxBytes)+16) + `"}`
-	r.ServeHTTP(wBigOutbox, httptest.NewRequest(http.MethodPost, "/work/sync/outbox", strings.NewReader(bigOutbox)))
-	if wBigOutbox.Code != http.StatusRequestEntityTooLarge {
-		t.Fatalf("expected 413 on oversized outbox payload, got %d", wBigOutbox.Code)
-	}
-
-	wo := httptest.NewRecorder()
-	r.ServeHTTP(wo, httptest.NewRequest(http.MethodGet, "/work/admin/overview", nil))
-	if wo.Code != http.StatusOK {
-		t.Fatalf("expected 200 on admin overview, got %d", wo.Code)
-	}
-	wc := httptest.NewRecorder()
-	r.ServeHTTP(wc, httptest.NewRequest(http.MethodGet, "/work/catalog/assets", nil))
-	if wc.Code != http.StatusOK {
-		t.Fatalf("expected 200 on catalog assets, got %d", wc.Code)
-	}
 	for _, tc := range []struct {
 		method string
 		path   string
 		body   string
 		status int
 	}{
+		{http.MethodPost, "/work/devices/register", `{invalid`, http.StatusBadRequest},
+		{http.MethodPost, "/work/devices/register", `{"deviceId":"dev-1"}`, http.StatusCreated},
+		{http.MethodGet, "/work/policy?appVersion=2.2.2", "", http.StatusOK},
+		{http.MethodPost, "/work/devices/register", `{"deviceId":"` + strings.Repeat("a", int(maxWorkJSONBytes)+16) + `"}`, http.StatusRequestEntityTooLarge},
+		{http.MethodPost, "/work/sync/outbox", `{"deviceId":"` + strings.Repeat("a", int(maxWorkOutboxBytes)+16) + `"}`, http.StatusRequestEntityTooLarge},
+		{http.MethodGet, "/work/admin/overview", "", http.StatusOK},
+		{http.MethodGet, "/work/catalog/assets", "", http.StatusOK},
 		{http.MethodGet, "/work/seats/me", "", http.StatusOK},
 		{http.MethodPost, "/work/invites/SOHA-TEST-1234/accept", "", http.StatusOK},
 		{http.MethodGet, "/work/admin/seats", "", http.StatusOK},

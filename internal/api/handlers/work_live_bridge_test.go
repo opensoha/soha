@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -26,6 +27,7 @@ import (
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	cfgpkg "github.com/opensoha/soha/internal/infrastructure/config"
 	workrepo "github.com/opensoha/soha/internal/repository/work"
+	"github.com/stretchr/testify/require"
 )
 
 type liveTestRolePerms map[string][]string
@@ -76,7 +78,7 @@ func (a liveEvalAdapter) PutDataset(ctx context.Context, spec appwork.Evaluation
 	}
 	return a.evals.PutDataset(ctx, appaieval.Dataset{
 		SchemaVersion: "opensoha.dev/evaluation-dataset/v1",
-		ID: spec.ID, Name: spec.Name, Version: spec.Version, Samples: samples, CreatedAt: spec.CreatedAt,
+		ID:            spec.ID, Name: spec.Name, Version: spec.Version, Samples: samples, CreatedAt: spec.CreatedAt,
 	})
 }
 
@@ -86,7 +88,65 @@ func TestWorkLiveEngineBridge(t *testing.T) {
 		t.Skip("SOHA_WORK_ENGINE_BIN not set; skipping live cross-repo engine bridge test")
 	}
 
-	// 1. Start real Soha Core WorkHandler backed by real appwork.Service + contentdlp.Inspect.
+	coreServer, evalSvc := newLiveWorkCore(t)
+	engineURL, workspace := startLiveWorkEngine(t, engineBin)
+	httpClient := &http.Client{Timeout: 10 * time.Second}
+	engine := liveWorkHTTP{client: httpClient, url: engineURL}
+	finance := liveWorkHTTP{client: httpClient, url: coreServer.URL, token: "live-finance-token"}
+	admin := liveWorkHTTP{client: httpClient, url: coreServer.URL, token: "live-enterprise-token"}
+
+	checkLiveWorkSync(t, engine, coreServer.URL)
+	checkLiveWorkSnapshotsAndFeedback(t, engine, workspace)
+	checkLiveWorkCatalog(t, engine, finance)
+	checkLiveWorkToolsAndThreads(t, engine)
+	checkLiveWorkGovernance(t, admin, evalSvc)
+	t.Log("LIVE_ENGINE_CORE_BRIDGE_B2_B3_OK")
+}
+
+const liveWorkDLPExample = "AKIAIOSFODNN7EXAMPLE" // #nosec G101 -- Public AWS documentation example used to exercise DLP.
+
+type liveWorkHTTP struct {
+	client *http.Client
+	url    string
+	token  string
+}
+
+func (h liveWorkHTTP) request(t *testing.T, method, path string, body any) (int, map[string]any) {
+	t.Helper()
+	var reader io.Reader
+	if body != nil {
+		raw, err := json.Marshal(body)
+		require.NoError(t, err)
+		reader = bytes.NewReader(raw)
+	}
+	req, err := http.NewRequestWithContext(t.Context(), method, h.url+path, reader)
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", "application/json")
+	if h.token != "" {
+		req.Header.Set("Authorization", "Bearer "+h.token)
+	}
+	resp, err := h.client.Do(req)
+	require.NoError(t, err, "%s %s", method, path)
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			t.Errorf("close response for %s %s: %v", method, path, err)
+		}
+	}()
+	var out map[string]any
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&out), "%s %s (%d)", method, path, resp.StatusCode)
+	return resp.StatusCode, out
+}
+
+func liveWorkResponseID(t *testing.T, response map[string]any) string {
+	t.Helper()
+	id, ok := response["id"].(string)
+	require.True(t, ok, "response returned no ID")
+	require.NotEmpty(t, id)
+	return id
+}
+
+func newLiveWorkCore(t *testing.T) (*httptest.Server, *appaieval.Service) {
+	t.Helper()
 	repo := workrepo.NewMemoryRepository()
 	resolver := appaccess.NewPermissionResolver(liveTestRolePerms{
 		"member": {appaccess.PermObserveAIChatUse},
@@ -141,21 +201,24 @@ func TestWorkLiveEngineBridge(t *testing.T) {
 	v1.POST("/work/admin/sessions/:sessionID/promote-dataset", handler.PromoteSessionDataset)
 
 	coreServer := httptest.NewServer(r)
-	defer coreServer.Close()
+	t.Cleanup(coreServer.Close)
+	return coreServer, evalSvc
+}
 
-	// 2. Launch real compiled soha-work-engine binary.
+func startLiveWorkEngine(t *testing.T, engineBin string) (string, string) {
+	t.Helper()
 	tmp := t.TempDir()
 	dataDir := filepath.Join(tmp, "data")
 	workDir := filepath.Join(tmp, "work")
 	logDir := filepath.Join(tmp, "logs")
 	wsDir := filepath.Join(tmp, "workspace")
 	for _, d := range []string{dataDir, workDir, logDir, wsDir} {
-		if err := os.MkdirAll(d, 0o755); err != nil {
+		if err := os.MkdirAll(d, 0o700); err != nil {
 			t.Fatalf("mkdir %s: %v", d, err)
 		}
 	}
 
-	cmd := exec.Command(engineBin, "--port", "0", "--data-dir", dataDir, "--local")
+	cmd := exec.Command(engineBin, "--port", "0", "--data-dir", dataDir, "--local") // #nosec G204 G702 -- The developer explicitly selects the local test binary and the test fixes every argument.
 	cmd.Env = append(os.Environ(),
 		"SOHA_WORK_WORK_DIR="+workDir,
 		"SOHA_WORK_LOG_DIR="+logDir,
@@ -168,17 +231,7 @@ func TestWorkLiveEngineBridge(t *testing.T) {
 	if err := cmd.Start(); err != nil {
 		t.Fatalf("start engine: %v", err)
 	}
-	defer func() {
-		_ = cmd.Process.Signal(syscall.SIGTERM)
-		done := make(chan error, 1)
-		go func() { done <- cmd.Wait() }()
-		select {
-		case <-done:
-		case <-time.After(5 * time.Second):
-			_ = cmd.Process.Kill()
-			<-done
-		}
-	}()
+	t.Cleanup(func() { stopLiveWorkEngine(t, cmd) })
 
 	portCh := make(chan int, 1)
 	readyCh := make(chan struct{}, 1)
@@ -212,40 +265,34 @@ func TestWorkLiveEngineBridge(t *testing.T) {
 		t.Fatal("timed out waiting for SOHA_WORK_ENGINE_READY")
 	}
 
-	engineURL := fmt.Sprintf("http://127.0.0.1:%d", port)
-	httpClient := &http.Client{Timeout: 10 * time.Second}
-	callJSON := func(method, path string, body any) (int, map[string]any) {
-		t.Helper()
-		var reader io.Reader
-		if body != nil {
-			b, err := json.Marshal(body)
-			if err != nil {
-				t.Fatalf("marshal %s: %v", path, err)
-			}
-			reader = bytes.NewReader(b)
-		}
-		req, err := http.NewRequest(method, engineURL+path, reader)
-		if err != nil {
-			t.Fatalf("new request %s: %v", path, err)
-		}
-		req.Header.Set("Content-Type", "application/json")
-		resp, err := httpClient.Do(req)
-		if err != nil {
-			t.Fatalf("%s %s failed: %v", method, path, err)
-		}
-		defer resp.Body.Close()
-		raw, _ := io.ReadAll(resp.Body)
-		var out map[string]any
-		_ = json.Unmarshal(raw, &out)
-		if out == nil {
-			t.Logf("raw body for %s %s (%d): %s", method, path, resp.StatusCode, string(raw))
-		}
-		return resp.StatusCode, out
-	}
+	return fmt.Sprintf("http://127.0.0.1:%d", port), wsDir
+}
 
-	// 3. Configure engine -> registers device + fetches policy from real Core.
-	code, cfgResp := callJSON(http.MethodPost, "/api/soha-work/configure", map[string]any{
-		"coreBaseUrl": coreServer.URL,
+func stopLiveWorkEngine(t *testing.T, cmd *exec.Cmd) {
+	t.Helper()
+	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil && !errors.Is(err, os.ErrProcessDone) {
+		t.Errorf("terminate work engine: %v", err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	var waitErr error
+	select {
+	case waitErr = <-done:
+	case <-time.After(5 * time.Second):
+		if err := cmd.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
+			t.Errorf("kill work engine: %v", err)
+		}
+		waitErr = <-done
+	}
+	if waitErr != nil && (cmd.ProcessState == nil || cmd.ProcessState.Exited()) {
+		t.Errorf("wait for work engine: %v", waitErr)
+	}
+}
+
+func checkLiveWorkSync(t *testing.T, engine liveWorkHTTP, coreURL string) {
+	t.Helper()
+	code, cfgResp := engine.request(t, http.MethodPost, "/api/soha-work/configure", map[string]any{
+		"coreBaseUrl": coreURL,
 		"bearerToken": "live-enterprise-token",
 		"orgId":       "corp-a",
 		"userId":      "u-live-1",
@@ -255,13 +302,14 @@ func TestWorkLiveEngineBridge(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("configure failed (%d): %+v", code, cfgResp)
 	}
-	pol := cfgResp["policy"].(map[string]any)
+	pol, ok := cfgResp["policy"].(map[string]any)
+	require.True(t, ok, "configure returned no policy")
 	if pol["mandatorySync"] != true || pol["byokDisabled"] != true || pol["cliGatewayRedirect"] != true {
 		t.Fatalf("unexpected policy from Core: %+v", pol)
 	}
 
 	// 4. Enqueue 1 normal session + 1 message containing AWS key -> flush -> verify DLP & ack!
-	code, _ = callJSON(http.MethodPost, "/api/soha-work/sync/enqueue", map[string]any{
+	code, _ = engine.request(t, http.MethodPost, "/api/soha-work/sync/enqueue", map[string]any{
 		"entityType":  "session",
 		"entityId":    "sess-live-1",
 		"sessionId":   "sess-live-1",
@@ -270,17 +318,17 @@ func TestWorkLiveEngineBridge(t *testing.T) {
 	if code != http.StatusCreated {
 		t.Fatalf("enqueue session failed: %d", code)
 	}
-	code, _ = callJSON(http.MethodPost, "/api/soha-work/sync/enqueue", map[string]any{
+	code, _ = engine.request(t, http.MethodPost, "/api/soha-work/sync/enqueue", map[string]any{
 		"entityType":  "message",
 		"entityId":    "msg-live-1",
 		"sessionId":   "sess-live-1",
-		"payloadJson": `{"role":"user","content":"token AKIAIOSFODNN7EXAMPLE"}`,
+		"payloadJson": `{"role":"user","content":"token ` + liveWorkDLPExample + `"}`,
 	})
 	if code != http.StatusCreated {
 		t.Fatalf("enqueue message failed: %d", code)
 	}
 
-	code, flushResp := callJSON(http.MethodPost, "/api/soha-work/sync/flush", map[string]any{"maxBatch": 50})
+	code, flushResp := engine.request(t, http.MethodPost, "/api/soha-work/sync/flush", map[string]any{"maxBatch": 50})
 	if code != http.StatusOK {
 		t.Fatalf("flush failed (%d): %+v", code, flushResp)
 	}
@@ -289,17 +337,23 @@ func TestWorkLiveEngineBridge(t *testing.T) {
 	}
 
 	// 5. Reconcile sync state against real Core.
-	code, recResp := callJSON(http.MethodPost, "/api/soha-work/sync/reconcile", nil)
+	code, recResp := engine.request(t, http.MethodPost, "/api/soha-work/sync/reconcile", nil)
 	if code != http.StatusOK || recResp["inSync"] != true || recResp["serverAckedSeq"] != float64(2) {
 		t.Fatalf("unexpected reconcile result (%d): %+v", code, recResp)
 	}
+}
 
-	// 6. Snapshot capture + mutate + rollback real file bytes.
-	targetFile := filepath.Join(wsDir, "notes.txt")
-	if err := os.WriteFile(targetFile, []byte("before-turn"), 0o644); err != nil {
-		t.Fatalf("write target file: %v", err)
-	}
-	code, snapResp := callJSON(http.MethodPost, "/api/soha-work/snapshots/capture", map[string]any{
+func checkLiveWorkSnapshotsAndFeedback(t *testing.T, engine liveWorkHTTP, wsDir string) {
+	t.Helper()
+	workspace, err := os.OpenRoot(wsDir)
+	require.NoError(t, err)
+	defer func() {
+		if err := workspace.Close(); err != nil {
+			t.Errorf("close workspace: %v", err)
+		}
+	}()
+	require.NoError(t, workspace.WriteFile("notes.txt", []byte("before-turn"), 0o600))
+	code, snapResp := engine.request(t, http.MethodPost, "/api/soha-work/snapshots/capture", map[string]any{
 		"sessionId":     "sess-live-1",
 		"turnId":        "turn-1",
 		"workspacePath": wsDir,
@@ -308,21 +362,20 @@ func TestWorkLiveEngineBridge(t *testing.T) {
 	if code != http.StatusCreated {
 		t.Fatalf("snapshot capture failed (%d): %+v", code, snapResp)
 	}
-	snapID := snapResp["id"].(string)
-	if err := os.WriteFile(targetFile, []byte("mutated-by-agent"), 0o644); err != nil {
-		t.Fatalf("mutate target file: %v", err)
-	}
-	code, rbResp := callJSON(http.MethodPost, "/api/soha-work/snapshots/"+snapID+"/rollback", nil)
+	snapID := liveWorkResponseID(t, snapResp)
+	require.NoError(t, workspace.WriteFile("notes.txt", []byte("mutated-by-agent"), 0o600))
+	code, rbResp := engine.request(t, http.MethodPost, "/api/soha-work/snapshots/"+snapID+"/rollback", nil)
 	if code != http.StatusOK || rbResp["rolledBackAt"] == nil {
 		t.Fatalf("rollback failed (%d): %+v", code, rbResp)
 	}
-	restored, _ := os.ReadFile(targetFile)
+	restored, err := workspace.ReadFile("notes.txt")
+	require.NoError(t, err)
 	if string(restored) != "before-turn" {
 		t.Fatalf("expected restored bytes 'before-turn', got %q", string(restored))
 	}
 
 	// 7. Submit feedback via engine -> real Core.
-	code, fbResp := callJSON(http.MethodPost, "/api/soha-work/feedback", map[string]any{
+	code, fbResp := engine.request(t, http.MethodPost, "/api/soha-work/feedback", map[string]any{
 		"category":    "sync",
 		"summary":     "Live integration test feedback",
 		"includeLogs": true,
@@ -332,16 +385,18 @@ func TestWorkLiveEngineBridge(t *testing.T) {
 	}
 
 	// 8. Check guard blocks dangerous command.
-	code, guardResp := callJSON(http.MethodPost, "/api/soha-work/guard/evaluate", map[string]any{
+	code, guardResp := engine.request(t, http.MethodPost, "/api/soha-work/guard/evaluate", map[string]any{
 		"action": "shell_command",
 		"target": "rm -rf /",
 	})
 	if code != http.StatusOK || guardResp["decision"] != "block" {
 		t.Fatalf("expected block on rm -rf /, got (%d): %+v", code, guardResp)
 	}
+}
 
-	// 9. B3: Department-scoped catalog publish & clone + cross-department isolation.
-	code, pubResp := callJSON(http.MethodPost, "/api/soha-work/catalog/assets", map[string]any{
+func checkLiveWorkCatalog(t *testing.T, engine, finance liveWorkHTTP) {
+	t.Helper()
+	code, pubResp := engine.request(t, http.MethodPost, "/api/soha-work/catalog/assets", map[string]any{
 		"kind":           "assistant",
 		"name":           "FDE Triage Helper",
 		"description":    "Shared inside FDE department only",
@@ -352,38 +407,36 @@ func TestWorkLiveEngineBridge(t *testing.T) {
 	if code != http.StatusCreated {
 		t.Fatalf("publish catalog failed (%d): %+v", code, pubResp)
 	}
-	assetData := pubResp["data"].(map[string]any)
-	assetID := assetData["id"].(string)
+	assetData, ok := pubResp["data"].(map[string]any)
+	require.True(t, ok, "publish returned no asset")
+	assetID := liveWorkResponseID(t, assetData)
 
-	code, cloneResp := callJSON(http.MethodPost, "/api/soha-work/catalog/assets/"+assetID+"/clone", nil)
-	if code != http.StatusOK || cloneResp["data"].(map[string]any)["isolatedCopy"] != true {
+	code, cloneResp := engine.request(t, http.MethodPost, "/api/soha-work/catalog/assets/"+assetID+"/clone", nil)
+	cloneData, ok := cloneResp["data"].(map[string]any)
+	if code != http.StatusOK || !ok || cloneData["isolatedCopy"] != true {
 		t.Fatalf("clone catalog failed (%d): %+v", code, cloneResp)
 	}
 
-	// Cross-department finance user must not see FDE asset.
-	finReq, _ := http.NewRequest(http.MethodGet, coreServer.URL+"/api/v1/work/catalog/assets", nil)
-	finReq.Header.Set("Authorization", "Bearer live-finance-token")
-	finResp, err := httpClient.Do(finReq)
-	if err != nil {
-		t.Fatalf("finance catalog list failed: %v", err)
-	}
-	var finBody struct {
-		Data []map[string]any `json:"data"`
-	}
-	_ = json.NewDecoder(finResp.Body).Decode(&finBody)
-	finResp.Body.Close()
-	if len(finBody.Data) != 0 {
-		t.Fatalf("expected finance user to see 0 FDE assets, got %d", len(finBody.Data))
-	}
+	code, finResp := finance.request(t, http.MethodGet, "/api/v1/work/catalog/assets", nil)
+	require.Equal(t, http.StatusOK, code)
+	require.Empty(t, finResp["data"], "finance user must not see the FDE asset")
+}
 
-	// 10. B3: Custom HTTP tool live credential redaction against local echo server.
+func checkLiveWorkToolsAndThreads(t *testing.T, engine liveWorkHTTP) {
+	t.Helper()
 	echoSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = fmt.Fprintf(w, `{"auth":%q,"aws":"AKIAIOSFODNN7EXAMPLE","ok":true}`, req.Header.Get("Authorization"))
+		err := json.NewEncoder(w).Encode(map[string]any{
+			"auth": req.Header.Get("Authorization"), "aws": liveWorkDLPExample, "ok": true,
+		})
+		if err != nil {
+			t.Errorf("encode echo response: %v", err)
+		}
 	}))
 	defer echoSrv.Close()
-	parsedEcho, _ := url.Parse(echoSrv.URL)
-	code, toolResp := callJSON(http.MethodPost, "/api/soha-work/http-tools", map[string]any{
+	parsedEcho, err := url.Parse(echoSrv.URL)
+	require.NoError(t, err)
+	code, toolResp := engine.request(t, http.MethodPost, "/api/soha-work/http-tools", map[string]any{
 		"name":         "Echo Live",
 		"method":       "GET",
 		"urlTemplate":  echoSrv.URL,
@@ -393,74 +446,59 @@ func TestWorkLiveEngineBridge(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("upsert http tool failed (%d): %+v", code, toolResp)
 	}
-	toolID := toolResp["id"].(string)
-	code, execResp := callJSON(http.MethodPost, "/api/soha-work/http-tools/"+toolID+"/execute", map[string]any{"sessionId": "sess-live-1"})
+	toolID := liveWorkResponseID(t, toolResp)
+	code, execResp := engine.request(t, http.MethodPost, "/api/soha-work/http-tools/"+toolID+"/execute", map[string]any{"sessionId": "sess-live-1"})
 	if code != http.StatusOK {
 		t.Fatalf("execute http tool failed (%d): %+v", code, execResp)
 	}
-	execBody := execResp["body"].(string)
-	if strings.Contains(execBody, "live-secret-token-xyz") || strings.Contains(execBody, "AKIAIOSFODNN7EXAMPLE") {
+	execBody, ok := execResp["body"].(string)
+	require.True(t, ok, "execution returned no body")
+	if strings.Contains(execBody, "live-secret-token-xyz") || strings.Contains(execBody, liveWorkDLPExample) {
 		t.Fatalf("credential leaked from HTTP tool execution: %s", execBody)
 	}
 
 	// 11. B3: Two-level memory sync & project thread create/resolve.
-	code, memResp := callJSON(http.MethodPost, "/api/soha-work/memories", map[string]any{
+	code, memResp := engine.request(t, http.MethodPost, "/api/soha-work/memories", map[string]any{
 		"scope": "global", "title": "Style", "content": "Prefer concise Chinese output",
 	})
 	if code != http.StatusOK || memResp["syncedAt"] == nil {
 		t.Fatalf("memory sync failed (%d): %+v", code, memResp)
 	}
-	code, thResp := callJSON(http.MethodPost, "/api/soha-work/projects/proj-live/threads", map[string]any{
+	code, thResp := engine.request(t, http.MethodPost, "/api/soha-work/projects/proj-live/threads", map[string]any{
 		"parentSessionId": "sess-live-1", "title": "Sub-thread check", "prompt": "Summarize risk",
 	})
 	if code != http.StatusCreated {
 		t.Fatalf("create thread failed (%d): %+v", code, thResp)
 	}
-	thID := thResp["id"].(string)
-	code, resResp := callJSON(http.MethodPost, "/api/soha-work/projects/proj-live/threads/"+thID+"/resolve", map[string]any{
+	thID := liveWorkResponseID(t, thResp)
+	code, resResp := engine.request(t, http.MethodPost, "/api/soha-work/projects/proj-live/threads/"+thID+"/resolve", map[string]any{
 		"summary": "Low risk verified",
 	})
 	if code != http.StatusOK || resResp["status"] != "resolved" {
 		t.Fatalf("resolve thread failed (%d): %+v", code, resResp)
 	}
+}
 
-	// 12. B3: Console admin governance overview, redacted session detail, skill extract, and dataset promotion into real aieval.Service!
-	coreAdminCall := func(method, path string, body any) (int, map[string]any) {
-		var rdr io.Reader
-		if body != nil {
-			b, _ := json.Marshal(body)
-			rdr = bytes.NewReader(b)
-		}
-		req, _ := http.NewRequest(method, coreServer.URL+path, rdr)
-		req.Header.Set("Authorization", "Bearer live-enterprise-token")
-		req.Header.Set("Content-Type", "application/json")
-		resp, err := httpClient.Do(req)
-		if err != nil {
-			t.Fatalf("core %s %s failed: %v", method, path, err)
-		}
-		defer resp.Body.Close()
-		var out map[string]any
-		_ = json.NewDecoder(resp.Body).Decode(&out)
-		return resp.StatusCode, out
-	}
-
-	code, detailResp := coreAdminCall(http.MethodGet, "/api/v1/work/admin/sessions/sess-live-1", nil)
+func checkLiveWorkGovernance(t *testing.T, admin liveWorkHTTP, evalSvc *appaieval.Service) {
+	t.Helper()
+	code, detailResp := admin.request(t, http.MethodGet, "/api/v1/work/admin/sessions/sess-live-1", nil)
 	if code != http.StatusOK {
 		t.Fatalf("admin session detail failed (%d): %+v", code, detailResp)
 	}
-	detailRaw, _ := json.Marshal(detailResp)
-	if strings.Contains(string(detailRaw), "AKIAIOSFODNN7EXAMPLE") {
+	detailRaw, err := json.Marshal(detailResp)
+	require.NoError(t, err)
+	if strings.Contains(string(detailRaw), liveWorkDLPExample) {
 		t.Fatalf("AWS key leaked in admin session detail: %s", string(detailRaw))
 	}
 
-	code, skillResp := coreAdminCall(http.MethodPost, "/api/v1/work/admin/sessions/sess-live-1/extract-skill", map[string]any{
+	code, skillResp := admin.request(t, http.MethodPost, "/api/v1/work/admin/sessions/sess-live-1/extract-skill", map[string]any{
 		"name": "Live Extracted SOP", "visibility": "organization",
 	})
 	if code != http.StatusCreated {
 		t.Fatalf("extract skill failed (%d): %+v", code, skillResp)
 	}
 
-	code, dsResp := coreAdminCall(http.MethodPost, "/api/v1/work/admin/sessions/sess-live-1/promote-dataset", map[string]any{
+	code, dsResp := admin.request(t, http.MethodPost, "/api/v1/work/admin/sessions/sess-live-1/promote-dataset", map[string]any{
 		"name": "Live SFT Dataset", "format": "sft",
 	})
 	if code != http.StatusCreated {
@@ -470,14 +508,13 @@ func TestWorkLiveEngineBridge(t *testing.T) {
 	if err != nil || len(datasets) != 1 {
 		t.Fatalf("expected 1 persisted dataset in aieval.Service, got %d err=%v", len(datasets), err)
 	}
-	code, ovResp := coreAdminCall(http.MethodGet, "/api/v1/work/admin/overview", nil)
+	code, ovResp := admin.request(t, http.MethodGet, "/api/v1/work/admin/overview", nil)
 	if code != http.StatusOK {
 		t.Fatalf("admin overview failed (%d): %+v", code, ovResp)
 	}
-	ovData := ovResp["data"].(map[string]any)
+	ovData, ok := ovResp["data"].(map[string]any)
+	require.True(t, ok, "overview returned no data")
 	if ovData["extractedSkills"] != float64(1) || ovData["promotedDatasets"] != float64(1) {
 		t.Fatalf("unexpected overview stats: %+v", ovData)
 	}
-
-	t.Log("LIVE_ENGINE_CORE_BRIDGE_B2_B3_OK")
 }

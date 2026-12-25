@@ -236,6 +236,13 @@ func TestWorkSeatsNegativeRBACRevokedSelfReinstateAndIdempotency(t *testing.T) {
 		t.Fatalf("UpdateSeatSettings: %v", err)
 	}
 
+	checkWorkSeatAccessWithoutSeat(t, ctx, svc, dev)
+	checkWorkSeatInviteRedemption(t, ctx, svc, admin, dev)
+}
+
+func checkWorkSeatAccessWithoutSeat(t *testing.T, ctx context.Context, svc *Service, dev domainidentity.Principal) {
+	t.Helper()
+
 	// Developer with ai.gateway.view must NOT bypass seat enforcement or call admin seat/invite APIs.
 	devStatus, err := svc.GetMySeatStatus(ctx, dev)
 	if err != nil || devStatus.HasSeat || devStatus.Status != domainwork.SeatStatusUnassigned {
@@ -268,6 +275,11 @@ func TestWorkSeatsNegativeRBACRevokedSelfReinstateAndIdempotency(t *testing.T) {
 		t.Fatalf("expected ListMaterials blocked without seat, got %v", err)
 	}
 
+}
+
+func checkWorkSeatInviteRedemption(t *testing.T, ctx context.Context, svc *Service, admin, dev domainidentity.Principal) {
+	t.Helper()
+
 	// Create invite; redeeming twice by same active user must be idempotent without burning usedCount.
 	inv, err := svc.CreateAdminInvite(ctx, admin, domainwork.InviteCreateRequest{OrgID: "eng", Role: "member", MaxUses: 1, ExpiresInDays: 7})
 	if err != nil {
@@ -295,10 +307,17 @@ func TestWorkSeatsNegativeRBACRevokedSelfReinstateAndIdempotency(t *testing.T) {
 	if _, err := svc.AcceptInvite(ctx, dev, inv2.Code); !errors.Is(err, apperrors.ErrAccessDenied) {
 		t.Fatalf("expected revoked seat denied self-reinstate, got %v", err)
 	}
-	invites, _ = svc.ListAdminInvites(ctx, admin)
+	invites, err = svc.ListAdminInvites(ctx, admin)
+	if err != nil {
+		t.Fatalf("ListAdminInvites after rejected self-reinstate: %v", err)
+	}
 	for _, item := range invites {
-		if item.ID == inv2.ID && item.UsedCount != 0 {
-			t.Fatalf("expected inv2 usedCount=0 after rejected self-reinstate, got %d", item.UsedCount)
+		if item.ID == inv2.ID {
+			if item.UsedCount != 0 {
+				t.Fatalf("expected inv2 usedCount=0 after rejected self-reinstate, got %d", item.UsedCount)
+			}
+			return
 		}
 	}
+	t.Fatal("fresh invite missing after rejected self-reinstate")
 }

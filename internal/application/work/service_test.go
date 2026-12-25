@@ -13,6 +13,8 @@ import (
 	workrepo "github.com/opensoha/soha/internal/repository/work"
 )
 
+const workDLPExample = "AKIAIOSFODNN7EXAMPLE" // #nosec G101 -- Public AWS documentation example used to exercise DLP.
+
 type testRolePermissions map[string][]string
 
 func (s testRolePermissions) ListRolePermissions(context.Context) (map[string][]string, error) {
@@ -82,7 +84,7 @@ func TestWorkServiceOutboxIdempotencyAndDLP(t *testing.T) {
 			},
 			{
 				LocalSeq: 2, EntityType: domainwork.EntityMessage, EntityID: "msg-1", SessionID: "sess-1",
-				PayloadJSON: `{"role":"user","content":"AWS key is AKIAIOSFODNN7EXAMPLE"}`, ContentSHA256: "h2", OccurredAt: now,
+				PayloadJSON: `{"role":"user","content":"AWS key is ` + workDLPExample + `"}`, ContentSHA256: "h2", OccurredAt: now,
 			},
 		},
 	}

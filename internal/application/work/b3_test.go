@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	appaccess "github.com/opensoha/soha/internal/application/access"
 	domainidentity "github.com/opensoha/soha/internal/domain/identity"
 	domainwork "github.com/opensoha/soha/internal/domain/work"
@@ -188,7 +190,7 @@ func TestB3GovernanceRedactionSkillExtractAndDatasetPromote(t *testing.T) {
 			},
 			{
 				LocalSeq: 2, EntityType: domainwork.EntityMessage, EntityID: "msg-1", SessionID: "sess-fde-1",
-				PayloadJSON: `{"role":"user","content":"Help clean export using AKIAIOSFODNN7EXAMPLE"}`, ContentSHA256: "sha2", OccurredAt: now,
+				PayloadJSON: `{"role":"user","content":"Help clean export using ` + workDLPExample + `"}`, ContentSHA256: "sha2", OccurredAt: now,
 			},
 			{
 				LocalSeq: 3, EntityType: domainwork.EntityMessage, EntityID: "msg-2", SessionID: "sess-fde-1",
@@ -214,7 +216,7 @@ func TestB3GovernanceRedactionSkillExtractAndDatasetPromote(t *testing.T) {
 		t.Fatalf("get detail: %v", err)
 	}
 	for _, msg := range detail.Messages {
-		if strings.Contains(msg.RedactedContent, "AKIAIOSFODNN7EXAMPLE") || strings.Contains(msg.RedactedContent, "supersecrettoken123") {
+		if strings.Contains(msg.RedactedContent, workDLPExample) || strings.Contains(msg.RedactedContent, "supersecrettoken123") {
 			t.Fatalf("raw secret leaked in admin session detail: %q", msg.RedactedContent)
 		}
 	}
@@ -234,7 +236,7 @@ func TestB3GovernanceRedactionSkillExtractAndDatasetPromote(t *testing.T) {
 	if err != nil || skillRec.TargetID != "mesh-skill-1" {
 		t.Fatalf("extract skill failed: %+v err=%v", skillRec, err)
 	}
-	if len(meshPort.bodies) != 1 || strings.Contains(meshPort.bodies[0], "AKIAIOSFODNN7EXAMPLE") {
+	if len(meshPort.bodies) != 1 || strings.Contains(meshPort.bodies[0], workDLPExample) {
 		t.Fatalf("expected redacted SOP pushed to mesh, got %+v", meshPort.bodies)
 	}
 
@@ -245,16 +247,21 @@ func TestB3GovernanceRedactionSkillExtractAndDatasetPromote(t *testing.T) {
 	if err != nil || dsRec.Format != "sft" {
 		t.Fatalf("promote dataset failed: %+v err=%v", dsRec, err)
 	}
-	if len(evalPort.datasets) != 1 || strings.Contains(evalPort.datasets[0].Samples[0].Input, "AKIAIOSFODNN7EXAMPLE") {
+	if len(evalPort.datasets) != 1 || strings.Contains(evalPort.datasets[0].Samples[0].Input, workDLPExample) {
 		t.Fatalf("expected redacted dataset pushed to aieval, got %+v", evalPort.datasets)
 	}
 
 	ov, err := svc.GetAdminOverview(ctx, admin)
-	if err != nil || ov.TotalSessions != 1 || ov.ExtractedSkills != 1 || ov.PromotedDatasets != 1 {
-		t.Fatalf("unexpected overview: %+v err=%v", ov, err)
-	}
+	require.NoError(t, err)
+	require.Equal(t, 1, ov.TotalSessions)
+	require.Equal(t, 1, ov.ExtractedSkills)
+	require.Equal(t, 1, ov.PromotedDatasets)
 
-	// Developer holding read-only ai.gateway.view must NOT access Work governance endpoints.
+	checkB3GovernanceDeniesReadOnlyDeveloper(t, ctx, svc, detail.Session.ID)
+}
+
+func checkB3GovernanceDeniesReadOnlyDeveloper(t *testing.T, ctx context.Context, svc *Service, sessionID string) {
+	t.Helper()
 	dev := domainidentity.Principal{UserID: "dev-1", Roles: []string{"developer"}, Teams: []string{"fde"}}
 	if _, err := svc.GetAdminOverview(ctx, dev); err == nil {
 		t.Fatalf("expected developer with ai.gateway.view to be denied admin overview")
@@ -262,7 +269,7 @@ func TestB3GovernanceRedactionSkillExtractAndDatasetPromote(t *testing.T) {
 	if _, err := svc.ListAdminSessions(ctx, dev, domainwork.AdminSessionFilter{}); err == nil {
 		t.Fatalf("expected developer with ai.gateway.view to be denied admin sessions")
 	}
-	if _, err := svc.UpdateSessionTags(ctx, dev, detail.Session.ID, domainwork.SessionTagsUpdateRequest{Tags: []string{"x"}}); err == nil {
+	if _, err := svc.UpdateSessionTags(ctx, dev, sessionID, domainwork.SessionTagsUpdateRequest{Tags: []string{"x"}}); err == nil {
 		t.Fatalf("expected developer with ai.gateway.view to be denied session tag update")
 	}
 }
