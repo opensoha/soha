@@ -99,7 +99,8 @@ test('PVC collection retains continuous browsing and namespace context through d
   page,
 }, testInfo) => {
   const { state, evidence } = await setup(context, page)
-  await page.goto('/storage/persistentvolumeclaims?clusterId=cluster-a')
+  const collectionURL = '/storage/persistentvolumeclaims?clusterId=cluster-a&namespace='
+  await page.goto(collectionURL)
   await expect(page.getByRole('status').filter({ hasText: '42' })).toBeVisible()
   await expect(page.locator('.ant-pagination')).toHaveCount(0)
   await page.screenshot({ path: testInfo.outputPath('pvc-list.png'), fullPage: true })
@@ -111,12 +112,14 @@ test('PVC collection retains continuous browsing and namespace context through d
     .getByRole('button', { name: `切换到命名空间 ${namespace}` })
     .first()
     .click()
-  await expect(page).toHaveURL(/namespace=monitoring/)
+  await expect(page.locator('.soha-resource-namespace-select')).toContainText(namespace)
+  await expect.poll(() => state.reads).toContain(`${root}?namespaces=${namespace}`)
   await page.getByText(name, { exact: true }).click()
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
   await expect(page).toHaveURL(/namespace=monitoring/)
-  await page.getByRole('link', { name: '返回PVC列表' }).click()
-  await expect(page).toHaveURL(/persistentvolumeclaims\?[^#]*namespace=monitoring/)
+  await page.getByRole('button', { name: '关闭右侧卡片', exact: true }).click()
+  await expect(page).toHaveURL(collectionURL)
+  await expect(page.locator('.soha-resource-namespace-select')).toContainText(namespace)
   for (const path of state.reads) {
     const params = new URL(path, 'http://localhost').searchParams
     expect(params.has('page')).toBe(false)

@@ -559,6 +559,11 @@ test('manual and background refresh preserve the visible resource, errors remain
     page.getByRole('alert').filter({ hasText: 'Synthetic read failure' }).first(),
   ).toBeVisible()
   await expect.poll(async () => (await anchor(page)).key).toBe(before.key)
+  const notice = page.locator('.soha-api-error-notification').filter({
+    hasText: '集群 cluster-a 暂不可达',
+  })
+  await notice.getByRole('button', { name: '关闭', exact: true }).click()
+  await expect(notice).toHaveCount(0)
   state.status = 403
   await page.getByRole('button', { name: '刷新', exact: true }).click()
   await expect(rows(page)).toHaveCount(0)

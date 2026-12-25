@@ -7,6 +7,11 @@ import { switchThemeMode } from '../fixtures/shell'
 const path = '/workloads/deployments/api?clusterId=cluster-a&namespace=monitoring'
 const deploymentCollection = '/clusters/cluster-a/workloads/deployments'
 const deploymentYamlEndpoint = `${deploymentCollection}/api/yaml`
+const deliveryRecords = [
+  { endpoint: '/delivery-batches', kind: 'batches' },
+  { endpoint: '/delivery/execution-tasks', kind: 'execution-tasks' },
+  { endpoint: '/delivery/release-bundles', kind: 'release-bundles' },
+] as const
 const deploymentYaml = [
   'apiVersion: apps/v1',
   'kind: Deployment',
@@ -101,7 +106,8 @@ async function setup(
               'platform.pods.exec',
               'delivery.applications.view',
               'delivery.workflows.view',
-              'delivery.releases.view',
+              'delivery.execution-tasks.view',
+              'delivery.release-bundles.view',
             ]),
       )
       return { body }
@@ -380,6 +386,10 @@ spec:
         },
       }
     }
+    const deliveryRecord =
+      method === 'GET' && url.searchParams.get('limit') === '50'
+        ? deliveryRecords.find((record) => record.endpoint === endpoint)
+        : undefined
     if (options.bound) {
       if (endpoint === '/application-environments')
         return {
@@ -406,55 +416,35 @@ spec:
         }
       if (endpoint === '/applications')
         return { body: { data: [{ id: 'app-a', name: '绑定的应用' }] } }
-      if (['/builds', '/workflows', '/releases'].includes(endpoint)) {
-        if (state.failDelivery && endpoint === '/builds')
+      if (deliveryRecord) {
+        if (state.failDelivery && deliveryRecord.kind === 'batches')
           return {
             status: 503,
             body: {
-              error: { code: 'builds_unavailable', message: 'Synthetic builds unavailable' },
+              error: { code: 'batches_unavailable', message: 'Synthetic batches unavailable' },
             },
           }
-        const prefix = endpoint.slice(1)
+        const item = (name: string, applicationId: string, day: number) => ({
+          id: `${deliveryRecord.kind}-${name}`,
+          applicationId,
+          status: 'succeeded',
+          createdAt: `2026-10-${day}T10:00:00Z`,
+          ...(deliveryRecord.kind === 'batches'
+            ? { targets: [{ target: { applicationId } }] }
+            : {}),
+        })
         return {
           body: {
             data: [
-              {
-                id: `${prefix}-older`,
-                applicationId: 'app-a',
-                clusterId: 'cluster-a',
-                namespace: 'monitoring',
-                deploymentName: 'api',
-                status: 'succeeded',
-                createdAt: '2026-10-29T10:00:00Z',
-              },
-              {
-                id: `${prefix}-latest`,
-                applicationId: 'app-a',
-                clusterId: 'cluster-a',
-                namespace: 'monitoring',
-                deploymentName: 'api',
-                status: 'succeeded',
-                createdAt: '2026-10-30T10:00:00Z',
-              },
-              {
-                id: `${prefix}-unrelated`,
-                applicationId: 'app-b',
-                clusterId: 'cluster-b',
-                namespace: 'other',
-                deploymentName: 'api',
-                status: 'succeeded',
-                createdAt: '2026-10-31T10:00:00Z',
-              },
+              item('older', 'app-a', 29),
+              item('latest', 'app-a', 30),
+              item('unrelated', 'app-b', 31),
             ],
           },
         }
       }
     }
-    if (
-      ['/applications', '/application-environments', '/builds', '/workflows', '/releases'].includes(
-        endpoint,
-      )
-    )
+    if (endpoint === '/applications' || endpoint === '/application-environments' || deliveryRecord)
       return { body: { data: [] } }
     if (endpoint.startsWith('/clusters/cluster-a/workloads/deployments') && method !== 'GET') {
       state.writes.push({
@@ -583,25 +573,24 @@ test('Deployment delivery reads exact binding, selects latest records and preser
   await page.goto(`${path}&tab=delivery`)
   const panel = page.getByRole('tabpanel', { name: '交付联动', exact: true })
   await expect(panel).toContainText('绑定的应用')
-  for (const prefix of ['builds', 'workflows', 'releases']) {
-    await expect(panel).toContainText(`${prefix}-latest`)
-    await expect(panel).not.toContainText(`${prefix}-older`)
-    await expect(panel).not.toContainText(`${prefix}-unrelated`)
+  for (const { kind } of deliveryRecords) {
+    await expect(panel.getByRole('link', { name: `${kind}-latest`, exact: true })).toHaveAttribute(
+      'href',
+      `/delivery/${kind}/${kind}-latest`,
+    )
+    await expect(panel).not.toContainText(`${kind}-older`)
+    await expect(panel).not.toContainText(`${kind}-unrelated`)
   }
   await expect(panel.getByRole('link', { name: '绑定的应用', exact: true })).toHaveAttribute(
     'href',
     '/applications/app-a',
   )
-  await expect(panel.getByRole('link', { name: 'builds-latest', exact: true })).toHaveAttribute(
-    'href',
-    '/builds/builds-latest',
-  )
   state.failDelivery = true
   await page.getByRole('button', { name: '刷新 Deployment', exact: true }).click()
-  await expect(page.locator('.soha-read-feedback-notification')).toContainText(
-    'Synthetic builds unavailable',
-  )
-  await expect(panel).toContainText('builds-latest')
+  const notice = page.locator('.soha-read-feedback-notification')
+  await notice.getByText('查看详情', { exact: true }).click()
+  await expect(notice.getByText('Synthetic batches unavailable', { exact: false })).toBeVisible()
+  await expect(panel).toContainText('batches-latest')
   state.failDelivery = false
   await page
     .locator('.soha-read-feedback-notification')

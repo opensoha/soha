@@ -263,7 +263,10 @@ for (const owner of owners) {
       owner.native,
     )
     const before = state.reads.length
-    await page.getByRole('button', { name: `刷新 ${owner.label}`, exact: true }).click()
+    await page
+      .getByTestId('platform-split-detail-inspector')
+      .getByRole('button', { name: `刷新 ${owner.label}`, exact: true })
+      .click()
     await expect.poll(() => state.reads.length).toBeGreaterThan(before)
     await expect(page.getByRole('tab', { name: 'YAML', exact: true })).toHaveAttribute(
       'aria-selected',

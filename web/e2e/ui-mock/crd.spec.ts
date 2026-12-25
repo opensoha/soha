@@ -1,5 +1,6 @@
 import { test, expect, definitions } from '../fixtures/crd-app'
 import { verifyGeometry } from '../fixtures/geometry'
+import { selectK8sNamespaces } from '../fixtures/shell'
 
 for (const variant of [
   { theme: 'light', width: 1232, scope: 'Cluster', long: false },
@@ -114,9 +115,8 @@ test('U07: multiple kinds switch the exact scoped resource request', async ({
     .click()
   await expect(page.getByText('sample-widget', { exact: true })).toBeVisible()
   expect(
-    evidence.requests.some(
-      (url) =>
-        url.includes(`/widgets.${definitions[0].group}/resources?namespaces=monitoring`),
+    evidence.requests.some((url) =>
+      url.includes(`/widgets.${definitions[0].group}/resources?namespaces=monitoring`),
     ),
   ).toBe(true)
 })
@@ -265,15 +265,16 @@ test('instance namespace selection changes exact list and access requests withou
   evidence,
 }) => {
   await page.goto(`/extensions/apis/${definitions[0].group}`)
-  const picker = page.getByRole('combobox', { name: '选择资源命名空间', exact: true })
-  await picker.click()
-  await page.locator('.ant-select-dropdown').getByText('全部命名空间', { exact: true }).click()
+  const picker = page.getByRole('combobox', { name: '选择命名空间', exact: true })
+  await expect(picker).toBeVisible()
+  await selectK8sNamespaces(page, 'all')
   await expect(picker).toHaveAttribute('aria-expanded', 'false')
   await expect
     .poll(() =>
       evidence.requests.some(
         (url) =>
-          url.includes(`/widgets.${definitions[0].group}/resources?`) && !url.includes('namespaces='),
+          url.includes(`/widgets.${definitions[0].group}/resources?`) &&
+          !url.includes('namespaces='),
       ),
     )
     .toBe(true)
@@ -302,7 +303,7 @@ test('a cluster-scoped kind hides the namespace picker and ignores its filter', 
   })
   await page.goto(`/extensions/apis/${definitions[0].group}`)
   await expect(page.getByText('sample-clusterwidget', { exact: true })).toBeVisible()
-  await expect(page.getByRole('combobox', { name: '选择资源命名空间', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('combobox', { name: '选择命名空间', exact: true })).toHaveCount(0)
   const requests = evidence.requests.filter((url) =>
     url.includes(`/clusterwidgets.${definitions[0].group}/resources`),
   )

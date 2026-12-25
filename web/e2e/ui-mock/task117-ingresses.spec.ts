@@ -430,7 +430,7 @@ test('Ingress list uses continuous rows, handles omitted hosts, keeps scope and 
   page,
 }) => {
   const { state, evidence } = await setup(context, page, { hostless: true })
-  await page.goto('/network/ingresses?clusterId=cluster-a')
+  await page.goto('/network/ingresses?clusterId=cluster-a&namespace=')
   await expect(page.getByRole('status').filter({ hasText: '35 个 Ingress' })).toBeVisible()
   await expect(page.locator('.ant-pagination')).toHaveCount(0)
   await page.getByPlaceholder('搜索 Ingress / namespace / host / service').fill('web')

@@ -512,6 +512,7 @@ test('related graph and list share data; header/card align at desktop, dark and 
   await expect(
     active(page).getByRole('button', { name: /Pod monitoring.*api-worker/ }),
   ).toBeVisible()
+  await switchThemeMode(page, 'dark')
   for (const width of [900, 375]) {
     await page.setViewportSize({ width, height: 900 })
     await expect
@@ -521,12 +522,11 @@ test('related graph and list share data; header/card align at desktop, dark and 
       active(page).getByRole('application', { name: 'Kubernetes 资源关系图' }),
     ).toBeVisible()
   }
-  await switchThemeMode(page, 'dark')
   await expect(
     active(page).locator('.soha-resource-graph-kind').filter({ hasText: 'Service' }),
   ).toBeVisible()
-  await switchThemeMode(page, 'light')
   await page.setViewportSize({ width: 1440, height: 1000 })
+  await switchThemeMode(page, 'light')
   await page.getByRole('tab', { name: '概览', exact: true }).click()
   await expect
     .poll(async () => {
@@ -659,7 +659,7 @@ test('selector tags open backends with the selected cluster and namespace', asyn
   page,
 }) => {
   const { evidence } = await setup(context, page)
-  await page.goto('/network/services?clusterId=cluster-a')
+  await page.goto('/network/services?clusterId=cluster-a&namespace=monitoring')
   const row = page
     .locator('.ant-table-row')
     .filter({ has: page.getByRole('button', { name: 'api', exact: true }) })
@@ -685,7 +685,7 @@ test('compact selectors expand complete fields with keyboard access and stay wit
     'networking.example.test/very-long-backend-component-identifier':
       'backend-service-version-with-a-long-name',
   })
-  await page.goto('/network/services?clusterId=cluster-a')
+  await page.goto('/network/services?clusterId=cluster-a&namespace=monitoring')
   await page.getByPlaceholder('搜索 Service / namespace / type / port / selector').fill('api')
   const row = page
     .locator('.ant-table-row')
@@ -703,14 +703,19 @@ test('compact selectors expand complete fields with keyboard access and stay wit
     })
   await expect.poll(insideCell).toBe(true)
   const handle = page.getByRole('separator', { name: '调整选择器列宽', exact: true })
+  const initialWidth = Number(await handle.getAttribute('aria-valuenow'))
+  const minWidth = Number(await handle.getAttribute('aria-valuemin'))
+  expect(initialWidth).toBeGreaterThan(minWidth)
   for (let i = 0; i < 10; i++) await handle.press('ArrowLeft')
+  const resizedWidth = Math.max(minWidth, initialWidth - 80)
+  await expect(handle).toHaveAttribute('aria-valuenow', String(resizedWidth))
   await expect
     .poll(() =>
       page
         .getByRole('columnheader', { name: '选择器', exact: true })
         .evaluate((el) => el.getBoundingClientRect().width),
     )
-    .toBe(180)
+    .toBe(resizedWidth)
   await expect.poll(insideCell).toBe(true)
   await more.press('Enter')
   const expanded = page.locator('.soha-service-selector-expanded')

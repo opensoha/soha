@@ -348,14 +348,17 @@ test('CronJob errors remain visible and a declined read cannot show previous dat
   const { state, evidence } = await setup(context, page)
   state.failConfig = true
   await page.goto(path)
+  const notice = page.locator('.soha-read-feedback-notification')
+  await notice.getByText('查看详情', { exact: true }).click()
   await expect(
-    page.getByText('CronJob configuration unavailable', { exact: false }).first(),
+    notice.getByText('CronJob configuration unavailable', { exact: false }),
   ).toBeVisible()
   await expect(page.getByRole('heading', { name: 'nightly', exact: true })).toBeVisible()
   state.failConfig = false
   state.failDetail = true
   await page.reload()
-  await expect(page.getByText('CronJob read failed', { exact: false }).first()).toBeVisible()
+  await notice.getByText('查看详情', { exact: true }).click()
+  await expect(notice.getByText('CronJob read failed', { exact: false })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'nightly', exact: true })).toHaveCount(0)
   await verifyBrowserEvidence(evidence)
 })
