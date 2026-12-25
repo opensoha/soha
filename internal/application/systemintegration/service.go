@@ -68,10 +68,10 @@ type ConnectionTesterFactory interface {
 }
 
 type Service struct {
-	repo            domain.Repository
-	permissions     *appaccess.PermissionResolver
-	audit           AuditRecorder
-	operations      OperationRecorder
+	repo             domain.Repository
+	permissions      *appaccess.PermissionResolver
+	audit            AuditRecorder
+	operations       OperationRecorder
 	keys             keyring.Ring
 	adapters         map[string]SourceAdapterFactory
 	pipelineAdapters map[string]ExternalPipelineAdapterFactory
@@ -542,69 +542,38 @@ func validateProviderConfiguration(category, providerType string, enabled bool, 
 	if category == domain.CategoryCICD && providerType == domain.ProviderWebhook {
 		return validateWebhookPipelineConfiguration(enabled, fields, credentials)
 	}
-	if category != domain.CategorySourceControl {
+	if category != domain.CategorySourceControl || !domain.IsGitSourceProvider(providerType) {
 		return nil
 	}
-	config := configurationMap(fields)
-	switch providerType {
-	case domain.ProviderGitLab:
-		baseURL := strings.TrimRight(config["base_url"], "/")
+	return validateSourceProviderConfiguration(providerType, enabled, configurationMap(fields), credentials)
+}
+
+func validateSourceProviderConfiguration(providerType string, enabled bool, config map[string]string, credentials map[string]struct{}) error {
+	baseURL := strings.TrimRight(config["base_url"], "/")
+	if providerType == domain.ProviderGitLab {
 		parsed, err := url.Parse(baseURL)
 		if baseURL == "" || err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
 			return fmt.Errorf("%w: gitlab base_url must be an HTTP(S) URL", apperrors.ErrInvalidArgument)
 		}
-		if _, _, err := sourceGitAllowlist(config); err != nil {
-			return err
-		}
-		if value := config["per_page"]; value != "" {
-			parsedValue, err := strconv.Atoi(value)
-			if err != nil || parsedValue < 1 || parsedValue > 200 {
-				return fmt.Errorf("%w: gitlab per_page must be between 1 and 200", apperrors.ErrInvalidArgument)
-			}
-		}
-		return validateGitLabAuthentication(config, enabled, credentials)
-	case domain.ProviderGitHub:
-		if baseURL := strings.TrimRight(config["base_url"], "/"); baseURL != "" && !validHTTPURL(baseURL) {
-			return fmt.Errorf("%w: github base_url must be an HTTP(S) URL", apperrors.ErrInvalidArgument)
-		}
-		if _, _, err := sourceGitAllowlist(config); err != nil {
-			return err
-		}
-		if value := config["per_page"]; value != "" {
-			parsedValue, err := strconv.Atoi(value)
-			if err != nil || parsedValue < 1 || parsedValue > 200 {
-				return fmt.Errorf("%w: github per_page must be between 1 and 200", apperrors.ErrInvalidArgument)
-			}
-		}
-		if enabled {
-			if _, ok := credentials["token"]; !ok {
-				return fmt.Errorf("%w: github token is required when enabled", apperrors.ErrInvalidArgument)
-			}
-		}
-		return nil
-	case domain.ProviderGitea:
-		baseURL := strings.TrimRight(config["base_url"], "/")
-		if baseURL == "" || !validHTTPURL(baseURL) {
-			return fmt.Errorf("%w: gitea base_url must be an HTTP(S) URL", apperrors.ErrInvalidArgument)
-		}
-		if _, _, err := sourceGitAllowlist(config); err != nil {
-			return err
-		}
-		if value := config["per_page"]; value != "" {
-			parsedValue, err := strconv.Atoi(value)
-			if err != nil || parsedValue < 1 || parsedValue > 200 {
-				return fmt.Errorf("%w: gitea per_page must be between 1 and 200", apperrors.ErrInvalidArgument)
-			}
-		}
-		if enabled {
-			if _, ok := credentials["token"]; !ok {
-				return fmt.Errorf("%w: gitea token is required when enabled", apperrors.ErrInvalidArgument)
-			}
-		}
-		return nil
-	default:
-		return nil
+	} else if (baseURL != "" || providerType != domain.ProviderGitHub) && !validHTTPURL(baseURL) {
+		return fmt.Errorf("%w: %s base_url must be an HTTP(S) URL", apperrors.ErrInvalidArgument, providerType)
 	}
+	if _, _, err := sourceGitAllowlist(config); err != nil {
+		return err
+	}
+	if value := config["per_page"]; value != "" {
+		parsedValue, err := strconv.Atoi(value)
+		if err != nil || parsedValue < 1 || parsedValue > 200 {
+			return fmt.Errorf("%w: %s per_page must be between 1 and 200", apperrors.ErrInvalidArgument, providerType)
+		}
+	}
+	if providerType == domain.ProviderGitLab {
+		return validateGitLabAuthentication(config, enabled, credentials)
+	}
+	if _, ok := credentials["token"]; enabled && !ok {
+		return fmt.Errorf("%w: %s token is required when enabled", apperrors.ErrInvalidArgument, providerType)
+	}
+	return nil
 }
 
 func validateWebhookPipelineConfiguration(enabled bool, fields []sohaapi.SystemIntegrationConfigurationField, credentials map[string]struct{}) error {

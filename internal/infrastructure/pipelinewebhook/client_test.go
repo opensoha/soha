@@ -43,52 +43,8 @@ func TestWebhookPipelineSignDispatchInspectAndCancel(t *testing.T) {
 			},
 		},
 	}
-	var canceled atomic.Bool
-	var sawValidSig atomic.Bool
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		body, _ := io.ReadAll(r.Body)
-		if ts := r.Header.Get("X-Soha-Timestamp"); ts != "" {
-			mac := hmac.New(sha256.New, []byte(secret))
-			_, _ = mac.Write([]byte(ts + "."))
-			_, _ = mac.Write(body)
-			want := "sha256=" + hex.EncodeToString(mac.Sum(nil))
-			if r.Header.Get("X-Soha-Signature") == want {
-				sawValidSig.Store(true)
-			}
-		}
-		switch {
-		case r.Method == http.MethodGet && r.URL.Path == "/health":
-			w.WriteHeader(http.StatusOK)
-		case r.Method == http.MethodPost && r.URL.Path == "/pipelines":
-			_, _ = fmt.Fprint(w, `{"runId":"wh-run-1","status":"queued","url":"https://ci.example/runs/wh-run-1"}`)
-		case r.Method == http.MethodGet && r.URL.Path == "/pipelines/lookup":
-			_, _ = fmt.Fprint(w, `{"found":true,"runId":"wh-run-1","status":"running"}`)
-		case r.Method == http.MethodGet && r.URL.Path == "/pipelines/wh-run-1":
-			_ = json.NewEncoder(w).Encode(runPayload{
-				RunID:         "wh-run-1",
-				Status:        "success",
-				StopConfirmed: true,
-				ArtifactJobID: "job-1",
-				Artifact: &sohaapi.ExternalPipelineArtifactReport{
-					Version:        1,
-					TaskID:         req.TaskID,
-					PipelineID:     "wh-run-1",
-					JobID:          "job-1",
-					SourceCommit:   sourceCommit,
-					PipelineCommit: sourceCommit,
-					Image:          req.Image,
-					ImageDigest:    imageDigest,
-				},
-			})
-		case r.Method == http.MethodGet && r.URL.Path == "/pipelines/wh-run-2":
-			_, _ = fmt.Fprint(w, `{"runId":"wh-run-2","status":"running","stopConfirmed":false}`)
-		case r.Method == http.MethodPost && r.URL.Path == "/pipelines/wh-run-2/cancel":
-			canceled.Store(true)
-			w.WriteHeader(http.StatusAccepted)
-		default:
-			http.NotFound(w, r)
-		}
-	}))
+	fixture := &webhookPipelineTestFixture{request: req, secret: secret, imageDigest: imageDigest}
+	server := httptest.NewServer(fixture)
 	defer server.Close()
 
 	client := NewWithOptions(Options{Enabled: true, BaseURL: server.URL, Token: "tok", SigningSecret: secret})
@@ -96,8 +52,8 @@ func TestWebhookPipelineSignDispatchInspectAndCancel(t *testing.T) {
 		t.Fatalf("TestConnection: %v", err)
 	}
 	run, err := client.StartPipeline(context.Background(), req)
-	if err != nil || run.RunID != "wh-run-1" || !sawValidSig.Load() {
-		t.Fatalf("StartPipeline: %+v sig=%v err=%v", run, sawValidSig.Load(), err)
+	if err != nil || run.RunID != "wh-run-1" || !fixture.sawValidSig.Load() {
+		t.Fatalf("StartPipeline: %+v sig=%v err=%v", run, fixture.sawValidSig.Load(), err)
 	}
 	found, err := client.FindPipeline(context.Background(), req)
 	if err != nil || found.RunID != "wh-run-1" {
@@ -108,7 +64,64 @@ func TestWebhookPipelineSignDispatchInspectAndCancel(t *testing.T) {
 		t.Fatalf("InspectPipeline: %+v %v", insp, err)
 	}
 	stopInsp, err := client.InspectPipeline(context.Background(), req, "wh-run-2", true)
-	if err != nil || stopInsp.Run.StopConfirmed || !canceled.Load() {
-		t.Fatalf("cancel failed: %+v canceled=%v err=%v", stopInsp, canceled.Load(), err)
+	if err != nil || stopInsp.Run.StopConfirmed || !fixture.canceled.Load() {
+		t.Fatalf("cancel failed: %+v canceled=%v err=%v", stopInsp, fixture.canceled.Load(), err)
+	}
+}
+
+type webhookPipelineTestFixture struct {
+	request     domainbuild.PipelineRequest
+	secret      string
+	imageDigest string
+	canceled    atomic.Bool
+	sawValidSig atomic.Bool
+}
+
+func (f *webhookPipelineTestFixture) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		http.Error(w, "could not read request body", http.StatusBadRequest)
+		return
+	}
+	if ts := r.Header.Get("X-Soha-Timestamp"); ts != "" {
+		mac := hmac.New(sha256.New, []byte(f.secret))
+		_, _ = mac.Write([]byte(ts + "."))
+		_, _ = mac.Write(body)
+		want := "sha256=" + hex.EncodeToString(mac.Sum(nil))
+		if r.Header.Get("X-Soha-Signature") == want {
+			f.sawValidSig.Store(true)
+		}
+	}
+	switch r.Method + " " + r.URL.Path {
+	case "GET /health":
+		w.WriteHeader(http.StatusOK)
+	case "POST /pipelines":
+		_, _ = fmt.Fprint(w, `{"runId":"wh-run-1","status":"queued","url":"https://ci.example/runs/wh-run-1"}`)
+	case "GET /pipelines/lookup":
+		_, _ = fmt.Fprint(w, `{"found":true,"runId":"wh-run-1","status":"running"}`)
+	case "GET /pipelines/wh-run-1":
+		_ = json.NewEncoder(w).Encode(runPayload{
+			RunID:         "wh-run-1",
+			Status:        "success",
+			StopConfirmed: true,
+			ArtifactJobID: "job-1",
+			Artifact: &sohaapi.ExternalPipelineArtifactReport{
+				Version:        1,
+				TaskID:         f.request.TaskID,
+				PipelineID:     "wh-run-1",
+				JobID:          "job-1",
+				SourceCommit:   f.request.Spec.SourceCommit,
+				PipelineCommit: f.request.Spec.PipelineCommit,
+				Image:          f.request.Image,
+				ImageDigest:    f.imageDigest,
+			},
+		})
+	case "GET /pipelines/wh-run-2":
+		_, _ = fmt.Fprint(w, `{"runId":"wh-run-2","status":"running","stopConfirmed":false}`)
+	case "POST /pipelines/wh-run-2/cancel":
+		f.canceled.Store(true)
+		w.WriteHeader(http.StatusAccepted)
+	default:
+		http.NotFound(w, r)
 	}
 }

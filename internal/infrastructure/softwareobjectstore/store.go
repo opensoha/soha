@@ -207,6 +207,16 @@ func parseConnectionFlags(config *Config, fields map[string]string) error {
 }
 
 func validateConnectionConfig(config Config) error {
+	if err := validateConnectionEndpoint(config); err != nil {
+		return err
+	}
+	if config.Bucket == "" || config.Region == "" || config.AccessKeyID == "" || config.SecretKey == "" {
+		return fmt.Errorf("%w: incomplete s3 storage configuration", apperrors.ErrInvalidArgument)
+	}
+	return nil
+}
+
+func validateConnectionEndpoint(config Config) error {
 	if config.BucketEndpoint {
 		if err := s3endpoint.ValidateBucketEndpoint(config.Endpoint, config.PathStyle, config.Insecure); err != nil {
 			return fmt.Errorf("%w: %w", apperrors.ErrInvalidArgument, err)
@@ -228,9 +238,6 @@ func validateConnectionConfig(config Config) error {
 		if ip := net.ParseIP(parsed.Hostname()); ip != nil && netguard.BlockedOutboundIP(ip) && !config.AllowPrivate {
 			return fmt.Errorf("%w: private s3 endpoint requires allow_private=true", apperrors.ErrInvalidArgument)
 		}
-	}
-	if config.Bucket == "" || config.Region == "" || config.AccessKeyID == "" || config.SecretKey == "" {
-		return fmt.Errorf("%w: incomplete s3 storage configuration", apperrors.ErrInvalidArgument)
 	}
 	return nil
 }

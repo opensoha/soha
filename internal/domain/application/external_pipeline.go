@@ -26,18 +26,8 @@ func ExternalPipelineConfiguration(config map[string]any) (sohaapi.ExternalPipel
 	if !pipelineConfigText(value.PipelineTag, 255) || !pipelineConfigText(value.ArtifactJob, 255) || !pipelineConfigText(value.RegistryID, 128) {
 		return value, fmt.Errorf("%w: external pipeline requires a pipeline tag, artifact job and registry", apperrors.ErrInvalidArgument)
 	}
-	switch value.Provider {
-	case sohaapi.ExternalPipelineGitLab:
-	case sohaapi.ExternalPipelineGitHubActions:
-		if !pipelineConfigText(value.WorkflowFile, 255) || strings.ContainsAny(value.WorkflowFile, "/\\") || strings.Contains(value.WorkflowFile, "..") {
-			return value, fmt.Errorf("%w: GitHub Actions external pipeline requires a safe workflowFile name", apperrors.ErrInvalidArgument)
-		}
-	case sohaapi.ExternalPipelineWebhook:
-		if !pipelineConfigText(value.WebhookIntegrationID, 200) {
-			return value, fmt.Errorf("%w: webhook external pipeline requires webhookIntegrationId", apperrors.ErrInvalidArgument)
-		}
-	default:
-		return value, fmt.Errorf("%w: unsupported external pipeline provider", apperrors.ErrInvalidArgument)
+	if err := validateExternalPipelineProvider(value); err != nil {
+		return value, err
 	}
 	if source.ProviderKind != "" || source.BuilderKind != "" || source.DockerfilePath != "" || source.BuildTemplateID != "" || source.PipelineRef != "" || source.Buildpacks != nil || source.SecretRefs != nil {
 		return value, fmt.Errorf("%w: external pipeline cannot override its adapter or use build commands or task secret references", apperrors.ErrInvalidArgument)
@@ -46,6 +36,23 @@ func ExternalPipelineConfiguration(config map[string]any) (sohaapi.ExternalPipel
 		return value, fmt.Errorf("%w: external pipeline requires one explicitly bound source repository; the trusted CI definition owns any further checkout", apperrors.ErrInvalidArgument)
 	}
 	return value, nil
+}
+
+func validateExternalPipelineProvider(value sohaapi.ExternalPipelineConfiguration) error {
+	switch value.Provider {
+	case sohaapi.ExternalPipelineGitLab:
+	case sohaapi.ExternalPipelineGitHubActions:
+		if !pipelineConfigText(value.WorkflowFile, 255) || strings.ContainsAny(value.WorkflowFile, "/\\") || strings.Contains(value.WorkflowFile, "..") {
+			return fmt.Errorf("%w: GitHub Actions external pipeline requires a safe workflowFile name", apperrors.ErrInvalidArgument)
+		}
+	case sohaapi.ExternalPipelineWebhook:
+		if !pipelineConfigText(value.WebhookIntegrationID, 200) {
+			return fmt.Errorf("%w: webhook external pipeline requires webhookIntegrationId", apperrors.ErrInvalidArgument)
+		}
+	default:
+		return fmt.Errorf("%w: unsupported external pipeline provider", apperrors.ErrInvalidArgument)
+	}
+	return nil
 }
 
 func pipelineConfigText(value string, limit int) bool {

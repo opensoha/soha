@@ -98,21 +98,8 @@ func (c *Client) ResolvePipelineTag(ctx context.Context, project, tag string) (s
 
 func (c *Client) isTagProtected(ctx context.Context, owner, repo, tag string) (bool, error) {
 	base := "/repos/" + url.PathEscape(owner) + "/" + url.PathEscape(repo)
-	if data, _, err := c.readBounded(ctx, base+"/tags/protection", nil, "", 256<<10); err == nil {
-		var protections []struct {
-			Pattern string `json:"pattern"`
-		}
-		if json.Unmarshal(data, &protections) == nil {
-			for _, item := range protections {
-				if item.Pattern != "" {
-					if matched, matchErr := path.Match(item.Pattern, tag); matchErr == nil && matched {
-						return true, nil
-					}
-				}
-			}
-		}
-	} else if !errors.Is(err, apperrors.ErrNotFound) && !errors.Is(err, apperrors.ErrAccessDenied) {
-		return false, err
+	if protected, err := c.matchesLegacyTagProtection(ctx, base, tag); err != nil || protected {
+		return protected, err
 	}
 
 	data, _, err := c.readBounded(ctx, base+"/rulesets", url.Values{"includes_parents": {"true"}}, "", 512<<10)
@@ -154,6 +141,31 @@ func (c *Client) isTagProtected(ctx context.Context, owner, repo, tag string) (b
 			if matchRulesetRef(pattern, refName) {
 				return true, nil
 			}
+		}
+	}
+	return false, nil
+}
+
+func (c *Client) matchesLegacyTagProtection(ctx context.Context, base, tag string) (bool, error) {
+	data, _, err := c.readBounded(ctx, base+"/tags/protection", nil, "", 256<<10)
+	if err != nil {
+		if errors.Is(err, apperrors.ErrNotFound) || errors.Is(err, apperrors.ErrAccessDenied) {
+			return false, nil
+		}
+		return false, err
+	}
+	var protections []struct {
+		Pattern string `json:"pattern"`
+	}
+	if json.Unmarshal(data, &protections) != nil {
+		return false, nil
+	}
+	for _, item := range protections {
+		if item.Pattern == "" {
+			continue
+		}
+		if matched, err := path.Match(item.Pattern, tag); err == nil && matched {
+			return true, nil
 		}
 	}
 	return false, nil

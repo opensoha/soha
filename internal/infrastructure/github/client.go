@@ -24,13 +24,13 @@ const defaultBaseURL = "https://api.github.com"
 var numericIDPattern = regexp.MustCompile(`^[1-9][0-9]*$`)
 
 type Client struct {
-	baseURL            string
-	token              string
-	org                string
-	perPage            int
-	http               *http.Client
-	artifactRedirect   *http.Client
-	enabled            bool
+	baseURL          string
+	token            string
+	org              string
+	perPage          int
+	http             *http.Client
+	artifactRedirect *http.Client
+	enabled          bool
 }
 
 type Options struct {

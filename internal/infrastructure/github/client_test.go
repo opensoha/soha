@@ -1,7 +1,6 @@
 package github
 
 import (
-	"context"
 	"encoding/base64"
 	"fmt"
 	"net/http"
@@ -12,10 +11,61 @@ import (
 func TestGitHubSourceAdapterBrowseAndMetadata(t *testing.T) {
 	commitSHA := "0123456789abcdef0123456789abcdef01234567"
 	encoded := base64.StdEncoding.EncodeToString([]byte("hello github"))
+	client := newGitHubSourceTestClient(t, commitSHA, encoded)
 
+	ctx := t.Context()
+	if err := client.TestConnection(ctx); err != nil {
+		t.Fatalf("TestConnection: %v", err)
+	}
+	repos, next, err := client.ListRepositories(ctx, "demo", "", 20)
+	if err != nil || len(repos) != 1 || repos[0].ID != "101" || next != "2" {
+		t.Fatalf("ListRepositories: repos=%+v next=%q err=%v", repos, next, err)
+	}
+	branches, err := client.ListRepositoryBranches(ctx, "101", "main", 10)
+	if err != nil || len(branches) != 1 || !branches[0].DefaultBranch {
+		t.Fatalf("ListRepositoryBranches: %+v %v", branches, err)
+	}
+	tags, err := client.ListRepositoryTags(ctx, "101", "v1", 10)
+	if err != nil || len(tags) != 1 || tags[0].CommitID != commitSHA {
+		t.Fatalf("ListRepositoryTags: %+v %v", tags, err)
+	}
+	commits, err := client.ListRepositoryCommits(ctx, "101", "main", "initial", 1, 10)
+	if err != nil || len(commits.Items) != 1 || commits.Items[0].Title != "feat: initial" || commits.HasMore {
+		t.Fatalf("ListRepositoryCommits: %+v %v", commits, err)
+	}
+	t.Run("metadata", func(t *testing.T) {
+		assertGitHubSourceMetadata(t, client, commitSHA, encoded)
+	})
+}
+
+func assertGitHubSourceMetadata(t *testing.T, client *Client, commitSHA, encoded string) {
+	t.Helper()
+	ctx := t.Context()
+	file, err := client.GetRepositoryFile(ctx, "101", "main", "README.md")
+	if err != nil || file.Content != encoded {
+		t.Fatalf("GetRepositoryFile: %+v %v", file, err)
+	}
+	resolved, err := client.ResolveRepositoryRef(ctx, "101", "tag", "v1.0.0")
+	if err != nil || resolved != commitSHA {
+		t.Fatalf("ResolveRepositoryRef annotated tag: %q %v", resolved, err)
+	}
+	raw, err := client.ReadRepositoryFile(ctx, "101", commitSHA, "README.md", 1024)
+	if err != nil || string(raw) != "hello github" {
+		t.Fatalf("ReadRepositoryFile: %q %v", string(raw), err)
+	}
+	urls, err := client.RepositoryCloneURLs(ctx, "101")
+	if err != nil || len(urls) != 2 || urls[0] != "https://github.com/acme/demo-api.git" {
+		t.Fatalf("RepositoryCloneURLs: %+v %v", urls, err)
+	}
+}
+
+func newGitHubSourceTestClient(t *testing.T, commitSHA, encoded string) *Client {
+	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if got := r.Header.Get("Authorization"); got != "Bearer gh-token" {
-			t.Fatalf("unexpected auth header: %q", got)
+			t.Errorf("unexpected auth header: %q", got)
+			w.WriteHeader(http.StatusUnauthorized)
+			return
 		}
 		switch r.URL.Path {
 		case "/user":
@@ -47,42 +97,6 @@ func TestGitHubSourceAdapterBrowseAndMetadata(t *testing.T) {
 			http.NotFound(w, r)
 		}
 	}))
-	defer server.Close()
-
-	client := NewWithOptions(Options{Enabled: true, BaseURL: server.URL, Token: "gh-token", Org: "acme"})
-	if err := client.TestConnection(context.Background()); err != nil {
-		t.Fatalf("TestConnection: %v", err)
-	}
-	repos, next, err := client.ListRepositories(context.Background(), "demo", "", 20)
-	if err != nil || len(repos) != 1 || repos[0].ID != "101" || next != "2" {
-		t.Fatalf("ListRepositories: repos=%+v next=%q err=%v", repos, next, err)
-	}
-	branches, err := client.ListRepositoryBranches(context.Background(), "101", "main", 10)
-	if err != nil || len(branches) != 1 || !branches[0].DefaultBranch {
-		t.Fatalf("ListRepositoryBranches: %+v %v", branches, err)
-	}
-	tags, err := client.ListRepositoryTags(context.Background(), "101", "v1", 10)
-	if err != nil || len(tags) != 1 || tags[0].CommitID != commitSHA {
-		t.Fatalf("ListRepositoryTags: %+v %v", tags, err)
-	}
-	commits, err := client.ListRepositoryCommits(context.Background(), "101", "main", "initial", 1, 10)
-	if err != nil || len(commits.Items) != 1 || commits.Items[0].Title != "feat: initial" || commits.HasMore {
-		t.Fatalf("ListRepositoryCommits: %+v %v", commits, err)
-	}
-	file, err := client.GetRepositoryFile(context.Background(), "101", "main", "README.md")
-	if err != nil || file.Content != encoded {
-		t.Fatalf("GetRepositoryFile: %+v %v", file, err)
-	}
-	resolved, err := client.ResolveRepositoryRef(context.Background(), "101", "tag", "v1.0.0")
-	if err != nil || resolved != commitSHA {
-		t.Fatalf("ResolveRepositoryRef annotated tag: %q %v", resolved, err)
-	}
-	raw, err := client.ReadRepositoryFile(context.Background(), "101", commitSHA, "README.md", 1024)
-	if err != nil || string(raw) != "hello github" {
-		t.Fatalf("ReadRepositoryFile: %q %v", string(raw), err)
-	}
-	urls, err := client.RepositoryCloneURLs(context.Background(), "101")
-	if err != nil || len(urls) != 2 || urls[0] != "https://github.com/acme/demo-api.git" {
-		t.Fatalf("RepositoryCloneURLs: %+v %v", urls, err)
-	}
+	t.Cleanup(server.Close)
+	return NewWithOptions(Options{Enabled: true, BaseURL: server.URL, Token: "gh-token", Org: "acme"})
 }

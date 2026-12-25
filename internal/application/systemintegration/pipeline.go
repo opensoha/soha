@@ -34,40 +34,10 @@ func (s *Service) PrepareExternalPipeline(ctx context.Context, repository domain
 		if err != nil || project <= 0 || repository.Provider != domain.ProviderGitLab {
 			return spec, fmt.Errorf("%w: external pipeline requires a registered GitLab project and frozen source commit", apperrors.ErrInvalidArgument)
 		}
-		item, err := s.repo.Get(ctx, spec.SourceConnectionID)
-		if err != nil {
-			return spec, err
-		}
-		spec.ConnectionEndpoint = sourceProviderBaseURL(item)
-		provider, closeClient, err := s.ExternalPipelineProvider(ctx, spec)
-		if err != nil {
-			return spec, err
-		}
-		defer closeClient()
-		spec.PipelineCommit, err = provider.ResolvePipelineTag(ctx, spec.ProviderProjectID, configuration.PipelineTag)
-		if err == nil && !validAnalysisCommit(spec.PipelineCommit) {
-			err = fmt.Errorf("%w: invalid CI definition commit", apperrors.ErrInvalidArgument)
-		}
-		return spec, err
 	case sohaapi.ExternalPipelineGitHubActions:
 		if repository.Provider != domain.ProviderGitHub || spec.SourceConnectionID == "" || spec.ProviderProjectID == "" || strings.TrimSpace(configuration.WorkflowFile) == "" {
 			return spec, fmt.Errorf("%w: GitHub Actions pipeline requires a registered GitHub repository and workflowFile", apperrors.ErrInvalidArgument)
 		}
-		item, err := s.repo.Get(ctx, spec.SourceConnectionID)
-		if err != nil {
-			return spec, err
-		}
-		spec.ConnectionEndpoint = sourceProviderBaseURL(item)
-		provider, closeClient, err := s.ExternalPipelineProvider(ctx, spec)
-		if err != nil {
-			return spec, err
-		}
-		defer closeClient()
-		spec.PipelineCommit, err = provider.ResolvePipelineTag(ctx, spec.ProviderProjectID, configuration.PipelineTag)
-		if err == nil && !validAnalysisCommit(spec.PipelineCommit) {
-			err = fmt.Errorf("%w: invalid CI definition commit", apperrors.ErrInvalidArgument)
-		}
-		return spec, err
 	case sohaapi.ExternalPipelineWebhook:
 		integrationID := strings.TrimSpace(configuration.WebhookIntegrationID)
 		if integrationID == "" {
@@ -95,6 +65,25 @@ func (s *Service) PrepareExternalPipeline(ctx context.Context, repository domain
 	default:
 		return spec, fmt.Errorf("%w: unsupported external pipeline provider", apperrors.ErrInvalidArgument)
 	}
+	return s.prepareSourcePipeline(ctx, spec)
+}
+
+func (s *Service) prepareSourcePipeline(ctx context.Context, spec sohaapi.ExternalPipelineExecutionSpec) (sohaapi.ExternalPipelineExecutionSpec, error) {
+	item, err := s.repo.Get(ctx, spec.SourceConnectionID)
+	if err != nil {
+		return spec, err
+	}
+	spec.ConnectionEndpoint = sourceProviderBaseURL(item)
+	provider, closeClient, err := s.ExternalPipelineProvider(ctx, spec)
+	if err != nil {
+		return spec, err
+	}
+	defer closeClient()
+	spec.PipelineCommit, err = provider.ResolvePipelineTag(ctx, spec.ProviderProjectID, spec.Configuration.PipelineTag)
+	if err == nil && !validAnalysisCommit(spec.PipelineCommit) {
+		err = fmt.Errorf("%w: invalid CI definition commit", apperrors.ErrInvalidArgument)
+	}
+	return spec, err
 }
 
 // Recreate the authenticated adapter per action so connection revocation, OAuth
@@ -104,45 +93,48 @@ func (s *Service) ExternalPipelineProvider(ctx context.Context, spec sohaapi.Ext
 	if err != nil {
 		return nil, nil, err
 	}
-	configuration := configurationMap(item.Configuration)
+	var sourceProvider string
 	switch spec.Configuration.Provider {
 	case sohaapi.ExternalPipelineGitLab:
-		if !item.Enabled || item.Category != domain.CategorySourceControl || item.ProviderType != domain.ProviderGitLab || sourceProviderBaseURL(item) != spec.ConnectionEndpoint {
-			return nil, nil, fmt.Errorf("%w: frozen pipeline connection is unavailable or changed", apperrors.ErrAccessDenied)
-		}
-		return s.sourcePipelineProvider(ctx, item, spec, configuration)
+		sourceProvider = domain.ProviderGitLab
 	case sohaapi.ExternalPipelineGitHubActions:
-		if !item.Enabled || item.Category != domain.CategorySourceControl || item.ProviderType != domain.ProviderGitHub || sourceProviderBaseURL(item) != spec.ConnectionEndpoint {
-			return nil, nil, fmt.Errorf("%w: frozen pipeline connection is unavailable or changed", apperrors.ErrAccessDenied)
-		}
-		return s.sourcePipelineProvider(ctx, item, spec, configuration)
+		sourceProvider = domain.ProviderGitHub
 	case sohaapi.ExternalPipelineWebhook:
-		if !item.Enabled || item.Category != domain.CategoryCICD || item.ProviderType != domain.ProviderWebhook || strings.TrimRight(configuration["base_url"], "/") != spec.ConnectionEndpoint {
-			return nil, nil, fmt.Errorf("%w: frozen webhook pipeline connection is unavailable or changed", apperrors.ErrAccessDenied)
-		}
-		client, err := webhookPipelineHTTPClient(ctx, item)
-		if err != nil {
-			return nil, nil, err
-		}
-		credentials, err := s.decryptCredentials(ctx, item.ID)
-		if err != nil {
-			client.CloseIdleConnections()
-			return nil, nil, err
-		}
-		factory := s.pipelineAdapters[item.ProviderType]
-		if factory == nil {
-			client.CloseIdleConnections()
-			return nil, nil, fmt.Errorf("%w: webhook pipeline adapter is unavailable", apperrors.ErrInvalidArgument)
-		}
-		provider, err := factory.Build(item, credentials, client)
-		if err != nil {
-			client.CloseIdleConnections()
-			return nil, nil, err
-		}
-		return provider, client.CloseIdleConnections, nil
+		return s.webhookPipelineProvider(ctx, item, spec.ConnectionEndpoint)
 	default:
 		return nil, nil, fmt.Errorf("%w: frozen pipeline provider is unsupported", apperrors.ErrAccessDenied)
 	}
+	if !item.Enabled || item.Category != domain.CategorySourceControl || item.ProviderType != sourceProvider || sourceProviderBaseURL(item) != spec.ConnectionEndpoint {
+		return nil, nil, fmt.Errorf("%w: frozen pipeline connection is unavailable or changed", apperrors.ErrAccessDenied)
+	}
+	return s.sourcePipelineProvider(ctx, item, spec, configurationMap(item.Configuration))
+}
+
+func (s *Service) webhookPipelineProvider(ctx context.Context, item domain.Integration, endpoint string) (domainbuild.PipelineProvider, func(), error) {
+	configuration := configurationMap(item.Configuration)
+	if !item.Enabled || item.Category != domain.CategoryCICD || item.ProviderType != domain.ProviderWebhook || strings.TrimRight(configuration["base_url"], "/") != endpoint {
+		return nil, nil, fmt.Errorf("%w: frozen webhook pipeline connection is unavailable or changed", apperrors.ErrAccessDenied)
+	}
+	client, err := webhookPipelineHTTPClient(ctx, item)
+	if err != nil {
+		return nil, nil, err
+	}
+	credentials, err := s.decryptCredentials(ctx, item.ID)
+	if err != nil {
+		client.CloseIdleConnections()
+		return nil, nil, err
+	}
+	factory := s.pipelineAdapters[item.ProviderType]
+	if factory == nil {
+		client.CloseIdleConnections()
+		return nil, nil, fmt.Errorf("%w: webhook pipeline adapter is unavailable", apperrors.ErrInvalidArgument)
+	}
+	provider, err := factory.Build(item, credentials, client)
+	if err != nil {
+		client.CloseIdleConnections()
+		return nil, nil, err
+	}
+	return provider, client.CloseIdleConnections, nil
 }
 
 func (s *Service) sourcePipelineProvider(ctx context.Context, item domain.Integration, spec sohaapi.ExternalPipelineExecutionSpec, configuration map[string]string) (domainbuild.PipelineProvider, func(), error) {

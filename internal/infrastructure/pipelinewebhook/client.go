@@ -23,8 +23,8 @@ import (
 )
 
 var (
-	_ domainbuild.PipelineProvider = (*Client)(nil)
-	runIDPattern                   = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,128}$`)
+	_            domainbuild.PipelineProvider = (*Client)(nil)
+	runIDPattern                              = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,128}$`)
 )
 
 type Client struct {
@@ -297,11 +297,15 @@ func (c *Client) InspectPipeline(ctx context.Context, request domainbuild.Pipeli
 	if stop || !result.Run.StopConfirmed || result.Run.Status != "success" {
 		return result, nil
 	}
+	return attachPipelineArtifact(result, request, resp)
+}
+
+func attachPipelineArtifact(result domainbuild.PipelineInspection, request domainbuild.PipelineRequest, resp runPayload) (domainbuild.PipelineInspection, error) {
 	if resp.Artifact == nil {
 		return result, fmt.Errorf("%w: webhook pipeline artifact report is missing", apperrors.ErrConflict)
 	}
 	report := *resp.Artifact
-	if report.Version != 1 || report.TaskID != request.TaskID || report.PipelineID != runID || report.SourceCommit != request.Spec.SourceCommit || report.PipelineCommit != request.Spec.PipelineCommit || report.Image != request.Image {
+	if report.Version != 1 || report.TaskID != request.TaskID || report.PipelineID != result.Run.RunID || report.SourceCommit != request.Spec.SourceCommit || report.PipelineCommit != request.Spec.PipelineCommit || report.Image != request.Image {
 		return result, fmt.Errorf("%w: webhook pipeline artifact does not match the frozen task", apperrors.ErrConflict)
 	}
 	if resp.ArtifactJobID != "" && report.JobID != resp.ArtifactJobID {
